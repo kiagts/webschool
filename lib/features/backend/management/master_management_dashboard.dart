@@ -1,4 +1,6 @@
 // master_management_dashboard.dart
+import 'dart:ui';
+
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -45,71 +47,64 @@ class MasterManagementDashboard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primaryColor = Theme.of(context).primaryColor;
+    final theme = Theme.of(context);
+    final bool isMobile = !ResponsiveBuilder.isDesktop(context);
 
     return Scaffold(
       backgroundColor: Colors.transparent, // Menyatu dengan BackendWrapper
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // === GLOBAL HEADER ===
-          Padding(
-            padding: const EdgeInsets.only(bottom: 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Master Management',
-                  style: TextStyle(
-                    fontSize: ResponsiveBuilder.isDesktop(context) ? 20 : 18,
-                    fontWeight: FontWeight.bold,
-                    color: Theme.of(context).colorScheme.onSurface,
+      body: Container(
+        decoration: BoxDecoration(
+          color: theme.scaffoldBackgroundColor,
+          borderRadius: isMobile ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(24)),
+          border: isMobile ? null : Border.all(color: theme.dividerColor.withOpacity(0.06)),
+          boxShadow: isMobile ? [] : [BoxShadow(color: theme.shadowColor.withOpacity(0.02), blurRadius: 15, offset: const Offset(0, -2))],
+        ),
+        child: ClipRRect(
+          borderRadius: isMobile ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(24)),
+          child: Container(
+            color: theme.cardColor,
+            child: CustomScrollView(
+              physics: const BouncingScrollPhysics(),
+              slivers: [
+                // === GLOBAL HEADER ===
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(isMobile ? 16 : 24, 16, isMobile ? 16 : 24, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Master Management',
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Centralized dashboard for all institutional configurations',
+                          style: TextStyle(fontSize: 12, color: theme.disabledColor),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text('Centralized dashboard for all institutional configurations and operations', style: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor)),
+
+                // === MODULE CATEGORIES ===
+                ..._buildGroupedContent(context, isMobile),
+
+                SliverToBoxAdapter(child: SizedBox(height: MediaQuery.of(context).padding.bottom + 40)),
               ],
             ),
           ),
-
-          // === MAIN CONTENT CARD ===
-          Expanded(
-            child: Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: isDark ? Colors.white10 : Colors.grey.shade200, width: 1.5),
-                boxShadow: [BoxShadow(color: primaryColor.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4))],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: CustomScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  slivers: [
-                    const SliverToBoxAdapter(child: SizedBox(height: 16)),
-                    ..._buildGroupedContent(context),
-                    const SliverToBoxAdapter(child: SizedBox(height: 40)),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  List<Widget> _buildGroupedContent(BuildContext context) {
-    final Color primaryColor = Theme.of(context).primaryColor;
+  List<Widget> _buildGroupedContent(BuildContext context, bool isMobile) {
     List<Widget> slivers = [];
     final settingController = Get.find<InstitutionSettingController>();
     final isSchool = (settingController.schoolSetting.value?.type ?? 'school') == 'school';
 
-    for (var i = 0; i < _managementCategories.length; i++) {
-      var category = _managementCategories[i];
-
+    for (var category in _managementCategories) {
       final filteredItems = category.items.where((item) {
         if (isSchool && (item.key == 'faculty' || item.key == 'department')) return false;
         return true;
@@ -117,56 +112,49 @@ class MasterManagementDashboard extends StatelessWidget {
 
       if (filteredItems.isEmpty) continue;
 
-      // Section Title
       slivers.add(
-        SliverPadding(
-          padding: EdgeInsets.fromLTRB(20, i == 0 ? 8 : 28, 20, 12),
-          sliver: SliverToBoxAdapter(
-            child: Row(
-              children: [
-                Container(
-                  width: 4,
-                  height: 16,
-                  decoration: BoxDecoration(color: primaryColor, borderRadius: BorderRadius.circular(4)),
+        SliverMainAxisGroup(
+          slivers: [
+            // Header Section
+            if (!isMobile)
+              SliverPersistentHeader(
+                pinned: true, // Membuat Sticky Header di Desktop
+                delegate: _CategoryHeaderDelegate(title: category.title, icon: category.icon),
+              )
+            else
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 24, 16, 4),
+                  child: Row(
+                    children: [
+                      Icon(category.icon, size: 16, color: Theme.of(context).colorScheme.onSurface),
+                      const SizedBox(width: 8),
+                      Text(
+                        category.title.toUpperCase(),
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: Theme.of(context).colorScheme.onSurface),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  category.title.toUpperCase(),
-                  style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.8, fontSize: 11, color: Theme.of(context).disabledColor),
+              ),
+
+            // Grid Items Content
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(isMobile ? 16 : 24, isMobile ? 12 : 16, isMobile ? 16 : 24, 24),
+              sliver: SliverGrid(
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 160, // Responsive Compact Column Size
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
+                  childAspectRatio: 1.15, // Proporsi kotak yang rapih
                 ),
-              ],
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) => InteractiveMenuCard(item: filteredItems[index]),
+                  childCount: filteredItems.length,
+                ),
+              ),
             ),
-          ),
-        ),
-      );
-
-      // Grid Items
-      slivers.add(
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          sliver: SliverToBoxAdapter(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final double width = constraints.maxWidth;
-                final int columnCount = ResponsiveBuilder.isDesktop(context) ? 7 : (width < 350 ? 2 : 3);
-                const double spacing = 12.0;
-                final double itemWidth = (width - (spacing * (columnCount - 1))) / columnCount;
-
-                return Wrap(
-                  spacing: spacing,
-                  runSpacing: spacing,
-                  children: filteredItems
-                      .map(
-                        (item) => SizedBox(
-                          width: itemWidth,
-                          child: InteractiveMenuCard(item: item),
-                        ),
-                      )
-                      .toList(),
-                );
-              },
-            ),
-          ),
+          ],
         ),
       );
     }
@@ -175,6 +163,50 @@ class MasterManagementDashboard extends StatelessWidget {
   }
 }
 
+// === DELEGATE: STICKY HEADER FUTURISTIC ===
+class _CategoryHeaderDelegate extends SliverPersistentHeaderDelegate {
+  final String title;
+  final IconData icon;
+
+  _CategoryHeaderDelegate({required this.title, required this.icon});
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    final theme = Theme.of(context);
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 12.0, sigmaY: 12.0),
+        child: Container(
+          height: maxExtent,
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          decoration: BoxDecoration(
+            color: theme.cardColor.withOpacity(0.85), // Efek Glassmorphism
+            border: Border(bottom: BorderSide(color: theme.dividerColor.withOpacity(0.06))),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 16, color: theme.colorScheme.onSurface),
+              const SizedBox(width: 10),
+              Text(
+                title.toUpperCase(),
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: theme.colorScheme.onSurface),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  double get maxExtent => 44.0;
+  @override
+  double get minExtent => 44.0;
+  @override
+  bool shouldRebuild(covariant _CategoryHeaderDelegate oldDelegate) => oldDelegate.title != title;
+}
+
+// === CARD COMPONENT (COMPACT & FUTURISTIC) ===
 class InteractiveMenuCard extends StatefulWidget {
   final MenuItem item;
   const InteractiveMenuCard({super.key, required this.item});
@@ -189,9 +221,10 @@ class _InteractiveMenuCardState extends State<InteractiveMenuCard> {
 
   @override
   Widget build(BuildContext context) {
-    final Color primaryColor = Theme.of(context).primaryColor;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    double scale = _isPressed ? 0.94 : (_isHovered ? 1.03 : 1.0);
+    final theme = Theme.of(context);
+    final onSurfaceColor = theme.colorScheme.onSurface;
+
+    double scale = _isPressed ? 0.94 : (_isHovered ? 1.02 : 1.0);
 
     return MouseRegion(
       onEnter: (_) => setState(() => _isHovered = true),
@@ -206,33 +239,35 @@ class _InteractiveMenuCardState extends State<InteractiveMenuCard> {
         child: AnimatedScale(
           scale: scale,
           duration: const Duration(milliseconds: 150),
-          curve: Curves.easeInOut,
+          curve: Curves.easeOutCubic,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             decoration: BoxDecoration(
-              color: _isHovered ? (isDark ? Colors.white.withOpacity(0.05) : primaryColor.withOpacity(0.04)) : Theme.of(context).scaffoldBackgroundColor,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: _isHovered ? primaryColor.withOpacity(0.3) : Theme.of(context).dividerColor.withOpacity(0.05)),
+              color: _isHovered ? onSurfaceColor.withOpacity(0.03) : Colors.transparent,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: _isHovered ? onSurfaceColor.withOpacity(0.15) : theme.dividerColor.withOpacity(0.06)),
             ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(color: _isHovered ? primaryColor.withOpacity(0.15) : primaryColor.withOpacity(0.08), shape: BoxShape.circle),
-                    child: Icon(widget.item.icon, size: 22, color: primaryColor),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(widget.item.icon, size: 26, color: onSurfaceColor),
+                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Text(
                     AppHelper.translate(widget.item.key).toTitleCase(),
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 10.5, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8), height: 1.3),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 11,
+                      color: onSurfaceColor.withOpacity(0.85),
+                      height: 1.2,
+                    ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),

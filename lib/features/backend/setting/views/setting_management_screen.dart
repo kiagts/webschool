@@ -17,15 +17,20 @@ class SettingManagementScreen extends StatefulWidget {
 
 class _SettingManagementScreenState extends State<SettingManagementScreen> with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  final List<String> _tabKeys = [
-    'general_setting',
-    'payment_setting',
-  ];
+  final List<String> _tabKeys = ['general_setting', 'payment_setting'];
   final RxInt _activeTabIndex = 0.obs;
 
-  // Pastel Color Palette Harmony matching PackageListPage
-  final Color _primarySoft = const Color(0xFF5B8DEF);
-  final Color _tableHeaderBg = const Color(0xFFF1F4F8);
+  // One accent colour per tab — drives the card highlight on mobile and
+  // the icon / dot indicator on desktop.
+  static const List<Color> _tabAccents = [
+    Color(0xFF5B8DEF), // Soft blue  — General
+    Color(0xFF8B5CF6), // Soft purple — Payment
+  ];
+
+  static const List<IconData> _tabIcons = [
+    EvaIcons.settingsOutline,
+    EvaIcons.creditCardOutline,
+  ];
 
   @override
   void initState() {
@@ -49,239 +54,259 @@ class _SettingManagementScreenState extends State<SettingManagementScreen> with 
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final bool isMobile = !ResponsiveBuilder.isDesktop(context);
+
     return Scaffold(
-      backgroundColor: Colors.transparent, // Fluid integration with BackendWrapper
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(height: 20),
-
-          // === HEADER ===
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: _buildHeader(),
-          ),
-          const SizedBox(height: 20),
-
-          // === MAIN CONTENT CARD ===
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.grey.shade200, width: 1.5),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.015),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: ResponsiveBuilder(
-                  mobileBuilder: (context, constraints) => _buildMobileLayout(),
-                  desktopBuilder: (context, constraints) => _buildDesktopLayout(),
-                ),
-              ),
+      backgroundColor: Colors.transparent,
+      body: Container(
+        decoration: BoxDecoration(
+          color: theme.scaffoldBackgroundColor,
+          borderRadius: isMobile ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(24)),
+          border: isMobile ? null : Border.all(color: theme.dividerColor.withOpacity(0.06)),
+          boxShadow: isMobile
+              ? []
+              : [
+                  BoxShadow(
+                    color: theme.shadowColor.withOpacity(0.02),
+                    blurRadius: 15,
+                    offset: const Offset(0, -2),
+                  ),
+                ],
+        ),
+        child: ClipRRect(
+          borderRadius: isMobile ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(24)),
+          child: Container(
+            color: theme.cardColor,
+            child: ResponsiveBuilder(
+              mobileBuilder: (ctx, _) => _buildMobileLayout(theme),
+              desktopBuilder: (ctx, _) => _buildDesktopLayout(theme),
             ),
           ),
-          const SizedBox(height: 20),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildHeader() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Settings Management',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            color: Colors.black87,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          'Manage general configurations and payment gateways',
-          style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
-        ),
-      ],
-    );
-  }
-
-  // ==========================================
-  // MOBILE LAYOUT (Top Tabs)
-  // ==========================================
-  Widget _buildMobileLayout() {
+  // ═══════════════════════════════════════════════════════════════════════════
+  // MOBILE — card-style pill tab selector
+  // ═══════════════════════════════════════════════════════════════════════════
+  Widget _buildMobileLayout(ThemeData theme) {
     return Column(
       children: [
-        // Tab Bar as Card Header
+        // ── Tab selector header ──────────────────────────────────────────────
         Container(
-          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
           decoration: BoxDecoration(
-            color: _tableHeaderBg,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(10.5)),
-            border: Border(bottom: BorderSide(color: Colors.grey.shade200)),
+            color: theme.cardColor,
+            boxShadow: [
+              BoxShadow(
+                color: theme.shadowColor.withOpacity(0.04),
+                blurRadius: 6,
+                offset: const Offset(0, 2),
+              ),
+            ],
           ),
-          child: TabBar(
-            controller: _tabController,
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            indicatorSize: TabBarIndicatorSize.tab,
-            indicatorColor: _primarySoft,
-            indicatorWeight: 3,
-            dividerColor: Colors.transparent,
-            labelColor: _primarySoft,
-            unselectedLabelColor: Colors.grey.shade600,
-            labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-            unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
-            tabs: _tabKeys.map((key) {
-              final icon = {
-                'general_setting': EvaIcons.settingsOutline,
-                'payment_setting': EvaIcons.creditCardOutline,
-              }[key]!;
-              return Tab(
-                height: 45,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(icon, size: 16),
-                      const SizedBox(width: 8),
-                      Text(AppHelper.translate(key).toTitleCase()),
-                    ],
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-        ),
+          child: Obx(
+            () => Row(
+              children: _tabKeys.asMap().entries.map((entry) {
+                final index = entry.key;
+                final key = entry.value;
+                final isSelected = _activeTabIndex.value == index;
+                final accentColor = _tabAccents[index];
+                final icon = _tabIcons[index];
+                final label = AppHelper.translate(key).toTitleCase();
 
-        // Tab Content Views
-        Expanded(
-          child: ClipRRect(
-            borderRadius: const BorderRadius.vertical(bottom: Radius.circular(10.5)),
-            child: TabBarView(
-              controller: _tabController,
-              children: const [
-                GeneralSettingScreen(),
-                PaymentGatewaySettingScreen(),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ==========================================
-  // DESKTOP LAYOUT (Left Sidebar Tabs)
-  // ==========================================
-  Widget _buildDesktopLayout() {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(10.5),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Left Sidebar Settings Menu
-          Container(
-            width: 240,
-            color: _tableHeaderBg.withOpacity(0.5),
-            padding: const EdgeInsets.all(16),
-            child: Obx(
-              () => Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(left: 8, bottom: 16, top: 4),
-                    child: Text(
-                      'Preferences',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey.shade500, letterSpacing: 0.5),
-                    ),
-                  ),
-                  ..._tabKeys.asMap().entries.map((entry) {
-                    final index = entry.key;
-                    final key = entry.value;
-                    final label = AppHelper.translate(key).toTitleCase();
-                    final icon = {
-                      'general_setting': EvaIcons.settingsOutline,
-                      'payment_setting': EvaIcons.creditCardOutline,
-                    }[key]!;
-                    final isSelected = _activeTabIndex.value == index;
-
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(8),
-                        onTap: () => _tabController.animateTo(index),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                          decoration: BoxDecoration(
-                            color: isSelected ? _primarySoft.withOpacity(0.1) : Colors.transparent,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: isSelected ? _primarySoft.withOpacity(0.2) : Colors.transparent,
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                icon,
-                                size: 18,
-                                color: isSelected ? _primarySoft : Colors.grey.shade500,
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  label,
-                                  style: TextStyle(
-                                    color: isSelected ? _primarySoft : Colors.black87,
-                                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ),
-                              if (isSelected)
-                                Icon(
-                                  EvaIcons.arrowIosForward,
-                                  size: 16,
-                                  color: _primarySoft,
-                                ),
-                            ],
-                          ),
+                return Expanded(
+                  child: GestureDetector(
+                    onTap: () => _tabController.animateTo(index),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeInOut,
+                      margin: EdgeInsets.only(
+                        right: index < _tabKeys.length - 1 ? 8 : 0,
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                      decoration: BoxDecoration(
+                        color: isSelected ? accentColor.withOpacity(0.08) : theme.scaffoldBackgroundColor.withOpacity(0.55),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: isSelected ? accentColor.withOpacity(0.22) : theme.dividerColor.withOpacity(0.1),
+                          width: 1.2,
                         ),
                       ),
-                    );
-                  }),
-                ],
-              ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            icon,
+                            size: 14,
+                            color: isSelected ? accentColor : theme.disabledColor,
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                                color: isSelected ? accentColor : theme.disabledColor,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
             ),
           ),
+        ),
 
-          // Divider
-          Container(width: 1, color: Colors.grey.shade200),
+        // ── Tab content ──────────────────────────────────────────────────────
+        Expanded(
+          child: TabBarView(
+            controller: _tabController,
+            children: const [
+              GeneralSettingScreen(),
+              PaymentGatewaySettingScreen(),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 
-          // Right Content Area
-          Expanded(
-            child: TabBarView(
-              physics: const NeverScrollableScrollPhysics(), // Nonaktifkan swipe di desktop
-              controller: _tabController,
-              children: const [
-                GeneralSettingScreen(),
-                PaymentGatewaySettingScreen(),
+  // ═══════════════════════════════════════════════════════════════════════════
+  // DESKTOP — left sidebar with icon badges and dot indicator
+  // ═══════════════════════════════════════════════════════════════════════════
+  Widget _buildDesktopLayout(ThemeData theme) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // ── Sidebar ──────────────────────────────────────────────────────────
+        Container(
+          width: 210,
+          decoration: BoxDecoration(
+            color: theme.scaffoldBackgroundColor.withOpacity(0.35),
+            border: Border(
+              right: BorderSide(color: theme.dividerColor.withOpacity(0.08)),
+            ),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 20),
+          child: Obx(
+            () => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Section label
+                Padding(
+                  padding: const EdgeInsets.only(left: 6, bottom: 10),
+                  child: Text(
+                    'PREFERENCES',
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.bold,
+                      color: theme.disabledColor.withOpacity(0.6),
+                      letterSpacing: 1.2,
+                    ),
+                  ),
+                ),
+
+                // Nav items
+                ..._tabKeys.asMap().entries.map((entry) {
+                  final index = entry.key;
+                  final key = entry.value;
+                  final label = AppHelper.translate(key).toTitleCase();
+                  final icon = _tabIcons[index];
+                  final isSelected = _activeTabIndex.value == index;
+                  final accentColor = _tabAccents[index];
+
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => _tabController.animateTo(index),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                        decoration: BoxDecoration(
+                          color: isSelected ? accentColor.withOpacity(0.07) : Colors.transparent,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: isSelected ? accentColor.withOpacity(0.12) : Colors.transparent,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            // Icon badge
+                            AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: isSelected ? accentColor.withOpacity(0.12) : theme.scaffoldBackgroundColor.withOpacity(0.5),
+                                borderRadius: BorderRadius.circular(7),
+                              ),
+                              child: Icon(
+                                icon,
+                                size: 14,
+                                color: isSelected ? accentColor : theme.disabledColor,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+
+                            // Label
+                            Expanded(
+                              child: Text(
+                                label,
+                                style: TextStyle(
+                                  color: isSelected ? accentColor : theme.colorScheme.onSurface.withOpacity(0.6),
+                                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+
+                            // Active dot indicator
+                            AnimatedOpacity(
+                              duration: const Duration(milliseconds: 200),
+                              opacity: isSelected ? 1.0 : 0.0,
+                              child: Container(
+                                width: 5,
+                                height: 5,
+                                decoration: BoxDecoration(
+                                  color: accentColor,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }),
               ],
             ),
           ),
-        ],
-      ),
+        ),
+
+        // ── Content area ─────────────────────────────────────────────────────
+        Expanded(
+          child: TabBarView(
+            physics: const NeverScrollableScrollPhysics(),
+            controller: _tabController,
+            children: const [
+              GeneralSettingScreen(),
+              PaymentGatewaySettingScreen(),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

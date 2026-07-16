@@ -1,4 +1,4 @@
-// screens/payment_gateway_setting_screen.dart
+// payment_gateway_setting_screen.dart
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
@@ -21,6 +21,15 @@ class PaymentGatewaySettingScreen extends StatefulWidget {
 class _PaymentGatewaySettingScreenState extends State<PaymentGatewaySettingScreen> {
   late final PaymentGatewaySettingController controller;
 
+  // ── Soft colour palette ─────────────────────────────────────────────────
+  static const Color _paypalColor = Color(0xFF5B8DEF);
+  static const Color _stripeColor = Color(0xFF8B5CF6);
+  static const Color _xenditColor = Color(0xFF64748B);
+  static const Color _paystackColor = Color(0xFF14B8A6);
+  static const Color _midtransColor = Color(0xFF38BDF8);
+  static const Color _bankColor = Color(0xFFF6C23E);
+  static const Color _offlineColor = Color(0xFF23C16B);
+
   @override
   void initState() {
     super.initState();
@@ -36,248 +45,310 @@ class _PaymentGatewaySettingScreenState extends State<PaymentGatewaySettingScree
   @override
   Widget build(BuildContext context) {
     return ResponsiveBuilder(
-      mobileBuilder: (_, __) => _buildBody(),
-      desktopBuilder: (_, __) => _buildBody(),
+      mobileBuilder: (_, __) => _buildBody(isDesktop: false),
+      desktopBuilder: (_, __) => _buildBody(isDesktop: true),
     );
   }
 
-  Widget _buildBody() {
+  // ═══════════════════════════════════════════════════════════════════════════
+  // BODY
+  // ═══════════════════════════════════════════════════════════════════════════
+  Widget _buildBody({required bool isDesktop}) {
+    final double hPad = isDesktop ? 28 : 16;
+    final double vPad = isDesktop ? 28 : 16;
+
     return Obx(
       () => controller.isLoading.value
-          ? SizedBox(height: 200, child: const LoadingAnimationWidget())
+          ? const Center(child: LoadingAnimationWidget())
           : SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 30),
+              physics: const BouncingScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(hPad, vPad, hPad, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildHeader(),
-                  const SizedBox(height: 30),
+                  // Info banner (mobile only) ─────────────────────────────
+                  if (!isDesktop) ...[
+                    _InfoBanner(
+                      icon: Remix.shield_check_line,
+                      color: _paypalColor,
+                      message: 'Enable the gateways you want to accept payments through.',
+                    ),
+                    const SizedBox(height: 14),
+                  ],
 
-                  // PayPal Section
+                  // Gateway cards ──────────────────────────────────────────
                   _GatewayCard(
                     title: 'PayPal',
+                    subtitle: 'Global online payments',
                     icon: Remix.paypal_fill,
-                    iconColor: Colors.blue.shade800,
+                    accentColor: _paypalColor,
                     isEnabled: controller.paypalEnabled,
                     isTestMode: controller.paypalSandbox,
+                    isDesktop: isDesktop,
                     children: [
-                      _buildTextField('Client ID', controller.paypalClientIdController),
-                      _buildTextField('Secret Key', controller.paypalSecretController, obscure: true),
+                      _field('Client ID', controller.paypalClientIdController),
+                      _field('Secret Key', controller.paypalSecretController, obscure: true),
                     ],
                   ),
 
-                  // Stripe Section
                   _GatewayCard(
                     title: 'Stripe',
+                    subtitle: 'Unified payment infrastructure',
                     icon: Remix.bank_card_fill,
-                    iconColor: Colors.deepPurple,
+                    accentColor: _stripeColor,
                     isEnabled: controller.stripeEnabled,
                     isTestMode: controller.stripeTestMode,
+                    isDesktop: isDesktop,
                     children: [
-                      _buildTextField('Publishable Key', controller.stripePublishableKeyController),
-                      _buildTextField('Secret Key', controller.stripeSecretKeyController, obscure: true),
-                      _buildTextField('Webhook Secret', controller.stripeWebhookSecretController, obscure: true, hint: 'Optional'),
+                      _field('Publishable Key', controller.stripePublishableKeyController),
+                      _field('Secret Key', controller.stripeSecretKeyController, obscure: true),
+                      _field('Webhook Secret', controller.stripeWebhookSecretController, obscure: true, hint: 'Optional'),
                     ],
                   ),
 
-                  // Xendit Section
                   _GatewayCard(
                     title: 'Xendit',
+                    subtitle: 'Southeast Asia payments',
                     icon: Remix.exchange_dollar_fill,
-                    iconColor: Colors.black87,
+                    accentColor: _xenditColor,
                     isEnabled: controller.xenditEnabled,
                     isTestMode: controller.xenditTestMode,
+                    isDesktop: isDesktop,
                     children: [
-                      _buildTextField('Secret Key', controller.xenditSecretKeyController, obscure: true),
-                      _buildTextField('Webhook Token', controller.xenditWebhookTokenController, obscure: true, hint: 'Validation Token for Callback'),
+                      _field('Secret Key', controller.xenditSecretKeyController, obscure: true),
+                      _field('Webhook Token', controller.xenditWebhookTokenController, obscure: true, hint: 'Validation Token for Callback'),
                     ],
                   ),
 
-                  // Paystack Section (Updated)
                   _GatewayCard(
                     title: 'Paystack',
+                    subtitle: 'Africa-first payment platform',
                     icon: Remix.secure_payment_fill,
-                    iconColor: Colors.teal,
+                    accentColor: _paystackColor,
                     isEnabled: controller.paystackEnabled,
-                    isTestMode: controller.paystackTestMode, // <--- Linked to controller
+                    isTestMode: controller.paystackTestMode,
+                    isDesktop: isDesktop,
                     children: [
-                      _buildTextField('Public Key', controller.paystackPublicKeyController),
-                      _buildTextField('Secret Key', controller.paystackSecretKeyController, obscure: true),
+                      _field('Public Key', controller.paystackPublicKeyController),
+                      _field('Secret Key', controller.paystackSecretKeyController, obscure: true),
                     ],
                   ),
 
-                  // Midtrans Section
                   _GatewayCard(
                     title: 'Midtrans',
+                    subtitle: 'Indonesia payment aggregator',
                     icon: Remix.shopping_bag_3_fill,
-                    iconColor: Colors.blue,
+                    accentColor: _midtransColor,
                     isEnabled: controller.midtransEnabled,
                     isTestMode: controller.midtransTestMode,
+                    isDesktop: isDesktop,
                     children: [
-                      _buildTextField('Merchant ID', controller.midtransMerchantIdController),
-                      _buildTextField('Client Key', controller.midtransClientKeyController),
-                      _buildTextField('Server Key', controller.midtransServerKeyController, obscure: true),
+                      _field('Merchant ID', controller.midtransMerchantIdController),
+                      _field('Client Key', controller.midtransClientKeyController),
+                      _field('Server Key', controller.midtransServerKeyController, obscure: true),
                     ],
                   ),
 
-                  // Bank Transfer Section
                   _GatewayCard(
-                    title: 'Bank Transfer / Virtual Account',
+                    title: 'Bank Transfer',
+                    subtitle: 'Virtual account & direct transfer',
                     icon: Remix.bank_fill,
-                    iconColor: Colors.orange,
+                    accentColor: _bankColor,
                     isEnabled: controller.bankTransferEnabled,
                     isTestMode: null,
+                    isDesktop: isDesktop,
                     customContent: _buildBankTransferContent(),
                   ),
 
-                  // Offline Section
                   _GatewayCard(
                     title: 'Offline / Manual Payment',
+                    subtitle: 'Cash & receipt uploads',
                     icon: Remix.hand_coin_fill,
-                    iconColor: Colors.green,
+                    accentColor: _offlineColor,
                     isEnabled: controller.offlineEnabled,
                     isTestMode: null,
-                    children: const [
-                      Padding(
-                        padding: EdgeInsets.only(top: 8.0, bottom: 8.0),
-                        child: Text(
-                          "Enables cash payments or manual receipt uploads.",
-                          style: TextStyle(color: Colors.grey),
-                        ),
+                    isDesktop: isDesktop,
+                    children: [
+                      _InfoBanner(
+                        icon: Remix.information_line,
+                        color: _offlineColor,
+                        message: 'Students can pay with cash or upload a payment receipt manually.',
                       ),
                     ],
                   ),
 
-                  const SizedBox(height: 40),
-                  _buildSaveButton(),
                   const SizedBox(height: 20),
-                  if (!ResponsiveBuilder.isDesktop(context)) SafeArea(child: SizedBox(), top: false),
+                  _buildSaveButton(isDesktop: isDesktop),
+                  const SafeArea(top: false, child: SizedBox()),
                 ],
               ),
             ),
     );
   }
 
-  Widget _buildHeader() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Payment Settings',
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Configure payment gateways and methods for your application.',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey[600]),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTextField(String label, TextEditingController ctrl, {bool obscure = false, String? hint}) {
+  // ── Compact labelled text field ─────────────────────────────────────────
+  Widget _field(
+    String label,
+    TextEditingController ctrl, {
+    bool obscure = false,
+    String? hint,
+  }) {
+    final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             label,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600, color: Colors.grey[700]),
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: theme.disabledColor,
+            ),
           ),
           const SizedBox(height: 6),
           TextField(
             controller: ctrl,
             obscureText: obscure,
-            decoration:
-                AppDecoration.customInputDecoration(
-                  context,
-                  hintText: hint ?? 'Enter $label',
-                ).copyWith(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  isDense: true,
-                  filled: true,
-                  fillColor: Theme.of(context).cardColor,
-                ),
-            style: Theme.of(context).textTheme.bodySmall,
+            style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurface),
+            decoration: AppDecoration.customInputDecoration(context, hintText: hint ?? 'Enter $label').copyWith(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              filled: true,
+              fillColor: theme.scaffoldBackgroundColor.withOpacity(0.5),
+            ),
           ),
         ],
       ),
     );
   }
 
+  // ── Bank transfer content ───────────────────────────────────────────────
   Widget _buildBankTransferContent() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 12),
-        ...controller.bankAccounts.asMap().entries.map((entry) {
-          final idx = entry.key;
-          final codeCtrl = controller.bankControllers[idx]!['code']!;
-          final numCtrl = controller.bankControllers[idx]!['number']!;
-          final holderCtrl = controller.bankControllers[idx]!['holder']!;
+        // Reactive account list
+        Obx(
+          () => Column(
+            children: controller.bankAccounts.asMap().entries.map((entry) {
+              final idx = entry.key;
+              final codeCtrl = controller.bankControllers[idx]!['code']!;
+              final numCtrl = controller.bankControllers[idx]!['number']!;
+              final holderCtrl = controller.bankControllers[idx]!['holder']!;
 
-          return Container(
-            margin: const EdgeInsets.only(bottom: 16),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.grey.withOpacity(0.05),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.grey.withOpacity(0.2)),
-            ),
-            child: Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              return Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: _bankColor.withOpacity(0.04),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: _bankColor.withOpacity(0.15)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text("Account #${idx + 1}", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                    InkWell(
-                      onTap: () => controller.removeBankAccount(idx),
-                      borderRadius: BorderRadius.circular(20),
-                      child: Padding(
-                        padding: const EdgeInsets.all(8.0),
-                        child: Icon(Remix.delete_bin_line, color: Colors.red[400], size: 18),
-                      ),
+                    Row(
+                      children: [
+                        // Account badge
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: _bankColor.withOpacity(0.15),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            'Account #${idx + 1}',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 11,
+                              color: _bankColor.withOpacity(0.85).withRed((_bankColor.red * 0.8).round()),
+                            ),
+                          ),
+                        ),
+                        const Spacer(),
+                        InkWell(
+                          onTap: () => controller.removeBankAccount(idx),
+                          borderRadius: BorderRadius.circular(20),
+                          child: Padding(
+                            padding: const EdgeInsets.all(4.0),
+                            child: Icon(
+                              Remix.delete_bin_line,
+                              color: Colors.redAccent.withOpacity(0.7),
+                              size: 15,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
+                    const SizedBox(height: 12),
+                    _field('Bank Code', codeCtrl, hint: 'e.g. BCA, MANDIRI'),
+                    _field('Account Number', numCtrl),
+                    _field('Holder Name', holderCtrl),
                   ],
                 ),
-                const SizedBox(height: 10),
-                _buildTextField('Bank Code', codeCtrl, hint: 'e.g. BCA, MANDIRI'),
-                _buildTextField('Account Number', numCtrl),
-                _buildTextField('Holder Name', holderCtrl),
+              );
+            }).toList(),
+          ),
+        ),
+
+        // Add bank account button
+        InkWell(
+          onTap: controller.addBankAccount,
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
+            decoration: BoxDecoration(
+              color: _bankColor.withOpacity(0.08),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: _bankColor.withOpacity(0.2)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Remix.add_line, size: 14, color: _bankColor),
+                const SizedBox(width: 6),
+                Text(
+                  'Add Bank Account',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: _bankColor,
+                  ),
+                ),
               ],
             ),
-          );
-        }),
-        TextButton.icon(
-          onPressed: controller.addBankAccount,
-          icon: const Icon(Remix.add_circle_line),
-          label: const Text('Add Bank Account'),
-          style: TextButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildSaveButton() {
-    return Align(
-      alignment: Alignment.topRight,
-      child: Obx(
-        () => DynamicButton(
-          isLoading: controller.isSaving.value,
-          onTap: controller.save,
-          builder: (_) => Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Remix.save_line, color: Colors.white, size: 20),
-              const SizedBox(width: 8),
-              Text(
-                AppHelper.translate('save').toTitleCase(),
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+  // ── Save button — right-aligned on desktop, full-width on mobile ─────────
+  Widget _buildSaveButton({required bool isDesktop}) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: isDesktop ? 0 : 20),
+      child: Align(
+        alignment: isDesktop ? Alignment.centerRight : Alignment.center,
+        child: Obx(
+          () => SizedBox(
+            width: isDesktop ? null : double.infinity,
+            child: DynamicButton(
+              isLoading: controller.isSaving.value,
+              onTap: controller.save,
+              borderRadius: BorderRadius.circular(12),
+              builder: (_) => Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Text(
+                  AppHelper.translate('save').toTitleCase(),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
+                ),
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -285,21 +356,30 @@ class _PaymentGatewaySettingScreenState extends State<PaymentGatewaySettingScree
   }
 }
 
-/// A professional, clean card widget for each gateway
+// ═══════════════════════════════════════════════════════════════════════════════
+// GATEWAY CARD
+//
+// Design signature: a 2 px top accent line that appears (and fades in) when
+// the gateway is enabled. Keeps state visible at a glance without clutter.
+// ═══════════════════════════════════════════════════════════════════════════════
 class _GatewayCard extends StatelessWidget {
   final String title;
+  final String subtitle;
   final IconData icon;
-  final Color iconColor;
+  final Color accentColor;
   final RxBool isEnabled;
   final RxBool? isTestMode;
   final List<Widget>? children;
   final Widget? customContent;
+  final bool isDesktop;
 
   const _GatewayCard({
     required this.title,
+    required this.subtitle,
     required this.icon,
-    required this.iconColor,
+    required this.accentColor,
     required this.isEnabled,
+    required this.isDesktop,
     this.isTestMode,
     this.children,
     this.customContent,
@@ -307,100 +387,240 @@ class _GatewayCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 24),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 20,
-            offset: const Offset(0, 4),
+    final theme = Theme.of(context);
+    final double hPad = isDesktop ? 18 : 14;
+    final double vPad = isDesktop ? 14 : 12;
+
+    return Obx(() {
+      final enabled = isEnabled.value;
+
+      return Container(
+        margin: EdgeInsets.only(bottom: isDesktop ? 14 : 10),
+        decoration: BoxDecoration(
+          color: theme.cardColor,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: enabled ? accentColor.withOpacity(0.16) : theme.dividerColor.withOpacity(0.08),
           ),
-        ],
-      ),
-      child: Column(
-        children: [
-          // Header Row
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: iconColor.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(icon, color: iconColor, size: 24),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                  ),
-                ),
-                Obx(
-                  () => Switch.adaptive(
-                    value: isEnabled.value,
-                    onChanged: (v) => isEnabled.value = v,
-                    activeColor: Theme.of(context).primaryColor,
-                  ),
-                ),
-              ],
+          boxShadow: [
+            BoxShadow(
+              color: enabled ? accentColor.withOpacity(0.04) : Colors.black.withOpacity(0.015),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
             ),
-          ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // ── Top accent line ────────────────────────────────────────
+              // Appears when enabled; this is the card's visual signature.
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 300),
+                height: 2.5,
+                color: enabled ? accentColor.withOpacity(0.7) : Colors.transparent,
+              ),
 
-          // Expandable Content
-          Obx(
-            () => AnimatedCrossFade(
-              firstChild: const SizedBox(width: double.infinity),
-              secondChild: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              // ── Header row ─────────────────────────────────────────────
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: hPad, vertical: vPad),
+                child: Row(
                   children: [
-                    Divider(height: 1, color: Theme.of(context).dividerColor),
-                    const SizedBox(height: 20),
+                    // Icon badge
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 250),
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: accentColor.withOpacity(enabled ? 0.1 : 0.05),
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: Icon(
+                        icon,
+                        color: enabled ? accentColor : accentColor.withOpacity(0.35),
+                        size: 16,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
 
-                    if (isTestMode != null) ...[
-                      Row(
+                    // Title + subtitle
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Test / Sandbox Mode',
-                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
-                                ),
-                                Text(
-                                  'Enable this to test payments without real charges.',
-                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey),
-                                ),
-                              ],
+                          Text(
+                            title,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: enabled ? theme.colorScheme.onSurface : theme.disabledColor,
                             ),
                           ),
-                          Switch.adaptive(
-                            value: isTestMode!.value,
-                            onChanged: (v) => isTestMode!.value = v,
-                            activeColor: Colors.orange,
+                          const SizedBox(height: 1),
+                          Text(
+                            subtitle,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              color: theme.disabledColor.withOpacity(0.65),
+                              height: 1.3,
+                            ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 24),
-                    ],
+                    ),
 
-                    // Config Fields
-                    if (children != null) ...children!,
-                    if (customContent != null) customContent!,
+                    // Enable/disable toggle (slightly scaled down)
+                    Transform.scale(
+                      scale: 0.85,
+                      alignment: Alignment.centerRight,
+                      child: Switch.adaptive(
+                        value: enabled,
+                        onChanged: (v) => isEnabled.value = v,
+                        activeColor: accentColor,
+                      ),
+                    ),
                   ],
                 ),
               ),
-              crossFadeState: isEnabled.value ? CrossFadeState.showSecond : CrossFadeState.showFirst,
-              duration: const Duration(milliseconds: 300),
+
+              // ── Expandable config area ─────────────────────────────────
+              AnimatedSize(
+                duration: const Duration(milliseconds: 280),
+                curve: Curves.easeInOut,
+                child: enabled
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Divider(
+                            height: 1,
+                            color: accentColor.withOpacity(0.1),
+                          ),
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(hPad, vPad, hPad, vPad),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // Test / sandbox toggle
+                                if (isTestMode != null) ...[
+                                  _TestModeRow(isTestMode: isTestMode!),
+                                  const SizedBox(height: 14),
+                                ],
+
+                                if (children != null) ...children!,
+                                if (customContent != null) customContent!,
+                              ],
+                            ),
+                          ),
+                        ],
+                      )
+                    : const SizedBox(width: double.infinity),
+              ),
+            ],
+          ),
+        ),
+      );
+    });
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// TEST MODE ROW — compact info-box style toggle
+// ═══════════════════════════════════════════════════════════════════════════════
+class _TestModeRow extends StatelessWidget {
+  final RxBool isTestMode;
+
+  const _TestModeRow({required this.isTestMode});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    const amber = Color(0xFFF59E0B);
+
+    return Obx(
+      () => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: amber.withOpacity(0.06),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: amber.withOpacity(0.18)),
+        ),
+        child: Row(
+          children: [
+            Icon(Remix.flask_line, size: 13, color: amber),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Sandbox / Test Mode',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                  Text(
+                    'No real charges applied',
+                    style: TextStyle(fontSize: 10, color: theme.disabledColor),
+                  ),
+                ],
+              ),
+            ),
+            Transform.scale(
+              scale: 0.8,
+              alignment: Alignment.centerRight,
+              child: Switch.adaptive(
+                value: isTestMode.value,
+                onChanged: (v) => isTestMode.value = v,
+                activeColor: amber,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// INFO BANNER — reusable soft-tinted info strip
+// ═══════════════════════════════════════════════════════════════════════════════
+class _InfoBanner extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String message;
+
+  const _InfoBanner({
+    required this.icon,
+    required this.color,
+    required this.message,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.06),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withOpacity(0.15)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 13, color: color),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                fontSize: 11.5,
+                color: theme.disabledColor,
+                height: 1.4,
+              ),
             ),
           ),
         ],

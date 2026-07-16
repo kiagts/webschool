@@ -6,8 +6,11 @@ enum SupportTicketStatus { open, inProgress, resolved, closed }
 
 class SupportTicketModel {
   final String? id;
-  final String studentId;
-  final String departmentId;
+  final String userId; // Diubah dari studentId
+  final String userName; // Field denormalisasi
+  final String userRole; // Field denormalisasi
+  final String? userImage; // Field denormalisasi
+  final String? departmentId; // Menjadi nullable
   final String title;
   final String? topicId;
   final String? notice;
@@ -17,8 +20,11 @@ class SupportTicketModel {
 
   SupportTicketModel({
     this.id,
-    required this.studentId,
-    required this.departmentId,
+    required this.userId,
+    required this.userName,
+    required this.userRole,
+    this.userImage,
+    this.departmentId,
     required this.title,
     this.topicId,
     this.notice,
@@ -31,8 +37,11 @@ class SupportTicketModel {
     Map<String, dynamic> data = document.exists ? document.data() as Map<String, dynamic> : {};
     return SupportTicketModel(
       id: document.id,
-      studentId: data['student_id'] as String? ?? '',
-      departmentId: data['department_id'] as String? ?? '',
+      userId: data['user_id'] as String? ?? '',
+      userName: data['user_name'] as String? ?? 'Unknown',
+      userRole: data['user_role'] as String? ?? 'user',
+      userImage: data['user_image'] as String?,
+      departmentId: data['department_id'] as String?,
       title: data['title'] as String? ?? '',
       topicId: data['topic_id'] as String?,
       notice: data['notice'] as String?,
@@ -44,7 +53,10 @@ class SupportTicketModel {
 
   Map<String, dynamic> toFirestore({bool exceptNull = false}) {
     final Map<String, dynamic> jsonMap = {
-      'student_id': studentId,
+      'user_id': userId,
+      'user_name': userName,
+      'user_role': userRole,
+      'user_image': userImage,
       'department_id': departmentId,
       'title': title,
       'topic_id': topicId,

@@ -1,3 +1,4 @@
+// support_ticket_detail_controller.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -11,30 +12,58 @@ import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
+// Import list controller untuk sinkronisasi lokal
+import 'support_ticket_list_controller.dart';
+
 class SupportTicketDetailController extends GetxController {
-  final SupportTicketModel ticket;
-  SupportTicketDetailController({required this.ticket});
+  final String ticketId;
+  SupportTicketDetailController({required this.ticketId});
 
   final dbRefs = Get.find<FirestoreReferences>();
   final userController = Get.find<UserController>();
+
+  final ticket = Rxn<SupportTicketModel>(); // Jadikan reactive karena di-fetch dari ID
   final messages = RxList<SupportMessage>([]);
   final messageController = TextEditingController();
   final fileImage = Rxn<XFile>();
   final selectedStatus = Rx<String?>(null);
+
   final isLoading = RxBool(false);
+  final isFetchingTicket = RxBool(true);
   final users = RxMap<String, UserModel>({});
   final firstLoad = RxBool(true);
-  DocumentSnapshot? lastDocument; // For pagination
+  DocumentSnapshot? lastDocument;
 
   @override
   void onInit() {
     super.onInit();
-    selectedStatus.value = ticket.status;
-    _fetchInitialMessages();
-    _listenToMessages();
+    _initializeData();
   }
 
-  CollectionReference get _messagesRef => dbRefs.supportTicketsRef.doc(ticket.id).collection('messages');
+  CollectionReference get _messagesRef => dbRefs.supportTicketsRef.doc(ticketId).collection('messages');
+
+  Future<void> _initializeData() async {
+    try {
+      isFetchingTicket.value = true;
+
+      // Fetch data ticket utama untuk mendukung deep-linking
+      final ticketDoc = await dbRefs.supportTicketsRef.doc(ticketId).get();
+      if (!ticketDoc.exists) {
+        isFetchingTicket.value = false;
+        return;
+      }
+
+      ticket.value = SupportTicketModel.fromFirestore(ticketDoc);
+      selectedStatus.value = ticket.value?.status;
+
+      await _fetchInitialMessages();
+      _listenToMessages();
+    } catch (e) {
+      isFetchingTicket.value = false;
+    } finally {
+      isFetchingTicket.value = false;
+    }
+  }
 
   Future<void> _fetchInitialMessages() async {
     final snapshot = await _messagesRef.orderBy('sent_at', descending: true).limit(50).get();
@@ -43,13 +72,12 @@ class SupportTicketDetailController extends GetxController {
       lastDocument = snapshot.docs.last;
     }
     await _fetchUsers();
-    firstLoad.value = false; // Set to false after initial load
+    firstLoad.value = false;
   }
 
   void _listenToMessages() {
     _messagesRef.orderBy('sent_at', descending: true).limit(50).snapshots().listen((snapshot) {
       if (!firstLoad.value) {
-        // Only update after initial load
         messages.assignAll(snapshot.docs.map<SupportMessage>((doc) => SupportMessage.fromFirestore(doc)).toList());
         if (snapshot.docs.isNotEmpty) {
           lastDocument = snapshot.docs.last;
@@ -72,7 +100,8 @@ class SupportTicketDetailController extends GetxController {
   }
 
   Future<void> _fetchUsers() async {
-    final userIds = messages.map((msg) => msg.senderId).toSet().toList()..add(ticket.studentId);
+    if (ticket.value == null) return;
+    final userIds = messages.map((msg) => msg.senderId).toSet().toList()..add(ticket.value!.userId);
     final existingUserIds = users.keys.toSet();
     final newUserIds = userIds.where((id) => !existingUserIds.contains(id)).toList();
 
@@ -99,7 +128,7 @@ class SupportTicketDetailController extends GetxController {
 
     if (fileImage.value != null) {
       final fileName = '${DateTime.now().millisecondsSinceEpoch}.jpg';
-      final uploadPath = '${dbRefs.schoolId.value}/support_tickets/${ticket.id}/$fileName';
+      final uploadPath = '${dbRefs.schoolId.value}/support_tickets/$ticketId/$fileName';
       final uploadTask = await StorageService.uploadFile(file: fileImage.value!, path: uploadPath, contentType: 'image/jpeg');
       if (uploadTask != null) {
         imageUrl = await uploadTask.ref.getDownloadURL();
@@ -117,7 +146,7 @@ class SupportTicketDetailController extends GetxController {
     messageController.clear();
     fileImage.value = null;
 
-    await dbRefs.supportTicketsRef.doc(ticket.id).update({
+    await dbRefs.supportTicketsRef.doc(ticketId).update({
       'updated_at': FieldValue.serverTimestamp(),
     });
   }
@@ -126,14 +155,49 @@ class SupportTicketDetailController extends GetxController {
     if (newStatus == selectedStatus.value) return;
     isLoading.value = true;
 
-    await dbRefs.supportTicketsRef.doc(ticket.id).update({
-      'status': newStatus,
-      'updated_at': FieldValue.serverTimestamp(),
-    });
+    try {
+      await dbRefs.supportTicketsRef.doc(ticketId).update({
+        'status': newStatus,
+        'updated_at': FieldValue.serverTimestamp(),
+      });
 
-    selectedStatus.value = newStatus;
+      selectedStatus.value = newStatus;
 
-    isLoading.value = false;
+      // UPDATE DATA LOKAL TANPA RE-FETCH QUERY
+      if (Get.isRegistered<SupportTicketListController>()) {
+        final listController = Get.find<SupportTicketListController>();
+        final index = listController.items.indexWhere((t) => t.id == ticketId);
+
+        if (index != -1) {
+          final currentTicket = listController.items[index];
+
+          // Buat instance ticket baru dengan status update
+          final updatedTicket = SupportTicketModel(
+            id: currentTicket.id,
+            userId: currentTicket.userId,
+            userName: currentTicket.userName,
+            userRole: currentTicket.userRole,
+            userImage: currentTicket.userImage,
+            departmentId: currentTicket.departmentId,
+            title: currentTicket.title,
+            topicId: currentTicket.topicId,
+            notice: currentTicket.notice,
+            status: newStatus, // Status terupdate
+            createdAt: currentTicket.createdAt,
+            updatedAt: Timestamp.now(),
+          );
+
+          listController.items[index] = updatedTicket;
+
+          // Hitung ulang kalkulasi statistik lokal
+          listController.reCalculateStats();
+        }
+      }
+    } catch (e) {
+      AppSnackbar.error(context, 'Failed to update status: $e');
+    } finally {
+      isLoading.value = false;
+    }
   }
 
   Color getStatusColor(String? status) {

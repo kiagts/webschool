@@ -43,20 +43,8 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
     final button = InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
-      child: Container(
+      child: Padding(
         padding: padding,
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor.withOpacity(0.5),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: isDark ? Colors.white10 : Colors.transparent, width: 1.5),
-          boxShadow: [
-            BoxShadow(
-              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.03),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
         child: Icon(icon, color: iconColor, size: iconSize), // Menggunakan iconColor & iconSize kustom
       ),
     );
@@ -217,6 +205,7 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
                           height: 26,
                           borderRadius: 26,
                           imageUrl: user?.image,
+                          bgColor: AppHelper.getBgImageColor(user?.id),
                           initial: AppHelper.getInitials(user?.name),
                         ),
                         const SizedBox(width: 4),
@@ -400,7 +389,14 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
             padding: const EdgeInsets.all(16.0),
             child: Row(
               children: [
-                ImageWidget(width: 36, height: 36, borderRadius: 36, imageUrl: user?.image, initial: AppHelper.getInitials(user?.name)),
+                ImageWidget(
+                  width: 36,
+                  height: 36,
+                  borderRadius: 36,
+                  imageUrl: user?.image,
+                  initial: AppHelper.getInitials(user?.name),
+                  bgColor: AppHelper.getBgImageColor(user?.id),
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

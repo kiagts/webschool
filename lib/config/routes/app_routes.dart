@@ -275,11 +275,11 @@ class AppRoutes {
                   return null;
                 },
                 pageBuilder: (context, state) {
-                  final ticket = state.extra as SupportTicketModel;
+                  final ticketId = state.pathParameters['id']!;
                   return buildPageWithTransition(
                     SupportTicketDetailScreen(
-                      ticket: ticket,
-                      key: ValueKey(state.pathParameters['id']!),
+                      ticketId: ticketId,
+                      key: ValueKey(ticketId),
                     ),
                     state,
                     type: TransitionType.slideFromRight,

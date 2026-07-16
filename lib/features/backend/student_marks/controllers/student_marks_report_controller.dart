@@ -43,10 +43,10 @@ class StudentMarksReportController extends GetxController {
     firstLoading.value = true;
     try {
       DateTime now = await AppService.getInternetTime() ?? DateTime.now();
-      selectedDateRange.value = drp.DateRange(
-        DateTime(now.year, now.month, 1),
-        DateTime(now.year, now.month + 1, 0, 23, 59, 59),
-      );
+      // selectedDateRange.value = drp.DateRange(
+      //   DateTime(now.year, now.month, 1),
+      //   DateTime(now.year, now.month + 1, 0, 23, 59, 59),
+      // );
 
       final studentId = user.value?.id ?? 'xxx';
       listClassroom.value = await AcademyService.getStudentClassroom(studentId);

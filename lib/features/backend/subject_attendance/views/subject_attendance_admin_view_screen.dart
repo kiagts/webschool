@@ -6,6 +6,7 @@ import 'package:excel/excel.dart' as excel_package;
 import 'package:file_saver/file_saver.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart'; // Import ini dibutuhkan untuk ScrollDirection
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
@@ -17,6 +18,7 @@ import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/shared_components/backend/widget/subject_select_bottom_sheet.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
@@ -64,14 +66,41 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
   Color get _cardBg => Theme.of(context).cardColor;
   Color get _borderColor => Theme.of(context).dividerColor.withOpacity(0.08);
 
+  // Scroll & Animation Controllers untuk efek Hide on Scroll pada FAB
+  late ScrollController _scrollController;
+  late AnimationController _fabAnimationController;
+  late Animation<Offset> _fabAnimation;
+
   @override
   void initState() {
     super.initState();
     controller = Get.put(SubjectAttendanceAdminViewController(classroom: widget.classroom), tag: widget.classroom.id);
+
+    // Setup Animasi & Scroll Listener
+    _scrollController = ScrollController();
+    _fabAnimationController = AnimationController(vsync: this, duration: const Duration(milliseconds: 250));
+    _fabAnimation = Tween<Offset>(begin: const Offset(0, 2.0), end: Offset.zero).animate(
+      CurvedAnimation(parent: _fabAnimationController, curve: Curves.easeOut),
+    );
+    _fabAnimationController.forward();
+
+    _scrollController.addListener(() {
+      if (_scrollController.position.userScrollDirection == ScrollDirection.reverse) {
+        if (_fabAnimationController.isCompleted || _fabAnimationController.status == AnimationStatus.forward) {
+          _fabAnimationController.reverse(); // Sembunyikan dengan sliding ke bawah
+        }
+      } else if (_scrollController.position.userScrollDirection == ScrollDirection.forward) {
+        if (_fabAnimationController.isDismissed || _fabAnimationController.status == AnimationStatus.reverse) {
+          _fabAnimationController.forward(); // Tampilkan kembali dengan sliding ke atas
+        }
+      }
+    });
   }
 
   @override
   void dispose() {
+    _scrollController.dispose();
+    _fabAnimationController.dispose();
     Get.delete<SubjectAttendanceAdminViewController>(tag: widget.classroom.id);
     super.dispose();
   }
@@ -119,85 +148,15 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
     }
   }
 
+  // --- MENGGUNAKAN MODULAR BOTTOM SHEET ---
   void _openSubjectPicker() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (context) {
-        return Container(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.7),
-          padding: const EdgeInsets.only(top: 16, bottom: 24, left: 24, right: 24),
-          decoration: BoxDecoration(
-            color: _cardBg,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 5,
-                  decoration: BoxDecoration(color: _borderColor, borderRadius: BorderRadius.circular(10)),
-                ),
-              ),
-              const SizedBox(height: 24),
-              Text(
-                AppHelper.translate('subject').toUpperCase(),
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: _textSecondary, letterSpacing: 1.2),
-              ),
-              const SizedBox(height: 16),
-              Expanded(
-                child: Obx(
-                  () => controller.subjects.isEmpty
-                      ? Center(
-                          child: Text(AppHelper.translate('data_not_found'), style: TextStyle(color: _textSecondary, fontSize: 13)),
-                        )
-                      : ListView.separated(
-                          padding: EdgeInsets.zero,
-                          physics: const BouncingScrollPhysics(),
-                          itemCount: controller.subjects.length,
-                          separatorBuilder: (_, __) => Divider(height: 1, color: _borderColor),
-                          itemBuilder: (context, index) {
-                            final subject = controller.subjects[index];
-                            final isSelected = controller.selectedSubject.value?.id == subject.id;
-                            return ListTile(
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                              tileColor: isSelected ? _primarySoft.withOpacity(0.08) : Colors.transparent,
-                              leading: ImageWidget(
-                                borderRadius: 12,
-                                width: 40,
-                                height: 40,
-                                imageUrl: subject.image,
-                                initial: AppHelper.getInitials(subject.name),
-                                bgColor: AppHelper.getBgImageColor(subject.id),
-                                initialFontSize: 14,
-                              ),
-                              title: Text(
-                                subject.name ?? '',
-                                style: TextStyle(
-                                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                                  fontSize: 14,
-                                  color: isSelected ? _primarySoft : _textPrimary,
-                                ),
-                              ),
-                              trailing: isSelected ? Icon(Remix.check_line, color: _primarySoft, size: 20) : null,
-                              onTap: () {
-                                controller.selectedSubject.value = subject;
-                                controller.getAttendance();
-                                Navigator.pop(context);
-                              },
-                            );
-                          },
-                        ),
-                ),
-              ),
-            ],
-          ),
-        );
+    SubjectSelectBottomSheet.show(
+      context,
+      subjects: controller.subjects,
+      selectedSubject: controller.selectedSubject.value,
+      onSubjectSelected: (subject) {
+        controller.selectedSubject.value = subject;
+        controller.getAttendance();
       },
     );
   }
@@ -884,7 +843,6 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
   }
 
   void exportToExcel() async {
-    // [LOGIC EXPORT SAMA SEPERTI SEBELUMNYA]
     if (isExporting) return;
     setState(() => isExporting = true);
 
@@ -1058,8 +1016,6 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
 
   // --- MODERN DATA GRID UNTUK DESKTOP (SUDAH DI PERBAIKI MIN_WIDTH NYA AGAR TIDAK OVERFLOW) ---
   Widget _buildModernDataGrid(BoxConstraints constraints) {
-    // PERBAIKAN: Menambahkan total 532 pixel untuk semua kolom static + margin
-    // # (40) + SizedBox(12) + Name(180) + %(60) + P(40) + A(40) + I(40) + S(40) + Trend(80) = 532px
     double minNeededWidth = 532 + (controller.listData.length * 70);
     double targetWidth = math.max(constraints.maxWidth, minNeededWidth);
 
@@ -1385,8 +1341,9 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
     final double horizontalPadding = isTablet ? 40.0 : 16.0;
 
     return ListView(
+      controller: _scrollController, // <--- Memberikan scroll controller
       physics: const BouncingScrollPhysics(),
-      padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 12),
+      padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 16),
       children: [
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -1445,83 +1402,68 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1200), // Max Width 1200 Tetap Terjaga
         child: ListView(
+          controller: _scrollController, // <--- Memberikan scroll controller
           physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(32),
           children: [
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: [
-                  if (!_isDark) BoxShadow(color: _accentGlow, blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10)),
-                ],
-                border: Border.all(color: _isDark ? Colors.white.withOpacity(0.05) : Colors.white.withOpacity(0.5), width: 2),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              child: Row(
                 children: [
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    physics: const BouncingScrollPhysics(),
-                    child: Row(
-                      children: [
-                        _buildPillFilter(
-                          icon: Remix.book_3_line,
-                          text: controller.selectedSubject.value?.name ?? AppHelper.translate('select_subject'),
-                          isPrimary: controller.selectedSubject.value != null,
-                          onTap: _openSubjectPicker,
-                        ),
-                        const SizedBox(width: 12),
-                        Obx(() {
-                          final range = controller.selectedDateRange.value;
-                          final dateText = range == null ? AppHelper.translate('all_dates') : "${AppHelper.dateFormat(timestamp: Timestamp.fromDate(range.start), format: 'd MMM')} - ${AppHelper.dateFormat(timestamp: Timestamp.fromDate(range.end), format: 'd MMM')}";
-
-                          return _buildPillFilter(
-                            icon: Remix.calendar_event_line,
-                            text: dateText,
-                            isPrimary: range != null,
-                            onTap: () => _pickDateRange(context),
-                          );
-                        }),
-                        const SizedBox(width: 12),
-                        _buildPillFilter(
-                          icon: Remix.add_line,
-                          text: "Add Session",
-                          isPrimary: true,
-                          onTap: () {
-                            if (controller.selectedSubject.value == null) {
-                              AppSnackbar.error(context, AppHelper.translate('please_select_subject_first'));
-                              return;
-                            }
-                            controller.getToAdd(context);
-                          },
-                        ),
-                      ],
-                    ),
+                  _buildPillFilter(
+                    icon: Remix.book_3_line,
+                    text: controller.selectedSubject.value?.name ?? AppHelper.translate('select_subject'),
+                    isPrimary: controller.selectedSubject.value != null,
+                    onTap: _openSubjectPicker,
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(width: 12),
+                  Obx(() {
+                    final range = controller.selectedDateRange.value;
+                    final dateText = range == null ? AppHelper.translate('all_dates') : "${AppHelper.dateFormat(timestamp: Timestamp.fromDate(range.start), format: 'd MMM')} - ${AppHelper.dateFormat(timestamp: Timestamp.fromDate(range.end), format: 'd MMM')}";
 
-                  if (controller.isLoading.value || controller.gettingStudent.value)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 60),
-                      child: Center(child: LoadingAnimationWidget()),
-                    )
-                  else if (controller.listData.isEmpty)
-                    _buildEmptyState()
-                  else
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildStatisticsGrid(context),
-                        const SizedBox(height: 24),
-                        _buildModernDataGrid(constraints),
-                        SizedBox(height: MediaQuery.of(context).padding.bottom + 80),
-                      ],
-                    ),
+                    return _buildPillFilter(
+                      icon: Remix.calendar_event_line,
+                      text: dateText,
+                      isPrimary: range != null,
+                      onTap: () => _pickDateRange(context),
+                    );
+                  }),
+                  const SizedBox(width: 12),
+                  _buildPillFilter(
+                    icon: Remix.add_line,
+                    text: "Add Session",
+                    isPrimary: true,
+                    onTap: () {
+                      if (controller.selectedSubject.value == null) {
+                        AppSnackbar.error(context, AppHelper.translate('please_select_subject_first'));
+                        return;
+                      }
+                      controller.getToAdd(context);
+                    },
+                  ),
                 ],
               ),
             ),
+            const SizedBox(height: 24),
+
+            if (controller.isLoading.value || controller.gettingStudent.value)
+              const Padding(
+                padding: EdgeInsets.only(top: 60),
+                child: Center(child: LoadingAnimationWidget()),
+              )
+            else if (controller.listData.isEmpty)
+              _buildEmptyState()
+            else
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildStatisticsGrid(context),
+                  const SizedBox(height: 24),
+                  _buildModernDataGrid(constraints),
+                  SizedBox(height: MediaQuery.of(context).padding.bottom + 80),
+                ],
+              ),
           ],
         ),
       ),
@@ -1531,23 +1473,27 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
   @override
   Widget build(BuildContext context) {
     bool isDesktop = ResponsiveBuilder.isDesktop(context);
-    final scaffoldBg = isDesktop ? (_isDark ? Theme.of(context).scaffoldBackgroundColor : _bgScaffold) : Theme.of(context).cardColor;
+    final scaffoldBg = _isDark ? Theme.of(context).scaffoldBackgroundColor : _bgScaffold;
 
     return Obx(
       () => Scaffold(
         backgroundColor: scaffoldBg,
+        // --- MENERAPKAN SLIDE TRANSITION PADA FAB ---
         floatingActionButton: !isDesktop
-            ? FloatingActionButton(
-                onPressed: () {
-                  if (controller.selectedSubject.value == null) {
-                    AppSnackbar.error(context, AppHelper.translate('please_select_subject_first'));
-                    return;
-                  }
-                  controller.getToAdd(context);
-                },
-                backgroundColor: _primarySoft,
-                elevation: 4,
-                child: const Icon(Remix.add_line, color: Colors.white, size: 22),
+            ? SlideTransition(
+                position: _fabAnimation,
+                child: FloatingActionButton(
+                  onPressed: () {
+                    if (controller.selectedSubject.value == null) {
+                      AppSnackbar.error(context, AppHelper.translate('please_select_subject_first'));
+                      return;
+                    }
+                    controller.getToAdd(context);
+                  },
+                  backgroundColor: _primarySoft,
+                  elevation: 4,
+                  child: const Icon(Remix.add_line, color: Colors.white, size: 22),
+                ),
               )
             : null,
         appBar: AppBar(
@@ -1574,12 +1520,34 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
               ),
           ],
         ),
-
-        // --- RESPONSIVE BUILDER TERAPLIKASIKAN ---
-        body: ResponsiveBuilder(
-          mobileBuilder: (context, constraints) => _buildMobileTabletLayout(context, isTablet: false),
-          tabletBuilder: (context, constraints) => _buildMobileTabletLayout(context, isTablet: true),
-          desktopBuilder: (context, constraints) => _buildDesktopLayout(context, constraints),
+        // PENEMPATAN CARD WRAPPER UNIVERSAL DI DALAM BODY
+        body: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1200),
+            child: Container(
+              margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
+              decoration: BoxDecoration(
+                color: _cardBg,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                boxShadow: [
+                  if (isDesktop && !_isDark) BoxShadow(color: _accentGlow, blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10)),
+                ],
+                border: Border.all(
+                  color: _isDark ? Colors.white.withOpacity(0.05) : _borderColor,
+                  width: 1,
+                ),
+              ),
+              child: ClipRRect(
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                child: ResponsiveBuilder(
+                  mobileBuilder: (context, constraints) => _buildMobileTabletLayout(context, isTablet: false),
+                  tabletBuilder: (context, constraints) => _buildMobileTabletLayout(context, isTablet: true),
+                  desktopBuilder: (context, constraints) => _buildDesktopLayout(context, constraints),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

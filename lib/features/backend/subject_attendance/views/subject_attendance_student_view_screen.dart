@@ -1,13 +1,10 @@
 import 'dart:math' as math;
 
-import 'package:animate_do/animate_do.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/attendance/subject_attendance_model.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
@@ -15,6 +12,7 @@ import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/shared_components/backend/widget/subject_select_bottom_sheet.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
@@ -51,7 +49,7 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
   Color get _colorSick => const Color(0xFFF59E0B); // Amber
   Color get _colorNa => _isDark ? const Color(0xFF4B5563) : const Color(0xFFD1D5DB);
 
-  // Timeline Line Color - Solid Gray for Light/Dark mode (no opacity issues)
+  // Timeline Line Color - Solid Gray for Light/Dark mode
   Color get _timelineLineColor => _isDark ? const Color(0xFF374151) : const Color(0xFFD1D5DB);
 
   Color get _textPrimary => Theme.of(context).colorScheme.onSurface;
@@ -149,104 +147,13 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
   }
 
   void _openSubjectPicker() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (context) {
-        return Container(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.7),
-          padding: const EdgeInsets.only(top: 16, bottom: 24, left: 24, right: 24),
-          decoration: BoxDecoration(
-            color: _cardBg,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(color: _borderColor, borderRadius: BorderRadius.circular(10)),
-                ),
-              ),
-              const SizedBox(height: 24),
-              Text(
-                AppHelper.translate('subject').toUpperCase(),
-                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: _textSecondary, letterSpacing: 1.0),
-              ),
-              const SizedBox(height: 16),
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                tileColor: controller.selectedSubject.value == null ? _primarySoft.withOpacity(0.08) : Colors.transparent,
-                leading: Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(color: _borderColor, borderRadius: BorderRadius.circular(10)),
-                  child: Icon(Remix.book_3_line, size: 16, color: _textSecondary),
-                ),
-                title: Text(
-                  AppHelper.translate('all_subjects').toTitleCase(),
-                  style: TextStyle(fontWeight: controller.selectedSubject.value == null ? FontWeight.w600 : FontWeight.w500, fontSize: 13, color: controller.selectedSubject.value == null ? _primarySoft : _textPrimary),
-                ),
-                onTap: () {
-                  controller.selectedSubject.value = null;
-                  controller.refreshData();
-                  Navigator.pop(context);
-                },
-              ),
-              Expanded(
-                child: Obx(
-                  () => controller.listSubject.isEmpty
-                      ? Center(
-                          child: Text(AppHelper.translate('data_not_found'), style: TextStyle(color: _textSecondary, fontSize: 12)),
-                        )
-                      : ListView.separated(
-                          padding: EdgeInsets.zero,
-                          physics: const BouncingScrollPhysics(),
-                          itemCount: controller.listSubject.length,
-                          separatorBuilder: (_, __) => Divider(height: 1, color: _borderColor),
-                          itemBuilder: (context, index) {
-                            final subject = controller.listSubject[index];
-                            final isSelected = controller.selectedSubject.value?.id == subject.id;
-                            return ListTile(
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                              tileColor: isSelected ? _primarySoft.withOpacity(0.08) : Colors.transparent,
-                              leading: ImageWidget(
-                                borderRadius: 10,
-                                width: 36,
-                                height: 36,
-                                imageUrl: subject.image,
-                                initial: AppHelper.getInitials(subject.name),
-                                bgColor: AppHelper.getBgImageColor(subject.id),
-                                initialFontSize: 12,
-                              ),
-                              title: Text(
-                                subject.name ?? '',
-                                style: TextStyle(
-                                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                                  fontSize: 13,
-                                  color: isSelected ? _primarySoft : _textPrimary,
-                                ),
-                              ),
-                              trailing: isSelected ? Icon(Remix.check_line, color: _primarySoft, size: 18) : null,
-                              onTap: () {
-                                controller.selectedSubject.value = subject;
-                                controller.refreshData();
-                                Navigator.pop(context);
-                              },
-                            );
-                          },
-                        ),
-                ),
-              ),
-            ],
-          ),
-        );
+    SubjectSelectBottomSheet.show(
+      context,
+      subjects: controller.listSubject,
+      selectedSubject: controller.selectedSubject.value,
+      onSubjectSelected: (subject) {
+        controller.selectedSubject.value = subject;
+        controller.getAttendance();
       },
     );
   }
@@ -524,6 +431,7 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
       return ListView.builder(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
+        padding: EdgeInsets.zero,
         itemCount: sortedDates.length,
         itemBuilder: (context, index) {
           DateTime date = sortedDates[index];
@@ -590,9 +498,9 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 8.0),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10), // Matched child padding
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                     decoration: BoxDecoration(
-                      color: _cardBg, // Exact match with child
+                      color: _cardBg,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: _borderColor),
                     ),
@@ -692,9 +600,9 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
         final color = attStatusHex(status);
         final slots = attendance.slotNumbers?.map((n) => '$n').join(', ') ?? '-';
         return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10), // Matched parent padding
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            color: _cardBg, // Exact match with parent
+            color: _cardBg,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: _borderColor),
           ),
@@ -1048,7 +956,7 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
   @override
   Widget build(BuildContext context) {
     bool isDesktop = ResponsiveBuilder.isDesktop(context);
-    final scaffoldBg = isDesktop ? (_isDark ? Theme.of(context).scaffoldBackgroundColor : _bgScaffold) : Theme.of(context).cardColor;
+    final scaffoldBg = _isDark ? Theme.of(context).scaffoldBackgroundColor : _bgScaffold;
 
     return Scaffold(
       backgroundColor: scaffoldBg,
@@ -1086,79 +994,80 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1200),
-          child: ListView(
-            physics: const BouncingScrollPhysics(),
-            padding: isDesktop ? const EdgeInsets.all(24) : const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            children: [
-              Container(
-                padding: isDesktop ? const EdgeInsets.all(24) : EdgeInsets.zero,
-                decoration: BoxDecoration(
-                  color: isDesktop ? Theme.of(context).cardColor : Colors.transparent,
-                  borderRadius: isDesktop ? BorderRadius.circular(24) : BorderRadius.zero,
-                  boxShadow: [
-                    if (isDesktop && !_isDark) BoxShadow(color: _accentGlow, blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10)),
-                  ],
-                  border: isDesktop ? Border.all(color: _isDark ? Colors.white.withOpacity(0.05) : Colors.white.withOpacity(0.5), width: 2) : null,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            physics: const BouncingScrollPhysics(),
-                            child: Row(
-                              children: [
-                                _buildPillFilter(
-                                  icon: Remix.book_3_line,
-                                  text: controller.selectedSubject.value?.name ?? AppHelper.translate('all_subjects'),
-                                  isPrimary: controller.selectedSubject.value != null,
-                                  onTap: _openSubjectPicker,
-                                ),
-                                const SizedBox(width: 12),
-                                Obx(() {
-                                  final dateText = (controller.startDate.value != null && controller.endDate.value != null)
-                                      ? "${AppHelper.dateFormat(timestamp: Timestamp.fromDate(controller.startDate.value!), format: 'd MMM')} - ${AppHelper.dateFormat(timestamp: Timestamp.fromDate(controller.endDate.value!), format: 'd MMM')}"
-                                      : AppHelper.translate('all_dates');
-
-                                  return _buildPillFilter(
-                                    icon: Remix.calendar_event_line,
-                                    text: dateText,
-                                    isPrimary: controller.startDate.value != null,
-                                    onTap: () => _pickDateRange(context),
-                                  );
-                                }),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Container(
-                          decoration: BoxDecoration(
-                            color: _isDark ? Colors.white.withOpacity(0.05) : Colors.black.withOpacity(0.03),
-                            shape: BoxShape.circle,
-                          ),
-                          child: IconButton(
-                            icon: Icon(Remix.refresh_line, size: 18, color: _textPrimary),
-                            tooltip: AppHelper.translate('refresh'),
-                            onPressed: () => controller.refreshData(),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-
-                    _buildStatisticsGrid(context),
-                    const SizedBox(height: 24),
-
-                    Obx(() => controller.isCalendarView.value ? _buildAlignedCalendarGrid() : _buildTimelineListView()),
-                    SizedBox(height: MediaQuery.of(context).padding.bottom),
-                  ],
-                ),
+          child: Container(
+            margin: isDesktop ? const EdgeInsets.symmetric(horizontal: 24) : EdgeInsets.zero,
+            decoration: BoxDecoration(
+              color: _cardBg,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              boxShadow: [
+                if (isDesktop && !_isDark) BoxShadow(color: _accentGlow, blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10)),
+              ],
+              border: Border.all(
+                color: _isDark ? Colors.white.withOpacity(0.05) : _borderColor,
+                width: 1,
               ),
-            ],
+            ),
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              child: ListView(
+                physics: const BouncingScrollPhysics(),
+                padding: isDesktop ? const EdgeInsets.all(32) : const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          physics: const BouncingScrollPhysics(),
+                          child: Row(
+                            children: [
+                              _buildPillFilter(
+                                icon: Remix.book_3_line,
+                                text: controller.selectedSubject.value?.name ?? AppHelper.translate('all_subjects'),
+                                isPrimary: controller.selectedSubject.value != null,
+                                onTap: _openSubjectPicker,
+                              ),
+                              const SizedBox(width: 12),
+                              Obx(() {
+                                final dateText = (controller.startDate.value != null && controller.endDate.value != null)
+                                    ? "${AppHelper.dateFormat(timestamp: Timestamp.fromDate(controller.startDate.value!), format: 'd MMM')} - ${AppHelper.dateFormat(timestamp: Timestamp.fromDate(controller.endDate.value!), format: 'd MMM')}"
+                                    : AppHelper.translate('all_dates');
+
+                                return _buildPillFilter(
+                                  icon: Remix.calendar_event_line,
+                                  text: dateText,
+                                  isPrimary: controller.startDate.value != null,
+                                  onTap: () => _pickDateRange(context),
+                                );
+                              }),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: _isDark ? Colors.white.withOpacity(0.05) : Colors.black.withOpacity(0.03),
+                          shape: BoxShape.circle,
+                        ),
+                        child: IconButton(
+                          icon: Icon(Remix.refresh_line, size: 18, color: _textPrimary),
+                          tooltip: AppHelper.translate('refresh'),
+                          onPressed: () => controller.refreshData(),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+
+                  _buildStatisticsGrid(context),
+                  const SizedBox(height: 24),
+
+                  Obx(() => controller.isCalendarView.value ? _buildAlignedCalendarGrid() : _buildTimelineListView()),
+                  SizedBox(height: MediaQuery.of(context).padding.bottom + 40),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -1190,7 +1099,6 @@ class _TimelineNodePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Garis solid (tanpa opacity) dan lebih tipis
     final strokePaint = Paint()
       ..color = lineColor
       ..strokeWidth = 1.0
@@ -1204,41 +1112,34 @@ class _TimelineNodePainter extends CustomPainter {
     final double nodeY = size.height / 2;
 
     if (type == TimelineNodeType.parent) {
-      // Jika BUKAN grup paling awal, tarik garis dari atas (supaya terhubung dengan grup sebelumnya)
       if (!isFirstGroup) {
         canvas.drawLine(Offset(startX, 0), Offset(startX, nodeY), strokePaint);
       }
 
-      // Tarik garis ke bawah (selama bukan grup terakhir yang tidak punya anak)
       if (!isLastGroup || hasChildren) {
         canvas.drawLine(Offset(startX, nodeY), Offset(startX, size.height), strokePaint);
       }
 
-      // Lingkaran parent
       final circlePaint = Paint()
         ..color = nodeColor
         ..strokeWidth = 2.0
         ..style = PaintingStyle.stroke;
 
-      canvas.drawCircle(Offset(startX, nodeY), 6, Paint()..color = bgColor); // hapus garis di belakang
+      canvas.drawCircle(Offset(startX, nodeY), 6, Paint()..color = bgColor);
       canvas.drawCircle(Offset(startX, nodeY), 6, circlePaint);
       canvas.drawCircle(Offset(startX, nodeY), 2.5, fillPaint);
     } else {
-      // Garis vertikal menembus lurus kecuali pada anak terakhir di grup paling akhir
       if (isLastGroup && isLastChild) {
         canvas.drawLine(Offset(startX, 0), Offset(startX, nodeY), strokePaint);
       } else {
         canvas.drawLine(Offset(startX, 0), Offset(startX, size.height), strokePaint);
       }
 
-      // Tarik jalur Bezier melengkung
-      // Dimulai agak jauh di atas tengah lalu berbelok melengkung ke kanan.
       final path = Path();
       path.moveTo(startX, nodeY - 12);
       path.quadraticBezierTo(startX, nodeY, size.width - 4, nodeY);
       canvas.drawPath(path, strokePaint);
 
-      // Titik anak panah
       canvas.drawCircle(Offset(size.width - 4, nodeY), 2.0, fillPaint);
     }
   }

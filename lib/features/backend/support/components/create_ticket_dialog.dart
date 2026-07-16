@@ -1,3 +1,4 @@
+// create_ticket_dialog.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -109,20 +110,29 @@ class CreateTicketDialog {
   Future<void> _createTicket(String title, String? topicId, String? notice) async {
     try {
       final user = controller.userController.userData.value!;
-      final admissionSnapshot = await controller.dbRefs.studentAdmissionRef.where('user_id', isEqualTo: user.id).limit(1).get();
+      String? resolvedDepartmentId;
 
-      if (admissionSnapshot.docs.isEmpty) {
-        AppSnackbar.error(context, AppHelper.translate('no_admission_found'));
-        return;
+      // Logika khusus untuk extract departmentId jika pengirim adalah siswa
+      if (user.role == 'student') {
+        final admissionSnapshot = await controller.dbRefs.studentAdmissionRef.where('user_id', isEqualTo: user.id).limit(1).get();
+
+        if (admissionSnapshot.docs.isEmpty) {
+          AppSnackbar.error(context, AppHelper.translate('no_admission_found'));
+          return;
+        }
+
+        final admission = StudentAdmissionModel.fromFirestore(admissionSnapshot.docs.first);
+        final classroomSnapshot = await controller.dbRefs.classroomRef.doc(admission.classroomId).get();
+        final classroom = ClassroomModel.fromFirestore(classroomSnapshot);
+        resolvedDepartmentId = classroom.departmentId;
       }
 
-      final admission = StudentAdmissionModel.fromFirestore(admissionSnapshot.docs.first);
-      final classroomSnapshot = await controller.dbRefs.classroomRef.doc(admission.classroomId).get();
-      final classroom = ClassroomModel.fromFirestore(classroomSnapshot);
-
       final ticket = SupportTicketModel(
-        studentId: user.id!,
-        departmentId: classroom.departmentId!,
+        userId: user.id ?? '',
+        userName: user.name ?? '-',
+        userRole: user.role ?? 'user',
+        userImage: user.image,
+        departmentId: resolvedDepartmentId,
         title: title,
         topicId: topicId,
         notice: notice?.isNotEmpty ?? false ? notice : null,

@@ -113,7 +113,10 @@ class SubjectAttendanceStudentReportController extends GetxController {
   }
 
   Future<void> _fetchSubjectsAndMap(String classroomId) async {
-    final list = await AcademyService.getSubjectTAByClass(classId: classroomId);
+    final list = await AcademyService.getSubjectTAByClass(
+      classId: classroomId,
+      teacherId: isAdmin ? null : user.value?.id,
+    );
     list.sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));
     subjects.assignAll(list);
 

@@ -74,7 +74,7 @@ class _TeacherSelectBottomSheetState extends State<TeacherSelectBottomSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.7),
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.7, minHeight: 300),
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
@@ -152,6 +152,7 @@ class _TeacherSelectBottomSheetState extends State<TeacherSelectBottomSheet> {
                     child: Text("No teachers found", style: TextStyle(color: theme.disabledColor)),
                   )
                 : ListView.separated(
+                    shrinkWrap: true,
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                     itemCount: _filteredTeachers.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 10),

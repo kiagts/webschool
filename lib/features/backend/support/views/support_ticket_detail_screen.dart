@@ -11,6 +11,7 @@ import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/support_ticket/support_ticket_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
@@ -18,8 +19,8 @@ import '../controllers/support_ticket_detail_controller.dart';
 import 'package:skulhub/models/user/user_model.dart';
 
 class SupportTicketDetailScreen extends StatefulWidget {
-  final SupportTicketModel ticket;
-  const SupportTicketDetailScreen({super.key, required this.ticket});
+  final String ticketId;
+  const SupportTicketDetailScreen({super.key, required this.ticketId});
 
   @override
   State<SupportTicketDetailScreen> createState() => _SupportTicketDetailScreenState();
@@ -32,14 +33,14 @@ class _SupportTicketDetailScreenState extends State<SupportTicketDetailScreen> {
   @override
   void initState() {
     super.initState();
-    controller = Get.put(SupportTicketDetailController(ticket: widget.ticket));
+    controller = Get.put(SupportTicketDetailController(ticketId: widget.ticketId), tag: widget.ticketId);
     _setupScrollListener();
   }
 
   @override
   void dispose() {
     _scrollController.dispose();
-    Get.delete<SupportTicketDetailController>();
+    Get.delete<SupportTicketDetailController>(tag: widget.ticketId);
     super.dispose();
   }
 
@@ -64,42 +65,124 @@ class _SupportTicketDetailScreenState extends State<SupportTicketDetailScreen> {
         }
       }
     });
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollController.hasClients) {
-        _scrollController.jumpTo(_scrollController.position.minScrollExtent);
-      }
-    });
   }
 
   @override
   Widget build(BuildContext context) {
     final user = controller.userController.userData.value;
-    final Color primaryColor = Theme.of(context).colorScheme.primary;
-    final textStyle = Theme.of(context).textTheme.bodySmall;
-
+    final theme = Theme.of(context);
+    final primaryColor = theme.colorScheme.primary;
+    final textStyle = theme.textTheme.bodySmall;
+    final isMobile = ResponsiveBuilder.isMobile(context);
     final isAdmin = user?.role == 'admin' || user?.role == 'adminDepartment';
 
-    return Obx(
-      () => Scaffold(
-        backgroundColor: Theme.of(context).cardColor,
+    Widget content = Obx(() {
+      if (controller.isFetchingTicket.value) {
+        return Scaffold(
+          backgroundColor: theme.cardColor,
+          body: const Center(child: LoadingAnimationWidget()),
+        );
+      }
+
+      final activeTicket = controller.ticket.value;
+      if (activeTicket == null) {
+        return Scaffold(
+          backgroundColor: theme.cardColor,
+          body: Center(
+            child: Text(
+              AppHelper.translate('ticket_not_found').toSentenceCase(),
+              style: textStyle?.copyWith(color: theme.disabledColor),
+            ),
+          ),
+        );
+      }
+
+      return Scaffold(
+        backgroundColor: isMobile ? theme.scaffoldBackgroundColor : Colors.transparent,
         appBar: AppBar(
+          primary: isMobile,
+          automaticallyImplyLeading: false,
+          elevation: 0,
+          toolbarHeight: 65,
+          backgroundColor: theme.cardColor,
+          titleSpacing: isMobile ? 8 : 24,
+          shape: Border(
+            bottom: BorderSide(color: theme.dividerColor.withOpacity(0.06), width: 1.5),
+          ),
+          leading: isMobile
+              ? IconButton(
+                  onPressed: () => context.pop(),
+                  icon: const Icon(EvaIcons.arrowBackOutline),
+                  splashRadius: 24,
+                )
+              : null,
+          title: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: primaryColor.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(Remix.ticket_2_line, color: primaryColor, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      activeTicket.title.toTitleCase(),
+                      style: textStyle?.copyWith(fontWeight: FontWeight.bold, fontSize: 15),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      '${activeTicket.userName} • ${activeTicket.userRole.toTitleCase()}',
+                      style: TextStyle(fontSize: 11, color: theme.disabledColor, fontWeight: FontWeight.w500),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
           actions: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: InkWell(
-                hoverColor: Colors.transparent,
-                splashColor: Colors.transparent,
-                onTap: isAdmin ? () => _showStatusChangeDialog(context) : null,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(50),
-                    color: controller.getStatusColor(controller.selectedStatus.value),
-                  ),
-                  child: Text(
-                    controller.selectedStatus.value?.toTitleCase() ?? 'Open',
-                    style: textStyle?.copyWith(color: Colors.white),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Center(
+                child: InkWell(
+                  onTap: isAdmin ? () => _showStatusBottomSheet(context) : null,
+                  borderRadius: BorderRadius.circular(50),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(50),
+                      color: controller.getStatusColor(controller.selectedStatus.value).withOpacity(0.12),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          controller.selectedStatus.value?.toTitleCase() ?? 'Open',
+                          style: textStyle?.copyWith(
+                            color: controller.getStatusColor(controller.selectedStatus.value),
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
+                          ),
+                        ),
+                        if (isAdmin) ...[
+                          const SizedBox(width: 4),
+                          Icon(
+                            EvaIcons.arrowIosDownwardOutline,
+                            size: 16,
+                            color: controller.getStatusColor(controller.selectedStatus.value),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -109,231 +192,344 @@ class _SupportTicketDetailScreenState extends State<SupportTicketDetailScreen> {
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Theme(
-              data: Theme.of(context).copyWith(
-                dividerColor: Colors.transparent, // Remove border
-                expansionTileTheme: const ExpansionTileThemeData(
-                  shape: Border(), // No border when collapsed
-                  collapsedShape: Border(), // No border when expanded
+            if ((activeTicket.notice ?? '').isNotEmpty)
+              Container(
+                margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.orange.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.orange.withOpacity(0.2)),
                 ),
-              ),
-              child: ExpansionTile(
-                backgroundColor: primaryColor,
-                collapsedBackgroundColor: primaryColor,
-                collapsedIconColor: Colors.white,
-                iconColor: Colors.white,
-
-                //tilePadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                title: Text(
-                  widget.ticket.title.toTitleCase(),
-                  style: textStyle?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                    color: Colors.white,
-                  ),
-                ),
-
-                childrenPadding: const EdgeInsets.only(left: kSpacing * 1.5, right: kSpacing, bottom: kSpacing),
-
-                children: [
-                  Align(
-                    alignment: Alignment.topLeft,
-                    child: Text(
-                      widget.ticket.notice ?? '',
-                      style: textStyle?.copyWith(fontSize: 13, color: Colors.white),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(EvaIcons.infoOutline, size: 18, color: Colors.orange),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        activeTicket.notice!,
+                        style: textStyle?.copyWith(fontSize: 12, height: 1.4, color: theme.colorScheme.onSurface),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
 
             Expanded(
-              child: ListView.builder(
-                controller: _scrollController,
-                padding: const EdgeInsets.all(10),
-                itemCount: controller.messages.length,
-                reverse: true,
-                itemBuilder: (context, index) {
-                  return Obx(
-                    () {
-                      final message = controller.messages[index];
-                      final sender = controller.users[message.senderId] ?? UserModel(id: message.senderId, name: 'Unknown');
-                      final isMe = message.senderId == user?.id;
-                      return Align(
-                        alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: isMe ? Colors.teal : Theme.of(context).colorScheme.secondary,
-                            borderRadius: BorderRadius.only(
-                              topLeft: const Radius.circular(12),
-                              topRight: const Radius.circular(12),
-                              bottomLeft: isMe ? const Radius.circular(12) : Radius.zero,
-                              bottomRight: isMe ? Radius.zero : const Radius.circular(12),
-                            ),
-                            // boxShadow: [
-                            //   BoxShadow(
-                            //     color: Colors.grey.withOpacity(0.2),
-                            //     blurRadius: 3,
-                            //     offset: const Offset(0, 1),
-                            //   ),
-                            // ],
-                          ),
-                          child: Column(
-                            crossAxisAlignment: isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '${sender.name}',
-                                style: textStyle?.copyWith(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.white),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                message.message,
-                                style: textStyle?.copyWith(fontSize: 13, color: Colors.white),
-                              ),
-                              if (message.imageUrl != null) ...[
-                                const SizedBox(height: 8),
-                                SizedBox(
-                                  height: 120,
-                                  width: 120,
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(5),
-                                    child: PhotoViewerImage(
-                                      placeholder: (p0, p1) {
-                                        return LoadingAnimationWidget();
-                                      },
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  return ListView.builder(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+                    itemCount: controller.messages.length,
+                    reverse: true,
+                    itemBuilder: (context, index) {
+                      return Obx(() {
+                        final message = controller.messages[index];
+                        final sender = controller.users[message.senderId] ?? UserModel(id: message.senderId, name: 'Unknown');
+                        final isMe = message.senderId == user?.id;
 
-                                      imageUrl: message.imageUrl ?? '',
-                                      fit: BoxFit.cover,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                              const SizedBox(height: 4),
-                              Text(
-                                DateFormat('HH:mm').format(message.sentAt.toDate()),
-                                style: textStyle?.copyWith(fontSize: 10, color: Colors.white),
+                        return Align(
+                          alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
+                          child: Container(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            // Hanya batas maksimal, biarkan IntrinsicWidth bekerja jika ukuran di bawah maxWidth
+                            constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.75),
+                            decoration: BoxDecoration(
+                              color: isMe ? primaryColor : theme.scaffoldBackgroundColor,
+                              border: isMe ? null : Border.all(color: theme.dividerColor.withOpacity(0.08)),
+                              borderRadius: BorderRadius.only(
+                                topLeft: const Radius.circular(16),
+                                topRight: const Radius.circular(16),
+                                bottomLeft: isMe ? const Radius.circular(16) : const Radius.circular(4),
+                                bottomRight: isMe ? const Radius.circular(4) : const Radius.circular(16),
                               ),
-                            ],
+                            ),
+                            child: IntrinsicWidth(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  if (!isMe) ...[
+                                    Text(
+                                      sender.name ?? '',
+                                      style: textStyle?.copyWith(fontWeight: FontWeight.bold, fontSize: 11, color: primaryColor),
+                                      textAlign: TextAlign.left,
+                                    ),
+                                    const SizedBox(height: 4),
+                                  ],
+                                  Text(
+                                    message.message,
+                                    style: textStyle?.copyWith(fontSize: 13, height: 1.4, color: isMe ? Colors.white : theme.colorScheme.onSurface),
+                                    textAlign: TextAlign.left,
+                                  ),
+                                  if (message.imageUrl != null) ...[
+                                    const SizedBox(height: 8),
+                                    ConstrainedBox(
+                                      constraints: const BoxConstraints(maxHeight: 150, maxWidth: 220),
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: PhotoViewerImage(
+                                          placeholder: (p0, p1) => const LoadingAnimationWidget(),
+                                          imageUrl: message.imageUrl ?? '',
+                                          fit: BoxFit.cover,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  const SizedBox(height: 6),
+                                  // Tanggal tetap merapat ke kanan dan tidak memaksa gelembung melebar
+                                  Text(
+                                    DateFormat('HH:mm').format(message.sentAt.toDate()),
+                                    style: textStyle?.copyWith(fontSize: 9, color: isMe ? Colors.white70 : theme.disabledColor),
+                                    textAlign: TextAlign.right,
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
-                        ),
-                      );
+                        );
+                      });
                     },
                   );
                 },
               ),
             ),
-
-            Padding(
-              padding: const EdgeInsets.all(10),
-              child: Column(
-                children: [
-                  if (controller.fileImage.value != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Row(
+            Container(
+              decoration: BoxDecoration(
+                color: theme.cardColor,
+                border: Border(top: BorderSide(color: theme.dividerColor.withOpacity(0.06), width: 1.5)),
+              ),
+              child: SafeArea(
+                top: false,
+                bottom: true,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  child: Column(
+                    children: [
+                      if (controller.fileImage.value != null)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: theme.scaffoldBackgroundColor,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: theme.dividerColor.withOpacity(0.06)),
+                          ),
+                          child: Row(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Image.network(controller.fileImage.value!.path, height: 45, width: 45, fit: BoxFit.cover),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  AppHelper.translate('image_attached').toTitleCase(),
+                                  style: textStyle?.copyWith(fontSize: 12, fontWeight: FontWeight.w500),
+                                ),
+                              ),
+                              IconButton(
+                                icon: Icon(Remix.close_circle_fill, color: theme.disabledColor, size: 20),
+                                onPressed: () => controller.fileImage.value = null,
+                                splashRadius: 20,
+                              ),
+                            ],
+                          ),
+                        ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Image.network(controller.fileImage.value!.path, height: 50, width: 50, fit: BoxFit.cover),
-                          const SizedBox(width: 10),
-                          IconButton(
-                            icon: const Icon(Remix.close_line),
-                            onPressed: () => controller.fileImage.value = null,
+                          Expanded(
+                            child: TextField(
+                              controller: controller.messageController,
+                              style: AppDecoration.inputTextStyle(context),
+                              enabled: controller.selectedStatus.value != 'closed',
+                              textInputAction: TextInputAction.newline,
+                              minLines: 1,
+                              maxLines: 4,
+                              decoration: AppDecoration.customInputDecoration(
+                                context,
+                                borderRadius: 24,
+                                hintText: AppHelper.translate('type_message').toTitleCase(),
+                                prefixIcon: IconButton(
+                                  icon: const Icon(EvaIcons.imageOutline, size: 20),
+                                  splashRadius: 20,
+                                  onPressed: controller.selectedStatus.value == 'closed'
+                                      ? null
+                                      : () async {
+                                          final image = await StorageService.getImage(source: ImageSource.gallery, context: context);
+                                          if (image != null) controller.fileImage.value = image;
+                                        },
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          DynamicButton(
+                            onTap: controller.selectedStatus.value == 'closed' ? null : () => controller.sendMessage(context),
+                            minimumSize: const Size(48, 48),
+                            borderRadius: BorderRadius.circular(50),
+                            builder: (isHovered) {
+                              return const Icon(EvaIcons.paperPlaneOutline, color: Colors.white, size: 20);
+                            },
                           ),
                         ],
                       ),
-                    ),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
-                        child: SizedBox(
-                          height: 50,
-                          child: TextField(
-                            controller: controller.messageController,
-                            style: AppDecoration.inputTextStyle(context),
-                            enabled: controller.selectedStatus.value != 'closed',
-                            decoration: AppDecoration.customInputDecoration(
-                              context,
-                              borderRadius: 50,
-                              hintText: AppHelper.translate('type_message').toTitleCase(),
-                              prefixIcon: IconButton(
-                                icon: const Icon(EvaIcons.imageOutline),
-                                onPressed: controller.selectedStatus.value == 'closed'
-                                    ? null
-                                    : () async {
-                                        final image = await StorageService.getImage(source: ImageSource.gallery, context: context);
-                                        if (image != null) controller.fileImage.value = image;
-                                      },
-                              ),
-                            ),
-                            maxLines: null,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-
-                      DynamicButton(
-                        onTap: controller.selectedStatus.value == 'closed' ? null : () => controller.sendMessage(context),
-                        minimumSize: Size(50, 50),
-                        borderRadius: BorderRadius.circular(50),
-                        builder: (isHovered) {
-                          return Icon(EvaIcons.paperPlaneOutline, color: Colors.white);
-                        },
-                      ),
-                      // IconButton(
-                      //   icon: Icon(EvaIcons.paperPlaneOutline, color: primaryColor),
-                      //   onPressed: controller.selectedStatus.value == 'closed' ? null : () => controller.sendMessage(context),
-                      // ),
                     ],
                   ),
-                ],
+                ),
               ),
             ),
           ],
         ),
-      ),
+      );
+    });
+
+    return MediaQuery.removePadding(
+      context: context,
+      removeTop: !isMobile,
+      child: content,
     );
   }
 
-  void _showStatusChangeDialog(BuildContext context) {
-    final textStyle = Theme.of(context).textTheme.bodySmall;
+  void _showStatusBottomSheet(BuildContext context) {
+    final theme = Theme.of(context);
 
-    showDialog(
+    showModalBottomSheet(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: Theme.of(context).cardColor,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kBorderRadius)),
-        title: Text(
-          AppHelper.translate('change_status').toTitleCase(),
-          style: textStyle?.copyWith(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: SupportTicketStatus.values.map((status) {
-            final statusString = SupportTicketModel.supportTicketStatusString(status);
-            return ListTile(
-              title: Text(status.name.toTitleCase(), style: textStyle),
-              contentPadding: EdgeInsets.zero,
-              onTap: () async {
-                await controller.updateStatus(statusString!, dialogContext);
-                if (dialogContext.mounted) {
-                  dialogContext.pop();
-                }
-              },
-            );
-          }).toList(),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => dialogContext.pop(),
-            child: Text(
-              AppHelper.translate('cancel').toTitleCase(),
-              style: textStyle,
+      useRootNavigator: true,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (bottomSheetContext) {
+        return Container(
+          decoration: BoxDecoration(
+            color: theme.cardColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Center(
+                  child: Container(
+                    margin: const EdgeInsets.only(top: 12, bottom: 16),
+                    width: 38,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: theme.dividerColor.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          AppHelper.translate('change_status').toTitleCase(),
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(bottomSheetContext),
+                        icon: Icon(EvaIcons.close, size: 18, color: theme.disabledColor),
+                        style: IconButton.styleFrom(backgroundColor: theme.scaffoldBackgroundColor),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: SupportTicketStatus.values.map((status) {
+                      final statusString = SupportTicketModel.supportTicketStatusString(status);
+                      final isSelected = controller.selectedStatus.value == statusString;
+
+                      Color statusColor;
+                      IconData statusIcon;
+
+                      switch (statusString) {
+                        case 'open':
+                          statusColor = Colors.blue;
+                          statusIcon = Remix.folder_open_line;
+                          break;
+                        case 'inProgress':
+                          statusColor = Colors.orange;
+                          statusIcon = Remix.time_line;
+                          break;
+                        case 'resolved':
+                          statusColor = Colors.green;
+                          statusIcon = Remix.check_double_line;
+                          break;
+                        case 'closed':
+                          statusColor = Colors.red;
+                          statusIcon = Remix.close_circle_line;
+                          break;
+                        default:
+                          statusColor = Colors.grey;
+                          statusIcon = Remix.ticket_line;
+                      }
+
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: InkWell(
+                          onTap: () async {
+                            Navigator.pop(bottomSheetContext);
+                            await controller.updateStatus(statusString!, context);
+                          },
+                          borderRadius: BorderRadius.circular(14),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: isSelected ? statusColor.withOpacity(0.04) : theme.scaffoldBackgroundColor,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: isSelected ? statusColor.withOpacity(0.3) : theme.dividerColor.withOpacity(0.06),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 34,
+                                  height: 34,
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: isSelected ? statusColor.withOpacity(0.12) : theme.cardColor,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Icon(statusIcon, size: 18, color: isSelected ? statusColor : theme.disabledColor),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Text(
+                                    AppHelper.translate(statusString ?? '').toTitleCase(),
+                                    style: TextStyle(
+                                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                                      fontSize: 13,
+                                      color: isSelected ? statusColor : theme.colorScheme.onSurface,
+                                    ),
+                                  ),
+                                ),
+                                if (isSelected) Icon(EvaIcons.checkmarkCircle2, color: statusColor, size: 20) else Icon(EvaIcons.arrowIosForwardOutline, color: theme.disabledColor, size: 18),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

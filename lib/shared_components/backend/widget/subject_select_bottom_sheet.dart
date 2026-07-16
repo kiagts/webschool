@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
+import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 
 class SubjectSelectBottomSheet extends StatefulWidget {
   final List<SubjectModel> subjects;
@@ -59,7 +60,7 @@ class _SubjectSelectBottomSheetState extends State<SubjectSelectBottomSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.7),
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.7, minHeight: 300),
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
@@ -136,6 +137,7 @@ class _SubjectSelectBottomSheetState extends State<SubjectSelectBottomSheet> {
                     child: Text("No subjects available", style: TextStyle(color: theme.disabledColor)),
                   )
                 : ListView.separated(
+                    shrinkWrap: true,
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                     itemCount: _filteredSubjects.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
@@ -160,14 +162,23 @@ class _SubjectSelectBottomSheetState extends State<SubjectSelectBottomSheet> {
                           ),
                           child: Row(
                             children: [
-                              Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
-                                  color: isSelected ? theme.primaryColor.withOpacity(0.1) : theme.cardColor,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Icon(EvaIcons.bookOpenOutline, size: 18, color: isSelected ? theme.primaryColor : theme.disabledColor),
-                              ),
+                              (subject.image ?? '').isNotEmpty
+                                  ? ImageWidget(
+                                      imageUrl: subject.image,
+                                      borderRadius: 8,
+                                      width: 34,
+                                      height: 34,
+                                    )
+                                  : Container(
+                                      width: 34,
+                                      height: 34,
+                                      padding: const EdgeInsets.all(8),
+                                      decoration: BoxDecoration(
+                                        color: isSelected ? theme.primaryColor.withOpacity(0.1) : theme.cardColor,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Icon(EvaIcons.bookOpenOutline, size: 18, color: isSelected ? theme.primaryColor : theme.disabledColor),
+                                    ),
                               const SizedBox(width: 14),
                               Expanded(
                                 child: Text(

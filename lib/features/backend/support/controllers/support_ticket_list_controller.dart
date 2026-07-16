@@ -4,9 +4,7 @@ import 'package:get/get.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/institutional/department_model.dart';
 import 'package:skulhub/models/support_ticket/support_ticket_model.dart';
-import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
-import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class SupportTicketListController extends GetxController {
@@ -15,11 +13,12 @@ class SupportTicketListController extends GetxController {
 
   final dbRefs = Get.find<FirestoreReferences>();
   final userController = Get.find<UserController>();
+
   final items = RxList<SupportTicketModel>([]);
   final departments = RxList<DepartmentModel>([]);
-  final students = RxList<UserModel>([]);
   final topics = RxList<SupportTopicModel>([]);
   final stats = RxMap<String, int>({});
+
   final selectedDepartmentFilter = Rxn<String>();
   final isLoading = RxBool(false);
   final isFetchingMore = RxBool(false);
@@ -54,20 +53,14 @@ class SupportTicketListController extends GetxController {
 
   Future<void> deleteTicket(String ticketId) async {
     try {
-      // Check if user is admin
       final user = userController.userData.value;
       if (user?.role != 'admin' && user?.role != 'adminDepartment') {
         AppSnackbar.error(context, 'Only admins can delete tickets');
         return;
       }
 
-      // Delete the ticket from Firestore
       await dbRefs.supportTicketsRef.doc(ticketId).delete();
-
-      // Remove ticket from local list
       items.removeWhere((ticket) => ticket.id == ticketId);
-
-      // Update stats
       await fetchStats();
 
       AppSnackbar.success(context, 'Ticket deleted successfully');
@@ -113,7 +106,6 @@ class SupportTicketListController extends GetxController {
 
   Future<void> deleteTopic(String topicId) async {
     try {
-      // Check if topic is used in any tickets
       final ticketSnapshot = await dbRefs.supportTicketsRef.where('topic_id', isEqualTo: topicId).limit(1).get();
       if (ticketSnapshot.docs.isNotEmpty) {
         AppSnackbar.error(context, 'Cannot delete topic: It is used in existing tickets');
@@ -141,8 +133,8 @@ class SupportTicketListController extends GetxController {
       final user = userController.userData.value;
       Query query = dbRefs.supportTicketsRef;
 
-      if (user?.role == 'student') {
-        query = query.where('student_id', isEqualTo: user!.id);
+      if (user?.role != 'admin' && user?.role != 'adminDepartment') {
+        query = query.where('user_id', isEqualTo: user!.id);
       } else if (user?.role == 'adminDepartment') {
         final adminDepartments = departments.where((dept) => dept.adminIds.contains(user!.id)).map((dept) => dept.id).toList();
         if (adminDepartments.isNotEmpty) {
@@ -169,8 +161,8 @@ class SupportTicketListController extends GetxController {
       final user = userController.userData.value;
       Query query = dbRefs.supportTicketsRef.orderBy('created_at', descending: true).limit(pageSize);
 
-      if (user?.role == 'student') {
-        query = query.where('student_id', isEqualTo: user!.id);
+      if (user?.role != 'admin' && user?.role != 'adminDepartment') {
+        query = query.where('user_id', isEqualTo: user!.id);
       } else if (user?.role == 'admin' || user?.role == 'adminDepartment') {
         if (user?.role == 'adminDepartment') {
           final adminDepartments = departments.where((dept) => dept.adminIds.contains(user!.id)).map((dept) => dept.id).toList();
@@ -194,12 +186,8 @@ class SupportTicketListController extends GetxController {
       } else {
         hasMore.value = false;
       }
-
-      final studentIds = items.map((ticket) => ticket.studentId).toSet().toList();
-      if (studentIds.isNotEmpty) {
-        students.assignAll(await UserService.getUserByListId(studentIds));
-      }
     } catch (e) {
+      debugPrint(e.toString());
       AppSnackbar.error(context, 'Failed to fetch tickets: $e');
     } finally {
       isLoading.value = false;
@@ -214,8 +202,8 @@ class SupportTicketListController extends GetxController {
       final user = userController.userData.value;
       Query query = dbRefs.supportTicketsRef.orderBy('created_at', descending: true).startAfterDocument(lastDocument!).limit(pageSize);
 
-      if (user?.role == 'student') {
-        query = query.where('student_id', isEqualTo: user!.id);
+      if (user?.role != 'admin' && user?.role != 'adminDepartment') {
+        query = query.where('user_id', isEqualTo: user!.id);
       } else if (user?.role == 'admin' || user?.role == 'adminDepartment') {
         if (user?.role == 'adminDepartment') {
           final adminDepartments = departments.where((dept) => dept.adminIds.contains(user!.id)).map((dept) => dept.id).toList();
@@ -238,11 +226,6 @@ class SupportTicketListController extends GetxController {
       } else {
         hasMore.value = false;
       }
-
-      final studentIds = snapshot.docs.map((doc) => SupportTicketModel.fromFirestore(doc).studentId).toSet().toList();
-      if (studentIds.isNotEmpty) {
-        students.addAll(await UserService.getUserByListId(studentIds));
-      }
     } catch (e) {
       AppSnackbar.error(context, 'Failed to fetch more tickets: $e');
     } finally {
@@ -263,6 +246,11 @@ class SupportTicketListController extends GetxController {
     stats['inProgress'] = tickets.where((ticket) => ticket.status == 'inProgress').length;
     stats['resolved'] = tickets.where((ticket) => ticket.status == 'resolved').length;
     stats['closed'] = tickets.where((ticket) => ticket.status == 'closed').length;
+  }
+
+  // --- METHOD INI DITAMBAHKAN AGAR BISA DIPANGGIL DARI DETAIL CONTROLLER ---
+  void reCalculateStats() {
+    _calculateStats(items);
   }
 
   Color getStatusColor(String status) {

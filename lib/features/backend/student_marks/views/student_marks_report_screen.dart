@@ -1,20 +1,24 @@
+// student_marks_report_screen.dart
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp;
+import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
+
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/student_marks/student_marks_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
-import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
-import 'package:skulhub/shared_components/backend/mobile_appbar.dart';
-import 'package:skulhub/shared_components/backend/widget/image_widget.dart'; // <-- Added ImageWidget import
+import 'package:skulhub/shared_components/backend/widget/classroom_select_bottom_sheet.dart';
+import 'package:skulhub/shared_components/backend/widget/subject_select_bottom_sheet.dart';
+import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
-import 'package:skulhub/utils/ui/app_dialog.dart';
 
 import '../controllers/student_marks_report_controller.dart';
 
@@ -26,7 +30,14 @@ class StudentMarksReportScreen extends StatefulWidget {
 }
 
 class _StudentMarksReportScreenState extends State<StudentMarksReportScreen> {
-  late StudentMarksReportController controller;
+  late final StudentMarksReportController controller;
+
+  // Modern Soft Color Palette
+  final Color _primarySoft = const Color(0xFF5B8DEF);
+  final Color _successSoft = const Color(0xFF23C16B);
+  final Color _warningSoft = const Color(0xFFF6C23E);
+  final Color _dangerSoft = const Color(0xFFE56A63);
+  final Color _borderColor = const Color(0xFFE8EEF5);
 
   @override
   void initState() {
@@ -40,321 +51,291 @@ class _StudentMarksReportScreenState extends State<StudentMarksReportScreen> {
     super.dispose();
   }
 
-  bool get _isDark => Theme.of(context).brightness == Brightness.dark;
-  Color get _subtleText => Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
-  Color get _primaryColor => Theme.of(context).primaryColor;
+  Color _getPercentColor(double percent) {
+    if (percent >= 80) return _successSoft;
+    if (percent >= 60) return _warningSoft;
+    return _dangerSoft;
+  }
 
   List<BoxShadow> get _softShadow => [
     BoxShadow(
-      color: Colors.black.withOpacity(_isDark ? 0.25 : 0.04),
+      color: Colors.black.withOpacity(Theme.of(context).brightness == Brightness.dark ? 0.25 : 0.04),
       blurRadius: 20,
       spreadRadius: 0,
       offset: const Offset(0, 4),
     ),
   ];
 
-  Color _getScoreColor(double score, double maxScore) {
-    if (maxScore <= 0) return Colors.grey;
-    double percentage = (score / maxScore) * 100;
-    if (percentage >= 80) return Colors.green;
-    if (percentage >= 50) return Colors.orange;
-    return Colors.red;
+  // ==========================================
+  // FILTERS & SELECTION MANAGEMENT (MODULAR)
+  // ==========================================
+  Future<void> _pickDateRange(BuildContext context) async {
+    final initial = controller.selectedDateRange.value ?? drp.DateRange(DateTime.now().subtract(const Duration(days: 30)), DateTime.now());
+    drp.DateRange? pickDateRange = await drp.showDateRangePickerModalDialog(
+      context: context,
+      builder: (context, onDateRangeChanged) => drp.DateRangePickerWidget(
+        doubleMonth: ResponsiveBuilder.isDesktop(context),
+        initialDateRange: initial,
+        onDateRangeChanged: (newRange) {
+          if (newRange != null) onDateRangeChanged(newRange);
+        },
+      ),
+    );
+    if (pickDateRange != null) {
+      controller.selectedDateRange.value = pickDateRange;
+      controller.fetchData();
+    }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final role = controller.user.value?.role;
-    final isAuthorized = role == 'student' || role == 'admin';
-
-    return Scaffold(
-      backgroundColor: ResponsiveBuilder.isDesktop(context) ? Theme.of(context).scaffoldBackgroundColor : Theme.of(context).cardColor,
-      body: isAuthorized
-          ? ResponsiveBuilder(
-              mobileBuilder: (context, constraints) => _buildMobileLayout(),
-              desktopBuilder: (context, constraints) => _buildDesktopLayout(),
-            )
-          : Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Remix.lock_password_line, size: 64, color: Theme.of(context).colorScheme.error.withOpacity(0.5)),
-                  const SizedBox(height: 16),
-                  Text(
-                    AppHelper.translate('access_denied'),
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    AppHelper.translate('no_permission_to_view_marks'),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
-                  ),
-                ],
-              ),
-            ),
+  void _openClassroomSelection() {
+    ClassroomSelectBottomSheet.show(
+      context,
+      classrooms: controller.listClassroom,
+      selectedClassroom: controller.selectedClassroom.value,
+      onClassroomSelected: (classroom) => controller.onClassroomChanged(classroom),
     );
   }
 
-  Widget _buildDesktopLayout() {
-    return Column(
-      children: [
-        // const DesktopAppBar(),
-        // SizedBox(height: kSpacing),
-        Expanded(
+  void _openSubjectSelection() {
+    if (controller.selectedClassroom.value == null) return;
+    SubjectSelectBottomSheet.show(
+      context,
+      subjects: controller.listSubject,
+      selectedSubject: controller.selectedSubject.value,
+      onSubjectSelected: (subject) => controller.onSubjectChanged(subject),
+    );
+  }
+
+  String _getDateRangeText() {
+    final range = controller.selectedDateRange.value;
+    if (range == null) return AppHelper.translate('all_time').toTitleCase();
+    return "${DateFormat('dd MMM').format(range.start)} - ${DateFormat('dd MMM yyyy').format(range.end)}";
+  }
+
+  // ==========================================
+  // MAIN BUILDER & LAYOUT
+  // ==========================================
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final bool isMobile = ResponsiveBuilder.isMobile(context);
+    final role = controller.user.value?.role;
+    final isAuthorized = role == 'student' || role == 'admin';
+
+    if (!isAuthorized) {
+      return Scaffold(
+        backgroundColor: isMobile ? theme.scaffoldBackgroundColor : theme.cardColor,
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Remix.lock_password_line, size: 64, color: theme.colorScheme.error.withOpacity(0.5)),
+              const SizedBox(height: 16),
+              Text(AppHelper.translate('access_denied'), style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w500)),
+              const SizedBox(height: 8),
+              Text(
+                AppHelper.translate('no_permission_to_view_marks'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: theme.colorScheme.onSurface.withOpacity(0.6)),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: Container(
+        decoration: BoxDecoration(
+          color: theme.scaffoldBackgroundColor,
+          borderRadius: isMobile ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(24)),
+          border: isMobile ? null : Border.all(color: theme.dividerColor.withOpacity(0.06)),
+          boxShadow: isMobile ? [] : [BoxShadow(color: theme.shadowColor.withOpacity(0.02), blurRadius: 15, offset: const Offset(0, -2))],
+        ),
+        child: ClipRRect(
+          borderRadius: isMobile ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(24)),
           child: Container(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-            decoration: BoxDecoration(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
-              color: Theme.of(context).cardColor,
-              boxShadow: _softShadow,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildHeaderAndFilters(),
-                const SizedBox(height: 20),
-                Expanded(
-                  child: Obx(() {
-                    if (controller.firstLoading.value || controller.isLoading.value) {
-                      return const Center(child: LoadingAnimationWidget());
-                    }
-                    if (controller.listData.isEmpty) {
-                      return Center(
-                        child: Text(AppHelper.translate('no_records_found'), style: TextStyle(color: _subtleText)),
-                      );
-                    }
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 20),
-                      child: _buildSubjectCardsGrid(),
-                    );
-                  }),
-                ),
-              ],
-            ),
+            color: theme.cardColor,
+            child: isMobile ? _buildMobileView(theme) : _buildDesktopView(theme, BoxConstraints(maxWidth: MediaQuery.of(context).size.width)),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ==========================================
+  // HEADERS & FILTERS
+  // ==========================================
+  Widget _buildDesktopHeader(ThemeData theme) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                AppHelper.translate('my_marks_report').toTitleCase(),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
+              ),
+              const SizedBox(height: 2),
+              Text(AppHelper.translate('view_your_academic_performance'), style: TextStyle(fontSize: 12, color: theme.disabledColor)),
+            ],
+          ),
+        ),
+        const SizedBox(width: 16),
+        Row(
+          children: [
+            Obx(() => _buildFilterChip(hint: controller.selectedClassroom.value?.name ?? AppHelper.translate('class').toSentenceCase(), icon: Remix.building_2_line, isActive: controller.selectedClassroom.value != null, onTap: _openClassroomSelection)),
+            const SizedBox(width: 8),
+            Obx(() => _buildFilterChip(hint: controller.selectedSubject.value?.name ?? AppHelper.translate('all_subjects').toTitleCase(), icon: Remix.book_3_line, isActive: controller.selectedSubject.value != null, onTap: _openSubjectSelection)),
+            const SizedBox(width: 8),
+            Obx(() => _buildFilterChip(hint: _getDateRangeText(), icon: Remix.calendar_line, isActive: true, onTap: () => _pickDateRange(context), hideChevron: true)),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMobileHeader(ThemeData theme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          AppHelper.translate('my_marks_report').toTitleCase(),
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
+        ),
+        const SizedBox(height: 2),
+        Text(AppHelper.translate('view_your_academic_performance'), style: TextStyle(fontSize: 12, color: theme.disabledColor)),
+        const SizedBox(height: 16),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          child: Row(
+            children: [
+              Obx(() => _buildFilterChip(hint: controller.selectedClassroom.value?.name ?? AppHelper.translate('class').toSentenceCase(), icon: Remix.building_2_line, isActive: controller.selectedClassroom.value != null, onTap: _openClassroomSelection)),
+              const SizedBox(width: 8),
+              Obx(() => _buildFilterChip(hint: controller.selectedSubject.value?.name ?? AppHelper.translate('all_subjects').toTitleCase(), icon: Remix.book_3_line, isActive: controller.selectedSubject.value != null, onTap: _openSubjectSelection)),
+              const SizedBox(width: 8),
+              Obx(() => _buildFilterChip(hint: _getDateRangeText(), icon: Remix.calendar_line, isActive: true, onTap: () => _pickDateRange(context), hideChevron: true)),
+            ],
           ),
         ),
       ],
     );
   }
 
-  Widget _buildMobileLayout() {
-    return Column(
-      children: [
-        // const MobileAppbar(),
-        // SizedBox(height: 8),
-        _buildFiltersMobile(),
-        Expanded(
-          child: Obx(() {
-            if (controller.isLoading.value || controller.firstLoading.value) {
-              return const Center(child: LoadingAnimationWidget());
-            }
-            if (controller.listData.isEmpty) {
-              return Center(
-                child: Text(AppHelper.translate('no_records_found'), style: TextStyle(color: _subtleText)),
-              );
-            }
-            return _buildSubjectCardsList();
-          }),
+  Widget _buildFilterChip({required String hint, required IconData icon, required bool isActive, required VoidCallback onTap, bool hideChevron = false}) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        height: 32,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: isActive ? _primarySoft.withOpacity(0.08) : theme.scaffoldBackgroundColor.withOpacity(0.5),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: isActive ? _primarySoft.withOpacity(0.2) : theme.dividerColor.withOpacity(0.06)),
         ),
-      ],
-    );
-  }
-
-  // ===========================================================================
-  // HEADERS AND FILTERS
-  // ===========================================================================
-
-  Widget _buildHeaderAndFilters() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              AppHelper.translate('my_marks_report').toTitleCase(),
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w800,
-                color: Theme.of(context).colorScheme.onSurface,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              AppHelper.translate('view_your_academic_performance'),
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: _subtleText),
-            ),
-          ],
-        ),
-        Row(
-          children: [
-            Obx(
-              () => _SoftDropdownButton(
-                label: controller.selectedClassroom.value?.name ?? AppHelper.translate('select_class').toTitleCase(),
-                icon: Remix.building_fill,
-                color: Theme.of(context).primaryColor,
-                isActive: controller.selectedClassroom.value != null,
-                onTap: () => _openClassroomSelection(),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Obx(
-              () => _SoftDropdownButton(
-                label: controller.selectedSubject.value?.name ?? AppHelper.translate('all_subjects').toTitleCase(),
-                icon: Remix.book_3_fill,
-                color: Theme.of(context).primaryColor,
-                isActive: controller.selectedSubject.value != null,
-                onTap: () => _openSubjectSelection(),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Obx(
-              () => _SoftDropdownButton(
-                label: controller.selectedDateRange.value != null ? "${DateFormat('dd MMM').format(controller.selectedDateRange.value!.start)} - ${DateFormat('dd MMM').format(controller.selectedDateRange.value!.end)}" : AppHelper.translate('all_time').toTitleCase(),
-                icon: Remix.calendar_event_fill,
-                color: Theme.of(context).primaryColor,
-                isActive: true,
-                onTap: () => _pickDateRange(context),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildFiltersMobile() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      decoration: BoxDecoration(color: Theme.of(context).cardColor, boxShadow: _softShadow),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Obx(
-              () => _SoftDropdownButton(
-                label: controller.selectedClassroom.value?.name ?? AppHelper.translate('class'),
-                icon: Remix.building_fill,
-                color: Theme.of(context).primaryColor,
-                isActive: controller.selectedClassroom.value != null,
-                onTap: () => _openClassroomSelection(),
-              ),
-            ),
+            Icon(icon, size: 12, color: isActive ? _primarySoft : theme.disabledColor),
             const SizedBox(width: 6),
-            Obx(
-              () => _SoftDropdownButton(
-                label: controller.selectedSubject.value?.name ?? AppHelper.translate('subject'),
-                icon: Remix.book_3_fill,
-                color: Theme.of(context).primaryColor,
-                isActive: controller.selectedSubject.value != null,
-                onTap: () => _openSubjectSelection(),
-              ),
-            ),
-            const SizedBox(width: 6),
-            Obx(
-              () => _SoftDropdownButton(
-                label: controller.selectedDateRange.value != null ? "${DateFormat('dd MMM').format(controller.selectedDateRange.value!.start)} - ${DateFormat('dd MMM').format(controller.selectedDateRange.value!.end)}" : AppHelper.translate('all_time').toTitleCase(),
-                icon: Remix.calendar_event_fill,
-                color: Theme.of(context).primaryColor,
-                isActive: true,
-                onTap: () => _pickDateRange(context),
-              ),
-            ),
+            Text(hint, style: TextStyle(fontSize: 11, color: isActive ? _primarySoft : theme.colorScheme.onSurface)),
+            if (!hideChevron) ...[const SizedBox(width: 4), Icon(Remix.arrow_down_s_line, size: 12, color: theme.disabledColor)],
           ],
         ),
       ),
     );
   }
 
-  // ===========================================================================
-  // CARDS LIST (GROUPED BY SUBJECT)
-  // ===========================================================================
-
+  // ==========================================
+  // STATISTICS SECTION
+  // ==========================================
   List<SubjectModel> get _displayedSubjects {
-    if (controller.selectedSubject.value != null) {
-      return [controller.selectedSubject.value!];
-    }
-    return controller.listSubject.where((subject) {
-      return controller.listData.any((mark) => mark.subjectId == subject.id);
-    }).toList();
+    if (controller.selectedSubject.value != null) return [controller.selectedSubject.value!];
+    return controller.listSubject.where((subject) => controller.listData.any((mark) => mark.subjectId == subject.id)).toList();
   }
 
-  Widget _buildSubjectCardsList() {
-    final subjects = _displayedSubjects;
-    if (subjects.isEmpty) {
-      return Center(
-        child: Text(AppHelper.translate('no_records_found'), style: TextStyle(color: _subtleText)),
-      );
-    }
+  Widget _buildStatisticsSection(bool isMobile) {
+    return Obx(() {
+      int safe = 0, warning = 0, critical = 0;
+      double sumAvg = 0;
+      double highest = 0;
+      double lowest = 100;
+      int validSubjects = 0;
+      final studentId = controller.user.value?.id;
 
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
-      physics: const BouncingScrollPhysics(),
-      itemCount: subjects.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 12),
-      itemBuilder: (context, i) => _buildSubjectCard(subjects[i]),
-    );
-  }
+      if (controller.listData.isNotEmpty && studentId != null) {
+        for (var subject in _displayedSubjects) {
+          final subjectMarks = controller.listData.where((m) => m.subjectId == subject.id).toList();
+          double tScore = 0.0;
+          double tWeight = 0.0;
 
-  Widget _buildSubjectCardsGrid() {
-    final subjects = _displayedSubjects;
-    if (subjects.isEmpty) {
-      return Center(
-        child: Text(AppHelper.translate('no_records_found'), style: TextStyle(color: _subtleText)),
-      );
-    }
+          for (var mark in subjectMarks) {
+            final score = mark.marksData?[studentId]?['score'];
+            if (score != null) {
+              double s = (score as num).toDouble();
+              double max = mark.maxScore > 0 ? mark.maxScore : 100.0;
+              tScore += (s / max) * mark.weight;
+              tWeight += mark.weight;
+            }
+          }
 
-    return GridView.builder(
-      physics: const BouncingScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 16, mainAxisSpacing: 16, childAspectRatio: 2.5),
-      itemCount: subjects.length,
-      itemBuilder: (context, i) => _buildSubjectCard(subjects[i]),
-    );
-  }
+          if (tWeight > 0) {
+            double avg = (tScore / tWeight) * 100;
+            sumAvg += avg;
+            validSubjects++;
+            if (avg > highest) highest = avg;
+            if (avg < lowest) lowest = avg;
 
-  Widget _buildSubjectCard(SubjectModel subject) {
-    final studentId = controller.user.value?.id;
-    final subjectMarks = controller.listData.where((m) => m.subjectId == subject.id).toList();
-
-    double totalWeightedScore = 0.0;
-    double totalWeightAttempted = 0.0;
-
-    for (var mark in subjectMarks) {
-      final score = mark.marksData?[studentId]?['score'];
-      if (score != null) {
-        double s = (score as num).toDouble();
-        double max = mark.maxScore > 0 ? mark.maxScore : 100.0;
-        double w = mark.weight;
-        totalWeightedScore += (s / max) * w;
-        totalWeightAttempted += w;
+            if (avg >= 80)
+              safe++;
+            else if (avg >= 60)
+              warning++;
+            else
+              critical++;
+          }
+        }
       }
-    }
 
-    double averagePercent = totalWeightAttempted > 0 ? (totalWeightedScore / totalWeightAttempted) * 100 : 0.0;
+      if (validSubjects == 0) lowest = 0;
+      double finalOverallAvg = validSubjects > 0 ? (sumAvg / validSubjects) : 0;
 
-    return InkWell(
-      onTap: () => _showSubjectDetailsModal(subject, subjectMarks, totalWeightedScore, totalWeightAttempted, averagePercent),
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
+      final donutChartWidget = Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: _softShadow,
-          border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.2)),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: _borderColor),
         ),
         child: Row(
           children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: _primaryColor.withOpacity(0.1),
-                shape: BoxShape.circle,
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: subject.image != null && subject.image!.isNotEmpty ? ImageWidget(imageUrl: subject.image!) : Icon(Remix.book_3_fill, color: _primaryColor, size: 24),
+            Stack(
+              alignment: Alignment.center,
+              children: [
+                SizedBox(
+                  width: 70,
+                  height: 70,
+                  child: CustomPaint(
+                    painter: _SimpleDistributionPainter(safe: safe, warning: warning, critical: critical, cSafe: _successSoft, cWarning: _warningSoft, cCritical: _dangerSoft),
+                  ),
+                ),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      finalOverallAvg.toStringAsFixed(0),
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: _primarySoft),
+                    ),
+                    Text("Overall %", style: TextStyle(fontSize: 8, color: Theme.of(context).disabledColor)),
+                  ],
+                ),
+              ],
             ),
             const SizedBox(width: 16),
             Expanded(
@@ -362,50 +343,467 @@ class _StudentMarksReportScreenState extends State<StudentMarksReportScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    subject.name ?? '-',
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  Text("Subjects Performance", style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor)),
                   const SizedBox(height: 6),
-                  Text(
-                    "${AppHelper.translate('total_marks')}: ${totalWeightAttempted > 0 ? totalWeightedScore.toStringAsFixed(1) : '-'}",
-                    style: TextStyle(color: _subtleText, fontSize: 12, fontWeight: FontWeight.w600),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 4,
+                    children: [
+                      _buildChartLegend("Excellent ($safe)", _successSoft),
+                      _buildChartLegend("Average ($warning)", _warningSoft),
+                      _buildChartLegend("Poor ($critical)", _dangerSoft),
+                    ],
                   ),
                 ],
               ),
             ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: totalWeightAttempted > 0 ? _getScoreColor(averagePercent, 100).withOpacity(0.1) : Theme.of(context).dividerColor.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                totalWeightAttempted > 0 ? "${averagePercent.toStringAsFixed(1)}%" : '-',
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 16,
-                  color: totalWeightAttempted > 0 ? _getScoreColor(averagePercent, 100) : _subtleText,
-                ),
-              ),
-            ),
           ],
         ),
+      );
+
+      final statsGrid = StaggeredGrid.count(
+        crossAxisCount: 3,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+        children: [
+          _buildModernStatCard("Subjects Taken", validSubjects.toString(), Remix.book_3_line, _primarySoft, isMobile),
+          _buildModernStatCard("Highest Subject", validSubjects > 0 ? highest.toStringAsFixed(1) : '-', Remix.arrow_up_circle_line, _successSoft, isMobile),
+          _buildModernStatCard("Lowest Subject", validSubjects > 0 ? lowest.toStringAsFixed(1) : '-', Remix.arrow_down_circle_line, _dangerSoft, isMobile),
+        ],
+      );
+
+      if (isMobile) return Column(children: [donutChartWidget, const SizedBox(height: 12), statsGrid]);
+
+      return IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(flex: 4, child: donutChartWidget),
+            const SizedBox(width: 16),
+            Expanded(flex: 6, child: statsGrid),
+          ],
+        ),
+      );
+    });
+  }
+
+  Widget _buildChartLegend(String label, Color color) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 5,
+          height: 5,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 4),
+        Text(label, style: const TextStyle(fontSize: 10)),
+      ],
+    );
+  }
+
+  Widget _buildModernStatCard(String label, String value, IconData icon, Color color, bool isMobile) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _borderColor),
+      ),
+      child: Row(
+        children: [
+          Container(
+            height: 34,
+            width: 34,
+            decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+            child: Icon(icon, color: color, size: 15),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  value,
+                  style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14, color: color),
+                ),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 9, color: theme.disabledColor),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  // ===========================================================================
-  // DETAILS MODAL
-  // ===========================================================================
+  // ==========================================
+  // DESKTOP LAYOUT (TABLE GRID)
+  // ==========================================
+  Widget _buildDesktopView(ThemeData theme, BoxConstraints constraints) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(padding: const EdgeInsets.fromLTRB(24, 16, 24, 0), child: _buildDesktopHeader(theme)),
+        Padding(padding: const EdgeInsets.fromLTRB(24, 16, 24, 12), child: _buildStatisticsSection(false)),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+            child: _buildDesktopDataGrid(theme),
+          ),
+        ),
+      ],
+    );
+  }
 
+  Widget _buildDesktopDataGrid(ThemeData theme) {
+    return Obx(() {
+      if (controller.firstLoading.value || controller.isLoading.value) return const Center(child: LoadingAnimationWidget());
+      if (controller.selectedClassroom.value == null) return _buildEmptyState(AppHelper.translate('please_select_class_first').toSentenceCase(), Remix.building_2_line);
+      final subjects = _displayedSubjects;
+      if (subjects.isEmpty) return _buildEmptyState("No Subjects Available", Remix.inbox_line);
+
+      return Container(
+        decoration: BoxDecoration(
+          color: theme.cardColor,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: theme.dividerColor.withOpacity(0.08)),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Column(
+            children: [
+              // HEADER ROW (Menggunakan Flex untuk distribusi proporsional)
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                decoration: BoxDecoration(
+                  color: theme.scaffoldBackgroundColor.withOpacity(0.5),
+                  border: Border(bottom: BorderSide(color: theme.dividerColor.withOpacity(0.08))),
+                ),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 40,
+                      child: Center(
+                        child: Text(
+                          '#',
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: theme.disabledColor),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: 3,
+                      child: Text(
+                        'SUBJECT',
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: theme.disabledColor, letterSpacing: 0.8),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 1,
+                      child: Center(
+                        child: Text(
+                          'AVERAGE',
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: theme.disabledColor),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 1,
+                      child: Center(
+                        child: Text(
+                          'TOTAL MARKS',
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: theme.disabledColor),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 2,
+                      child: Center(
+                        child: Text(
+                          'PERFORMANCE TREND',
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: theme.disabledColor, letterSpacing: 0.8),
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 110,
+                      child: Center(
+                        child: Text(
+                          'ACTION',
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: theme.disabledColor),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // BODY ROWS
+              Expanded(
+                child: ListView.separated(
+                  padding: EdgeInsets.zero,
+                  physics: const BouncingScrollPhysics(),
+                  itemCount: subjects.length,
+                  separatorBuilder: (_, __) => Divider(height: 1, color: theme.dividerColor.withOpacity(0.06)),
+                  itemBuilder: (context, index) {
+                    final subject = subjects[index];
+                    final studentId = controller.user.value?.id;
+                    final subjectMarks = controller.listData.where((m) => m.subjectId == subject.id).toList();
+
+                    double totalWeightedScore = 0.0;
+                    double totalWeightAttempted = 0.0;
+                    List<double> trendPoints = [];
+
+                    for (var mark in subjectMarks) {
+                      final score = mark.marksData?[studentId]?['score'];
+                      if (score != null) {
+                        double s = (score as num).toDouble();
+                        double max = mark.maxScore > 0 ? mark.maxScore : 100.0;
+                        totalWeightedScore += (s / max) * mark.weight;
+                        totalWeightAttempted += mark.weight;
+                      }
+                      if (totalWeightAttempted > 0) {
+                        trendPoints.add((totalWeightedScore / totalWeightAttempted) * 100);
+                      }
+                    }
+
+                    double averagePercent = totalWeightAttempted > 0 ? (totalWeightedScore / totalWeightAttempted) * 100 : 0.0;
+                    final trendColor = _getPercentColor(averagePercent);
+
+                    return Container(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 40,
+                            child: Center(
+                              child: Text('${index + 1}', style: TextStyle(fontSize: 11, color: theme.disabledColor)),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            flex: 3,
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 32,
+                                  height: 32,
+                                  decoration: BoxDecoration(color: _primarySoft.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: subject.image != null && subject.image!.isNotEmpty ? ImageWidget(imageUrl: subject.image!) : Icon(Remix.book_3_line, color: _primarySoft, size: 16),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    subject.name ?? '-',
+                                    style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Expanded(
+                            flex: 1,
+                            child: Center(
+                              child: _CompactPercentageBadge(percent: averagePercent, color: trendColor),
+                            ),
+                          ),
+                          Expanded(
+                            flex: 1,
+                            child: Center(
+                              child: Text(
+                                totalWeightAttempted > 0 ? totalWeightedScore.toStringAsFixed(1) : '-',
+                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: _primarySoft),
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            flex: 2,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 24),
+                              child: SizedBox(
+                                height: 28,
+                                child: CustomPaint(
+                                  painter: _ScoreTrendLinePainter(dataPoints: trendPoints.isNotEmpty ? trendPoints : [0.0], color: trendColor),
+                                ),
+                              ),
+                            ),
+                          ),
+                          SizedBox(
+                            width: 110,
+                            child: Center(
+                              child: InkWell(
+                                onTap: () => _showSubjectDetailsModal(subject, subjectMarks, totalWeightedScore, totalWeightAttempted, averagePercent),
+                                borderRadius: BorderRadius.circular(8),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                  decoration: BoxDecoration(color: _primarySoft.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+                                  child: Text(
+                                    "View Details",
+                                    style: TextStyle(color: _primarySoft, fontSize: 11, fontWeight: FontWeight.w600),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    });
+  }
+
+  // ==========================================
+  // MOBILE VIEW (ALL SCROLLABLE)
+  // ==========================================
+  Widget _buildMobileView(ThemeData theme) {
+    return CustomScrollView(
+      physics: const BouncingScrollPhysics(),
+      slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildMobileHeader(theme),
+                const SizedBox(height: 20),
+                _buildStatisticsSection(true),
+              ],
+            ),
+          ),
+        ),
+        _buildMobileSubjectCardList(),
+        const SliverToBoxAdapter(child: SizedBox(height: 100)),
+      ],
+    );
+  }
+
+  Widget _buildMobileSubjectCardList() {
+    return Obx(() {
+      if (controller.isLoading.value)
+        return const SliverToBoxAdapter(
+          child: Center(
+            child: Padding(padding: EdgeInsets.all(40), child: LoadingAnimationWidget()),
+          ),
+        );
+      if (controller.selectedClassroom.value == null) return SliverToBoxAdapter(child: _buildEmptyState(AppHelper.translate('please_select_class_first').toSentenceCase(), Remix.building_2_line));
+
+      final subjects = _displayedSubjects;
+      if (subjects.isEmpty) return SliverToBoxAdapter(child: _buildEmptyState("No Subjects Found", Remix.inbox_line));
+
+      return SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        sliver: SliverList.separated(
+          itemCount: subjects.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, i) {
+            final subject = subjects[i];
+            final studentId = controller.user.value?.id;
+            final subjectMarks = controller.listData.where((m) => m.subjectId == subject.id).toList();
+
+            double totalWeightedScore = 0.0;
+            double totalWeightAttempted = 0.0;
+            List<double> trendPoints = [];
+
+            for (var mark in subjectMarks) {
+              final score = mark.marksData?[studentId]?['score'];
+              if (score != null) {
+                double s = (score as num).toDouble();
+                double max = mark.maxScore > 0 ? mark.maxScore : 100.0;
+                totalWeightedScore += (s / max) * mark.weight;
+                totalWeightAttempted += mark.weight;
+              }
+              if (totalWeightAttempted > 0) trendPoints.add((totalWeightedScore / totalWeightAttempted) * 100);
+            }
+
+            double averagePercent = totalWeightAttempted > 0 ? (totalWeightedScore / totalWeightAttempted) * 100 : 0.0;
+            final trendColor = _getPercentColor(averagePercent);
+
+            return InkWell(
+              onTap: () => _showSubjectDetailsModal(subject, subjectMarks, totalWeightedScore, totalWeightAttempted, averagePercent),
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.4),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: _borderColor),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(color: _primarySoft.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+                      clipBehavior: Clip.antiAlias,
+                      child: subject.image != null && subject.image!.isNotEmpty ? ImageWidget(imageUrl: subject.image!) : Icon(Remix.book_3_line, color: _primarySoft, size: 18),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            subject.name ?? '-',
+                            style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Text("TREND", style: TextStyle(fontSize: 8, color: Theme.of(context).disabledColor)),
+                              const SizedBox(width: 6),
+                              SizedBox(
+                                width: 44,
+                                height: 12,
+                                child: CustomPaint(
+                                  painter: _ScoreTrendLinePainter(dataPoints: trendPoints.isNotEmpty ? trendPoints : [0.0], color: trendColor),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    _CompactPercentageBadge(percent: averagePercent, color: trendColor),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      );
+    });
+  }
+
+  // ==========================================
+  // DETAILS MODAL
+  // ==========================================
   void _showSubjectDetailsModal(SubjectModel subject, List<StudentMarksModel> marks, double totalWeightedScore, double totalWeightAttempted, double averagePercent) {
+    final theme = Theme.of(context);
+    final trendColor = _getPercentColor(averagePercent);
+
     showModalBottomSheet(
       context: context,
       useRootNavigator: true,
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: theme.scaffoldBackgroundColor,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (context) => DraggableScrollableSheet(
@@ -427,16 +825,15 @@ class _StudentMarksReportScreenState extends State<StudentMarksReportScreen> {
                   ),
                 ),
 
-                // Header
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Container(
-                      width: 52,
-                      height: 52,
-                      decoration: BoxDecoration(color: _primaryColor.withOpacity(0.1), shape: BoxShape.circle),
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(color: _primarySoft.withOpacity(0.1), shape: BoxShape.circle),
                       clipBehavior: Clip.antiAlias,
-                      child: subject.image != null && subject.image!.isNotEmpty ? ImageWidget(imageUrl: subject.image!) : Icon(Remix.book_3_fill, color: _primaryColor, size: 28),
+                      child: subject.image != null && subject.image!.isNotEmpty ? ImageWidget(imageUrl: subject.image!) : Icon(Remix.book_3_line, color: _primarySoft, size: 24),
                     ),
                     const SizedBox(width: 16),
                     Expanded(
@@ -445,14 +842,14 @@ class _StudentMarksReportScreenState extends State<StudentMarksReportScreen> {
                         children: [
                           Text(
                             subject.name ?? AppHelper.translate('subject'),
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                           const SizedBox(height: 4),
                           Text(
                             AppHelper.translate('subject_records_details'),
-                            style: TextStyle(fontSize: 13, color: _subtleText, fontWeight: FontWeight.w600),
+                            style: TextStyle(fontSize: 12, color: theme.disabledColor, fontWeight: FontWeight.w500),
                           ),
                         ],
                       ),
@@ -461,13 +858,12 @@ class _StudentMarksReportScreenState extends State<StudentMarksReportScreen> {
                 ),
                 const SizedBox(height: 20),
 
-                // Overall Stats Card for this Subject
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Theme.of(context).cardColor,
+                    color: theme.cardColor,
                     borderRadius: BorderRadius.circular(16),
-                    boxShadow: _softShadow,
+                    border: Border.all(color: _borderColor),
                   ),
                   child: Row(
                     children: [
@@ -477,17 +873,17 @@ class _StudentMarksReportScreenState extends State<StudentMarksReportScreen> {
                           children: [
                             Text(
                               AppHelper.translate('total_marks'),
-                              style: TextStyle(fontSize: 12, color: _subtleText, fontWeight: FontWeight.bold),
+                              style: TextStyle(fontSize: 11, color: theme.disabledColor, fontWeight: FontWeight.w500),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               totalWeightAttempted > 0 ? totalWeightedScore.toStringAsFixed(1) : '-',
-                              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Colors.blue),
+                              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: _primarySoft),
                             ),
                           ],
                         ),
                       ),
-                      Container(width: 1, height: 40, color: Theme.of(context).dividerColor.withOpacity(0.2)),
+                      Container(width: 1, height: 40, color: theme.dividerColor.withOpacity(0.2)),
                       const SizedBox(width: 16),
                       Expanded(
                         child: Column(
@@ -495,12 +891,12 @@ class _StudentMarksReportScreenState extends State<StudentMarksReportScreen> {
                           children: [
                             Text(
                               AppHelper.translate('average_performance'),
-                              style: TextStyle(fontSize: 12, color: _subtleText, fontWeight: FontWeight.bold),
+                              style: TextStyle(fontSize: 11, color: theme.disabledColor, fontWeight: FontWeight.w500),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               totalWeightAttempted > 0 ? "${averagePercent.toStringAsFixed(1)}%" : '-',
-                              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: totalWeightAttempted > 0 ? _getScoreColor(averagePercent, 100) : _subtleText),
+                              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: totalWeightAttempted > 0 ? trendColor : theme.disabledColor),
                             ),
                           ],
                         ),
@@ -524,12 +920,14 @@ class _StudentMarksReportScreenState extends State<StudentMarksReportScreen> {
                       final score = markData?['score'];
                       final note = markData?['note'];
 
+                      Color markColor = score != null ? _getPercentColor(((score as num).toDouble() / mark.maxScore) * 100) : theme.disabledColor;
+
                       return Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).cardColor,
+                          color: theme.cardColor,
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.3)),
+                          border: Border.all(color: _borderColor),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -544,18 +942,18 @@ class _StudentMarksReportScreenState extends State<StudentMarksReportScreen> {
                                     children: [
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                        decoration: BoxDecoration(color: _primaryColor.withOpacity(0.12), borderRadius: BorderRadius.circular(4)),
+                                        decoration: BoxDecoration(color: _primarySoft.withOpacity(0.12), borderRadius: BorderRadius.circular(4)),
                                         child: Text(
                                           AppHelper.translate(StudentMarksModel.markTypeString(mark.markType) ?? 'mark').toUpperCase(),
-                                          style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: _primaryColor, letterSpacing: 0.5),
+                                          style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: _primarySoft, letterSpacing: 0.5),
                                         ),
                                       ),
                                       const SizedBox(height: 6),
-                                      Text(mark.title ?? '-', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                                      Text(mark.title ?? '-', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                                       const SizedBox(height: 4),
                                       Text(
                                         mark.dateTime != null ? DateFormat('dd MMM yyyy').format(mark.dateTime!.toDate()) : '-',
-                                        style: TextStyle(fontSize: 12, color: _subtleText, fontWeight: FontWeight.w600),
+                                        style: TextStyle(fontSize: 11, color: theme.disabledColor, fontWeight: FontWeight.w500),
                                       ),
                                     ],
                                   ),
@@ -569,13 +967,13 @@ class _StudentMarksReportScreenState extends State<StudentMarksReportScreen> {
                                         children: [
                                           Text(
                                             score.toString(),
-                                            style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: _getScoreColor((score as num).toDouble(), mark.maxScore), height: 1),
+                                            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: markColor, height: 1),
                                           ),
                                           Padding(
                                             padding: const EdgeInsets.only(bottom: 2, left: 2),
                                             child: Text(
                                               "/ ${mark.maxScore.toInt()}",
-                                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: _subtleText),
+                                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: theme.disabledColor),
                                             ),
                                           ),
                                         ],
@@ -583,12 +981,13 @@ class _StudentMarksReportScreenState extends State<StudentMarksReportScreen> {
                                     else
                                       Text(
                                         "-",
-                                        style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: _subtleText),
+                                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: theme.disabledColor),
                                       ),
+
                                     const SizedBox(height: 6),
                                     Text(
                                       "${AppHelper.translate('weight')}: ${mark.weight.toInt()}%",
-                                      style: TextStyle(fontSize: 11, color: _subtleText, fontWeight: FontWeight.w600),
+                                      style: TextStyle(fontSize: 10, color: theme.disabledColor, fontWeight: FontWeight.w500),
                                     ),
                                   ],
                                 ),
@@ -601,12 +1000,12 @@ class _StudentMarksReportScreenState extends State<StudentMarksReportScreen> {
                                   width: double.infinity,
                                   padding: const EdgeInsets.all(12),
                                   decoration: BoxDecoration(
-                                    color: Theme.of(context).colorScheme.secondary.withOpacity(0.05),
+                                    color: theme.colorScheme.secondary.withOpacity(0.05),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Text(
                                     note.toString(),
-                                    style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface, fontStyle: FontStyle.italic),
+                                    style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface, fontStyle: FontStyle.italic),
                                   ),
                                 ),
                               ),
@@ -625,297 +1024,126 @@ class _StudentMarksReportScreenState extends State<StudentMarksReportScreen> {
     );
   }
 
-  // ===========================================================================
-  // UI HELPERS & PICKERS
-  // ===========================================================================
-
-  Widget _SoftDropdownButton({
-    required String label,
-    required IconData icon,
-    required Color color,
-    required bool isActive,
-    required VoidCallback onTap,
-  }) {
-    bool isMobile = ResponsiveBuilder.isMobile(context);
-    double hPadding = isMobile ? 12.0 : 16.0;
-    double vPadding = isMobile ? 8.0 : 10.0;
-    double iconSize = isMobile ? 15.0 : 18.0;
-    double fontSize = isMobile ? 11.5 : 13.0;
-    double gap = isMobile ? 6.0 : 8.0;
-
-    Color bgColor = isActive ? color.withOpacity(0.1) : Theme.of(context).dividerColor.withOpacity(0.05);
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: EdgeInsets.symmetric(horizontal: hPadding, vertical: vPadding),
-          decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(12),
+  Widget _buildEmptyState(String msg, IconData icon) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const SizedBox(height: 40),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(color: _primarySoft.withOpacity(0.05), shape: BoxShape.circle),
+            child: Icon(icon, size: 36, color: _primarySoft.withOpacity(0.5)),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: iconSize, color: isActive ? color : Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
-              SizedBox(width: gap),
-              ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: isMobile ? 150 : 220),
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: fontSize, color: isActive ? color : Theme.of(context).colorScheme.onSurface),
-                ),
-              ),
-              SizedBox(width: gap - 2),
-              Icon(Remix.arrow_down_s_line, size: iconSize, color: isActive ? color : Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
-            ],
+          const SizedBox(height: 12),
+          Text(
+            msg,
+            style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12, fontWeight: FontWeight.w500),
           ),
-        ),
+        ],
       ),
     );
   }
+}
 
-  void _openClassroomSelection() {
-    showModalBottomSheet(
-      context: context,
-      useRootNavigator: true,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (context) => Container(
-        height: MediaQuery.of(context).size.height * 0.75,
-        decoration: BoxDecoration(
-          color: Theme.of(context).scaffoldBackgroundColor,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: Column(
-          children: [
-            const SizedBox(height: 12),
-            Container(
-              width: 50,
-              height: 5,
-              decoration: BoxDecoration(color: Colors.grey.withOpacity(0.3), borderRadius: BorderRadius.circular(2.5)),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(color: Colors.blue.withOpacity(0.1), shape: BoxShape.circle),
-                    child: Icon(Remix.building_fill, color: Theme.of(context).primaryColor, size: 20),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    AppHelper.translate('select_class').toTitleCase(),
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: Theme.of(context).colorScheme.onSurface),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: controller.listClassroom.isEmpty
-                  ? Center(
-                      child: Text(AppHelper.translate('no_class_found'), style: TextStyle(color: _subtleText)),
-                    )
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
-                      physics: const BouncingScrollPhysics(),
-                      itemCount: controller.listClassroom.length,
-                      separatorBuilder: (context, index) => Divider(
-                        height: 1,
-                        indent: 56,
-                        color: Theme.of(context).dividerColor.withOpacity(0.2),
-                      ),
-                      itemBuilder: (ctx, index) {
-                        final classroom = controller.listClassroom[index];
-                        final isSelected = controller.selectedClassroom.value?.id == classroom.id;
+// ==========================================
+// PAINTERS & SUPPORT OBJECTS (OUTSIDE STATE)
+// ==========================================
+class _CompactPercentageBadge extends StatelessWidget {
+  final double percent;
+  final Color color;
+  const _CompactPercentageBadge({required this.percent, required this.color});
 
-                        return ListTile(
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          leading: Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: isSelected ? _primaryColor.withOpacity(0.1) : Theme.of(context).dividerColor.withOpacity(0.05),
-                              shape: BoxShape.circle,
-                            ),
-                            clipBehavior: Clip.antiAlias,
-                            child: classroom.image != null && classroom.image!.isNotEmpty ? ImageWidget(imageUrl: classroom.image!) : Icon(Remix.building_fill, color: isSelected ? _primaryColor : _subtleText, size: 20),
-                          ),
-                          title: Text(
-                            classroom.name ?? '-',
-                            style: TextStyle(
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                              fontSize: 15,
-                              color: isSelected ? _primaryColor : Theme.of(context).colorScheme.onSurface,
-                            ),
-                          ),
-                          trailing: isSelected ? Icon(Remix.check_line, color: _primaryColor) : null,
-                          onTap: () {
-                            controller.onClassroomChanged(classroom);
-                            context.pop();
-                          },
-                        );
-                      },
-                    ),
-            ),
-          ],
-        ),
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
+      child: Text(
+        "${percent.toStringAsFixed(0)}%",
+        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: color),
       ),
     );
   }
+}
 
-  void _openSubjectSelection() {
-    if (controller.selectedClassroom.value == null) {
-      AppDialog.show(
-        context: context,
-        title: AppHelper.translate('info').toTitleCase(),
-        content: AppHelper.translate('please_select_class_first').toSentenceCase(),
-      );
+class _SimpleDistributionPainter extends CustomPainter {
+  final int safe, warning, critical;
+  final Color cSafe, cWarning, cCritical;
+  _SimpleDistributionPainter({required this.safe, required this.warning, required this.critical, required this.cSafe, required this.cWarning, required this.cCritical});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    double total = (safe + warning + critical).toDouble();
+    Paint paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 10.0
+      ..strokeCap = StrokeCap.round;
+    Rect rect = Rect.fromLTWH(0, 0, size.width, size.height);
+
+    if (total == 0) {
+      paint.color = Colors.grey.withOpacity(0.1);
+      canvas.drawArc(rect, 0, 2 * math.pi, false, paint);
       return;
     }
-    showModalBottomSheet(
-      context: context,
-      useRootNavigator: true,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (context) => Container(
-        height: MediaQuery.of(context).size.height * 0.75,
-        decoration: BoxDecoration(
-          color: Theme.of(context).scaffoldBackgroundColor,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: Column(
-          children: [
-            const SizedBox(height: 12),
-            Container(
-              width: 50,
-              height: 5,
-              decoration: BoxDecoration(color: Colors.grey.withOpacity(0.3), borderRadius: BorderRadius.circular(2.5)),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(color: Colors.orange.withOpacity(0.1), shape: BoxShape.circle),
-                    child: Icon(Remix.book_3_fill, color: Theme.of(context).primaryColor, size: 20),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    AppHelper.translate('select_subject').toTitleCase(),
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: Theme.of(context).colorScheme.onSurface),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: ListView.separated(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
-                physics: const BouncingScrollPhysics(),
-                itemCount: controller.listSubject.length + 1, // +1 for "All Subjects"
-                separatorBuilder: (context, index) => Divider(
-                  height: 1,
-                  indent: 56,
-                  color: Theme.of(context).dividerColor.withOpacity(0.2),
-                ),
-                itemBuilder: (ctx, index) {
-                  if (index == 0) {
-                    return ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      leading: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.05), shape: BoxShape.circle),
-                        child: Icon(Remix.apps_2_line, color: _subtleText, size: 20),
-                      ),
-                      title: Text(AppHelper.translate('all_subjects').toTitleCase(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                      trailing: controller.selectedSubject.value == null ? Icon(Remix.check_line, color: _primaryColor) : null,
-                      onTap: () {
-                        controller.onSubjectChanged(null);
-                        context.pop();
-                      },
-                    );
-                  }
+    double startAngle = -math.pi / 2;
+    const double gap = 0.08;
 
-                  final subject = controller.listSubject[index - 1];
-                  final isSelected = controller.selectedSubject.value?.id == subject.id;
-
-                  return ListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    leading: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: isSelected ? _primaryColor.withOpacity(0.1) : Theme.of(context).dividerColor.withOpacity(0.05),
-                        shape: BoxShape.circle,
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: subject.image != null && subject.image!.isNotEmpty ? ImageWidget(imageUrl: subject.image!) : Icon(Remix.book_3_fill, color: isSelected ? _primaryColor : _subtleText, size: 20),
-                    ),
-                    title: Text(
-                      subject.name ?? '-',
-                      style: TextStyle(fontWeight: isSelected ? FontWeight.bold : FontWeight.w600, fontSize: 15, color: isSelected ? _primaryColor : Theme.of(context).colorScheme.onSurface),
-                    ),
-                    trailing: isSelected ? Icon(Remix.check_line, color: _primaryColor) : null,
-                    onTap: () {
-                      controller.onSubjectChanged(subject);
-                      context.pop();
-                    },
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _pickDateRange(BuildContext context) async {
-    drp.DateRange? pickDateRange = await drp.showDateRangePickerModalDialog(
-      context: context,
-      builder: (context, onDateRangeChanged) => drp.DateRangePickerWidget(
-        doubleMonth: ResponsiveBuilder.isDesktop(context),
-        initialDateRange: controller.selectedDateRange.value ?? drp.DateRange(DateTime.now().subtract(const Duration(days: 30)), DateTime.now()),
-        onDateRangeChanged: (drp.DateRange? newRange) {
-          if (newRange != null) {
-            onDateRangeChanged(newRange);
-          }
-        },
-        quickDateRanges: ResponsiveBuilder.isMobile(context)
-            ? []
-            : [
-                drp.QuickDateRange(dateRange: null, label: AppHelper.translate('all_time')),
-                drp.QuickDateRange(
-                  label: AppHelper.translate('last_7_days'),
-                  dateRange: drp.DateRange(DateTime.now().subtract(const Duration(days: 7)), DateTime.now()),
-                ),
-                drp.QuickDateRange(
-                  label: AppHelper.translate('last_30_days'),
-                  dateRange: drp.DateRange(DateTime.now().subtract(const Duration(days: 30)), DateTime.now()),
-                ),
-              ],
-        maximumDateRangeLength: 365,
-        minimumDateRangeLength: 1,
-      ),
-    );
-
-    if (pickDateRange != null || controller.selectedDateRange.value != null) {
-      if (pickDateRange != null) {
-        controller.selectedDateRange.value = drp.DateRange(pickDateRange.start, pickDateRange.end);
-      } else {
-        controller.selectedDateRange.value = null;
+    void drawSegment(int value, Color color) {
+      if (value > 0) {
+        paint.color = color;
+        double sweepAngle = (value / total) * (2 * math.pi) - (gap * 2);
+        if (sweepAngle < 0.1) sweepAngle = 0.1;
+        canvas.drawArc(rect, startAngle + gap, sweepAngle, false, paint);
+        startAngle += sweepAngle + (gap * 2);
       }
-      controller.fetchData();
     }
+
+    drawSegment(safe, cSafe);
+    drawSegment(warning, cWarning);
+    drawSegment(critical, cCritical);
   }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+}
+
+class _ScoreTrendLinePainter extends CustomPainter {
+  final List<double> dataPoints;
+  final Color color;
+  _ScoreTrendLinePainter({required this.dataPoints, required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (dataPoints.isEmpty) return;
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 2.0
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+    final path = Path();
+    final dx = size.width / (dataPoints.length > 1 ? dataPoints.length - 1 : 1);
+
+    for (int i = 0; i < dataPoints.length; i++) {
+      final x = i * dx;
+      final y = size.height - ((dataPoints[i] / 100.0).clamp(0.0, 1.0) * size.height);
+      if (i == 0)
+        path.moveTo(x, y);
+      else
+        path.lineTo(x, y);
+    }
+    canvas.drawPath(path, paint);
+
+    final fillPath = Path.from(path)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    final fillPaint = Paint()
+      ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [color.withOpacity(0.2), color.withOpacity(0.0)]).createShader(Rect.fromLTWH(0, 0, size.width, size.height))
+      ..style = PaintingStyle.fill;
+    canvas.drawPath(fillPath, fillPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
 }

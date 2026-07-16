@@ -1,11 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
-import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
-import 'package:skulhub/shared_components/backend/mobile_appbar.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:intl/intl.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -22,6 +23,14 @@ class TeacherAttendanceViewScreen extends StatefulWidget {
 
 class _TeacherAttendanceViewScreenState extends State<TeacherAttendanceViewScreen> {
   late final TeacherAttendanceViewController controller;
+
+  // Modern Soft Color Palette (Compact)
+  final Color _primarySoft = const Color(0xFF5B8DEF);
+  final Color _successSoft = const Color(0xFF23C16B);
+  final Color _dangerSoft = const Color(0xFFE56A63);
+  final Color _warningSoft = const Color(0xFFF6C23E);
+  final Color _infoSoft = const Color(0xFF8B5CF6);
+  final Color _borderColor = const Color(0xFFE8EEF5);
 
   @override
   void initState() {
@@ -65,145 +74,641 @@ class _TeacherAttendanceViewScreenState extends State<TeacherAttendanceViewScree
     }
   }
 
+  Color _getStatusColor(String status) {
+    switch (status.toLowerCase()) {
+      case 'present':
+        return _successSoft;
+      case 'absent':
+        return _dangerSoft;
+      case 'sick':
+        return _warningSoft;
+      case 'permission':
+        return _infoSoft;
+      default:
+        return Colors.grey;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return ResponsiveBuilder(
-      mobileBuilder: (context, constraints) => _buildScaffold(isMobile: true),
-      desktopBuilder: (context, constraints) => _buildScaffold(isMobile: false),
-    );
-  }
+    final theme = Theme.of(context);
+    final bool isMobile = ResponsiveBuilder.isMobile(context);
 
-  Widget _buildScaffold({required bool isMobile}) {
     return Scaffold(
-      backgroundColor: isMobile ? Theme.of(context).cardColor : Theme.of(context).scaffoldBackgroundColor,
-      body: Column(
-        children: [
-          // isMobile ? const MobileAppbar() : const DesktopAppBar(),
-          // if (!isMobile) const SizedBox(height: kSpacing),
-          Expanded(
-            child: isMobile
-                ? _buildMobileContent()
-                : Container(
-                    decoration: BoxDecoration(
-                      borderRadius: const BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
-                      color: Theme.of(context).cardColor,
-                      border: Border.all(color: Theme.of(context).dividerColor),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                      child: Column(
-                        children: [
-                          _buildDesktopHeader(),
-                          Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor),
-                          Expanded(child: _buildBodyContent(isMobile: false)),
-                        ],
-                      ),
+      backgroundColor: Colors.transparent,
+      body: Container(
+        decoration: BoxDecoration(
+          color: theme.scaffoldBackgroundColor,
+          borderRadius: isMobile ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(24)),
+          border: isMobile ? null : Border.all(color: theme.dividerColor.withOpacity(0.06)),
+          boxShadow: isMobile ? [] : [BoxShadow(color: theme.shadowColor.withOpacity(0.02), blurRadius: 15, offset: const Offset(0, -2))],
+        ),
+        child: ClipRRect(
+          borderRadius: isMobile ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(24)),
+          child: Container(
+            color: theme.cardColor,
+            child: CustomScrollView(
+              physics: const BouncingScrollPhysics(),
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(isMobile ? 16 : 24, 16, isMobile ? 16 : 24, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        isMobile ? _buildMobileHeader() : _buildDesktopHeader(),
+                        const SizedBox(height: 20),
+                        _buildStatisticsSection(isMobile),
+                      ],
                     ),
                   ),
+                ),
+                SliverToBoxAdapter(
+                  child: Obx(() {
+                    if (controller.isLoading.value) return const Center(child: LoadingAnimationWidget());
+                    if (controller.allRecords.isEmpty) return _buildEmptyState();
+
+                    return controller.isCalendarView.value
+                        ? Padding(
+                            padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 24),
+                            child: _buildAlignedCalendarGrid(isMobile: isMobile),
+                          )
+                        : _buildListView(isMobile: isMobile);
+                  }),
+                ),
+                const SliverToBoxAdapter(child: SizedBox(height: 80)),
+              ],
+            ),
           ),
-        ],
+        ),
       ),
     );
   }
 
+  // ==========================================
+  // HEADERS & TOOLBARS (COMPACT)
+  // ==========================================
   Widget _buildDesktopHeader() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    final theme = Theme.of(context);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildStatisticsRow(isMobile: false),
-              const SizedBox(width: 16),
-              _buildActionControls(),
+              Text(
+                AppHelper.translate('my_attendance').toTitleCase(),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
+              ),
+              const SizedBox(height: 2),
+              Text(AppHelper.translate('monitor_attendance_records').toSentenceCase(), style: TextStyle(fontSize: 12, color: theme.disabledColor)),
             ],
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMobileContent() {
-    return Column(
-      children: [
-        const SizedBox(height: 8),
-        _buildStatisticsRow(isMobile: true),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [_buildActionControls(compact: true)]),
         ),
-        Expanded(child: _buildBodyContent(isMobile: true)),
+        const SizedBox(width: 16),
+        Row(
+          children: [
+            Obx(
+              () => _buildFilterChip(
+                hint: DateFormat('MMMM yyyy').format(controller.selectedMonth.value),
+                icon: Remix.calendar_line,
+                isActive: true,
+                onTap: () => _selectMonth(context),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Obx(
+              () => _buildFilterChip(
+                hint: controller.isCalendarView.value ? AppHelper.translate('calendar_view').toTitleCase() : AppHelper.translate('timeline_view').toTitleCase(),
+                icon: controller.isCalendarView.value ? Remix.calendar_event_line : Remix.list_check,
+                isActive: true,
+                onTap: controller.toggleViewMode,
+                hideChevron: true,
+              ),
+            ),
+          ],
+        ),
       ],
     );
   }
 
-  Widget _buildBodyContent({required bool isMobile}) {
-    return Obx(() {
-      if (controller.isLoading.value) {
-        return const Center(child: LoadingAnimationWidget());
-      }
-
-      if (controller.allRecords.isEmpty) {
-        return Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+  Widget _buildMobileHeader() {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          AppHelper.translate('my_attendance').toTitleCase(),
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
+        ),
+        const SizedBox(height: 2),
+        Text(AppHelper.translate('monitor_attendance_records').toSentenceCase(), style: TextStyle(fontSize: 12, color: theme.disabledColor)),
+        const SizedBox(height: 16),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          child: Row(
             children: [
-              Icon(Icons.event_busy, size: 40, color: Theme.of(context).disabledColor),
-              const SizedBox(height: 12),
-              Text(
-                AppHelper.translate('no_attendance_records').toSentenceCase(),
-                style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13),
+              Obx(
+                () => _buildFilterChip(
+                  hint: DateFormat('MMMM yyyy').format(controller.selectedMonth.value),
+                  icon: Remix.calendar_line,
+                  isActive: true,
+                  onTap: () => _selectMonth(context),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Obx(
+                () => _buildFilterChip(
+                  hint: controller.isCalendarView.value ? AppHelper.translate('calendar_view').toTitleCase() : AppHelper.translate('timeline_view').toTitleCase(),
+                  icon: controller.isCalendarView.value ? Remix.calendar_event_line : Remix.list_check,
+                  isActive: true,
+                  onTap: controller.toggleViewMode,
+                  hideChevron: true,
+                ),
               ),
             ],
           ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFilterChip({required String hint, required IconData icon, required bool isActive, required VoidCallback onTap, bool hideChevron = false}) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        height: 32,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: isActive ? _primarySoft.withOpacity(0.08) : theme.scaffoldBackgroundColor.withOpacity(0.5),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: isActive ? _primarySoft.withOpacity(0.2) : theme.dividerColor.withOpacity(0.06)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 12, color: isActive ? _primarySoft : theme.disabledColor),
+            const SizedBox(width: 6),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 120),
+              child: Text(
+                hint,
+                style: TextStyle(fontSize: 11, fontWeight: isActive ? FontWeight.w500 : FontWeight.w400, color: isActive ? _primarySoft : theme.colorScheme.onSurface),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (!hideChevron) ...[
+              const SizedBox(width: 4),
+              Icon(Remix.arrow_down_s_line, size: 12, color: theme.disabledColor),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ==========================================
+  // STATISTICS & PIE CHART
+  // ==========================================
+  Widget _buildStatisticsSection(bool isMobile) {
+    return Obx(() {
+      if (controller.isLoading.value) return const SizedBox.shrink();
+
+      final int present = controller.statPresent.value;
+      final int absent = controller.statAbsent.value;
+      final int sick = controller.statSick.value;
+      final int permit = controller.statPermission.value;
+      final int totalSessions = controller.statTotalClasses.value;
+
+      final double presentPercentage = totalSessions > 0 ? (present / totalSessions) * 100 : 0;
+
+      final donutChartWidget = _buildDonutChartCard(present, absent, sick, permit, presentPercentage, isMobile);
+
+      final statsGrid = StaggeredGrid.count(
+        crossAxisCount: 3,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+        children: [
+          _buildModernStatCard(context, AppHelper.translate('total_classes').toSentenceCase(), totalSessions.toString(), Remix.presentation_fill, _primarySoft, isMobile),
+          _buildModernStatCard(context, AppHelper.translate('present').toSentenceCase(), present.toString(), Remix.check_line, _successSoft, isMobile),
+          _buildModernStatCard(context, AppHelper.translate('permission').toSentenceCase(), permit.toString(), Remix.file_paper_2_fill, _infoSoft, isMobile),
+          _buildModernStatCard(context, AppHelper.translate('sick').toSentenceCase(), sick.toString(), Remix.capsule_fill, Colors.amber, isMobile),
+          _buildModernStatCard(context, AppHelper.translate('absent').toSentenceCase(), absent.toString(), Remix.close_line, _dangerSoft, isMobile),
+        ],
+      );
+
+      if (isMobile) {
+        return Column(
+          children: [
+            donutChartWidget,
+            const SizedBox(height: 16),
+            statsGrid,
+          ],
         );
       }
 
-      if (controller.isCalendarView.value) {
-        return SingleChildScrollView(
-          padding: EdgeInsets.all(isMobile ? 8 : 16),
-          child: _buildAlignedCalendarGrid(isMobile: isMobile),
-        );
-      } else {
-        return _buildListView(isMobile: isMobile);
-      }
+      return IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(flex: 3, child: donutChartWidget),
+            const SizedBox(width: 16),
+            Expanded(flex: 7, child: statsGrid),
+          ],
+        ),
+      );
     });
   }
 
-  // --- ALIGNED CALENDAR GRID ---
+  Widget _buildModernStatCard(BuildContext context, String label, String value, IconData icon, Color color, bool isMobile) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: EdgeInsets.all(isMobile ? 10 : 14),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: theme.dividerColor.withOpacity(0.06)),
+        boxShadow: [
+          BoxShadow(
+            color: theme.shadowColor.withOpacity(0.02),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: isMobile
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(color: color.withOpacity(0.12), borderRadius: BorderRadius.circular(8)),
+                  child: Icon(icon, color: color, size: 14),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  value,
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: color),
+                ),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 9, fontWeight: FontWeight.w500, color: theme.disabledColor),
+                ),
+              ],
+            )
+          : Row(
+              children: [
+                Container(
+                  height: 36,
+                  width: 36,
+                  decoration: BoxDecoration(color: color.withOpacity(0.12), borderRadius: BorderRadius.circular(8)),
+                  child: Icon(icon, color: color, size: 16),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        value,
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: color),
+                      ),
+                      Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: theme.disabledColor),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+
+  Widget _buildDonutChartCard(int present, int absent, int sick, int permit, double percentage, bool isMobile) {
+    final theme = Theme.of(context);
+    final double chartSize = isMobile ? 75 : 90;
+
+    return Container(
+      padding: EdgeInsets.all(isMobile ? 16 : 20),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: theme.dividerColor.withOpacity(0.06)),
+        boxShadow: [
+          BoxShadow(
+            color: theme.shadowColor.withOpacity(0.02),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Stack(
+            alignment: Alignment.center,
+            children: [
+              SizedBox(
+                width: chartSize,
+                height: chartSize,
+                child: CustomPaint(
+                  painter: _DonutChartPainter(
+                    present: present,
+                    absent: absent,
+                    sick: sick,
+                    permit: permit,
+                    colorPresent: _successSoft,
+                    colorAbsent: _dangerSoft,
+                    colorSick: Colors.amber,
+                    colorPermit: _infoSoft,
+                    strokeWidth: isMobile ? 8.0 : 10.0,
+                  ),
+                ),
+              ),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    "${percentage.toInt()}%",
+                    style: TextStyle(fontSize: isMobile ? 13 : 16, fontWeight: FontWeight.w700, color: _successSoft),
+                  ),
+                  Text(
+                    AppHelper.translate('present').toTitleCase(),
+                    style: TextStyle(fontSize: isMobile ? 8 : 10, fontWeight: FontWeight.w600, color: theme.disabledColor),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          SizedBox(width: isMobile ? 24 : 32),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  "Distribution",
+                  style: TextStyle(fontSize: isMobile ? 11 : 12, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface.withOpacity(0.8)),
+                ),
+                SizedBox(height: isMobile ? 8 : 12),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  children: [
+                    _buildChartLegend("P ($present)", _successSoft),
+                    _buildChartLegend("Pe ($permit)", _infoSoft),
+                    _buildChartLegend("S ($sick)", Colors.amber),
+                    _buildChartLegend("A ($absent)", _dangerSoft),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildChartLegend(String label, Color color) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 6,
+          height: 6,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
+        ),
+      ],
+    );
+  }
+
+  // ==========================================
+  // EMPTY STATE
+  // ==========================================
+  Widget _buildEmptyState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(40.0),
+        child: Column(
+          children: [
+            Icon(Remix.file_list_3_line, size: 40, color: Theme.of(context).disabledColor.withOpacity(0.3)),
+            const SizedBox(height: 12),
+            Text(
+              AppHelper.translate('no_attendance_records').toSentenceCase(),
+              style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12, fontWeight: FontWeight.w500),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ==========================================
+  // LIST VIEW (TIMELINE)
+  // ==========================================
+  Widget _buildListView({required bool isMobile}) {
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: controller.groupedAttendance.map((dateEntry) {
+          final dateStr = dateEntry.keys.first;
+          final records = dateEntry[dateStr]!;
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildTimelineDateHeader(dateStr),
+              ...records.asMap().entries.map((entry) {
+                final recordIndex = entry.key;
+                final record = entry.value;
+                final isFirst = recordIndex == 0;
+                final isLast = recordIndex == records.length - 1;
+
+                return _CustomTimelineRow(
+                  isFirst: isFirst,
+                  isLast: isLast,
+                  status: record.status,
+                  isMobile: isMobile,
+                  child: _buildAttendanceCard(record, isMobile: isMobile),
+                  statusColor: _getStatusColor(record.status),
+                );
+              }),
+            ],
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  Widget _buildTimelineDateHeader(String dateStr) {
+    DateTime? parsedDate;
+    try {
+      parsedDate = DateTime.parse(dateStr);
+    } catch (_) {}
+    final isToday = DateFormat('yyyy-MM-dd').format(DateTime.now()) == dateStr;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12.0, top: 16.0),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: isToday ? _primarySoft : Theme.of(context).dividerColor.withOpacity(0.05),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Text(
+              isToday ? "Today" : DateFormat('dd MMM').format(parsedDate ?? DateTime.now()),
+              style: TextStyle(color: isToday ? Colors.white : Theme.of(context).textTheme.bodySmall?.color, fontWeight: FontWeight.w500, fontSize: 10),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            DateFormat('EEEE, yyyy').format(parsedDate ?? DateTime.now()),
+            style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w400),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAttendanceCard(AttendanceRecord record, {required bool isMobile}) {
+    Color statusColor = _getStatusColor(record.status);
+    final theme = Theme.of(context);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12.0),
+      padding: EdgeInsets.all(isMobile ? 12.0 : 16.0),
+      decoration: BoxDecoration(
+        color: theme.scaffoldBackgroundColor.withOpacity(0.3),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  record.subjectName,
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: isMobile ? 13 : 14),
+                ),
+              ),
+              if (record.slotInfo.isNotEmpty)
+                Container(
+                  margin: const EdgeInsets.only(left: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(color: _primarySoft.withOpacity(0.08), borderRadius: BorderRadius.circular(4)),
+                  child: Text(
+                    record.slotInfo,
+                    style: TextStyle(fontSize: 9, fontWeight: FontWeight.w500, color: _primarySoft),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Icon(Remix.building_2_line, size: 12, color: theme.disabledColor),
+                  const SizedBox(width: 4),
+                  Text(record.classroomName, style: TextStyle(fontSize: 11, color: theme.disabledColor)),
+                ],
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(color: statusColor.withOpacity(0.08), borderRadius: BorderRadius.circular(4)),
+                child: Text(
+                  AppHelper.translate(record.status.toLowerCase()).toUpperCase(),
+                  style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: statusColor),
+                ),
+              ),
+            ],
+          ),
+          if (record.note != null && record.note!.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: theme.dividerColor.withOpacity(0.05),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Remix.information_line, size: 14, color: theme.disabledColor),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      record.note!,
+                      style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: theme.disabledColor),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // ==========================================
+  // CALENDAR GRID VIEW
+  // ==========================================
   Widget _buildAlignedCalendarGrid({required bool isMobile}) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return Column(
       children: [
-        // Navigation
+        // Navigation Month for Calendar
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
+            color: theme.cardColor,
             borderRadius: BorderRadius.circular(12),
-            border: isDark ? Border.all(color: Colors.white10) : Border.all(color: Colors.grey.shade200),
+            border: Border.all(color: _borderColor),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               IconButton(
                 onPressed: () => controller.changeMonth(-1),
-                icon: const Icon(Icons.chevron_left, size: 20),
+                icon: const Icon(Remix.arrow_left_s_line, size: 20),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
               ),
               Obx(
                 () => Text(
                   AppHelper.dateFormat(timestamp: Timestamp.fromDate(controller.selectedMonth.value), format: 'MMMM yyyy'),
-                  style: TextStyle(fontSize: isMobile ? 16 : 18, fontWeight: FontWeight.bold),
+                  style: TextStyle(fontSize: isMobile ? 14 : 16, fontWeight: FontWeight.bold),
                 ),
               ),
               IconButton(
                 onPressed: () => controller.changeMonth(1),
-                icon: const Icon(Icons.chevron_right, size: 20),
+                icon: const Icon(Remix.arrow_right_s_line, size: 20),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
               ),
@@ -230,7 +735,7 @@ class _TeacherAttendanceViewScreenState extends State<TeacherAttendanceViewScree
                       child: Center(
                         child: Text(
                           day,
-                          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey[500], fontSize: isMobile ? 11 : 14),
+                          style: TextStyle(fontWeight: FontWeight.w600, color: theme.disabledColor, fontSize: isMobile ? 11 : 13),
                         ),
                       ),
                     ),
@@ -239,7 +744,7 @@ class _TeacherAttendanceViewScreenState extends State<TeacherAttendanceViewScree
         ),
         const SizedBox(height: 8),
 
-        // CALENDAR LOGIC
+        // CALENDAR CELLS
         Obx(() {
           final focused = controller.selectedMonth.value;
           final daysInMonth = controller.getDaysInMonth(focused.year, focused.month);
@@ -258,9 +763,8 @@ class _TeacherAttendanceViewScreenState extends State<TeacherAttendanceViewScree
           Map<int, double> rowHeights = {};
           int totalRows = (totalCells / 7).ceil();
 
-          // INCREASED HEIGHTS TO FIT 2 LINES (Subject + Class)
           double baseHeight = isMobile ? 70.0 : 90.0;
-          double itemHeight = isMobile ? 36.0 : 44.0; // Taller for 2 lines
+          double itemHeight = isMobile ? 36.0 : 44.0;
           double dateHeight = isMobile ? 24.0 : 30.0;
 
           for (int r = 0; r < totalRows; r++) {
@@ -280,9 +784,9 @@ class _TeacherAttendanceViewScreenState extends State<TeacherAttendanceViewScree
           return Container(
             padding: const EdgeInsets.all(2),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF2C2F3F) : Colors.white,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: isDark ? Colors.white10 : Colors.grey.shade200),
+              color: theme.cardColor,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: _borderColor),
             ),
             child: AlignedGridView.count(
               crossAxisCount: 7,
@@ -298,7 +802,7 @@ class _TeacherAttendanceViewScreenState extends State<TeacherAttendanceViewScree
 
                 final bool isRightEdge = (index + 1) % 7 == 0;
                 final bool isBottomRow = rowIndex == totalRows - 1;
-                final BorderSide borderSide = BorderSide(color: isDark ? Colors.white10 : Colors.grey.shade100, width: 0.5);
+                final BorderSide borderSide = BorderSide(color: theme.dividerColor.withOpacity(0.06), width: 1);
 
                 if (index < weekdayOffset) {
                   return Container(
@@ -328,7 +832,7 @@ class _TeacherAttendanceViewScreenState extends State<TeacherAttendanceViewScree
                         bottom: isBottomRow ? BorderSide.none : borderSide,
                       ),
                     ),
-                    padding: const EdgeInsets.all(1),
+                    padding: const EdgeInsets.all(2),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -336,51 +840,49 @@ class _TeacherAttendanceViewScreenState extends State<TeacherAttendanceViewScree
                         Align(
                           alignment: Alignment.centerLeft,
                           child: Container(
-                            width: isMobile ? 18 : 20,
-                            height: isMobile ? 18 : 20,
+                            width: isMobile ? 18 : 22,
+                            height: isMobile ? 18 : 22,
                             alignment: Alignment.center,
-                            margin: const EdgeInsets.only(left: 1, top: 1),
-                            decoration: isToday ? BoxDecoration(color: Theme.of(context).primaryColor, shape: BoxShape.circle) : null,
+                            margin: const EdgeInsets.only(left: 2, top: 2),
+                            decoration: isToday ? BoxDecoration(color: _primarySoft, shape: BoxShape.circle) : null,
                             child: Text(
                               '$day',
                               style: TextStyle(
-                                fontSize: isMobile ? 9 : 10,
-                                fontWeight: isToday ? FontWeight.bold : FontWeight.normal,
-                                color: isToday ? Colors.white : (isDark ? Colors.grey[400] : Colors.grey[700]),
+                                fontSize: isMobile ? 9 : 11,
+                                fontWeight: isToday ? FontWeight.bold : FontWeight.w500,
+                                color: isToday ? Colors.white : theme.colorScheme.onSurface,
                               ),
                             ),
                           ),
                         ),
                         SizedBox(height: isMobile ? 2 : 4),
 
-                        // Content Cells
+                        // Content Cells (Compact & Soft)
                         ...attendanceList.map((att) {
                           final color = _getStatusColor(att.status);
 
                           return Container(
                             margin: const EdgeInsets.only(bottom: 2),
-                            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 3),
+                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                             decoration: BoxDecoration(
-                              color: color.withOpacity(0.1),
+                              color: color.withOpacity(0.08),
                               borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: color.withOpacity(0.3), width: 0.5),
+                              border: Border.all(color: color.withOpacity(0.2), width: 0.5),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                // SUBJECT NAME
                                 Text(
                                   att.subjectName,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(color: color, fontSize: isMobile ? 8 : 9, fontWeight: FontWeight.bold),
                                 ),
-                                // CLASS NAME
                                 Text(
                                   att.classroomName,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(color: color.withOpacity(0.8), fontSize: isMobile ? 7 : 8, fontWeight: FontWeight.normal),
+                                  style: TextStyle(color: color.withOpacity(0.8), fontSize: isMobile ? 7 : 8, fontWeight: FontWeight.w500),
                                 ),
                               ],
                             ),
@@ -396,7 +898,7 @@ class _TeacherAttendanceViewScreenState extends State<TeacherAttendanceViewScree
         }),
         const SizedBox(height: 16),
 
-        // Selected Day Detail
+        // Selected Day Details
         Obx(() {
           final selectedRecords = controller.getRecordsForSelectedDay();
           final date = controller.calendarSelectedDay.value;
@@ -406,22 +908,22 @@ class _TeacherAttendanceViewScreenState extends State<TeacherAttendanceViewScree
             children: [
               Text(
                 DateFormat('EEEE, d MMMM yyyy').format(date),
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               if (selectedRecords.isEmpty)
                 Container(
                   padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
                   width: double.infinity,
                   decoration: BoxDecoration(
-                    color: Theme.of(context).dividerColor.withOpacity(0.05),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                    color: theme.dividerColor.withOpacity(0.05),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: theme.dividerColor.withOpacity(0.1)),
                   ),
                   child: Center(
                     child: Text(
                       AppHelper.translate('no_classes_for_this_day').toSentenceCase(),
-                      style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12),
+                      style: TextStyle(color: theme.hintColor, fontSize: 12),
                     ),
                   ),
                 )
@@ -430,346 +932,21 @@ class _TeacherAttendanceViewScreenState extends State<TeacherAttendanceViewScree
             ],
           );
         }),
-
-        if (isMobile) const SizedBox(height: 80),
       ],
-    );
-  }
-
-  // --- ICONS & COLORS ---
-  IconData _getStatusIcon(String status) {
-    switch (status.toLowerCase()) {
-      case 'present':
-        return Icons.check_circle_outline;
-      case 'absent':
-        return Icons.cancel_outlined;
-      case 'sick':
-        return Icons.medical_services_outlined;
-      case 'permission':
-        return Icons.assignment_ind_outlined;
-      default:
-        return Icons.help_outline;
-    }
-  }
-
-  Color _getStatusColor(String status) {
-    switch (status.toLowerCase()) {
-      case 'present':
-        return Colors.green;
-      case 'absent':
-        return Colors.red;
-      case 'sick':
-        return Colors.orange;
-      case 'permission':
-        return Colors.blue;
-      default:
-        return Colors.grey;
-    }
-  }
-
-  // --- LIST VIEW (Timeline) ---
-  Widget _buildListView({required bool isMobile}) {
-    return ListView.builder(
-      padding: EdgeInsets.only(top: 8.0, left: isMobile ? 12 : 16, right: isMobile ? 12 : 16, bottom: isMobile ? 100 : 16),
-      itemCount: controller.groupedAttendance.length,
-      itemBuilder: (context, dateIndex) {
-        final dateEntry = controller.groupedAttendance[dateIndex];
-        final dateStr = dateEntry.keys.first;
-        final records = dateEntry[dateStr]!;
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildDateHeader(dateStr, isMobile),
-            ...records.asMap().entries.map((entry) {
-              final recordIndex = entry.key;
-              final record = entry.value;
-              final isFirst = recordIndex == 0;
-              final isLast = recordIndex == records.length - 1;
-
-              return _CustomTimelineRow(
-                isFirst: isFirst,
-                isLast: isLast,
-                status: record.status,
-                isMobile: isMobile,
-                child: _buildAttendanceCard(record, isMobile: isMobile),
-              );
-            }),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _buildDateHeader(String dateStr, bool isMobile) {
-    DateTime? parsedDate;
-    try {
-      parsedDate = DateTime.parse(dateStr);
-    } catch (_) {}
-    final displayDate = parsedDate != null ? DateFormat('EEEE, d MMMM yyyy').format(parsedDate) : dateStr;
-
-    return Padding(
-      padding: EdgeInsets.symmetric(vertical: isMobile ? 10.0 : 16.0),
-      child: Row(
-        children: [
-          Icon(Icons.calendar_month, size: isMobile ? 16 : 18, color: Theme.of(context).colorScheme.primary),
-          const SizedBox(width: 8),
-          Text(
-            displayDate,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-              fontSize: isMobile ? 13 : 15,
-              color: Theme.of(context).colorScheme.onSurface,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAttendanceCard(AttendanceRecord record, {required bool isMobile}) {
-    Color statusColor = _getStatusColor(record.status);
-    Color bgColor = statusColor.withOpacity(0.05);
-
-    return Container(
-      margin: EdgeInsets.only(bottom: isMobile ? 8.0 : 16.0),
-      padding: EdgeInsets.all(isMobile ? 10.0 : 16.0),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(isMobile ? 8.0 : 12.0),
-        border: Border.all(color: Theme.of(context).dividerColor),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            spreadRadius: 0,
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      record.subjectName,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        fontSize: isMobile ? 13 : 14,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    if (record.slotInfo.isNotEmpty)
-                      Text(
-                        record.slotInfo,
-                        style: TextStyle(
-                          fontSize: isMobile ? 10 : 11,
-                          color: Theme.of(context).colorScheme.primary,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 2.0),
-                decoration: BoxDecoration(
-                  color: bgColor,
-                  borderRadius: BorderRadius.circular(6.0),
-                  border: Border.all(color: statusColor.withOpacity(0.3)),
-                ),
-                child: Text(
-                  AppHelper.translate(record.status.toLowerCase()).toUpperCase(),
-                  style: TextStyle(
-                    color: statusColor,
-                    fontSize: isMobile ? 9 : 10,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: isMobile ? 6.0 : 8.0),
-          Row(
-            children: [
-              Icon(Icons.meeting_room_outlined, size: isMobile ? 13 : 14, color: Theme.of(context).hintColor),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Text(
-                  record.classroomName,
-                  style: TextStyle(
-                    fontSize: isMobile ? 11 : 12,
-                    color: Theme.of(context).hintColor,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-          if (record.note != null && record.note!.isNotEmpty) ...[
-            SizedBox(height: isMobile ? 8.0 : 12.0),
-            Container(
-              padding: EdgeInsets.all(isMobile ? 6 : 8),
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: Theme.of(context).dividerColor.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Icons.info_outline, size: isMobile ? 12 : 14, color: Theme.of(context).hintColor),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      record.note!,
-                      style: TextStyle(
-                        fontSize: isMobile ? 11 : 12,
-                        fontStyle: FontStyle.italic,
-                        color: Theme.of(context).textTheme.bodySmall?.color,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatisticsRow({required bool isMobile}) {
-    return Obx(() {
-      final stats = [
-        _buildStatCard(AppHelper.translate('total_classes').toSentenceCase(), controller.statTotalClasses.value.toString(), Icons.class_outlined, Colors.blueGrey, isMobile),
-        _buildStatCard(AppHelper.translate('present').toSentenceCase(), controller.statPresent.value.toString(), Icons.check_circle_outline, Colors.green, isMobile),
-        _buildStatCard(AppHelper.translate('absent').toSentenceCase(), controller.statAbsent.value.toString(), Icons.cancel_outlined, Colors.red, isMobile),
-        _buildStatCard(AppHelper.translate('sick').toSentenceCase(), controller.statSick.value.toString(), Icons.medical_services_outlined, Colors.orange, isMobile),
-        _buildStatCard(AppHelper.translate('permission').toSentenceCase(), controller.statPermission.value.toString(), Icons.assignment_ind_outlined, Colors.blue, isMobile),
-      ];
-
-      if (isMobile) {
-        return SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Row(
-            children: stats.map((e) => Padding(padding: const EdgeInsets.only(right: 8), child: e)).toList(),
-          ),
-        );
-      } else {
-        return Row(
-          children: stats.map((e) => Padding(padding: const EdgeInsets.only(right: 12), child: e)).toList(),
-        );
-      }
-    });
-  }
-
-  Widget _buildStatCard(String label, String value, IconData icon, Color color, bool isMobile) {
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: isMobile ? 8 : 12, vertical: isMobile ? 6 : 8),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.05),
-        borderRadius: BorderRadius.circular(isMobile ? 8 : 10),
-        border: Border.all(color: color.withOpacity(0.2)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: EdgeInsets.all(isMobile ? 4 : 6),
-            decoration: BoxDecoration(
-              color: color.withOpacity(0.15),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: color, size: isMobile ? 12 : 16),
-          ),
-          SizedBox(width: isMobile ? 8 : 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                value,
-                style: TextStyle(
-                  fontSize: isMobile ? 13 : 16,
-                  fontWeight: FontWeight.bold,
-                  color: Theme.of(context).textTheme.bodyLarge?.color,
-                ),
-              ),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: isMobile ? 8 : 9,
-                  fontWeight: FontWeight.w600,
-                  color: Theme.of(context).hintColor,
-                  letterSpacing: 0.5,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildActionControls({bool compact = false}) {
-    return Obx(
-      () => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconButton(
-            onPressed: controller.toggleViewMode,
-            icon: Icon(
-              controller.isCalendarView.value ? Icons.view_list : Icons.calendar_month,
-              color: Theme.of(context).colorScheme.primary,
-              size: compact ? 20 : 24,
-            ),
-            padding: compact ? EdgeInsets.zero : const EdgeInsets.all(8),
-            constraints: compact ? const BoxConstraints() : null,
-            tooltip: controller.isCalendarView.value ? AppHelper.translate('timeline_view').toSentenceCase() : AppHelper.translate('calendar_view').toSentenceCase(),
-          ),
-          const SizedBox(width: 12),
-          Container(
-            height: compact ? 28 : 36,
-            decoration: BoxDecoration(
-              color: Theme.of(context).scaffoldBackgroundColor,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Theme.of(context).dividerColor),
-            ),
-            child: TextButton.icon(
-              onPressed: () => _selectMonth(context),
-              style: TextButton.styleFrom(
-                padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12),
-              ),
-              icon: Icon(Icons.calendar_today, size: compact ? 12 : 14, color: Theme.of(context).colorScheme.primary),
-              label: Text(
-                DateFormat('MMMM yyyy').format(controller.selectedMonth.value),
-                style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color, fontSize: compact ? 11 : 13),
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
 
+// ==========================================
+// CUSTOM TIMELINE WIDGET
+// ==========================================
 class _CustomTimelineRow extends StatelessWidget {
   final bool isFirst;
   final bool isLast;
   final String status;
   final Widget child;
   final bool isMobile;
+  final Color statusColor;
 
   const _CustomTimelineRow({
     required this.isFirst,
@@ -777,32 +954,14 @@ class _CustomTimelineRow extends StatelessWidget {
     required this.status,
     required this.child,
     required this.isMobile,
+    required this.statusColor,
   });
 
   @override
   Widget build(BuildContext context) {
     final lineColor = Theme.of(context).dividerColor;
-    Color statusColor;
-
-    switch (status.toLowerCase()) {
-      case 'present':
-        statusColor = Colors.green;
-        break;
-      case 'absent':
-        statusColor = Colors.red;
-        break;
-      case 'sick':
-        statusColor = Colors.orange;
-        break;
-      case 'permission':
-        statusColor = Colors.blue;
-        break;
-      default:
-        statusColor = Colors.grey;
-    }
-
     final double width = isMobile ? 30 : 40;
-    final double dotSize = isMobile ? 10 : 14;
+    final double dotSize = isMobile ? 10 : 12;
 
     return IntrinsicHeight(
       child: Row(
@@ -812,32 +971,18 @@ class _CustomTimelineRow extends StatelessWidget {
             width: width,
             child: Column(
               children: [
-                Expanded(
-                  child: isFirst ? const SizedBox() : Container(width: 2, color: lineColor.withOpacity(0.3)),
-                ),
+                Expanded(child: isFirst ? const SizedBox() : Container(width: 2, color: lineColor.withOpacity(0.15))),
                 Container(
                   margin: EdgeInsets.symmetric(vertical: isMobile ? 2 : 4),
                   width: dotSize,
                   height: dotSize,
                   decoration: BoxDecoration(
-                    color: statusColor,
+                    color: Theme.of(context).scaffoldBackgroundColor,
                     shape: BoxShape.circle,
-                    border: Border.all(
-                      color: Theme.of(context).scaffoldBackgroundColor,
-                      width: 2,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: statusColor.withOpacity(0.4),
-                        blurRadius: 4,
-                        spreadRadius: 1,
-                      ),
-                    ],
+                    border: Border.all(color: statusColor, width: 2),
                   ),
                 ),
-                Expanded(
-                  child: isLast ? const SizedBox() : Container(width: 2, color: lineColor.withOpacity(0.3)),
-                ),
+                Expanded(child: isLast ? const SizedBox() : Container(width: 2, color: lineColor.withOpacity(0.15))),
               ],
             ),
           ),
@@ -846,4 +991,71 @@ class _CustomTimelineRow extends StatelessWidget {
       ),
     );
   }
+}
+
+// ==========================================
+// CUSTOM PAINTER UNTUK MODERN DONUT CHART
+// ==========================================
+class _DonutChartPainter extends CustomPainter {
+  final int present;
+  final int absent;
+  final int sick;
+  final int permit;
+
+  final Color colorPresent;
+  final Color colorAbsent;
+  final Color colorSick;
+  final Color colorPermit;
+
+  final double strokeWidth;
+
+  _DonutChartPainter({
+    required this.present,
+    required this.absent,
+    required this.sick,
+    required this.permit,
+    required this.colorPresent,
+    required this.colorAbsent,
+    required this.colorSick,
+    required this.colorPermit,
+    this.strokeWidth = 8.0,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    double total = (present + absent + sick + permit).toDouble();
+    Paint paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round;
+
+    Rect rect = Rect.fromLTWH(0, 0, size.width, size.height);
+
+    if (total == 0) {
+      paint.color = Colors.grey.withOpacity(0.1);
+      canvas.drawArc(rect, 0, 2 * math.pi, false, paint);
+      return;
+    }
+
+    double startAngle = -math.pi / 2;
+    const double gap = 0.08;
+
+    void drawSegment(int value, Color color) {
+      if (value > 0) {
+        paint.color = color;
+        double sweepAngle = (value / total) * (2 * math.pi) - (gap * 2);
+        if (sweepAngle < 0.1) sweepAngle = 0.1;
+        canvas.drawArc(rect, startAngle + gap, sweepAngle, false, paint);
+        startAngle += sweepAngle + (gap * 2);
+      }
+    }
+
+    drawSegment(present, colorPresent);
+    drawSegment(permit, colorPermit);
+    drawSegment(sick, colorSick);
+    drawSegment(absent, colorAbsent);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
 }

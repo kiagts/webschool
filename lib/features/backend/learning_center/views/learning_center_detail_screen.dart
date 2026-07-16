@@ -438,7 +438,7 @@ class _LearningCenterDetailScreenState extends State<LearningCenterDetailScreen>
     return Obx(() {
       Widget content = Scaffold(
         resizeToAvoidBottomInset: true,
-        backgroundColor: isMobile ? theme.scaffoldBackgroundColor : Colors.transparent,
+        backgroundColor: theme.scaffoldBackgroundColor,
         appBar: AppBar(
           primary: isMobile,
           automaticallyImplyLeading: false,

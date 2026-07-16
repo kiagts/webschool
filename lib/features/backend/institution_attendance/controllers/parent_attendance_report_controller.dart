@@ -1,3 +1,4 @@
+// parent_attendance_report_controller.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -94,7 +95,7 @@ class ParentAttendanceReportController extends GetxController {
 
     try {
       // 1. Ambil dokumen relasi parent-student berdasarkan parentId
-      final parentSnap = await dbRefs.studentParentRef.where('parentId', isEqualTo: parentId).get();
+      final parentSnap = await dbRefs.studentParentRef.where('parent_id', isEqualTo: parentId).get();
       if (parentSnap.docs.isEmpty) return;
 
       // 2. Ekstrak dan kumpulkan semua studentId ke dalam sebuah List
@@ -115,8 +116,8 @@ class ParentAttendanceReportController extends GetxController {
         int end = (i + 10 < childIds.length) ? i + 10 : childIds.length;
         List<String> chunk = childIds.sublist(i, end);
 
-        // Lakukan query untuk chunk ini (maksimal 10 ID)
-        final studentSnap = await dbRefs.studentAdmissionRef.where(FieldPath.documentId, whereIn: chunk).where('admission_status', isEqualTo: 'active').get();
+        // PERBAIKAN: Gunakan field 'user_id', bukan FieldPath.documentId
+        final studentSnap = await dbRefs.studentAdmissionRef.where('user_id', whereIn: chunk).where('admission_status', isEqualTo: 'active').get();
 
         // Tambahkan hasilnya ke list utama
         allLinkedStudents.addAll(studentSnap.docs.map((d) => StudentAdmissionModel.fromFirestore(d)));

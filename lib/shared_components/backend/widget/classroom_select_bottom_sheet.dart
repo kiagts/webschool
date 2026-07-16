@@ -39,7 +39,7 @@ class ClassroomSelectBottomSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.6),
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.75, minHeight: 300),
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
@@ -88,6 +88,7 @@ class ClassroomSelectBottomSheet extends StatelessWidget {
           Flexible(
             child: ListView.separated(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+              shrinkWrap: true,
               itemCount: classrooms.length,
               separatorBuilder: (_, __) => const SizedBox(height: 10),
               itemBuilder: (context, index) {

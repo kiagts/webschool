@@ -13,7 +13,6 @@ import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/support_ticket/support_ticket_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/models/institutional/department_model.dart';
-import 'package:skulhub/shared_components/backend/widget/custom_floating_menu_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -34,12 +33,9 @@ class SupportTicketListScreen extends StatefulWidget {
   State<SupportTicketListScreen> createState() => _SupportTicketListScreenState();
 }
 
-class _SupportTicketListScreenState extends State<SupportTicketListScreen> with TickerProviderStateMixin {
+class _SupportTicketListScreenState extends State<SupportTicketListScreen> {
   Rxn<UserModel> user = Get.find<UserController>().userData;
   late SupportTicketListController controller;
-  late final AnimationController _fabController;
-  final ValueNotifier<bool> isFabVisible = ValueNotifier(true);
-  bool _isUpdatingFab = false;
   final ScrollController _scrollController = ScrollController();
 
   final RxnString selectedId = RxnString();
@@ -49,24 +45,6 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> with 
     super.initState();
     controller = Get.put(SupportTicketListController(context: context));
     selectedId.value = widget.selectedId;
-
-    _fabController = AnimationController(
-      duration: const Duration(milliseconds: 500),
-      vsync: this,
-    );
-    _scrollController.addListener(() {
-      if (_isUpdatingFab) return;
-      _isUpdatingFab = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final offset = _scrollController.offset;
-        if (offset <= 150 && !isFabVisible.value) {
-          isFabVisible.value = true;
-        } else if (offset > 150 && isFabVisible.value) {
-          isFabVisible.value = false;
-        }
-        _isUpdatingFab = false;
-      });
-    });
   }
 
   @override
@@ -80,7 +58,6 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> with 
   @override
   void dispose() {
     _scrollController.dispose();
-    _fabController.dispose();
     super.dispose();
     Get.delete<SupportTicketListController>();
   }
@@ -96,7 +73,6 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> with 
         decoration: BoxDecoration(
           color: theme.scaffoldBackgroundColor,
           borderRadius: isMobile ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(20)),
-          // Menghilangkan border agar lebih seamless dan clean
           boxShadow: isMobile ? [] : [BoxShadow(color: theme.shadowColor.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, -2))],
         ),
         child: ClipRRect(
@@ -111,8 +87,6 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> with 
           ),
         ),
       ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-      floatingActionButton: floatingButton(),
     );
   }
 
@@ -120,8 +94,7 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> with 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(width: 300, child: _buildListPanel(context)), // Dibuat lebih compact dari 320 ke 300
-        // Mempertipis divider agar tidak harsh
+        SizedBox(width: 320, child: _buildListPanel(context)),
         VerticalDivider(color: Theme.of(context).dividerColor.withOpacity(0.1), width: 1, thickness: 1),
         Expanded(
           child: Obx(() {
@@ -131,14 +104,13 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> with 
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     SizedBox(
-                      height: 140, // Dibuat lebih kecil & compact
-                      // Menggunakan vektor lain agar tidak kembar dengan empty panel sebelah kiri
+                      height: 140,
                       child: SvgPicture.asset(ImageVectorPath.lc, fit: BoxFit.contain),
                     ),
                     const SizedBox(height: 16),
                     Text(
                       AppHelper.translate('select_ticket').toSentenceCase(),
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600), // Teks lebih soft
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 6),
                     Text(AppHelper.translate('view_ticket_details_here').toSentenceCase(), style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor)),
@@ -153,7 +125,7 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> with 
                 child: Text('Ticket not found', style: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor)),
               );
             }
-            return SupportTicketDetailScreen(ticket: ticket, key: ValueKey(selectedId.value));
+            return SupportTicketDetailScreen(ticketId: ticket.id ?? '', key: ValueKey(selectedId.value));
           }),
         ),
       ],
@@ -167,12 +139,43 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> with 
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
           child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Icon(EvaIcons.questionMarkCircle, color: Theme.of(context).primaryColor, size: 20),
-              const SizedBox(width: 8),
-              Text(
-                AppHelper.translate('tickets').toTitleCase(),
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
+              Row(
+                children: [
+                  Icon(EvaIcons.questionMarkCircle, color: Theme.of(context).primaryColor, size: 20),
+                  const SizedBox(width: 8),
+                  Text(
+                    AppHelper.translate('tickets').toTitleCase(),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () => _showMenuBottomSheet(context),
+                  borderRadius: BorderRadius.circular(8),
+                  hoverColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.05),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    child: Row(
+                      children: [
+                        Icon(Remix.menu_add_line, size: 16, color: Theme.of(context).colorScheme.onSurface),
+                        const SizedBox(width: 6),
+                        Text(
+                          AppHelper.translate('menu').toTitleCase(),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Theme.of(context).colorScheme.onSurface,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
@@ -184,7 +187,7 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> with 
                 : controller.items.isEmpty
                 ? placeHolderEmptyTickets()
                 : ListView.builder(
-                    padding: const EdgeInsets.only(bottom: 80),
+                    padding: const EdgeInsets.only(bottom: 20),
                     controller: ResponsiveBuilder.isMobile(context) ? _scrollController : controller.scrollController,
                     itemCount: controller.items.length + (controller.hasMore.value ? 1 : 0),
                     itemBuilder: (context, index) {
@@ -205,13 +208,9 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> with 
   }
 
   Widget _buildTicketItem(SupportTicketModel ticket, BuildContext context) {
-    final student = controller.students.firstWhere(
-      (user) => user.id == ticket.studentId,
-      orElse: () => UserModel(id: ticket.studentId, name: '-'),
-    );
     final department = controller.departments.firstWhere(
       (dept) => dept.id == ticket.departmentId,
-      orElse: () => DepartmentModel(id: ticket.departmentId, name: '-'),
+      orElse: () => DepartmentModel(id: ticket.departmentId ?? '', name: 'General'),
     );
     final topic = controller.topics.firstWhere(
       (topic) => topic.id == ticket.topicId,
@@ -221,14 +220,13 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> with 
     final isSelected = !ResponsiveBuilder.isMobile(context) && ticket.id == selectedId.value;
 
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 2), // Margin lebih kecil (compact)
+      margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: () async {
             if (ResponsiveBuilder.isMobile(context)) {
-              await context.push('${AppUrl.support}/${ticket.id}', extra: ticket);
-              controller.refreshData();
+              await context.push('${AppUrl.support}/${ticket.id}');
             } else {
               context.go('${AppUrl.support}?id=${ticket.id}');
             }
@@ -241,64 +239,85 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> with 
             decoration: BoxDecoration(
               color: isSelected ? Theme.of(context).primaryColor.withOpacity(0.06) : Colors.transparent,
               borderRadius: BorderRadius.circular(10),
-              // Dihilangkan border samping agar terlihat lebih seamless & tidak harsh
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10), // Padding lebih compact
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 ImageWidget(
-                  width: 38, // Ukuran gambar lebih kecil
-                  height: 38,
+                  width: 42,
+                  height: 42,
                   borderRadius: 12,
-                  imageUrl: student.image,
-                  initial: AppHelper.getInitials(student.name),
-                  bgColor: AppHelper.getBgImageColor(student.id),
+                  imageUrl: ticket.userImage,
+                  initial: AppHelper.getInitials(ticket.userName),
+                  bgColor: AppHelper.getBgImageColor(ticket.userId),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // BARIS 1: Title & Tanggal
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
                             child: Text(
-                              student.name ?? '',
+                              ticket.title,
                               style: TextStyle(
-                                fontSize: 12, // Teks lebih kecil
-                                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                                fontSize: 13,
+                                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
+                          const SizedBox(width: 8),
+                          Text(
+                            DateFormat('MMM dd').format(ticket.createdAt.toDate()),
+                            style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+
+                      // BARIS 2: Nama Pengirim
+                      Text(
+                        ticket.userName,
+                        style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 8),
+
+                      // BARIS 3: Status, Role, Dept/Topic ditaruh di bawah agar lega
+                      Row(
+                        children: [
                           Container(
                             padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 6),
                             decoration: BoxDecoration(
                               color: controller.getStatusColor(ticket.status ?? 'open').withOpacity(0.1),
-                              borderRadius: BorderRadius.circular(50),
-                              // Menghilangkan garis border status agar bersih dan soft
+                              borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
                               AppHelper.translate(ticket.status ?? 'open').toTitleCase(),
                               style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: controller.getStatusColor(ticket.status ?? 'open')),
                             ),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        ticket.title,
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500), // Tipis dan compact
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).disabledColor.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              ticket.userRole.toTitleCase(),
+                              style: TextStyle(fontSize: 9, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w500),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
                           Expanded(
                             child: Text(
                               '${department.name} | ${topic.name}',
@@ -306,10 +325,6 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> with 
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-                          Text(
-                            DateFormat('MMM dd').format(ticket.createdAt.toDate()),
-                            style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor),
                           ),
                         ],
                       ),
@@ -324,58 +339,168 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> with 
     );
   }
 
-  // Helper untuk membuat modern soft icon di SpeedDial
-  Widget _buildSoftIcon(IconData icon, Color color) {
-    return Container(
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
-        shape: BoxShape.circle,
+  void _showMenuBottomSheet(BuildContext context) {
+    final theme = Theme.of(context);
+    showModalBottomSheet(
+      context: context,
+      useRootNavigator: true,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (bottomSheetContext) {
+        return Container(
+          decoration: BoxDecoration(
+            color: theme.cardColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Center(
+                  child: Container(
+                    margin: const EdgeInsets.only(top: 12, bottom: 16),
+                    width: 38,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: theme.dividerColor.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          AppHelper.translate('menu').toTitleCase(),
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(bottomSheetContext),
+                        icon: Icon(EvaIcons.close, size: 18, color: theme.disabledColor),
+                        style: IconButton.styleFrom(backgroundColor: theme.scaffoldBackgroundColor),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (user.value?.role == 'admin') ...[
+                        _buildBottomSheetItem(
+                          context: context,
+                          icon: Remix.book_open_line,
+                          label: 'topics',
+                          color: Colors.blue,
+                          onTap: () {
+                            Navigator.pop(bottomSheetContext);
+                            TopicsDialog(controller: controller, context: context).show();
+                          },
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+
+                      if (user.value?.role != 'admin' && user.value?.role != 'adminDepartment') ...[
+                        _buildBottomSheetItem(
+                          context: context,
+                          icon: Remix.add_line,
+                          label: 'create_ticket',
+                          color: const Color(0xFFE56A63),
+                          onTap: () {
+                            Navigator.pop(bottomSheetContext);
+                            CreateTicketDialog(controller: controller, context: context).show();
+                          },
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+
+                      if (user.value?.role == 'admin') ...[
+                        _buildBottomSheetItem(
+                          context: context,
+                          icon: Remix.filter_line,
+                          label: 'filter_department',
+                          color: Colors.orange,
+                          onTap: () {
+                            Navigator.pop(bottomSheetContext);
+                            DepartmentFilterDialog(controller: controller, context: context).show();
+                          },
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+
+                      _buildBottomSheetItem(
+                        context: context,
+                        icon: Remix.bar_chart_2_line,
+                        label: 'view_stats',
+                        color: Colors.purple,
+                        onTap: () {
+                          Navigator.pop(bottomSheetContext);
+                          _showStatsDialog();
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildBottomSheetItem({
+    required BuildContext context,
+    required IconData icon,
+    required String label,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: theme.scaffoldBackgroundColor,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: theme.dividerColor.withOpacity(0.06)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: theme.cardColor,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(icon, size: 18, color: color),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                AppHelper.translate(label).toTitleCase(),
+                style: TextStyle(
+                  fontWeight: FontWeight.w500,
+                  fontSize: 13,
+                  color: theme.colorScheme.onSurface,
+                ),
+              ),
+            ),
+            Icon(EvaIcons.arrowIosForwardOutline, color: theme.disabledColor, size: 18),
+          ],
+        ),
       ),
-      child: Icon(icon, color: color, size: 18),
     );
   }
-
-  Widget floatingButton() {
-    return CustomFloatingMenuButton(
-      animationController: _fabController,
-      isVisible: isFabVisible,
-      padding: ResponsiveBuilder.isDesktop(context) ? EdgeInsets.zero : const EdgeInsets.only(bottom: kBottomNavigationBarHeight + 30),
-      items: [
-        if (user.value?.role == 'admin')
-          FloatingMenuItem(
-            icon: _buildSoftIcon(Remix.book_open_line, Colors.blue),
-            label: floatingText(AppHelper.translate('topics')),
-            onTap: () => TopicsDialog(controller: controller, context: context).show(),
-          ),
-        FloatingMenuItem(
-          icon: _buildSoftIcon(Remix.add_line, Colors.green),
-          label: floatingText(AppHelper.translate('create_ticket')),
-          onTap: () => CreateTicketDialog(controller: controller, context: context).show(),
-        ),
-        if (user.value?.role == 'admin')
-          FloatingMenuItem(
-            icon: _buildSoftIcon(Remix.filter_line, Colors.orange),
-            label: floatingText(AppHelper.translate('filter_department')),
-            onTap: () => DepartmentFilterDialog(controller: controller, context: context).show(),
-          ),
-        FloatingMenuItem(
-          icon: _buildSoftIcon(Remix.bar_chart_2_line, Colors.purple),
-          label: floatingText(AppHelper.translate('view_stats')),
-          onTap: () => _showStatsDialog(),
-        ),
-      ],
-    );
-  }
-
-  Widget floatingText(String text) => Text(
-    text.toTitleCase(),
-    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-      fontWeight: FontWeight.w500, // Dari w600 ke w500 agar lebih tipis
-      fontSize: 12, // Dari 13 ke 12
-      color: Theme.of(context).colorScheme.onSurface,
-    ),
-  );
 
   Widget placeHolderEmptyTickets() => Padding(
     padding: const EdgeInsets.all(16),
@@ -384,7 +509,7 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> with 
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           SizedBox(
-            height: 140, // Dibuat lebih kecil & compact
+            height: 140,
             child: SvgPicture.asset(ImageVectorPath.happy2, fit: BoxFit.contain),
           ),
           const SizedBox(height: 16),
@@ -407,7 +532,7 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> with 
       padding: EdgeInsets.symmetric(horizontal: 16),
       child: StaggeredGrid.count(
         crossAxisCount: 2,
-        mainAxisSpacing: 12, // Jarak lebih rapat
+        mainAxisSpacing: 12,
         crossAxisSpacing: 12,
         children: [
           _buildStatCard('open', AppHelper.translate('open'), controller.stats['open'] ?? 0),
@@ -425,7 +550,6 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> with 
       decoration: BoxDecoration(
         color: controller.getStatusColor(status).withOpacity(0.08),
         borderRadius: BorderRadius.circular(12),
-        // Border dihilangkan agar sangat clean & soft (tidak harsh)
       ),
       child: Column(
         children: [
@@ -489,7 +613,7 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> with 
           style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
         ),
         content: SizedBox(
-          width: 320, // Lebih kecil (compact)
+          width: 320,
           child: SingleChildScrollView(
             child: Obx(
               () => controller.stats.isNotEmpty

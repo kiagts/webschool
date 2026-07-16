@@ -106,6 +106,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
     showDialog(
       context: context,
       builder: (ctx) => Dialog(
+        constraints: BoxConstraints(maxWidth: 500),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         backgroundColor: theme.cardColor,
         child: Padding(

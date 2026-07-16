@@ -51,7 +51,6 @@ class _PostItemWidgetState extends State<PostItemWidget> {
             final user = widget.controller.getUser(widget.post.senderId);
             final String firstName = user?.name?.split(' ').first ?? 'Unknown';
 
-            // MENGGUNAKAN LAYOUTBUILDER UNTUK MENDAPATKAN LEBAR PARENT WIDGET
             return LayoutBuilder(
               builder: (context, constraints) {
                 return Row(
@@ -76,7 +75,6 @@ class _PostItemWidgetState extends State<PostItemWidget> {
                         children: [
                           // 1. CHAT BUBBLE KONTEN
                           Container(
-                            // SEKARANG MENGGUNAKAN constraints.maxWidth DARI LAYOUTBUILDER
                             constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.75),
                             padding: const EdgeInsets.only(left: 12, right: 12, top: 10, bottom: 6),
                             decoration: BoxDecoration(
@@ -89,83 +87,89 @@ class _PostItemWidgetState extends State<PostItemWidget> {
                               ),
                               border: isMe ? null : Border.all(color: theme.dividerColor.withOpacity(0.05), width: 1),
                             ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (!isMe)
-                                  Padding(
-                                    padding: const EdgeInsets.only(bottom: 4),
-                                    child: Text(
-                                      firstName,
-                                      style: theme.textTheme.bodySmall?.copyWith(color: theme.primaryColor, fontWeight: FontWeight.bold, fontSize: 12),
+                            // MENGGUNAKAN IntrinsicWidth AGAR BUBBLE MENGECIL MENGIKUTI KONTEN
+                            child: IntrinsicWidth(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch, // Bikin semua merapat
+                                mainAxisSize: MainAxisSize.min, // Hug content secara vertikal
+                                children: [
+                                  if (!isMe)
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 4),
+                                      child: Text(
+                                        firstName,
+                                        style: theme.textTheme.bodySmall?.copyWith(color: theme.primaryColor, fontWeight: FontWeight.bold, fontSize: 12),
+                                        textAlign: TextAlign.left,
+                                      ),
                                     ),
-                                  ),
 
-                                // Parent Post (Reply Bubble)
-                                if (widget.post.parentId != null)
-                                  Obx(() {
-                                    final parentPost = widget.controller.getParentPost(widget.post.parentId!);
-                                    final parentUser = widget.controller.getUser(parentPost?.senderId ?? '');
-                                    final String parentFirstName = parentUser?.name?.split(' ').first ?? 'Unknown';
+                                  // Parent Post (Reply Bubble)
+                                  if (widget.post.parentId != null)
+                                    Obx(() {
+                                      final parentPost = widget.controller.getParentPost(widget.post.parentId!);
+                                      final parentUser = widget.controller.getUser(parentPost?.senderId ?? '');
+                                      final String parentFirstName = parentUser?.name?.split(' ').first ?? 'Unknown';
 
-                                    return GestureDetector(
-                                      onTap: () => widget.scrollToPost(widget.post.parentId!),
-                                      child: Container(
-                                        margin: const EdgeInsets.only(bottom: 6),
-                                        child: ClipRRect(
-                                          borderRadius: BorderRadius.circular(8),
-                                          child: Container(
-                                            padding: const EdgeInsets.all(8),
-                                            decoration: BoxDecoration(
-                                              color: theme.scaffoldBackgroundColor.withOpacity(0.5),
-                                              border: Border(
-                                                left: BorderSide(color: isMe ? theme.primaryColor : const Color(0xFFE56A63), width: 4),
-                                              ),
-                                            ),
-                                            child: Column(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  isMe && parentPost?.senderId == widget.controller.userId ? AppHelper.translate('you') : parentFirstName,
-                                                  style: theme.textTheme.bodySmall?.copyWith(color: isMe ? theme.primaryColor : const Color(0xFFE56A63), fontWeight: FontWeight.w600, fontSize: 11),
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
+                                      return GestureDetector(
+                                        onTap: () => widget.scrollToPost(widget.post.parentId!),
+                                        child: Container(
+                                          margin: const EdgeInsets.only(bottom: 6),
+                                          child: ClipRRect(
+                                            borderRadius: BorderRadius.circular(8),
+                                            child: Container(
+                                              padding: const EdgeInsets.all(8),
+                                              decoration: BoxDecoration(
+                                                color: theme.scaffoldBackgroundColor.withOpacity(0.5),
+                                                border: Border(
+                                                  left: BorderSide(color: isMe ? theme.primaryColor : const Color(0xFFE56A63), width: 4),
                                                 ),
-                                                const SizedBox(height: 4),
-                                                if (parentPost != null)
-                                                  ConstrainedBox(
-                                                    constraints: const BoxConstraints(maxHeight: 45),
-                                                    child: ClipRect(
-                                                      child: SingleChildScrollView(
-                                                        physics: const NeverScrollableScrollPhysics(),
-                                                        child: IgnorePointer(
-                                                          child: Opacity(opacity: 0.8, child: widget.postContent(post: parentPost)),
+                                              ),
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    isMe && parentPost?.senderId == widget.controller.userId ? AppHelper.translate('you') : parentFirstName,
+                                                    style: theme.textTheme.bodySmall?.copyWith(color: isMe ? theme.primaryColor : const Color(0xFFE56A63), fontWeight: FontWeight.w600, fontSize: 11),
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    textAlign: TextAlign.left,
+                                                  ),
+                                                  const SizedBox(height: 4),
+                                                  if (parentPost != null)
+                                                    ConstrainedBox(
+                                                      constraints: const BoxConstraints(maxHeight: 45),
+                                                      child: ClipRect(
+                                                        child: SingleChildScrollView(
+                                                          physics: const NeverScrollableScrollPhysics(),
+                                                          child: IgnorePointer(
+                                                            child: Opacity(opacity: 0.8, child: widget.postContent(post: parentPost)),
+                                                          ),
                                                         ),
                                                       ),
                                                     ),
-                                                  ),
-                                              ],
+                                                ],
+                                              ),
                                             ),
                                           ),
                                         ),
-                                      ),
-                                    );
-                                  }),
+                                      );
+                                    }),
 
-                                widget.postContent(post: widget.post),
+                                  // Post Content (Rich Text / Material / Quiz)
+                                  widget.postContent(post: widget.post),
 
-                                const SizedBox(height: 2),
-                                Align(
-                                  alignment: Alignment.bottomRight,
-                                  child: Text(
+                                  const SizedBox(height: 2),
+                                  // MENGGANTI WIDGET ALIGN DENGAN TEXTALIGN AGAR TIDAK MEMAKSA LEBAR MAKSIMAL
+                                  Text(
                                     DateFormat('hh:mm a').format(widget.post.timestamp.toDate()),
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       fontSize: 10,
                                       color: theme.disabledColor,
                                     ),
+                                    textAlign: TextAlign.right, // Mengarahkan jam ke kanan tanpa merusak constraints
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
 
@@ -187,7 +191,6 @@ class _PostItemWidgetState extends State<PostItemWidget> {
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    // Tombol Reply
                                     IconButton(
                                       icon: Icon(Remix.reply_line, size: 16, color: theme.colorScheme.onSurface.withOpacity(0.6)),
                                       padding: EdgeInsets.zero,
@@ -201,12 +204,10 @@ class _PostItemWidgetState extends State<PostItemWidget> {
                                       tooltip: AppHelper.translate('reply'),
                                     ),
                                     Container(width: 1, height: 14, color: theme.dividerColor.withOpacity(0.1)),
-                                    // KUNCI SOLUSI: Menggunakan PopupMenuButton asli Flutter
                                     PopupMenuButton<String>(
                                       tooltip: AppHelper.translate('more'),
                                       padding: EdgeInsets.zero,
-                                      offset: const Offset(0, 36), // Turunkan pop-up pas di bawah tombol
-
+                                      offset: const Offset(0, 36),
                                       shape: RoundedRectangleBorder(
                                         borderRadius: BorderRadius.circular(12),
                                         side: BorderSide(color: theme.dividerColor.withOpacity(0.04), width: 1),
@@ -267,7 +268,6 @@ class _PostItemWidgetState extends State<PostItemWidget> {
                                             ),
                                           ),
                                       ],
-                                      // Container pembungkus agar ukuran tombolnya sama presisi dengan tombol Reply
                                       child: Container(
                                         width: 32,
                                         height: 32,

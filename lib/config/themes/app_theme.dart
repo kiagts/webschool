@@ -6,7 +6,7 @@ class AppTheme {
   static const Color _primary = Color(0xFF6A82FB); // Soft Royal Blue
   static const Color _secondary = Color(0xFFFC5C7D); // Soft Pink/Red
   static const Color _tertiary = Color(0xFF11998e); // Teal Green
-  static const Color _background = Color(0xFFF6F8FB); // Light Blue-Grey Background
+  static const Color _background = Color(0xFFF4F7FC); // Light Blue-Grey Background
 
   static const Color successColor = Color(0xFF38ef7d);
 

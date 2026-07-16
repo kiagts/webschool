@@ -125,8 +125,8 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                   Text(
                     'Community Forum',
                     style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
                       letterSpacing: -0.5,
                       color: Theme.of(context).colorScheme.onSurface,
                     ),
@@ -228,10 +228,10 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                               children: [
                                 Text(
                                   'Community Forum',
-                                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, letterSpacing: -0.5, color: theme.colorScheme.onSurface),
+                                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: -0.5, color: theme.colorScheme.onSurface),
                                 ),
                                 const SizedBox(height: 4),
-                                Text('Discuss, share knowledge, and connect with your academic community', style: TextStyle(fontSize: 13, color: theme.disabledColor, height: 1.4)),
+                                Text('Discuss, share knowledge, and connect with your academic community', style: TextStyle(fontSize: 12, color: theme.disabledColor, height: 1.4)),
                               ],
                             ),
                           ),

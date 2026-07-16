@@ -189,7 +189,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
                   curve: Curves.easeOutCubic,
                   child: Padding(
                     // Padding ditambahkan agar posisi FAB sedikit ke atas dan tidak tertimpa sticky footer
-                    padding: const EdgeInsets.only(bottom: 60.0),
+                    padding: const EdgeInsets.only(bottom: 40.0),
                     child: FloatingActionButton(
                       mini: true,
                       onPressed: () async {

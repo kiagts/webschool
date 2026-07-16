@@ -1,9 +1,15 @@
+// student_marks_management_controller.dart
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:excel/excel.dart' as excel_package;
+import 'package:file_saver/file_saver.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:intl/intl.dart';
 import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp;
+
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
@@ -17,7 +23,6 @@ import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
-import 'package:skulhub/utils/services/app_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
@@ -28,6 +33,7 @@ class StudentMarksManagementController extends GetxController {
 
   final isLoading = RxBool(false);
   final firstLoading = RxBool(true);
+  final isExporting = RxBool(false); // Variabel state untuk tombol Export
 
   // Filters
   final selectedDateRange = Rxn<drp.DateRange>();
@@ -54,7 +60,6 @@ class StudentMarksManagementController extends GetxController {
   Future<void> initData() async {
     firstLoading.value = true;
     try {
-      // Default range: 1st of current month to end of current month
       selectedDateRange.value = null;
 
       if (user.value?.role == 'admin') {
@@ -125,7 +130,6 @@ class StudentMarksManagementController extends GetxController {
 
       Query query = marksRef.where('classroom_id', isEqualTo: selectedClassroom.value!.id).where('subject_id', isEqualTo: selectedSubject.value!.id).where('running_year', isEqualTo: runningYear);
 
-      // Apply date filter if a range is selected (handle 'all_time' by skipping this block)
       if (selectedDateRange.value != null) {
         query = query.where('date_time', isGreaterThanOrEqualTo: Timestamp.fromDate(selectedDateRange.value!.start)).where('date_time', isLessThanOrEqualTo: Timestamp.fromDate(selectedDateRange.value!.end));
       }
@@ -211,6 +215,142 @@ class StudentMarksManagementController extends GetxController {
       }
     }
     return found ? lowest : 0.0;
+  }
+
+  // --- EXPORT TO EXCEL ---
+
+  Future<void> exportToExcel(BuildContext context) async {
+    if (isExporting.value) return;
+    if (listData.isEmpty || listStudent.isEmpty) {
+      AppSnackbar.error(context, AppHelper.translate('no_data_to_export') ?? 'No data to export');
+      return;
+    }
+
+    isExporting.value = true;
+
+    try {
+      final excel = excel_package.Excel.createExcel();
+      final String defaultSheet = excel.getDefaultSheet()!;
+      excel.rename(defaultSheet, 'Marks Record');
+      final excel_package.Sheet sheet = excel['Marks Record'];
+
+      final softBorder = excel_package.Border(borderStyle: excel_package.BorderStyle.Thin, borderColorHex: excel_package.ExcelColor.fromHexString("#D3D3D3"));
+      final headerBorder = excel_package.Border(borderStyle: excel_package.BorderStyle.Thin, borderColorHex: excel_package.ExcelColor.fromHexString("#A9A9A9"));
+
+      final metaStyle = excel_package.CellStyle(fontFamily: excel_package.getFontFamily(excel_package.FontFamily.Calibri), fontSize: 12, verticalAlign: excel_package.VerticalAlign.Center);
+      final titleStyle = excel_package.CellStyle(fontFamily: excel_package.getFontFamily(excel_package.FontFamily.Calibri), fontSize: 18, bold: true, verticalAlign: excel_package.VerticalAlign.Center);
+      final tableHeaderStyle = excel_package.CellStyle(
+        fontFamily: excel_package.getFontFamily(excel_package.FontFamily.Calibri),
+        bold: true,
+        horizontalAlign: excel_package.HorizontalAlign.Center,
+        verticalAlign: excel_package.VerticalAlign.Center,
+        backgroundColorHex: excel_package.ExcelColor.fromHexString("#E0E0E0"),
+        topBorder: headerBorder,
+        bottomBorder: headerBorder,
+        leftBorder: headerBorder,
+        rightBorder: headerBorder,
+      );
+      final dataStyle = excel_package.CellStyle(horizontalAlign: excel_package.HorizontalAlign.Center, verticalAlign: excel_package.VerticalAlign.Center, topBorder: softBorder, bottomBorder: softBorder, leftBorder: softBorder, rightBorder: softBorder);
+
+      String subjectName = selectedSubject.value?.name ?? 'Unknown';
+      String className = selectedClassroom.value?.name ?? '-';
+      String generatedTime = DateFormat('dd MMM yyyy HH:mm').format(DateTime.now());
+
+      sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: 0))
+        ..value = excel_package.TextCellValue('Rekap Nilai Siswa')
+        ..cellStyle = titleStyle;
+      sheet.setRowHeight(0, 30.0);
+      sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: 1))
+        ..value = excel_package.TextCellValue("Kelas: $className")
+        ..cellStyle = metaStyle;
+      sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: 2))
+        ..value = excel_package.TextCellValue("Mata Pelajaran: $subjectName")
+        ..cellStyle = metaStyle;
+      sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: 3))
+        ..value = excel_package.TextCellValue("Dicetak: $generatedTime")
+        ..cellStyle = metaStyle;
+
+      int headerRowIndex = 5;
+      List<String> headers = ['No', 'Nama Siswa'];
+      for (var mark in listData) {
+        String dateStr = mark.dateTime != null ? DateFormat('dd/MM').format(mark.dateTime!.toDate()) : '-';
+        headers.add('${mark.title}\n$dateStr (Max: ${mark.maxScore.toInt()})');
+      }
+      headers.addAll(['Total Skor Terbobot', 'Rata-rata %']);
+
+      sheet.setRowHeight(headerRowIndex, 40.0);
+      for (var i = 0; i < headers.length; i++) {
+        sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: i, rowIndex: headerRowIndex))
+          ..value = excel_package.TextCellValue(headers[i])
+          ..cellStyle = tableHeaderStyle;
+      }
+
+      int rowIndex = headerRowIndex + 1;
+      for (int i = 0; i < listStudent.length; i++) {
+        UserModel student = listStudent[i];
+        sheet.setRowHeight(rowIndex, 25.0);
+
+        sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: rowIndex))
+          ..value = excel_package.IntCellValue(i + 1)
+          ..cellStyle = dataStyle;
+        sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: 1, rowIndex: rowIndex))
+          ..value = excel_package.TextCellValue(student.name ?? '')
+          ..cellStyle = dataStyle.copyWith(horizontalAlignVal: excel_package.HorizontalAlign.Left);
+
+        double totalWeightedScore = 0.0;
+        double totalWeightAttempted = 0.0;
+        int colIndex = 2;
+
+        for (var mark in listData) {
+          final score = mark.marksData?[student.id]?['score'];
+          String cellVal = '-';
+
+          if (score != null) {
+            cellVal = score.toString();
+            double s = (score as num).toDouble();
+            double max = mark.maxScore > 0 ? mark.maxScore : 100.0;
+            double w = mark.weight;
+            totalWeightedScore += (s / max) * w;
+            totalWeightAttempted += w;
+          }
+
+          sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: colIndex, rowIndex: rowIndex))
+            ..value = excel_package.TextCellValue(cellVal)
+            ..cellStyle = dataStyle;
+          colIndex++;
+        }
+
+        double averagePercent = totalWeightAttempted > 0 ? (totalWeightedScore / totalWeightAttempted) * 100 : 0.0;
+
+        sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: colIndex, rowIndex: rowIndex))
+          ..value = excel_package.TextCellValue(totalWeightAttempted > 0 ? totalWeightedScore.toStringAsFixed(1) : '-')
+          ..cellStyle = dataStyle;
+        colIndex++;
+
+        sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: colIndex, rowIndex: rowIndex))
+          ..value = excel_package.TextCellValue(totalWeightAttempted > 0 ? "${averagePercent.toStringAsFixed(1)}%" : '-')
+          ..cellStyle = dataStyle;
+
+        rowIndex++;
+      }
+
+      final fileBytes = excel.save();
+      if (fileBytes != null) {
+        String fileName = 'StudentMarks_${subjectName.replaceAll(" ", "_")}_${DateTime.now().millisecondsSinceEpoch}';
+        Uint8List uint8list = Uint8List.fromList(fileBytes);
+        if (kIsWeb) {
+          await FileSaver.instance.saveFile(name: fileName, bytes: uint8list, fileExtension: 'xlsx', mimeType: MimeType.microsoftExcel);
+        } else {
+          await FileSaver.instance.saveAs(name: fileName, bytes: uint8list, fileExtension: 'xlsx', mimeType: MimeType.microsoftExcel);
+        }
+        AppSnackbar.success(context, AppHelper.translate('save') ?? 'Exported Successfully');
+      }
+    } catch (e) {
+      debugPrint("Export Error: $e");
+      AppSnackbar.error(context, "Gagal export: $e");
+    } finally {
+      isExporting.value = false;
+    }
   }
 
   // --- FILTERS AND NAVIGATION ---

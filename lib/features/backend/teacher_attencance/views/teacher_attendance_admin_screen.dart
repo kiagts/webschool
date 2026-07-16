@@ -1,12 +1,13 @@
+// teacher_attendance_admin_screen.dart
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart'; // Dibutuhkan untuk scroll direction
 import 'package:get/get.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
+
 import 'package:skulhub/config/themes/app_decoration.dart';
-import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/controller/user_controller.dart'; // <-- ADDED IMPORT
-import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
-import 'package:skulhub/shared_components/backend/mobile_appbar.dart';
+import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -24,25 +25,21 @@ class TeacherAttendanceAdminScreen extends StatefulWidget {
 
 class _TeacherAttendanceAdminScreenState extends State<TeacherAttendanceAdminScreen> {
   final controller = Get.put(TeacherAttendanceAdminController());
-  final TransformationController _transformationController = TransformationController();
 
-  @override
-  void initState() {
-    super.initState();
-    ever(controller.filterStatus, (_) => _resetInteractiveViewer());
-    ever(controller.selectedDate, (_) => _resetInteractiveViewer());
-    ever(controller.bodyLoading, (loading) {
-      if (!loading) _resetInteractiveViewer();
-    });
-  }
+  // Menggunakan ValueNotifier untuk menggantikan setState pada FAB
+  final ValueNotifier<bool> _isFabVisible = ValueNotifier(true);
 
-  void _resetInteractiveViewer() {
-    _transformationController.value = Matrix4.identity();
-  }
+  // Modern Soft Color Palette
+  final Color _primarySoft = const Color(0xFF5B8DEF);
+  final Color _successSoft = const Color(0xFF23C16B);
+  final Color _dangerSoft = const Color(0xFFE56A63);
+  final Color _warningSoft = const Color(0xFFF6C23E);
+  final Color _infoSoft = const Color(0xFF8B5CF6);
+  final Color _borderColor = const Color(0xFFE8EEF5);
 
   @override
   void dispose() {
-    _transformationController.dispose();
+    _isFabVisible.dispose();
     Get.delete<TeacherAttendanceAdminController>();
     super.dispose();
   }
@@ -57,8 +54,9 @@ class _TeacherAttendanceAdminScreenState extends State<TeacherAttendanceAdminScr
         return Theme(
           data: Theme.of(context).copyWith(
             datePickerTheme: DatePickerThemeData(
-              headerBackgroundColor: Theme.of(context).colorScheme.primary,
+              headerBackgroundColor: _primarySoft,
               headerForegroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
             ),
           ),
           child: child!,
@@ -70,78 +68,167 @@ class _TeacherAttendanceAdminScreenState extends State<TeacherAttendanceAdminScr
     }
   }
 
-  void _showAttendanceDialog(AdminScheduleEntry entry) {
-    final noteController = TextEditingController(
-      text: controller.teacherAttendanceNotes[entry.uniqueKey] ?? '',
+  void _confirmReset(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: Theme.of(context).cardColor,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(AppHelper.translate('confirm_reset').toSentenceCase(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+        content: Text(AppHelper.translate('reset_warning_discard_local').toSentenceCase(), style: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(AppHelper.translate('cancel').toSentenceCase(), style: TextStyle(color: Theme.of(context).disabledColor)),
+          ),
+          DynamicButton(
+            onTap: () {
+              Navigator.pop(context);
+              controller.resetAttendance(context);
+            },
+            backgroundColor: _dangerSoft,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            builder: (_) => Text(
+              AppHelper.translate('discard_changes').toSentenceCase(),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
+            ),
+          ),
+        ],
+      ),
     );
-    String currentStatus = controller.teacherAttendanceStatus[entry.uniqueKey] ?? 'present';
-    final List<int> selectedSlots = List<int>.from(controller.teacherAttendanceSlots[entry.uniqueKey] ?? [entry.slotNumber]);
+  }
+
+  void _showStatusFilterBottomSheet() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(top: 16, bottom: 24),
+                  decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.3), borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      AppHelper.translate('filter_status').toTitleCase(),
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: Theme.of(context).colorScheme.onSurface),
+                    ),
+                    InkWell(
+                      onTap: () => Navigator.pop(ctx),
+                      child: Icon(Remix.close_circle_fill, color: Theme.of(context).disabledColor, size: 20),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              ...['All', 'Present', 'Absent', 'Sick', 'Permission'].map((status) {
+                return Obx(() {
+                  final isSelected = controller.filterStatus.value == status;
+                  return ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 2),
+                    title: Text(
+                      status,
+                      style: TextStyle(fontSize: 13, fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500, color: isSelected ? _primarySoft : Theme.of(context).colorScheme.onSurface),
+                    ),
+                    trailing: isSelected ? Icon(Remix.check_line, color: _primarySoft, size: 18) : null,
+                    onTap: () {
+                      controller.filterStatus.value = status;
+                      Navigator.pop(ctx);
+                    },
+                  );
+                });
+              }),
+              const SizedBox(height: 24),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // MENGGUNAKAN VALUENOTIFIER MENGGANTIKAN SETSTATE
+  void _showAttendanceDialog(AdminScheduleEntry entry) {
+    final noteController = TextEditingController(text: controller.teacherAttendanceNotes[entry.uniqueKey] ?? '');
+
+    // Value Notifiers untuk State Lokal
+    final currentStatusNotifier = ValueNotifier<String>(controller.teacherAttendanceStatus[entry.uniqueKey] ?? 'present');
+    final selectedSlotsNotifier = ValueNotifier<List<int>>(List<int>.from(controller.teacherAttendanceSlots[entry.uniqueKey] ?? [entry.slotNumber]));
 
     showDialog(
       context: context,
       builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setState) {
-            return FutureBuilder<List<Map<String, dynamic>>>(
-              future: controller.getAvailableSlotsForEntry(entry),
-              builder: (context, snapshot) {
-                if (!snapshot.hasData) {
-                  return const Center(child: LoadingAnimationWidget());
-                }
+        return FutureBuilder<List<Map<String, dynamic>>>(
+          future: controller.getAvailableSlotsForEntry(entry),
+          builder: (context, snapshot) {
+            if (!snapshot.hasData) return const Center(child: LoadingAnimationWidget());
 
-                final availableSlots = snapshot.data!;
-                final isDark = Theme.of(context).brightness == Brightness.dark;
+            final availableSlots = snapshot.data!;
+            final theme = Theme.of(context);
 
-                return Dialog(
-                  backgroundColor: Theme.of(context).cardColor,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  child: Container(
-                    width: 500,
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
+            return Dialog(
+              backgroundColor: theme.cardColor,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+              child: Container(
+                width: 500,
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    entry.teacherName,
-                                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    "${entry.subjectName} • ${DateFormat('EEEE, d MMMM yyyy').format(controller.selectedDate.value)}",
-                                    style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (entry.adminAttendanceDocId != null)
-                              IconButton(
-                                icon: const Icon(Icons.delete_outline, color: Colors.red),
-                                tooltip: AppHelper.translate('delete').toSentenceCase(),
-                                onPressed: () {
-                                  Navigator.pop(dialogContext);
-                                  controller.deleteTeacherAttendance(
-                                    docId: entry.adminAttendanceDocId!,
-                                    uniqueKey: entry.uniqueKey,
-                                    context: context,
-                                  );
-                                },
-                              ),
-                          ],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(entry.teacherName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                              const SizedBox(height: 4),
+                              Text("${entry.subjectName} • ${DateFormat('EEEE, d MMMM yyyy').format(controller.selectedDate.value)}", style: TextStyle(color: theme.disabledColor, fontSize: 12)),
+                            ],
+                          ),
                         ),
-                        const Divider(height: 32),
+                        if (entry.adminAttendanceDocId != null)
+                          InkWell(
+                            onTap: () {
+                              Navigator.pop(dialogContext);
+                              controller.deleteTeacherAttendance(docId: entry.adminAttendanceDocId!, uniqueKey: entry.uniqueKey, context: context);
+                            },
+                            borderRadius: BorderRadius.circular(20),
+                            child: Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(color: _dangerSoft.withOpacity(0.1), shape: BoxShape.circle),
+                              child: Icon(Remix.delete_bin_4_line, color: _dangerSoft, size: 16),
+                            ),
+                          ),
+                      ],
+                    ),
+                    Divider(height: 32, color: theme.dividerColor.withOpacity(0.06)),
 
-                        Text(AppHelper.translate('select_slots').toSentenceCase(), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                        const SizedBox(height: 8),
-                        Wrap(
+                    Text(AppHelper.translate('select_slots').toSentenceCase(), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 12),
+
+                    // ValueListenableBuilder Untuk Slots
+                    ValueListenableBuilder<List<int>>(
+                      valueListenable: selectedSlotsNotifier,
+                      builder: (context, selectedSlots, child) {
+                        return Wrap(
                           spacing: 8,
                           runSpacing: 8,
                           children: availableSlots.map((slot) {
@@ -151,104 +238,125 @@ class _TeacherAttendanceAdminScreenState extends State<TeacherAttendanceAdminScr
                             final isSelected = selectedSlots.contains(slotNumber) || isSubjectAttendance;
                             final isDisabled = isSubjectAttendance;
 
-                            return FilterChip(
-                              label: Text("${AppHelper.translate('slot').toSentenceCase()} $slotNumber"),
-                              selected: isSelected,
-                              showCheckmark: false,
-                              onSelected: isDisabled
+                            return InkWell(
+                              onTap: isDisabled
                                   ? null
-                                  : (bool selected) {
-                                      setState(() {
-                                        if (selected) {
-                                          selectedSlots.add(slotNumber);
-                                        } else if (!isClickedSlot) {
-                                          selectedSlots.remove(slotNumber);
-                                        }
-                                      });
+                                  : () {
+                                      final currentList = List<int>.from(selectedSlotsNotifier.value);
+                                      if (!isSelected) {
+                                        currentList.add(slotNumber);
+                                      } else if (!isClickedSlot) {
+                                        currentList.remove(slotNumber);
+                                      }
+                                      selectedSlotsNotifier.value = currentList;
                                     },
-                              selectedColor: Theme.of(context).colorScheme.primary,
-                              labelStyle: TextStyle(color: isSelected ? Colors.white : Theme.of(context).textTheme.bodySmall?.color, fontSize: 12, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal),
-                              backgroundColor: isDark ? Colors.grey[800] : Colors.grey[100],
-                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                              side: BorderSide.none,
+                              borderRadius: BorderRadius.circular(20),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: isSelected ? _primarySoft : theme.scaffoldBackgroundColor,
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(color: isSelected ? _primarySoft : theme.dividerColor.withOpacity(0.1)),
+                                  boxShadow: isSelected ? [BoxShadow(color: _primarySoft.withOpacity(0.2), blurRadius: 6, offset: const Offset(0, 2))] : [],
+                                ),
+                                child: Text(
+                                  "${AppHelper.translate('slot').toSentenceCase()} $slotNumber",
+                                  style: TextStyle(color: isSelected ? Colors.white : theme.disabledColor, fontSize: 11, fontWeight: isSelected ? FontWeight.bold : FontWeight.w600),
+                                ),
+                              ),
                             );
                           }).toList(),
-                        ),
+                        );
+                      },
+                    ),
 
-                        const SizedBox(height: 24),
+                    const SizedBox(height: 24),
+                    Text(AppHelper.translate('status').toSentenceCase(), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 12),
 
-                        Text(AppHelper.translate('status').toSentenceCase(), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                        const SizedBox(height: 12),
-                        Row(
+                    // ValueListenableBuilder Untuk Status
+                    ValueListenableBuilder<String>(
+                      valueListenable: currentStatusNotifier,
+                      builder: (context, currentStatus, child) {
+                        return Row(
                           children: [
-                            Expanded(child: _buildSelectableStatusCard('present', Icons.check_circle_outline, Colors.green, currentStatus, () => setState(() => currentStatus = 'present'))),
+                            Expanded(child: _buildSelectableStatusCard('present', Remix.check_line, _successSoft, currentStatus, () => currentStatusNotifier.value = 'present')),
                             const SizedBox(width: 8),
-                            Expanded(child: _buildSelectableStatusCard('absent', Icons.cancel_outlined, Colors.red, currentStatus, () => setState(() => currentStatus = 'absent'))),
+                            Expanded(child: _buildSelectableStatusCard('absent', Remix.close_line, _dangerSoft, currentStatus, () => currentStatusNotifier.value = 'absent')),
                             const SizedBox(width: 8),
-                            Expanded(child: _buildSelectableStatusCard('sick', Icons.medical_services_outlined, Colors.orange, currentStatus, () => setState(() => currentStatus = 'sick'))),
+                            Expanded(child: _buildSelectableStatusCard('sick', Remix.stethoscope_line, Colors.amber, currentStatus, () => currentStatusNotifier.value = 'sick')),
                             const SizedBox(width: 8),
-                            Expanded(child: _buildSelectableStatusCard('permission', Icons.assignment_outlined, Colors.blue, currentStatus, () => setState(() => currentStatus = 'permission'))),
+                            Expanded(child: _buildSelectableStatusCard('permission', Remix.file_paper_2_line, _infoSoft, currentStatus, () => currentStatusNotifier.value = 'permission')),
                           ],
-                        ),
+                        );
+                      },
+                    ),
 
-                        const SizedBox(height: 24),
+                    const SizedBox(height: 24),
+                    TextField(
+                      controller: noteController,
+                      maxLines: 3,
+                      style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface),
+                      decoration: AppDecoration.customInputDecoration(
+                        context,
+                        hintText: AppHelper.translate('note_optional').toSentenceCase(),
+                        borderRadius: 12,
+                        bgColor: theme.scaffoldBackgroundColor,
+                      ),
+                    ),
 
-                        TextField(
-                          controller: noteController,
-                          maxLines: 3,
-                          style: AppDecoration.inputTextStyle(context),
-                          decoration: AppDecoration.customInputDecoration(
-                            context,
-                            labelText: AppHelper.translate('note_optional').toSentenceCase(),
+                    const SizedBox(height: 32),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialogContext),
+                          child: Text(
+                            AppHelper.translate('cancel').toSentenceCase(),
+                            style: TextStyle(color: theme.disabledColor, fontSize: 13, fontWeight: FontWeight.w600),
                           ),
                         ),
-
-                        const SizedBox(height: 32),
-
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(dialogContext),
-                              child: Text(AppHelper.translate('cancel').toSentenceCase(), style: TextStyle(color: Theme.of(context).hintColor)),
-                            ),
-                            const SizedBox(width: 12),
-                            ElevatedButton.icon(
-                              onPressed: () {
-                                if (selectedSlots.isEmpty) {
-                                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppHelper.translate('select_at_least_one_slot').toSentenceCase())));
-                                  return;
-                                }
-                                controller.updateTeacherAttendance(
-                                  uniqueKey: entry.uniqueKey,
-                                  teacherId: entry.teacherId,
-                                  subjectId: entry.subjectId,
-                                  classroomId: entry.classroomId,
-                                  status: currentStatus,
-                                  note: noteController.text,
-                                  slotNumbers: selectedSlots,
-                                  context: context,
-                                  existingDocId: entry.adminAttendanceDocId,
-                                );
-                                Navigator.pop(dialogContext);
-                              },
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Theme.of(context).colorScheme.primary,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        const SizedBox(width: 12),
+                        DynamicButton(
+                          onTap: () {
+                            if (selectedSlotsNotifier.value.isEmpty) {
+                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppHelper.translate('select_at_least_one_slot').toSentenceCase())));
+                              return;
+                            }
+                            controller.updateTeacherAttendance(
+                              uniqueKey: entry.uniqueKey,
+                              teacherId: entry.teacherId,
+                              subjectId: entry.subjectId,
+                              classroomId: entry.classroomId,
+                              status: currentStatusNotifier.value,
+                              note: noteController.text,
+                              slotNumbers: selectedSlotsNotifier.value,
+                              context: context,
+                              existingDocId: entry.adminAttendanceDocId,
+                            );
+                            Navigator.pop(dialogContext);
+                          },
+                          backgroundColor: _primarySoft,
+                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                          borderRadius: BorderRadius.circular(10),
+                          builder: (_) => Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Remix.save_3_line, size: 16, color: Colors.white),
+                              const SizedBox(width: 8),
+                              Text(
+                                AppHelper.translate('save').toSentenceCase(),
+                                style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
                               ),
-                              icon: const Icon(Icons.save, size: 18),
-                              label: Text(AppHelper.translate('save').toSentenceCase()),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                );
-              },
+                  ],
+                ),
+              ),
             );
           },
         );
@@ -258,30 +366,25 @@ class _TeacherAttendanceAdminScreenState extends State<TeacherAttendanceAdminScr
 
   Widget _buildSelectableStatusCard(String statusKey, IconData icon, Color color, String currentSelection, VoidCallback onTap) {
     final isSelected = currentSelection == statusKey;
+    final theme = Theme.of(context);
     return GestureDetector(
       onTap: onTap,
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
-          color: isSelected ? color.withOpacity(0.1) : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: isSelected ? color : Theme.of(context).dividerColor,
-            width: isSelected ? 2 : 1,
-          ),
+          color: isSelected ? color.withOpacity(0.08) : theme.scaffoldBackgroundColor.withOpacity(0.5),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: isSelected ? color.withOpacity(0.5) : theme.dividerColor.withOpacity(0.05), width: 1.5),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, color: isSelected ? color : Theme.of(context).hintColor, size: 24),
+            Icon(icon, color: isSelected ? color : theme.disabledColor, size: 20),
             const SizedBox(height: 6),
             Text(
               AppHelper.translate(statusKey).toSentenceCase(),
-              style: TextStyle(
-                color: isSelected ? color : Theme.of(context).hintColor,
-                fontSize: 11,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-              ),
+              style: TextStyle(color: isSelected ? color : theme.disabledColor, fontSize: 10, fontWeight: isSelected ? FontWeight.bold : FontWeight.w500),
               textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -294,269 +397,359 @@ class _TeacherAttendanceAdminScreenState extends State<TeacherAttendanceAdminScr
 
   @override
   Widget build(BuildContext context) {
-    // --- AUTHORIZATION CHECK ---
     final role = Get.find<UserController>().userData.value?.role;
-    final isAdmin = role == 'admin';
-
-    if (!isAdmin) {
+    if (role != 'admin') {
       return Scaffold(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                Icons.lock_outline,
-                size: 64,
-                color: Theme.of(context).colorScheme.error.withOpacity(0.5),
+              Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(color: _dangerSoft.withOpacity(0.1), shape: BoxShape.circle),
+                child: Icon(Remix.lock_unlock_line, size: 48, color: _dangerSoft),
               ),
               const SizedBox(height: 16),
-              Text(
-                "Access Denied",
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+              const Text("Access Denied", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
               const SizedBox(height: 8),
-              Text(
-                "You do not have permission to view teacher attendance.\nOnly Administrators can access this area.",
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
-              ),
-              // Intentionally omitting the "Go Back" button based on your request
+              Text("Only Administrators can access this area.", style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13)),
             ],
           ),
         ),
       );
     }
-    // --- END AUTHORIZATION CHECK ---
 
-    return ResponsiveBuilder(
-      mobileBuilder: (context, constraints) => _buildScaffold(isMobile: true),
-      desktopBuilder: (context, constraints) => _buildScaffold(isMobile: false),
-    );
-  }
+    final bool isMobile = !ResponsiveBuilder.isDesktop(context);
+    final theme = Theme.of(context);
 
-  Widget _buildScaffold({required bool isMobile}) {
     return Scaffold(
-      backgroundColor: isMobile ? Theme.of(context).cardColor : Theme.of(context).scaffoldBackgroundColor,
-      body: Column(
-        children: [
-          // isMobile ? const MobileAppbar() : const DesktopAppBar(),
-          // if (!isMobile) const SizedBox(height: kSpacing),
-          Expanded(
-            child: isMobile
-                ? _buildBodyContent(isMobile)
-                : Container(
-                    decoration: BoxDecoration(
-                      borderRadius: const BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
-                      color: Theme.of(context).cardColor,
-                      border: Border.all(color: Theme.of(context).dividerColor),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                      child: Column(
-                        children: [
-                          _buildDesktopHeader(),
-                          Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor),
-                          Expanded(child: _buildBodyContent(isMobile)),
-                        ],
-                      ),
-                    ),
+      backgroundColor: Colors.transparent,
+      floatingActionButton: isMobile
+          ? ValueListenableBuilder<bool>(
+              valueListenable: _isFabVisible,
+              builder: (context, isVisible, child) {
+                return AnimatedSlide(
+                  offset: isVisible ? Offset.zero : const Offset(0, 2.5),
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeOutCubic,
+                  child: Obx(
+                    () => controller.isLoading.value
+                        ? FloatingActionButton(
+                            onPressed: null,
+                            backgroundColor: _primarySoft,
+                            child: const CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                          )
+                        : FloatingActionButton.extended(
+                            onPressed: () => controller.saveAllTeacherAttendance(context),
+                            backgroundColor: _primarySoft,
+                            foregroundColor: Colors.white,
+                            elevation: 4,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                            icon: const Icon(Remix.save_3_line, size: 18),
+                            label: const Text("Save", style: TextStyle(fontWeight: FontWeight.w600)),
+                          ),
                   ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDesktopHeader() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _buildStatisticsRow(isMobile: false),
-              const SizedBox(width: 16),
-              _buildActionControls(),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatisticsRow({required bool isMobile}) {
-    return Obx(() {
-      final stats = [
-        _buildStatCard(AppHelper.translate('total_teacher').toSentenceCase(), controller.statTotalTeachers.value.toString(), Icons.people_alt_outlined, Colors.blueGrey),
-        _buildStatCard(AppHelper.translate('present').toSentenceCase(), controller.statTotalPresent.value.toString(), Icons.check_circle_outline, Colors.green),
-        _buildStatCard(AppHelper.translate('absent').toSentenceCase(), controller.statTotalAbsent.value.toString(), Icons.cancel_outlined, Colors.red),
-        _buildStatCard(AppHelper.translate('sick').toSentenceCase(), controller.statTotalSick.value.toString(), Icons.medical_services_outlined, Colors.orange),
-        _buildStatCard(AppHelper.translate('permission').toSentenceCase(), controller.statTotalPermission.value.toString(), Icons.assignment_ind_outlined, Colors.blue),
-      ];
-
-      if (isMobile) {
-        return SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Row(
-            children: stats.map((e) => Padding(padding: const EdgeInsets.only(right: 8), child: e)).toList(),
-          ),
-        );
-      } else {
-        return Row(
-          children: stats.map((e) => Padding(padding: const EdgeInsets.only(right: 12), child: e)).toList(),
-        );
-      }
-    });
-  }
-
-  Widget _buildStatCard(String label, String value, IconData icon, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.05),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withOpacity(0.2)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              color: color.withOpacity(0.15),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: color, size: 16),
-          ),
-          const SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                value,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Theme.of(context).textTheme.bodyLarge?.color,
-                ),
-              ),
-              Text(
-                label, // Already converted
-                style: TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w600,
-                  color: Theme.of(context).hintColor,
-                  letterSpacing: 0.5,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildActionControls() {
-    return Obx(
-      () => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          PopupMenuButton<String>(
-            tooltip: AppHelper.translate('filter_status').toSentenceCase(),
-            icon: Icon(Icons.filter_list, color: Theme.of(context).hintColor),
-            onSelected: (value) => controller.filterStatus.value = value,
-            itemBuilder: (context) => ['All', 'Present', 'Absent', 'Sick', 'Permission']
-                .map(
-                  (status) => PopupMenuItem(
-                    value: status,
-                    child: Row(
-                      children: [
-                        Icon(controller.filterStatus.value == status ? Icons.check : Icons.circle_outlined, size: 16, color: controller.filterStatus.value == status ? Theme.of(context).colorScheme.primary : Theme.of(context).hintColor),
-                        const SizedBox(width: 8),
-                        Text(status),
-                      ],
-                    ),
-                  ),
-                )
-                .toList(),
-          ),
-          const SizedBox(width: 4),
-          IconButton(
-            onPressed: () => _confirmReset(context),
-            icon: const Icon(Icons.refresh, size: 20),
-            color: Theme.of(context).colorScheme.error,
-            tooltip: AppHelper.translate('reset').toSentenceCase(),
-          ),
-          const SizedBox(width: 4),
-          IconButton(
-            onPressed: () => controller.autoMarkAttendance(context),
-            icon: const Icon(Icons.auto_fix_high, size: 20),
-            color: Colors.amber,
-            tooltip: AppHelper.translate('auto_mark').toSentenceCase(),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            height: 36,
-            decoration: BoxDecoration(
-              color: Theme.of(context).scaffoldBackgroundColor,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Theme.of(context).dividerColor),
-            ),
-            child: TextButton.icon(
-              onPressed: () => _selectDate(context),
-              icon: Icon(Icons.calendar_today, size: 14, color: Theme.of(context).colorScheme.primary),
-              label: Text(
-                DateFormat('d MMM yyyy').format(controller.selectedDate.value),
-                style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color, fontSize: 13),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          DynamicButton(
-            isLoading: controller.isLoading.value,
-            onTap: () => controller.saveAllTeacherAttendance(context),
-            builder: (isHovered) => Row(
-              mainAxisSize: MainAxisSize.min,
+                );
+              },
+            )
+          : null,
+      body: Container(
+        decoration: BoxDecoration(
+          color: theme.scaffoldBackgroundColor,
+          borderRadius: isMobile ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(24)),
+          border: isMobile ? null : Border.all(color: theme.dividerColor.withOpacity(0.06)),
+          boxShadow: isMobile ? [] : [BoxShadow(color: theme.shadowColor.withOpacity(0.02), blurRadius: 15, offset: const Offset(0, -2))],
+        ),
+        child: ClipRRect(
+          borderRadius: isMobile ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(24)),
+          child: Container(
+            color: theme.cardColor,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.save_outlined, size: 16),
-                const SizedBox(width: 8),
-                Text(
-                  AppHelper.translate('save').toSentenceCase(),
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(isMobile ? 16 : 24, 16, isMobile ? 16 : 24, 0),
+                  child: isMobile ? _buildMobileHeader() : _buildDesktopHeader(),
+                ),
+                Expanded(
+                  child: NotificationListener<UserScrollNotification>(
+                    onNotification: (notification) {
+                      if (notification.direction == ScrollDirection.reverse) {
+                        if (_isFabVisible.value) _isFabVisible.value = false;
+                      } else if (notification.direction == ScrollDirection.forward) {
+                        if (!_isFabVisible.value) _isFabVisible.value = true;
+                      }
+                      return false;
+                    },
+                    child: _buildBodyContent(isMobile),
+                  ),
                 ),
               ],
             ),
-            backgroundColor: Theme.of(context).colorScheme.primary,
-            hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.9),
-            borderRadius: BorderRadius.circular(8),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           ),
-        ],
+        ),
       ),
     );
   }
 
-  void _confirmReset(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(AppHelper.translate('confirm_reset').toSentenceCase()),
-        content: Text(AppHelper.translate('reset_warning_discard_local').toSentenceCase()),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: Text(AppHelper.translate('cancel').toSentenceCase())),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              controller.resetAttendance(context);
-            },
-            child: Text(AppHelper.translate('discard_changes').toSentenceCase(), style: const TextStyle(color: Colors.red)),
+  // ==========================================
+  // HEADERS & TOOLBARS
+  // ==========================================
+  Widget _buildDesktopHeader() {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Teacher Attendance',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
+                  ),
+                  const SizedBox(height: 4),
+                  Text('Manage and monitor daily teacher attendance records', style: TextStyle(fontSize: 12, color: theme.disabledColor)),
+                ],
+              ),
+            ),
+            Row(
+              children: [
+                _buildFilterChip(
+                  hint: "Status: ${controller.filterStatus.value}",
+                  icon: Remix.filter_3_line,
+                  isActive: controller.filterStatus.value != 'All',
+                  onTap: _showStatusFilterBottomSheet,
+                ),
+                const SizedBox(width: 8),
+                _buildFilterChip(
+                  hint: DateFormat('d MMM yyyy').format(controller.selectedDate.value),
+                  icon: Remix.calendar_line,
+                  isActive: true,
+                  onTap: () => _selectDate(context),
+                  hideChevron: true,
+                ),
+                const SizedBox(width: 8),
+                _buildHeaderIconButton(icon: Remix.refresh_line, tooltip: "Reset Local Changes", onTap: () => _confirmReset(context), isDanger: true),
+                const SizedBox(width: 8),
+                _buildHeaderIconButton(icon: Remix.magic_line, tooltip: "Auto Mark All", onTap: () => controller.autoMarkAttendance(context), isWarning: true),
+                const SizedBox(width: 8),
+                _buildSaveButton(isMobile: false),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        _buildGlobalStatsGrid(false),
+        const SizedBox(height: 16),
+      ],
+    );
+  }
+
+  Widget _buildMobileHeader() {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Teacher Attendance',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
+        ),
+        const SizedBox(height: 2),
+        Text('Manage daily teacher records', style: TextStyle(fontSize: 11, color: theme.disabledColor)),
+        const SizedBox(height: 16),
+        _buildGlobalStatsGrid(true),
+        const SizedBox(height: 16),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          child: Row(
+            children: [
+              Obx(
+                () => _buildFilterChip(
+                  hint: DateFormat('d MMM').format(controller.selectedDate.value),
+                  icon: Remix.calendar_line,
+                  isActive: true,
+                  onTap: () => _selectDate(context),
+                  hideChevron: true,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Obx(
+                () => _buildFilterChip(
+                  hint: controller.filterStatus.value == 'All' ? 'Filter' : controller.filterStatus.value,
+                  icon: Remix.filter_3_line,
+                  isActive: controller.filterStatus.value != 'All',
+                  onTap: _showStatusFilterBottomSheet,
+                ),
+              ),
+              const SizedBox(width: 8),
+              _buildHeaderIconButton(icon: Remix.refresh_line, tooltip: "Reset", onTap: () => _confirmReset(context), isDanger: true),
+              const SizedBox(width: 8),
+              _buildHeaderIconButton(icon: Remix.magic_line, tooltip: "Auto Mark", onTap: () => controller.autoMarkAttendance(context), isWarning: true),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+
+  Widget _buildFilterChip({required String hint, required IconData icon, required bool isActive, required VoidCallback onTap, bool hideChevron = false}) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        height: 38,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: isActive ? _primarySoft.withOpacity(0.08) : theme.scaffoldBackgroundColor.withOpacity(0.5),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: isActive ? _primarySoft.withOpacity(0.2) : theme.dividerColor.withOpacity(0.06)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: isActive ? _primarySoft : theme.disabledColor),
+            const SizedBox(width: 8),
+            Text(
+              hint,
+              style: TextStyle(fontSize: 12, fontWeight: isActive ? FontWeight.w600 : FontWeight.w500, color: isActive ? _primarySoft : theme.colorScheme.onSurface),
+            ),
+            if (!hideChevron) ...[
+              const SizedBox(width: 6),
+              Icon(Remix.arrow_down_s_line, size: 14, color: theme.disabledColor),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeaderIconButton({required IconData icon, required VoidCallback onTap, String? tooltip, bool isDanger = false, bool isWarning = false}) {
+    final theme = Theme.of(context);
+    Color iconColor = theme.colorScheme.onSurface.withOpacity(0.7);
+    Color bgColor = theme.scaffoldBackgroundColor.withOpacity(0.6);
+
+    if (isDanger) {
+      iconColor = _dangerSoft;
+      bgColor = _dangerSoft.withOpacity(0.1);
+    } else if (isWarning) {
+      iconColor = _warningSoft;
+      bgColor = _warningSoft.withOpacity(0.1);
+    }
+
+    Widget btn = Container(
+      height: 38,
+      width: 38,
+      decoration: BoxDecoration(
+        color: bgColor,
+        border: Border.all(color: isDanger || isWarning ? Colors.transparent : theme.dividerColor.withOpacity(0.06)),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: IconButton(
+        onPressed: onTap,
+        icon: Icon(icon, color: iconColor, size: 16),
+        splashRadius: 20,
+        padding: EdgeInsets.zero,
+      ),
+    );
+
+    return tooltip != null ? Tooltip(message: tooltip, child: btn) : btn;
+  }
+
+  Widget _buildSaveButton({required bool isMobile}) {
+    return Obx(
+      () => controller.isLoading.value
+          ? const SizedBox(
+              height: 38,
+              width: 38,
+              child: Padding(padding: EdgeInsets.all(8.0), child: CircularProgressIndicator(strokeWidth: 2)),
+            )
+          : SizedBox(
+              height: 38,
+              child: DynamicButton(
+                onTap: () => controller.saveAllTeacherAttendance(context),
+                backgroundColor: _primarySoft,
+                borderRadius: BorderRadius.circular(10),
+                padding: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 16),
+                builder: (_) => Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Remix.save_3_line, color: Colors.white, size: 16),
+                    if (!isMobile) ...[
+                      const SizedBox(width: 6),
+                      const Text(
+                        'Save',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+    );
+  }
+
+  // ==========================================
+  // STATS GRID & BODY CONTENT
+  // ==========================================
+  Widget _buildGlobalStatsGrid(bool isMobile) {
+    return Obx(() {
+      final double spacing = 10.0;
+      final items = [
+        _buildStatBox(isMobile ? 100 : 130, "Total", controller.statTotalTeachers.value, _primarySoft),
+        _buildStatBox(isMobile ? 100 : 130, "Present", controller.statTotalPresent.value, _successSoft),
+        _buildStatBox(isMobile ? 100 : 130, "Absent", controller.statTotalAbsent.value, _dangerSoft),
+        _buildStatBox(isMobile ? 100 : 130, "Sick", controller.statTotalSick.value, Colors.amber),
+        _buildStatBox(isMobile ? 100 : 130, "Permit", controller.statTotalPermission.value, _infoSoft),
+      ];
+
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        child: Row(
+          children: items
+              .map(
+                (e) => Padding(
+                  padding: EdgeInsets.only(right: spacing),
+                  child: e,
+                ),
+              )
+              .toList(),
+        ),
+      );
+    });
+  }
+
+  Widget _buildStatBox(double width, String label, int value, Color color) {
+    final theme = Theme.of(context);
+    return Container(
+      width: width,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.04),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withOpacity(0.1)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            value.toString(),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: color),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface.withOpacity(0.5)),
           ),
         ],
       ),
@@ -566,50 +759,55 @@ class _TeacherAttendanceAdminScreenState extends State<TeacherAttendanceAdminScr
   Widget _buildBodyContent(bool isMobile) {
     return Obx(() {
       if (controller.bodyLoading.value) return const Center(child: LoadingAnimationWidget());
-      if (controller.teachers.isEmpty) return _buildEmptyState('no_teachers_found');
+      if (controller.teachers.isEmpty) return _buildEmptyState('no_teachers_found', Remix.user_search_line);
 
       final selectedDay = DateFormat('EEEE', 'en_US').format(controller.selectedDate.value);
       final isDayActive = controller.dayConfigs.any((config) => config.day == selectedDay && config.isActive);
 
-      if (!isDayActive) return _buildEmptyState('not_active_day', icon: Icons.event_busy);
+      if (!isDayActive) return _buildEmptyState('not_active_day', Remix.calendar_close_line);
 
       final activeTeacherIndices = controller.getFilteredTeacherIndices();
-
-      if (activeTeacherIndices.isEmpty) return _buildEmptyState('no_schedule_data');
+      if (activeTeacherIndices.isEmpty) return _buildEmptyState('no_schedule_data', Remix.file_list_3_line);
 
       if (isMobile) {
-        return _buildMobileLayout(activeTeacherIndices);
+        return ListView.separated(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+          itemCount: activeTeacherIndices.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 12),
+          itemBuilder: (context, index) => _buildExpandableTeacherCard(activeTeacherIndices[index]),
+        );
       } else {
         return _buildDesktopLayout(activeTeacherIndices);
       }
     });
   }
 
-  Widget _buildMobileLayout(List<int> teacherIndices) {
-    return Column(
-      children: [
-        const SizedBox(height: 12),
-        _buildStatisticsRow(isMobile: true),
-        Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [_buildActionControls()]),
-        ),
-        Expanded(
-          child: ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            itemCount: teacherIndices.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 8),
-            itemBuilder: (context, index) {
-              final teacherIndex = teacherIndices[index];
-              return _buildExpandableTeacherCard(teacherIndex);
-            },
+  Widget _buildEmptyState(String messageKey, IconData icon) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(color: _primarySoft.withOpacity(0.05), shape: BoxShape.circle),
+            child: Icon(icon, size: 40, color: _primarySoft.withOpacity(0.5)),
           ),
-        ),
-      ],
+          const SizedBox(height: 16),
+          Text(
+            AppHelper.translate(messageKey).toSentenceCase(),
+            style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13, fontWeight: FontWeight.w500),
+          ),
+        ],
+      ),
     );
   }
 
+  // ==========================================
+  // MOBILE TEACHER CARD (Flat Design)
+  // ==========================================
   Widget _buildExpandableTeacherCard(int teacherIndex) {
+    final theme = Theme.of(context);
     final teacherId = controller.teachers[teacherIndex];
     final teacherName = controller.teacherNames[teacherId] ?? AppHelper.translate('unknown_teacher').toSentenceCase();
 
@@ -630,133 +828,162 @@ class _TeacherAttendanceAdminScreenState extends State<TeacherAttendanceAdminScr
       }
     }
 
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Theme.of(context).dividerColor),
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.scaffoldBackgroundColor.withOpacity(0.5),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _borderColor),
       ),
-      color: Theme.of(context).cardColor,
-      child: ExpansionTile(
-        tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        shape: Border.all(color: Colors.transparent),
-        title: Text(
-          teacherName,
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-        ),
-        subtitle: Padding(
-          padding: const EdgeInsets.only(top: 8.0),
-          child: Row(
-            children: [
-              _buildMiniStat('T', total, Colors.blueGrey),
-              const SizedBox(width: 8),
-              _buildMiniStat('P', present, Colors.green),
-              const SizedBox(width: 8),
-              _buildMiniStat('A', absent, Colors.red),
-              const SizedBox(width: 8),
-              _buildMiniStat('S', sick, Colors.orange),
-              const SizedBox(width: 8),
-              _buildMiniStat('Pe', permission, Colors.blue),
-            ],
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          iconColor: _primarySoft,
+          collapsedIconColor: theme.disabledColor,
+          title: Text(teacherName, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+          subtitle: Padding(
+            padding: const EdgeInsets.only(top: 8.0),
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                _buildMicroBadge("T", total, _primarySoft),
+                if (present > 0) _buildMicroBadge("P", present, _successSoft),
+                if (absent > 0) _buildMicroBadge("A", absent, _dangerSoft),
+                if (sick > 0) _buildMicroBadge("S", sick, Colors.amber),
+                if (permission > 0) _buildMicroBadge("Pe", permission, _infoSoft),
+              ],
+            ),
           ),
+          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          children: [
+            Container(height: 1, color: theme.dividerColor.withOpacity(0.06), margin: const EdgeInsets.only(bottom: 12)),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: slots.where((e) => e != null).map((entry) {
+                return _buildSlotCell(teacherIndex, entry!.slotNumber - 1, isMobileView: true);
+              }).toList(),
+            ),
+          ],
         ),
-        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      ),
+    );
+  }
+
+  Widget _buildMicroBadge(String label, int count, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      decoration: BoxDecoration(color: color.withOpacity(0.08), borderRadius: BorderRadius.circular(6)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          const Divider(),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: slots.where((e) => e != null).map((entry) {
-              return _buildSlotCell(teacherIndex, entry!.slotNumber - 1, isMobileView: true);
-            }).toList(),
+          Text(
+            label,
+            style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: color),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            count.toString(),
+            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: color),
           ),
         ],
       ),
     );
   }
 
+  // ==========================================
+  // DESKTOP GRID (Multi-Axis Lazy Load Fix)
+  // ==========================================
   Widget _buildDesktopLayout(List<int> teacherIndices) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return InteractiveViewer(
-          transformationController: _transformationController,
-          constrained: false,
-          scaleEnabled: false,
-          panEnabled: true,
-          child: Padding(
-            padding: const EdgeInsets.all(24),
+    final theme = Theme.of(context);
+
+    final double headerWidth = 220.0;
+    final double columnWidth = 140.0;
+    final double totalWidth = headerWidth + (controller.maxSlots * columnWidth);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+      child: Scrollbar(
+        // Menambahkan scrollbar horizontal
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          child: SizedBox(
+            width: totalWidth,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // 1. HEADER ROW (Statik di Atas)
                 Row(
                   children: [
                     Container(
-                      width: 200,
-                      padding: const EdgeInsets.all(12),
+                      width: headerWidth,
+                      height: 40,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      alignment: Alignment.centerLeft,
                       decoration: BoxDecoration(
-                        color: Theme.of(context).cardColor,
-                        border: Border.all(color: Theme.of(context).dividerColor),
+                        color: _primarySoft.withOpacity(0.05),
+                        border: Border(
+                          bottom: BorderSide(color: _borderColor, width: 2),
+                          right: BorderSide(color: _borderColor),
+                        ),
                       ),
                       child: Text(
                         AppHelper.translate('teacher_label').toUpperCase(),
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).hintColor),
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: _primarySoft, letterSpacing: 0.5),
                       ),
                     ),
                     ...List.generate(
                       controller.maxSlots,
                       (index) => Container(
-                        width: 140,
-                        padding: const EdgeInsets.all(12),
+                        width: columnWidth,
+                        height: 40,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: Theme.of(context).cardColor,
+                          color: theme.scaffoldBackgroundColor.withOpacity(0.5),
                           border: Border(
-                            top: BorderSide(color: Theme.of(context).dividerColor),
-                            bottom: BorderSide(color: Theme.of(context).dividerColor),
-                            right: BorderSide(color: Theme.of(context).dividerColor),
+                            bottom: BorderSide(color: _borderColor, width: 2),
+                            right: BorderSide(color: _borderColor),
                           ),
                         ),
                         child: Text(
-                          '${AppHelper.translate('slot').toUpperCase()} ${index + 1}',
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).hintColor),
+                          'SLOT ${index + 1}',
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: theme.disabledColor, letterSpacing: 0.5),
                         ),
                       ),
                     ),
                   ],
                 ),
-                ...teacherIndices.map(
-                  (index) => Row(
-                    children: [
-                      _buildTeacherNameCell(index, width: 200),
-                      ...List.generate(controller.maxSlots, (slotIndex) {
-                        return _buildSlotCell(index, slotIndex, width: 140);
-                      }),
-                    ],
+                // 2. LAZY LIST VIEW UNTUK DATA BARIS (Solusi Laggy Scroll Vertikal)
+                Expanded(
+                  child: ListView.builder(
+                    physics: const BouncingScrollPhysics(),
+                    padding: EdgeInsets.zero,
+                    itemCount: teacherIndices.length,
+                    itemBuilder: (context, index) {
+                      final teacherIndex = teacherIndices[index];
+                      return Row(
+                        children: [
+                          _buildTeacherNameCell(teacherIndex, width: headerWidth),
+                          ...List.generate(controller.maxSlots, (slotIndex) {
+                            return _buildSlotCell(teacherIndex, slotIndex, width: columnWidth);
+                          }),
+                        ],
+                      );
+                    },
                   ),
                 ),
               ],
             ),
           ),
-        );
-      },
-    );
-  }
-
-  Widget _buildEmptyState(String messageKey, {IconData icon = Icons.info_outline}) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 48, color: Theme.of(context).disabledColor),
-          const SizedBox(height: 16),
-          Text(AppHelper.translate(messageKey).toSentenceCase(), style: TextStyle(color: Theme.of(context).disabledColor)),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildTeacherNameCell(int teacherIndex, {double width = 180}) {
+  Widget _buildTeacherNameCell(int teacherIndex, {double width = 220}) {
+    final theme = Theme.of(context);
     final teacherId = controller.teachers[teacherIndex];
     final teacherName = controller.teacherNames[teacherId] ?? AppHelper.translate('unknown_teacher').toSentenceCase();
     final teacherCode = controller.teacherCodes[teacherId] ?? '';
@@ -783,14 +1010,12 @@ class _TeacherAttendanceAdminScreenState extends State<TeacherAttendanceAdminScr
       width: width,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
+        color: theme.cardColor,
         border: Border(
-          bottom: BorderSide(color: Theme.of(context).dividerColor),
-          left: BorderSide(color: Theme.of(context).dividerColor),
-          right: BorderSide(color: Theme.of(context).dividerColor),
+          bottom: BorderSide(color: _borderColor),
+          right: BorderSide(color: _borderColor),
         ),
       ),
-      alignment: Alignment.centerLeft,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -809,13 +1034,10 @@ class _TeacherAttendanceAdminScreenState extends State<TeacherAttendanceAdminScr
                 const SizedBox(width: 4),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
+                  decoration: BoxDecoration(color: _primarySoft.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
                   child: Text(
                     teacherCode,
-                    style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                    style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: _primarySoft),
                   ),
                 ),
               ],
@@ -824,15 +1046,12 @@ class _TeacherAttendanceAdminScreenState extends State<TeacherAttendanceAdminScr
           const SizedBox(height: 6),
           Row(
             children: [
-              _buildMiniStat('T', total, Colors.blueGrey),
+              _buildMiniStat('T', total, _primarySoft),
               const SizedBox(width: 6),
-              _buildMiniStat('P', present, Colors.green),
-              const SizedBox(width: 6),
-              _buildMiniStat('A', absent, Colors.red),
-              const SizedBox(width: 6),
-              _buildMiniStat('S', sick, Colors.orange),
-              const SizedBox(width: 6),
-              _buildMiniStat('Pe', permission, Colors.blue),
+              if (present > 0) _buildMiniStat('P', present, _successSoft) else const SizedBox.shrink(),
+              if (present > 0) const SizedBox(width: 6) else const SizedBox.shrink(),
+              if (absent > 0) _buildMiniStat('A', absent, _dangerSoft) else const SizedBox.shrink(),
+              if (absent > 0) const SizedBox(width: 6) else const SizedBox.shrink(),
             ],
           ),
         ],
@@ -845,7 +1064,7 @@ class _TeacherAttendanceAdminScreenState extends State<TeacherAttendanceAdminScr
       children: [
         Text(
           "$label:",
-          style: TextStyle(fontSize: 10, color: Theme.of(context).hintColor, fontWeight: FontWeight.bold),
+          style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor, fontWeight: FontWeight.bold),
         ),
         const SizedBox(width: 2),
         Text(
@@ -858,7 +1077,7 @@ class _TeacherAttendanceAdminScreenState extends State<TeacherAttendanceAdminScr
 
   Widget _buildSlotCell(int teacherIndex, int slotIndex, {double width = 140, bool isMobileView = false}) {
     final entry = controller.scheduleGrid[teacherIndex][slotIndex];
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
     final double? cellWidth = isMobileView ? 140 : width;
 
     if (entry == null) {
@@ -867,45 +1086,45 @@ class _TeacherAttendanceAdminScreenState extends State<TeacherAttendanceAdminScr
         width: cellWidth,
         height: 70,
         decoration: BoxDecoration(
-          color: isDark ? Colors.white.withOpacity(0.02) : Colors.grey[50],
+          color: theme.scaffoldBackgroundColor.withOpacity(0.5),
           border: Border(
-            bottom: BorderSide(color: Theme.of(context).dividerColor),
-            right: BorderSide(color: Theme.of(context).dividerColor),
+            bottom: BorderSide(color: _borderColor),
+            right: BorderSide(color: _borderColor),
           ),
         ),
         child: Center(
           child: Container(
             width: 4,
             height: 4,
-            decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.3), shape: BoxShape.circle),
+            decoration: BoxDecoration(color: theme.dividerColor.withOpacity(0.2), shape: BoxShape.circle),
           ),
         ),
       );
     }
 
-    Color statusColor = Colors.grey;
+    Color statusColor = theme.disabledColor;
     String statusText = 'Pending';
 
     final status = controller.getEffectiveStatus(entry);
     switch (status) {
       case 'present':
-        statusColor = Colors.green;
+        statusColor = _successSoft;
         statusText = 'Present';
         break;
       case 'absent':
-        statusColor = Colors.red;
+        statusColor = _dangerSoft;
         statusText = 'Absent';
         break;
       case 'sick':
-        statusColor = Colors.orange;
+        statusColor = Colors.amber;
         statusText = 'Sick';
         break;
       case 'permission':
-        statusColor = Colors.blue;
+        statusColor = _infoSoft;
         statusText = 'Permit';
         break;
       case 'unmarked':
-        statusColor = Colors.grey;
+        statusColor = theme.disabledColor;
         statusText = 'Unmarked';
         break;
     }
@@ -917,20 +1136,19 @@ class _TeacherAttendanceAdminScreenState extends State<TeacherAttendanceAdminScr
         height: 70,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
-          color: isMobileView ? Colors.transparent : Theme.of(context).cardColor,
+          color: isMobileView ? Colors.transparent : theme.cardColor,
           border: isMobileView
-              ? Border.all(color: Theme.of(context).dividerColor)
+              ? null
               : Border(
-                  bottom: BorderSide(color: Theme.of(context).dividerColor),
-                  right: BorderSide(color: Theme.of(context).dividerColor),
+                  bottom: BorderSide(color: _borderColor),
+                  right: BorderSide(color: _borderColor),
                 ),
-          borderRadius: isMobileView ? BorderRadius.circular(8) : null,
         ),
         child: Container(
           decoration: BoxDecoration(
             color: statusColor.withOpacity(0.08),
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: statusColor.withOpacity(0.4)),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: statusColor.withOpacity(0.2)),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           child: Column(
@@ -953,7 +1171,7 @@ class _TeacherAttendanceAdminScreenState extends State<TeacherAttendanceAdminScr
                       '${entry.classroomName} • ${entry.timeRange.format(context)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 8, color: Theme.of(context).hintColor),
+                      style: TextStyle(fontSize: 8, color: theme.disabledColor),
                     ),
                   ],
                 ),
@@ -962,17 +1180,14 @@ class _TeacherAttendanceAdminScreenState extends State<TeacherAttendanceAdminScr
                 children: [
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: statusColor.withOpacity(0.9),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
+                    decoration: BoxDecoration(color: statusColor.withOpacity(0.15), borderRadius: BorderRadius.circular(4)),
                     child: Text(
                       statusText.toUpperCase(),
-                      style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.bold),
+                      style: TextStyle(color: statusColor, fontSize: 8, fontWeight: FontWeight.w800),
                     ),
                   ),
                   const Spacer(),
-                  if (entry.adminAttendanceDocId != null) Icon(Icons.check_circle, size: 12, color: statusColor),
+                  if (entry.adminAttendanceDocId != null) Icon(Remix.check_double_line, size: 12, color: statusColor),
                 ],
               ),
             ],

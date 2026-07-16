@@ -8,7 +8,6 @@ import 'package:go_router/go_router.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/constans/assets_path.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/user/user_model.dart';
@@ -16,7 +15,6 @@ import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
-import 'package:badges/badges.dart' as badges;
 
 import '../controllers/learning_center_controller.dart';
 import '../helpers/learning_center_helper.dart';
@@ -24,10 +22,9 @@ import 'learning_center_detail_screen.dart';
 import 'learning_center_join_screen.dart';
 
 class LearningCenterScreen extends StatefulWidget {
-  final Widget child;
   final String? selectedId;
 
-  const LearningCenterScreen({super.key, required this.child, this.selectedId});
+  const LearningCenterScreen({super.key, this.selectedId});
 
   @override
   State<LearningCenterScreen> createState() => _LearningCenterScreenState();
@@ -40,10 +37,17 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.selectedId != null) {
-      controller.selectedId.value = widget.selectedId!;
-    } else {
-      controller.selectedId.value = null;
+    // Set ID dari URL Deep Link saat pertama kali dibuka
+    controller.selectedId.value = widget.selectedId;
+  }
+
+  @override
+  void didUpdateWidget(covariant LearningCenterScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Kunci Split-Screen Desktop: Saat URL query param berubah, widget di-rebuild
+    // Kita harus menyelaraskan ulang controller agar UI di panel kanan ikut terupdate seketika
+    if (widget.selectedId != oldWidget.selectedId) {
+      controller.selectedId.value = widget.selectedId;
     }
   }
 
@@ -92,14 +96,6 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
       // --- MAIN UI ---
       final isMobile = ResponsiveBuilder.isMobile(context);
       final theme = Theme.of(context);
-
-      // Jika di mobile dan ada kelas yang dipilih, render halaman detailnya langsung tanpa membungkus card list
-      if (isMobile && widget.selectedId != null) {
-        return Scaffold(
-          backgroundColor: Colors.transparent,
-          body: LearningCenterDetailScreen(learningCenterId: widget.selectedId!, key: ValueKey(widget.selectedId)),
-        );
-      }
 
       return Scaffold(
         backgroundColor: Colors.transparent,
@@ -182,8 +178,15 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
             color: Colors.transparent,
             child: InkWell(
               onTap: () {
-                controller.selectedId.value = lc.id;
-                context.go('${AppUrl.community}/${lc.id}');
+                // KUNCI ROUTING KLIK:
+                if (ResponsiveBuilder.isMobile(context)) {
+                  // Di HP: Tumpuk (push) layer baru penuh agar user bisa klik tombol back HP untuk kembali
+                  context.push('${AppUrl.community}/${lc.id}');
+                } else {
+                  // Di Desktop: Ubah ke mode URL parameter (Deep Link mode)
+                  // go_router akan merender halaman ini ulang namun dengan membawa ID sehingga fungsi didUpdateWidget memproses split screen
+                  context.go('${AppUrl.community}?id=${lc.id}');
+                }
               },
               borderRadius: BorderRadius.circular(10),
               hoverColor: Theme.of(context).primaryColor.withOpacity(0.05),

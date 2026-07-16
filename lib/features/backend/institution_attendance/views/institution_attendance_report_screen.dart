@@ -1,15 +1,20 @@
 // institution_attendance_report_screen.dart
-import 'package:eva_icons_flutter/eva_icons_flutter.dart';
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp;
 
 import 'package:skulhub/config/themes/app_decoration.dart';
+import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/services/academy_service.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
 
 import '../controllers/institution_attendance_report_controller.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
@@ -21,17 +26,66 @@ class InstitutionAttendanceReportScreen extends StatefulWidget {
   State<InstitutionAttendanceReportScreen> createState() => _InstitutionAttendanceReportScreenState();
 }
 
-class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanceReportScreen> {
+class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanceReportScreen> with TickerProviderStateMixin {
   late final InstitutionAttendanceReportController controller;
+  late TextEditingController _searchCtrl;
+
+  // Tab Bar State
+  TabController? _tabController;
+  List<String> _classTabs = [];
+  bool _isTabsLoaded = false;
+
+  final RxBool _isSearchExpanded = false.obs;
+  final ValueNotifier<bool> _isFabVisible = ValueNotifier(true);
+
+  // Modern Soft Color Palette
+  final Color _primarySoft = const Color(0xFF5B8DEF);
+  final Color _successSoft = const Color(0xFF23C16B);
+  final Color _dangerSoft = const Color(0xFFE56A63);
+  final Color _warningSoft = const Color(0xFFF6C23E);
+  final Color _infoSoft = const Color(0xFF8B5CF6);
+  final Color _borderColor = const Color(0xFFE8EEF5);
 
   @override
   void initState() {
     super.initState();
     controller = Get.put(InstitutionAttendanceReportController(context: context));
+    _searchCtrl = TextEditingController(text: controller.searchQuery.value);
+    _loadClassrooms();
+  }
+
+  // SOLUSI FLICKER GETX: Gunakan pendekatan Future standar untuk TabBar dinamis
+  Future<void> _loadClassrooms() async {
+    try {
+      List<ClassroomModel> classrooms = await AcademyService.getClassroom();
+      classrooms.sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
+
+      final tabs = ['All', ...classrooms.map((c) => c.name ?? '').where((name) => name.isNotEmpty)];
+
+      _tabController = TabController(length: tabs.length, vsync: this);
+      _tabController!.addListener(() {
+        if (!_tabController!.indexIsChanging) {
+          final selectedTabName = tabs[_tabController!.index];
+          controller.updateClassFilter(selectedTabName == 'All Classes' ? 'Semua Kelas' : selectedTabName);
+        }
+      });
+
+      if (mounted) {
+        setState(() {
+          _classTabs = tabs;
+          _isTabsLoaded = true;
+        });
+      }
+    } catch (e) {
+      debugPrint("Error loading classroom tabs: $e");
+    }
   }
 
   @override
   void dispose() {
+    _searchCtrl.dispose();
+    _tabController?.dispose();
+    _isFabVisible.dispose();
     Get.delete<InstitutionAttendanceReportController>();
     super.dispose();
   }
@@ -58,8 +112,14 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
     if (picked != null) controller.updateDateRange(picked);
   }
 
-  // ... (Metode _showSessionsBottomSheet, _showClassFilterBottomSheet, _formatDateRange tetap sama persis seperti kode aslimu sebelumnya)
+  String _formatDateRange() {
+    final range = controller.selectedDateRange.value;
+    if (range == null) return "Select Date";
+    return "${DateFormat('d MMM').format(range.start)} - ${DateFormat('d MMM yyyy').format(range.end)}";
+  }
+
   void _showSessionsBottomSheet() {
+    final theme = Theme.of(context);
     showModalBottomSheet(
       context: context,
       useRootNavigator: true,
@@ -68,10 +128,10 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
       builder: (ctx) => SafeArea(
         child: Container(
           decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            color: theme.cardColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.8),
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.85),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -79,9 +139,9 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
               Center(
                 child: Container(
                   width: 40,
-                  height: 5,
-                  margin: const EdgeInsets.only(top: 16, bottom: 16),
-                  decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.2), borderRadius: BorderRadius.circular(10)),
+                  height: 4,
+                  margin: const EdgeInsets.only(top: 16, bottom: 24),
+                  decoration: BoxDecoration(color: theme.dividerColor.withOpacity(0.3), borderRadius: BorderRadius.circular(10)),
                 ),
               ),
               Padding(
@@ -89,12 +149,19 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text("Daftar Lembar Absensi", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                    IconButton(icon: const Icon(EvaIcons.close), padding: EdgeInsets.zero, constraints: const BoxConstraints(), onPressed: () => Navigator.pop(ctx)),
+                    Text(
+                      "Attendance Sheets",
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: theme.colorScheme.onSurface),
+                    ),
+                    InkWell(
+                      onTap: () => Navigator.pop(ctx),
+                      borderRadius: BorderRadius.circular(20),
+                      child: Icon(Remix.close_circle_fill, color: theme.disabledColor, size: 20),
+                    ),
                   ],
                 ),
               ),
-              Divider(height: 24, color: Theme.of(context).dividerColor.withOpacity(0.05)),
+              const SizedBox(height: 16),
               Flexible(
                 child: ListView.separated(
                   shrinkWrap: true,
@@ -110,9 +177,9 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
                     return Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).scaffoldBackgroundColor,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
+                        color: theme.scaffoldBackgroundColor.withOpacity(0.5),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: _borderColor),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -121,17 +188,17 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
                             children: [
                               Container(
                                 padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(color: isEvent ? Colors.purple.withOpacity(0.1) : Colors.blue.withOpacity(0.1), shape: BoxShape.circle),
-                                child: Icon(isEvent ? EvaIcons.starOutline : EvaIcons.calendarOutline, size: 16, color: isEvent ? Colors.purple : Colors.blue),
+                                decoration: BoxDecoration(color: isEvent ? _infoSoft.withOpacity(0.1) : _primarySoft.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+                                child: Icon(isEvent ? Remix.calendar_event_line : Remix.calendar_check_line, size: 16, color: isEvent ? _infoSoft : _primarySoft),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(s['title'], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                                    Text(s['title'], style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                                     const SizedBox(height: 2),
-                                    Text(s['date'], style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12)),
+                                    Text(s['date'], style: TextStyle(color: theme.disabledColor, fontSize: 11)),
                                   ],
                                 ),
                               ),
@@ -142,12 +209,12 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
                             spacing: 8,
                             runSpacing: 8,
                             children: [
-                              if (stats['present'] > 0) _buildMicroBadge("Hadir", stats['present'], Colors.green),
-                              if (stats['early'] > 0) _buildMicroBadge("Cepat", stats['early'], Colors.blue),
-                              if (stats['late'] > 0) _buildMicroBadge("Telat", stats['late'], Colors.orange),
-                              if (stats['permission'] > 0) _buildMicroBadge("Izin", stats['permission'], Colors.purple),
+                              if (stats['present'] > 0) _buildMicroBadge("Hadir", stats['present'], _successSoft),
+                              if (stats['early'] > 0) _buildMicroBadge("Cepat", stats['early'], _primarySoft),
+                              if (stats['late'] > 0) _buildMicroBadge("Telat", stats['late'], _warningSoft),
+                              if (stats['permission'] > 0) _buildMicroBadge("Izin", stats['permission'], _infoSoft),
                               if (stats['sick'] > 0) _buildMicroBadge("Sakit", stats['sick'], Colors.amber),
-                              if (stats['absent'] > 0) _buildMicroBadge("Alpa", stats['absent'], Colors.redAccent),
+                              if (stats['absent'] > 0) _buildMicroBadge("Alpa", stats['absent'], _dangerSoft),
                             ],
                           ),
                         ],
@@ -163,336 +230,399 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
     );
   }
 
-  void _showClassFilterBottomSheet() {
-    showModalBottomSheet(
-      context: context,
-      useRootNavigator: true,
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final bool isMobile = ResponsiveBuilder.isMobile(context);
+
+    return Scaffold(
       backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: Container(
-          decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 5,
-                  margin: const EdgeInsets.only(top: 16, bottom: 16),
-                  decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.2), borderRadius: BorderRadius.circular(10)),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text("Filter Kelas", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                    IconButton(icon: const Icon(EvaIcons.close), padding: EdgeInsets.zero, constraints: const BoxConstraints(), onPressed: () => Navigator.pop(ctx)),
-                  ],
-                ),
-              ),
-              Divider(height: 24, color: Theme.of(context).dividerColor.withOpacity(0.05)),
-              Flexible(
-                child: Obx(
-                  () => ListView.builder(
-                    shrinkWrap: true,
-                    physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.only(bottom: 24),
-                    itemCount: controller.availableClassrooms.length,
-                    itemBuilder: (context, index) {
-                      final className = controller.availableClassrooms[index];
-                      final isSelected = controller.selectedClassroom.value == className;
-                      return ListTile(
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
-                        title: Text(
-                          className,
-                          style: TextStyle(fontWeight: isSelected ? FontWeight.bold : FontWeight.w500, color: isSelected ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface),
-                        ),
-                        trailing: isSelected ? Icon(EvaIcons.checkmark, color: Theme.of(context).primaryColor) : null,
-                        onTap: () {
-                          controller.updateClassFilter(className);
-                          Navigator.pop(ctx);
-                        },
-                      );
-                    },
+      // FAB Export Khusus Tampilan Mobile
+      floatingActionButton: (isMobile)
+          ? ValueListenableBuilder<bool>(
+              valueListenable: _isFabVisible,
+              builder: (context, isVisible, child) {
+                return AnimatedSlide(
+                  offset: isVisible ? Offset.zero : const Offset(0, 2.5),
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeOutCubic,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 20.0),
+                    child: Obx(
+                      () => controller.isExporting.value
+                          ? FloatingActionButton(
+                              onPressed: null,
+                              backgroundColor: _successSoft,
+                              child: const CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                            )
+                          : FloatingActionButton(
+                              onPressed: () => controller.exportToExcel(),
+                              backgroundColor: _successSoft,
+                              foregroundColor: Colors.white,
+                              elevation: 4,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                              child: const Icon(Remix.file_excel_2_line, size: 20),
+                            ),
+                    ),
                   ),
-                ),
+                );
+              },
+            )
+          : null,
+      body: Container(
+        decoration: BoxDecoration(
+          color: theme.scaffoldBackgroundColor,
+          borderRadius: isMobile ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(24)),
+          border: isMobile ? null : Border.all(color: theme.dividerColor.withOpacity(0.06)),
+          boxShadow: isMobile ? [] : [BoxShadow(color: theme.shadowColor.withOpacity(0.02), blurRadius: 15, offset: const Offset(0, -2))],
+        ),
+        child: ClipRRect(
+          borderRadius: isMobile ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(24)),
+          child: Container(
+            color: theme.cardColor,
+            child: NotificationListener<UserScrollNotification>(
+              onNotification: (notification) {
+                if (notification.direction == ScrollDirection.reverse) {
+                  if (_isFabVisible.value) _isFabVisible.value = false;
+                } else if (notification.direction == ScrollDirection.forward) {
+                  if (!_isFabVisible.value) _isFabVisible.value = true;
+                }
+                return false;
+              },
+              child: CustomScrollView(
+                physics: const BouncingScrollPhysics(),
+                slivers: [
+                  // HEADER SECTION (Scrolls away)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(isMobile ? 16 : 24, 16, isMobile ? 16 : 24, 16),
+                      child: Column(
+                        children: [
+                          isMobile ? _buildMobileHeader() : _buildDesktopHeader(),
+                          const SizedBox(height: 24),
+                          _buildGlobalStatsGrid(isMobile),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  // STICKY TAB BAR
+                  if (_isTabsLoaded && _classTabs.isNotEmpty)
+                    SliverPersistentHeader(
+                      pinned: true,
+                      delegate: _StickyHeaderDelegate(
+                        height: 48.0,
+                        child: ClipRRect(
+                          child: BackdropFilter(
+                            filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                            child: Container(
+                              color: theme.cardColor.withOpacity(0.9), // Kaca Transparan Lembut
+                              width: double.infinity,
+                              child: _buildClassTabBar(),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+
+                  // DATE INDICATOR
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(isMobile ? 16 : 24, 16, isMobile ? 16 : 24, 16),
+                      child: _buildActiveRangeIndicator(),
+                    ),
+                  ),
+
+                  // STUDENT LIST
+                  _buildStudentList(isMobile),
+
+                  // BOTTOM PADDING
+                  SliverToBoxAdapter(child: SizedBox(height: isMobile ? 80 : 40)),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  String _formatDateRange({bool short = false}) {
-    final range = controller.selectedDateRange.value;
-    if (range == null) return "Pilih Tanggal";
-    final fmt = short ? DateFormat('d MMM') : DateFormat('dd MMM yyyy');
-    return "${fmt.format(range.start)} - ${fmt.format(range.end)}";
+  // ==========================================
+  // HEADERS WITH FLOATING MOBILE SEARCH BAR
+  // ==========================================
+  Widget _buildDesktopHeader() {
+    final theme = Theme.of(context);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Attendance Report',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
+              ),
+              const SizedBox(height: 4),
+              Text('Monitor and export institutional attendance records', style: TextStyle(fontSize: 12, color: theme.disabledColor)),
+            ],
+          ),
+        ),
+        const SizedBox(width: 16),
+        Row(
+          children: [
+            _buildSearchField(),
+            const SizedBox(width: 8),
+            _buildHeaderIconButton(icon: Remix.calendar_line, onTap: _showDateRangePicker, tooltip: "Filter Date"),
+            const SizedBox(width: 8),
+            _buildHeaderIconButton(icon: Remix.file_list_3_line, onTap: _showSessionsBottomSheet, tooltip: "Attendance Sheets"),
+            const SizedBox(width: 8),
+            _buildExportButton(isMobile: false),
+          ],
+        ),
+      ],
+    );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primaryColor = Theme.of(context).primaryColor;
+  Widget _buildMobileHeader() {
+    final theme = Theme.of(context);
+    final screenWidth = MediaQuery.of(context).size.width;
 
-    return Scaffold(
-      backgroundColor: Colors.transparent, // Menyatu dengan BackendWrapper
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return SizedBox(
+      height: 42,
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.centerLeft,
         children: [
-          // === GLOBAL HEADER TITLE & EXPORT ===
-          Padding(
-            padding: const EdgeInsets.only(bottom: 20),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Laporan Kehadiran',
-                        style: TextStyle(
-                          fontSize: ResponsiveBuilder.isDesktop(context) ? 20 : 18,
-                          fontWeight: FontWeight.bold,
-                          color: Theme.of(context).colorScheme.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Pantau dan ekspor data kehadiran institusi secara menyeluruh',
-                        style: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor),
-                      ),
-                    ],
-                  ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  'Attendance Report',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
                 ),
-                const SizedBox(width: 16),
-                // Export Button
-                Obx(
-                  () => controller.isExporting.value
-                      ? const SizedBox(
-                          height: 36,
-                          width: 36,
-                          child: Padding(padding: EdgeInsets.all(8.0), child: CircularProgressIndicator(strokeWidth: 3)),
-                        )
-                      : DynamicButton(
-                          onTap: () => controller.exportToExcel(),
-                          backgroundColor: Colors.green.shade600,
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                          borderRadius: BorderRadius.circular(10),
-                          builder: (_) => Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Remix.file_excel_2_line, color: Colors.white, size: 18),
-                              if (!ResponsiveBuilder.isMobile(context)) ...[
-                                const SizedBox(width: 8),
-                                const Text(
-                                  "Export",
-                                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                ),
-              ],
-            ),
-          ),
-
-          // === MAIN CONTENT CARD ===
-          Expanded(
-            child: Container(
-              decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: isDark ? Colors.white10 : Colors.grey.shade200, width: 1.5),
-                boxShadow: [
-                  BoxShadow(color: primaryColor.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4)),
+              ),
+              Row(
+                children: [
+                  _buildHeaderIconButton(icon: Remix.search_line, onTap: () => _isSearchExpanded.value = true),
+                  const SizedBox(width: 6),
+                  _buildHeaderIconButton(icon: Remix.calendar_line, onTap: _showDateRangePicker),
+                  const SizedBox(width: 6),
+                  _buildHeaderIconButton(icon: Remix.file_list_3_line, onTap: _showSessionsBottomSheet),
                 ],
               ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: CustomScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  slivers: _buildBodySlivers(context, isMobile: ResponsiveBuilder.isMobile(context)),
+            ],
+          ),
+
+          // OVERLAY FLOATING SEARCH BAR UNTUK MOBILE
+          Obx(() {
+            final isExpanded = _isSearchExpanded.value;
+            return AnimatedPositioned(
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.fastOutSlowIn,
+              top: -4,
+              bottom: -4,
+              left: isExpanded ? -4 : screenWidth,
+              right: isExpanded ? -4 : -screenWidth,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: theme.cardColor,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: theme.primaryColor.withOpacity(0.2)),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  children: [
+                    Icon(Remix.search_line, size: 16, color: theme.primaryColor),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: IgnorePointer(
+                        ignoring: !isExpanded,
+                        child: TextField(
+                          controller: _searchCtrl,
+                          onChanged: (val) => controller.searchQuery.value = val,
+                          decoration: InputDecoration(
+                            hintText: "Search student here...",
+                            border: InputBorder.none,
+                            isDense: true,
+                            hintStyle: TextStyle(fontSize: 12, color: theme.disabledColor),
+                          ),
+                          style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface),
+                        ),
+                      ),
+                    ),
+                    if (_searchCtrl.text.isNotEmpty)
+                      InkWell(
+                        onTap: () {
+                          _searchCtrl.clear();
+                          controller.searchQuery.value = '';
+                        },
+                        child: Icon(Remix.close_circle_fill, size: 16, color: theme.disabledColor),
+                      ),
+                    const SizedBox(width: 12),
+                    InkWell(
+                      onTap: () {
+                        _isSearchExpanded.value = false;
+                        FocusScope.of(context).unfocus();
+                      },
+                      child: Text(
+                        "Cancel",
+                        style: TextStyle(color: theme.primaryColor, fontWeight: FontWeight.w600, fontSize: 12),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ),
-          ),
+            );
+          }),
         ],
       ),
     );
   }
 
-  List<Widget> _buildBodySlivers(BuildContext context, {required bool isMobile}) {
-    return [
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.all(20.0), // Padding rapi untuk kontainer dalam
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // --- RENTANG TANGGAL & DAFTAR ABSENSI ---
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  InkWell(
-                    onTap: _showDateRangePicker,
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).primaryColor.withOpacity(0.05),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.1)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(EvaIcons.calendarOutline, size: 18, color: Theme.of(context).primaryColor),
-                          const SizedBox(width: 8),
-                          Text(
-                            _formatDateRange(short: isMobile),
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Theme.of(context).primaryColor),
-                          ),
-                          const SizedBox(width: 4),
-                          Icon(Icons.arrow_drop_down, size: 20, color: Theme.of(context).primaryColor),
-                        ],
-                      ),
-                    ),
-                  ),
-                  DynamicButton(
-                    onTap: _showSessionsBottomSheet,
-                    backgroundColor: Theme.of(context).scaffoldBackgroundColor, // Warna lebih soft
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    borderRadius: BorderRadius.circular(12),
-                    builder: (_) => Row(
-                      children: [
-                        Icon(Remix.file_list_3_line, size: 18, color: Theme.of(context).colorScheme.onSurface),
-                        if (!isMobile) ...[
-                          const SizedBox(width: 6),
-                          Text(
-                            "Daftar Absensi",
-                            style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.bold, fontSize: 13),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
+  // MODERN STICKY TABBAR
+  Widget _buildClassTabBar() {
+    final theme = Theme.of(context);
 
-              // --- GRID STATISTIK TOTAL ---
-              _buildGlobalStatsGrid(isMobile),
-              const SizedBox(height: 24),
-
-              // --- BARIS PENCARIAN & FILTER KELAS ---
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Flexible(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 450),
-                      child: TextField(
-                        onChanged: (val) => controller.searchQuery.value = val,
-                        decoration: AppDecoration.customInputDecoration(
-                          context,
-                          hintText: "Cari nama siswa...",
-                          prefixIcon: Icon(EvaIcons.searchOutline, size: 18, color: Theme.of(context).disabledColor),
-                          borderRadius: 12,
-                          bgColor: Theme.of(context).scaffoldBackgroundColor, // Background lebih soft
-                        ),
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  InkWell(
-                    onTap: _showClassFilterBottomSheet,
-                    borderRadius: BorderRadius.circular(12),
-                    child: Obx(() {
-                      final isFiltered = controller.selectedClassroom.value != 'Semua Kelas';
-                      return Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: isFiltered ? Theme.of(context).primaryColor.withOpacity(0.1) : Theme.of(context).scaffoldBackgroundColor,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: isFiltered ? Theme.of(context).primaryColor.withOpacity(0.3) : Theme.of(context).dividerColor.withOpacity(0.05)),
-                        ),
-                        child: Icon(EvaIcons.funnelOutline, size: 20, color: isFiltered ? Theme.of(context).primaryColor : Theme.of(context).disabledColor),
-                      );
-                    }),
-                  ),
-                ],
-              ),
-              Obx(() {
-                if (controller.selectedClassroom.value != 'Semua Kelas') {
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 8, left: 4),
-                    child: Text(
-                      "Filter Aktif: ${controller.selectedClassroom.value}",
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
-                    ),
-                  );
-                }
-                return const SizedBox.shrink();
-              }),
-            ],
-          ),
-        ),
+    return Container(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: theme.dividerColor.withOpacity(0.06), width: 1.5)),
       ),
-
-      // --- DAFTAR SISWA ---
-      SliverPadding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        sliver: Obx(() {
-          if (controller.isLoading.value) {
-            return const SliverToBoxAdapter(
-              child: Center(
-                child: Padding(padding: EdgeInsets.all(40.0), child: LoadingAnimationWidget()),
-              ),
-            );
-          }
-          if (controller.filteredStudentDetails.isEmpty) {
-            return SliverToBoxAdapter(
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(40.0),
-                  child: Column(
-                    children: [
-                      Icon(EvaIcons.inboxOutline, size: 48, color: Theme.of(context).disabledColor.withOpacity(0.5)),
-                      const SizedBox(height: 12),
-                      Text("Tidak ada siswa ditemukan.", style: TextStyle(color: Theme.of(context).disabledColor)),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          }
-          return SliverList(
-            delegate: SliverChildBuilderDelegate(
-              (context, index) {
-                final entry = controller.filteredStudentDetails[index];
-                return _StudentCompactCard(student: entry.key, stats: entry.value, isMobile: isMobile);
-              },
-              childCount: controller.filteredStudentDetails.length,
-            ),
-          );
-        }),
+      child: TabBar(
+        controller: _tabController,
+        isScrollable: true,
+        tabAlignment: TabAlignment.start, // ALIGNMENT KIRI
+        labelColor: theme.primaryColor,
+        unselectedLabelColor: theme.disabledColor,
+        indicatorColor: theme.primaryColor,
+        indicatorWeight: 2.5,
+        dividerColor: Colors.transparent,
+        physics: const BouncingScrollPhysics(),
+        labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+        unselectedLabelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+        tabs: _classTabs.map((className) => Tab(text: className)).toList(),
       ),
-      const SliverToBoxAdapter(child: SizedBox(height: 40)),
-    ];
+    );
   }
 
+  Widget _buildSearchField() {
+    final theme = Theme.of(context);
+    return SizedBox(
+      width: 200,
+      height: 36,
+      child: TextField(
+        controller: _searchCtrl,
+        onChanged: (val) => controller.searchQuery.value = val,
+        style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 12),
+        decoration:
+            AppDecoration.customInputDecoration(
+              context,
+              hintText: "Search student...",
+              prefixIcon: Icon(Remix.search_line, color: theme.disabledColor, size: 15),
+              borderRadius: 10,
+            ).copyWith(
+              isDense: true,
+              suffixIcon: Obx(
+                () => controller.searchQuery.value.isNotEmpty
+                    ? IconButton(
+                        iconSize: 14,
+                        splashRadius: 18,
+                        onPressed: () {
+                          _searchCtrl.clear();
+                          controller.searchQuery.value = '';
+                        },
+                        icon: Icon(Remix.close_circle_fill, color: theme.disabledColor),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ),
+      ),
+    );
+  }
+
+  Widget _buildHeaderIconButton({required IconData icon, required VoidCallback onTap, String? tooltip}) {
+    final theme = Theme.of(context);
+    Widget btn = Container(
+      height: 36,
+      width: 36,
+      decoration: BoxDecoration(
+        color: theme.scaffoldBackgroundColor.withOpacity(0.6),
+        border: Border.all(color: theme.dividerColor.withOpacity(0.06)),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: IconButton(
+        onPressed: onTap,
+        icon: Icon(icon, color: theme.colorScheme.onSurface.withOpacity(0.8), size: 16),
+        splashRadius: 20,
+        padding: EdgeInsets.zero,
+      ),
+    );
+
+    return tooltip != null ? Tooltip(message: tooltip, child: btn) : btn;
+  }
+
+  Widget _buildExportButton({required bool isMobile}) {
+    return Obx(
+      () => controller.isExporting.value
+          ? const SizedBox(
+              height: 36,
+              width: 36,
+              child: Padding(padding: EdgeInsets.all(8.0), child: CircularProgressIndicator(strokeWidth: 2)),
+            )
+          : SizedBox(
+              height: 36,
+              child: DynamicButton(
+                onTap: () => controller.exportToExcel(),
+                backgroundColor: _successSoft,
+                borderRadius: BorderRadius.circular(10),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                builder: (_) => Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Remix.file_excel_2_line, color: Colors.white, size: 16),
+                    if (!isMobile) ...[
+                      const SizedBox(width: 6),
+                      const Text(
+                        'Export',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+    );
+  }
+
+  Widget _buildActiveRangeIndicator() {
+    final theme = Theme.of(context);
+    return Obx(() {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: theme.scaffoldBackgroundColor.withOpacity(0.4),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          children: [
+            Icon(Remix.time_line, size: 12, color: theme.disabledColor),
+            const SizedBox(width: 6),
+            Text(
+              "Active Range: ${_formatDateRange()}",
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: theme.disabledColor.withOpacity(0.9)),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
+  // ==========================================
+  // GRID PANEL STATISTIK
+  // ==========================================
   Widget _buildGlobalStatsGrid(bool isMobile) {
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -505,12 +635,12 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
             spacing: spacing,
             runSpacing: spacing,
             children: [
-              _buildStatBox(width, "Hadir", controller.totalPresent.value, Colors.green),
-              _buildStatBox(width, "Cepat", controller.totalEarly.value, Colors.blue),
-              _buildStatBox(width, "Telat", controller.totalLate.value, Colors.orange),
-              _buildStatBox(width, "Izin", controller.totalPermission.value, Colors.purple),
-              _buildStatBox(width, "Sakit", controller.totalSick.value, Colors.amber),
-              _buildStatBox(width, "Alpa", controller.totalAbsent.value, Colors.redAccent),
+              _buildStatBox(width, "Present", controller.totalPresent.value, _successSoft, Remix.check_line),
+              _buildStatBox(width, "Early", controller.totalEarly.value, _primarySoft, Remix.timer_flash_line),
+              _buildStatBox(width, "Late", controller.totalLate.value, _warningSoft, Remix.time_line),
+              _buildStatBox(width, "Permit", controller.totalPermission.value, _infoSoft, Remix.file_paper_2_line),
+              _buildStatBox(width, "Sick", controller.totalSick.value, Colors.amber, Remix.stethoscope_line),
+              _buildStatBox(width, "Absent", controller.totalAbsent.value, _dangerSoft, Remix.close_line),
             ],
           ),
         );
@@ -518,46 +648,108 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
     );
   }
 
-  Widget _buildStatBox(double width, String label, int value, Color color) {
+  Widget _buildStatBox(double width, String label, int value, Color color, IconData icon) {
+    final theme = Theme.of(context);
     return Container(
       width: width,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor, // Soft background
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
+        color: color.withOpacity(0.04),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withOpacity(0.08)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            value.toString(),
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: color),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                value.toString(),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: color),
+              ),
+              Icon(icon, size: 13, color: color.withOpacity(0.4)),
+            ],
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 4),
           Text(
             label,
-            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface.withOpacity(0.5)),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ],
       ),
     );
   }
 
-  Widget _buildMicroBadge(String label, int count, Color color) {
+  Widget _buildStudentList(bool isMobile) {
+    return SliverPadding(
+      padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 24),
+      sliver: Obx(() {
+        if (controller.isLoading.value) {
+          return const SliverToBoxAdapter(
+            child: Center(
+              child: Padding(padding: EdgeInsets.all(40.0), child: LoadingAnimationWidget()),
+            ),
+          );
+        }
+        if (controller.filteredStudentDetails.isEmpty) {
+          return SliverToBoxAdapter(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(40.0),
+                child: Column(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(color: _primarySoft.withOpacity(0.05), shape: BoxShape.circle),
+                      child: Icon(Remix.folder_user_line, size: 40, color: _primarySoft.withOpacity(0.5)),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      "No students found",
+                      style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13, fontWeight: FontWeight.w500),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
+        return SliverList(
+          delegate: SliverChildBuilderDelegate(
+            (context, index) {
+              final entry = controller.filteredStudentDetails[index];
+              return _StudentCompactCard(
+                student: entry.key,
+                stats: entry.value,
+                isMobile: isMobile,
+                borderColor: _borderColor,
+                primaryColor: _primarySoft,
+              );
+            },
+            childCount: controller.filteredStudentDetails.length,
+          ),
+        );
+      }),
+    );
+  }
+
+  static Widget _buildMicroBadge(String label, int count, Color color) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withOpacity(0.2)),
+        color: color.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(5),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             label,
-            style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: color),
+            style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: color),
           ),
           const SizedBox(width: 4),
           Text(
@@ -571,16 +763,26 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
 }
 
 // ============================================================================
-// WIDGET KARTU SISWA COMPACT
+// COMPACT STUDENT CARD WIDGET
 // ============================================================================
-class _StudentCompactCard extends StatelessWidget {
+class _StudentCompactCard extends StatefulWidget {
   final StudentAdmissionModel student;
   final StudentInstStats stats;
   final bool isMobile;
+  final Color borderColor;
+  final Color primaryColor;
 
-  const _StudentCompactCard({required this.student, required this.stats, required this.isMobile});
+  const _StudentCompactCard({required this.student, required this.stats, required this.isMobile, required this.borderColor, required this.primaryColor});
+
+  @override
+  State<_StudentCompactCard> createState() => _StudentCompactCardState();
+}
+
+class _StudentCompactCardState extends State<_StudentCompactCard> {
+  bool isHovered = false;
 
   void _showHistoryBottomSheet(BuildContext context) {
+    final theme = Theme.of(context);
     showModalBottomSheet(
       context: context,
       useRootNavigator: true,
@@ -589,10 +791,10 @@ class _StudentCompactCard extends StatelessWidget {
       builder: (ctx) => SafeArea(
         child: Container(
           decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            color: theme.cardColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.8),
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.85),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -600,9 +802,9 @@ class _StudentCompactCard extends StatelessWidget {
               Center(
                 child: Container(
                   width: 40,
-                  height: 5,
-                  margin: const EdgeInsets.only(top: 16, bottom: 16),
-                  decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.2), borderRadius: BorderRadius.circular(10)),
+                  height: 4,
+                  margin: const EdgeInsets.only(top: 16, bottom: 20),
+                  decoration: BoxDecoration(color: theme.dividerColor.withOpacity(0.3), borderRadius: BorderRadius.circular(10)),
                 ),
               ),
               Padding(
@@ -610,12 +812,14 @@ class _StudentCompactCard extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    CircleAvatar(
-                      radius: 20,
-                      backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
+                    Container(
+                      width: 40,
+                      height: 40,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: widget.primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
                       child: Text(
-                        student.name?.isNotEmpty == true ? student.name![0].toUpperCase() : '?',
-                        style: TextStyle(color: Theme.of(context).primaryColor, fontWeight: FontWeight.bold, fontSize: 16),
+                        widget.student.name?.isNotEmpty == true ? widget.student.name![0].toUpperCase() : '?',
+                        style: TextStyle(color: widget.primaryColor, fontWeight: FontWeight.bold, fontSize: 16),
                       ),
                     ),
                     const SizedBox(width: 14),
@@ -624,17 +828,21 @@ class _StudentCompactCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            student.name ?? 'Unknown',
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                            widget.student.name ?? 'Unknown',
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                           const SizedBox(height: 2),
-                          Text(student.className ?? '-', style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor)),
+                          Text(widget.student.className ?? '-', style: TextStyle(fontSize: 11, color: theme.disabledColor)),
                         ],
                       ),
                     ),
-                    IconButton(icon: const Icon(EvaIcons.close), padding: EdgeInsets.zero, constraints: const BoxConstraints(), onPressed: () => Navigator.pop(ctx)),
+                    InkWell(
+                      onTap: () => Navigator.pop(ctx),
+                      borderRadius: BorderRadius.circular(20),
+                      child: Icon(Remix.close_circle_fill, color: theme.disabledColor, size: 20),
+                    ),
                   ],
                 ),
               ),
@@ -645,30 +853,30 @@ class _StudentCompactCard extends StatelessWidget {
                   spacing: 6,
                   runSpacing: 6,
                   children: [
-                    if (stats.present > 0) _buildMicroBadge("H", stats.present, Colors.green),
-                    if (stats.early > 0) _buildMicroBadge("C", stats.early, Colors.blue),
-                    if (stats.late > 0) _buildMicroBadge("T", stats.late, Colors.orange),
-                    if (stats.permit > 0) _buildMicroBadge("I", stats.permit, Colors.purple),
-                    if (stats.sick > 0) _buildMicroBadge("S", stats.sick, Colors.amber),
-                    if (stats.absent > 0) _buildMicroBadge("A", stats.absent, Colors.redAccent),
+                    if (widget.stats.present > 0) _buildCardMicroBadge("H", widget.stats.present, const Color(0xFF23C16B)),
+                    if (widget.stats.early > 0) _buildCardMicroBadge("C", widget.stats.early, const Color(0xFF5B8DEF)),
+                    if (widget.stats.late > 0) _buildCardMicroBadge("T", widget.stats.late, const Color(0xFFF6C23E)),
+                    if (widget.stats.permit > 0) _buildCardMicroBadge("I", widget.stats.permit, const Color(0xFF8B5CF6)),
+                    if (widget.stats.sick > 0) _buildCardMicroBadge("S", widget.stats.sick, Colors.amber),
+                    if (widget.stats.absent > 0) _buildCardMicroBadge("A", widget.stats.absent, const Color(0xFFE56A63)),
                   ],
                 ),
               ),
-              Divider(height: 24, color: Theme.of(context).dividerColor.withOpacity(0.05)),
+              Divider(height: 32, color: theme.dividerColor.withOpacity(0.05)),
               Flexible(
-                child: stats.history.isEmpty
+                child: widget.stats.history.isEmpty
                     ? Padding(
                         padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
                         child: Center(
-                          child: Text("Tidak ada riwayat kehadiran.", style: TextStyle(color: Theme.of(context).disabledColor)),
+                          child: Text("No attendance history found.", style: TextStyle(color: theme.disabledColor, fontSize: 12)),
                         ),
                       )
                     : ListView.builder(
                         shrinkWrap: true,
                         physics: const BouncingScrollPhysics(),
                         padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-                        itemCount: stats.history.length,
-                        itemBuilder: (context, index) => _buildHistoryRow(context, stats.history[index]),
+                        itemCount: widget.stats.history.length,
+                        itemBuilder: (context, index) => _buildHistoryRow(context, widget.stats.history[index]),
                       ),
               ),
             ],
@@ -678,20 +886,16 @@ class _StudentCompactCard extends StatelessWidget {
     );
   }
 
-  Widget _buildMicroBadge(String label, int count, Color color) {
+  Widget _buildCardMicroBadge(String label, int count, Color color) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withOpacity(0.2)),
-      ),
+      decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             label,
-            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: color),
+            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: color),
           ),
           const SizedBox(width: 4),
           Text(
@@ -704,20 +908,21 @@ class _StudentCompactCard extends StatelessWidget {
   }
 
   Widget _buildHistoryRow(BuildContext context, SessionAttendanceDetail detail) {
-    Color statusColor = Colors.redAccent;
+    final theme = Theme.of(context);
+    Color statusColor = const Color(0xFFE56A63);
     String statusText = "Alpa";
 
     if (detail.finalStatus == 'present') {
-      statusColor = Colors.green;
+      statusColor = const Color(0xFF23C16B);
       statusText = "Hadir";
     } else if (detail.finalStatus == 'late') {
-      statusColor = Colors.orange;
+      statusColor = const Color(0xFFF6C23E);
       statusText = "Telat";
     } else if (detail.finalStatus == 'early') {
-      statusColor = Colors.blue;
+      statusColor = const Color(0xFF5B8DEF);
       statusText = "Cepat";
     } else if (detail.finalStatus == 'permission') {
-      statusColor = Colors.purple;
+      statusColor = const Color(0xFF8B5CF6);
       statusText = "Izin";
     } else if (detail.finalStatus == 'sick') {
       statusColor = Colors.amber;
@@ -732,9 +937,9 @@ class _StudentCompactCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
+        color: theme.scaffoldBackgroundColor.withOpacity(0.5),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
+        border: Border.all(color: widget.borderColor),
       ),
       child: Row(
         children: [
@@ -742,15 +947,15 @@ class _StudentCompactCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(detail.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                Text(detail.title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                 const SizedBox(height: 2),
-                Text("$dateStr • In: $inStr - Out: $outStr", style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor)),
+                Text("$dateStr • In: $inStr - Out: $outStr", style: TextStyle(fontSize: 11, color: theme.disabledColor)),
                 if (detail.notes != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(
                       "📝 ${detail.notes}",
-                      style: TextStyle(fontSize: 10, color: Colors.purple.shade400, fontWeight: FontWeight.w600),
+                      style: TextStyle(fontSize: 10, color: const Color(0xFF8B5CF6), fontWeight: FontWeight.w500),
                     ),
                   ),
               ],
@@ -771,28 +976,34 @@ class _StudentCompactCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
+    final theme = Theme.of(context);
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => isHovered = true),
+      onExit: (_) => setState(() => isHovered = false),
+      child: GestureDetector(
         onTap: () => _showHistoryBottomSheet(context),
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: Theme.of(context).scaffoldBackgroundColor, // Soft card background
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.06)),
+            color: theme.cardColor,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: isHovered ? widget.primaryColor.withOpacity(0.3) : widget.borderColor),
+            boxShadow: isHovered ? [BoxShadow(color: widget.primaryColor.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4))] : [],
           ),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              CircleAvatar(
-                radius: 18,
-                backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
+              Container(
+                width: 36,
+                height: 36,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: widget.primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
                 child: Text(
-                  student.name?.isNotEmpty == true ? student.name![0].toUpperCase() : '?',
-                  style: TextStyle(color: Theme.of(context).primaryColor, fontWeight: FontWeight.bold, fontSize: 14),
+                  widget.student.name?.isNotEmpty == true ? widget.student.name![0].toUpperCase() : '?',
+                  style: TextStyle(color: widget.primaryColor, fontWeight: FontWeight.bold, fontSize: 14),
                 ),
               ),
               const SizedBox(width: 12),
@@ -801,34 +1012,55 @@ class _StudentCompactCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      student.name ?? 'Unknown',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                      widget.student.name ?? 'Unknown',
+                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 2),
-                    Text(student.className ?? '-', style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor)),
-                    const SizedBox(height: 10),
+                    Text(widget.student.className ?? '-', style: TextStyle(fontSize: 11, color: theme.disabledColor)),
+                    const SizedBox(height: 8),
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
                       children: [
-                        if (stats.present > 0) _buildMicroBadge("H", stats.present, Colors.green),
-                        if (stats.early > 0) _buildMicroBadge("C", stats.early, Colors.blue),
-                        if (stats.late > 0) _buildMicroBadge("T", stats.late, Colors.orange),
-                        if (stats.permit > 0) _buildMicroBadge("I", stats.permit, Colors.purple),
-                        if (stats.sick > 0) _buildMicroBadge("S", stats.sick, Colors.amber),
-                        if (stats.absent > 0) _buildMicroBadge("A", stats.absent, Colors.redAccent),
+                        if (widget.stats.present > 0) _buildMicroBadge("H", widget.stats.present, const Color(0xFF23C16B)),
+                        if (widget.stats.early > 0) _buildMicroBadge("C", widget.stats.early, const Color(0xFF5B8DEF)),
+                        if (widget.stats.late > 0) _buildMicroBadge("T", widget.stats.late, const Color(0xFFF6C23E)),
+                        if (widget.stats.permit > 0) _buildMicroBadge("I", widget.stats.permit, const Color(0xFF8B5CF6)),
+                        if (widget.stats.sick > 0) _buildMicroBadge("S", widget.stats.sick, Colors.amber),
+                        if (widget.stats.absent > 0) _buildMicroBadge("A", widget.stats.absent, const Color(0xFFE56A63)),
                       ],
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
-              _PercentBadge(percent: stats.percent),
+              _PercentBadge(percent: widget.stats.percent),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildMicroBadge(String label, int count, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: color),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            count.toString(),
+            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: color),
+          ),
+        ],
       ),
     );
   }
@@ -840,16 +1072,45 @@ class _PercentBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Color c = percent >= 80 ? const Color(0xFF059669) : (percent >= 50 ? const Color(0xFFD97706) : const Color(0xFFDC2626));
-    Color bg = percent >= 80 ? const Color(0xFFD1FAE5) : (percent >= 50 ? const Color(0xFFFEF3C7) : const Color(0xFFFEE2E2));
+    Color c = percent >= 80 ? const Color(0xFF23C16B) : (percent >= 50 ? const Color(0xFFF6C23E) : const Color(0xFFE56A63));
+    Color bg = percent >= 80 ? const Color(0xFF23C16B).withOpacity(0.1) : (percent >= 50 ? const Color(0xFFF6C23E).withOpacity(0.1) : const Color(0xFFE56A63).withOpacity(0.1));
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
       child: Text(
         "${percent.toStringAsFixed(0)}%",
-        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c),
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c),
       ),
     );
+  }
+}
+
+// =============================================================================
+// DELEGATE UNTUK NATIVE STICKY HEADER
+// =============================================================================
+class _StickyHeaderDelegate extends SliverPersistentHeaderDelegate {
+  final Widget child;
+  final double height;
+
+  _StickyHeaderDelegate({
+    required this.child,
+    this.height = 48.0,
+  });
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    return SizedBox.expand(child: child);
+  }
+
+  @override
+  double get maxExtent => height;
+
+  @override
+  double get minExtent => height;
+
+  @override
+  bool shouldRebuild(covariant _StickyHeaderDelegate oldDelegate) {
+    return oldDelegate.child != child || oldDelegate.height != height;
   }
 }

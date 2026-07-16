@@ -48,6 +48,7 @@ import 'package:skulhub/features/frontend/screens/contact/contact.dart';
 import 'package:skulhub/features/frontend/screens/feature/feature.dart';
 import 'package:skulhub/features/frontend/screens/home/home.dart';
 import 'package:skulhub/features/futuristic_splash_screen.dart';
+import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/wrapper/frontend/fronted_wrapper.dart';
 import 'package:skulhub/wrapper/global_wrapper.dart';
 import 'package:skulhub/features/login_screen.dart';
@@ -179,34 +180,44 @@ class AppRoutes {
           ),
 
           // Community (Learning Center)
-          ShellRoute(
-            navigatorKey: communityNavigatorKey,
-            builder: (context, state, child) {
-              String? id;
-              final uri = Uri.parse(state.matchedLocation);
-              if (uri.pathSegments.length > 1) {
-                id = uri.pathSegments.last;
+          GoRoute(
+            path: AppUrl.community,
+            redirect: (context, state) {
+              final queryId = state.uri.queryParameters['id'];
+              if (ResponsiveBuilder.isMobile(context) && queryId != null) {
+                return '${AppUrl.community}/$queryId';
               }
-              return LearningCenterScreen(selectedId: id, child: child);
+              return null;
+            },
+            pageBuilder: (context, state) {
+              final id = state.uri.queryParameters['id'];
+              return buildPageWithTransition(
+                LearningCenterScreen(selectedId: id),
+                state,
+              );
             },
             routes: [
               GoRoute(
-                path: AppUrl.community,
-                pageBuilder: (context, state) => buildPageWithTransition(
-                  const SizedBox.shrink(),
-                  state,
-                ),
-              ),
-              GoRoute(
-                path: '${AppUrl.community}/:id',
-                pageBuilder: (context, state) => buildPageWithTransition(
-                  LearningCenterDetailScreen(
-                    learningCenterId: state.pathParameters['id']!,
-                    key: ValueKey(state.pathParameters['id']!),
-                  ),
-                  state,
-                  type: TransitionType.slideFromRight,
-                ),
+                path: ':id',
+                // KUNCI PERBAIKAN: Memaksa halaman ini dirender Full Screen menutupi navbar & header!
+                parentNavigatorKey: rootNavigatorKey,
+                redirect: (context, state) {
+                  if (!ResponsiveBuilder.isMobile(context)) {
+                    final id = state.pathParameters['id'];
+                    return '${AppUrl.community}?id=$id';
+                  }
+                  return null;
+                },
+                pageBuilder: (context, state) {
+                  return buildPageWithTransition(
+                    LearningCenterDetailScreen(
+                      learningCenterId: state.pathParameters['id']!,
+                      key: ValueKey(state.pathParameters['id']!),
+                    ),
+                    state,
+                    type: TransitionType.slideFromRight,
+                  );
+                },
               ),
             ],
           ),

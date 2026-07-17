@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:shimmer/shimmer.dart';
@@ -11,11 +11,9 @@ import 'package:skulhub/models/curriculum/learning_unit.dart';
 import 'package:skulhub/shared_components/backend/widget/custom_text_area.dart';
 import 'package:skulhub/shared_components/backend/widget/dropdown_search_field_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
-import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import '../controllers/text_lesson_form_controller.dart';
 
 class TextLessonFormScreen extends StatefulWidget {
@@ -30,6 +28,7 @@ class TextLessonFormScreen extends StatefulWidget {
 
 class _TextLessonFormScreenState extends State<TextLessonFormScreen> {
   late TextLessonFormController controller;
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
 
   @override
   void initState() {
@@ -49,117 +48,444 @@ class _TextLessonFormScreenState extends State<TextLessonFormScreen> {
     super.dispose();
   }
 
-  // --- Helper for Standard TextFormField ---
-  Widget _buildTextField({
-    required TextEditingController controller,
-    required String labelText,
-    String? hintText,
+  Widget _futuristicInputField(
+    String title,
+    TextEditingController ctrl, {
+    TextInputType? type,
     int maxLines = 1,
-    bool isRequired = false,
+    String? Function(String?)? validator,
+    void Function(String)? onChanged,
+    String? hint,
+    required Color textSub,
+    required Color inputBg,
   }) {
-    return TextFormField(
-      controller: controller,
-      maxLines: maxLines,
-      decoration: AppDecoration.customInputDecoration(
-        context,
-        labelText: isRequired ? '$labelText*' : labelText,
-        hintText: hintText,
-      ),
-      style: AppDecoration.inputTextStyle(context),
-      validator: isRequired
-          ? (value) {
-              if (value == null || value.trim().isEmpty) {
-                return AppHelper.translate('required');
-              }
-              return null;
-            }
-          : null,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.3),
+        ),
+        const SizedBox(height: 6),
+        SizedBox(
+          height: maxLines == 1 ? 45 : null,
+          child: TextFormField(
+            controller: ctrl,
+            keyboardType: type,
+            maxLines: maxLines,
+            onChanged: onChanged,
+            style: AppDecoration.inputTextStyle(context),
+            validator: validator,
+            decoration: AppDecoration.customInputDecoration(
+              context,
+              hintText: hint ?? '${AppHelper.translate('enter')} ${title.toLowerCase()}...',
+              borderRadius: 8,
+              bgColor: inputBg,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
-  // --- AI UI Widget ---
-  Widget _buildAiGenerationSection() {
-    return _buildModernContainer(
+  @override
+  Widget build(BuildContext context) {
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    final Color primaryColor = Theme.of(context).primaryColor;
+    final Color scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
+    final Color cardBg = Theme.of(context).cardColor;
+
+    final Color textMain = isDark ? Colors.white : Colors.black87;
+    final Color textSub = isDark ? Colors.white70 : Colors.grey.shade600;
+    final Color borderColor = isDark ? const Color(0xFF35384B) : Colors.grey.shade200;
+    final Color inputBg = isDark ? scaffoldBg : const Color(0xFFF9FAFB);
+
+    Widget bodyContent() {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: Colors.deepOrange.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
+                child: const Icon(Remix.file_text_line, color: Colors.deepOrange, size: 20),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      AppHelper.translate('text_lesson_details').toTitleCase(),
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: textMain),
+                    ),
+                    Text(AppHelper.translate('enter_text_lesson_info'), style: TextStyle(fontSize: 12, color: textSub)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 32),
+
+          _buildAiGenerationSection(isDark, primaryColor, cardBg, textMain, textSub, borderColor, inputBg),
+          const SizedBox(height: 24),
+
+          _futuristicInputField('title', controller.titleController, textSub: textSub, inputBg: inputBg, validator: (v) => (v == null || v.trim().isEmpty) ? AppHelper.translate('required') : null),
+          const SizedBox(height: 16),
+
+          isDesktop
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            "${AppHelper.translate('module')}*",
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub),
+                          ),
+                          const SizedBox(height: 6),
+                          Obx(
+                            () => DropdownSearchFieldWidget<Module>(
+                              labelText: '',
+                              hintText: AppHelper.translate('select_module'),
+                              selectedValue: controller.selectedModule.value,
+                              asyncItems: (filter) async => controller.modules,
+                              itemAsString: (item) => item.title ?? 'Unknown Module',
+                              dropdownBuilder: (context, selectedItem) => Text(selectedItem?.title ?? AppHelper.translate('select_module'), style: AppDecoration.inputTextStyle(context)),
+                              onChanged: (item) async {
+                                controller.selectedModule.value = item;
+                                await controller.loadLearningUnits();
+                                controller.selectedLearningUnit.value = null;
+                                controller.classes.clear();
+                                controller.selectedClassIds.clear();
+                              },
+                              compareFn: (i, s) => i.id == s.id,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            "${AppHelper.translate('learning_unit')}*",
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub),
+                          ),
+                          const SizedBox(height: 6),
+                          Obx(
+                            () => DropdownSearchFieldWidget<LearningUnit>(
+                              labelText: '',
+                              hintText: AppHelper.translate('select_learning_unit'),
+                              selectedValue: controller.selectedLearningUnit.value,
+                              asyncItems: (filter) async => controller.learningUnits,
+                              itemAsString: (item) => item.title ?? 'Unknown Unit',
+                              dropdownBuilder: (context, selectedItem) => Text(selectedItem?.title ?? AppHelper.translate('select_learning_unit'), style: AppDecoration.inputTextStyle(context)),
+                              onChanged: (item) async {
+                                controller.selectedLearningUnit.value = item;
+                                await controller.loadClasses();
+                              },
+                              compareFn: (i, s) => i.id == s.id,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          "${AppHelper.translate('module')}*",
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub),
+                        ),
+                        const SizedBox(height: 6),
+                        Obx(
+                          () => DropdownSearchFieldWidget<Module>(
+                            labelText: '',
+                            hintText: AppHelper.translate('select_module'),
+                            selectedValue: controller.selectedModule.value,
+                            asyncItems: (filter) async => controller.modules,
+                            itemAsString: (item) => item.title ?? 'Unknown Module',
+                            dropdownBuilder: (context, selectedItem) => Text(selectedItem?.title ?? AppHelper.translate('select_module'), style: AppDecoration.inputTextStyle(context)),
+                            onChanged: (item) async {
+                              controller.selectedModule.value = item;
+                              await controller.loadLearningUnits();
+                              controller.selectedLearningUnit.value = null;
+                              controller.classes.clear();
+                              controller.selectedClassIds.clear();
+                            },
+                            compareFn: (i, s) => i.id == s.id,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          "${AppHelper.translate('learning_unit')}*",
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub),
+                        ),
+                        const SizedBox(height: 6),
+                        Obx(
+                          () => DropdownSearchFieldWidget<LearningUnit>(
+                            labelText: '',
+                            hintText: AppHelper.translate('select_learning_unit'),
+                            selectedValue: controller.selectedLearningUnit.value,
+                            asyncItems: (filter) async => controller.learningUnits,
+                            itemAsString: (item) => item.title ?? 'Unknown Unit',
+                            dropdownBuilder: (context, selectedItem) => Text(selectedItem?.title ?? AppHelper.translate('select_learning_unit'), style: AppDecoration.inputTextStyle(context)),
+                            onChanged: (item) async {
+                              controller.selectedLearningUnit.value = item;
+                              await controller.loadClasses();
+                            },
+                            compareFn: (i, s) => i.id == s.id,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+          const SizedBox(height: 24),
+
+          Text(
+            AppHelper.translate('lesson_content').toTitleCase(),
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: textSub),
+          ),
+          const SizedBox(height: 8),
+          CustomTextArea(contents: controller.lessonTextContent, isEditing: RxBool(false), enableYoutube: true, onSaveContent: (content) async {}, hintText: AppHelper.translate('type_task_content_here')),
+          const SizedBox(height: 32),
+
+          Divider(color: borderColor, height: 1),
+          const SizedBox(height: 24),
+          _buildTranslationSettings(primaryColor, textMain, textSub, inputBg, borderColor),
+          const SizedBox(height: 32),
+          Divider(color: borderColor, height: 1),
+          const SizedBox(height: 24),
+
+          Text(
+            AppHelper.translate('assigned_classes').toUpperCase(),
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.2),
+          ),
+          const SizedBox(height: 12),
+          Obx(
+            () => controller.classLoading.value
+                ? _buildShimmerPlaceholder(isDark)
+                : controller.classes.isEmpty
+                ? Text(AppHelper.translate('no_classes_associated'), style: TextStyle(color: textSub, fontSize: 12))
+                : Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: controller.classes.map((c) {
+                      final isSelected = controller.selectedClassIds.contains(c.id);
+                      return InkWell(
+                        onTap: () {
+                          if (isSelected) {
+                            controller.selectedClassIds.remove(c.id);
+                            controller.classSchedules.remove(c.id);
+                          } else {
+                            controller.selectedClassIds.add(c.id ?? '');
+                            controller.setClassSchedule(c.id ?? '', startTime: Timestamp.now(), endTime: Timestamp.now());
+                          }
+                        },
+                        borderRadius: BorderRadius.circular(30),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: isSelected ? primaryColor : (isDark ? inputBg : Colors.white),
+                            borderRadius: BorderRadius.circular(30),
+                            border: Border.all(color: isSelected ? primaryColor : borderColor, width: 1.5),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(isSelected ? Remix.check_line : Remix.add_line, color: isSelected ? Colors.white : textSub, size: 14),
+                              const SizedBox(width: 6),
+                              Text(
+                                c.name ?? '',
+                                style: TextStyle(fontSize: 11, fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500, color: isSelected ? Colors.white : textSub),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+          ),
+          const SizedBox(height: 40),
+
+          SizedBox(
+            width: double.infinity,
+            height: 45,
+            child: Obx(
+              () => DynamicButton(
+                onTap: () {
+                  if (_formKey.currentState!.validate()) controller.saveData(context);
+                },
+                backgroundColor: primaryColor,
+                borderRadius: BorderRadius.circular(8),
+                isLoading: controller.isLoading.value,
+                builder: (isHovered) => Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      AppHelper.translate('save').toUpperCase(),
+                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.2),
+                    ),
+                    const SizedBox(width: 8),
+                    const Icon(Remix.arrow_right_up_line, color: Colors.white, size: 16),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: scaffoldBg,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        iconTheme: IconThemeData(color: textMain),
+        centerTitle: true,
+        title: Text(
+          AppHelper.translate(widget.activity == null ? 'add_text_lesson' : 'edit_text_lesson').toUpperCase(),
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.5),
+        ),
+      ),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 800),
+          child: Container(
+            height: double.infinity,
+            margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
+            decoration: BoxDecoration(
+              color: cardBg,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              border: Border.all(color: borderColor, width: 1),
+            ),
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              child: Stack(
+                children: [
+                  SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    padding: EdgeInsets.all(isDesktop ? 32 : 24).copyWith(bottom: MediaQuery.of(context).padding.bottom + 60),
+                    child: Form(key: _formKey, child: bodyContent()),
+                  ),
+                  Obx(() {
+                    if (controller.firstLoading.value)
+                      return Container(
+                        color: cardBg,
+                        child: const Center(child: CupertinoActivityIndicator()),
+                      );
+                    if (controller.isGeneratingAi.value) return const _AiThinkingOverlay();
+                    return const SizedBox.shrink();
+                  }),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAiGenerationSection(bool isDark, Color primaryColor, Color cardBg, Color textMain, Color textSub, Color borderColor, Color inputBg) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: isDark ? inputBg : const Color(0xFFFAFAFA),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: borderColor),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Remix.magic_line, color: Theme.of(context).primaryColor),
+              Icon(Remix.magic_line, color: primaryColor, size: 18),
               const SizedBox(width: 8),
               Text(
                 AppHelper.translate('generate_with_ai').toTitleCase(),
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: Theme.of(context).primaryColor,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(color: primaryColor, fontWeight: FontWeight.bold, fontSize: 13),
               ),
             ],
           ),
-          const SizedBox(height: kSpacing),
-          Text(
-            AppHelper.translate('enter_topic_prompt').toSentenceCase(),
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           TextFormField(
             controller: controller.aiPromptController,
-            decoration: AppDecoration.customInputDecoration(
-              context,
-              hintText: 'e.g., The French Revolution: Causes and Effects',
-            ),
+            decoration: AppDecoration.customInputDecoration(context, hintText: 'e.g., The French Revolution: Causes and Effects', bgColor: isDark ? cardBg : Colors.white),
             style: AppDecoration.inputTextStyle(context),
             maxLines: 2,
           ),
-          const SizedBox(height: kSpacing),
+          const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // Language Selector
               Container(
+                height: 38,
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface,
-                  borderRadius: BorderRadius.circular(kBorderRadius),
-                  border: Border.all(color: Theme.of(context).dividerColor),
+                  color: isDark ? cardBg : Colors.white,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: borderColor),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
                 child: Obx(
                   () => DropdownButton<String>(
                     value: controller.selectedAiLanguage.value,
                     underline: const SizedBox(),
-                    items: ['English', 'Indonesian'].map((lang) {
-                      return DropdownMenuItem(
-                        value: lang,
-                        child: Text(
-                          lang,
-                          style: AppDecoration.inputTextStyle(context),
-                        ),
-                      );
-                    }).toList(),
+                    icon: Icon(Remix.arrow_down_s_line, size: 16, color: textSub),
+                    dropdownColor: cardBg,
+                    items: ['English', 'Indonesian']
+                        .map(
+                          (lang) => DropdownMenuItem(
+                            value: lang,
+                            child: Text(lang, style: TextStyle(fontSize: 12, color: textMain)),
+                          ),
+                        )
+                        .toList(),
                     onChanged: (val) {
                       if (val != null) controller.setAiLanguage(val);
                     },
                   ),
                 ),
               ),
-              const SizedBox(width: kSpacing),
-              // Generate Button
-              DynamicButton(
-                onTap: () => controller.generateAiContent(),
-                builder: (isHovered) => Row(
-                  children: [
-                    Icon(Remix.sparkling_line, color: Colors.white, size: 18),
-                    const SizedBox(width: 8),
-                    Text(
-                      AppHelper.translate('generate').toTitleCase(),
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                    ),
-                  ],
+              SizedBox(
+                height: 38,
+                child: DynamicButton(
+                  onTap: () => controller.generateAiContent(),
+                  backgroundColor: primaryColor,
+                  borderRadius: BorderRadius.circular(8),
+                  builder: (isHovered) => Row(
+                    children: [
+                      const Icon(Remix.sparkling_line, color: Colors.white, size: 14),
+                      const SizedBox(width: 6),
+                      Text(
+                        AppHelper.translate('generate'),
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                      ),
+                    ],
+                  ),
                 ),
-                backgroundColor: Theme.of(context).primaryColor,
-                hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                borderRadius: BorderRadius.circular(kBorderRadius),
               ),
             ],
           ),
@@ -168,389 +494,136 @@ class _TextLessonFormScreenState extends State<TextLessonFormScreen> {
     );
   }
 
-  // --- Reusable UI Component: Section Header ---
-  Widget _buildSectionHeader(String title, IconData icon) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12.0, top: 8.0),
-      child: Row(
-        children: [
-          Icon(icon, size: 18, color: Theme.of(context).primaryColor),
-          const SizedBox(width: 8),
-          Text(
-            title,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              fontWeight: FontWeight.bold,
-              fontSize: 13,
-              color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.9),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // --- Reusable UI Component: Modern Container ---
-  Widget _buildModernContainer({required Widget child}) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: isDark ? Colors.white.withOpacity(0.05) : Colors.black.withOpacity(0.05),
-        ),
-        boxShadow: isDark
-            ? []
-            : [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.03),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-      ),
-      child: child,
-    );
-  }
-
-  Widget _buildModuleField() => DropdownSearchFieldWidget<Module>(
-    labelText: '${AppHelper.translate('module').toTitleCase()}*',
-    hintText: AppHelper.translate('select_module').toSentenceCase(),
-    selectedValue: controller.selectedModule.value,
-    asyncItems: (filter) async => controller.modules,
-    itemAsString: (item) => item.title ?? 'Unknown Module',
-    dropdownBuilder: (context, selectedItem) => Text(
-      selectedItem?.title ?? AppHelper.translate('select_module').toSentenceCase(),
-      style: AppDecoration.inputTextStyle(context),
-    ),
-    onChanged: (item) async {
-      controller.selectedModule.value = item;
-      await controller.loadLearningUnits();
-      controller.selectedLearningUnit.value = null;
-      controller.classes.clear();
-      controller.selectedClassIds.clear();
-    },
-    compareFn: (i, s) => i.id == s.id,
-  );
-
-  Widget _buildLearningUnitField() => DropdownSearchFieldWidget<LearningUnit>(
-    labelText: '${AppHelper.translate('learning_unit').toTitleCase()}*',
-    hintText: AppHelper.translate('select_learning_unit').toSentenceCase(),
-    selectedValue: controller.selectedLearningUnit.value,
-    asyncItems: (filter) async => controller.learningUnits,
-    itemAsString: (item) => item.title ?? 'Unknown Unit',
-    dropdownBuilder: (context, selectedItem) => Text(
-      selectedItem?.title ?? AppHelper.translate('select_learning_unit').toSentenceCase(),
-      style: AppDecoration.inputTextStyle(context),
-    ),
-    onChanged: (item) async {
-      controller.selectedLearningUnit.value = item;
-      await controller.loadClasses();
-    },
-    compareFn: (i, s) => i.id == s.id,
-  );
-
-  // --- UPDATED TRANSLATION SETTINGS ---
-  Widget _buildTranslationSettings() {
-    return _buildModernContainer(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildSectionHeader('Smart Translation', Remix.translate_2),
-
-          // Switch Tile
-          Obx(
-            () => SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              activeColor: Theme.of(context).primaryColor,
-              title: Text(
-                'Enable Translation',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(
-                'Allow students to tap words to see translations.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey),
-              ),
-              value: controller.isTranslatable.value,
-              onChanged: (value) => controller.isTranslatable.value = value,
-            ),
-          ),
-
-          // Hidden Section (Animated)
-          Obx(
-            () => AnimatedSize(
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeInOut,
-              child: controller.isTranslatable.value
-                  ? Padding(
-                      padding: const EdgeInsets.only(top: 16.0),
-                      child: Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.surface,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.5)),
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: DropdownButtonFormField<String>(
-                                value: controller.sourceLang.value,
-                                decoration: AppDecoration.customInputDecoration(
-                                  context,
-                                  labelText: 'From (Source)',
-                                  hintText: 'Select...',
-                                ),
-                                items: controller.languages.entries.map((e) {
-                                  return DropdownMenuItem(value: e.key, child: Text(e.value));
-                                }).toList(),
-                                onChanged: (val) => controller.sourceLang.value = val ?? 'en',
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 12.0),
-                              child: Icon(Remix.arrow_right_line, color: Colors.grey.shade400),
-                            ),
-                            Expanded(
-                              child: DropdownButtonFormField<String>(
-                                value: controller.targetLang.value,
-                                decoration: AppDecoration.customInputDecoration(
-                                  context,
-                                  labelText: 'To (Target)',
-                                  hintText: 'Select...',
-                                ),
-                                items: controller.languages.entries.map((e) {
-                                  return DropdownMenuItem(value: e.key, child: Text(e.value));
-                                }).toList(),
-                                onChanged: (val) => controller.targetLang.value = val ?? 'id',
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildClassSubFormField() => _buildModernContainer(
-    child: Column(
+  Widget _buildTranslationSettings(Color primaryColor, Color textMain, Color textSub, Color inputBg, Color borderColor) {
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionHeader(AppHelper.translate('assigned_classes').toSentenceCase(), Remix.group_line),
-        const SizedBox(height: 8),
-        Obx(
-          () => SizedBox(
-            height: 40,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: controller.classLoading.value
-                  ? _buildShimmerPlaceholder(context)
-                  : controller.classes.isEmpty
-                  ? Text(
-                      AppHelper.translate('no_classes_associated').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                      ),
-                    )
-                  : Row(
-                      children: controller.classes.map((c) {
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            showCheckmark: false,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(kBorderRadius),
-                              side: BorderSide(
-                                color: controller.selectedClassIds.contains(c.id) ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
-                              ),
-                            ),
-                            label: Text(
-                              c.name ?? 'Unknown Class',
-                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: controller.selectedClassIds.contains(c.id) ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                              ),
-                            ),
-                            selected: controller.selectedClassIds.contains(c.id),
-                            onSelected: (selected) {
-                              if (selected) {
-                                controller.selectedClassIds.add(c.id ?? '');
-                                controller.setClassSchedule(c.id ?? '', startTime: Timestamp.now(), endTime: Timestamp.now());
-                              } else {
-                                controller.selectedClassIds.remove(c.id);
-                                controller.classSchedules.remove(c.id);
-                              }
-                            },
-                            selectedColor: Theme.of(context).colorScheme.primary.withOpacity(0.2),
-                            backgroundColor: Theme.of(context).cardColor,
-                          ),
-                        );
-                      }).toList(),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Remix.translate_2, size: 16, color: primaryColor),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Smart Translation',
+                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: textMain),
                     ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text('Allow students to tap words to see translations', style: TextStyle(fontSize: 11, color: textSub)),
+              ],
             ),
+            Obx(
+              () => CupertinoSwitch(
+                value: controller.isTranslatable.value,
+                activeColor: primaryColor,
+                onChanged: (val) => controller.isTranslatable.value = val,
+              ),
+            ),
+          ],
+        ),
+        Obx(
+          () => AnimatedSize(
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeInOut,
+            child: controller.isTranslatable.value
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 16.0),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'From (Source)',
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub),
+                              ),
+                              const SizedBox(height: 6),
+                              Container(
+                                height: 45,
+                                decoration: BoxDecoration(
+                                  color: inputBg,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: borderColor),
+                                ),
+                                padding: const EdgeInsets.symmetric(horizontal: 14),
+                                child: DropdownButtonFormField<String>(
+                                  value: controller.sourceLang.value,
+                                  decoration: const InputDecoration(border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, contentPadding: EdgeInsets.zero, isDense: true),
+                                  items: controller.languages.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value))).toList(),
+                                  onChanged: (val) => controller.sourceLang.value = val ?? 'en',
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12.0),
+                          child: Icon(Remix.arrow_right_line, color: textSub, size: 18),
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'To (Target)',
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub),
+                              ),
+                              const SizedBox(height: 6),
+                              Container(
+                                height: 45,
+                                decoration: BoxDecoration(
+                                  color: inputBg,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: borderColor),
+                                ),
+                                padding: const EdgeInsets.symmetric(horizontal: 14),
+                                child: DropdownButtonFormField<String>(
+                                  value: controller.targetLang.value,
+                                  decoration: const InputDecoration(border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, contentPadding: EdgeInsets.zero, isDense: true),
+                                  items: controller.languages.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value))).toList(),
+                                  onChanged: (val) => controller.targetLang.value = val ?? 'id',
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : const SizedBox.shrink(),
           ),
         ),
       ],
-    ),
-  );
-
-  Widget _buildShimmerPlaceholder(BuildContext context) => Shimmer.fromColors(
-    baseColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.05),
-    highlightColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
-    child: Row(
-      children: List.generate(
-        3,
-        (index) => Padding(
-          padding: const EdgeInsets.only(right: 8),
-          child: Container(
-            width: 100,
-            height: 32,
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(kBorderRadius),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    return Obx(
-      () => Scaffold(
-        appBar: AppBar(
-          title: Text(
-            AppHelper.translate(widget.activity == null ? 'add_text_lesson' : 'edit_text_lesson').toTitleCase(),
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
-          ),
-        ),
-        body: Stack(
-          children: [
-            // 1. MAIN CONTENT
-            controller.firstLoading.value
-                ? LoadingAnimationWidget()
-                : SingleChildScrollView(
-                    padding: EdgeInsets.symmetric(
-                      vertical: kSpacing,
-                      horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
-                    ),
-                    child: Container(
-                      padding: EdgeInsets.symmetric(vertical: kSpacing),
-                      child: Form(
-                        key: controller.formKey,
-                        child: Column(
-                          children: [
-                            // SECTION 0: AI GENERATION (NEW)
-                            _buildAiGenerationSection(),
-
-                            const SizedBox(height: kSpacing),
-
-                            // SECTION 1: BASIC INFO
-                            _buildModernContainer(
-                              child: StaggeredGrid.count(
-                                crossAxisCount: ResponsiveBuilder.isDesktop(context) ? 2 : 1,
-                                crossAxisSpacing: kSpacing,
-                                mainAxisSpacing: kSpacing,
-                                children: [
-                                  StaggeredGridTile.fit(
-                                    crossAxisCellCount: 2,
-                                    child: _buildTextField(
-                                      controller: controller.titleController,
-                                      labelText: AppHelper.translate('title').toTitleCase(),
-                                      hintText: AppHelper.translate('title').toTitleCase(),
-                                      isRequired: true,
-                                    ),
-                                  ),
-                                  StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildModuleField()),
-                                  StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildLearningUnitField()),
-                                ],
-                              ),
-                            ),
-
-                            SizedBox(height: kSpacing),
-
-                            // SECTION 2: CONTENT EDITOR
-                            _buildModernContainer(
-                              child: Column(
-                                children: [
-                                  _buildSectionHeader('Lesson Content', Remix.article_line),
-                                  CustomTextArea(
-                                    contents: controller.lessonTextContent,
-                                    isEditing: RxBool(false),
-                                    enableYoutube: true,
-                                    onSaveContent: (content) async {},
-                                    hintText: AppHelper.translate('type_task_content_here'),
-                                  ),
-                                ],
-                              ),
-                            ),
-
-                            SizedBox(height: kSpacing),
-
-                            // SECTION 3: TRANSLATION SETTINGS
-                            _buildTranslationSettings(),
-
-                            SizedBox(height: kSpacing),
-
-                            // SECTION 4: CLASS ASSIGNMENT
-                            _buildClassSubFormField(),
-
-                            SizedBox(height: kSpacing * 2),
-
-                            // SAVE BUTTON
-                            Align(
-                              alignment: Alignment.topRight,
-                              child: DynamicButton(
-                                isLoading: controller.isLoading.value,
-                                onTap: () => controller.saveData(context),
-                                builder: (isHovered) => Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(Remix.save_line, color: Colors.white),
-                                    SizedBox(width: 5),
-                                    Text(
-                                      AppHelper.translate('save').toTitleCase(),
-                                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                backgroundColor: Theme.of(context).primaryColor,
-                                hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
-                                padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
-                                borderRadius: BorderRadius.circular(5),
-                              ),
-                            ),
-
-                            SizedBox(height: kSpacing * 2), // Bottom padding
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-
-            // 2. AI THINKING OVERLAY
-            if (controller.isGeneratingAi.value) const _AiThinkingOverlay(),
-          ],
-        ),
-      ),
     );
   }
+
+  Widget _buildShimmerPlaceholder(bool isDark) => Shimmer.fromColors(
+    baseColor: isDark ? const Color(0xFF262837) : Colors.grey.shade100,
+    highlightColor: isDark ? const Color(0xFF35384B) : Colors.grey.shade200,
+    child: Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: List.generate(
+        3,
+        (index) => Container(
+          width: 100,
+          height: 36,
+          decoration: BoxDecoration(color: isDark ? const Color(0xFF262837) : Colors.white, borderRadius: BorderRadius.circular(30)),
+        ),
+      ),
+    ),
+  );
 }
 
-// --- AI Thinking Overlay Widget ---
 class _AiThinkingOverlay extends StatefulWidget {
   const _AiThinkingOverlay();
-
   @override
   State<_AiThinkingOverlay> createState() => _AiThinkingOverlayState();
 }
@@ -559,32 +632,20 @@ class _AiThinkingOverlayState extends State<_AiThinkingOverlay> with SingleTicke
   late AnimationController _animController;
   late Animation<double> _scaleAnimation;
   int _textIndex = 0;
-
   final List<String> _thinkingMessages = ["Analyzing topic...", "Drafting structure...", "Writing introduction...", "Expanding key concepts...", "Polishing content..."];
 
   @override
   void initState() {
     super.initState();
-    _animController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 1),
-    )..repeat(reverse: true);
-
-    _scaleAnimation = Tween<double>(begin: 1.0, end: 1.2).animate(
-      CurvedAnimation(parent: _animController, curve: Curves.easeInOut),
-    );
-
+    _animController = AnimationController(vsync: this, duration: const Duration(seconds: 1))..repeat(reverse: true);
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 1.2).animate(CurvedAnimation(parent: _animController, curve: Curves.easeInOut));
     _startTextRotation();
   }
 
   void _startTextRotation() async {
     while (mounted) {
       await Future.delayed(const Duration(seconds: 2));
-      if (mounted) {
-        setState(() {
-          _textIndex = (_textIndex + 1) % _thinkingMessages.length;
-        });
-      }
+      if (mounted) setState(() => _textIndex = (_textIndex + 1) % _thinkingMessages.length);
     }
   }
 
@@ -598,10 +659,8 @@ class _AiThinkingOverlayState extends State<_AiThinkingOverlay> with SingleTicke
   Widget build(BuildContext context) {
     String currentMsg = _thinkingMessages[_textIndex];
     if (Get.find<TextLessonFormController>().selectedAiLanguage.value == 'Indonesian') {
-      final indoMessages = ["Menganalisis topik...", "Menyusun struktur...", "Menulis pendahuluan...", "Mengembangkan konsep kunci...", "Menyelesaikan konten..."];
-      currentMsg = indoMessages[_textIndex];
+      currentMsg = ["Menganalisis topik...", "Menyusun struktur...", "Menulis pendahuluan...", "Mengembangkan konsep kunci...", "Menyelesaikan konten..."][_textIndex];
     }
-
     return Container(
       width: double.infinity,
       height: double.infinity,
@@ -614,53 +673,27 @@ class _AiThinkingOverlayState extends State<_AiThinkingOverlay> with SingleTicke
           decoration: BoxDecoration(
             color: Theme.of(context).cardColor,
             borderRadius: BorderRadius.circular(24),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.2),
-                blurRadius: 20,
-                spreadRadius: 5,
-              ),
-            ],
+            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 20, spreadRadius: 5)],
           ),
           child: Column(
-            mainAxisSize: MainAxisSize.max,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               ScaleTransition(
                 scale: _scaleAnimation,
                 child: Container(
                   padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).primaryColor.withOpacity(0.1),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    Remix.openai_fill,
-                    size: 48,
-                    color: Theme.of(context).primaryColor,
-                  ),
+                  decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.1), shape: BoxShape.circle),
+                  child: Icon(Remix.openai_fill, size: 48, color: Theme.of(context).primaryColor),
                 ),
               ),
               const SizedBox(height: 24),
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 500),
-                transitionBuilder: (Widget child, Animation<double> animation) {
-                  return FadeTransition(opacity: animation, child: child);
-                },
                 child: Text(
                   currentMsg,
                   key: ValueKey<String>(currentMsg),
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w500, color: Theme.of(context).textTheme.titleMedium?.color, fontSize: 13),
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                   textAlign: TextAlign.center,
-                ),
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: 150,
-                child: LinearProgressIndicator(
-                  backgroundColor: Theme.of(context).dividerColor,
-                  valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).primaryColor),
-                  borderRadius: BorderRadius.circular(10),
                 ),
               ),
             ],

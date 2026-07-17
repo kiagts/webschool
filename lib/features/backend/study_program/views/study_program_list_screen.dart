@@ -349,6 +349,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: Column(
@@ -891,26 +892,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
                   if (value == 'curriculum') {
                     AppRoutes.pushGlobalScreen(child: StudyProgramCurriculumScreen(studyProgramId: program.id));
                   } else if (value == 'edit') {
-                    // Tampilkan BottomSheet untuk edit
-                    final result = await showModalBottomSheet(
-                      context: context,
-                      isScrollControlled: true,
-                      useRootNavigator: true,
-                      backgroundColor: Colors.transparent,
-                      builder: (context) {
-                        return Container(
-                          height: MediaQuery.of(context).size.height * 0.85,
-                          decoration: BoxDecoration(
-                            color: theme.scaffoldBackgroundColor,
-                            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                          ),
-                          child: ClipRRect(
-                            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                            child: StudyProgramFormScreen(studyProgramId: program.id),
-                          ),
-                        );
-                      },
-                    );
+                    final result = await AppRoutes.pushGlobalScreen(child: StudyProgramFormScreen(studyProgramId: program.id));
                     if (result != null) await controller.refreshData();
                   } else if (value == 'delete') {
                     await controller.deleteStudyProgram(program.id, context);

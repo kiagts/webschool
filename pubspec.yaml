@@ -120,7 +120,8 @@ dependencies:
   bubble_chart: ^0.5.0
   table_calendar: ^3.2.0
   #flashy_tab_bar2: ^0.0.10
-  syncfusion_flutter_pdfviewer: ^32.1.19
+  syncfusion_flutter_pdfviewer: ^34.1.31
+  syncfusion_flutter_pdf: ^34.1.31
   printing: ^5.14.2
   google_nav_bar: ^5.0.7
   translator: ^1.0.4+1

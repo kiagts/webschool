@@ -41,7 +41,6 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
     TextInputType? type,
     int maxLines = 1,
     String? Function(String?)? validator,
-    void Function(String)? onChanged,
     String? hint,
     required bool isDark,
     required Color textSub,
@@ -61,7 +60,6 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
             controller: ctrl,
             keyboardType: type,
             maxLines: maxLines,
-            onChanged: onChanged,
             style: AppDecoration.inputTextStyle(context),
             validator: validator ?? (value) => (value == null || value.trim().isEmpty) ? AppHelper.translate('required') : null,
             decoration: AppDecoration.customInputDecoration(
@@ -80,6 +78,7 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
   Widget build(BuildContext context) {
     // === THEME ADAPTATION VARIABLES ===
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final bool isDesktop = ResponsiveBuilder.isDesktop(context);
     final Color primaryColor = Theme.of(context).primaryColor;
     final Color scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
     final Color cardBg = Theme.of(context).cardColor;
@@ -139,7 +138,7 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
           const SizedBox(height: 16),
 
           // === FULL WIDTH UPLOAD SYLLABUS ===
-          _buildSyllabusUploadField(isDark, textMain, textSub, borderColor, inputBg),
+          _buildSyllabusUploadField(textMain, textSub, borderColor, inputBg),
           const SizedBox(height: 24),
 
           // === RESPONSIVE TEACHER & RUNNING YEAR ===
@@ -162,40 +161,20 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
           ),
           const SizedBox(height: 16),
 
+          // MENGGUNAKAN OBX HANYA PADA BAGIAN LIST INI
           Obx(
             () => Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (int i = 0; i < controller.objectives.length; i++) ...[
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
-                        child: _futuristicInputField(
-                          '${AppHelper.translate('objective').toSentenceCase()} ${i + 1}',
-                          TextEditingController(text: controller.objectives[i]),
-                          onChanged: (value) => controller.objectives[i] = value,
-                          validator: (val) => (val == null || val.trim().isEmpty) ? AppHelper.translate('required') : null,
-                          hint: '${AppHelper.translate('enter')} ${AppHelper.translate('objective').toLowerCase()} ${i + 1}...',
-                          isDark: isDark,
-                          textSub: textSub,
-                          inputBg: inputBg,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      SizedBox(
-                        height: 45,
-                        width: 45,
-                        child: IconButton(
-                          style: IconButton.styleFrom(
-                            backgroundColor: Colors.red.withOpacity(0.08),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          ),
-                          onPressed: () => controller.removeObjective(i),
-                          icon: const Icon(Remix.delete_bin_6_line, color: Colors.red, size: 16),
-                        ),
-                      ),
-                    ],
+                  _ObjectiveField(
+                    key: ValueKey(i), // ValueKey menjaga state TextFormField agar tidak di-rebuild ulang saat mengetik
+                    index: i,
+                    initialValue: controller.objectives[i],
+                    onChanged: (val) => controller.objectives[i] = val,
+                    onRemove: () => controller.removeObjective(i),
+                    textSub: textSub,
+                    inputBg: inputBg,
                   ),
                   const SizedBox(height: 12),
                 ],
@@ -227,91 +206,87 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
           SizedBox(
             width: double.infinity,
             height: 45,
-            child: DynamicButton(
-              onTap: () => controller.saveData(context),
-              backgroundColor: primaryColor,
-              hoverColor: primaryColor.withOpacity(0.85),
-              borderRadius: BorderRadius.circular(8),
-              isLoading: controller.isLoading.value,
-              builder: (isHovered) {
-                return Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      AppHelper.translate(widget.studyProgramId == null ? 'add_study_program' : 'update_study_program').toUpperCase(),
-                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.2),
-                    ),
-                    const SizedBox(width: 8),
-                    const Icon(Remix.arrow_right_up_line, color: Colors.white, size: 16),
-                  ],
-                );
-              },
+            child: Obx(
+              () => DynamicButton(
+                onTap: () => controller.saveData(context),
+                backgroundColor: primaryColor,
+                hoverColor: primaryColor.withOpacity(0.85),
+                borderRadius: BorderRadius.circular(8),
+                isLoading: controller.isLoading.value,
+                builder: (isHovered) {
+                  return Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        AppHelper.translate(widget.studyProgramId == null ? 'add_study_program' : 'update_study_program').toUpperCase(),
+                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.2),
+                      ),
+                      const SizedBox(width: 8),
+                      const Icon(Remix.arrow_right_up_line, color: Colors.white, size: 16),
+                    ],
+                  );
+                },
+              ),
             ),
           ),
         ],
       );
     }
 
-    Widget desktopWrapper(Widget child) => SingleChildScrollView(
-      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      physics: const BouncingScrollPhysics(),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 40),
-        padding: EdgeInsets.all(30),
-        decoration: BoxDecoration(
-          color: cardBg,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(color: accentGlow, blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10)),
-          ],
-          border: Border.all(color: isDark ? Colors.white10 : Colors.white.withOpacity(0.5), width: 2),
+    // PENGHAPUSAN OBX GLOBAL UNTUK MENCEGAH UI CRASH DAN LAG
+    return Scaffold(
+      backgroundColor: scaffoldBg,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        iconTheme: IconThemeData(color: textMain),
+        centerTitle: true,
+        title: Text(
+          AppHelper.translate(widget.studyProgramId == null ? 'add_study_program' : 'edit_study_program').toUpperCase(),
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.5),
         ),
-        child: child,
       ),
-    );
+      body: Form(
+        key: controller.formKey,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 800),
+            child: Container(
+              height: double.infinity, // Full height layout ke bawah layar
+              margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
+              decoration: BoxDecoration(
+                color: cardBg,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                boxShadow: [
+                  if (isDesktop && !isDark) BoxShadow(color: accentGlow, blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10)),
+                ],
+                border: Border.all(color: isDark ? Colors.white10 : borderColor, width: 1),
+              ),
+              child: ClipRRect(
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                child: Stack(
+                  children: [
+                    SingleChildScrollView(
+                      physics: const BouncingScrollPhysics(),
+                      padding: EdgeInsets.all(isDesktop ? 32 : 24).copyWith(bottom: MediaQuery.of(context).padding.bottom + 60),
+                      child: bodyContent(),
+                    ),
 
-    Widget mobileWrapper(Widget child) => Container(
-      height: double.infinity,
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        boxShadow: [
-          BoxShadow(color: accentGlow, blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10)),
-        ],
-        border: Border.all(color: isDark ? Colors.white10 : Colors.white.withOpacity(0.5), width: 1),
-      ),
-      child: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        padding: EdgeInsets.all(20).copyWith(bottom: MediaQuery.of(context).padding.bottom),
-        child: child,
-      ),
-    );
-
-    return Obx(
-      () => Scaffold(
-        backgroundColor: scaffoldBg,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          iconTheme: IconThemeData(color: textMain),
-          centerTitle: true,
-          title: Text(
-            AppHelper.translate(widget.studyProgramId == null ? 'add_study_program' : 'edit_study_program').toUpperCase(),
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.5),
-          ),
-        ),
-        body: Form(
-          key: controller.formKey,
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 800),
-              child: controller.firstLoading.value || !controller.firestoreRefs.isInitialized.value
-                  ? const Center(child: CupertinoActivityIndicator())
-                  : ResponsiveBuilder.isDesktop(context)
-                  ? desktopWrapper(bodyContent())
-                  : mobileWrapper(bodyContent()),
+                    // Loading Overlay Obx terpisah
+                    Obx(() {
+                      if (controller.firstLoading.value || !controller.firestoreRefs.isInitialized.value) {
+                        return Container(
+                          color: cardBg,
+                          child: const Center(child: CupertinoActivityIndicator()),
+                        );
+                      }
+                      return const SizedBox.shrink();
+                    }),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -363,22 +338,24 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
                   border: Border.all(color: borderColor),
                 ),
                 padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: DropdownButton<String>(
-                  value: controller.selectedAiLanguage.value,
-                  underline: const SizedBox(),
-                  icon: Icon(Remix.arrow_down_s_line, size: 16, color: textSub),
-                  dropdownColor: cardBg,
-                  items: ['English', 'Indonesian']
-                      .map(
-                        (lang) => DropdownMenuItem(
-                          value: lang,
-                          child: Text(lang, style: TextStyle(fontSize: 12, color: textMain)),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (val) {
-                    if (val != null) controller.setAiLanguage(val);
-                  },
+                child: Obx(
+                  () => DropdownButton<String>(
+                    value: controller.selectedAiLanguage.value,
+                    underline: const SizedBox(),
+                    icon: Icon(Remix.arrow_down_s_line, size: 16, color: textSub),
+                    dropdownColor: cardBg,
+                    items: ['English', 'Indonesian']
+                        .map(
+                          (lang) => DropdownMenuItem(
+                            value: lang,
+                            child: Text(lang, style: TextStyle(fontSize: 12, color: textMain)),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) controller.setAiLanguage(val);
+                    },
+                  ),
                 ),
               ),
               SizedBox(
@@ -406,7 +383,7 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
     );
   }
 
-  Widget _buildSyllabusUploadField(bool isDark, Color textMain, Color textSub, Color borderColor, Color inputBg) {
+  Widget _buildSyllabusUploadField(Color textMain, Color textSub, Color borderColor, Color inputBg) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -440,10 +417,7 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
                   child: Obx(
                     () => Text(
                       controller.syllabusFileName.value.isNotEmpty ? controller.syllabusFileName.value : AppHelper.translate('upload_syllabus'),
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: controller.syllabusFileName.value.isNotEmpty ? textMain : textSub,
-                      ),
+                      style: TextStyle(fontSize: 13, color: controller.syllabusFileName.value.isNotEmpty ? textMain : textSub),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -469,7 +443,7 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
             Expanded(child: _buildModularTeacherSelector(isDark, primaryColor, textMain, textSub, borderColor, inputBg)),
             const SizedBox(width: 16),
           ],
-          Expanded(child: _buildRunningYearField(isDark, primaryColor, textMain, textSub, borderColor, inputBg)),
+          Expanded(child: _buildRunningYearField(primaryColor, textMain, textSub, borderColor, inputBg)),
         ],
       );
     } else {
@@ -480,13 +454,13 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
             _buildModularTeacherSelector(isDark, primaryColor, textMain, textSub, borderColor, inputBg),
             const SizedBox(height: 16),
           ],
-          _buildRunningYearField(isDark, primaryColor, textMain, textSub, borderColor, inputBg),
+          _buildRunningYearField(primaryColor, textMain, textSub, borderColor, inputBg),
         ],
       );
     }
   }
 
-  Widget _buildRunningYearField(bool isDark, Color primaryColor, Color textMain, Color textSub, Color borderColor, Color inputBg) {
+  Widget _buildRunningYearField(Color primaryColor, Color textMain, Color textSub, Color borderColor, Color inputBg) {
     return FormField<String>(
       initialValue: controller.selectedRunningYear.value,
       validator: (value) => (controller.selectedRunningYear.value == null || controller.selectedRunningYear.value!.isEmpty) ? AppHelper.translate('required') : null,
@@ -543,9 +517,11 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      controller.selectedRunningYear.value ?? AppHelper.translate('select_year'),
-                      style: TextStyle(fontSize: 13, color: controller.selectedRunningYear.value != null ? textMain : textSub),
+                    Obx(
+                      () => Text(
+                        controller.selectedRunningYear.value ?? AppHelper.translate('select_year'),
+                        style: TextStyle(fontSize: 13, color: controller.selectedRunningYear.value != null ? textMain : textSub),
+                      ),
                     ),
                     Icon(Remix.arrow_down_s_line, color: textSub, size: 16),
                   ],
@@ -598,11 +574,13 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
                 Icon(Remix.user_3_line, color: primaryColor, size: 18),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text(
-                    controller.selectedTeacher.value?.name ?? AppHelper.translate('choose_teacher'),
-                    style: TextStyle(fontSize: 13, color: controller.selectedTeacher.value != null ? textMain : textSub),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  child: Obx(
+                    () => Text(
+                      controller.selectedTeacher.value?.name ?? AppHelper.translate('choose_teacher'),
+                      style: TextStyle(fontSize: 13, color: controller.selectedTeacher.value != null ? textMain : textSub),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
                 Icon(Remix.arrow_right_s_line, color: textSub, size: 16),
@@ -615,147 +593,155 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
   }
 
   Widget _buildModularSubjectSelector(bool isDark, Color primaryColor, Color textMain, Color textSub, Color borderColor, Color inputBg) {
-    if (controller.selectedTeacher.value == null) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          "${AppHelper.translate('subject')}*",
-          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub),
-        ),
-        const SizedBox(height: 6),
-        controller.fetchingSubjects.value
-            ? _buildShimmerPlaceholder(context, isDark)
-            : InkWell(
-                onTap: () => SubjectSelectBottomSheet.show(
-                  context,
-                  subjects: controller.subjects,
-                  selectedSubject: controller.selectedSubject.value,
-                  onSubjectSelected: (subject) {
-                    controller.selectedSubject.value = subject;
-                    controller.selectedClassIds.clear();
-                    controller.loadClasses();
-                  },
-                ),
-                borderRadius: BorderRadius.circular(8),
-                child: Container(
-                  height: 45,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  decoration: BoxDecoration(
-                    color: isDark ? inputBg : const Color(0xFFFAFAFA),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: borderColor),
+    return Obx(() {
+      if (controller.selectedTeacher.value == null) return const SizedBox.shrink();
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            "${AppHelper.translate('subject')}*",
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub),
+          ),
+          const SizedBox(height: 6),
+          controller.fetchingSubjects.value
+              ? _buildShimmerPlaceholder(isDark)
+              : InkWell(
+                  onTap: () => SubjectSelectBottomSheet.show(
+                    context,
+                    subjects: controller.subjects,
+                    selectedSubject: controller.selectedSubject.value,
+                    onSubjectSelected: (subject) {
+                      controller.selectedSubject.value = subject;
+                      controller.selectedClassIds.clear();
+                      controller.loadClasses();
+                    },
                   ),
-                  child: Row(
-                    children: [
-                      Icon(Remix.book_3_line, color: primaryColor, size: 18),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          controller.selectedSubject.value?.name ?? AppHelper.translate('choose_subject'),
-                          style: TextStyle(fontSize: 13, color: controller.selectedSubject.value != null ? textMain : textSub),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    height: 45,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(
+                      color: isDark ? inputBg : const Color(0xFFFAFAFA),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: borderColor),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Remix.book_3_line, color: primaryColor, size: 18),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            controller.selectedSubject.value?.name ?? AppHelper.translate('choose_subject'),
+                            style: TextStyle(fontSize: 13, color: controller.selectedSubject.value != null ? textMain : textSub),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                      ),
-                      Icon(Remix.arrow_right_s_line, color: textSub, size: 16),
-                    ],
+                        Icon(Remix.arrow_right_s_line, color: textSub, size: 16),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-      ],
-    );
+        ],
+      );
+    });
   }
 
   Widget _buildClassesSelector(bool isDark, Color primaryColor, Color textMain, Color textSub, Color borderColor, Color inputBg) {
-    if (controller.selectedSubject.value == null) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          "${AppHelper.translate('assigned_classes')}*",
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.2),
-        ),
-        const SizedBox(height: 12),
-        controller.fetchingClasses.value
-            ? _buildShimmerPlaceholder(context, isDark)
-            : controller.classes.isEmpty
-            ? Text(AppHelper.translate('no_classes_associated'), style: TextStyle(color: textSub, fontSize: 12))
-            : Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: controller.classes.map((c) {
-                  final isSelected = controller.selectedClassIds.contains(c.id);
-                  return InkWell(
-                    onTap: () {
-                      if (isSelected) {
-                        controller.selectedClassIds.remove(c.id);
-                      } else {
-                        controller.selectedClassIds.add(c.id ?? '');
-                      }
-                    },
-                    borderRadius: BorderRadius.circular(30),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: isSelected ? primaryColor : (isDark ? inputBg : Colors.white),
-                        borderRadius: BorderRadius.circular(30),
-                        border: Border.all(color: isSelected ? primaryColor : borderColor, width: 1.5),
-                        boxShadow: isSelected ? [BoxShadow(color: primaryColor.withOpacity(0.25), blurRadius: 8, offset: const Offset(0, 3))] : [],
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            isSelected ? Remix.check_line : Remix.add_line,
-                            color: isSelected ? Colors.white : textSub,
-                            size: 14,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            c.name ?? '',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+    return Obx(() {
+      if (controller.selectedSubject.value == null) return const SizedBox.shrink();
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            "${AppHelper.translate('assigned_classes')}*",
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.2),
+          ),
+          const SizedBox(height: 12),
+          controller.fetchingClasses.value
+              ? _buildShimmerPlaceholder(isDark)
+              : controller.classes.isEmpty
+              ? Text(AppHelper.translate('no_classes_associated'), style: TextStyle(color: textSub, fontSize: 12))
+              : Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: controller.classes.map((c) {
+                    final isSelected = controller.selectedClassIds.contains(c.id);
+                    return InkWell(
+                      onTap: () {
+                        if (isSelected) {
+                          controller.selectedClassIds.remove(c.id);
+                        } else {
+                          controller.selectedClassIds.add(c.id ?? '');
+                        }
+                      },
+                      borderRadius: BorderRadius.circular(30),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: isSelected ? primaryColor : (isDark ? inputBg : Colors.white),
+                          borderRadius: BorderRadius.circular(30),
+                          border: Border.all(color: isSelected ? primaryColor : borderColor, width: 1.5),
+                          boxShadow: isSelected ? [BoxShadow(color: primaryColor.withOpacity(0.25), blurRadius: 8, offset: const Offset(0, 3))] : [],
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              isSelected ? Remix.check_line : Remix.add_line,
                               color: isSelected ? Colors.white : textSub,
+                              size: 14,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 6),
+                            Text(
+                              c.name ?? '',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                                color: isSelected ? Colors.white : textSub,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  );
-                }).toList(),
-              ),
-      ],
-    );
+                    );
+                  }).toList(),
+                ),
+        ],
+      );
+    });
   }
 
-  Widget _buildImageField(StudyProgramFormController controller) => ImageFieldWidget(
-    imageUrl: controller.imageUrl.value,
-    fileImage: controller.imageFile.value,
-    width: 80,
-    height: 80,
-    borderRadius: 80,
-    onTap: () => AppModal.show(
-      context: context,
-      builder: (ctx) => ImagePickerSheet(
-        cameraTap: () async {
-          Navigator.pop(ctx);
-          var getImage = await StorageService.getImage(source: ImageSource.camera, context: context);
-          if (getImage != null) controller.imageFile.value = getImage;
-        },
-        galleryTap: () async {
-          Navigator.pop(ctx);
-          var getImage = await StorageService.getImage(source: ImageSource.gallery, context: context);
-          if (getImage != null) controller.imageFile.value = getImage;
-        },
+  Widget _buildImageField(StudyProgramFormController controller) => Obx(
+    () => ImageFieldWidget(
+      imageUrl: controller.imageUrl.value,
+      fileImage: controller.imageFile.value,
+      width: 80,
+      height: 80,
+      borderRadius: 80,
+      onTap: () => AppModal.show(
+        context: context,
+        builder: (ctx) => ImagePickerSheet(
+          cameraTap: () async {
+            Navigator.pop(ctx);
+            var getImage = await StorageService.getImage(source: ImageSource.camera, context: context);
+            if (getImage != null) controller.imageFile.value = getImage;
+          },
+          galleryTap: () async {
+            Navigator.pop(ctx);
+            var getImage = await StorageService.getImage(source: ImageSource.gallery, context: context);
+            if (getImage != null) controller.imageFile.value = getImage;
+          },
+        ),
+        alignment: Alignment.bottomCenter,
       ),
-      alignment: Alignment.bottomCenter,
     ),
   );
 
-  Widget _buildShimmerPlaceholder(BuildContext context, bool isDark) => Shimmer.fromColors(
+  Widget _buildShimmerPlaceholder(bool isDark) => Shimmer.fromColors(
     baseColor: isDark ? const Color(0xFF262837) : Colors.grey.shade100,
     highlightColor: isDark ? const Color(0xFF35384B) : Colors.grey.shade200,
     child: Container(
@@ -764,4 +750,104 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
       decoration: BoxDecoration(color: isDark ? const Color(0xFF262837) : Colors.white, borderRadius: BorderRadius.circular(8)),
     ),
   );
+}
+
+// === KOMPONEN STATEFUL UNTUK OBJECTIVE FIELD ===
+// Berfungsi untuk mengelola TextEditingController-nya sendiri
+// agar tidak tercipta ulang saat parent (Obx) me-rebuild list,
+// sehingga MENCEGAH KURSOR LOMPAT dan JANK saat mengetik.
+class _ObjectiveField extends StatefulWidget {
+  final int index;
+  final String initialValue;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onRemove;
+  final Color textSub;
+  final Color inputBg;
+
+  const _ObjectiveField({
+    Key? key,
+    required this.index,
+    required this.initialValue,
+    required this.onChanged,
+    required this.onRemove,
+    required this.textSub,
+    required this.inputBg,
+  }) : super(key: key);
+
+  @override
+  State<_ObjectiveField> createState() => _ObjectiveFieldState();
+}
+
+class _ObjectiveFieldState extends State<_ObjectiveField> {
+  late TextEditingController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = TextEditingController(text: widget.initialValue);
+  }
+
+  @override
+  void didUpdateWidget(covariant _ObjectiveField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Jika value dari backend/parent terhapus, pastikan text di update
+    if (oldWidget.initialValue != widget.initialValue && _ctrl.text != widget.initialValue) {
+      _ctrl.text = widget.initialValue;
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${AppHelper.translate('objective').toSentenceCase()} ${widget.index + 1}',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: widget.textSub, letterSpacing: 0.3),
+              ),
+              const SizedBox(height: 6),
+              SizedBox(
+                height: 45,
+                child: TextFormField(
+                  controller: _ctrl,
+                  onChanged: widget.onChanged,
+                  style: AppDecoration.inputTextStyle(context),
+                  validator: (val) => (val == null || val.trim().isEmpty) ? AppHelper.translate('required') : null,
+                  decoration: AppDecoration.customInputDecoration(
+                    context,
+                    hintText: '${AppHelper.translate('enter')} ${AppHelper.translate('objective').toLowerCase()} ${widget.index + 1}...',
+                    borderRadius: 8,
+                    bgColor: widget.inputBg,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        SizedBox(
+          height: 45,
+          width: 45,
+          child: IconButton(
+            style: IconButton.styleFrom(
+              backgroundColor: Colors.red.withOpacity(0.08),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            onPressed: widget.onRemove,
+            icon: const Icon(Remix.delete_bin_6_line, color: Colors.red, size: 16),
+          ),
+        ),
+      ],
+    );
+  }
 }

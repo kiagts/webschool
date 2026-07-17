@@ -1,8 +1,11 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
 import 'package:openai_dart/openai_dart.dart';
+import 'package:syncfusion_flutter_pdf/pdf.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
@@ -58,6 +61,11 @@ class TaskFormController extends GetxController {
   final RxString selectedAiLanguage = 'English'.obs;
   OpenAIClient? openAIClient;
 
+  // State untuk PDF Extraction
+  final aiPdfContextText = RxString('');
+  final aiPdfFileName = RxnString();
+  final isExtractingPdf = RxBool(false);
+
   TaskFormController({
     required this.studyProgramId,
     this.activity,
@@ -67,8 +75,6 @@ class TaskFormController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    // Debug: Log controller initialization
-    // Debounce selectedLearningUnit changes to prevent multiple loadClasses calls
     _initializeOpenAI();
     loadInitialData();
   }
@@ -95,7 +101,6 @@ class TaskFormController extends GetxController {
       if (rubricItems.isEmpty) {
         addRubricItem();
       }
-      // Log final state
     } catch (e) {
       AppSnackbar.error(context, 'Error loading initial data: $e');
     } finally {
@@ -128,7 +133,7 @@ class TaskFormController extends GetxController {
       if (selectedModule.value != null) {
         final snapshot = await dbRefs.learningUnitRef.where('moduleId', isEqualTo: selectedModule.value!.id).where('studyProgramId', isEqualTo: studyProgramId).get();
         learningUnits.value = snapshot.docs.map((doc) => LearningUnit.fromFirestore(doc)).toList();
-      } else {}
+      }
     } catch (e) {
       AppSnackbar.error(context, 'Error loading learning units: $e');
     } finally {
@@ -143,7 +148,6 @@ class TaskFormController extends GetxController {
       }
       classLoading.value = true;
 
-      // Collect unique class IDs from learning unit and classSchedules
       final classIds = <String>{};
       if (selectedLearningUnit.value != null && selectedLearningUnit.value!.assignedClassIds != null && selectedLearningUnit.value!.assignedClassIds!.isNotEmpty) {
         classIds.addAll(selectedLearningUnit.value!.assignedClassIds!);
@@ -225,7 +229,6 @@ class TaskFormController extends GetxController {
     if (activity != null) {
       isLoading.value = true;
       try {
-        // Set classSchedules early to preserve existing assignments
         if (activity!.classSchedules != null) {
           classSchedules.value = activity!.classSchedules!.map(
             (key, value) => MapEntry(
@@ -266,7 +269,6 @@ class TaskFormController extends GetxController {
                 .toList() ??
             [];
 
-        // Load module
         if (activity!.moduleId != null) {
           final moduleDoc = await dbRefs.learningModuleRef.doc(activity!.moduleId).get();
           if (moduleDoc.exists) {
@@ -277,7 +279,6 @@ class TaskFormController extends GetxController {
           }
         }
 
-        // Load learning unit
         if (activity!.unitId != null) {
           final unitDoc = await dbRefs.learningUnitRef.doc(activity!.unitId).get();
           if (unitDoc.exists) {
@@ -287,7 +288,6 @@ class TaskFormController extends GetxController {
           }
         }
 
-        // Load classes after setting module and learning unit
         await loadClasses();
         updateFormState();
       } catch (e) {
@@ -307,7 +307,7 @@ class TaskFormController extends GetxController {
       AppSnackbar.error(context, AppHelper.translate('required_fields_missing'));
       return;
     }
-    // Check for invalid class IDs in classSchedules
+
     final invalidClassIds = classSchedules.keys.where((classId) => !classes.any((c) => c.id == classId)).toList();
     if (invalidClassIds.isNotEmpty) {
       final invalidClassNames = await Future.wait(
@@ -395,7 +395,6 @@ class TaskFormController extends GetxController {
       );
       await dbRefs.activityRef.doc(activityData.id).set(activityData.toFirebase());
 
-      // Send notifications only for new quiz creation (not updates)
       if (activity == null) {
         final author = await UserService.getUserById(studyProgram.value?.userId ?? dbRefs.auth.currentUser!.uid);
 
@@ -443,7 +442,6 @@ class TaskFormController extends GetxController {
             }
           }
         }
-        // Commit the batch for notifications
         await batch.commit();
       }
 
@@ -473,14 +471,75 @@ class TaskFormController extends GetxController {
     selectedAiLanguage.value = language;
   }
 
+  // --- Fungsi Ekstraksi PDF Multi-Platform (Pure Dart - Aman untuk Web) ---
+  Future<void> pickAndExtractPdfForAi() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf'],
+        withData: true, // Wajib untuk Web
+      );
+
+      if (result != null && result.files.isNotEmpty) {
+        isExtractingPdf.value = true;
+
+        final pickedFile = result.files.single;
+        aiPdfFileName.value = pickedFile.name;
+
+        Uint8List? fileBytes;
+
+        // Penanganan platform silang (Web vs Mobile/Desktop)
+        if (kIsWeb) {
+          fileBytes = pickedFile.bytes;
+        } else {
+          if (pickedFile.bytes != null) {
+            fileBytes = pickedFile.bytes;
+          } else if (pickedFile.path != null) {
+            fileBytes = await File(pickedFile.path!).readAsBytes();
+          }
+        }
+
+        if (fileBytes == null) {
+          AppSnackbar.error(context, 'Data file kosong atau gagal dibaca.');
+          isExtractingPdf.value = false;
+          return;
+        }
+
+        // Membaca teks PDF menggunakan Syncfusion (Pure Dart)
+        final PdfDocument document = PdfDocument(inputBytes: fileBytes);
+        final PdfTextExtractor extractor = PdfTextExtractor(document);
+        String extractedText = extractor.extractText();
+
+        // Bebaskan memory
+        document.dispose();
+
+        // Batasi teks agar tidak terkena token limit API OpenAI
+        if (extractedText.length > 15000) {
+          extractedText = extractedText.substring(0, 15000);
+        }
+
+        aiPdfContextText.value = extractedText;
+        AppSnackbar.success(context, 'PDF berhasil diproses dan siap digunakan oleh AI.');
+      }
+    } catch (e) {
+      debugPrint('Error extracting PDF: $e');
+      AppSnackbar.error(context, 'Gagal membaca file PDF.');
+      aiPdfFileName.value = null;
+      aiPdfContextText.value = '';
+    } finally {
+      isExtractingPdf.value = false;
+    }
+  }
+
+  // --- Modifikasi Generate AI Content ---
   Future<void> generateAiContent() async {
     if (openAIClient == null) {
       AppSnackbar.error(context, AppHelper.translate('openai_api_key_not_configured'));
       return;
     }
 
-    if (aiPromptController.text.trim().isEmpty) {
-      AppSnackbar.error(context, AppHelper.translate('please_enter_prompt'));
+    if (aiPromptController.text.trim().isEmpty && aiPdfContextText.value.isEmpty) {
+      AppSnackbar.error(context, 'Masukkan instruksi atau unggah dokumen PDF referensi.');
       return;
     }
 
@@ -498,20 +557,36 @@ class TaskFormController extends GetxController {
         ''';
       }
 
+      String pdfContextPrompt = "";
+      if (aiPdfContextText.value.isNotEmpty) {
+        pdfContextPrompt =
+            '''
+        Based on the following document context, generate the task instructions and rubrics. 
+        Extract the most relevant questions, concepts, or assignments from this text:
+        """
+        ${aiPdfContextText.value}
+        """
+        ''';
+      }
+
+      // PERUBAHAN UTAMA: Meminta AI secara eksplisit untuk menggunakan format Markdown
       final prompt =
           '''
-      Generate a detailed task assignment in $language for the topic: "$topic".
+      Generate a detailed task assignment in $language.
+      Topic/Additional Instructions: "${topic.isNotEmpty ? topic : 'Create a task based on the provided document'}".
+      $pdfContextPrompt
       
       Required fields:
       1. Title: The title of the task.
-      2. Instructions: A detailed description of what the student needs to do (this will be the main content).
+      2. Instructions: A detailed description of what the student needs to do. 
+         CRITICAL: You MUST format this 'instructions' field using rich MARKDOWN. Use headings (###), bullet points (-), numbered lists (1. 2.), and bold text (**text**) to make the instructions extremely neat, highly structured, and easy for students to read.
       3. Rubric Items: A list of assessment criteria. 
          - For each item provide: 'criterion' (the name/description) and 'points' (integer max score).
       ''';
 
       final completion = await openAIClient!.createChatCompletion(
         request: CreateChatCompletionRequest(
-          model: ChatCompletionModel.modelId(gptModel), // Ensure gptModel is defined in your constants
+          model: ChatCompletionModel.modelId(gptModel), // Pastikan gptModel didefinisikan di constantamu (misal: 'gpt-4o-mini' atau 'gpt-3.5-turbo')
           messages: [
             ChatCompletionMessage.system(
               content: 'You are an expert academic educator. $linguisticInstruction',
@@ -563,17 +638,12 @@ class TaskFormController extends GetxController {
   }
 
   void _populateFormFromAi(Map<String, dynamic> data) {
-    // 1. Set Title
     if (titleController.text.isEmpty) {
       titleController.text = (data['title'] ?? aiPromptController.text.trim()).toString().toTitleCase();
     }
 
-    // 2. Set Task Content (Instructions)
-    // We create a text block for the instructions
     final instructions = data['instructions'] ?? '';
     if (instructions.isNotEmpty) {
-      // Assuming taskContent stores maps with 'type' and 'data'/'content'
-      // Adjust keys based on your specific Task renderer implementation
       taskContent.add({
         'type': 'text',
         'content': instructions,
@@ -581,14 +651,10 @@ class TaskFormController extends GetxController {
       taskContent.refresh();
     }
 
-    // 3. Set Rubric Items
     final List<dynamic> newRubrics = data['rubricItems'] ?? [];
 
     if (newRubrics.isNotEmpty) {
-      // Clear existing rubrics
       rubricItems.clear();
-
-      // Add new rubrics
       for (var item in newRubrics) {
         rubricItems.add({
           'criterion': TextEditingController(text: item['criterion'] ?? ''),
@@ -597,7 +663,7 @@ class TaskFormController extends GetxController {
       }
 
       rubricItems.refresh();
-      updateFormState(); // Ensure form builder state is updated
+      updateFormState();
     }
   }
 }

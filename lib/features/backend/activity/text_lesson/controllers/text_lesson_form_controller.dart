@@ -1,10 +1,14 @@
 import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:markdown_quill/markdown_quill.dart';
 import 'package:openai_dart/openai_dart.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:syncfusion_flutter_pdf/pdf.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/activity/activity.dart';
@@ -31,6 +35,11 @@ class TextLessonFormController extends GetxController {
   final RxBool isGeneratingAi = false.obs;
   final RxString selectedAiLanguage = 'English'.obs;
   OpenAIClient? openAIClient;
+
+  // --- PDF Extraction State ---
+  final aiPdfContextText = RxString('');
+  final aiPdfFileName = RxnString();
+  final isExtractingPdf = RxBool(false);
 
   // --- Form Controllers ---
   final titleController = TextEditingController();
@@ -79,7 +88,7 @@ class TextLessonFormController extends GetxController {
   }
 
   // ---------------------------------------------------------------------------
-  // AI GENERATION LOGIC
+  // AI GENERATION & PDF LOGIC
   // ---------------------------------------------------------------------------
 
   Future<void> _initializeOpenAI() async {
@@ -99,14 +108,68 @@ class TextLessonFormController extends GetxController {
     selectedAiLanguage.value = language;
   }
 
+  Future<void> pickAndExtractPdfForAi() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf'],
+        withData: true,
+      );
+
+      if (result != null && result.files.isNotEmpty) {
+        isExtractingPdf.value = true;
+
+        final pickedFile = result.files.single;
+        aiPdfFileName.value = pickedFile.name;
+
+        Uint8List? fileBytes;
+
+        if (kIsWeb) {
+          fileBytes = pickedFile.bytes;
+        } else {
+          if (pickedFile.bytes != null) {
+            fileBytes = pickedFile.bytes;
+          } else if (pickedFile.path != null) {
+            fileBytes = await File(pickedFile.path!).readAsBytes();
+          }
+        }
+
+        if (fileBytes == null) {
+          AppSnackbar.error(context, 'Data file kosong atau gagal dibaca.');
+          isExtractingPdf.value = false;
+          return;
+        }
+
+        final PdfDocument document = PdfDocument(inputBytes: fileBytes);
+        final PdfTextExtractor extractor = PdfTextExtractor(document);
+        String extractedText = extractor.extractText();
+
+        document.dispose();
+
+        if (extractedText.length > 15000) {
+          extractedText = extractedText.substring(0, 15000);
+        }
+
+        aiPdfContextText.value = extractedText;
+      }
+    } catch (e) {
+      debugPrint('Error extracting PDF: $e');
+      AppSnackbar.error(context, 'Gagal membaca file PDF.');
+      aiPdfFileName.value = null;
+      aiPdfContextText.value = '';
+    } finally {
+      isExtractingPdf.value = false;
+    }
+  }
+
   Future<void> generateAiContent() async {
     if (openAIClient == null) {
       AppSnackbar.error(context, AppHelper.translate('openai_api_key_not_configured'));
       return;
     }
 
-    if (aiPromptController.text.trim().isEmpty) {
-      AppSnackbar.error(context, AppHelper.translate('please_enter_prompt'));
+    if (aiPromptController.text.trim().isEmpty && aiPdfContextText.value.isEmpty) {
+      AppSnackbar.error(context, 'Masukkan instruksi atau unggah dokumen PDF referensi.');
       return;
     }
 
@@ -115,10 +178,23 @@ class TextLessonFormController extends GetxController {
       final language = selectedAiLanguage.value;
       final topic = aiPromptController.text.trim();
 
-      // STRICT PROMPT
+      String pdfContextPrompt = "";
+      if (aiPdfContextText.value.isNotEmpty) {
+        pdfContextPrompt =
+            '''
+        Based on the following document context, generate the text lesson content. 
+        Extract the most relevant concepts, materials, or theories from this text:
+        """
+        ${aiPdfContextText.value}
+        """
+        ''';
+      }
+
       final prompt =
           '''
-      Create a comprehensive educational text lesson based on this request: "$topic".
+      Create a comprehensive educational text lesson.
+      Topic/Additional Instructions: "${topic.isNotEmpty ? topic : 'Create a lesson based on the provided document'}".
+      $pdfContextPrompt
       
       Configuration:
       - Primary Language: $language (IMPORTANT: If the request "$topic" explicitly asks for mixed languages e.g., "Campur Indo-Inggris", IGNORE the Primary Language setting and follow the user's request).
@@ -169,7 +245,6 @@ class TextLessonFormController extends GetxController {
         String extractedTitle = lines.first.trim().substring(2).replaceAll('**', '').trim();
         titleController.text = extractedTitle;
       }
-      // Remove the title line from content processing so it doesn't appear in the first text block
       lines.removeAt(0);
       contentToProcess = lines.join('\n').trim();
     } else if (titleController.text.isEmpty) {
@@ -177,26 +252,20 @@ class TextLessonFormController extends GetxController {
     }
 
     // 2. SMART SPLITTING: Divide content by "## " (Section Headers)
-    // This creates a list where each item is a full markdown section (Header + Body)
     List<String> sectionBlocks = [];
     List<String> currentBuffer = [];
 
     for (var line in contentToProcess.split('\n')) {
-      // Check if line is a Header 2 (Section Start)
       if (line.trim().startsWith('## ')) {
-        // If buffer has content, save it as a previous block
         if (currentBuffer.isNotEmpty) {
           sectionBlocks.add(currentBuffer.join('\n').trim());
           currentBuffer = [];
         }
-        // Start new block with this header
         currentBuffer.add(line);
       } else {
-        // Continue adding lines to current block
         currentBuffer.add(line);
       }
     }
-    // Add the final block
     if (currentBuffer.isNotEmpty) {
       sectionBlocks.add(currentBuffer.join('\n').trim());
     }
@@ -209,7 +278,6 @@ class TextLessonFormController extends GetxController {
       );
       final mdToDelta = MarkdownToDelta(markdownDocument: mdDocument);
 
-      // Add each section as a separate "text" item in the list
       for (var sectionMarkdown in sectionBlocks) {
         if (sectionMarkdown.isEmpty) continue;
 

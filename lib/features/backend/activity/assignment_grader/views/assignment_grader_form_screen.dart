@@ -15,7 +15,6 @@ import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
-
 import '../controllers/assignment_grader_form_controller.dart';
 
 class AssignmentGraderFormScreen extends StatefulWidget {
@@ -32,6 +31,10 @@ class _AssignmentGraderFormScreenState extends State<AssignmentGraderFormScreen>
   late AssignmentGraderFormController controller;
   final GlobalKey<FormBuilderState> _formKey = GlobalKey<FormBuilderState>();
 
+  // --- AI Overlay Status Tracker ---
+  late Worker _aiWorker;
+  bool _isDialogShowing = false;
+
   @override
   void initState() {
     super.initState();
@@ -43,10 +46,39 @@ class _AssignmentGraderFormScreenState extends State<AssignmentGraderFormScreen>
       ),
       tag: 'form_${widget.activity?.id ?? widget.studyProgramId}',
     );
+
+    // Memicu Full Screen Dialog untuk Overlay AI
+    _aiWorker = ever(controller.isGeneratingAi, (bool isGenerating) {
+      if (isGenerating) {
+        _isDialogShowing = true;
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          useRootNavigator: true, // Membuatnya Full Screen
+          useSafeArea: false, // Menutupi seluruh tepi area
+          barrierColor: Colors.transparent,
+          builder: (context) => WillPopScope(
+            onWillPop: () async => false, // Mencegah back saat memuat
+            child: Material(
+              type: MaterialType.transparency,
+              child: _AiThinkingOverlay(language: controller.selectedAiLanguage.value),
+            ),
+          ),
+        ).then((_) {
+          _isDialogShowing = false;
+        });
+      } else {
+        if (_isDialogShowing && mounted) {
+          Navigator.of(context, rootNavigator: true).pop();
+          _isDialogShowing = false;
+        }
+      }
+    });
   }
 
   @override
   void dispose() {
+    _aiWorker.dispose();
     Get.delete<AssignmentGraderFormController>(tag: 'form_${widget.activity?.id ?? widget.studyProgramId}');
     super.dispose();
   }
@@ -444,20 +476,16 @@ class _AssignmentGraderFormScreenState extends State<AssignmentGraderFormScreen>
                 children: [
                   SingleChildScrollView(
                     physics: const BouncingScrollPhysics(),
-                    padding: EdgeInsets.all(isDesktop ? 32 : 24).copyWith(bottom: MediaQuery.of(context).padding.bottom + 60),
+                    padding: EdgeInsets.all(isDesktop ? 32 : 16).copyWith(bottom: MediaQuery.of(context).padding.bottom + 60),
                     child: FormBuilder(key: _formKey, child: bodyContent()),
                   ),
                   Obx(() {
-                    if (controller.firstLoading.value)
+                    if (controller.firstLoading.value) {
                       return Container(
                         color: cardBg,
                         child: const Center(child: CupertinoActivityIndicator()),
                       );
-                    if (controller.isGeneratingAi.value)
-                      return Container(
-                        color: cardBg.withOpacity(0.8),
-                        child: const Center(child: CupertinoActivityIndicator()),
-                      );
+                    }
                     return const SizedBox.shrink();
                   }),
                 ],
@@ -498,6 +526,57 @@ class _AssignmentGraderFormScreenState extends State<AssignmentGraderFormScreen>
             maxLines: 2,
           ),
           const SizedBox(height: 12),
+
+          // --- UI Upload PDF ---
+          Obx(
+            () => Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: controller.aiPdfFileName.value != null ? primaryColor.withOpacity(0.1) : (isDark ? cardBg : Colors.white),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: controller.aiPdfFileName.value != null ? primaryColor : borderColor),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Remix.file_pdf_line, size: 16, color: controller.aiPdfFileName.value != null ? primaryColor : textSub),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            controller.aiPdfFileName.value ?? 'Attach PDF as reference (Optional)',
+                            style: TextStyle(fontSize: 12, color: controller.aiPdfFileName.value != null ? primaryColor : textSub),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (controller.aiPdfFileName.value != null)
+                          InkWell(
+                            onTap: () {
+                              controller.aiPdfFileName.value = null;
+                              controller.aiPdfContextText.value = '';
+                            },
+                            child: const Icon(Remix.close_circle_line, size: 16, color: Colors.redAccent),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                DynamicButton(
+                  onTap: () => controller.pickAndExtractPdfForAi(),
+                  isLoading: controller.isExtractingPdf.value,
+                  backgroundColor: isDark ? cardBg : Colors.grey.shade200,
+                  borderRadius: BorderRadius.circular(8),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                  builder: (_) => Icon(Remix.upload_cloud_line, color: textMain, size: 16),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -682,4 +761,89 @@ class _AssignmentGraderFormScreenState extends State<AssignmentGraderFormScreen>
       ),
     ),
   );
+}
+
+class _AiThinkingOverlay extends StatefulWidget {
+  final String language;
+
+  const _AiThinkingOverlay({super.key, required this.language});
+
+  @override
+  State<_AiThinkingOverlay> createState() => _AiThinkingOverlayState();
+}
+
+class _AiThinkingOverlayState extends State<_AiThinkingOverlay> with SingleTickerProviderStateMixin {
+  late AnimationController _animController;
+  late Animation<double> _scaleAnimation;
+  int _textIndex = 0;
+  final List<String> _thinkingMessages = ["Analyzing requirements...", "Formulating assignment details...", "Drafting grading instructions...", "Designing rubric criteria...", "Finalizing configuration..."];
+
+  @override
+  void initState() {
+    super.initState();
+    _animController = AnimationController(vsync: this, duration: const Duration(seconds: 1))..repeat(reverse: true);
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 1.2).animate(CurvedAnimation(parent: _animController, curve: Curves.easeInOut));
+    _startTextRotation();
+  }
+
+  void _startTextRotation() async {
+    while (mounted) {
+      await Future.delayed(const Duration(seconds: 2));
+      if (mounted) setState(() => _textIndex = (_textIndex + 1) % _thinkingMessages.length);
+    }
+  }
+
+  @override
+  void dispose() {
+    _animController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    String currentMsg = _thinkingMessages[_textIndex];
+    if (widget.language == 'Indonesian') {
+      currentMsg = ["Menganalisis persyaratan...", "Merumuskan detail tugas...", "Menyusun instruksi penilaian...", "Merancang kriteria rubrik...", "Menyelesaikan konfigurasi..."][_textIndex];
+    }
+    return Container(
+      width: double.infinity,
+      height: double.infinity,
+      color: Colors.black.withOpacity(0.4),
+      child: Center(
+        child: Container(
+          height: 250,
+          width: 250,
+          padding: const EdgeInsets.all(32),
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 20, spreadRadius: 5)],
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              ScaleTransition(
+                scale: _scaleAnimation,
+                child: Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.1), shape: BoxShape.circle),
+                  child: Icon(Remix.openai_fill, size: 48, color: Theme.of(context).primaryColor),
+                ),
+              ),
+              const SizedBox(height: 24),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 500),
+                child: Text(
+                  currentMsg,
+                  key: ValueKey<String>(currentMsg),
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

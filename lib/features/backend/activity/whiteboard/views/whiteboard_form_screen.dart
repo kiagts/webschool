@@ -382,7 +382,7 @@ class _WhiteboardFormScreenState extends State<WhiteboardFormScreen> {
                 children: [
                   SingleChildScrollView(
                     physics: const BouncingScrollPhysics(),
-                    padding: EdgeInsets.all(isDesktop ? 32 : 24).copyWith(bottom: MediaQuery.of(context).padding.bottom + 60),
+                    padding: EdgeInsets.all(isDesktop ? 32 : 16).copyWith(bottom: MediaQuery.of(context).padding.bottom + 60),
                     child: FormBuilder(key: _formKey, child: bodyContent()),
                   ),
                   Obx(() {

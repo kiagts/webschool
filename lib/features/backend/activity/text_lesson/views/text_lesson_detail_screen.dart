@@ -22,7 +22,7 @@ class _TextLessonDetailScreenState extends State<TextLessonDetailScreen> with Wi
   final ValueNotifier<double> _readingProgress = ValueNotifier<double>(0.0);
 
   // --- Reading Logic State ---
-  double _fontSize = 14.0;
+  double _fontSize = 12;
   Timer? _timer;
   int _secondsElapsed = 0;
   int _requiredSeconds = 10; // Default minimum
@@ -329,10 +329,11 @@ class _TextLessonDetailScreenState extends State<TextLessonDetailScreen> with Wi
                         // Title
                         Text(
                           widget.activity.title,
-                          style: theme.textTheme.headlineMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 18,
                             height: 1.3,
-                            color: theme.textTheme.bodyLarge?.color,
+                            color: theme.colorScheme.onSurface,
                           ),
                         ),
                         const SizedBox(height: 24),

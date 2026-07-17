@@ -273,8 +273,6 @@ class SlideDeckFormController extends GetxController {
     InstitutionSettingController settingController = Get.find<InstitutionSettingController>();
     String pexelApiKey = settingController.schoolSetting.value?.pexelApiKey ?? '';
 
-    print(pexelApiKey);
-
     String apiKey = pexelApiKey;
     if (apiKey.isNotEmpty) {
       pexelsClient = PexelsClient(apiKey: apiKey);
@@ -462,6 +460,8 @@ class SlideDeckFormController extends GetxController {
     }
     try {
       final response = await pexelsClient!.searchPhotos(query: query, page: page);
+      print(response?.photos);
+
       final photos = response?.photos;
       if (photos == null || photos.isEmpty) {
         return null;
@@ -592,8 +592,6 @@ class SlideDeckFormController extends GetxController {
 
       final (minSlides, maxSlides) = getExpectedSlideCount();
 
-      // IMPROVED: Relaxed Schema constraints to prevent API errors on high slide counts.
-      // We set strict requirements in the prompt, but relaxed minItems in schema.
       final int schemaMinSlides = (minSlides - 2) < 1 ? 1 : (minSlides - 2);
 
       final singlePrompt =
@@ -652,7 +650,7 @@ Return a strict JSON object.
                       'required': ['title', 'description', 'imageQuery'],
                       'additionalProperties': false,
                     },
-                    'minItems': schemaMinSlides, // Relaxed lower bound to prevent API validation errors
+                    'minItems': schemaMinSlides,
                     'maxItems': maxSlides,
                   },
                 },
@@ -667,9 +665,8 @@ Return a strict JSON object.
       final response = completion.choices.first.message.content;
       final decodedResponse = AppHelper.jsonDecodeHelper(response);
 
-      // Safely handle slide count even if AI miscounts
       final List<dynamic> slidesData = decodedResponse['slides'] as List<dynamic>;
-      final int slideCount = slidesData.length; // Trust the array length over the 'count' field
+      final int slideCount = slidesData.length;
 
       if (slideCount == 0) {
         throw Exception('No slides were generated.');
@@ -703,7 +700,7 @@ Return a strict JSON object.
         isEditingDescription[slides.last.id] = false;
 
         progress.value = i + 1;
-        await Future.delayed(const Duration(milliseconds: 100)); // Faster update
+        await Future.delayed(const Duration(milliseconds: 100));
       }
 
       progress.value = slideCount;
@@ -786,7 +783,6 @@ Return a strict JSON object.
     }
   }
 
-  // --- NEW: Helper method to show regeneration dialog ---
   void showRegenerateDialog(BuildContext context, int index) {
     TextEditingController customPromptController = TextEditingController();
     showDialog(
@@ -841,7 +837,6 @@ Return a strict JSON object.
     try {
       final slide = slides[index];
 
-      // IMPROVED PROMPT for Regeneration
       final prompt =
           '''
 Generate professional content for a PowerPoint slide.

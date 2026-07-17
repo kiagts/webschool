@@ -36,6 +36,10 @@ class _SlideDeckFormScreenState extends State<SlideDeckFormScreen> {
   ScrollController scrollController = ScrollController();
   final GlobalKey<FormBuilderState> _formKey = GlobalKey<FormBuilderState>();
 
+  // --- AI Overlay Status Tracker ---
+  late Worker _aiWorker;
+  bool _isDialogShowing = false;
+
   @override
   void initState() {
     super.initState();
@@ -47,10 +51,39 @@ class _SlideDeckFormScreenState extends State<SlideDeckFormScreen> {
       ),
       tag: 'form_${widget.activity?.id ?? widget.studyProgramId}',
     );
+
+    // Memicu Full Screen Dialog untuk Overlay AI Slide Deck
+    _aiWorker = ever(controller.isGenerating, (bool isGenerating) {
+      if (isGenerating) {
+        _isDialogShowing = true;
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          useRootNavigator: true, // Membuatnya Full Screen
+          useSafeArea: false, // Menutupi seluruh tepi area
+          barrierColor: Colors.transparent,
+          builder: (context) => WillPopScope(
+            onWillPop: () async => false, // Mencegah back saat memuat
+            child: Material(
+              type: MaterialType.transparency,
+              child: _AiGeneratingDialogOverlay(controller: controller),
+            ),
+          ),
+        ).then((_) {
+          _isDialogShowing = false;
+        });
+      } else {
+        if (_isDialogShowing && mounted) {
+          Navigator.of(context, rootNavigator: true).pop();
+          _isDialogShowing = false;
+        }
+      }
+    });
   }
 
   @override
   void dispose() {
+    _aiWorker.dispose();
     Get.delete<SlideDeckFormController>(tag: 'form_${widget.activity?.id ?? widget.studyProgramId}');
     scrollController.dispose();
     super.dispose();
@@ -110,133 +143,184 @@ class _SlideDeckFormScreenState extends State<SlideDeckFormScreen> {
     final Color inputBg = isDark ? scaffoldBg : const Color(0xFFF9FAFB);
 
     Widget bodyContent() {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: Colors.blue.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
-                child: const Icon(Remix.slideshow_line, color: Colors.blue, size: 20),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      AppHelper.translate('slide_deck_details').toTitleCase(),
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: textMain),
-                    ),
-                    Text(AppHelper.translate('enter_slide_deck_info'), style: TextStyle(fontSize: 12, color: textSub)),
-                  ],
+      return Obx(
+        () => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(color: Colors.blue.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
+                  child: const Icon(Remix.slideshow_line, color: Colors.blue, size: 20),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 32),
-
-          _futuristicFormBuilderField(
-            'title',
-            AppHelper.translate('title'),
-            controller.titleController,
-            textSub: textSub,
-            inputBg: inputBg,
-            validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-          ),
-          const SizedBox(height: 16),
-          _futuristicFormBuilderField('brief_description', AppHelper.translate('brief_description'), controller.briefDescriptionController, maxLines: 3, textSub: textSub, inputBg: inputBg),
-          const SizedBox(height: 16),
-          _futuristicFormBuilderField(
-            'slide_topic',
-            AppHelper.translate('slide_topic'),
-            controller.topicController,
-            textSub: textSub,
-            inputBg: inputBg,
-            validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-          ),
-          const SizedBox(height: 16),
-          _futuristicFormBuilderField('slide_instruction', '${AppHelper.translate('additional_instruction')} (optional)', controller.additionalInstructionsController, maxLines: 3, hint: 'ex. Include case studies and visual aids', textSub: textSub, inputBg: inputBg),
-          const SizedBox(height: 24),
-
-          _buildThemeField(textSub, borderColor),
-          const SizedBox(height: 24),
-
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      "${AppHelper.translate('output_language')}*",
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub),
-                    ),
-                    const SizedBox(height: 6),
-                    Container(
-                      height: 45,
-                      decoration: BoxDecoration(
-                        color: inputBg,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: borderColor),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        AppHelper.translate('slide_deck_details').toTitleCase(),
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: textMain),
                       ),
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      child: FormBuilderDropdown<String>(
-                        name: 'output_language',
-                        style: AppDecoration.inputTextStyle(context),
-                        decoration: const InputDecoration(border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, contentPadding: EdgeInsets.zero, isDense: true),
-                        items: controller.languages.map((lang) => DropdownMenuItem<String>(value: lang['code'], child: Text(lang['name']!))).toList(),
-                        initialValue: controller.outputLanguage.value,
-                        onChanged: controller.isGenerating.value ? null : controller.setOutputLanguage,
-                        validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-                      ),
-                    ),
-                  ],
+                      Text(AppHelper.translate('enter_slide_deck_info'), style: TextStyle(fontSize: 12, color: textSub)),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      "${AppHelper.translate('slide_count')}*",
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub),
-                    ),
-                    const SizedBox(height: 6),
-                    Container(
-                      height: 45,
-                      decoration: BoxDecoration(
-                        color: inputBg,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: borderColor),
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      child: FormBuilderDropdown<String>(
-                        name: 'number_slide',
-                        style: AppDecoration.inputTextStyle(context),
-                        decoration: const InputDecoration(border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, contentPadding: EdgeInsets.zero, isDense: true),
-                        items: controller.slideCountRanges.map((range) => DropdownMenuItem<String>(value: range, child: Text(range))).toList(),
-                        initialValue: controller.slideCountRange.value,
-                        onChanged: controller.isGenerating.value ? null : controller.setSlideCountRange,
-                        validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
+              ],
+            ),
+            const SizedBox(height: 32),
 
-          isDesktop
-              ? Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
+            _futuristicFormBuilderField(
+              'title',
+              AppHelper.translate('title'),
+              controller.titleController,
+              textSub: textSub,
+              inputBg: inputBg,
+              validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+            ),
+            const SizedBox(height: 16),
+            _futuristicFormBuilderField('brief_description', AppHelper.translate('brief_description'), controller.briefDescriptionController, maxLines: 3, textSub: textSub, inputBg: inputBg),
+            const SizedBox(height: 16),
+            _futuristicFormBuilderField(
+              'slide_topic',
+              AppHelper.translate('slide_topic'),
+              controller.topicController,
+              textSub: textSub,
+              inputBg: inputBg,
+              validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+            ),
+            const SizedBox(height: 16),
+            _futuristicFormBuilderField('slide_instruction', '${AppHelper.translate('additional_instruction')} (optional)', controller.additionalInstructionsController, maxLines: 3, hint: 'ex. Include case studies and visual aids', textSub: textSub, inputBg: inputBg),
+            const SizedBox(height: 24),
+
+            _buildThemeField(textSub, borderColor),
+            const SizedBox(height: 24),
+
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "${AppHelper.translate('output_language')}*",
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub),
+                      ),
+                      const SizedBox(height: 6),
+                      SizedBox(
+                        height: 45,
+                        child: FormBuilderDropdown<String>(
+                          name: 'output_language',
+                          style: AppDecoration.inputTextStyle(context),
+                          decoration: AppDecoration.customInputDecoration(context),
+                          items: controller.languages.map((lang) => DropdownMenuItem<String>(value: lang['code'], child: Text(lang['name']!))).toList(),
+                          initialValue: controller.outputLanguage.value,
+                          onChanged: controller.isGenerating.value ? null : controller.setOutputLanguage,
+                          validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "${AppHelper.translate('slide_count')}*",
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub),
+                      ),
+                      const SizedBox(height: 6),
+                      SizedBox(
+                        height: 45,
+                        child: FormBuilderDropdown<String>(
+                          name: 'number_slide',
+                          style: AppDecoration.inputTextStyle(context),
+                          decoration: AppDecoration.customInputDecoration(context),
+                          items: controller.slideCountRanges.map((range) => DropdownMenuItem<String>(value: range, child: Text(range))).toList(),
+                          initialValue: controller.slideCountRange.value,
+                          onChanged: controller.isGenerating.value ? null : controller.setSlideCountRange,
+                          validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            isDesktop
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              "${AppHelper.translate('module')}*",
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub),
+                            ),
+                            const SizedBox(height: 6),
+                            Obx(
+                              () => DropdownSearchFieldWidget<Module>(
+                                labelText: '',
+                                hintText: AppHelper.translate('select_module'),
+                                selectedValue: controller.selectedModule.value,
+                                asyncItems: (filter) async => controller.modules,
+                                itemAsString: (item) => item.title ?? 'Unknown Module',
+                                dropdownBuilder: (context, selectedItem) => Text(selectedItem?.title ?? AppHelper.translate('select_module'), style: AppDecoration.inputTextStyle(context)),
+                                onChanged: (item) async {
+                                  controller.selectedModule.value = item;
+                                  await controller.loadLearningUnits();
+                                  controller.selectedLearningUnit.value = null;
+                                  controller.classes.clear();
+                                  controller.selectedClassIds.clear();
+                                },
+                                compareFn: (i, s) => i.id == s.id,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              "${AppHelper.translate('learning_unit')}*",
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub),
+                            ),
+                            const SizedBox(height: 6),
+                            Obx(
+                              () => DropdownSearchFieldWidget<LearningUnit>(
+                                labelText: '',
+                                hintText: AppHelper.translate('select_learning_unit'),
+                                selectedValue: controller.selectedLearningUnit.value,
+                                asyncItems: (filter) async => controller.learningUnits,
+                                itemAsString: (item) => item.title ?? 'Unknown Unit',
+                                dropdownBuilder: (context, selectedItem) => Text(selectedItem?.title ?? AppHelper.translate('select_learning_unit'), style: AppDecoration.inputTextStyle(context)),
+                                onChanged: (item) async {
+                                  controller.selectedLearningUnit.value = item;
+                                  await controller.loadClasses();
+                                },
+                                compareFn: (i, s) => i.id == s.id,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
@@ -264,10 +348,8 @@ class _SlideDeckFormScreenState extends State<SlideDeckFormScreen> {
                           ),
                         ],
                       ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
+                      const SizedBox(height: 16),
+                      Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
@@ -292,158 +374,99 @@ class _SlideDeckFormScreenState extends State<SlideDeckFormScreen> {
                           ),
                         ],
                       ),
-                    ),
-                  ],
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          "${AppHelper.translate('module')}*",
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub),
-                        ),
-                        const SizedBox(height: 6),
-                        Obx(
-                          () => DropdownSearchFieldWidget<Module>(
-                            labelText: '',
-                            hintText: AppHelper.translate('select_module'),
-                            selectedValue: controller.selectedModule.value,
-                            asyncItems: (filter) async => controller.modules,
-                            itemAsString: (item) => item.title ?? 'Unknown Module',
-                            dropdownBuilder: (context, selectedItem) => Text(selectedItem?.title ?? AppHelper.translate('select_module'), style: AppDecoration.inputTextStyle(context)),
-                            onChanged: (item) async {
-                              controller.selectedModule.value = item;
-                              await controller.loadLearningUnits();
-                              controller.selectedLearningUnit.value = null;
-                              controller.classes.clear();
-                              controller.selectedClassIds.clear();
-                            },
-                            compareFn: (i, s) => i.id == s.id,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          "${AppHelper.translate('learning_unit')}*",
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub),
-                        ),
-                        const SizedBox(height: 6),
-                        Obx(
-                          () => DropdownSearchFieldWidget<LearningUnit>(
-                            labelText: '',
-                            hintText: AppHelper.translate('select_learning_unit'),
-                            selectedValue: controller.selectedLearningUnit.value,
-                            asyncItems: (filter) async => controller.learningUnits,
-                            itemAsString: (item) => item.title ?? 'Unknown Unit',
-                            dropdownBuilder: (context, selectedItem) => Text(selectedItem?.title ?? AppHelper.translate('select_learning_unit'), style: AppDecoration.inputTextStyle(context)),
-                            onChanged: (item) async {
-                              controller.selectedLearningUnit.value = item;
-                              await controller.loadClasses();
-                            },
-                            compareFn: (i, s) => i.id == s.id,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-          const SizedBox(height: 16),
-
-          _futuristicFormBuilderField('lesson_note', AppHelper.translate('lesson_note'), controller.noteController, maxLines: 4, textSub: textSub, inputBg: inputBg),
-          const SizedBox(height: 24),
-
-          Text(
-            AppHelper.translate('assigned_classes').toUpperCase(),
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.2),
-          ),
-          const SizedBox(height: 12),
-          Obx(
-            () => controller.classLoading.value
-                ? _buildShimmerPlaceholder(isDark)
-                : controller.classes.isEmpty
-                ? Text(AppHelper.translate('no_classes_associated'), style: TextStyle(color: textSub, fontSize: 12))
-                : Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: controller.classes.map((c) {
-                      final isSelected = controller.selectedClassIds.contains(c.id);
-                      return InkWell(
-                        onTap: () {
-                          if (isSelected) {
-                            controller.selectedClassIds.remove(c.id);
-                            controller.classSchedules.remove(c.id);
-                          } else {
-                            controller.selectedClassIds.add(c.id ?? '');
-                            controller.setClassSchedule(c.id ?? '', startTime: Timestamp.now(), endTime: Timestamp.now());
-                          }
-                        },
-                        borderRadius: BorderRadius.circular(30),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: isSelected ? primaryColor : (isDark ? inputBg : Colors.white),
-                            borderRadius: BorderRadius.circular(30),
-                            border: Border.all(color: isSelected ? primaryColor : borderColor, width: 1.5),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(isSelected ? Remix.check_line : Remix.add_line, color: isSelected ? Colors.white : textSub, size: 14),
-                              const SizedBox(width: 6),
-                              Text(
-                                c.name ?? '',
-                                style: TextStyle(fontSize: 11, fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500, color: isSelected ? Colors.white : textSub),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }).toList(),
+                    ],
                   ),
-          ),
-          const SizedBox(height: 32),
+            const SizedBox(height: 16),
 
-          if (controller.localActivity.value != null) ...[
-            SlideDeckPreviewComponent(controller: controller),
-            const SizedBox(height: 32),
-          ],
+            _futuristicFormBuilderField('lesson_note', AppHelper.translate('lesson_note'), controller.noteController, maxLines: 4, textSub: textSub, inputBg: inputBg),
+            const SizedBox(height: 24),
 
-          SizedBox(
-            width: double.infinity,
-            height: 45,
-            child: Obx(
-              () => DynamicButton(
-                onTap: () {
-                  if (_formKey.currentState!.validate()) {
-                    controller.localActivity.value == null ? controller.createSlideDeck(context) : controller.saveSlideDeck();
-                  }
-                },
-                backgroundColor: primaryColor,
-                borderRadius: BorderRadius.circular(8),
-                isLoading: controller.isLoading.value || controller.isGenerating.value || controller.isSavingSlideDeck.value,
-                builder: (isHovered) => Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      AppHelper.translate(controller.localActivity.value == null ? 'generate_slide_deck' : 'save').toUpperCase(),
-                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.2),
+            Text(
+              AppHelper.translate('assigned_classes').toUpperCase(),
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.2),
+            ),
+            const SizedBox(height: 12),
+            Obx(
+              () => controller.classLoading.value
+                  ? _buildShimmerPlaceholder(isDark)
+                  : controller.classes.isEmpty
+                  ? Text(AppHelper.translate('no_classes_associated'), style: TextStyle(color: textSub, fontSize: 12))
+                  : Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: controller.classes.map((c) {
+                        final isSelected = controller.selectedClassIds.contains(c.id);
+                        return InkWell(
+                          onTap: () {
+                            if (isSelected) {
+                              controller.selectedClassIds.remove(c.id);
+                              controller.classSchedules.remove(c.id);
+                            } else {
+                              controller.selectedClassIds.add(c.id ?? '');
+                              controller.setClassSchedule(c.id ?? '', startTime: Timestamp.now(), endTime: Timestamp.now());
+                            }
+                          },
+                          borderRadius: BorderRadius.circular(30),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: isSelected ? primaryColor : (isDark ? inputBg : Colors.white),
+                              borderRadius: BorderRadius.circular(30),
+                              border: Border.all(color: isSelected ? primaryColor : borderColor, width: 1.5),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(isSelected ? Remix.check_line : Remix.add_line, color: isSelected ? Colors.white : textSub, size: 14),
+                                const SizedBox(width: 6),
+                                Text(
+                                  c.name ?? '',
+                                  style: TextStyle(fontSize: 11, fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500, color: isSelected ? Colors.white : textSub),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }).toList(),
                     ),
-                    const SizedBox(width: 8),
-                    const Icon(Remix.arrow_right_up_line, color: Colors.white, size: 16),
-                  ],
+            ),
+            const SizedBox(height: 32),
+
+            if (controller.localActivity.value != null) ...[
+              SlideDeckPreviewComponent(controller: controller),
+              const SizedBox(height: 32),
+            ],
+
+            SizedBox(
+              width: double.infinity,
+              height: 45,
+              child: Obx(
+                () => DynamicButton(
+                  onTap: () {
+                    if (_formKey.currentState!.validate()) {
+                      controller.localActivity.value == null ? controller.createSlideDeck(context) : controller.saveSlideDeck();
+                    }
+                  },
+                  backgroundColor: primaryColor,
+                  borderRadius: BorderRadius.circular(8),
+                  isLoading: controller.isLoading.value || controller.isGenerating.value || controller.isSavingSlideDeck.value,
+                  builder: (isHovered) => Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        AppHelper.translate(controller.localActivity.value == null ? 'generate_slide_deck' : 'save').toUpperCase(),
+                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.2),
+                      ),
+                      const SizedBox(width: 8),
+                      const Icon(Remix.arrow_right_up_line, color: Colors.white, size: 16),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       );
     }
 
@@ -478,67 +501,22 @@ class _SlideDeckFormScreenState extends State<SlideDeckFormScreen> {
                 children: [
                   SingleChildScrollView(
                     physics: const BouncingScrollPhysics(),
-                    padding: EdgeInsets.all(isDesktop ? 32 : 24).copyWith(bottom: MediaQuery.of(context).padding.bottom + 60),
+                    padding: EdgeInsets.all(isDesktop ? 32 : 16).copyWith(bottom: MediaQuery.of(context).padding.bottom + 60),
                     child: FormBuilder(key: _formKey, child: bodyContent()),
                   ),
                   Obx(() {
-                    if (controller.firstLoading.value)
+                    if (controller.firstLoading.value) {
                       return Container(
                         color: cardBg,
                         child: const Center(child: CupertinoActivityIndicator()),
                       );
-                    if (controller.isGenerating.value) return _buildGeneratingOverlay(cardBg);
+                    }
+                    // Hapus overlay lama, sudah di-handle oleh _aiWorker
                     return const SizedBox.shrink();
                   }),
                 ],
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildGeneratingOverlay(Color cardBg) {
-    return Container(
-      color: Colors.black.withOpacity(0.5),
-      width: double.infinity,
-      height: double.infinity,
-      child: Center(
-        child: Container(
-          width: 300,
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: cardBg,
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 20, spreadRadius: 5)],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              la.LoadingAnimationWidget.staggeredDotsWave(color: Theme.of(context).primaryColor, size: 40),
-              const SizedBox(height: 24),
-              Text(
-                AppHelper.translate('generating_slide_deck').toTitleCase(),
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 16),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: LinearProgressIndicator(
-                  value: controller.progress.value > 0 && controller.slides.isNotEmpty ? (controller.progress.value / controller.slides.length) : null,
-                  minHeight: 6,
-                  backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).primaryColor),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                controller.progress.value == 0 ? "${AppHelper.translate('planning_curriculum').toSentenceCase()}..." : "${AppHelper.translate('creating_slide').toSentenceCase()} ${controller.progress.value}...",
-                style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
-              ),
-            ],
           ),
         ),
       ),
@@ -661,4 +639,63 @@ class _SlideDeckFormScreenState extends State<SlideDeckFormScreen> {
       ),
     ),
   );
+}
+
+// Komponen Overlay Loading yang Diekstrak ke Dialog Full Screen
+class _AiGeneratingDialogOverlay extends StatelessWidget {
+  final SlideDeckFormController controller;
+
+  const _AiGeneratingDialogOverlay({required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    final Color cardBg = Theme.of(context).cardColor;
+    final Color primaryColor = Theme.of(context).primaryColor;
+
+    return Container(
+      color: Colors.black.withOpacity(0.5),
+      width: double.infinity,
+      height: double.infinity,
+      child: Center(
+        child: Container(
+          width: 300,
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: cardBg,
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 20, spreadRadius: 5)],
+          ),
+          child: Obx(
+            () => Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                la.LoadingAnimationWidget.staggeredDotsWave(color: primaryColor, size: 40),
+                const SizedBox(height: 24),
+                Text(
+                  AppHelper.translate('generating_slide_deck').toTitleCase(),
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: LinearProgressIndicator(
+                    value: controller.progress.value > 0 && controller.slides.isNotEmpty ? (controller.progress.value / controller.slides.length) : null,
+                    minHeight: 6,
+                    backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    valueColor: AlwaysStoppedAnimation<Color>(primaryColor),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  controller.progress.value == 0 ? "${AppHelper.translate('planning_curriculum').toSentenceCase()}..." : "${AppHelper.translate('creating_slide').toSentenceCase()} ${controller.progress.value}...",
+                  style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

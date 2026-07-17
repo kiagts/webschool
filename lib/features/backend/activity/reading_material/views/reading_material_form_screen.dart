@@ -388,15 +388,16 @@ class _ReadingMaterialFormScreenState extends State<ReadingMaterialFormScreen> {
                 children: [
                   SingleChildScrollView(
                     physics: const BouncingScrollPhysics(),
-                    padding: EdgeInsets.all(isDesktop ? 32 : 24).copyWith(bottom: MediaQuery.of(context).padding.bottom + 60),
+                    padding: EdgeInsets.all(isDesktop ? 32 : 16).copyWith(bottom: MediaQuery.of(context).padding.bottom + 60),
                     child: FormBuilder(key: _formKey, child: bodyContent()),
                   ),
                   Obx(() {
-                    if (controller.firstLoading.value)
+                    if (controller.firstLoading.value) {
                       return Container(
                         color: cardBg,
                         child: const Center(child: CupertinoActivityIndicator()),
                       );
+                    }
                     return const SizedBox.shrink();
                   }),
                 ],

@@ -98,7 +98,7 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = Theme.of(context).textTheme.bodySmall?.color ?? (isDark ? Colors.white : Colors.black);
+    final textColor = isDark ? Colors.white : Theme.of(context).colorScheme.onSurface;
 
     return SizedBox(
       width: double.infinity,
@@ -174,8 +174,8 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
               color: textColor,
             ),
             a: TextStyle(color: textColor),
-            h1: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: textColor),
-            h2: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: textColor),
+            h1: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: textColor),
+            h2: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: textColor),
             blockquote: TextStyle(
               color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
               fontStyle: FontStyle.italic,

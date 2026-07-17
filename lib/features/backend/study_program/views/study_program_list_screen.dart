@@ -193,25 +193,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
                     child: FloatingActionButton(
                       mini: true,
                       onPressed: () async {
-                        final result = await showModalBottomSheet(
-                          context: context,
-                          isScrollControlled: true,
-                          useRootNavigator: true,
-                          backgroundColor: Colors.transparent,
-                          builder: (context) {
-                            return Container(
-                              height: MediaQuery.of(context).size.height * 0.85,
-                              decoration: BoxDecoration(
-                                color: theme.scaffoldBackgroundColor,
-                                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                              ),
-                              child: ClipRRect(
-                                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                                child: const StudyProgramFormScreen(),
-                              ),
-                            );
-                          },
-                        );
+                        final result = await AppRoutes.pushGlobalScreen(child: const StudyProgramFormScreen());
                         if (result != null) await controller.refreshData();
                       },
                       backgroundColor: theme.colorScheme.primary,

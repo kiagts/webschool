@@ -20,7 +20,7 @@ class CustomContentWidget extends StatelessWidget {
   const CustomContentWidget({
     super.key,
     required this.data,
-    this.fontSize = 14,
+    this.fontSize = 12,
     this.imageHeight,
     this.videoHeight,
     // Defaults matching HtmlTextWidget

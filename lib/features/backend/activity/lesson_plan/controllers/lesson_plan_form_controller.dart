@@ -1,7 +1,11 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:openai_dart/openai_dart.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:syncfusion_flutter_pdf/pdf.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/activity/activity.dart';
@@ -30,6 +34,11 @@ class LessonPlanFormController extends GetxController {
   final RxBool isGeneratingAi = false.obs;
   final RxString selectedAiLanguage = 'English'.obs;
   OpenAIClient? openAIClient;
+
+  // --- PDF Extraction State ---
+  final aiPdfContextText = RxString('');
+  final aiPdfFileName = RxnString();
+  final isExtractingPdf = RxBool(false);
 
   // --- Form Controllers ---
   final titleController = TextEditingController();
@@ -77,7 +86,7 @@ class LessonPlanFormController extends GetxController {
   }
 
   // ---------------------------------------------------------------------------
-  // AI GENERATION LOGIC
+  // AI GENERATION & PDF LOGIC
   // ---------------------------------------------------------------------------
 
   Future<void> _initializeOpenAI() async {
@@ -97,14 +106,69 @@ class LessonPlanFormController extends GetxController {
     selectedAiLanguage.value = language;
   }
 
+  Future<void> pickAndExtractPdfForAi() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf'],
+        withData: true,
+      );
+
+      if (result != null && result.files.isNotEmpty) {
+        isExtractingPdf.value = true;
+
+        final pickedFile = result.files.single;
+        aiPdfFileName.value = pickedFile.name;
+
+        Uint8List? fileBytes;
+
+        if (kIsWeb) {
+          fileBytes = pickedFile.bytes;
+        } else {
+          if (pickedFile.bytes != null) {
+            fileBytes = pickedFile.bytes;
+          } else if (pickedFile.path != null) {
+            fileBytes = await File(pickedFile.path!).readAsBytes();
+          }
+        }
+
+        if (fileBytes == null) {
+          AppSnackbar.error(context, 'Data file kosong atau gagal dibaca.');
+          isExtractingPdf.value = false;
+          return;
+        }
+
+        final PdfDocument document = PdfDocument(inputBytes: fileBytes);
+        final PdfTextExtractor extractor = PdfTextExtractor(document);
+        String extractedText = extractor.extractText();
+
+        document.dispose();
+
+        if (extractedText.length > 15000) {
+          extractedText = extractedText.substring(0, 15000);
+        }
+
+        aiPdfContextText.value = extractedText;
+        AppSnackbar.success(context, 'PDF berhasil diproses dan siap digunakan oleh AI.');
+      }
+    } catch (e) {
+      debugPrint('Error extracting PDF: $e');
+      AppSnackbar.error(context, 'Gagal membaca file PDF.');
+      aiPdfFileName.value = null;
+      aiPdfContextText.value = '';
+    } finally {
+      isExtractingPdf.value = false;
+    }
+  }
+
   Future<void> generateAiContent() async {
     if (openAIClient == null) {
       AppSnackbar.error(context, AppHelper.translate('openai_api_key_not_configured'));
       return;
     }
 
-    if (aiPromptController.text.trim().isEmpty) {
-      AppSnackbar.error(context, AppHelper.translate('please_enter_prompt'));
+    if (aiPromptController.text.trim().isEmpty && aiPdfContextText.value.isEmpty) {
+      AppSnackbar.error(context, 'Masukkan instruksi atau unggah dokumen PDF referensi.');
       return;
     }
 
@@ -124,9 +188,23 @@ class LessonPlanFormController extends GetxController {
         ''';
       }
 
+      String pdfContextPrompt = "";
+      if (aiPdfContextText.value.isNotEmpty) {
+        pdfContextPrompt =
+            '''
+        Based on the following document context, generate the lesson plan. 
+        Extract the most relevant concepts, materials, and procedures from this text:
+        """
+        ${aiPdfContextText.value}
+        """
+        ''';
+      }
+
       final prompt =
           '''
-      Generate a detailed lesson plan in $language for the topic: "$topic".
+      Generate a detailed lesson plan in $language.
+      Topic/Additional Instructions: "${topic.isNotEmpty ? topic : 'Create a lesson plan based on the provided document'}".
+      $pdfContextPrompt
       
       Required fields:
       1. Overview: Summary.

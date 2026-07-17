@@ -519,7 +519,6 @@ class TaskFormController extends GetxController {
         }
 
         aiPdfContextText.value = extractedText;
-        AppSnackbar.success(context, 'PDF berhasil diproses dan siap digunakan oleh AI.');
       }
     } catch (e) {
       debugPrint('Error extracting PDF: $e');

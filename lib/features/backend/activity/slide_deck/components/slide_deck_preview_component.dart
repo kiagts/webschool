@@ -342,6 +342,7 @@ class SlideDeckPreviewComponent extends StatelessWidget {
           ListView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
+            padding: EdgeInsets.zero,
             itemCount: controller.slides.length,
             itemBuilder: (context, index) {
               final slide = controller.slides[index];

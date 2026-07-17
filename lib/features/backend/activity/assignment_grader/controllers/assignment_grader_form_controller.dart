@@ -1,8 +1,12 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
 import 'package:openai_dart/openai_dart.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:syncfusion_flutter_pdf/pdf.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/activity/activity.dart';
@@ -55,6 +59,11 @@ class AssignmentGraderFormController extends GetxController {
   final RxBool isGeneratingAi = false.obs;
   final RxString selectedAiLanguage = 'English'.obs; // Matches Lesson Plan logic
 
+  // --- PDF Extraction State ---
+  final aiPdfContextText = RxString('');
+  final aiPdfFileName = RxnString();
+  final isExtractingPdf = RxBool(false);
+
   OpenAIClient? openAIClient;
 
   AssignmentGraderFormController({
@@ -77,13 +86,6 @@ class AssignmentGraderFormController extends GetxController {
     final apiKey = Get.find<InstitutionSettingController>().schoolSetting.value?.gptApiKey ?? '';
     if (apiKey.isNotEmpty) {
       openAIClient = OpenAIClient(apiKey: apiKey);
-      try {
-        final models = await openAIClient!.listModels();
-        //debugPrint('Available OpenAI models: ${models.data.map((m) => m.id).join(', ')}');
-      } catch (e) {
-        //debugPrint('Error initializing OpenAI: $e');
-        AppSnackbar.error(context, 'Failed to initialize AI service: $e');
-      }
     } else {
       AppSnackbar.warning(context, 'OpenAI API key not configured. AI description generation will be skipped.');
     }
@@ -291,56 +293,6 @@ class AssignmentGraderFormController extends GetxController {
     }
   }
 
-  Future<String?> generateAIDescription() async {
-    if (openAIClient == null) {
-      AppSnackbar.warning(context, 'AI service not available. Description will not be generated.');
-      return null;
-    }
-
-    try {
-      final rubricItemsString = rubricItems.map((item) => 'Content: ${item.content}, Description: ${item.description}, Score: ${item.score}').join('; ');
-      final prompt =
-          'Summarize and clarify the following assignment details, grading instructions, and rubric items into a structured assignment grader content. '
-          'Assignment details: "${assignmentDetailsController.text.trim()}". '
-          'Grading instructions: "${gradingInstructionsController.text.trim()}". '
-          'Rubric items: "$rubricItemsString". '
-          'Output language: ${languages.firstWhere((lang) => lang['code'] == outputLanguage.value, orElse: () => {'name': 'English'})['name']!}. '
-          'Ensure the output is clear, concise, and suitable as a grader instruction for students. Return a JSON object with field: "description".';
-
-      final completion = await openAIClient!.createChatCompletion(
-        request: CreateChatCompletionRequest(
-          model: ChatCompletionModel.modelId(gptModel),
-          messages: [
-            ChatCompletionMessage.system(content: 'You are an AI assistant that generates structured assignment grader content. Respond with a valid JSON object containing a "description" field.'),
-            ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(prompt)),
-          ],
-          responseFormat: ResponseFormat.jsonSchema(
-            jsonSchema: JsonSchemaObject(
-              name: 'AssignmentGrader',
-              description: 'Structured assignment grader content',
-              strict: true,
-              schema: {
-                'type': 'object',
-                'properties': {
-                  'description': {'type': 'string'},
-                },
-                'required': ['description'],
-                'additionalProperties': false,
-              },
-            ),
-          ),
-        ),
-      );
-
-      final response = completion.choices.first.message.content;
-      final decodedResponse = AppHelper.jsonDecodeHelper(response);
-      return decodedResponse['description'] as String?;
-    } catch (e) {
-      AppSnackbar.error(context, 'Error generating AI description: $e');
-      return null;
-    }
-  }
-
   Future<void> saveData(BuildContext context) async {
     if (!formKey.currentState!.saveAndValidate()) {
       AppSnackbar.error(context, AppHelper.translate('form_validation_failed'));
@@ -380,8 +332,6 @@ class AssignmentGraderFormController extends GetxController {
           )
           .toList();
 
-      //final aiDescription = await generateAIDescription() ?? '';
-
       final activityData = Activity(
         id: activity?.id ?? dbRefs.activityRef.doc().id,
         userId: studyProgram.value?.userId ?? dbRefs.auth.currentUser!.uid,
@@ -417,11 +367,66 @@ class AssignmentGraderFormController extends GetxController {
   }
 
   // ---------------------------------------------------------------------------
-  // AI GENERATION LOGIC
+  // AI GENERATION & PDF LOGIC
   // ---------------------------------------------------------------------------
 
   void setAiLanguage(String language) {
     selectedAiLanguage.value = language;
+  }
+
+  Future<void> pickAndExtractPdfForAi() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf'],
+        withData: true,
+      );
+
+      if (result != null && result.files.isNotEmpty) {
+        isExtractingPdf.value = true;
+
+        final pickedFile = result.files.single;
+        aiPdfFileName.value = pickedFile.name;
+
+        Uint8List? fileBytes;
+
+        if (kIsWeb) {
+          fileBytes = pickedFile.bytes;
+        } else {
+          if (pickedFile.bytes != null) {
+            fileBytes = pickedFile.bytes;
+          } else if (pickedFile.path != null) {
+            fileBytes = await File(pickedFile.path!).readAsBytes();
+          }
+        }
+
+        if (fileBytes == null) {
+          AppSnackbar.error(context, 'Data file kosong atau gagal dibaca.');
+          isExtractingPdf.value = false;
+          return;
+        }
+
+        final PdfDocument document = PdfDocument(inputBytes: fileBytes);
+        final PdfTextExtractor extractor = PdfTextExtractor(document);
+        String extractedText = extractor.extractText();
+
+        document.dispose();
+
+        if (extractedText.length > 15000) {
+          extractedText = extractedText.substring(0, 15000);
+        }
+
+        aiPdfContextText.value = extractedText;
+        AppSnackbar.success(context, 'PDF berhasil diproses dan siap digunakan oleh AI.');
+      }
+    } catch (e) {
+      debugPrint('Error extracting PDF: $e');
+      AppSnackbar.error(context, 'Gagal membaca file PDF.');
+      aiPdfFileName.value = null;
+      aiPdfContextText.value = '';
+    } finally {
+      isExtractingPdf.value = false;
+    }
   }
 
   Future<void> generateAiContent() async {
@@ -430,8 +435,8 @@ class AssignmentGraderFormController extends GetxController {
       return;
     }
 
-    if (aiPromptController.text.trim().isEmpty) {
-      AppSnackbar.error(context, AppHelper.translate('please_enter_prompt'));
+    if (aiPromptController.text.trim().isEmpty && aiPdfContextText.value.isEmpty) {
+      AppSnackbar.error(context, 'Masukkan instruksi atau unggah dokumen PDF referensi.');
       return;
     }
 
@@ -449,9 +454,23 @@ class AssignmentGraderFormController extends GetxController {
         ''';
       }
 
+      String pdfContextPrompt = "";
+      if (aiPdfContextText.value.isNotEmpty) {
+        pdfContextPrompt =
+            '''
+        Based on the following document context, generate the assignment grader configuration. 
+        Extract the most relevant assignment requirements and grading rubrics from this text:
+        """
+        ${aiPdfContextText.value}
+        """
+        ''';
+      }
+
       final prompt =
           '''
-      Generate a detailed assignment grader configuration in $language for the topic: "$topic".
+      Generate a detailed assignment grader configuration in $language.
+      Topic/Additional Instructions: "${topic.isNotEmpty ? topic : 'Create an assignment grader based on the provided document'}".
+      $pdfContextPrompt
       
       Required fields:
       1. Title: The title of the assignment.

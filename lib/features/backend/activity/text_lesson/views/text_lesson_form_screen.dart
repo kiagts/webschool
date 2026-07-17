@@ -30,6 +30,10 @@ class _TextLessonFormScreenState extends State<TextLessonFormScreen> {
   late TextLessonFormController controller;
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
 
+  // --- AI Overlay Status Tracker ---
+  late Worker _aiWorker;
+  bool _isDialogShowing = false;
+
   @override
   void initState() {
     super.initState();
@@ -40,10 +44,39 @@ class _TextLessonFormScreenState extends State<TextLessonFormScreen> {
         context: context,
       ),
     );
+
+    // Memicu Full Screen Dialog untuk Overlay AI
+    _aiWorker = ever(controller.isGeneratingAi, (bool isGenerating) {
+      if (isGenerating) {
+        _isDialogShowing = true;
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          useRootNavigator: true, // Membuatnya Full Screen
+          useSafeArea: false, // Menutupi seluruh tepi area
+          barrierColor: Colors.transparent,
+          builder: (context) => WillPopScope(
+            onWillPop: () async => false, // Mencegah back saat memuat
+            child: Material(
+              type: MaterialType.transparency,
+              child: _AiThinkingOverlay(language: controller.selectedAiLanguage.value),
+            ),
+          ),
+        ).then((_) {
+          _isDialogShowing = false;
+        });
+      } else {
+        if (_isDialogShowing && mounted) {
+          Navigator.of(context, rootNavigator: true).pop();
+          _isDialogShowing = false;
+        }
+      }
+    });
   }
 
   @override
   void dispose() {
+    _aiWorker.dispose();
     Get.delete<TextLessonFormController>();
     super.dispose();
   }
@@ -388,16 +421,16 @@ class _TextLessonFormScreenState extends State<TextLessonFormScreen> {
                 children: [
                   SingleChildScrollView(
                     physics: const BouncingScrollPhysics(),
-                    padding: EdgeInsets.all(isDesktop ? 32 : 24).copyWith(bottom: MediaQuery.of(context).padding.bottom + 60),
+                    padding: EdgeInsets.all(isDesktop ? 32 : 16).copyWith(bottom: MediaQuery.of(context).padding.bottom + 60),
                     child: Form(key: _formKey, child: bodyContent()),
                   ),
                   Obx(() {
-                    if (controller.firstLoading.value)
+                    if (controller.firstLoading.value) {
                       return Container(
                         color: cardBg,
                         child: const Center(child: CupertinoActivityIndicator()),
                       );
-                    if (controller.isGeneratingAi.value) return const _AiThinkingOverlay();
+                    }
                     return const SizedBox.shrink();
                   }),
                 ],
@@ -438,6 +471,57 @@ class _TextLessonFormScreenState extends State<TextLessonFormScreen> {
             maxLines: 2,
           ),
           const SizedBox(height: 12),
+
+          // --- UI Upload PDF ---
+          Obx(
+            () => Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: controller.aiPdfFileName.value != null ? primaryColor.withOpacity(0.1) : (isDark ? cardBg : Colors.white),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: controller.aiPdfFileName.value != null ? primaryColor : borderColor),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Remix.file_pdf_line, size: 16, color: controller.aiPdfFileName.value != null ? primaryColor : textSub),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            controller.aiPdfFileName.value ?? 'Attach PDF as reference (Optional)',
+                            style: TextStyle(fontSize: 12, color: controller.aiPdfFileName.value != null ? primaryColor : textSub),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (controller.aiPdfFileName.value != null)
+                          InkWell(
+                            onTap: () {
+                              controller.aiPdfFileName.value = null;
+                              controller.aiPdfContextText.value = '';
+                            },
+                            child: const Icon(Remix.close_circle_line, size: 16, color: Colors.redAccent),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                DynamicButton(
+                  onTap: () => controller.pickAndExtractPdfForAi(),
+                  isLoading: controller.isExtractingPdf.value,
+                  backgroundColor: isDark ? cardBg : Colors.grey.shade200,
+                  borderRadius: BorderRadius.circular(8),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                  builder: (_) => Icon(Remix.upload_cloud_line, color: textMain, size: 16),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -537,30 +621,15 @@ class _TextLessonFormScreenState extends State<TextLessonFormScreen> {
                     child: Row(
                       children: [
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'From (Source)',
-                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub),
-                              ),
-                              const SizedBox(height: 6),
-                              Container(
-                                height: 45,
-                                decoration: BoxDecoration(
-                                  color: inputBg,
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: borderColor),
-                                ),
-                                padding: const EdgeInsets.symmetric(horizontal: 14),
-                                child: DropdownButtonFormField<String>(
-                                  value: controller.sourceLang.value,
-                                  decoration: const InputDecoration(border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, contentPadding: EdgeInsets.zero, isDense: true),
-                                  items: controller.languages.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value))).toList(),
-                                  onChanged: (val) => controller.sourceLang.value = val ?? 'en',
-                                ),
-                              ),
-                            ],
+                          child: SizedBox(
+                            height: 45,
+                            child: DropdownButtonFormField<String>(
+                              value: controller.sourceLang.value,
+                              style: AppDecoration.inputTextStyle(context),
+                              decoration: AppDecoration.customInputDecoration(context),
+                              items: controller.languages.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value))).toList(),
+                              onChanged: (val) => controller.sourceLang.value = val ?? 'en',
+                            ),
                           ),
                         ),
                         Padding(
@@ -568,30 +637,15 @@ class _TextLessonFormScreenState extends State<TextLessonFormScreen> {
                           child: Icon(Remix.arrow_right_line, color: textSub, size: 18),
                         ),
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'To (Target)',
-                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub),
-                              ),
-                              const SizedBox(height: 6),
-                              Container(
-                                height: 45,
-                                decoration: BoxDecoration(
-                                  color: inputBg,
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: borderColor),
-                                ),
-                                padding: const EdgeInsets.symmetric(horizontal: 14),
-                                child: DropdownButtonFormField<String>(
-                                  value: controller.targetLang.value,
-                                  decoration: const InputDecoration(border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, contentPadding: EdgeInsets.zero, isDense: true),
-                                  items: controller.languages.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value))).toList(),
-                                  onChanged: (val) => controller.targetLang.value = val ?? 'id',
-                                ),
-                              ),
-                            ],
+                          child: SizedBox(
+                            height: 45,
+                            child: DropdownButtonFormField<String>(
+                              value: controller.targetLang.value,
+                              style: AppDecoration.inputTextStyle(context),
+                              decoration: AppDecoration.customInputDecoration(context),
+                              items: controller.languages.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value))).toList(),
+                              onChanged: (val) => controller.targetLang.value = val ?? 'id',
+                            ),
                           ),
                         ),
                       ],
@@ -623,7 +677,10 @@ class _TextLessonFormScreenState extends State<TextLessonFormScreen> {
 }
 
 class _AiThinkingOverlay extends StatefulWidget {
-  const _AiThinkingOverlay();
+  final String language;
+
+  const _AiThinkingOverlay({super.key, required this.language});
+
   @override
   State<_AiThinkingOverlay> createState() => _AiThinkingOverlayState();
 }
@@ -658,7 +715,7 @@ class _AiThinkingOverlayState extends State<_AiThinkingOverlay> with SingleTicke
   @override
   Widget build(BuildContext context) {
     String currentMsg = _thinkingMessages[_textIndex];
-    if (Get.find<TextLessonFormController>().selectedAiLanguage.value == 'Indonesian') {
+    if (widget.language == 'Indonesian') {
       currentMsg = ["Menganalisis topik...", "Menyusun struktur...", "Menulis pendahuluan...", "Mengembangkan konsep kunci...", "Menyelesaikan konten..."][_textIndex];
     }
     return Container(

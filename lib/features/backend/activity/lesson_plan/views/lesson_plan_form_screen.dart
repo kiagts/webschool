@@ -26,9 +26,13 @@ class LessonPlanFormScreen extends StatefulWidget {
   State<LessonPlanFormScreen> createState() => _LessonPlanFormScreenState();
 }
 
-class _LessonPlanFormScreenState extends State<LessonPlanFormScreen> with SingleTickerProviderStateMixin {
+class _LessonPlanFormScreenState extends State<LessonPlanFormScreen> {
   late LessonPlanFormController controller;
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+
+  // --- AI Overlay Status Tracker ---
+  late Worker _aiWorker;
+  bool _isDialogShowing = false;
 
   @override
   void initState() {
@@ -40,10 +44,39 @@ class _LessonPlanFormScreenState extends State<LessonPlanFormScreen> with Single
         context: context,
       ),
     );
+
+    // Memicu Full Screen Dialog untuk Overlay AI
+    _aiWorker = ever(controller.isGeneratingAi, (bool isGenerating) {
+      if (isGenerating) {
+        _isDialogShowing = true;
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          useRootNavigator: true, // Membuatnya Full Screen
+          useSafeArea: false, // Menutupi seluruh tepi area
+          barrierColor: Colors.transparent,
+          builder: (context) => WillPopScope(
+            onWillPop: () async => false, // Mencegah back saat memuat
+            child: Material(
+              type: MaterialType.transparency,
+              child: _AiThinkingOverlay(language: controller.selectedAiLanguage.value),
+            ),
+          ),
+        ).then((_) {
+          _isDialogShowing = false;
+        });
+      } else {
+        if (_isDialogShowing && mounted) {
+          Navigator.of(context, rootNavigator: true).pop();
+          _isDialogShowing = false;
+        }
+      }
+    });
   }
 
   @override
   void dispose() {
+    _aiWorker.dispose();
     Get.delete<LessonPlanFormController>();
     super.dispose();
   }
@@ -400,7 +433,6 @@ class _LessonPlanFormScreenState extends State<LessonPlanFormScreen> with Single
                         color: cardBg,
                         child: const Center(child: CupertinoActivityIndicator()),
                       );
-                    if (controller.isGeneratingAi.value) return const _AiThinkingOverlay();
                     return const SizedBox.shrink();
                   }),
                 ],
@@ -441,6 +473,57 @@ class _LessonPlanFormScreenState extends State<LessonPlanFormScreen> with Single
             maxLines: 2,
           ),
           const SizedBox(height: 12),
+
+          // --- UI Upload PDF ---
+          Obx(
+            () => Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: controller.aiPdfFileName.value != null ? primaryColor.withOpacity(0.1) : (isDark ? cardBg : Colors.white),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: controller.aiPdfFileName.value != null ? primaryColor : borderColor),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Remix.file_pdf_line, size: 16, color: controller.aiPdfFileName.value != null ? primaryColor : textSub),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            controller.aiPdfFileName.value ?? 'Attach PDF as reference (Optional)',
+                            style: TextStyle(fontSize: 12, color: controller.aiPdfFileName.value != null ? primaryColor : textSub),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (controller.aiPdfFileName.value != null)
+                          InkWell(
+                            onTap: () {
+                              controller.aiPdfFileName.value = null;
+                              controller.aiPdfContextText.value = '';
+                            },
+                            child: const Icon(Remix.close_circle_line, size: 16, color: Colors.redAccent),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                DynamicButton(
+                  onTap: () => controller.pickAndExtractPdfForAi(),
+                  isLoading: controller.isExtractingPdf.value,
+                  backgroundColor: isDark ? cardBg : Colors.grey.shade200,
+                  borderRadius: BorderRadius.circular(8),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                  builder: (_) => Icon(Remix.upload_cloud_line, color: textMain, size: 16),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -623,7 +706,10 @@ class _LessonPlanFormScreenState extends State<LessonPlanFormScreen> with Single
 }
 
 class _AiThinkingOverlay extends StatefulWidget {
-  const _AiThinkingOverlay();
+  final String language;
+
+  const _AiThinkingOverlay({super.key, required this.language});
+
   @override
   State<_AiThinkingOverlay> createState() => _AiThinkingOverlayState();
 }
@@ -658,7 +744,7 @@ class _AiThinkingOverlayState extends State<_AiThinkingOverlay> with SingleTicke
   @override
   Widget build(BuildContext context) {
     String currentMsg = _thinkingMessages[_textIndex];
-    if (Get.find<LessonPlanFormController>().selectedAiLanguage.value == 'Indonesian') {
+    if (widget.language == 'Indonesian') {
       currentMsg = ["Menganalisis topik...", "Menyusun rencana pelajaran...", "Merancang tujuan pembelajaran...", "Membuat prosedur langkah demi langkah...", "Menyelesaikan konten..."][_textIndex];
     }
     return Container(

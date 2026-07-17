@@ -36,6 +36,10 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
   late TaskFormController controller;
   final GlobalKey<FormBuilderState> _formKey = GlobalKey<FormBuilderState>();
 
+  // --- Tambahan: Worker untuk memantau status AI dan menampilkan Dialog ---
+  late Worker _aiWorker;
+  bool _isDialogShowing = false;
+
   @override
   void initState() {
     super.initState();
@@ -47,10 +51,39 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
       ),
       tag: 'form_${widget.activity?.id ?? widget.studyProgramId}',
     );
+
+    // Memantau perubahan isGeneratingAi dan menampilkan Full Screen Dialog
+    _aiWorker = ever(controller.isGeneratingAi, (bool isGenerating) {
+      if (isGenerating) {
+        _isDialogShowing = true;
+        showDialog(
+          context: context,
+          useSafeArea: false,
+          barrierDismissible: false, // Mencegah dialog ditutup saat klik di luar
+          useRootNavigator: true, // Membuatnya Full Screen menutupi App Bar
+          barrierColor: Colors.transparent, // Warna bg sudah di-_AiThinkingOverlay
+          builder: (context) => WillPopScope(
+            onWillPop: () async => false, // Mencegah tombol back menutup dialog
+            child: Material(
+              type: MaterialType.transparency, // Mencegah teks tergaris bawah kuning
+              child: _AiThinkingOverlay(language: controller.selectedAiLanguage.value),
+            ),
+          ),
+        ).then((_) {
+          _isDialogShowing = false;
+        });
+      } else {
+        if (_isDialogShowing && mounted) {
+          Navigator.of(context, rootNavigator: true).pop();
+          _isDialogShowing = false;
+        }
+      }
+    });
   }
 
   @override
   void dispose() {
+    _aiWorker.dispose(); // Pastikan worker dihapus agar tidak bocor memori
     Get.delete<TaskFormController>(tag: 'form_${widget.activity?.id ?? widget.studyProgramId}');
     super.dispose();
   }
@@ -703,22 +736,11 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
             ),
             child: ClipRRect(
               borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-              child: Stack(
-                children: [
-                  SingleChildScrollView(
-                    physics: const BouncingScrollPhysics(),
-                    padding: EdgeInsets.all(isDesktop ? 24 : 16).copyWith(bottom: MediaQuery.of(context).padding.bottom + 40),
-                    child: FormBuilder(key: _formKey, child: bodyContent()),
-                  ),
-                  Obx(() {
-                    if (controller.isGeneratingAi.value) {
-                      return _AiThinkingOverlay(
-                        language: controller.selectedAiLanguage.value,
-                      );
-                    }
-                    return const SizedBox.shrink();
-                  }),
-                ],
+              // --- Hapus Stack dan Obx dari sini, cukup scrollview saja ---
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                padding: EdgeInsets.all(isDesktop ? 24 : 16).copyWith(bottom: MediaQuery.of(context).padding.bottom + 40),
+                child: FormBuilder(key: _formKey, child: bodyContent()),
               ),
             ),
           ),

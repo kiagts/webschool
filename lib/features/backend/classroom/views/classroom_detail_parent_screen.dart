@@ -7,7 +7,6 @@ import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/features/backend/classroom/components/class_members.dart';
 import 'package:skulhub/features/backend/classroom/components/class_today_slots.dart';
 import 'package:skulhub/features/backend/classroom/components/class_statistic_component.dart';
-import 'package:skulhub/features/backend/classroom/components/class_active_task_quiz_component.dart';
 import 'package:skulhub/features/backend/classroom/controllers/classroom_controller.dart';
 import 'package:skulhub/features/backend/classroom/views/class_routine_screen.dart';
 import 'package:skulhub/features/backend/classroom/views/class_subject_screen.dart';

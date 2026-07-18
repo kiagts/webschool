@@ -91,7 +91,7 @@ class ClassroomSelectBottomSheet extends StatelessWidget {
               shrinkWrap: true,
               itemCount: classrooms.length,
               separatorBuilder: (_, __) => const SizedBox(height: 10),
-              itemBuilder: (context, index) {
+              itemBuilder: (ctx, index) {
                 final classroom = classrooms[index];
                 final isSelected = selectedClassroom?.id == classroom.id;
 

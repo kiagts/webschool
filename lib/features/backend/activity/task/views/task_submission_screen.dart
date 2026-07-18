@@ -53,6 +53,14 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
   final ValueNotifier<Duration> _timeRemaining = ValueNotifier<Duration>(Duration.zero);
   final ValueNotifier<bool> _isExpired = ValueNotifier<bool>(false);
 
+  // --- Design Variables ---
+  bool get _isDark => Theme.of(context).brightness == Brightness.dark;
+  Color get _cardBg => Theme.of(context).cardColor;
+  Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.05) : Theme.of(context).dividerColor.withOpacity(0.08);
+  Color get _textMain => Theme.of(context).colorScheme.onSurface;
+  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.6);
+
   @override
   void initState() {
     super.initState();
@@ -80,10 +88,8 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
   void _startCountdown() {
     final endTimeStamp = widget.activity.classSchedules![widget.classroomId]!['endTime'];
     if (endTimeStamp == null) return;
-
     final end = endTimeStamp.toDate();
     _updateTime(end);
-
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (mounted) _updateTime(end);
     });
@@ -92,7 +98,6 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
   void _updateTime(DateTime end) {
     final now = DateTime.now();
     final difference = end.difference(now);
-
     if (difference.isNegative) {
       if (!_isExpired.value) _isExpired.value = true;
       if (_timeRemaining.value != Duration.zero) _timeRemaining.value = Duration.zero;
@@ -115,8 +120,7 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
 
   String _formatTimestamp(Timestamp? timestamp) {
     if (timestamp == null) return 'Not set';
-    final dateTime = timestamp.toDate();
-    return DateFormat('dd MMM yyyy, hh:mm a').format(dateTime);
+    return DateFormat('dd MMM yyyy, hh:mm a').format(timestamp.toDate());
   }
 
   UserModel? _getStudent(String userId) {
@@ -149,9 +153,7 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
     if (user == null) return null;
     final groups = widget.activity.taskGroups?[widget.classroomId];
     if (groups == null) return null;
-    final index = groups.indexWhere(
-      (g) => g.leaderId == user.id || g.memberIds.contains(user.id),
-    );
+    final index = groups.indexWhere((g) => g.leaderId == user.id || g.memberIds.contains(user.id));
     return index >= 0 ? index + 1 : null;
   }
 
@@ -188,37 +190,50 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
           );
           if (saveAs == null) return;
         }
-        if (context.mounted) {
-          AppSnackbar.success(context, 'Attachment downloaded successfully');
-        }
+        if (context.mounted) AppSnackbar.success(context, 'Attachment downloaded successfully');
       } catch (e) {
-        if (context.mounted) {
-          AppSnackbar.error(context, 'Error downloading attachment: $e');
-        }
+        if (context.mounted) AppSnackbar.error(context, 'Error downloading attachment: $e');
       }
     }
   }
 
-  // --- UI HELPERS ---
+  PreferredSizeWidget _buildCompactAppBar() {
+    return AppBar(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: false,
+      iconTheme: IconThemeData(color: _textMain),
+      leading: IconButton(
+        onPressed: () => AppRoutes.goBack(context: context),
+        icon: const Icon(EvaIcons.arrowBack, size: 22),
+      ),
+      title: ValueListenableBuilder<bool>(
+        valueListenable: _showTitleInAppBar,
+        builder: (context, showTitle, _) {
+          return AnimatedOpacity(
+            opacity: showTitle ? 1.0 : 0.0,
+            duration: const Duration(milliseconds: 200),
+            child: Text(
+              widget.activity.title.toUpperCase(),
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textSub, letterSpacing: 1.2),
+            ),
+          );
+        },
+      ),
+      actions: [Center(child: _buildCountdownBadge())],
+    );
+  }
 
-  Widget _buildMinimalCard({required Widget child, EdgeInsetsGeometry? padding, Color? borderColor}) {
+  // --- UI HELPERS ---
+  Widget _buildMinimalCard({required Widget child, EdgeInsetsGeometry? padding}) {
     return Container(
       width: double.infinity,
-      padding: padding ?? const EdgeInsets.all(20),
+      padding: padding ?? const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: borderColor ?? Theme.of(context).dividerColor,
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: _cardBg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _borderColor, width: 1),
       ),
       child: child,
     );
@@ -226,58 +241,34 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
 
   Widget _buildSectionHeader(String title) {
     return Padding(
-      padding: const EdgeInsets.only(top: 8.0, bottom: 15),
+      padding: const EdgeInsets.only(top: 8.0, bottom: 12),
       child: Text(
         title.toUpperCase(),
-        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-          color: Theme.of(context).hintColor.withOpacity(0.6),
-          letterSpacing: 1.2,
-          fontWeight: FontWeight.bold,
-          fontSize: 12,
-        ),
+        style: TextStyle(color: _textSub, letterSpacing: 1.2, fontWeight: FontWeight.w600, fontSize: 11),
       ),
     );
   }
 
-  Widget _buildDivider() {
-    return Divider(
-      height: 32,
-      thickness: 1,
-      color: Theme.of(context).dividerColor,
-    );
-  }
-
-  Widget _buildInfoRow(String label, String value, IconData icon, {Color? valueColor}) {
+  Widget _buildInfoRow(String label, String value, IconData icon) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8.0),
+      padding: const EdgeInsets.symmetric(vertical: 6.0),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: Theme.of(context).primaryColor.withOpacity(0.05),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Icon(icon, size: 18, color: Theme.of(context).primaryColor),
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.08), borderRadius: BorderRadius.circular(8)),
+            child: Icon(icon, size: 16, color: Theme.of(context).primaryColor),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  label,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).hintColor,
-                  ),
-                ),
+                Text(label, style: TextStyle(fontSize: 10, color: _textSub)),
                 const SizedBox(height: 2),
                 Text(
                   value,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: valueColor,
-                  ),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _textMain),
                 ),
               ],
             ),
@@ -294,66 +285,47 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
         if (isExpired) {
           return Container(
             margin: const EdgeInsets.only(right: 16),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: Colors.grey.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.grey.withOpacity(0.3)),
+              color: _scaffoldBg,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: _borderColor),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.lock_clock, size: 14, color: Colors.grey[600]),
-                const SizedBox(width: 6),
+                Icon(Icons.lock_clock, size: 12, color: _textSub),
+                const SizedBox(width: 4),
                 Text(
                   "Closed",
-                  style: TextStyle(color: Colors.grey[600], fontWeight: FontWeight.bold, fontSize: 12),
+                  style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, fontSize: 10),
                 ),
               ],
             ),
           );
         }
-
         return ValueListenableBuilder<Duration>(
           valueListenable: _timeRemaining,
           builder: (context, duration, _) {
-            Color badgeColor;
-
-            if (duration.inHours < 24) {
-              badgeColor = const Color(0xFFFF5E62); // Red
-            } else if (duration.inDays < 3) {
-              badgeColor = const Color(0xFFFF9966); // Orange
-            } else {
-              badgeColor = const Color(0xFF11998e); // Teal
-            }
-
-            final days = duration.inDays;
-            final hours = duration.inHours % 24;
-            final minutes = duration.inMinutes % 60;
-
-            String timeString;
-            if (days > 0) {
-              timeString = "${days}d ${hours}h";
-            } else {
-              timeString = "${hours}h ${minutes}m";
-            }
+            Color badgeColor = duration.inHours < 24 ? const Color(0xFFEF4444) : (duration.inDays < 3 ? const Color(0xFFF59E0B) : const Color(0xFF10B981));
+            String timeString = duration.inDays > 0 ? "${duration.inDays}d ${duration.inHours % 24}h" : "${duration.inHours % 24}h ${duration.inMinutes % 60}m";
 
             return Container(
               margin: const EdgeInsets.only(right: 16),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
                 color: badgeColor.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: badgeColor.withOpacity(0.3)),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: badgeColor.withOpacity(0.2)),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(EvaIcons.clockOutline, size: 14, color: badgeColor),
-                  const SizedBox(width: 6),
+                  Icon(EvaIcons.clockOutline, size: 12, color: badgeColor),
+                  const SizedBox(width: 4),
                   Text(
                     timeString,
-                    style: TextStyle(color: badgeColor, fontWeight: FontWeight.bold, fontSize: 12),
+                    style: TextStyle(color: badgeColor, fontWeight: FontWeight.w600, fontSize: 10),
                   ),
                 ],
               ),
@@ -364,10 +336,8 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
     );
   }
 
-  // --- SMART NOTIFICATION CARD ---
   Widget _buildSmartNotificationCard(TaskSubmission? submission) {
-    String title = "";
-    String message = "";
+    String title = "", message = "";
     Color color = Colors.grey;
     IconData icon = EvaIcons.infoOutline;
 
@@ -377,86 +347,67 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
     final bool isGroup = controller.isGroupTask();
     final bool isLeader = _canSubmit();
 
-    // SPECIAL CASE: Group Member (Not Leader)
     if (isGroup && !isLeader && submission == null) {
       final group = _getStudentGroup();
-      final leaderName = _getStudent(group?.leaderId ?? '')?.name ?? 'The Group Leader';
-
       title = "Member View";
-      message = "This is a group task. Only $leaderName can submit on behalf of your group.";
-      color = const Color(0xFF6A82FB); // Blue
+      message = "Only ${_getStudent(group?.leaderId ?? '')?.name ?? 'the leader'} can submit.";
+      color = const Color(0xFF3B82F6);
       icon = EvaIcons.peopleOutline;
-    }
-    // Case 1: Not Submitted
-    else if (submission == null) {
+    } else if (submission == null) {
       if (isClosed) {
         title = "Missing Submission";
-        message = "The deadline for this task has passed. You did not submit your work.";
-        color = const Color(0xFFFF5E62); // Red
+        message = "The deadline has passed. You did not submit your work.";
+        color = const Color(0xFFEF4444);
         icon = EvaIcons.alertCircleOutline;
       } else {
         title = isGroup ? "Group Submission Needed" : "Action Needed";
-        final formattedDue = due != null ? DateFormat('MMM d, h:mm a').format(due) : 'Unknown';
-        message = isGroup ? "You are the leader. Please submit for your group before $formattedDue." : "You have not submitted yet. Please submit before it dues at $formattedDue.";
-        color = const Color(0xFFFF9966); // Orange
+        message = isGroup ? "Submit for your group before the deadline." : "You haven't submitted yet.";
+        color = const Color(0xFFF59E0B);
         icon = EvaIcons.bellOutline;
       }
-    }
-    // Case 2: Submitted Status
-    else {
+    } else {
       String status = submission.status?.toLowerCase() ?? 'pending';
-
-      if (status == 'accepted' || status == 'reviewed_accepted') {
+      if (status.contains('accepted')) {
         title = "Great Job!";
-        message = "Your submission has been accepted by the instructor. Check your grade below.";
-        color = const Color(0xFF00C853); // Emerald
+        message = "Your submission has been accepted.";
+        color = const Color(0xFF10B981);
         icon = EvaIcons.checkmarkCircle2Outline;
-      } else if (status == 'rejected' || status == 'reviewed_rejected') {
+      } else if (status.contains('rejected')) {
         title = "Action Required";
-        message = isGroup && !isLeader ? "The group submission was returned. The leader must update it." : "Your submission was returned. Please review the feedback and resubmit.";
-        color = const Color(0xFFFF5E62); // Red
+        message = "Your submission was returned. Review the feedback and resubmit.";
+        color = const Color(0xFFEF4444);
         icon = EvaIcons.closeCircleOutline;
       } else {
         title = "Under Review";
-        message = "Submitted successfully. Please wait for the teacher's grading.";
-        color = const Color(0xFF29B6F6); // Light Blue
+        message = "Submitted successfully. Please wait for grading.";
+        color = const Color(0xFF3B82F6);
         icon = EvaIcons.loaderOutline;
       }
     }
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: color.withOpacity(0.08),
-        border: Border.all(color: color.withOpacity(0.3)),
-        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withOpacity(0.2)),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: color.withOpacity(0.2),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: color, size: 20),
-          ),
-          const SizedBox(width: 16),
+          Icon(icon, color: color, size: 18),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   title,
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: color),
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: color),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  message,
-                  style: TextStyle(fontSize: 13, color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.8), height: 1.4),
-                ),
+                const SizedBox(height: 2),
+                Text(message, style: TextStyle(fontSize: 11, color: _textSub, height: 1.4)),
               ],
             ),
           ),
@@ -465,11 +416,9 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
     );
   }
 
-  // --- GROUP INFO CARD ---
   Widget _buildGroupInfoCard() {
     final group = _getStudentGroup();
     final groupIndex = _getStudentGroupIndex();
-
     if (group == null) return const SizedBox.shrink();
 
     return Column(
@@ -485,53 +434,41 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                 children: [
                   Text(
                     "Group $groupIndex",
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).primaryColor.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
                     child: Text(
                       "${group.memberIds.length} Members",
-                      style: TextStyle(fontSize: 10, color: Theme.of(context).primaryColor, fontWeight: FontWeight.bold),
+                      style: TextStyle(fontSize: 10, color: Theme.of(context).primaryColor, fontWeight: FontWeight.w600),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               Wrap(
-                spacing: 12,
-                runSpacing: 12,
+                spacing: 8,
+                runSpacing: 8,
                 children: group.memberIds.map((memberId) {
                   final member = _getStudent(memberId);
                   final isLeader = group.leaderId == memberId;
                   return Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      border: Border.all(color: isLeader ? Theme.of(context).primaryColor.withOpacity(0.5) : Theme.of(context).dividerColor),
+                      border: Border.all(color: isLeader ? Theme.of(context).primaryColor.withOpacity(0.4) : _borderColor),
                       borderRadius: BorderRadius.circular(20),
-                      color: isLeader ? Theme.of(context).primaryColor.withOpacity(0.05) : Colors.transparent,
+                      color: isLeader ? Theme.of(context).primaryColor.withOpacity(0.05) : _scaffoldBg,
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        CircleAvatar(
-                          radius: 10,
-                          backgroundColor: AppHelper.getBgImageColor(memberId),
-                          backgroundImage: member?.image != null ? NetworkImage(member!.image!) : null,
-                          child: member?.image == null ? Text(AppHelper.getInitials(member?.name ?? '').toUpperCase(), style: const TextStyle(fontSize: 8, color: Colors.white)) : null,
-                        ),
-                        const SizedBox(width: 8),
+                        CircleAvatar(radius: 8, backgroundColor: AppHelper.getBgImageColor(memberId), backgroundImage: member?.image != null ? NetworkImage(member!.image!) : null),
+                        const SizedBox(width: 6),
                         Text(
-                          member?.name ?? 'Unknown',
-                          style: TextStyle(fontSize: 12, fontWeight: isLeader ? FontWeight.bold : FontWeight.normal, color: isLeader ? Theme.of(context).primaryColor : null),
+                          member?.name?.split(' ').first ?? 'Unknown',
+                          style: TextStyle(fontSize: 10, fontWeight: isLeader ? FontWeight.w600 : FontWeight.normal, color: isLeader ? Theme.of(context).primaryColor : _textMain),
                         ),
-                        if (isLeader) ...[
-                          const SizedBox(width: 4),
-                          Icon(EvaIcons.star, size: 12, color: Theme.of(context).primaryColor),
-                        ],
                       ],
                     ),
                   );
@@ -540,28 +477,13 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 32),
+        const SizedBox(height: 24),
       ],
     );
   }
 
-  // --- SUBMISSION LOG (Timeline) ---
   Widget _buildTimelineItem(SubmissionLog log, bool isLast) {
-    Color color;
-    String s = log.status.toLowerCase();
-
-    if (s.contains('accepted')) {
-      color = const Color(0xFF00C853);
-    } else if (s.contains('rejected')) {
-      color = const Color(0xFFFF5E62);
-    } else if (s.contains('submit') || s.contains('resubmit')) {
-      color = Theme.of(context).primaryColor;
-    } else {
-      color = Colors.orange;
-    }
-
-    String title = log.status.replaceAll('_', ' ').capitalizeFirst ?? log.status;
-
+    Color color = log.status.contains('accepted') ? const Color(0xFF10B981) : (log.status.contains('rejected') ? const Color(0xFFEF4444) : Theme.of(context).primaryColor);
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -569,30 +491,30 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
           Column(
             children: [
               Container(
-                width: 12,
-                height: 12,
+                width: 10,
+                height: 10,
                 decoration: BoxDecoration(
                   color: color,
                   shape: BoxShape.circle,
-                  border: Border.all(color: Theme.of(context).cardColor, width: 2),
+                  border: Border.all(color: _cardBg, width: 2),
                 ),
               ),
-              if (!isLast) Expanded(child: Container(width: 2, color: Theme.of(context).dividerColor)),
+              if (!isLast) Expanded(child: Container(width: 1.5, color: _borderColor)),
             ],
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 12),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.only(bottom: 24.0),
+              padding: const EdgeInsets.only(bottom: 16.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                  const SizedBox(height: 4),
                   Text(
-                    DateFormat('MMM d, h:mm a').format(log.timestamp.toDate()),
-                    style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor),
+                    log.status.replaceAll('_', ' ').capitalizeFirst ?? log.status,
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11, color: _textMain),
                   ),
+                  const SizedBox(height: 2),
+                  Text(DateFormat('MMM d, h:mm a').format(log.timestamp.toDate()), style: TextStyle(fontSize: 10, color: _textSub)),
                 ],
               ),
             ),
@@ -605,393 +527,291 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
   @override
   Widget build(BuildContext context) {
     final isDesktop = ResponsiveBuilder.isDesktop(context);
-    final horizontalPadding = isDesktop ? desktopContentPadding : kSpacing;
     final isGroupTask = controller.isGroupTask();
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: CustomScrollView(
-        controller: _scrollController,
-        slivers: [
-          SliverAppBar(
-            pinned: true,
-            centerTitle: false,
-            elevation: 0,
-            backgroundColor: Theme.of(context).cardColor,
-            surfaceTintColor: Colors.transparent,
-            leading: IconButton(
-              icon: Icon(EvaIcons.arrowBack, color: Theme.of(context).iconTheme.color),
-              onPressed: () => AppRoutes.goBack(context: context),
+      backgroundColor: _scaffoldBg,
+      appBar: _buildCompactAppBar(),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1000),
+          child: Container(
+            height: double.infinity,
+            margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
+            decoration: BoxDecoration(
+              color: _cardBg,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              border: Border.all(color: _borderColor, width: 1),
             ),
-            title: ValueListenableBuilder<bool>(
-              valueListenable: _showTitleInAppBar,
-              builder: (context, showTitle, _) {
-                return AnimatedOpacity(
-                  opacity: showTitle ? 1.0 : 0.0,
-                  duration: const Duration(milliseconds: 200),
-                  child: Text(
-                    widget.activity.title,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-                  ),
-                );
-              },
-            ),
-            actions: [
-              Center(child: _buildCountdownBadge()),
-            ],
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // --- HEADER (Smaller Title) ---
-                  Obx(() {
-                    final submission = _getStudentSubmission();
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.activity.title,
-                          style: isDesktop ? Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold) : Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-                        ),
-                        if (widget.activity.briefDescription?.isNotEmpty == true) ...[
-                          const SizedBox(height: 8),
-                          Text(
-                            widget.activity.briefDescription!,
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.6),
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 24),
-                        // Smart Notification Card
-                        _buildSmartNotificationCard(submission),
-                      ],
-                    );
-                  }),
-
-                  const SizedBox(height: 32),
-
-                  // --- GROUP INFO CARD (Only for group tasks) ---
-                  if (isGroupTask) Obx(() => controller.isStudentLoaded.value ? _buildGroupInfoCard() : SizedBox.shrink()),
-
-                  // --- TASK DETAILS ---
-                  _buildSectionHeader(AppHelper.translate('task_details')),
-                  _buildMinimalCard(
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _buildInfoRow(
-                                AppHelper.translate('start_date'),
-                                _formatTimestamp(widget.activity.classSchedules![widget.classroomId]!['startTime']),
-                                EvaIcons.calendarOutline,
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: _buildInfoRow(
-                                AppHelper.translate('due_date'),
-                                _formatTimestamp(widget.activity.classSchedules![widget.classroomId]!['endTime']),
-                                EvaIcons.flagOutline,
-                              ),
-                            ),
-                          ],
-                        ),
-                        _buildDivider(),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _buildInfoRow(
-                                AppHelper.translate('passing_grade'),
-                                '${widget.activity.taskPassingGrade ?? 0} Points',
-                                EvaIcons.awardOutline,
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: _buildInfoRow(
-                                AppHelper.translate('type'),
-                                widget.activity.taskIsGroupTask?[widget.classroomId] == true ? 'Group Task' : 'Individual',
-                                EvaIcons.peopleOutline,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 32),
-
-                  // --- INSTRUCTIONS ---
-                  _buildSectionHeader(AppHelper.translate('instruction')),
-                  _buildMinimalCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: (widget.activity.taskContent ?? []).map((content) {
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 16),
-                          child: CustomContentWidget(data: content),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-
-                  if (widget.activity.attachment != null && widget.activity.attachment!.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: _downloadAttachment,
-                        icon: const Icon(EvaIcons.downloadOutline, size: 20),
-                        label: Text(AppHelper.translate('download_attachment')),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 20),
-                          side: BorderSide(color: Theme.of(context).dividerColor),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          foregroundColor: Theme.of(context).textTheme.bodySmall?.color,
-                        ),
-                      ),
-                    ),
-                  ],
-
-                  // --- RUBRIC SECTION ---
-                  if ((widget.activity.taskRubric ?? []).isNotEmpty) ...[
-                    const SizedBox(height: 32),
-                    _buildSectionHeader(AppHelper.translate('rubric')),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).cardColor,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Theme.of(context).dividerColor),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.02),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      clipBehavior: Clip.antiAlias,
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              child: CustomScrollView(
+                controller: _scrollController,
+                physics: const BouncingScrollPhysics(),
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: isDesktop ? 32 : 16, vertical: 24),
                       child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                            color: Theme.of(context).primaryColor.withOpacity(0.08),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    'CRITERIA DESCRIPTION',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: Theme.of(context).primaryColor,
-                                      fontSize: 12,
-                                      letterSpacing: 1.0,
-                                    ),
-                                  ),
-                                ),
-                                SizedBox(
-                                  width: 60,
-                                  child: Text(
-                                    'PTS',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: Theme.of(context).primaryColor,
-                                      fontSize: 12,
-                                      letterSpacing: 1.0,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          ListView.separated(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            padding: EdgeInsets.zero,
-                            itemCount: widget.activity.taskRubric!.length,
-                            separatorBuilder: (c, i) => Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor),
-                            itemBuilder: (context, index) {
-                              final item = widget.activity.taskRubric![index];
-                              return Padding(
-                                padding: const EdgeInsets.all(20),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          if (item['description'] != null && item['description'].isNotEmpty)
-                                            Text(
-                                              item['description'],
-                                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                                color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.8),
-                                                height: 1.5,
-                                              ),
-                                            )
-                                          else
-                                            Text(
-                                              item['content'] ?? '',
-                                              style: Theme.of(context).textTheme.bodySmall,
-                                            ),
-                                        ],
-                                      ),
-                                    ),
-                                    const SizedBox(width: 16),
-                                    Container(
-                                      width: 60,
-                                      alignment: Alignment.topCenter,
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                        decoration: BoxDecoration(
-                                          color: Theme.of(context).scaffoldBackgroundColor,
-                                          borderRadius: BorderRadius.circular(8),
-                                          border: Border.all(color: Theme.of(context).dividerColor),
-                                        ),
-                                        child: Text(
-                                          item['score'].toString(),
-                                          style: const TextStyle(fontWeight: FontWeight.bold),
-                                          textAlign: TextAlign.center,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-
-                  const SizedBox(height: 48),
-
-                  // --- SUBMISSION ---
-                  _buildSectionHeader(AppHelper.translate('your_work')),
-                  Obx(() {
-                    final submission = _getStudentSubmission();
-
-                    // Access Control for Group Tasks
-                    if (isGroupTask && !_canSubmit() && submission == null) {
-                      // We already show a big "Member View" notification at the top,
-                      // so here we can just show a disabled state or minimal info.
-                      return _buildMinimalCard(
-                        child: Center(
-                          child: Column(
-                            children: [
-                              Icon(EvaIcons.lockOutline, size: 32, color: Theme.of(context).disabledColor),
-                              const SizedBox(height: 12),
-                              Text(
-                                "Submission restricted to group leader",
-                                style: TextStyle(color: Theme.of(context).disabledColor),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }
-
-                    return Column(
-                      children: [
-                        if (_canSubmit() && (submission == null || isEditing.value))
-                          _buildMinimalCard(
-                            child: Column(
+                          // --- HEADER ---
+                          Obx(() {
+                            final submission = _getStudentSubmission();
+                            return Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  isEditing.value ? 'Edit your response' : 'Write your response',
-                                  style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                                  widget.activity.title,
+                                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _textMain, letterSpacing: -0.2),
                                 ),
-                                const SizedBox(height: 16),
-                                Obx(
-                                  () => isSubmissionWindowOpen.value
-                                      ? CustomTextArea(
-                                          contents: submissionContent,
-                                          isEditing: isEditing,
-                                          onSaveContent: (content) async {},
-                                          submit: () async {
-                                            final submissionData = submissionContent
-                                                .map(
-                                                  (content) => SubmissionData(
-                                                    content: content['content'] ?? '',
-                                                    type: content['type'] ?? '',
-                                                  ),
-                                                )
-                                                .toList();
-                                            await controller.createOrUpdateSubmission(
-                                              context: context,
-                                              submissionData: submissionData,
-                                              existingSubmission: editingSubmission,
-                                            );
-                                            submissionContent.clear();
-                                            isEditing.value = false;
-                                            editingSubmission = null;
-                                          },
-                                          hintText: 'Type your answer here or attach files...',
-                                          enableImageButtons: true,
-                                          enableAudio: false,
-                                        )
-                                      : Container(
-                                          padding: const EdgeInsets.all(16),
-                                          width: double.infinity,
-                                          decoration: BoxDecoration(
-                                            color: Colors.orange.withOpacity(0.05),
-                                            borderRadius: BorderRadius.circular(12),
-                                            border: Border.all(color: Colors.orange.withOpacity(0.2)),
-                                          ),
-                                          child: Row(
-                                            mainAxisAlignment: MainAxisAlignment.center,
-                                            children: [
-                                              Icon(EvaIcons.clockOutline, color: Colors.orange[800], size: 20),
-                                              const SizedBox(width: 8),
-                                              Text(
-                                                'Submissions are currently closed.',
-                                                style: TextStyle(color: Colors.orange[800], fontWeight: FontWeight.w600),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
+                                if (widget.activity.briefDescription?.isNotEmpty == true) ...[
+                                  const SizedBox(height: 6),
+                                  Text(widget.activity.briefDescription!, style: TextStyle(fontSize: 12, color: _textSub)),
+                                ],
+                                const SizedBox(height: 20),
+                                _buildSmartNotificationCard(submission),
+                              ],
+                            );
+                          }),
+                          const SizedBox(height: 24),
+
+                          if (isGroupTask) Obx(() => controller.isStudentLoaded.value ? _buildGroupInfoCard() : const SizedBox.shrink()),
+
+                          // --- TASK DETAILS ---
+                          _buildSectionHeader(AppHelper.translate('task_details')),
+                          _buildMinimalCard(
+                            child: Column(
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(child: _buildInfoRow(AppHelper.translate('start_date'), _formatTimestamp(widget.activity.classSchedules![widget.classroomId]!['startTime']), EvaIcons.calendarOutline)),
+                                    const SizedBox(width: 12),
+                                    Expanded(child: _buildInfoRow(AppHelper.translate('due_date'), _formatTimestamp(widget.activity.classSchedules![widget.classroomId]!['endTime']), EvaIcons.flagOutline)),
+                                  ],
+                                ),
+                                Divider(height: 24, thickness: 1, color: _borderColor),
+                                Row(
+                                  children: [
+                                    Expanded(child: _buildInfoRow(AppHelper.translate('passing_grade'), '${widget.activity.taskPassingGrade ?? 0} Points', EvaIcons.awardOutline)),
+                                    const SizedBox(width: 12),
+                                    Expanded(child: _buildInfoRow(AppHelper.translate('type'), widget.activity.taskIsGroupTask?[widget.classroomId] == true ? 'Group Task' : 'Individual', EvaIcons.peopleOutline)),
+                                  ],
                                 ),
                               ],
                             ),
                           ),
-                        const SizedBox(height: 20),
-                        if (controller.isLoading.value) const SizedBox(height: 120, child: LoadingAnimationWidget()) else if (submission != null) _buildSubmissionDetails(submission),
-                      ],
-                    );
-                  }),
-                  const SizedBox(height: 80),
+                          const SizedBox(height: 24),
+
+                          // --- INSTRUCTIONS ---
+                          _buildSectionHeader(AppHelper.translate('instruction')),
+                          _buildMinimalCard(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: (widget.activity.taskContent ?? [])
+                                  .map(
+                                    (content) => Padding(
+                                      padding: const EdgeInsets.only(bottom: 12),
+                                      child: CustomContentWidget(data: content, fontSize: 12),
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
+                          ),
+
+                          if (widget.activity.attachment != null && widget.activity.attachment!.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
+                                onPressed: _downloadAttachment,
+                                icon: const Icon(EvaIcons.downloadOutline, size: 16),
+                                label: Text(AppHelper.translate('download_attachment'), style: const TextStyle(fontSize: 12)),
+                                style: OutlinedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(vertical: 14),
+                                  side: BorderSide(color: _borderColor),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                  foregroundColor: _textMain,
+                                ),
+                              ),
+                            ),
+                          ],
+
+                          // --- RUBRIC ---
+                          if ((widget.activity.taskRubric ?? []).isNotEmpty) ...[
+                            const SizedBox(height: 24),
+                            _buildSectionHeader(AppHelper.translate('rubric')),
+                            Container(
+                              decoration: BoxDecoration(
+                                color: _cardBg,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: _borderColor),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: Column(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                                    color: _scaffoldBg,
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            'CRITERIA',
+                                            style: TextStyle(fontWeight: FontWeight.w600, color: _textSub, fontSize: 10, letterSpacing: 1.0),
+                                          ),
+                                        ),
+                                        SizedBox(
+                                          width: 40,
+                                          child: Text(
+                                            'PTS',
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(fontWeight: FontWeight.w600, color: _textSub, fontSize: 10, letterSpacing: 1.0),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  ListView.separated(
+                                    shrinkWrap: true,
+                                    physics: const NeverScrollableScrollPhysics(),
+                                    padding: EdgeInsets.zero,
+                                    itemCount: widget.activity.taskRubric!.length,
+                                    separatorBuilder: (c, i) => Divider(height: 1, thickness: 1, color: _borderColor),
+                                    itemBuilder: (context, index) {
+                                      final item = widget.activity.taskRubric![index];
+                                      return Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                        child: Row(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                (item['description']?.isNotEmpty == true) ? item['description'] : (item['content'] ?? ''),
+                                                style: TextStyle(fontSize: 11, color: _textSub, height: 1.4),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Container(
+                                              width: 40,
+                                              padding: const EdgeInsets.symmetric(vertical: 4),
+                                              decoration: BoxDecoration(
+                                                color: _scaffoldBg,
+                                                borderRadius: BorderRadius.circular(6),
+                                                border: Border.all(color: _borderColor),
+                                              ),
+                                              child: Text(
+                                                item['score'].toString(),
+                                                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11, color: _textMain),
+                                                textAlign: TextAlign.center,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+
+                          const SizedBox(height: 32),
+
+                          // --- SUBMISSION ---
+                          _buildSectionHeader(AppHelper.translate('your_work')),
+                          Obx(() {
+                            final submission = _getStudentSubmission();
+
+                            if (isGroupTask && !_canSubmit() && submission == null) {
+                              return _buildMinimalCard(
+                                child: Center(
+                                  child: Column(
+                                    children: [
+                                      Icon(EvaIcons.lockOutline, size: 24, color: _textSub),
+                                      const SizedBox(height: 8),
+                                      Text("Submission restricted to group leader", style: TextStyle(color: _textSub, fontSize: 12)),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            }
+
+                            return Column(
+                              children: [
+                                if (_canSubmit() && (submission == null || isEditing.value))
+                                  _buildMinimalCard(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          isEditing.value ? 'Edit response' : 'Write response',
+                                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
+                                        ),
+                                        const SizedBox(height: 12),
+                                        Obx(
+                                          () => isSubmissionWindowOpen.value
+                                              ? CustomTextArea(
+                                                  contents: submissionContent,
+                                                  isEditing: isEditing,
+                                                  onSaveContent: (content) async {},
+                                                  submit: () async {
+                                                    final submissionData = submissionContent.map((content) => SubmissionData(content: content['content'] ?? '', type: content['type'] ?? '')).toList();
+                                                    await controller.createOrUpdateSubmission(context: context, submissionData: submissionData, existingSubmission: editingSubmission);
+                                                    submissionContent.clear();
+                                                    isEditing.value = false;
+                                                    editingSubmission = null;
+                                                  },
+                                                  hintText: 'Type your answer here...',
+                                                  enableImageButtons: true,
+                                                  enableAudio: false,
+                                                )
+                                              : Container(
+                                                  padding: const EdgeInsets.all(12),
+                                                  decoration: BoxDecoration(
+                                                    color: const Color(0xFFF59E0B).withOpacity(0.1),
+                                                    borderRadius: BorderRadius.circular(10),
+                                                    border: Border.all(color: const Color(0xFFF59E0B).withOpacity(0.2)),
+                                                  ),
+                                                  child: Row(
+                                                    mainAxisAlignment: MainAxisAlignment.center,
+                                                    children: const [
+                                                      Icon(EvaIcons.clockOutline, color: Color(0xFFB45309), size: 16),
+                                                      SizedBox(width: 8),
+                                                      Text(
+                                                        'Submissions are closed.',
+                                                        style: TextStyle(color: Color(0xFFB45309), fontSize: 12, fontWeight: FontWeight.w600),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                const SizedBox(height: 16),
+                                if (controller.isLoading.value) const SizedBox(height: 80, child: LoadingAnimationWidget(height: 30)) else if (submission != null) _buildSubmissionDetails(submission),
+                              ],
+                            );
+                          }),
+                          const SizedBox(height: 60),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
 
   Widget _buildSubmissionDetails(TaskSubmission submission) {
-    Color statusColor;
+    Color statusColor = submission.status == 'graded' || submission.status?.contains('accepted') == true ? const Color(0xFF10B981) : (submission.status == 'pending' ? const Color(0xFF3B82F6) : _textSub);
     String statusText = submission.status?.toSentenceCase() ?? 'Unknown';
-
-    switch (submission.status) {
-      case 'graded':
-        statusColor = Colors.green;
-        break;
-      case 'pending':
-        statusColor = const Color(0xFF6A82FB);
-        break;
-      default:
-        statusColor = Colors.grey;
-    }
 
     return _buildMinimalCard(
       child: Column(
@@ -1002,80 +822,75 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
             children: [
               Text(
                 'Submission Receipt',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: statusColor.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(20),
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(color: statusColor.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
                 child: Text(
                   statusText,
-                  style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 12),
+                  style: TextStyle(color: statusColor, fontWeight: FontWeight.w600, fontSize: 10),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
           if (!isEditing.value) ...[
-            ...submission.submissionData?.map(
-                  (data) => Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: CustomContentWidget(data: data.toMap(), fontSize: 15),
-                  ),
-                ) ??
-                [],
+            ...?submission.submissionData?.map(
+              (data) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: CustomContentWidget(data: data.toMap(), fontSize: 12),
+              ),
+            ),
           ],
           if (submission.revisionData?.isNotEmpty ?? false) ...[
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
             _buildSectionHeader('Revisions'),
-            ...submission.revisionData!.map((d) => CustomContentWidget(data: d.toMap())),
+            ...submission.revisionData!.map((d) => CustomContentWidget(data: d.toMap(), fontSize: 12)),
           ],
           if (submission.attachments?.isNotEmpty ?? false) ...[
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
             _buildSectionHeader('Attachments'),
-            ...submission.attachments!.map((d) => CustomContentWidget(data: d.toMap())),
+            ...submission.attachments!.map((d) => CustomContentWidget(data: d.toMap(), fontSize: 12)),
           ],
           if ((submission.rubrics?.isNotEmpty ?? false) || submission.feedback != null || submission.grade != null) ...[
             Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: Divider(
-                height: 1,
-                thickness: 0.5,
-                color: Theme.of(context).dividerColor,
-              ),
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Divider(height: 1, color: _borderColor),
             ),
             Row(
               children: [
-                Icon(EvaIcons.messageSquareOutline, size: 20, color: Theme.of(context).primaryColor),
-                const SizedBox(width: 10),
+                Icon(EvaIcons.messageSquareOutline, size: 16, color: Theme.of(context).primaryColor),
+                const SizedBox(width: 8),
                 Text(
                   'Instructor Feedback',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _textMain),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             if (submission.rubrics?.isNotEmpty ?? false) ...[
               Container(
                 decoration: BoxDecoration(
-                  border: Border(left: BorderSide(color: Colors.green.withOpacity(0.5), width: 3)),
+                  border: Border(left: BorderSide(color: const Color(0xFF10B981).withOpacity(0.5), width: 2)),
                 ),
-                padding: const EdgeInsets.only(left: 12),
+                padding: const EdgeInsets.only(left: 10),
                 child: Column(
                   children: submission.rubrics!
                       .map(
                         (r) => Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.only(bottom: 6),
                           child: Row(
                             children: [
                               Expanded(
-                                child: Text(r['description'] ?? '', style: const TextStyle(fontStyle: FontStyle.italic)),
+                                child: Text(
+                                  r['description'] ?? '',
+                                  style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: _textSub),
+                                ),
                               ),
                               Text(
                                 '+${r['score']}',
-                                style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green),
+                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 11, color: Color(0xFF10B981)),
                               ),
                             ],
                           ),
@@ -1086,15 +901,16 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
               ),
             ],
             if (submission.feedback != null) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.blue.withOpacity(0.03),
+                  color: _scaffoldBg,
                   borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: _borderColor),
                 ),
-                child: Text(submission.feedback!, style: const TextStyle(height: 1.5)),
+                child: Text(submission.feedback!, style: TextStyle(fontSize: 11, height: 1.5, color: _textMain)),
               ),
             ],
             if (submission.grade != null) ...[
@@ -1105,28 +921,14 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                   builder: (context) {
                     final int grade = submission.grade!;
                     final int totalPossible = widget.activity.taskRubric?.fold<int>(0, (sum, item) => sum + ((item['score'] as int?) ?? 0)) ?? 0;
-
-                    String gradeString;
-                    if (totalPossible > 0) {
-                      final double percentage = (grade / totalPossible) * 100;
-                      gradeString = '$grade/$totalPossible (${percentage.toStringAsFixed(0)}%)';
-                    } else {
-                      gradeString = '$grade';
-                    }
-
+                    String gradeString = totalPossible > 0 ? '$grade/$totalPossible (${((grade / totalPossible) * 100).toStringAsFixed(0)}%)' : '$grade';
                     return Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          'Final Grade: ',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).hintColor),
-                        ),
+                        Text('Final Grade: ', style: TextStyle(fontSize: 11, color: _textSub)),
                         Text(
                           gradeString,
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: Colors.green,
-                          ),
+                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF10B981)),
                         ),
                       ],
                     );
@@ -1136,13 +938,12 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
             ],
           ],
 
-          // --- SUBMISSION LOG SECTION ---
           if (submission.submissionLog != null && submission.submissionLog!.isNotEmpty) ...[
             Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: Divider(height: 1, thickness: 0.5, color: Theme.of(context).dividerColor),
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Divider(height: 1, color: _borderColor),
             ),
-            _buildSectionHeader('Submission Activity'),
+            _buildSectionHeader('Activity Log'),
             const SizedBox(height: 8),
             Builder(
               builder: (context) {
@@ -1153,37 +954,33 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                   physics: const NeverScrollableScrollPhysics(),
                   padding: EdgeInsets.zero,
                   itemCount: logs.length,
-                  itemBuilder: (context, index) {
-                    final log = logs[index];
-                    final isLast = index == logs.length - 1;
-                    return _buildTimelineItem(log, isLast);
-                  },
+                  itemBuilder: (context, index) => _buildTimelineItem(logs[index], index == logs.length - 1),
                 );
               },
             ),
           ],
 
           if (!isEditing.value && submission.status == 'pending' && (controller.isTeacherOrAdmin() || submission.submittedBy == userController.userData.value?.id)) ...[
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
             Align(
               alignment: Alignment.centerRight,
               child: SizedBox(
-                width: 160,
+                width: 140,
                 child: DynamicButton(
                   onTap: () => _editSubmission(submission),
                   builder: (isHovered) => Row(
                     mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(EvaIcons.editOutline, size: 18, color: Colors.white),
-                      const SizedBox(width: 8),
-                      const Text(
+                    children: const [
+                      Icon(EvaIcons.editOutline, size: 16, color: Colors.white),
+                      SizedBox(width: 6),
+                      Text(
                         'Edit Response',
-                        style: TextStyle(fontSize: 13, color: Colors.white, fontWeight: FontWeight.bold),
+                        style: TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.w600),
                       ),
                     ],
                   ),
-                  backgroundColor: Theme.of(context).primaryColor,
-                  hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
+                  backgroundColor: Theme.of(context).primaryColor, // Solid, no shadow dirtying
+                  hoverColor: Theme.of(context).primaryColor.withOpacity(0.9),
                 ),
               ),
             ),

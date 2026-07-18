@@ -39,14 +39,19 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
   final ScrollController _scrollController = ScrollController();
   final ValueNotifier<bool> _isScrolled = ValueNotifier<bool>(false);
 
-  // --- VIBRANT CUSTOM COLORS ---
-  final Color _vibrantGreen = const Color(0xFF00C853); // Emerald
-  final Color _vibrantRed = const Color(0xFFD50000); // Red
-  final Color _vibrantOrange = const Color(0xFFFFAB00); // Amber
-  final Color _vibrantMissing = const Color(0xFFCFD8DC); // Blue Grey
+  // --- Design Variables ---
+  bool get _isDark => Theme.of(context).brightness == Brightness.dark;
+  Color get _cardBg => Theme.of(context).cardColor;
+  Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.05) : Theme.of(context).dividerColor.withOpacity(0.08);
+  Color get _textMain => Theme.of(context).colorScheme.onSurface;
+  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.6);
 
-  // --- SUBTLE DIVIDER COLOR ---
-  final Color _subtleDivider = Colors.grey.withOpacity(0.08);
+  // --- Muted Vibrant Colors (Modern Futuristic) ---
+  final Color _solidGreen = const Color(0xFF10B981);
+  final Color _solidRed = const Color(0xFFEF4444);
+  final Color _solidOrange = const Color(0xFFF59E0B);
+  final Color _solidMissing = const Color(0xFF94A3B8);
 
   @override
   void initState() {
@@ -67,20 +72,22 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
   }
 
   // --- LOGIC HELPERS ---
-
   void _showDeleteSubmissionDialog(TaskSubmission submission) {
     if (!mounted) return;
     showDialog(
       context: context,
       builder: (BuildContext dialogContext) => AlertDialog(
-        backgroundColor: Theme.of(context).cardColor,
+        backgroundColor: _cardBg,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Confirm Deletion'),
-        content: const Text('Are you sure you want to delete this submission?'),
+        title: Text(
+          'Confirm Deletion',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: _textMain),
+        ),
+        content: Text('Are you sure you want to delete this submission?', style: TextStyle(fontSize: 13, color: _textSub)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: Text('Cancel', style: TextStyle(color: Colors.grey.shade600)),
+            child: Text('Cancel', style: TextStyle(color: _textSub)),
           ),
           TextButton(
             onPressed: () async {
@@ -95,8 +102,6 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
   }
 
   void _showSubmissionDetailDialog(UserModel? user, dynamic group, TaskSubmission? submission, int maxScore) {
-    final cardColor = Theme.of(context).cardColor;
-
     int currentScore = _calculateSubmissionScore(submission);
     final passingGrade = widget.activity.taskPassingGrade ?? 0;
     double percentage = maxScore > 0 ? (currentScore / maxScore * 100) : 0;
@@ -104,16 +109,17 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
     bool hasScore = submission != null && submission.rubrics != null && submission.rubrics!.isNotEmpty;
 
     String titleName = user?.name ?? "Group ${group?.toString() ?? ''}";
-    if (group != null && group is! String) {
-      titleName = "Group Submission";
-    }
+    if (group != null && group is! String) titleName = "Group Submission";
 
     showDialog(
       context: context,
       builder: (context) => Dialog(
-        backgroundColor: cardColor,
+        backgroundColor: _cardBg,
         insetPadding: const EdgeInsets.all(16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: _borderColor),
+        ),
         child: Container(
           width: 500,
           constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.85),
@@ -121,15 +127,18 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
             children: [
               // Header
               Padding(
-                padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
                 child: Row(
                   children: [
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(titleName, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                          const SizedBox(height: 12),
+                          Text(
+                            titleName,
+                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: _textMain),
+                          ),
+                          const SizedBox(height: 8),
                           Wrap(
                             spacing: 8,
                             runSpacing: 8,
@@ -140,7 +149,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                                 _buildPassingBadge(isPassed),
                                 Text(
                                   "$currentScore/$maxScore pts",
-                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Theme.of(context).textTheme.bodyLarge?.color),
+                                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: _textMain),
                                 ),
                               ],
                             ],
@@ -149,77 +158,78 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(EvaIcons.close),
+                      icon: Icon(EvaIcons.close, color: _textSub, size: 20),
                       onPressed: () => Navigator.pop(context),
                     ),
                   ],
                 ),
               ),
-              Divider(height: 1, color: _subtleDivider),
+              Divider(height: 1, color: _borderColor),
 
               // Content
               Expanded(
                 child: submission == null
-                    ? const Center(
-                        child: Text("No submission record found.", style: TextStyle(color: Colors.grey)),
+                    ? Center(
+                        child: Text("No submission record found.", style: TextStyle(color: _textSub, fontSize: 12)),
                       )
                     : SingleChildScrollView(
-                        padding: const EdgeInsets.all(24),
+                        padding: const EdgeInsets.all(20),
+                        physics: const BouncingScrollPhysics(),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Feedback
                             if (submission.feedback != null && submission.feedback!.isNotEmpty) ...[
-                              _buildSectionTitle(context, "Teacher Feedback", EvaIcons.messageCircleOutline),
+                              _buildSectionTitle("Teacher Feedback", EvaIcons.messageCircleOutline),
                               const SizedBox(height: 8),
                               Container(
                                 width: double.infinity,
-                                padding: const EdgeInsets.all(16),
+                                padding: const EdgeInsets.all(14),
                                 decoration: BoxDecoration(
                                   color: Theme.of(context).primaryColor.withOpacity(0.05),
                                   borderRadius: BorderRadius.circular(12),
                                   border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.1)),
                                 ),
-                                child: Text(submission.feedback!, style: const TextStyle(height: 1.5)),
+                                child: Text(submission.feedback!, style: TextStyle(height: 1.5, fontSize: 12, color: _textMain)),
                               ),
-                              const SizedBox(height: 24),
+                              const SizedBox(height: 20),
                             ],
-
-                            // Rubric
                             if (submission.rubrics != null && submission.rubrics!.isNotEmpty) ...[
-                              _buildSectionTitle(context, "Rubric Score", EvaIcons.listOutline),
+                              _buildSectionTitle("Rubric Score", EvaIcons.listOutline),
                               const SizedBox(height: 8),
                               ...submission.rubrics!.map((item) {
                                 return Container(
                                   margin: const EdgeInsets.only(bottom: 8),
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                                   decoration: BoxDecoration(
-                                    color: Theme.of(context).scaffoldBackgroundColor,
+                                    color: _scaffoldBg,
                                     borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(color: _subtleDivider),
+                                    border: Border.all(color: _borderColor),
                                   ),
                                   child: Row(
                                     children: [
-                                      Expanded(child: Text(item['description'] ?? 'Criteria')),
+                                      Expanded(
+                                        child: Text(item['description'] ?? 'Criteria', style: TextStyle(fontSize: 12, color: _textMain)),
+                                      ),
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                         decoration: BoxDecoration(
-                                          color: Theme.of(context).cardColor,
+                                          color: _cardBg,
                                           borderRadius: BorderRadius.circular(6),
-                                          border: Border.all(color: _subtleDivider),
+                                          border: Border.all(color: _borderColor),
                                         ),
-                                        child: Text("${item['score']} pts", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                                        child: Text(
+                                          "${item['score']} pts",
+                                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11, color: _textMain),
+                                        ),
                                       ),
                                     ],
                                   ),
                                 );
                               }),
-                              const SizedBox(height: 24),
+                              const SizedBox(height: 20),
                             ],
-
-                            // Timeline
-                            _buildSectionTitle(context, "Submission History", EvaIcons.clockOutline),
-                            const SizedBox(height: 16),
+                            _buildSectionTitle("Submission History", EvaIcons.clockOutline),
+                            const SizedBox(height: 12),
                             if (submission.submissionLog != null && submission.submissionLog!.isNotEmpty)
                               Builder(
                                 builder: (context) {
@@ -232,16 +242,15 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                                     itemCount: logs.length,
                                     itemBuilder: (context, index) {
                                       final log = logs[index];
-                                      final isLast = index == logs.length - 1;
-                                      return _buildTimelineItem(context, log, isLast);
+                                      return _buildTimelineItem(log, index == logs.length - 1);
                                     },
                                   );
                                 },
                               )
                             else
-                              const Text(
+                              Text(
                                 "No history logs available.",
-                                style: TextStyle(color: Colors.grey, fontStyle: FontStyle.italic),
+                                style: TextStyle(color: _textSub, fontStyle: FontStyle.italic, fontSize: 12),
                               ),
                           ],
                         ),
@@ -249,7 +258,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
               ),
 
               // Bottom Action Bar
-              Divider(height: 1, color: _subtleDivider),
+              Divider(height: 1, color: _borderColor),
               Padding(
                 padding: const EdgeInsets.all(16.0),
                 child: Row(
@@ -262,8 +271,8 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                           _showDeleteSubmissionDialog(submission);
                         },
                         icon: const Icon(EvaIcons.trash2Outline, size: 16),
-                        style: TextButton.styleFrom(foregroundColor: _vibrantRed),
-                        label: const Text("Delete"),
+                        style: TextButton.styleFrom(foregroundColor: _solidRed),
+                        label: const Text("Delete", style: TextStyle(fontSize: 12)),
                       ),
                     const SizedBox(width: 8),
                     ElevatedButton.icon(
@@ -276,11 +285,12 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Theme.of(context).primaryColor,
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                         elevation: 0,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
-                      icon: const Icon(EvaIcons.editOutline, size: 18),
-                      label: const Text("Review Submission", style: TextStyle(fontSize: 13, color: Colors.white)),
+                      icon: const Icon(EvaIcons.editOutline, size: 16),
+                      label: const Text("Review", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                     ),
                   ],
                 ),
@@ -329,34 +339,21 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
     return submission.rubrics!.fold<int>(0, (sum, item) => sum + (item['score'] as int? ?? 0));
   }
 
-  // --- STATS CALCULATION (Updated with Status Logic) ---
   Map<String, dynamic> _calculateStats() {
     final submissions = controller.submissions;
-
-    int acceptedCount = 0;
-    int rejectedCount = 0;
-    int pendingCount = 0;
+    int acceptedCount = 0, rejectedCount = 0, pendingCount = 0;
 
     for (var sub in submissions) {
       final s = sub.status?.toLowerCase() ?? '';
-
-      if (s == 'accepted' || s == 'reviewed_accepted') {
+      if (s == 'accepted' || s == 'reviewed_accepted')
         acceptedCount++;
-      } else if (s == 'rejected' || s == 'reviewed_rejected') {
+      else if (s == 'rejected' || s == 'reviewed_rejected')
         rejectedCount++;
-      } else {
-        // Includes 'pending', 'initial_submit', 'reviewed_pending'
+      else
         pendingCount++;
-      }
     }
 
-    int totalExpected = 0;
-    bool isGroup = widget.activity.taskIsGroupTask?[widget.classroomId] == true;
-    if (isGroup) {
-      totalExpected = widget.activity.taskGroups?[widget.classroomId]?.length ?? 0;
-    } else {
-      totalExpected = controller.students.length;
-    }
+    int totalExpected = widget.activity.taskIsGroupTask?[widget.classroomId] == true ? (widget.activity.taskGroups?[widget.classroomId]?.length ?? 0) : controller.students.length;
 
     int submittedTotal = submissions.length;
     int missingCount = (totalExpected - submittedTotal).clamp(0, totalExpected);
@@ -380,306 +377,327 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
     super.dispose();
   }
 
+  PreferredSizeWidget _buildCompactAppBar() {
+    return AppBar(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: true,
+      iconTheme: IconThemeData(color: _textMain),
+      leading: IconButton(
+        onPressed: () => AppRoutes.goBack(context: context),
+        icon: const Icon(EvaIcons.arrowBack, size: 22),
+      ),
+      title: ValueListenableBuilder<bool>(
+        valueListenable: _isScrolled,
+        builder: (context, scrolled, _) {
+          return AnimatedOpacity(
+            duration: const Duration(milliseconds: 200),
+            opacity: scrolled ? 1.0 : 0.0,
+            child: Text(
+              widget.activity.title.toUpperCase(),
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textSub, letterSpacing: 1.2),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDesktop = ResponsiveBuilder.isDesktop(context);
-    final padding = EdgeInsets.symmetric(horizontal: isDesktop ? desktopContentPadding : kSpacing);
-    final cardColor = Theme.of(context).cardColor;
-    final scaffoldColor = Theme.of(context).scaffoldBackgroundColor;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final bool isGroupTask = widget.activity.taskIsGroupTask?[widget.classroomId] == true;
 
     return Scaffold(
-      backgroundColor: scaffoldColor,
+      backgroundColor: _scaffoldBg,
+      appBar: _buildCompactAppBar(),
       body: Obx(() {
         final stats = _calculateStats();
 
-        return CustomScrollView(
-          controller: _scrollController,
-          slivers: [
-            // --- APP BAR ---
-            SliverAppBar(
-              pinned: true,
-              backgroundColor: isDark ? cardColor : scaffoldColor,
-              elevation: _isScrolled.value ? 1 : 0,
-              surfaceTintColor: Colors.transparent,
-              leading: IconButton(
-                icon: const Icon(EvaIcons.arrowBack),
-                onPressed: () => AppRoutes.goBack(context: context),
+        return Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1000),
+            child: Container(
+              height: double.infinity,
+              margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
+              decoration: BoxDecoration(
+                color: _cardBg,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                boxShadow: [
+                  if (isDesktop && !_isDark) BoxShadow(color: Theme.of(context).primaryColor.withOpacity(0.08), blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10)),
+                ],
+                border: Border.all(color: _borderColor, width: 1),
               ),
-              centerTitle: true,
-              title: ValueListenableBuilder<bool>(
-                valueListenable: _isScrolled,
-                builder: (context, scrolled, _) {
-                  return AnimatedOpacity(
-                    duration: const Duration(milliseconds: 200),
-                    opacity: scrolled ? 1.0 : 0.0,
-                    child: Text(
-                      widget.activity.title,
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                    ),
-                  );
-                },
-              ),
-            ),
-
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: padding,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // 1. HEADER
-                    Text(
-                      widget.activity.title,
-                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, height: 1.2),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      widget.activity.briefDescription ?? "Manage submissions, review work, and grade students.",
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Colors.grey.withOpacity(0.8),
-                        height: 1.5,
-                      ),
-                    ),
-
-                    const SizedBox(height: 24),
-
-                    // 2. STATISTICS SECTION (GRADIENT CARD)
-                    _buildGradientStatsSection(context, stats),
-
-                    const SizedBox(height: 24),
-
-                    // 3. INSTRUCTIONS (Collapsible)
-                    Card(
-                      elevation: 0,
-                      color: cardColor,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: BorderSide(color: Colors.grey.withOpacity(isDark ? 0.1 : 0.2)),
-                      ),
-                      child: Theme(
-                        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-                        child: ExpansionTile(
-                          tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                          leading: CircleAvatar(
-                            backgroundColor: Colors.amber.withOpacity(0.1),
-                            child: const Icon(EvaIcons.bulbOutline, color: Colors.amber, size: 20),
-                          ),
-                          title: const Text("Instruction & Rubric", style: TextStyle(fontWeight: FontWeight.w600)),
-                          subtitle: Text("Due: ${_formatDate(widget.activity.classSchedules?[widget.classroomId]?['endTime'])}", style: const TextStyle(fontSize: 12, color: Colors.grey)),
+              child: ClipRRect(
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                child: CustomScrollView(
+                  controller: _scrollController,
+                  physics: const BouncingScrollPhysics(),
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(horizontal: isDesktop ? 32.0 : 16.0, vertical: 24),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Divider(height: 24, color: _subtleDivider),
-                                  if (widget.activity.taskContent != null) ...widget.activity.taskContent!.map((c) => CustomContentWidget(data: c)),
+                            // 1. HEADER
+                            Text(
+                              widget.activity.title,
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _textMain, letterSpacing: -0.2),
+                            ),
+                            if ((widget.activity.briefDescription ?? '').isNotEmpty) ...[
+                              const SizedBox(height: 6),
 
-                                  if ((widget.activity.taskRubric ?? []).isNotEmpty) ...[
-                                    const SizedBox(height: 20),
-                                    const Text("Grading Rubric", style: TextStyle(fontWeight: FontWeight.bold)),
-                                    const SizedBox(height: 10),
-                                    Container(
-                                      decoration: BoxDecoration(
-                                        border: Border.all(color: Colors.grey.withOpacity(0.15)),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
+                              Text(
+                                widget.activity.briefDescription ?? "Manage submissions, review work, and grade students.",
+                                style: TextStyle(fontSize: 12, color: _textSub, height: 1.5),
+                              ),
+                            ],
+
+                            const SizedBox(height: 24),
+
+                            // 2. STATISTICS
+                            _buildGradientStatsSection(stats),
+                            const SizedBox(height: 24),
+
+                            // 3. INSTRUCTIONS (Collapsible)
+                            Container(
+                              decoration: BoxDecoration(
+                                color: _scaffoldBg,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: _borderColor),
+                              ),
+                              child: Theme(
+                                data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                                child: ExpansionTile(
+                                  initiallyExpanded: true,
+                                  tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                                  leading: CircleAvatar(
+                                    backgroundColor: Colors.amber.withOpacity(0.1),
+                                    radius: 16,
+                                    child: const Icon(EvaIcons.bulbOutline, color: Colors.amber, size: 16),
+                                  ),
+                                  title: Text(
+                                    "Instruction & Rubric",
+                                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: _textMain),
+                                  ),
+                                  subtitle: Text("Due: ${_formatDate(widget.activity.classSchedules?[widget.classroomId]?['endTime'])}", style: TextStyle(fontSize: 11, color: _textSub)),
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                                       child: Column(
-                                        children: widget.activity.taskRubric!.map((item) {
-                                          return Container(
-                                            padding: const EdgeInsets.all(12),
-                                            decoration: BoxDecoration(
-                                              border: Border(bottom: BorderSide(color: Colors.grey.withOpacity(0.1))),
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Divider(height: 16, color: _borderColor),
+                                          if (widget.activity.taskContent != null) ...widget.activity.taskContent!.map((c) => CustomContentWidget(data: c, fontSize: 12)),
+                                          if ((widget.activity.taskRubric ?? []).isNotEmpty) ...[
+                                            const SizedBox(height: 16),
+                                            Text(
+                                              "Grading Rubric",
+                                              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: _textMain),
                                             ),
-                                            child: Row(
-                                              children: [
-                                                Expanded(child: Text(item['description'] ?? '', style: const TextStyle(fontSize: 13))),
-                                                const SizedBox(width: 8),
-                                                Container(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                                  decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor, borderRadius: BorderRadius.circular(4)),
-                                                  child: Text("${item['score']} pts", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
-                                                ),
-                                              ],
+                                            const SizedBox(height: 8),
+                                            Container(
+                                              decoration: BoxDecoration(
+                                                border: Border.all(color: _borderColor),
+                                                borderRadius: BorderRadius.circular(8),
+                                              ),
+                                              child: Column(
+                                                children: widget.activity.taskRubric!.map((item) {
+                                                  return Container(
+                                                    padding: const EdgeInsets.all(10),
+                                                    decoration: BoxDecoration(
+                                                      border: Border(bottom: BorderSide(color: _borderColor)),
+                                                    ),
+                                                    child: Row(
+                                                      children: [
+                                                        Expanded(
+                                                          child: Text(item['description'] ?? '', style: TextStyle(fontSize: 11, color: _textSub)),
+                                                        ),
+                                                        const SizedBox(width: 8),
+                                                        Container(
+                                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                          decoration: BoxDecoration(
+                                                            color: _cardBg,
+                                                            borderRadius: BorderRadius.circular(4),
+                                                            border: Border.all(color: _borderColor),
+                                                          ),
+                                                          child: Text(
+                                                            "${item['score']} pts",
+                                                            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 10, color: _textMain),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  );
+                                                }).toList(),
+                                              ),
                                             ),
-                                          );
-                                        }).toList(),
+                                          ],
+                                        ],
                                       ),
                                     ),
                                   ],
-                                ],
+                                ),
                               ),
                             ),
+                            const SizedBox(height: 32),
+
+                            // 4. LIST HEADER
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  isGroupTask ? "Group List" : "Student List",
+                                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _textMain),
+                                ),
+                                Text(
+                                  "${stats['submitted']} / ${stats['total']} Submitted",
+                                  style: TextStyle(color: _textSub, fontSize: 11, fontWeight: FontWeight.w600),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+
+                            // 5. LIST
+                            if (!controller.isStudentLoaded.value)
+                              const Center(
+                                child: Padding(padding: EdgeInsets.all(20), child: LoadingAnimationWidget(height: 30)),
+                              )
+                            else if (controller.students.isEmpty)
+                              Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(20),
+                                  child: Text("No students enrolled.", style: TextStyle(color: _textSub, fontSize: 12)),
+                                ),
+                              )
+                            else
+                              _buildSubmissionList(maxScore: stats['maxScore'], isGroupTask: isGroupTask),
+
+                            const SizedBox(height: 40),
+
+                            // 6. DELETE BUTTON
+                            if (controller.submissions.isNotEmpty)
+                              Center(
+                                child: TextButton.icon(
+                                  onPressed: () => controller.deleteAllSubmissions(context),
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: _solidRed,
+                                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                      side: BorderSide(color: _solidRed.withOpacity(0.2)),
+                                    ),
+                                  ),
+                                  icon: const Icon(EvaIcons.trash2Outline, size: 16),
+                                  label: const Text("Delete All Submissions", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                ),
+                              ),
+                            const SizedBox(height: 40),
                           ],
                         ),
                       ),
                     ),
-
-                    const SizedBox(height: 32),
-
-                    // 4. LIST HEADER
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          isGroupTask ? "Group List" : "Student List",
-                          style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-                        ),
-                        Text(
-                          "${stats['submitted']} / ${stats['total']} Submitted",
-                          style: TextStyle(color: Colors.grey.withOpacity(0.8), fontSize: 13, fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-
-                    // 5. LIST
-                    if (!controller.isStudentLoaded.value)
-                      Center(child: LoadingAnimationWidget())
-                    else if (controller.students.isEmpty)
-                      const Center(
-                        child: Padding(padding: EdgeInsets.all(20), child: Text("No students enrolled.")),
-                      )
-                    else
-                      _buildSubmissionList(context, stats['maxScore']),
-
-                    const SizedBox(height: 50),
-
-                    // 6. DELETE BUTTON
-                    if (controller.submissions.isNotEmpty)
-                      Center(
-                        child: TextButton.icon(
-                          onPressed: () => controller.deleteAllSubmissions(context),
-                          style: TextButton.styleFrom(
-                            foregroundColor: Colors.red,
-                            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              side: BorderSide(color: Colors.red.withOpacity(0.3)),
-                            ),
-                          ),
-                          icon: const Icon(EvaIcons.trash2Outline),
-                          label: const Text("Delete All Submissions"),
-                        ),
-                      ),
-                    const SizedBox(height: 50),
                   ],
                 ),
               ),
             ),
-          ],
+          ),
         );
       }),
     );
   }
 
-  // ================= STATISTICS SECTION (GRADIENT CARD) =================
-
-  Widget _buildGradientStatsSection(BuildContext context, Map<String, dynamic> stats) {
-    // Data for chart
+  // --- STATS CARD (Solid Gradient for Clean Shadows) ---
+  Widget _buildGradientStatsSection(Map<String, dynamic> stats) {
     final List<Map<String, dynamic>> chartData = [
-      {'value': stats['accepted'], 'color': _vibrantGreen, 'label': 'Accepted'},
-      {'value': stats['rejected'], 'color': _vibrantRed, 'label': 'Rejected'},
-      {'value': stats['pending'], 'color': _vibrantOrange, 'label': 'Pending'},
-      {'value': stats['missing'], 'color': _vibrantMissing, 'label': 'Missing'},
+      {'value': stats['accepted'], 'color': _solidGreen, 'label': 'Accepted'},
+      {'value': stats['rejected'], 'color': _solidRed, 'label': 'Rejected'},
+      {'value': stats['pending'], 'color': _solidOrange, 'label': 'Pending'},
+      {'value': stats['missing'], 'color': _solidMissing, 'label': 'Missing'},
     ];
-
     final activeData = chartData.where((e) => (e['value'] as int) > 0).toList();
+    int percent = stats['total'] > 0 ? ((stats['submitted'] / stats['total']) * 100).toInt() : 0;
 
-    // Calculate Completion Percentage
-    int submitted = stats['submitted'];
-    int total = stats['total'];
-    int percent = total > 0 ? ((submitted / total) * 100).toInt() : 0;
+    // Use solid color for gradient to avoid dirty shadows
+    final primary = Theme.of(context).primaryColor;
+    final secondary = Color.alphaBlend(Colors.black.withOpacity(0.2), primary);
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        // BEAUTIFUL DEEP GRADIENT
-        gradient: AppTheme.primaryGradient,
-        borderRadius: BorderRadius.circular(20),
+        gradient: LinearGradient(colors: [primary, secondary], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        borderRadius: BorderRadius.circular(16),
         boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF5B86E5).withOpacity(0.4),
-            blurRadius: 16,
-            offset: const Offset(0, 8),
-          ),
+          if (!_isDark) BoxShadow(color: primary.withOpacity(0.3), blurRadius: 15, offset: const Offset(0, 6)),
         ],
       ),
       child: Row(
         children: [
-          // PIE CHART with CENTER TEXT
           SizedBox(
-            width: 110,
-            height: 110,
+            width: 80,
+            height: 80,
             child: Stack(
               alignment: Alignment.center,
               children: [
                 activeData.isEmpty
-                    ? Center(child: Icon(Icons.pie_chart, size: 50, color: Colors.white.withOpacity(0.5)))
+                    ? Center(child: Icon(Icons.pie_chart, size: 40, color: Colors.white.withOpacity(0.4)))
                     : CustomPaint(
-                        size: const Size(110, 110),
+                        size: const Size(80, 80),
                         painter: _SimplePieChartPainter(
                           values: activeData.map((e) => (e['value'] as int).toDouble()).toList(),
                           colors: activeData.map((e) => e['color'] as Color).toList(),
                         ),
                       ),
-                // Center Percentage Text
                 Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
                       "$percent%",
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 22,
-                        shadows: [Shadow(color: Colors.black26, blurRadius: 4)],
-                      ),
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16),
                     ),
                     const Text(
                       "Done",
-                      style: TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.bold),
+                      style: TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w600),
                     ),
                   ],
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 32),
-
-          // LEGEND
+          const SizedBox(width: 24),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
                   "Task Overview",
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.white),
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Colors.white),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 Wrap(
-                  spacing: 16,
-                  runSpacing: 12,
+                  spacing: 12,
+                  runSpacing: 8,
                   children: chartData.map((item) {
                     return Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Container(
-                          width: 10,
-                          height: 10,
+                          width: 8,
+                          height: 8,
                           decoration: BoxDecoration(
                             color: item['color'],
                             shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 1.5),
+                            border: Border.all(color: Colors.white, width: 1),
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
                         Text(
                           "${item['value']} ${item['label']}",
-                          style: TextStyle(fontSize: 13, color: Colors.white.withOpacity(0.9), fontWeight: FontWeight.w500),
+                          style: TextStyle(fontSize: 11, color: Colors.white.withOpacity(0.9), fontWeight: FontWeight.w500),
                         ),
                       ],
                     );
@@ -693,11 +711,8 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
     );
   }
 
-  // ================= LIST BUILDERS =================
-
-  Widget _buildSubmissionList(BuildContext context, int maxScore) {
-    bool isGroupTask = widget.activity.taskIsGroupTask != null && widget.activity.taskIsGroupTask![widget.classroomId] == true;
-
+  // --- LIST BUILDERS ---
+  Widget _buildSubmissionList({required int maxScore, required bool isGroupTask}) {
     if (isGroupTask && widget.activity.taskGroups != null) {
       final groups = widget.activity.taskGroups![widget.classroomId] ?? [];
       return ListView.separated(
@@ -705,16 +720,11 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
         physics: const NeverScrollableScrollPhysics(),
         padding: EdgeInsets.zero,
         itemCount: groups.length,
-        separatorBuilder: (_, __) => SizedBox(
-          height: 12,
-          child: Center(
-            child: Container(height: 1, width: double.infinity, color: _subtleDivider),
-          ),
-        ),
+        separatorBuilder: (_, __) => const SizedBox(height: 8),
         itemBuilder: (context, index) {
           final group = groups[index];
           final submission = controller.submissions.firstWhereOrNull((e) => e.groupId == group.groupId);
-          return _buildGroupTile(context, group, submission, index + 1, maxScore);
+          return _buildGroupTile(group, submission, index + 1, maxScore);
         },
       );
     } else {
@@ -723,28 +733,19 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
         physics: const NeverScrollableScrollPhysics(),
         padding: EdgeInsets.zero,
         itemCount: controller.students.length,
-        separatorBuilder: (_, __) => SizedBox(
-          height: 12,
-          child: Center(
-            child: Container(height: 1, width: double.infinity, color: _subtleDivider),
-          ),
-        ),
+        separatorBuilder: (_, __) => const SizedBox(height: 8),
         itemBuilder: (context, index) {
           final student = controller.students[index];
           final submission = controller.submissions.firstWhereOrNull((e) => (e.studentIds ?? []).contains(student.id));
-          return _buildStudentTile(context, student, submission, maxScore);
+          return _buildStudentTile(student, submission, maxScore);
         },
       );
     }
   }
 
-  // --- STUDENT TILE ---
-  Widget _buildStudentTile(BuildContext context, UserModel student, TaskSubmission? submission, int maxScore) {
+  Widget _buildStudentTile(UserModel student, TaskSubmission? submission, int maxScore) {
     String status = submission?.status ?? 'pending';
     if (submission == null) status = 'not_submitted';
-
-    final cardColor = Theme.of(context).cardColor;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     int currentScore = _calculateSubmissionScore(submission);
     final passingGrade = widget.activity.taskPassingGrade ?? 0;
@@ -752,46 +753,49 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
     bool isPassed = percentage >= passingGrade;
     bool hasScore = submission != null && submission.rubrics != null && submission.rubrics!.isNotEmpty;
 
-    return Card(
-      elevation: 0,
-      color: cardColor,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.grey.withOpacity(isDark ? 0.05 : 0.2)),
+    return Container(
+      decoration: BoxDecoration(
+        color: _scaffoldBg,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: _borderColor),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
         onTap: () => _showSubmissionDetailDialog(student, null, submission, maxScore),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Row(
             children: [
               ImageWidget(
-                width: 44,
-                height: 44,
-                borderRadius: 22,
+                width: 36,
+                height: 36,
+                borderRadius: 18,
                 imageUrl: student.image,
                 bgColor: AppHelper.getBgImageColor(student.id),
                 initial: AppHelper.getInitials(student.name),
+                initialFontSize: 12,
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(student.name ?? "Unknown", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                    const SizedBox(height: 8),
+                    Text(
+                      student.name ?? "Unknown",
+                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: _textMain),
+                    ),
+                    const SizedBox(height: 4),
                     Wrap(
-                      spacing: 8,
+                      spacing: 6,
                       runSpacing: 4,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        _buildStatusBadge(submission == null ? 'not_submitted' : status),
+                        _buildStatusBadge(status),
                         if (hasScore) ...[
                           _buildPassingBadge(isPassed),
                           Text(
                             "$currentScore/$maxScore pts",
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.7)),
+                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: _textSub),
                           ),
                         ],
                       ],
@@ -799,7 +803,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                   ],
                 ),
               ),
-              Icon(EvaIcons.infoOutline, color: Theme.of(context).primaryColor.withOpacity(0.5)),
+              Icon(EvaIcons.chevronRight, size: 16, color: _textSub),
             ],
           ),
         ),
@@ -807,149 +811,144 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
     );
   }
 
-  // --- GROUP TILE ---
-  Widget _buildGroupTile(BuildContext context, dynamic group, TaskSubmission? submission, int groupIndex, int maxScore) {
+  Widget _buildGroupTile(dynamic group, TaskSubmission? submission, int groupIndex, int maxScore) {
     UserModel? leader = _getStudent(group.leaderId);
-    final cardColor = Theme.of(context).cardColor;
-    final primaryColor = Theme.of(context).primaryColor;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     String status = submission?.status ?? 'pending';
     if (submission == null) status = 'not_submitted';
-    int currentScore = _calculateSubmissionScore(submission);
 
+    int currentScore = _calculateSubmissionScore(submission);
     final passingGrade = widget.activity.taskPassingGrade ?? 0;
     double percentage = maxScore > 0 ? (currentScore / maxScore * 100) : 0;
     bool isPassed = percentage >= passingGrade;
     bool hasScore = submission != null && submission.rubrics != null && submission.rubrics!.isNotEmpty;
 
-    return Card(
-      elevation: 0,
-      color: cardColor,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.grey.withOpacity(isDark ? 0.05 : 0.2)),
+    return Container(
+      decoration: BoxDecoration(
+        color: _scaffoldBg,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: _borderColor),
       ),
-      child: ExpansionTile(
-        shape: const Border(),
-        tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        leading: Container(
-          width: 40,
-          height: 40,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(color: primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
-          child: Text(
-            "G$groupIndex",
-            style: TextStyle(color: primaryColor, fontWeight: FontWeight.bold),
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          tilePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          leading: Container(
+            width: 32,
+            height: 32,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+            child: Text(
+              "G$groupIndex",
+              style: TextStyle(color: Theme.of(context).primaryColor, fontWeight: FontWeight.w700, fontSize: 11),
+            ),
           ),
-        ),
-        title: Text("Group $groupIndex", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text("Leader: ${leader?.name?.split(' ').first ?? 'Unknown'}", style: const TextStyle(fontSize: 12)),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                _buildStatusBadge(status),
-                if (hasScore) ...[
-                  _buildPassingBadge(isPassed),
-                  Text(
-                    "$currentScore/$maxScore pts",
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.7)),
-                  ),
+          title: Text(
+            "Group $groupIndex",
+            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: _textMain),
+          ),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text("Ld: ${leader?.name?.split(' ').first ?? 'Unknown'}", style: TextStyle(fontSize: 11, color: _textSub)),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  _buildStatusBadge(status),
+                  if (hasScore) ...[
+                    _buildPassingBadge(isPassed),
+                    Text(
+                      "$currentScore/$maxScore pts",
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: _textSub),
+                    ),
+                  ],
                 ],
-              ],
+              ),
+            ],
+          ),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    "Members:",
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11, color: _textSub),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: (group.memberIds as List).map<Widget>((memberId) {
+                      final member = _getStudent(memberId);
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: _cardBg,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: _borderColor),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            CircleAvatar(radius: 8, backgroundColor: _textSub, backgroundImage: member?.image != null ? NetworkImage(member!.image!) : null),
+                            const SizedBox(width: 6),
+                            Text(member?.name?.split(' ').first ?? "Unknown", style: TextStyle(fontSize: 10, color: _textMain)),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  if (submission != null) ...[
+                    const SizedBox(height: 12),
+                    ElevatedButton.icon(
+                      onPressed: () => _showSubmissionDetailDialog(null, group, submission, maxScore),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Theme.of(context).primaryColor,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                      icon: const Icon(EvaIcons.eyeOutline, size: 16),
+                      label: const Text("Details", style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ],
         ),
-        trailing: Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(color: Colors.grey.withOpacity(0.1), shape: BoxShape.circle),
-          child: const Icon(EvaIcons.chevronDown, size: 20),
-        ),
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text("Group Members:", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: (group.memberIds as List).map<Widget>((memberId) {
-                    final member = _getStudent(memberId);
-                    return Chip(
-                      avatar: CircleAvatar(
-                        radius: 10,
-                        backgroundImage: member?.image != null ? NetworkImage(member!.image!) : null,
-                        child: member?.image == null ? Text(AppHelper.getInitials(member?.name ?? ""), style: const TextStyle(fontSize: 8)) : null,
-                      ),
-                      label: Text(member?.name ?? "Unknown", style: const TextStyle(fontSize: 11)),
-                      backgroundColor: Colors.grey.withOpacity(isDark ? 0.2 : 0.1),
-                      side: BorderSide.none,
-                    );
-                  }).toList(),
-                ),
-                if (submission != null) ...[
-                  const SizedBox(height: 20),
-                  Center(
-                    child: ElevatedButton.icon(
-                      onPressed: () => _showSubmissionDetailDialog(null, group, submission, maxScore),
-
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: primaryColor,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-                      ),
-                      icon: const Icon(EvaIcons.eyeOutline, size: 18),
-                      label: const Text("Submission Details", style: TextStyle(fontSize: 13, color: Colors.white)),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                ],
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
 
-  // ================= HELPERS FOR BADGES =================
-
-  Widget _buildSectionTitle(BuildContext context, String title, IconData icon) {
+  // --- HELPERS ---
+  Widget _buildSectionTitle(String title, IconData icon) {
     return Row(
       children: [
-        Icon(icon, size: 18, color: Theme.of(context).primaryColor),
-        const SizedBox(width: 8),
-        Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        Icon(icon, size: 16, color: Theme.of(context).primaryColor),
+        const SizedBox(width: 6),
+        Text(
+          title,
+          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: _textMain),
+        ),
       ],
     );
   }
 
-  Widget _buildTimelineItem(BuildContext context, SubmissionLog log, bool isLast) {
-    // Dynamic Node Color based on Status String
+  Widget _buildTimelineItem(SubmissionLog log, bool isLast) {
     Color color;
     String s = log.status.toLowerCase();
-
-    if (s.contains('accepted')) {
-      color = _vibrantGreen;
-    } else if (s.contains('rejected')) {
-      color = _vibrantRed;
-    } else {
-      color = _vibrantOrange;
-    }
-
-    // Format Title
-    String title = log.status.replaceAll('_', ' ').capitalizeFirst ?? log.status;
+    if (s.contains('accepted'))
+      color = _solidGreen;
+    else if (s.contains('rejected'))
+      color = _solidRed;
+    else
+      color = _solidOrange;
 
     return IntrinsicHeight(
       child: Row(
@@ -957,29 +956,31 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
         children: [
           Column(
             children: [
-              // COLORED NODE
               Container(
-                width: 12,
-                height: 12,
+                width: 10,
+                height: 10,
                 decoration: BoxDecoration(
                   color: color,
                   shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 2),
+                  border: Border.all(color: _cardBg, width: 2),
                 ),
               ),
-              if (!isLast) Expanded(child: Container(width: 2, color: Colors.grey.withOpacity(0.2))),
+              if (!isLast) Expanded(child: Container(width: 1.5, color: _borderColor)),
             ],
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 12),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.only(bottom: 24.0),
+              padding: const EdgeInsets.only(bottom: 16.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                  const SizedBox(height: 4),
-                  Text(_formatDate(log.timestamp), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                  Text(
+                    log.status.replaceAll('_', ' ').capitalizeFirst ?? log.status,
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11, color: _textMain),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(_formatDate(log.timestamp), style: TextStyle(fontSize: 10, color: _textSub)),
                 ],
               ),
             ),
@@ -989,69 +990,58 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
     );
   }
 
-  // --- CLEAN SOLID BADGES ---
   Widget _buildStatusBadge(String status) {
     Color color;
     String label;
     String s = status.toLowerCase();
 
-    // Updated Logic Mapping
     if (s == 'accepted' || s == 'reviewed_accepted') {
-      color = _vibrantGreen;
+      color = _solidGreen;
       label = "Accepted";
     } else if (s == 'rejected' || s == 'reviewed_rejected') {
-      color = _vibrantRed;
+      color = _solidRed;
       label = "Rejected";
     } else if (s == 'not_submitted' || s == 'missing') {
-      color = Colors.grey;
+      color = _textSub;
       label = "Missing";
     } else if (s == 'initial_submit') {
-      color = _vibrantOrange;
+      color = _solidOrange;
       label = "Submitted";
     } else {
-      // pending, reviewed_pending, etc
-      color = _vibrantOrange;
+      color = _solidOrange;
       label = "Pending";
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.15),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color, width: 1.0),
+        color: color.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: color.withOpacity(0.3)),
       ),
       child: Text(
         label,
-        style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.bold),
+        style: TextStyle(color: color, fontSize: 9, fontWeight: FontWeight.w600),
       ),
     );
   }
 
-  // --- CLEAN PASSING BADGE ---
   Widget _buildPassingBadge(bool isPassed) {
-    Color color = isPassed ? _vibrantGreen : _vibrantRed;
+    Color color = isPassed ? _solidGreen : _solidRed;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.15),
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: color, width: 1),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
       child: Text(
         isPassed ? "PASSED" : "FAILED",
-        style: TextStyle(color: color, fontSize: 9, fontWeight: FontWeight.w900),
+        style: TextStyle(color: color, fontSize: 8, fontWeight: FontWeight.w700),
       ),
     );
   }
 }
 
-// ================= CHART PAINTER =================
-
 class _SimplePieChartPainter extends CustomPainter {
   final List<double> values;
   final List<Color> colors;
-
   _SimplePieChartPainter({required this.values, required this.colors});
 
   @override
@@ -1065,14 +1055,12 @@ class _SimplePieChartPainter extends CustomPainter {
 
     final paint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 14;
-
+      ..strokeWidth = 10;
     for (int i = 0; i < values.length; i++) {
       final sweepAngle = (values[i] / total) * 2 * pi;
       paint.color = colors[i];
       paint.strokeCap = StrokeCap.round;
-
-      canvas.drawArc(Rect.fromCircle(center: center, radius: radius - 7), startAngle, sweepAngle, false, paint);
+      canvas.drawArc(Rect.fromCircle(center: center, radius: radius - 5), startAngle, sweepAngle, false, paint);
       startAngle += sweepAngle;
     }
   }

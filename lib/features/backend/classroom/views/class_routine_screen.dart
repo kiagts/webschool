@@ -1,12 +1,9 @@
-import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
-import 'package:skulhub/config/themes/app_theme.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
@@ -15,9 +12,6 @@ import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
-import 'package:skulhub/utils/helpers/capitalize.dart';
-
-// Pastikan import model Anda sesuai
 import '../../../../models/schedule/academic_schedule_model.dart';
 
 // --- MODELS ---
@@ -63,7 +57,7 @@ class ClassRoutineController extends GetxController {
   String? runningYear;
   final List<String> days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-  // Palet dasar, nanti akan dirender dengan opacity di UI agar soft
+  // Palet dasar
   final List<Color> _subjectPalette = [
     const Color(0xFF3B82F6), // Soft Blue
     const Color(0xFF8B5CF6), // Soft Purple
@@ -213,22 +207,48 @@ class ClassRoutineScreen extends StatefulWidget {
   State<ClassRoutineScreen> createState() => _ClassRoutineScreenState();
 }
 
-class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
+class _ClassRoutineScreenState extends State<ClassRoutineScreen> with SingleTickerProviderStateMixin {
   late ClassRoutineController controller;
+  late TabController _tabController;
 
-  // Clean Futuristic Pastel Palette
-  final Color _bgScaffold = const Color(0xFFF4F7FC);
-  final Color _primarySoft = const Color(0xFF3B82F6);
-  final Color _accentGlow = const Color(0xFF3B82F6).withOpacity(0.15);
+  final Color _primarySoft = const Color(0xFF5B8DEF);
+
+  bool get _isDark => Theme.of(context).brightness == Brightness.dark;
+  Color get _cardBg => Theme.of(context).cardColor;
+  Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.05) : Theme.of(context).dividerColor.withOpacity(0.08);
+  Color get _textMain => Theme.of(context).colorScheme.onSurface;
+  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
 
   @override
   void initState() {
     super.initState();
     controller = Get.put(ClassRoutineController(classroomId: widget.classroomId), tag: widget.classroomId);
+
+    // Provide a dummy TabController first to avoid initialization errors
+    _tabController = TabController(length: 1, vsync: this);
+
+    // Once data is loaded, re-initialize the TabController properly
+    ever(controller.isLoading, (isLoading) {
+      if (!isLoading && mounted) {
+        final days = controller.dayConfigs.where((config) => config.isActive).map((config) => config.day).toList();
+        if (days.isNotEmpty) {
+          final today = DateFormat('EEEE', 'en_US').format(DateTime.now());
+          int initialIndex = days.indexOf(today);
+          if (initialIndex == -1) initialIndex = 0;
+
+          setState(() {
+            _tabController.dispose();
+            _tabController = TabController(length: days.length, initialIndex: initialIndex, vsync: this);
+          });
+        }
+      }
+    });
   }
 
   @override
   void dispose() {
+    _tabController.dispose();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         Get.delete<ClassRoutineController>(tag: widget.classroomId);
@@ -263,7 +283,6 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
   }
 
   void _showClassDetails(BuildContext context, ClassRoutineEntry entry, Color cardColor) {
-    final theme = Theme.of(context);
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
@@ -271,7 +290,7 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
         return Container(
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: theme.scaffoldBackgroundColor,
+            color: _scaffoldBg,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: Column(
@@ -282,7 +301,7 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
                 child: Container(
                   width: 40,
                   height: 4,
-                  decoration: BoxDecoration(color: theme.dividerColor.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
+                  decoration: BoxDecoration(color: _borderColor, borderRadius: BorderRadius.circular(4)),
                 ),
               ),
               const SizedBox(height: 24),
@@ -308,12 +327,12 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
                       children: [
                         Text(
                           entry.isBreak ? entry.breakConfig!.name : (entry.subjectName ?? "Free Slot"),
-                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18, color: theme.colorScheme.onSurface),
+                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: _textMain),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           entry.timeRange?.format(context) ?? "--:--",
-                          style: TextStyle(color: cardColor, fontWeight: FontWeight.w600, fontSize: 13),
+                          style: TextStyle(color: cardColor, fontWeight: FontWeight.w500, fontSize: 13),
                         ),
                       ],
                     ),
@@ -335,22 +354,21 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
   }
 
   Widget _buildModalRowInfo(BuildContext context, IconData icon, String label, String value) {
-    final theme = Theme.of(context);
     return Row(
       children: [
         Container(
           padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(color: theme.dividerColor.withOpacity(0.05), borderRadius: BorderRadius.circular(8)),
-          child: Icon(icon, size: 16, color: theme.disabledColor),
+          decoration: BoxDecoration(color: _borderColor, borderRadius: BorderRadius.circular(8)),
+          child: Icon(icon, size: 16, color: _textSub),
         ),
         const SizedBox(width: 12),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: TextStyle(fontSize: 11, color: theme.disabledColor)),
+            Text(label, style: TextStyle(fontSize: 11, color: _textSub)),
             Text(
               value,
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: _textMain),
             ),
           ],
         ),
@@ -360,20 +378,15 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final isDesktop = ResponsiveBuilder.isDesktop(context);
 
-    // Edge-to-edge on mobile, soft background on desktop
-    final scaffoldBg = isDesktop ? (isDark ? theme.scaffoldBackgroundColor : _bgScaffold) : theme.cardColor;
-
     return Scaffold(
-      backgroundColor: scaffoldBg,
+      backgroundColor: _scaffoldBg,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
-        iconTheme: IconThemeData(color: isDark ? Colors.white70 : Colors.black87),
+        iconTheme: IconThemeData(color: _textMain),
         centerTitle: true,
         leading: IconButton(
           onPressed: () => Navigator.of(context).pop(),
@@ -384,8 +397,8 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w700,
-            color: isDark ? Colors.white60 : Colors.black54,
-            letterSpacing: 1.5,
+            color: _textSub,
+            letterSpacing: 1.2,
           ),
         ),
       ),
@@ -401,11 +414,11 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Remix.calendar_close_line, size: 36, color: theme.disabledColor.withOpacity(0.4)),
+                Icon(Remix.calendar_close_line, size: 36, color: _textSub.withOpacity(0.4)),
                 const SizedBox(height: 14),
                 Text(
                   AppHelper.translate('no_active_days'),
-                  style: TextStyle(color: theme.disabledColor, fontSize: 13, fontWeight: FontWeight.w500),
+                  style: TextStyle(color: _textSub, fontSize: 13, fontWeight: FontWeight.w500),
                 ),
               ],
             ),
@@ -415,9 +428,9 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
         return LayoutBuilder(
           builder: (context, constraints) {
             if (constraints.maxWidth < 750) {
-              return _buildMobileLayout(context, days, isDark);
+              return _buildMobileLayout(context, days);
             } else {
-              return _buildDesktopLayout(context, days, isDark);
+              return _buildDesktopLayout(context, days);
             }
           },
         );
@@ -426,99 +439,133 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
   }
 
   // ==============================================================
-  // MOBILE LAYOUT (Soft Stacked Layout)
+  // MOBILE LAYOUT (Sticky Headers with CustomScrollView)
   // ==============================================================
-  Widget _buildMobileLayout(BuildContext context, List<String> days, bool isDark) {
-    final theme = Theme.of(context);
-    final today = DateFormat('EEEE', 'en_US').format(DateTime.now());
-    int initialIndex = days.indexOf(today);
-    if (initialIndex == -1) initialIndex = 0;
+  Widget _buildMobileLayout(BuildContext context, List<String> days) {
+    // If the tab controller isn't ready for the days list, show loading
+    if (_tabController.length != days.length) {
+      return const Center(child: LoadingAnimationWidget());
+    }
 
-    return DefaultTabController(
-      length: days.length,
-      initialIndex: initialIndex,
-      child: Column(
-        children: [
-          // 1. Sleek TabBar
-          Container(
-            height: 48,
-            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E1E1E) : const Color(0xFFF8F9FA),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: theme.dividerColor.withOpacity(0.05)),
-            ),
-            child: TabBar(
-              isScrollable: true,
-              tabAlignment: TabAlignment.center,
-              dividerColor: Colors.transparent,
-              indicatorSize: TabBarIndicatorSize.tab,
-              indicatorPadding: const EdgeInsets.all(4),
-              labelPadding: const EdgeInsets.symmetric(horizontal: 20),
-              indicator: BoxDecoration(
-                color: theme.cardColor,
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: [
-                  BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 8, offset: const Offset(0, 2)),
-                ],
-              ),
-              labelColor: _primarySoft,
-              unselectedLabelColor: theme.disabledColor,
-              labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, letterSpacing: 0.5),
-              unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
-              tabs: days.map((day) => Tab(text: day.substring(0, 3).toUpperCase())).toList(),
-            ),
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1000),
+        child: Container(
+          decoration: BoxDecoration(
+            color: _cardBg,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border.all(color: _borderColor, width: 1),
           ),
-
-          // 2. TabBarView Content
-          Expanded(
-            child: TabBarView(
+          child: ClipRRect(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            child: CustomScrollView(
               physics: const BouncingScrollPhysics(),
-              children: days.map((activeDay) {
-                final dayConfig = controller.dayConfigs.firstWhere((c) => c.day == activeDay);
+              slivers: [
+                // 1. Title Area
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(color: _primarySoft.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
+                          child: Icon(Remix.calendar_check_line, color: _primarySoft, size: 20),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                "Weekly Schedule",
+                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: _textMain),
+                              ),
+                              Text(
+                                "Daily routines and breaks",
+                                style: TextStyle(fontSize: 12, color: _textSub),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
 
-                List<ClassRoutineEntry?> entries = [];
-                for (int i = 0; i < dayConfig.slots; i++) {
-                  final slotNum = i + 1;
-                  final entry = controller.routine.firstWhereOrNull((e) => e.day == activeDay && e.slotNumber == slotNum && !e.isBreak);
-                  final time = dayConfig.timeRanges.length >= slotNum ? dayConfig.timeRanges[slotNum - 1] : null;
+                // 2. Sticky TabBar Header
+                SliverPersistentHeader(
+                  pinned: true,
+                  delegate: _SliverAppBarDelegate(
+                    TabBar(
+                      controller: _tabController,
+                      isScrollable: true,
+                      tabAlignment: TabAlignment.center,
+                      dividerColor: _borderColor,
+                      indicatorSize: TabBarIndicatorSize.label,
+                      indicatorColor: _primarySoft,
+                      labelColor: _primarySoft,
+                      unselectedLabelColor: _textSub,
+                      labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12, letterSpacing: 0.5),
+                      unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 12),
+                      tabs: days.map((day) => Tab(text: day.substring(0, 3).toUpperCase())).toList(),
+                    ),
+                    _cardBg,
+                  ),
+                ),
 
-                  if (entry != null) {
-                    entries.add(ClassRoutineEntry(day: activeDay, slotNumber: slotNum, timeRange: time, subjectName: entry.subjectName, teacherName: entry.teacherName));
-                  } else {
-                    entries.add(ClassRoutineEntry(day: activeDay, slotNumber: slotNum, timeRange: time));
-                  }
+                // 3. TabBarView Area (Wrapped in SliverFillRemaining to take remaining height)
+                SliverFillRemaining(
+                  child: TabBarView(
+                    controller: _tabController,
+                    physics: const BouncingScrollPhysics(),
+                    children: days.map((activeDay) {
+                      final dayConfig = controller.dayConfigs.firstWhere((c) => c.day == activeDay);
 
-                  final brk = dayConfig.breaks.firstWhereOrNull((b) => b.afterSlot == i);
-                  if (brk != null) entries.add(ClassRoutineEntry(day: activeDay, breakConfig: brk));
-                }
+                      List<ClassRoutineEntry?> entries = [];
+                      for (int i = 0; i < dayConfig.slots; i++) {
+                        final slotNum = i + 1;
+                        final entry = controller.routine.firstWhereOrNull((e) => e.day == activeDay && e.slotNumber == slotNum && !e.isBreak);
+                        final time = dayConfig.timeRanges.length >= slotNum ? dayConfig.timeRanges[slotNum - 1] : null;
 
-                if (entries.isEmpty) {
-                  return Center(
-                    child: Text("No classes", style: TextStyle(color: theme.disabledColor)),
-                  );
-                }
+                        if (entry != null) {
+                          entries.add(ClassRoutineEntry(day: activeDay, slotNumber: slotNum, timeRange: time, subjectName: entry.subjectName, teacherName: entry.teacherName));
+                        } else {
+                          entries.add(ClassRoutineEntry(day: activeDay, slotNumber: slotNum, timeRange: time));
+                        }
 
-                return ListView.separated(
-                  physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                  itemCount: entries.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (context, index) {
-                    return _buildMobileFuturisticCard(context, entries[index]!);
-                  },
-                );
-              }).toList(),
+                        final brk = dayConfig.breaks.firstWhereOrNull((b) => b.afterSlot == i);
+                        if (brk != null) entries.add(ClassRoutineEntry(day: activeDay, breakConfig: brk));
+                      }
+
+                      if (entries.isEmpty) {
+                        return Center(
+                          child: Text("No classes", style: TextStyle(color: _textSub, fontSize: 12)),
+                        );
+                      }
+
+                      return ListView.separated(
+                        physics: const BouncingScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(16, 24, 16, 32),
+                        itemCount: entries.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 12),
+                        itemBuilder: (context, index) {
+                          return _buildMobileFuturisticCard(entries[index]!);
+                        },
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildMobileFuturisticCard(BuildContext context, ClassRoutineEntry entry) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+  Widget _buildMobileFuturisticCard(ClassRoutineEntry entry) {
     final timeText = entry.timeRange?.format(context) ?? "--:--";
     final isNow = _isTimeActive(timeText, entry.day);
 
@@ -527,18 +574,18 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
       return Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E1E1E) : const Color(0xFFFAFAFA),
+          color: _scaffoldBg,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: theme.dividerColor.withOpacity(0.05)),
+          border: Border.all(color: _borderColor),
         ),
         child: Row(
           children: [
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(color: theme.dividerColor.withOpacity(0.05), borderRadius: BorderRadius.circular(8)),
+              decoration: BoxDecoration(color: _borderColor, borderRadius: BorderRadius.circular(8)),
               child: Text(
                 "${entry.slotNumber}",
-                style: TextStyle(color: theme.disabledColor, fontWeight: FontWeight.w700, fontSize: 11),
+                style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, fontSize: 11),
               ),
             ),
             const SizedBox(width: 14),
@@ -547,11 +594,11 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
               children: [
                 Text(
                   timeText,
-                  style: TextStyle(color: theme.disabledColor, fontWeight: FontWeight.w600, fontSize: 12),
+                  style: TextStyle(color: _textSub, fontWeight: FontWeight.w500, fontSize: 11),
                 ),
                 Text(
                   "Free Slot",
-                  style: TextStyle(color: theme.disabledColor.withOpacity(0.5), fontStyle: FontStyle.italic, fontSize: 11),
+                  style: TextStyle(color: _textSub.withOpacity(0.5), fontStyle: FontStyle.italic, fontSize: 11),
                 ),
               ],
             ),
@@ -566,35 +613,32 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
       return Container(
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
         decoration: BoxDecoration(
-          color: breakColor.withOpacity(0.1),
+          color: breakColor.withOpacity(0.05),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: breakColor.withOpacity(0.2)),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Remix.cup_line, color: breakColor, size: 16),
+            Icon(Remix.cup_line, color: breakColor, size: 14),
             const SizedBox(width: 8),
             Text(
               entry.breakConfig!.name.toUpperCase(),
-              style: TextStyle(color: breakColor, fontWeight: FontWeight.w700, fontSize: 11, letterSpacing: 0.5),
+              style: TextStyle(color: breakColor, fontWeight: FontWeight.w600, fontSize: 10, letterSpacing: 0.5),
             ),
           ],
         ),
       );
     }
 
-    // 3. ACTIVE SUBJECT CARD (Futuristic)
+    // 3. ACTIVE SUBJECT CARD
     final cardColor = controller.getColorForEntry(entry);
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E1E) : theme.cardColor,
+        color: _scaffoldBg,
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          if (isNow) BoxShadow(color: cardColor.withOpacity(0.15), spreadRadius: 0, blurRadius: 16, offset: const Offset(0, 4)),
-        ],
-        border: Border.all(color: isNow ? cardColor.withOpacity(0.5) : theme.dividerColor.withOpacity(0.06), width: isNow ? 1.5 : 1),
+        border: Border.all(color: isNow ? cardColor.withOpacity(0.5) : _borderColor, width: isNow ? 1.0 : 0.5),
       ),
       child: Material(
         color: Colors.transparent,
@@ -611,21 +655,21 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
                   children: [
                     Text(
                       timeText.split(' - ').first,
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: theme.colorScheme.onSurface),
+                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11, color: _textMain),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       timeText.split(' - ').last,
-                      style: TextStyle(fontWeight: FontWeight.w500, fontSize: 10, color: theme.disabledColor),
+                      style: TextStyle(fontWeight: FontWeight.w500, fontSize: 9, color: _textSub),
                     ),
                     if (isNow) ...[
                       const SizedBox(height: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(color: const Color(0xFFE56A63).withOpacity(0.15), borderRadius: BorderRadius.circular(6)),
+                        decoration: BoxDecoration(color: const Color(0xFFE56A63).withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
                         child: const Text(
                           "NOW",
-                          style: TextStyle(color: Color(0xFFE56A63), fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 0.5),
+                          style: TextStyle(color: Color(0xFFE56A63), fontSize: 8, fontWeight: FontWeight.w700, letterSpacing: 0.5),
                         ),
                       ),
                     ],
@@ -634,7 +678,7 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
 
                 // Pemisah vertikal
                 Container(
-                  height: 40,
+                  height: 36,
                   width: 2,
                   margin: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(color: cardColor.withOpacity(isNow ? 0.5 : 0.2), borderRadius: BorderRadius.circular(2)),
@@ -652,7 +696,7 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
                             decoration: BoxDecoration(color: cardColor.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
                             child: Text(
                               "SLOT ${entry.slotNumber}",
-                              style: TextStyle(fontSize: 8, color: cardColor, fontWeight: FontWeight.w800, letterSpacing: 0.5),
+                              style: TextStyle(fontSize: 8, color: cardColor, fontWeight: FontWeight.w700, letterSpacing: 0.5),
                             ),
                           ),
                         ],
@@ -660,19 +704,19 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
                       const SizedBox(height: 6),
                       Text(
                         entry.subjectName!,
-                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: theme.colorScheme.onSurface, letterSpacing: -0.2),
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: _textMain, letterSpacing: -0.2),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 4),
                       Row(
                         children: [
-                          Icon(Remix.user_smile_line, color: theme.disabledColor, size: 12),
+                          Icon(Remix.user_smile_line, color: _textSub, size: 10),
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
                               entry.teacherName ?? "Not Assigned",
-                              style: TextStyle(color: theme.disabledColor.withOpacity(0.8), fontSize: 11, fontWeight: FontWeight.w500),
+                              style: TextStyle(color: _textSub, fontSize: 10, fontWeight: FontWeight.w500),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -692,31 +736,26 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
   // ==============================================================
   // DESKTOP LAYOUT (Center Aligned, Futuristic Timetable)
   // ==============================================================
-  Widget _buildDesktopLayout(BuildContext context, List<String> days, bool isDark) {
-    final theme = Theme.of(context);
+  Widget _buildDesktopLayout(BuildContext context, List<String> days) {
     final today = DateFormat('EEEE', 'en_US').format(DateTime.now());
 
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1100), // Lebih lebar untuk menampung kolom hari
-        child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-          child: Container(
-            decoration: BoxDecoration(
-              color: theme.cardColor,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                if (!isDark) BoxShadow(color: _accentGlow, blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10)),
-              ],
-              border: Border.all(
-                color: isDark ? Colors.white.withOpacity(0.05) : Colors.white.withOpacity(0.5),
-                width: 2,
-              ),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(20),
+        constraints: const BoxConstraints(maxWidth: 1000),
+        child: Container(
+          decoration: BoxDecoration(
+            color: _cardBg,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            boxShadow: [
+              if (!_isDark) BoxShadow(color: _primarySoft.withOpacity(0.1), blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10)),
+            ],
+            border: Border.all(color: _borderColor, width: 1),
+          ),
+          child: ClipRRect(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
               child: IntrinsicHeight(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -725,12 +764,12 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
                     return Expanded(
                       child: Container(
                         decoration: BoxDecoration(
-                          color: isToday ? _primarySoft.withOpacity(0.03) : Colors.transparent,
+                          color: isToday ? _primarySoft.withOpacity(0.02) : Colors.transparent,
                           border: Border(
-                            left: day != days.first ? BorderSide(color: theme.dividerColor.withOpacity(0.05), width: 1) : BorderSide.none,
+                            left: day != days.first ? BorderSide(color: _borderColor, width: 1) : BorderSide.none,
                           ),
                         ),
-                        child: _buildDesktopDayColumn(context, day, isToday),
+                        child: _buildDesktopDayColumn(day, isToday),
                       ),
                     );
                   }).toList(),
@@ -743,8 +782,7 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
     );
   }
 
-  Widget _buildDesktopDayColumn(BuildContext context, String day, bool isToday) {
-    final theme = Theme.of(context);
+  Widget _buildDesktopDayColumn(String day, bool isToday) {
     var dayConfig = controller.dayConfigs.firstWhereOrNull((c) => c.day == day);
     bool isActive = dayConfig != null && dayConfig.isActive;
 
@@ -753,7 +791,7 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
     // --- Column Header ---
     items.add(
       Container(
-        color: isToday ? _primarySoft.withOpacity(0.1) : theme.dividerColor.withOpacity(0.03),
+        color: isToday ? _primarySoft.withOpacity(0.05) : _borderColor.withOpacity(0.5),
         padding: const EdgeInsets.symmetric(vertical: 16),
         alignment: Alignment.center,
         child: Column(
@@ -761,17 +799,17 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
             Text(
               day.toUpperCase(),
               style: TextStyle(
-                color: isToday ? _primarySoft : theme.colorScheme.onSurface.withOpacity(0.6),
-                fontWeight: FontWeight.w700,
-                fontSize: 11,
+                color: isToday ? _primarySoft : _textSub,
+                fontWeight: FontWeight.w600,
+                fontSize: 10,
                 letterSpacing: 1.0,
               ),
             ),
             if (isToday) ...[
               const SizedBox(height: 4),
               Container(
-                width: 20,
-                height: 3,
+                width: 16,
+                height: 2,
                 decoration: BoxDecoration(color: _primarySoft, borderRadius: BorderRadius.circular(2)),
               ),
             ],
@@ -780,7 +818,7 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
       ),
     );
 
-    items.add(Divider(height: 1, color: theme.dividerColor.withOpacity(0.05)));
+    items.add(Divider(height: 1, color: _borderColor));
 
     if (isActive) {
       for (int i = 0; i < dayConfig.slots; i++) {
@@ -798,9 +836,9 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
             Container(
               height: 110,
               decoration: BoxDecoration(
-                color: isSlotActive ? cardColor.withOpacity(0.1) : Colors.transparent,
+                color: isSlotActive ? cardColor.withOpacity(0.05) : Colors.transparent,
                 border: Border(
-                  bottom: BorderSide(color: theme.dividerColor.withOpacity(0.05), width: 1),
+                  bottom: BorderSide(color: _borderColor, width: 1),
                 ),
               ),
               child: Material(
@@ -817,25 +855,25 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
                           children: [
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(color: cardColor.withOpacity(0.15), borderRadius: BorderRadius.circular(4)),
+                              decoration: BoxDecoration(color: cardColor.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
                               child: Text(
                                 "$slotNum",
-                                style: TextStyle(fontSize: 10, color: cardColor, fontWeight: FontWeight.w800),
+                                style: TextStyle(fontSize: 9, color: cardColor, fontWeight: FontWeight.w700),
                               ),
                             ),
                             if (isSlotActive)
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                                decoration: BoxDecoration(color: const Color(0xFFE56A63).withOpacity(0.2), borderRadius: BorderRadius.circular(4)),
+                                decoration: BoxDecoration(color: const Color(0xFFE56A63).withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
                                 child: const Text(
                                   "NOW",
-                                  style: TextStyle(color: Color(0xFFE56A63), fontSize: 8, fontWeight: FontWeight.w800),
+                                  style: TextStyle(color: Color(0xFFE56A63), fontSize: 8, fontWeight: FontWeight.w700),
                                 ),
                               )
                             else
                               Text(
                                 cellTime?.format(context) ?? "--:--",
-                                style: TextStyle(fontSize: 10, color: theme.disabledColor, fontWeight: FontWeight.w600),
+                                style: TextStyle(fontSize: 9, color: _textSub, fontWeight: FontWeight.w500),
                               ),
                           ],
                         ),
@@ -847,14 +885,14 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
                             children: [
                               Text(
                                 entry.subjectName!,
-                                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: theme.colorScheme.onSurface, letterSpacing: -0.2),
+                                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11, color: _textMain, letterSpacing: -0.2),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                               ),
                               const SizedBox(height: 4),
                               Text(
                                 entry.teacherName ?? "",
-                                style: TextStyle(fontSize: 10, color: theme.disabledColor, fontWeight: FontWeight.w500),
+                                style: TextStyle(fontSize: 9, color: _textSub, fontWeight: FontWeight.w500),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -874,7 +912,7 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
             Container(
               height: 110,
               decoration: BoxDecoration(
-                border: Border(bottom: BorderSide(color: theme.dividerColor.withOpacity(0.05), width: 1)),
+                border: Border(bottom: BorderSide(color: _borderColor, width: 1)),
               ),
               padding: const EdgeInsets.all(12),
               child: Column(
@@ -885,21 +923,21 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(color: theme.dividerColor.withOpacity(0.05), borderRadius: BorderRadius.circular(4)),
+                        decoration: BoxDecoration(color: _borderColor, borderRadius: BorderRadius.circular(4)),
                         child: Text(
                           "$slotNum",
-                          style: TextStyle(fontSize: 10, color: theme.disabledColor, fontWeight: FontWeight.w800),
+                          style: TextStyle(fontSize: 9, color: _textSub, fontWeight: FontWeight.w700),
                         ),
                       ),
                       Text(
                         cellTime?.format(context) ?? "--:--",
-                        style: TextStyle(fontSize: 10, color: theme.disabledColor.withOpacity(0.5), fontWeight: FontWeight.w600),
+                        style: TextStyle(fontSize: 9, color: _textSub.withOpacity(0.5), fontWeight: FontWeight.w500),
                       ),
                     ],
                   ),
                   Expanded(
                     child: Center(
-                      child: Text("-", style: TextStyle(color: theme.disabledColor.withOpacity(0.3), fontSize: 16)),
+                      child: Text("-", style: TextStyle(color: _textSub.withOpacity(0.3), fontSize: 16)),
                     ),
                   ),
                 ],
@@ -915,23 +953,23 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
 
           items.add(
             Container(
-              height: 40, // Dibuat lebih tipis agar rapi
+              height: 36, // Lebih tipis
               decoration: BoxDecoration(
-                color: breakColor.withOpacity(0.1),
+                color: breakColor.withOpacity(0.05),
                 border: Border(
-                  bottom: BorderSide(color: theme.dividerColor.withOpacity(0.05), width: 1),
+                  bottom: BorderSide(color: _borderColor, width: 1),
                 ),
               ),
               alignment: Alignment.center,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Remix.cup_line, color: breakColor, size: 14),
+                  Icon(Remix.cup_line, color: breakColor, size: 12),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
                       brk.name.toUpperCase(),
-                      style: TextStyle(color: breakColor, fontWeight: FontWeight.w700, fontSize: 10, letterSpacing: 0.5),
+                      style: TextStyle(color: breakColor, fontWeight: FontWeight.w600, fontSize: 9, letterSpacing: 0.5),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -947,7 +985,7 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
           child: Padding(
             padding: const EdgeInsets.all(24.0),
             child: Center(
-              child: Icon(Remix.prohibited_line, size: 24, color: theme.dividerColor.withOpacity(0.2)),
+              child: Icon(Remix.prohibited_line, size: 24, color: _borderColor),
             ),
           ),
         ),
@@ -960,4 +998,30 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
       children: items,
     );
   }
+}
+
+// -----------------------------------------------------------------------------
+// SLIVER DELEGATE UNTUK PINNED TABBAR
+// -----------------------------------------------------------------------------
+class _SliverAppBarDelegate extends SliverPersistentHeaderDelegate {
+  _SliverAppBarDelegate(this._tabBar, this.backgroundColor);
+
+  final TabBar _tabBar;
+  final Color backgroundColor;
+
+  @override
+  double get minExtent => _tabBar.preferredSize.height;
+  @override
+  double get maxExtent => _tabBar.preferredSize.height;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    return Container(
+      color: backgroundColor,
+      child: _tabBar,
+    );
+  }
+
+  @override
+  bool shouldRebuild(_SliverAppBarDelegate oldDelegate) => false;
 }

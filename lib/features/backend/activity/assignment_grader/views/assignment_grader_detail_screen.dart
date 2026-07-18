@@ -29,7 +29,11 @@ class _AssignmentGraderDetailScreenState extends State<AssignmentGraderDetailScr
     if (user.value?.role == 'admin' || user.value?.role == 'teacher') {
       return AssignmentGraderManagementScreen(activity: widget.activity, classroomId: widget.classroomId, programId: widget.programId);
     } else if (user.value?.role == 'student') {
-      return AssignmentGraderSubmissionScreen(activity: widget.activity, classroomId: widget.classroomId, programId: widget.programId,);
+      return AssignmentGraderSubmissionScreen(
+        activity: widget.activity,
+        classroomId: widget.classroomId,
+        programId: widget.programId,
+      );
     }
     return ErrorScreen();
   }

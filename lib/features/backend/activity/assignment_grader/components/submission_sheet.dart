@@ -16,6 +16,8 @@ import 'package:openai_dart/openai_dart.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
+import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/side_sheet.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -167,6 +169,18 @@ class _SubmissionSheetContent extends StatefulWidget {
 
 class _SubmissionSheetContentState extends State<_SubmissionSheetContent> {
   late final SubmissionSheetController controller;
+
+  // Futuristic Soft Palette
+  final Color _primarySoft = const Color(0xFF5B8DEF);
+  final Color _emeraldSoft = const Color(0xFF10B981);
+  final Color _roseSoft = const Color(0xFFFB7185);
+
+  bool get _isDark => Theme.of(context).brightness == Brightness.dark;
+  Color get _cardBg => Theme.of(context).cardColor;
+  Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.05) : Theme.of(context).dividerColor.withOpacity(0.08);
+  Color get _textMain => Theme.of(context).colorScheme.onSurface;
+  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
 
   @override
   void initState() {
@@ -445,145 +459,77 @@ class _SubmissionSheetContentState extends State<_SubmissionSheetContent> {
   @override
   Widget build(BuildContext context) {
     UserModel? student = widget.managementController.students.firstWhereOrNull((e) => e.id == widget.submission.userId);
+    bool isDesktop = ResponsiveBuilder.isDesktop(context);
 
     return Container(
-      padding: EdgeInsets.all(ResponsiveBuilder.isDesktop(context) ? kSpacing * 2 : kSpacing),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        //borderRadius: const BorderRadius.only(topLeft: Radius.circular(12), bottomLeft: Radius.circular(12)),
+        color: _scaffoldBg,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: kSpacing,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                AppHelper.translate('submission_and_feedback').toTitleCase(),
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
+          // Header / App Bar Custom
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: _cardBg,
+              border: Border(bottom: BorderSide(color: _borderColor)),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      AppHelper.translate('submission_and_feedback').toTitleCase(),
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _textMain),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      student?.name ?? 'Unknown Student',
+                      style: TextStyle(fontSize: 12, color: _textSub),
+                    ),
+                  ],
                 ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.close, size: 22),
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-            ],
+                Container(
+                  decoration: BoxDecoration(
+                    color: _borderColor,
+                    shape: BoxShape.circle,
+                  ),
+                  child: IconButton(
+                    icon: Icon(Remix.close_line, size: 20, color: _textMain),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ),
+              ],
+            ),
           ),
+
+          // Body Content
           Expanded(
             child: SingleChildScrollView(
-              padding: EdgeInsets.zero,
+              padding: EdgeInsets.all(isDesktop ? 32 : 24),
+              physics: const BouncingScrollPhysics(),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Submission from: ${student?.name ?? 'Unknown'}', style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 20, fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 5),
-                      Text(widget.submission.content ?? 'No content provided', style: Theme.of(context).textTheme.bodySmall),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: kSpacing,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(AppHelper.translate('feedback').toTitleCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 20, fontWeight: FontWeight.w700)),
-                          SizedBox(
-                            width: 40,
-                            child: PopupMenuButton<String>(
-                              icon: const Icon(
-                                Icons.more_vert,
-                                size: 18,
-                              ),
-                              surfaceTintColor: Theme.of(context).cardColor,
-                              color: Theme.of(context).cardColor,
-                              constraints: const BoxConstraints(minWidth: 150, maxWidth: 220),
-                              onSelected: (value) {
-                                switch (value) {
-                                  case 'regenerate':
-                                    controller.generateFeedback();
-                                    break;
-                                  case 'edit':
-                                    // TODO: Implement edit functionality
-                                    break;
-                                }
-                              },
-                              itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
-                                PopupMenuItem<String>(
-                                  value: 'regenerate',
-                                  child: Row(
-                                    children: [
-                                      Icon(Remix.refresh_line, size: 18),
-                                      SizedBox(width: 8),
-                                      Text('Regenerate feedback', style: Theme.of(context).textTheme.bodySmall),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      Divider(height: 0, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.05)),
-                      Obx(
-                        () => Markdown(
-                          data: controller.feedbackStream.value,
-                          styleSheet: MarkdownHelper.markdownStyleSheet(context),
-                          padding: EdgeInsets.zero,
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                        ),
-                      ),
-                      Obx(
-                        () => controller.errorMessage.value.isNotEmpty
-                            ? Text(
-                                controller.errorMessage.value,
-                                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.red),
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          DynamicButton(
-                            onTap: () => _copyFeedback(controller.feedbackStream.value, context),
-                            builder: (isHovered) => Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text('Copy', style: Theme.of(context).textTheme.bodySmall),
-                                const SizedBox(width: 8),
-                                const Icon(Remix.file_copy_line, size: 18),
-                              ],
-                            ),
-                            hoverColor: Theme.of(context).primaryColor.withOpacity(0.6),
-                            backgroundColor: Theme.of(context).primaryColor,
-                          ),
-                          const SizedBox(width: 10),
-                          DynamicButton(
-                            onTap: () => _exportToPdf(controller.feedbackStream.value, widget.submission, context),
-                            builder: (isHovered) => Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text('Export PDF', style: Theme.of(context).textTheme.bodySmall),
-                                const SizedBox(width: 8),
-                                const Icon(Remix.file_pdf_line, size: 18),
-                              ],
-                            ),
-                            backgroundColor: Theme.of(context).canvasColor,
-                            hoverColor: Theme.of(context).canvasColor.withOpacity(0.8),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
+                  // 1. Details & Rubric Section
+                  _buildDetailsAccordion(),
+
+                  const SizedBox(height: 24),
+
+                  // 2. Original Answer Section
+                  _buildSubmissionAnswerCard(student),
+
+                  const SizedBox(height: 24),
+
+                  // 3. AI Feedback Section
+                  _buildFeedbackCard(),
+
+                  const SizedBox(height: 40),
+
+                  // 4. Delete Action
                   Center(
                     child: DynamicButton(
                       onTap: () async {
@@ -594,22 +540,311 @@ class _SubmissionSheetContentState extends State<_SubmissionSheetContent> {
                         return Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(AppHelper.translate('delete_this_submission').toTitleCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.red)),
+                            Icon(Remix.delete_bin_line, size: 14, color: Colors.white),
+                            const SizedBox(width: 8),
+                            Text(
+                              AppHelper.translate('delete_this_submission').toTitleCase(),
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white),
+                            ),
                           ],
                         );
                       },
-                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 15),
-                      minimumSize: const Size(50, 50),
-                      strokeColor: Colors.red,
-                      backgroundColor: Theme.of(context).cardColor,
-                      hoverColor: Colors.red.withOpacity(0.1),
+                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
+                      backgroundColor: Colors.redAccent,
                     ),
                   ),
+                  const SizedBox(height: 20),
                 ],
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildDetailsAccordion() {
+    return Container(
+      decoration: BoxDecoration(
+        color: _cardBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _borderColor),
+      ),
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          initiallyExpanded: true,
+          expandedCrossAxisAlignment: CrossAxisAlignment.start,
+          tilePadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+          leading: Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(color: Colors.amber.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+            child: const Icon(Remix.book_read_line, color: Colors.amber, size: 16),
+          ),
+          title: Text(
+            "Details & Rubric",
+            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: _textMain),
+          ),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Divider(color: _borderColor, height: 1),
+                  const SizedBox(height: 16),
+
+                  _buildSectionTitle("Overview"),
+                  Text(
+                    widget.managementController.activity.briefDescription ?? 'No overview available.',
+                    style: TextStyle(fontSize: 12, height: 1.5, color: _textSub),
+                  ),
+                  const SizedBox(height: 20),
+
+                  _buildSectionTitle("Details"),
+                  Text(
+                    widget.managementController.activity.aiAssignmentGraderDetails ?? 'No details provided.',
+                    style: TextStyle(fontSize: 12, height: 1.5, color: _textSub),
+                  ),
+                  const SizedBox(height: 20),
+
+                  _buildSectionTitle("Instructions"),
+                  Text(
+                    widget.managementController.activity.aiAssignmentGraderInstructions ?? 'No instructions provided.',
+                    style: TextStyle(fontSize: 12, height: 1.5, color: _textSub),
+                  ),
+                  const SizedBox(height: 20),
+
+                  if ((widget.managementController.activity.aiRubricItems ?? []).isNotEmpty) ...[
+                    _buildSectionTitle("Rubric"),
+                    Container(
+                      decoration: BoxDecoration(
+                        border: Border.all(color: _borderColor),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Column(
+                        children: widget.managementController.activity.aiRubricItems!.asMap().entries.map((entry) {
+                          final item = entry.value;
+                          final isLast = entry.key == widget.managementController.activity.aiRubricItems!.length - 1;
+                          return Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              border: isLast ? null : Border(bottom: BorderSide(color: _borderColor)),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  flex: 2,
+                                  child: Text(
+                                    item.content ?? '',
+                                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11, color: _textMain),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  flex: 3,
+                                  child: Text(item.description ?? '', style: TextStyle(fontSize: 11, color: _textSub)),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(color: _scaffoldBg, borderRadius: BorderRadius.circular(6)),
+                                  child: Text(
+                                    "${item.score} pts",
+                                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 10, color: _textMain),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSubmissionAnswerCard(UserModel? student) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: _cardBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              ImageWidget(
+                imageUrl: student?.image,
+                width: 24,
+                height: 24,
+                borderRadius: 12,
+                bgColor: AppHelper.getBgImageColor(student?.id),
+                initialFontSize: 10,
+                initial: AppHelper.getInitials(student?.name),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                "Original Answer",
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Divider(height: 1, color: _borderColor),
+          const SizedBox(height: 12),
+          Text(
+            widget.submission.content ?? 'No content provided',
+            style: TextStyle(fontSize: 12, height: 1.6, color: _textSub),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFeedbackCard() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _primarySoft.withOpacity(0.2)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Icon(Remix.sparkling_2_fill, color: _primarySoft, size: 18),
+                  const SizedBox(width: 10),
+                  Text(
+                    "AI Evaluation",
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _primarySoft),
+                  ),
+                ],
+              ),
+              Row(
+                children: [
+                  DynamicButton(
+                    onTap: controller.generateFeedback,
+                    builder: (isHovered) => Icon(Remix.refresh_line, color: Colors.white),
+                    backgroundColor: _primarySoft,
+                    padding: const EdgeInsets.all(8),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  const SizedBox(width: 8),
+                  DynamicButton(
+                    onTap: () => _copyFeedback(controller.feedbackStream.value, context),
+                    builder: (isHovered) => Icon(Remix.file_copy_line, color: Colors.white),
+                    padding: const EdgeInsets.all(8),
+                    backgroundColor: _emeraldSoft,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  const SizedBox(width: 8),
+                  DynamicButton(
+                    onTap: () => _exportToPdf(controller.feedbackStream.value, widget.submission, context),
+                    builder: (isHovered) => Row(
+                      children: [
+                        const Icon(Remix.file_pdf_line, color: Colors.white, size: 14),
+                        if (ResponsiveBuilder.isDesktop(context)) ...[
+                          const SizedBox(width: 6),
+                          const Text(
+                            "Export PDF",
+                            style: TextStyle(color: Colors.white, fontSize: 12),
+                          ),
+                        ],
+                      ],
+                    ),
+                    backgroundColor: _roseSoft,
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Divider(height: 1, color: _primarySoft.withOpacity(0.2)),
+          const SizedBox(height: 16),
+
+          Obx(() {
+            if (controller.isStreaming.value) {
+              return Column(
+                children: [
+                  Markdown(
+                    data: controller.feedbackStream.value,
+                    styleSheet: MarkdownHelper.markdownStyleSheet(context).copyWith(
+                      p: TextStyle(fontSize: 12, height: 1.6, color: _textSub),
+                      h1: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _textMain),
+                      h2: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _textMain),
+                      h3: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textMain),
+                    ),
+                    padding: EdgeInsets.zero,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      const LoadingAnimationWidget(height: 20),
+                      const SizedBox(width: 12),
+                      Text(
+                        "AI is writing feedback...",
+                        style: TextStyle(fontSize: 11, color: _textSub, fontStyle: FontStyle.italic),
+                      ),
+                    ],
+                  ),
+                ],
+              );
+            }
+
+            if (controller.errorMessage.value.isNotEmpty) {
+              return Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: Colors.redAccent.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+                child: Text(controller.errorMessage.value, style: const TextStyle(fontSize: 12, color: Colors.redAccent)),
+              );
+            }
+
+            return Markdown(
+              data: controller.feedbackStream.value,
+              styleSheet: MarkdownHelper.markdownStyleSheet(context).copyWith(
+                p: TextStyle(fontSize: 12, height: 1.6, color: _textSub),
+                h1: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _textMain),
+                h2: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _textMain),
+                h3: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textMain),
+              ),
+              padding: EdgeInsets.zero,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionTitle(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(
+        title.toUpperCase(),
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 1.0,
+          color: _primarySoft,
+        ),
       ),
     );
   }

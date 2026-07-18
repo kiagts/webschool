@@ -141,14 +141,16 @@ class _SubjectSelectBottomSheetState extends State<SubjectSelectBottomSheet> {
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                     itemCount: _filteredSubjects.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
-                    itemBuilder: (context, index) {
+                    itemBuilder: (ct, index) {
                       final subject = _filteredSubjects[index];
                       final isSelected = widget.selectedSubject?.id == subject.id;
 
                       return InkWell(
                         onTap: () {
-                          widget.onSubjectSelected(subject);
                           Navigator.pop(context);
+                          widget.onSubjectSelected(subject);
+
+                          print('testing');
                         },
                         borderRadius: BorderRadius.circular(14),
                         child: Container(

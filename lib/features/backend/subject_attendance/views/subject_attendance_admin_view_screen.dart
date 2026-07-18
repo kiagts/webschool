@@ -1400,7 +1400,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1200), // Max Width 1200 Tetap Terjaga
+        constraints: const BoxConstraints(maxWidth: 1000), // Max Width 1200 Tetap Terjaga
         child: ListView(
           controller: _scrollController, // <--- Memberikan scroll controller
           physics: const BouncingScrollPhysics(),

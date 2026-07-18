@@ -37,6 +37,14 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
   final ScrollController _scrollController = ScrollController();
   final ValueNotifier<bool> _showTitleInAppBar = ValueNotifier<bool>(false);
 
+  // --- Design Variables (Senada dengan StudyProgram) ---
+  bool get _isDark => Theme.of(context).brightness == Brightness.dark;
+  Color get _cardBg => Theme.of(context).cardColor;
+  Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.05) : Theme.of(context).dividerColor.withOpacity(0.08);
+  Color get _textMain => Theme.of(context).colorScheme.onSurface;
+  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
+
   @override
   void initState() {
     super.initState();
@@ -72,7 +80,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
       backgroundColor: Colors.transparent,
       builder: (context) => Container(
         decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
+          color: _scaffoldBg,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         ),
         padding: const EdgeInsets.all(24),
@@ -84,7 +92,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: Theme.of(context).dividerColor,
+                color: Theme.of(context).dividerColor.withOpacity(0.2),
                 borderRadius: BorderRadius.circular(10),
               ),
             ),
@@ -92,18 +100,18 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
 
             Text(
               'Attempt Details',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _textMain),
             ),
             const SizedBox(height: 24),
 
             // Score Summary Card
             if (result.isValidated ?? false)
               Container(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).scaffoldBackgroundColor,
+                  color: _cardBg,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Theme.of(context).dividerColor),
+                  border: Border.all(color: _borderColor),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -111,16 +119,16 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Total Score', style: TextStyle(color: Colors.grey)),
+                        Text('Total Score', style: TextStyle(fontSize: 11, color: _textSub)),
                         const SizedBox(height: 4),
                         Text(
                           '${result.totalMark?.toStringAsFixed(1) ?? 0} / ${result.maxMark?.toStringAsFixed(1) ?? 0}',
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _textMain),
                         ),
                       ],
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                       decoration: BoxDecoration(
                         color: (isPassed ? AppTheme.green : AppTheme.red).withOpacity(0.1),
                         borderRadius: BorderRadius.circular(30),
@@ -129,8 +137,8 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                         '${result.markPercentage?.toStringAsFixed(0)}%',
                         style: TextStyle(
                           color: isPassed ? AppTheme.green : AppTheme.red,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
                         ),
                       ),
                     ),
@@ -141,9 +149,9 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
 
             // Details List
             _buildDetailRow(context, EvaIcons.calendarOutline, 'Started', _formatTimestamp(result.startAt)),
-            Divider(height: 30, color: Theme.of(context).dividerColor),
+            Divider(height: 24, color: _borderColor),
             _buildDetailRow(context, EvaIcons.flagOutline, 'Finished', result.finishAt != null ? _formatTimestamp(result.finishAt) : 'In Progress'),
-            Divider(height: 30, color: Theme.of(context).dividerColor),
+            Divider(height: 24, color: _borderColor),
             _buildDetailRow(context, EvaIcons.clockOutline, 'Status', (result.status?.name ?? 'Unknown').toUpperCase()),
 
             const SizedBox(height: 32),
@@ -152,14 +160,14 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
               child: ElevatedButton(
                 onPressed: () => context.pop(),
                 style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
                   backgroundColor: Theme.of(context).colorScheme.primary,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   elevation: 0,
                 ),
                 child: const Text(
                   'Close',
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                 ),
               ),
             ),
@@ -172,11 +180,14 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
   Widget _buildDetailRow(BuildContext context, IconData icon, String label, String value) {
     return Row(
       children: [
-        Icon(icon, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
-        const SizedBox(width: 16),
-        Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+        Icon(icon, size: 18, color: _textSub),
+        const SizedBox(width: 12),
+        Text(
+          label,
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _textMain),
+        ),
         const Spacer(),
-        Text(value, style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7))),
+        Text(value, style: TextStyle(fontSize: 11, color: _textSub)),
       ],
     );
   }
@@ -190,95 +201,118 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
     super.dispose();
   }
 
+  PreferredSizeWidget _buildCompactAppBar() {
+    return AppBar(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: true,
+      iconTheme: IconThemeData(color: _textMain),
+      leading: IconButton(
+        onPressed: () => context.pop(),
+        icon: const Icon(EvaIcons.arrowBack, size: 22),
+      ),
+      title: ValueListenableBuilder<bool>(
+        valueListenable: _showTitleInAppBar,
+        builder: (context, showTitle, _) {
+          return AnimatedOpacity(
+            opacity: showTitle ? 1.0 : 0.0,
+            duration: const Duration(milliseconds: 200),
+            child: Text(
+              widget.activity.title.toUpperCase(),
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textSub, letterSpacing: 1.2),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final isDesktop = ResponsiveBuilder.isDesktop(context);
-    final backgroundColor = theme.scaffoldBackgroundColor;
+    final double hPadding = isDesktop ? 32.0 : 16.0;
 
     return Scaffold(
-      backgroundColor: backgroundColor,
-      body: CustomScrollView(
-        controller: _scrollController,
-        slivers: [
-          // --- App Bar ---
-          SliverAppBar(
-            pinned: true,
-            centerTitle: true,
-            elevation: 0,
-            backgroundColor: backgroundColor,
-            surfaceTintColor: Colors.transparent,
-            leading: Padding(
-              padding: const EdgeInsets.all(8.0),
-              child: CircleAvatar(
-                backgroundColor: theme.cardColor,
-                child: BackButton(color: theme.colorScheme.onSurface),
-              ),
+      backgroundColor: _scaffoldBg,
+      appBar: _buildCompactAppBar(),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1000),
+          child: Container(
+            height: double.infinity,
+            margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
+            decoration: BoxDecoration(
+              color: _cardBg,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              boxShadow: [
+                if (isDesktop && !_isDark)
+                  BoxShadow(
+                    color: Theme.of(context).primaryColor.withOpacity(0.08),
+                    blurRadius: 40,
+                    spreadRadius: -5,
+                    offset: const Offset(0, 10),
+                  ),
+              ],
+              border: Border.all(color: _borderColor, width: 1),
             ),
-            title: ValueListenableBuilder<bool>(
-              valueListenable: _showTitleInAppBar,
-              builder: (context, showTitle, _) {
-                return AnimatedOpacity(
-                  opacity: showTitle ? 1.0 : 0.0,
-                  duration: const Duration(milliseconds: 200),
-                  child: Text(
-                    widget.activity.title,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              child: CustomScrollView(
+                controller: _scrollController,
+                physics: const BouncingScrollPhysics(),
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: hPadding,
+                        vertical: 24,
+                      ),
+                      child: Obx(() {
+                        if (controller.isLoading.value && controller.isFetchingQuizResults.value) {
+                          return const SizedBox(height: 300, child: LoadingAnimationWidget());
+                        }
+
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // 1. Header Section
+                            _buildHeaderSection(context),
+                            const SizedBox(height: 24),
+
+                            // 2. Timeline (Dates)
+                            _buildTimelineSection(context),
+                            const SizedBox(height: 16),
+
+                            // 3. Stats Grid
+                            _buildStatsGrid(context),
+                            const SizedBox(height: 16),
+
+                            // 4. Instructions
+                            if (widget.activity.quizInstruction != null && widget.activity.quizInstruction!.isNotEmpty) _buildInstructionsSection(context),
+
+                            const SizedBox(height: 32),
+
+                            // 5. Action Buttons & History
+                            if (controller.user.value?.role == 'student') ...[
+                              _buildStudentStartButton(context),
+                              const SizedBox(height: 32),
+                              _buildQuizHistory(context),
+                            ] else if (controller.user.value?.role == 'admin' || controller.user.value?.role == 'teacher')
+                              _buildTeacherActions(context),
+
+                            const SizedBox(height: 40),
+                          ],
+                        );
+                      }),
                     ),
                   ),
-                );
-              },
-            ),
-          ),
-
-          // --- Body ---
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: isDesktop ? desktopContentPadding : kSpacing,
-                vertical: kSpacing,
+                ],
               ),
-              child: Obx(() {
-                if (controller.isLoading.value && controller.isFetchingQuizResults.value) {
-                  return SizedBox(height: 300, child: LoadingAnimationWidget());
-                }
-
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // 1. Header Section
-                    _buildHeaderSection(context),
-                    const SizedBox(height: kSpacing * 3),
-
-                    // 2. Timeline (Dates)
-                    _buildTimelineSection(context),
-                    const SizedBox(height: kSpacing * 2),
-
-                    // 3. Stats Grid
-                    _buildStatsGrid(context),
-                    const SizedBox(height: kSpacing * 2),
-
-                    // 4. Instructions
-                    if (widget.activity.quizInstruction != null && widget.activity.quizInstruction!.isNotEmpty) _buildInstructionsSection(context),
-
-                    const SizedBox(height: kSpacing * 4),
-
-                    // 5. Action Buttons & History
-                    if (controller.user.value?.role == 'student') ...[
-                      _buildStudentStartButton(context),
-                      const SizedBox(height: kSpacing * 4),
-                      _buildQuizHistory(context),
-                    ] else if (controller.user.value?.role == 'admin' || controller.user.value?.role == 'teacher')
-                      _buildTeacherActions(context),
-
-                    const SizedBox(height: kSpacing * 4),
-                  ],
-                );
-              }),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -289,20 +323,20 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
     required BuildContext context,
     required Widget child,
     EdgeInsetsGeometry? padding,
-    Color? color,
   }) {
     return Container(
-      padding: padding ?? const EdgeInsets.all(24),
+      padding: padding ?? const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: color ?? Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(24),
+        color: _isDark ? const Color(0xFF1E1E1E) : _cardBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _borderColor),
         boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.03),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-            spreadRadius: 0,
-          ),
+          if (!_isDark)
+            BoxShadow(
+              color: Colors.black.withOpacity(0.02),
+              blurRadius: 15,
+              offset: const Offset(0, 4),
+            ),
         ],
       ),
       child: child,
@@ -313,42 +347,53 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
     return Column(
       children: [
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
             color: AppTheme.blue.withOpacity(0.1),
             borderRadius: BorderRadius.circular(30),
+            border: Border.all(color: AppTheme.blue.withOpacity(0.2)),
           ),
-          child: Text(
-            'QUIZ ACTIVITY',
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: AppTheme.blue,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 1.5,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(EvaIcons.edit2Outline, size: 12, color: AppTheme.blue),
+              const SizedBox(width: 6),
+              Text(
+                'QUIZ ACTIVITY',
+                style: TextStyle(
+                  color: AppTheme.blue,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.2,
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: kSpacing * 1.5),
+        const SizedBox(height: 16),
         Text(
           widget.activity.title,
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.w800,
-            color: Theme.of(context).colorScheme.onSurface,
-            letterSpacing: -0.5,
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 18,
+            color: _textMain,
+            letterSpacing: -0.2,
             height: 1.2,
           ),
         ),
         if (widget.activity.briefDescription != null && widget.activity.briefDescription!.isNotEmpty) ...[
-          const SizedBox(height: kSpacing),
+          const SizedBox(height: 12),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: kSpacing),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Text(
               widget.activity.briefDescription!,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                height: 1.6,
-                fontSize: 13,
+              style: TextStyle(
+                color: _textSub,
+                height: 1.5,
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
               ),
             ),
           ),
@@ -363,6 +408,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
 
     return _buildSoftCard(
       context: context,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       child: Row(
         children: [
           Expanded(
@@ -375,10 +421,10 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
             ),
           ),
           Container(
-            height: 40,
+            height: 32,
             width: 1,
-            color: Theme.of(context).dividerColor,
-            margin: const EdgeInsets.symmetric(horizontal: kSpacing),
+            color: _borderColor,
+            margin: const EdgeInsets.symmetric(horizontal: 16),
           ),
           Expanded(
             child: _buildDateItem(
@@ -401,41 +447,43 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
     return Row(
       children: [
         Container(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
             color: color.withOpacity(0.08),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(12),
           ),
-          child: Icon(icon, color: color, size: 24),
+          child: Icon(icon, color: color, size: 20),
         ),
-        const SizedBox(width: 16),
+        const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 label,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+                style: TextStyle(
+                  color: _textSub,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.8,
-                  fontSize: 10,
+                  fontSize: 9,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
                 dateParts[0],
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                style: TextStyle(
                   fontWeight: FontWeight.w700,
-                  fontSize: 15,
+                  fontSize: 13,
+                  color: _textMain,
                 ),
               ),
               if (dateParts.length > 1)
                 Text(
                   dateParts[1].trim(),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                    fontSize: 13,
+                  style: TextStyle(
+                    color: _textSub,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
             ],
@@ -448,10 +496,10 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
   Widget _buildStatsGrid(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final double itemWidth = (constraints.maxWidth - kSpacing) / 2;
+        final double itemWidth = (constraints.maxWidth - 16) / 2;
         return Wrap(
-          spacing: kSpacing,
-          runSpacing: kSpacing,
+          spacing: 16,
+          runSpacing: 16,
           children: [
             SizedBox(
               width: itemWidth,
@@ -501,40 +549,41 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
 
   Widget _buildStatPill(BuildContext context, String label, String value, IconData icon, Color color) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: _isDark ? const Color(0xFF1E1E1E) : _cardBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _borderColor),
       ),
       child: Row(
         children: [
-          Icon(icon, color: color, size: 20),
-          const SizedBox(width: 12),
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
+            child: Icon(icon, color: color, size: 16),
+          ),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   value,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    fontSize: 13,
+                    fontSize: 12,
+                    color: _textMain,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
+                const SizedBox(height: 2),
                 Text(
                   label.toUpperCase(),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
-                    fontSize: 11,
+                  style: TextStyle(
+                    color: _textSub,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w600,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -550,29 +599,31 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
   Widget _buildInstructionsSection(BuildContext context) {
     return _buildSoftCard(
       context: context,
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(EvaIcons.fileTextOutline, size: 22, color: Theme.of(context).colorScheme.primary),
-              const SizedBox(width: 10),
+              Icon(EvaIcons.fileTextOutline, size: 18, color: Theme.of(context).colorScheme.primary),
+              const SizedBox(width: 8),
               Text(
                 AppHelper.translate('instructions').toTitleCase(),
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                  color: _textMain,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           Text(
             widget.activity.quizInstruction!,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              height: 1.8,
-              fontSize: 15,
-              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
+            style: TextStyle(
+              height: 1.6,
+              fontSize: 12,
+              color: _textSub,
             ),
           ),
         ],
@@ -592,12 +643,12 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
             width: ResponsiveBuilder.isDesktop(context) ? 300 : double.infinity,
             decoration: BoxDecoration(
               gradient: AppTheme.primaryGradient,
-              borderRadius: BorderRadius.circular(40),
+              borderRadius: BorderRadius.circular(30),
               boxShadow: [
                 BoxShadow(
-                  color: AppTheme.primaryGradient.colors.first.withOpacity(0.4),
-                  blurRadius: 20,
-                  offset: const Offset(0, 10),
+                  color: AppTheme.primaryGradient.colors.first.withOpacity(0.3),
+                  blurRadius: 15,
+                  offset: const Offset(0, 8),
                 ),
               ],
             ),
@@ -605,14 +656,14 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
               color: Colors.transparent,
               child: InkWell(
                 onTap: controller.isLoading.value ? null : () => controller.triggerStartQuiz(),
-                borderRadius: BorderRadius.circular(40),
+                borderRadius: BorderRadius.circular(30),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 18),
+                  padding: const EdgeInsets.symmetric(vertical: 16),
                   child: Center(
                     child: controller.isLoading.value
                         ? const SizedBox(
-                            height: 24,
-                            width: 24,
+                            height: 20,
+                            width: 20,
                             child: CircularProgressIndicator(
                               color: Colors.white,
                               strokeWidth: 2.5,
@@ -621,15 +672,15 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                         : Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              const Icon(EvaIcons.paperPlane, color: Colors.white),
-                              const SizedBox(width: 12),
+                              const Icon(EvaIcons.paperPlane, color: Colors.white, size: 18),
+                              const SizedBox(width: 10),
                               Text(
                                 AppHelper.translate('start_quiz').toUpperCase(),
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.w700,
-                                  letterSpacing: 1.2,
-                                  fontSize: 16,
+                                  letterSpacing: 1.0,
+                                  fontSize: 13,
                                 ),
                               ),
                             ],
@@ -644,21 +695,23 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
         // Disabled State
         return Center(
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.error.withOpacity(0.05),
               borderRadius: BorderRadius.circular(30),
+              border: Border.all(color: Theme.of(context).colorScheme.error.withOpacity(0.2)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(EvaIcons.alertTriangleOutline, size: 18, color: Theme.of(context).colorScheme.error.withOpacity(0.6)),
+                Icon(EvaIcons.alertTriangleOutline, size: 16, color: Theme.of(context).colorScheme.error.withOpacity(0.8)),
                 const SizedBox(width: 8),
                 Text(
                   controller.quizResults.length >= (widget.activity.quizNumberOfAttempt ?? 1) ? 'Maximum attempts reached' : 'Quiz is currently unavailable',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  style: TextStyle(
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: Theme.of(context).colorScheme.error.withOpacity(0.8),
+                    color: Theme.of(context).colorScheme.error.withOpacity(0.9),
                   ),
                 ),
               ],
@@ -678,12 +731,13 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 16),
+            padding: const EdgeInsets.only(left: 4, bottom: 12),
             child: Text(
               AppHelper.translate('your_attempts').toTitleCase(),
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              style: TextStyle(
+                fontSize: 14,
                 fontWeight: FontWeight.w700,
-                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
+                color: _textMain,
               ),
             ),
           ),
@@ -692,7 +746,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
             physics: const NeverScrollableScrollPhysics(),
             padding: EdgeInsets.zero,
             itemCount: controller.quizResults.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 16),
+            separatorBuilder: (_, __) => const SizedBox(height: 12),
             itemBuilder: (context, index) {
               final result = controller.quizResults[index];
               return _buildResultSoftCard(context, result, index + 1);
@@ -719,34 +773,36 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
 
     return Container(
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(20),
+        color: _isDark ? const Color(0xFF1E1E1E) : _cardBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _borderColor),
         boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.03),
-            blurRadius: 15,
-            offset: const Offset(0, 4),
-          ),
+          if (!_isDark)
+            BoxShadow(
+              color: Colors.black.withOpacity(0.02),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
         ],
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
         child: InkWell(
           onTap: isFinished ? () => _showResultDetails(context, result) : null,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(16),
             child: IntrinsicHeight(
               child: Row(
                 children: [
                   // Colored strip
-                  Container(width: 6, color: statusColor.withOpacity(0.8)),
+                  Container(width: 4, color: statusColor.withOpacity(0.8)),
 
                   // Main Content
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -755,18 +811,16 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                             children: [
                               Text(
                                 'Attempt #$attemptNumber',
-                                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                style: TextStyle(
+                                  fontSize: 13,
                                   fontWeight: FontWeight.w700,
+                                  color: _textMain,
                                 ),
                               ),
                               const SizedBox(width: 8),
 
                               // --- STATUS BADGES ---
-                              if (isPending)
-                                _buildStatusBadge(context, 'IN PROGRESS', Colors.amber)
-                              else if (isFinished)
-                                // Show "REVIEWING" if not validated, otherwise "PASSED"/"FAILED"
-                                isValidated ? _buildStatusBadge(context, isPassed ? 'PASSED' : 'FAILED', isPassed ? AppTheme.green : AppTheme.red) : _buildStatusBadge(context, 'REVIEWING', Colors.blue),
+                              if (isPending) _buildStatusBadge(context, 'IN PROGRESS', Colors.amber) else if (isFinished) isValidated ? _buildStatusBadge(context, isPassed ? 'PASSED' : 'FAILED', isPassed ? AppTheme.green : AppTheme.red) : _buildStatusBadge(context, 'REVIEWING', Colors.blue),
                             ],
                           ),
                           const SizedBox(height: 8),
@@ -783,7 +837,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                   // Right Side: Action Button OR Big Score + Raw Score
                   if (isFinished && isValidated)
                     Padding(
-                      padding: const EdgeInsets.only(right: 24, left: 12),
+                      padding: const EdgeInsets.only(right: 16, left: 12),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.end,
@@ -792,19 +846,20 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                           Text(
                             '${result.markPercentage?.toStringAsFixed(0)}%',
                             style: TextStyle(
-                              fontSize: 34,
-                              fontWeight: FontWeight.w900,
+                              fontSize: 24,
+                              fontWeight: FontWeight.w800,
                               color: statusColor,
-                              letterSpacing: -1.5,
+                              letterSpacing: -1.0,
                               height: 1.0,
                             ),
                           ),
                           const SizedBox(height: 4),
-                          // Raw Score (Total/Max) - Restored!
+                          // Raw Score (Total/Max)
                           Text(
                             '${result.totalMark?.toStringAsFixed(1) ?? 0} / ${result.maxMark?.toStringAsFixed(1) ?? 0}',
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: _textSub,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -820,8 +875,8 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                           onTap: controller.isLoading.value ? null : () => controller.triggerResumeQuiz(result.id),
                           customBorder: const CircleBorder(),
                           child: Container(
-                            height: 48,
-                            width: 48,
+                            height: 40,
+                            width: 40,
                             decoration: BoxDecoration(
                               color: Colors.amber.shade100,
                               shape: BoxShape.circle,
@@ -829,14 +884,14 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                             alignment: Alignment.center,
                             child: controller.isLoading.value
                                 ? SizedBox(
-                                    height: 20,
-                                    width: 20,
+                                    height: 16,
+                                    width: 16,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
                                       color: Colors.amber.shade900,
                                     ),
                                   )
-                                : Icon(EvaIcons.playCircleOutline, color: Colors.amber.shade900, size: 28),
+                                : Icon(EvaIcons.playCircleOutline, color: Colors.amber.shade900, size: 22),
                           ),
                         ),
                       ),
@@ -852,16 +907,17 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
 
   Widget _buildStatusBadge(BuildContext context, String text, Color color) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
         color: color.withOpacity(0.1),
         borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: color.withOpacity(0.2)),
       ),
       child: Text(
         text,
         style: TextStyle(
           color: color,
-          fontSize: 10,
+          fontSize: 9,
           fontWeight: FontWeight.bold,
         ),
       ),
@@ -872,13 +928,14 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 14, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
-        const SizedBox(width: 6),
+        Icon(icon, size: 12, color: _textSub),
+        const SizedBox(width: 4),
         Text(
           text,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-            fontSize: 12,
+          style: TextStyle(
+            color: _textSub,
+            fontSize: 10,
+            fontWeight: FontWeight.w500,
           ),
         ),
       ],
@@ -890,23 +947,23 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
       child: Material(
         color: Theme.of(context).colorScheme.primary,
         borderRadius: BorderRadius.circular(30),
-        elevation: 4,
-        shadowColor: Theme.of(context).colorScheme.primary.withOpacity(0.4),
+        elevation: 2,
+        shadowColor: Theme.of(context).colorScheme.primary.withOpacity(0.2),
         child: InkWell(
           onTap: () => AppRoutes.pushGlobalScreen(
             child: QuizManagementScreen(activityId: widget.activity.id, classroomId: widget.classroomId, programId: widget.programId),
           ),
           borderRadius: BorderRadius.circular(30),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(EvaIcons.gridOutline, color: Colors.white),
-                const SizedBox(width: 10),
+                const Icon(EvaIcons.gridOutline, color: Colors.white, size: 18),
+                const SizedBox(width: 8),
                 Text(
                   AppHelper.translate('manage_quiz_result').toTitleCase(),
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                 ),
               ],
             ),

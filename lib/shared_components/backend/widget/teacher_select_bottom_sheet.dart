@@ -156,7 +156,7 @@ class _TeacherSelectBottomSheetState extends State<TeacherSelectBottomSheet> {
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                     itemCount: _filteredTeachers.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
-                    itemBuilder: (context, index) {
+                    itemBuilder: (ctx, index) {
                       final teacher = _filteredTeachers[index];
                       final isSelected = widget.selectedTeacher?.id == teacher.id;
 

@@ -29,6 +29,14 @@ class _TextLessonDetailScreenState extends State<TextLessonDetailScreen> with Wi
   bool _isThresholdMet = false;
   int _totalWordCount = 0;
 
+  // --- Design Variables (Senada dengan StudyProgram) ---
+  bool get _isDark => Theme.of(context).brightness == Brightness.dark;
+  Color get _cardBg => Theme.of(context).cardColor;
+  Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.05) : Theme.of(context).dividerColor.withOpacity(0.08);
+  Color get _textMain => Theme.of(context).colorScheme.onSurface;
+  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
+
   @override
   void initState() {
     super.initState();
@@ -51,7 +59,6 @@ class _TextLessonDetailScreenState extends State<TextLessonDetailScreen> with Wi
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Pause timer if user leaves the app to prevent cheating/backgrounding
     if (state == AppLifecycleState.paused) {
       _stopTimer();
     } else if (state == AppLifecycleState.resumed && !_isThresholdMet) {
@@ -60,38 +67,23 @@ class _TextLessonDetailScreenState extends State<TextLessonDetailScreen> with Wi
   }
 
   // --- Logic Helpers ---
-
   void _calculateReadingRequirements() {
-    // 1. Estimate Word Count
     int words = 0;
     if (widget.activity.lessonTextContent != null) {
       for (var content in widget.activity.lessonTextContent!) {
-        // FIX: Handle Map/Dynamic content safely
         String textToProcess = '';
-
         if (content is Map) {
-          // If it's a Map, try to grab common keys, otherwise convert whole object to string
           textToProcess = content['content']?.toString() ?? content['text']?.toString() ?? content['datas']?.toString() ?? content.toString();
         } else {
           textToProcess = content.toString();
         }
-
-        // Regex to strip HTML tags and count words
         String cleanText = textToProcess.replaceAll(RegExp(r'<[^>]*>'), '');
         words += cleanText.split(RegExp(r'\s+')).length;
       }
     }
     _totalWordCount = words;
-
-    // 2. Calculate Estimate (Avg reading speed: 200 wpm)
-    // Formula: Words / 200 * 60 seconds
     double estimatedTotalSeconds = (words / 200) * 60;
-
-    // 3. Set Threshold: User must read for at least 50% of estimated time
-    // But cap it between 10 seconds (min) and 120 seconds (max) for UX
     _requiredSeconds = (estimatedTotalSeconds * 0.5).round().clamp(10, 120);
-
-    // Safety check for very short content
     if (words < 50) _requiredSeconds = 5;
   }
 
@@ -105,7 +97,6 @@ class _TextLessonDetailScreenState extends State<TextLessonDetailScreen> with Wi
         if (_secondsElapsed >= _requiredSeconds) {
           _isThresholdMet = true;
           _stopTimer();
-          // Optional: You could trigger a haptic feedback here
         }
       });
     });
@@ -133,16 +124,14 @@ class _TextLessonDetailScreenState extends State<TextLessonDetailScreen> with Wi
       AppSnackbar.info(context, "Please read for $remaining more seconds.");
       return;
     }
-    // Logic to mark activity as done goes here
     AppRoutes.goBack(context: context);
   }
 
   // --- UI Builders ---
-
   void _showTextSettings() {
     showModalBottomSheet(
       context: context,
-      backgroundColor: Theme.of(context).cardColor,
+      backgroundColor: _scaffoldBg,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (context) {
         return StatefulBuilder(
@@ -155,7 +144,10 @@ class _TextLessonDetailScreenState extends State<TextLessonDetailScreen> with Wi
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text("Text Size", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                      Text(
+                        "Text Size",
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: _textMain),
+                      ),
                       IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(EvaIcons.close)),
                     ],
                   ),
@@ -172,12 +164,12 @@ class _TextLessonDetailScreenState extends State<TextLessonDetailScreen> with Wi
                           activeColor: Theme.of(context).primaryColor,
                           label: _fontSize.round().toString(),
                           onChanged: (val) {
-                            setModalState(() => _fontSize = val); // Update modal UI
-                            setState(() => _fontSize = val); // Update screen UI
+                            setModalState(() => _fontSize = val);
+                            setState(() => _fontSize = val);
                           },
                         ),
                       ),
-                      const Icon(EvaIcons.textOutline, size: 28),
+                      const Icon(EvaIcons.textOutline, size: 24),
                     ],
                   ),
                   const SizedBox(height: 16),
@@ -190,25 +182,56 @@ class _TextLessonDetailScreenState extends State<TextLessonDetailScreen> with Wi
     );
   }
 
+  PreferredSizeWidget _buildCompactAppBar() {
+    return AppBar(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: true,
+      iconTheme: IconThemeData(color: _textMain),
+      leading: IconButton(
+        onPressed: () => AppRoutes.goBack(context: context),
+        icon: const Icon(EvaIcons.arrowBack, size: 22),
+      ),
+      title: ValueListenableBuilder<bool>(
+        valueListenable: _showTitleInAppBar,
+        builder: (context, show, child) => AnimatedOpacity(
+          opacity: show ? 1.0 : 0.0,
+          duration: const Duration(milliseconds: 200),
+          child: Text(
+            widget.activity.title.toUpperCase(),
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textSub, letterSpacing: 1.2),
+          ),
+        ),
+      ),
+      actions: [
+        IconButton(
+          onPressed: _showTextSettings,
+          icon: const Icon(EvaIcons.textOutline, size: 22),
+          tooltip: "Text Settings",
+        ),
+        const SizedBox(width: 8),
+      ],
+      // Bottom property dihapus agar tidak ada "potongan" yang merusak desain
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDesktop = ResponsiveBuilder.isDesktop(context);
-    final isDarkMode = theme.brightness == Brightness.dark;
-
-    // Background Color Logic
-    final backgroundColor = isDesktop ? (isDarkMode ? theme.canvasColor : Colors.grey.shade100) : theme.cardColor;
+    final double hPadding = isDesktop ? 32.0 : 16.0;
 
     return Scaffold(
-      backgroundColor: backgroundColor,
-      // --- INTERACTIVE FAB ---
+      backgroundColor: _scaffoldBg,
+      appBar: _buildCompactAppBar(),
       floatingActionButton: AnimatedContainer(
         duration: const Duration(milliseconds: 300),
-        width: _isThresholdMet ? 140 : 160,
+        width: _isThresholdMet ? 130 : 150,
         child: FloatingActionButton.extended(
-          onPressed: _isThresholdMet ? _handleCompletion : null, // Disabled until timer done
+          onPressed: _isThresholdMet ? _handleCompletion : null,
           backgroundColor: _isThresholdMet ? theme.primaryColor : theme.disabledColor.withOpacity(0.5),
-          elevation: _isThresholdMet ? 4 : 0,
+          elevation: _isThresholdMet ? 2 : 0,
           label: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -224,150 +247,147 @@ class _TextLessonDetailScreenState extends State<TextLessonDetailScreen> with Wi
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text("Wait ${_requiredSeconds - _secondsElapsed}s", style: const TextStyle(color: Colors.white)),
+                Text(
+                  "Wait ${_requiredSeconds - _secondsElapsed}s",
+                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                ),
               ] else ...[
-                const Icon(EvaIcons.checkmarkCircle2, color: Colors.white),
-                const SizedBox(width: 8),
+                const Icon(EvaIcons.checkmarkCircle2, color: Colors.white, size: 18),
+                const SizedBox(width: 6),
                 const Text(
                   "Done",
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                 ),
               ],
             ],
           ),
         ),
       ),
-      body: SafeArea(
-        child: CustomScrollView(
-          controller: _scrollController,
-          slivers: [
-            // 1. App Bar
-            SliverAppBar(
-              floating: true,
-              pinned: true,
-              elevation: 0,
-              backgroundColor: theme.cardColor,
-              leading: IconButton(
-                onPressed: () => AppRoutes.goBack(context: context),
-                icon: Icon(EvaIcons.arrowBack, color: theme.iconTheme.color),
-              ),
-              title: ValueListenableBuilder<bool>(
-                valueListenable: _showTitleInAppBar,
-                builder: (context, show, child) => AnimatedOpacity(
-                  opacity: show ? 1.0 : 0.0,
-                  duration: const Duration(milliseconds: 200),
-                  child: Text(widget.activity.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                ),
-              ),
-              actions: [
-                IconButton(
-                  onPressed: _showTextSettings,
-                  icon: Icon(EvaIcons.textOutline, color: theme.iconTheme.color),
-                  tooltip: "Text Settings",
-                ),
-                const SizedBox(width: 8),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1000),
+          child: Container(
+            height: double.infinity,
+            margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
+            decoration: BoxDecoration(
+              color: _cardBg,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              boxShadow: [
+                if (isDesktop && !_isDark) BoxShadow(color: theme.primaryColor.withOpacity(0.08), blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10)),
               ],
-              bottom: PreferredSize(
-                preferredSize: const Size.fromHeight(4),
-                child: ValueListenableBuilder<double>(
-                  valueListenable: _readingProgress,
-                  builder: (context, progress, _) => LinearProgressIndicator(
-                    value: progress,
-                    backgroundColor: theme.dividerColor.withOpacity(0.1),
-                    valueColor: AlwaysStoppedAnimation<Color>(theme.primaryColor),
-                    minHeight: 4,
-                  ),
-                ),
-              ),
+              border: Border.all(color: _borderColor, width: 1),
             ),
-
-            // 2. Content Body
-            SliverPadding(
-              padding: EdgeInsets.symmetric(horizontal: isDesktop ? 0 : kSpacing, vertical: kSpacing),
-              sliver: SliverToBoxAdapter(
-                child: Center(
-                  child: Container(
-                    constraints: BoxConstraints(maxWidth: isDesktop ? 800 : double.infinity),
-                    margin: isDesktop ? const EdgeInsets.all(24) : EdgeInsets.zero,
-                    padding: isDesktop ? const EdgeInsets.all(40) : EdgeInsets.zero,
-                    decoration: isDesktop
-                        ? BoxDecoration(
-                            color: theme.cardColor,
-                            borderRadius: BorderRadius.circular(16),
-                            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 20, offset: const Offset(0, 4))],
-                          )
-                        : null,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Metadata Header
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: theme.primaryColor.withOpacity(0.1),
-                                borderRadius: BorderRadius.circular(8),
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              child: Stack(
+                children: [
+                  CustomScrollView(
+                    controller: _scrollController,
+                    physics: const BouncingScrollPhysics(),
+                    slivers: [
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(horizontal: hPadding, vertical: 24),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Metadata Header
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: theme.primaryColor.withOpacity(0.1),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: theme.primaryColor.withOpacity(0.2)),
+                                    ),
+                                    child: Text(
+                                      "TEXT LESSON",
+                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: theme.primaryColor, letterSpacing: 1.2),
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  Icon(EvaIcons.clockOutline, size: 14, color: _textSub),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    "${(_totalWordCount / 200).ceil()} min read",
+                                    style: TextStyle(fontSize: 11, color: _textSub, fontWeight: FontWeight.w600),
+                                  ),
+                                ],
                               ),
-                              child: Text(
-                                "TEXT LESSON",
-                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: theme.primaryColor, letterSpacing: 1.2),
-                              ),
-                            ),
-                            const Spacer(),
-                            Icon(EvaIcons.clockOutline, size: 14, color: Colors.grey.shade500),
-                            const SizedBox(width: 4),
-                            // Show total estimate based on calculation
-                            Text(
-                              "${(_totalWordCount / 200).ceil()} min read",
-                              style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 20),
+                              const SizedBox(height: 16),
 
-                        // Title
-                        Text(
-                          widget.activity.title,
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 18,
-                            height: 1.3,
-                            color: theme.colorScheme.onSurface,
+                              // Title
+                              Text(
+                                widget.activity.title,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 18,
+                                  height: 1.3,
+                                  color: _textMain,
+                                  letterSpacing: -0.2,
+                                ),
+                              ),
+                              const SizedBox(height: 20),
+                              Divider(height: 1, color: _borderColor),
+                              const SizedBox(height: 20),
+
+                              // Content List
+                              if (widget.activity.lessonTextContent != null)
+                                ListView.separated(
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  shrinkWrap: true,
+                                  padding: EdgeInsets.zero,
+                                  itemCount: widget.activity.lessonTextContent!.length,
+                                  separatorBuilder: (context, index) => const SizedBox(height: 20),
+                                  itemBuilder: (context, index) {
+                                    return CustomContentWidget(
+                                      data: widget.activity.lessonTextContent![index],
+                                      fontSize: _fontSize,
+                                      isTranslatable: widget.activity.isTranslatable ?? false,
+                                      sourceLang: widget.activity.sourceLang ?? 'en',
+                                      targetLang: widget.activity.targetLang ?? 'id',
+                                    );
+                                  },
+                                ),
+
+                              // Padding to prevent FAB from overlapping content
+                              const SizedBox(height: 120),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 24),
-                        Divider(height: 1, color: theme.dividerColor),
-                        const SizedBox(height: 24),
+                      ),
+                    ],
+                  ),
 
-                        // Content List
-                        if (widget.activity.lessonTextContent != null)
-                          ListView.separated(
-                            physics: const NeverScrollableScrollPhysics(),
-                            shrinkWrap: true,
-                            padding: EdgeInsets.zero,
-                            itemCount: widget.activity.lessonTextContent!.length,
-                            separatorBuilder: (context, index) => const SizedBox(height: 24),
-                            itemBuilder: (context, index) {
-                              return CustomContentWidget(
-                                data: widget.activity.lessonTextContent![index],
-                                fontSize: _fontSize, // Pass dynamic font size
-                                isTranslatable: widget.activity.isTranslatable ?? false,
-                                sourceLang: widget.activity.sourceLang ?? 'en',
-                                targetLang: widget.activity.targetLang ?? 'id',
-                              );
-                            },
+                  // NEW DESIGN: Sleek Progress Bar Integrated into the Card's Top Edge
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: ValueListenableBuilder<double>(
+                      valueListenable: _readingProgress,
+                      builder: (context, progress, _) {
+                        return AnimatedOpacity(
+                          // Sembunyikan ketika progress 0 agar tidak ada titik/garis sisa
+                          opacity: progress > 0.0 ? 1.0 : 0.0,
+                          duration: const Duration(milliseconds: 200),
+                          child: LinearProgressIndicator(
+                            value: progress,
+                            minHeight: 4,
+                            // Dibuat transparent agar menyatu mulus sebagai border terisi
+                            backgroundColor: Colors.transparent,
+                            valueColor: AlwaysStoppedAnimation<Color>(theme.primaryColor),
                           ),
-
-                        // Padding to prevent FAB from overlapping content
-                        const SizedBox(height: 120),
-                      ],
+                        );
+                      },
                     ),
                   ),
-                ),
+                ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );

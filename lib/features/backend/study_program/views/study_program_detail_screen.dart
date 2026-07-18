@@ -39,7 +39,6 @@ class StudyProgramDetailScreen extends StatefulWidget {
   State<StudyProgramDetailScreen> createState() => _StudyProgramDetailScreenState();
 }
 
-// 🔥 Tambahkan SingleTickerProviderStateMixin untuk TabController
 class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> with SingleTickerProviderStateMixin {
   StudyProgramDetailController get controller => Get.put(
     StudyProgramDetailController(studyProgramId: widget.studyProgramId, classroomId: widget.classroomId),
@@ -49,18 +48,23 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
   late TabController _tabController;
 
   // Futuristic Soft Palette
-  final Color _bgScaffold = const Color(0xFFF4F7FC);
   final Color _primarySoft = const Color(0xFF5B8DEF);
   final Color _emeraldSoft = const Color(0xFF10B981);
   final Color _roseSoft = const Color(0xFFFB7185);
 
+  bool get _isDark => Theme.of(context).brightness == Brightness.dark;
+  Color get _cardBg => Theme.of(context).cardColor;
+  Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.05) : Theme.of(context).dividerColor.withOpacity(0.08);
+  Color get _textMain => Theme.of(context).colorScheme.onSurface;
+  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
+
   @override
   void initState() {
     super.initState();
-    // Inisialisasi TabController untuk trigger perubahan Sliver
     _tabController = TabController(length: 3, vsync: this);
     _tabController.addListener(() {
-      if (mounted) setState(() {}); // Memperbarui tampilan secara instan saat tab di-klik
+      if (mounted) setState(() {});
     });
   }
 
@@ -68,15 +72,16 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
   void dispose() {
     _tabController.dispose();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      Get.delete<StudyProgramDetailController>(tag: widget.studyProgramId);
+      if (Get.isRegistered<StudyProgramDetailController>(tag: widget.studyProgramId)) {
+        Get.delete<StudyProgramDetailController>(tag: widget.studyProgramId);
+      }
     });
     super.dispose();
   }
 
   // --- CONFIG: Activity Types Colors ---
   Map<String, dynamic> _getActivityTypeConfig(ActivityType type) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    Color getSoftBg(Color color) => isDark ? color.withOpacity(0.15) : color.withOpacity(0.08);
+    Color getSoftBg(Color color) => _isDark ? color.withOpacity(0.15) : color.withOpacity(0.08);
 
     switch (type) {
       case ActivityType.quiz:
@@ -113,37 +118,30 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
 
   // --- CONFIG: Status Visuals ---
   Map<String, dynamic> _getStatusVisuals(ActivityStatusUI status) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = Theme.of(context).cardColor;
-
     switch (status) {
       case ActivityStatusUI.locked:
-        return {'color': Colors.grey, 'icon': Icons.lock_outline_rounded, 'glow': false, 'tooltip': AppHelper.translate('locked').toTitleCase(), 'cardBg': isDark ? const Color(0xFF252525) : const Color(0xFFF9FAFB)};
+        return {'color': Colors.grey, 'icon': Icons.lock_outline_rounded, 'glow': false, 'tooltip': AppHelper.translate('locked').toTitleCase(), 'cardBg': _isDark ? const Color(0xFF252525) : const Color(0xFFF9FAFB)};
       case ActivityStatusUI.finished:
-        return {'color': _emeraldSoft, 'icon': Icons.check_rounded, 'glow': true, 'tooltip': AppHelper.translate('class_finished').toTitleCase(), 'cardBg': isDark ? cardColor : const Color(0xFFF0FDF4)};
+        return {'color': _emeraldSoft, 'icon': Icons.check_rounded, 'glow': true, 'tooltip': AppHelper.translate('class_finished').toTitleCase(), 'cardBg': _isDark ? _cardBg : const Color(0xFFF0FDF4)};
       case ActivityStatusUI.missing:
-        return {'color': _roseSoft, 'icon': Icons.priority_high_rounded, 'glow': false, 'tooltip': AppHelper.translate('missing').toTitleCase(), 'cardBg': isDark ? cardColor : const Color(0xFFFFF1F2)};
+        return {'color': _roseSoft, 'icon': Icons.priority_high_rounded, 'glow': false, 'tooltip': AppHelper.translate('missing').toTitleCase(), 'cardBg': _isDark ? _cardBg : const Color(0xFFFFF1F2)};
       case ActivityStatusUI.onProgress:
       case ActivityStatusUI.classOpen:
-        return {'color': _primarySoft, 'icon': Icons.play_arrow_rounded, 'glow': true, 'tooltip': AppHelper.translate('open').toTitleCase(), 'cardBg': isDark ? cardColor : const Color(0xFFEFF6FF)};
+        return {'color': _primarySoft, 'icon': Icons.play_arrow_rounded, 'glow': true, 'tooltip': AppHelper.translate('open').toTitleCase(), 'cardBg': _isDark ? _cardBg : const Color(0xFFEFF6FF)};
       case ActivityStatusUI.upcoming:
       default:
-        return {'color': Theme.of(context).dividerColor, 'icon': Icons.circle_outlined, 'glow': false, 'tooltip': AppHelper.translate('upcoming').toTitleCase(), 'cardBg': cardColor};
+        return {'color': Theme.of(context).dividerColor, 'icon': Icons.circle_outlined, 'glow': false, 'tooltip': AppHelper.translate('upcoming').toTitleCase(), 'cardBg': _cardBg};
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final scaffoldBg = isDark ? theme.scaffoldBackgroundColor : _bgScaffold;
-
-    // 🔥 PADDING RESPONSIVE: 16 untuk Mobile, 32 untuk Desktop
-    final double hPadding = ResponsiveBuilder.isDesktop(context) ? 32.0 : 16.0;
+    bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    final double hPadding = isDesktop ? 32.0 : 16.0;
 
     return Scaffold(
-      backgroundColor: scaffoldBg,
-      appBar: _buildCompactAppBar(isDark),
+      backgroundColor: _scaffoldBg,
+      appBar: _buildCompactAppBar(),
       body: Obx(
         () => controller.firstLoading.value
             ? const Center(child: LoadingAnimationWidget())
@@ -152,46 +150,57 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
             : Align(
                 alignment: Alignment.topCenter,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1200), // 🔥 MAX WIDTH 1200
-                  // 🔥 SOLUSI PERFORMA: Menggunakan murni CustomScrollView untuk menghindari konflik NestedScrollView
-                  child: CustomScrollView(
-                    physics: const BouncingScrollPhysics(),
-                    slivers: [
-                      // Bagian Header Information
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(horizontal: hPadding, vertical: 20),
-                          child: _buildHeaderInfo(isDark),
-                        ),
-                      ),
-                      // Pinned Tab Bar
-                      SliverPersistentHeader(
-                        pinned: true,
-                        delegate: _SliverAppBarDelegate(
-                          TabBar(
-                            controller: _tabController,
-                            labelColor: _primarySoft,
-                            unselectedLabelColor: theme.disabledColor,
-                            indicatorColor: _primarySoft,
-                            indicatorSize: TabBarIndicatorSize.label,
-                            dividerColor: theme.dividerColor.withOpacity(0.05),
-                            labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-                            unselectedLabelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-                            tabs: [
-                              Tab(text: AppHelper.translate('overview').toTitleCase()),
-                              Tab(text: AppHelper.translate('curriculum').toTitleCase()),
-                              Tab(text: AppHelper.translate('statistics').toTitleCase()),
-                            ],
+                  constraints: const BoxConstraints(maxWidth: 1000),
+                  child: Container(
+                    height: double.infinity,
+                    margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
+                    decoration: BoxDecoration(
+                      color: _cardBg,
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                      boxShadow: [
+                        if (isDesktop && !_isDark) BoxShadow(color: _primarySoft.withOpacity(0.1), blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10)),
+                      ],
+                      border: Border.all(color: _borderColor, width: 1),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                      child: CustomScrollView(
+                        physics: const BouncingScrollPhysics(),
+                        slivers: [
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(horizontal: hPadding, vertical: 24),
+                              child: _buildHeaderInfo(),
+                            ),
                           ),
-                          scaffoldBg,
-                        ),
+                          SliverPersistentHeader(
+                            pinned: true,
+                            delegate: _SliverAppBarDelegate(
+                              TabBar(
+                                controller: _tabController,
+                                labelColor: _primarySoft,
+                                unselectedLabelColor: _textSub,
+                                indicatorColor: _primarySoft,
+                                indicatorSize: TabBarIndicatorSize.label,
+                                dividerColor: _borderColor,
+                                labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                                unselectedLabelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                                tabs: [
+                                  Tab(text: AppHelper.translate('overview').toTitleCase()),
+                                  Tab(text: AppHelper.translate('curriculum').toTitleCase()),
+                                  Tab(text: AppHelper.translate('statistics').toTitleCase()),
+                                ],
+                              ),
+                              _cardBg,
+                            ),
+                          ),
+                          SliverPadding(
+                            padding: EdgeInsets.symmetric(horizontal: hPadding, vertical: 24),
+                            sliver: _buildCurrentTabSliver(),
+                          ),
+                        ],
                       ),
-                      // Content Dinamis dari Tab (Satu Kesatuan dengan Scroll Luar)
-                      SliverPadding(
-                        padding: EdgeInsets.symmetric(horizontal: hPadding, vertical: 24),
-                        sliver: _buildCurrentTabSliver(isDark),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -199,14 +208,13 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
     );
   }
 
-  // --- COMPACT APP BAR ---
-  PreferredSizeWidget _buildCompactAppBar(bool isDark) {
+  PreferredSizeWidget _buildCompactAppBar() {
     return AppBar(
       backgroundColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: true,
-      iconTheme: IconThemeData(color: isDark ? Colors.white70 : Colors.black87),
+      iconTheme: IconThemeData(color: _textMain),
       leading: IconButton(
         onPressed: () => context.pop(),
         icon: const Icon(Remix.arrow_left_s_line, size: 22),
@@ -215,22 +223,21 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
         if (controller.firstLoading.value) return const SizedBox.shrink();
         return Text(
           (controller.studyProgram.value?.name ?? AppHelper.translate('study_program')).toUpperCase(),
-          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: isDark ? Colors.white60 : Colors.black54, letterSpacing: 1.5),
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textSub, letterSpacing: 1.2),
         );
       }),
     );
   }
 
-  // --- COMPACT HEADER ---
-  Widget _buildHeaderInfo(bool isDark) {
+  Widget _buildHeaderInfo() {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ClipRRect(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
           child: SizedBox(
-            width: 86,
-            height: 86,
+            width: 80,
+            height: 80,
             child: PhotoViewerImage(
               placeholder: (_, __) => const Center(child: LoadingAnimationWidget(height: 20)),
               imageUrl: (controller.studyProgram.value?.image ?? '').isNotEmpty ? controller.studyProgram.value!.image! : 'assets/images/raster/course_bg.webp',
@@ -238,34 +245,34 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
             ),
           ),
         ),
-        const SizedBox(width: 20),
+        const SizedBox(width: 16),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 controller.studyProgram.value?.name ?? '',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface, height: 1.2, letterSpacing: -0.2),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _textMain, height: 1.2, letterSpacing: -0.2),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               Row(
                 children: [
                   ImageWidget(
                     imageUrl: controller.author.value?.image,
-                    width: 20,
-                    height: 20,
-                    borderRadius: 20,
+                    width: 18,
+                    height: 18,
+                    borderRadius: 18,
                     bgColor: AppHelper.getBgImageColor(controller.author.value?.id),
-                    initialFontSize: 9,
+                    initialFontSize: 8,
                     initial: AppHelper.getInitials(controller.author.value?.name),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 6),
                   Flexible(
                     child: Text(
                       "${AppHelper.translate('instructor').toTitleCase()}: ${controller.author.value?.name ?? ''}",
-                      style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w500),
+                      style: TextStyle(fontSize: 11, color: _textSub, fontWeight: FontWeight.w500),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -285,7 +292,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                       const SizedBox(width: 8),
                       _buildCompactBadge(Remix.stack_line, "$moduleCount ${AppHelper.translate('modules')}", Colors.orange),
                       const SizedBox(width: 8),
-                      _buildCompactBadge(Remix.task_line, "$activityCount ${AppHelper.translate('activities')}", Colors.blue),
+                      _buildCompactBadge(Remix.task_line, "$activityCount ${AppHelper.translate('activities')}", Colors.teal),
                     ],
                   );
                 }),
@@ -298,47 +305,42 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
   }
 
   Widget _buildCompactBadge(IconData icon, String text, Color color) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withOpacity(isDark ? 0.15 : 0.08),
-        borderRadius: BorderRadius.circular(8),
+        color: color.withOpacity(_isDark ? 0.15 : 0.08),
+        borderRadius: BorderRadius.circular(6),
         border: Border.all(color: color.withOpacity(0.2)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 12, color: color),
-          const SizedBox(width: 6),
+          Icon(icon, size: 10, color: color),
+          const SizedBox(width: 4),
           Text(
             text.toTitleCase(),
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color),
+            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: color),
           ),
         ],
       ),
     );
   }
 
-  // ===========================================================================
-  // KONTEN TAB MENJADI SLIVER
-  // ===========================================================================
-
-  Widget _buildCurrentTabSliver(bool isDark) {
+  Widget _buildCurrentTabSliver() {
     switch (_tabController.index) {
       case 0:
-        return _buildOverviewSliver(isDark);
+        return _buildOverviewSliver();
       case 1:
-        return _buildCurriculumSliver(isDark);
+        return _buildCurriculumSliver();
       case 2:
-        return _buildStatisticSliver(isDark);
+        return _buildStatisticSliver();
       default:
         return const SliverToBoxAdapter(child: SizedBox());
     }
   }
 
   // 1. OVERVIEW SLIVER
-  Widget _buildOverviewSliver(bool isDark) {
+  Widget _buildOverviewSliver() {
     final hasDescription = controller.studyProgram.value?.briefDescription?.isNotEmpty ?? false;
     final hasObjective = controller.studyProgram.value?.objectives.isNotEmpty ?? false;
     final hasSyllabus = (controller.studyProgram.value?.syllabusUrl ?? '') != '';
@@ -351,9 +353,9 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Remix.file_list_3_line, size: 40, color: Theme.of(context).disabledColor.withOpacity(0.3)),
+                Icon(Remix.file_list_3_line, size: 40, color: _textSub.withOpacity(0.3)),
                 const SizedBox(height: 12),
-                Text(AppHelper.translate('no_overview_data'), style: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor)),
+                Text(AppHelper.translate('no_overview_data'), style: TextStyle(fontSize: 12, color: _textSub)),
               ],
             ),
           ),
@@ -366,8 +368,11 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (hasDescription) ...[
-            Text(AppHelper.translate('description').toTitleCase(), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: -0.2)),
-            const SizedBox(height: 12),
+            Text(
+              AppHelper.translate('description').toTitleCase(),
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: _textMain),
+            ),
+            const SizedBox(height: 10),
             ReadMoreText(
               controller.studyProgram.value!.briefDescription!,
               trimMode: TrimMode.Line,
@@ -375,48 +380,52 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
               colorClickableText: _primarySoft,
               trimCollapsedText: ' ${AppHelper.translate('show_more')}',
               trimExpandedText: ' ${AppHelper.translate('show_less')}',
-              style: TextStyle(fontSize: 13, height: 1.6, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
-              moreStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-              lessStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              style: TextStyle(fontSize: 12, height: 1.5, color: _textSub),
+              moreStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+              lessStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
             ),
-            const SizedBox(height: 32),
+            const SizedBox(height: 24),
           ],
           if (hasObjective) ...[
-            Text(AppHelper.translate('what_you_will_learn').toTitleCase(), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: -0.2)),
-            const SizedBox(height: 16),
+            Text(
+              AppHelper.translate('what_you_will_learn').toTitleCase(),
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: _textMain),
+            ),
+            const SizedBox(height: 12),
             StaggeredGrid.count(
               crossAxisCount: ResponsiveBuilder.isDesktop(context) ? 2 : 1,
               crossAxisSpacing: 16,
-              mainAxisSpacing: 16,
+              mainAxisSpacing: 12,
               children: controller.studyProgram.value!.objectives!.map((objective) {
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 🔥 FUTURISTIC TARGET ICON
                     Container(
                       margin: const EdgeInsets.only(top: 2),
-                      padding: const EdgeInsets.all(6),
+                      padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
                         color: _primarySoft.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(8),
                         border: Border.all(color: _primarySoft.withOpacity(0.3)),
-                        boxShadow: [BoxShadow(color: _primarySoft.withOpacity(0.2), blurRadius: 10, spreadRadius: -2, offset: const Offset(0, 3))],
                       ),
-                      child: Icon(Remix.focus_2_line, color: _primarySoft, size: 16),
+                      child: Icon(Remix.focus_2_line, color: _primarySoft, size: 12),
                     ),
-                    const SizedBox(width: 14),
+                    const SizedBox(width: 10),
                     Expanded(
-                      child: Text(objective, style: TextStyle(fontSize: 13, height: 1.5, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8))),
+                      child: Text(objective, style: TextStyle(fontSize: 12, height: 1.4, color: _textSub)),
                     ),
                   ],
                 );
               }).toList(),
             ),
-            const SizedBox(height: 32),
+            const SizedBox(height: 24),
           ],
           if (hasSyllabus) ...[
-            Text(AppHelper.translate('syllabus').toTitleCase(), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: -0.2)),
-            const SizedBox(height: 12),
+            Text(
+              AppHelper.translate('syllabus').toTitleCase(),
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: _textMain),
+            ),
+            const SizedBox(height: 10),
             Align(
               alignment: Alignment.centerLeft,
               child: InkWell(
@@ -436,22 +445,22 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                     );
                   }
                 },
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(10),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   decoration: BoxDecoration(
                     color: _primarySoft.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: _primarySoft.withOpacity(0.2)),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Remix.download_cloud_2_line, size: 16, color: _primarySoft),
-                      const SizedBox(width: 8),
+                      Icon(Remix.download_cloud_2_line, size: 14, color: _primarySoft),
+                      const SizedBox(width: 6),
                       Text(
                         AppHelper.translate('download_syllabus').toTitleCase(),
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _primarySoft),
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _primarySoft),
                       ),
                     ],
                   ),
@@ -464,16 +473,15 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
     );
   }
 
-  // 2. CURRICULUM SLIVER
-  Widget _buildCurriculumSliver(bool isDark) {
+  // 2. CURRICULUM SLIVER (NEW NODE DESIGN)
+  Widget _buildCurriculumSliver() {
     return Obx(() {
-      final modules = controller.roots.where((node) => node.type == CurriculumEntityType.module).toList();
-      if (modules.isEmpty) {
+      if (controller.roots.isEmpty) {
         return SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.only(top: 40),
             child: Center(
-              child: Text(AppHelper.translate('no_curriculum_data'), style: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor)),
+              child: Text(AppHelper.translate('no_curriculum_data'), style: TextStyle(fontSize: 12, color: _textSub)),
             ),
           ),
         );
@@ -483,25 +491,28 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildStudentMissingNotification(isDark),
-            ListView.separated(
+            _buildStudentMissingNotification(),
+            ListView.builder(
               shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(), // Aman karena di dalam SliverToBoxAdapter
+              physics: const NeverScrollableScrollPhysics(),
               padding: EdgeInsets.zero,
-              itemCount: modules.length,
-              separatorBuilder: (context, index) => const SizedBox(height: 14),
-              itemBuilder: (context, index) => _CustomModuleCard(
-                module: modules[index],
-                index: index + 1,
-                userRole: controller.user.value?.role,
-                learnedIds: controller.learnedActivityIds,
-                activityConfigHelper: _getActivityTypeConfig,
-                statusLogicHelper: _getActivityStatus,
-                statusVisualHelper: _getStatusVisuals,
-                classroomId: widget.classroomId,
-                onActivityTap: (node) => context.push('${AppUrl.classroom}/${widget.classroomId}/study-program/${widget.studyProgramId}?activity=${node.id}'),
-                onStatusTap: (node) => _showAdminInsights(context, node),
-              ),
+              itemCount: controller.roots.length,
+              itemBuilder: (context, index) {
+                final isLastRoot = index == controller.roots.length - 1;
+                return _DetailCurriculumTreeItem(
+                  key: Key(controller.roots[index].id),
+                  node: controller.roots[index],
+                  userRole: controller.user.value?.role,
+                  learnedIds: controller.learnedActivityIds,
+                  activityConfigHelper: _getActivityTypeConfig,
+                  statusLogicHelper: _getActivityStatus,
+                  statusVisualHelper: _getStatusVisuals,
+                  onActivityTap: (node) => context.push('${AppUrl.classroom}/${widget.classroomId}/study-program/${widget.studyProgramId}?activity=${node.id}'),
+                  onStatusTap: (node) => _showAdminInsights(context, node),
+                  ancestorIsLast: const [],
+                  isLast: isLastRoot,
+                );
+              },
             ),
             const SizedBox(height: 50),
           ],
@@ -511,12 +522,11 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
   }
 
   // 3. STATISTIC SLIVER
-  Widget _buildStatisticSliver(bool isDark) {
+  Widget _buildStatisticSliver() {
     return Obx(() {
       final isStudent = controller.user.value?.role == 'student';
 
       if (isStudent) {
-        // STUDENT VIEW
         final totalAct = controller.totalActivities;
         final completedAct = controller.learnedActivityIds.length;
         final ownProgress = controller.ownProgress;
@@ -540,15 +550,13 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildStatCard(
-                isDark: isDark,
                 title: AppHelper.translate('your_progress'),
                 progress: ownProgress,
                 subtitle: "$completedAct / $totalAct ${AppHelper.translate('completed')}",
                 color: _primarySoft,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               _buildInfoCard(
-                isDark: isDark,
                 icon: Remix.alarm_warning_line,
                 iconColor: _roseSoft,
                 title: AppHelper.translate('missing_activities'),
@@ -560,7 +568,6 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
           ),
         );
       } else {
-        // ADMIN / TEACHER VIEW
         final classProgress = controller.averageClassProgress.value;
         final totalStudents = controller.studentsInClass.length;
         final totalAct = controller.totalActivities;
@@ -570,18 +577,16 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildStatCard(
-                isDark: isDark,
                 title: AppHelper.translate('class_average_completion'),
                 progress: classProgress,
                 subtitle: AppHelper.translate('overall_progress'),
                 color: _emeraldSoft,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
                     child: _buildInfoCard(
-                      isDark: isDark,
                       icon: Remix.group_line,
                       iconColor: _primarySoft,
                       title: AppHelper.translate('total_students'),
@@ -592,7 +597,6 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                   const SizedBox(width: 12),
                   Expanded(
                     child: _buildInfoCard(
-                      isDark: isDark,
                       icon: Remix.task_line,
                       iconColor: Colors.orange,
                       title: AppHelper.translate('total_activities'),
@@ -610,42 +614,41 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
     });
   }
 
-  Widget _buildStatCard({required bool isDark, required String title, required double progress, required String subtitle, required Color color}) {
-    final theme = Theme.of(context);
+  Widget _buildStatCard({required String title, required double progress, required String subtitle, required Color color}) {
     return Container(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E1E) : theme.cardColor,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: theme.dividerColor.withOpacity(0.05)),
-        boxShadow: [if (!isDark) BoxShadow(color: color.withOpacity(0.08), blurRadius: 20, offset: const Offset(0, 10))],
+        color: _isDark ? const Color(0xFF1E1E1E) : _cardBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _borderColor),
+        boxShadow: [if (!_isDark) BoxShadow(color: color.withOpacity(0.05), blurRadius: 15, offset: const Offset(0, 8))],
       ),
       child: Row(
         children: [
           CircularPercentIndicator(
-            radius: 40,
-            lineWidth: 8,
+            radius: 32,
+            lineWidth: 6,
             animation: true,
             percent: progress.isNaN ? 0.0 : progress,
             center: Text(
               "${((progress.isNaN ? 0 : progress) * 100).toInt()}%",
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: theme.colorScheme.onSurface),
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: _textMain),
             ),
             circularStrokeCap: CircularStrokeCap.round,
             progressColor: color,
-            backgroundColor: theme.dividerColor.withOpacity(0.1),
+            backgroundColor: Theme.of(context).dividerColor.withOpacity(0.1),
           ),
-          const SizedBox(width: 20),
+          const SizedBox(width: 16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   title.toTitleCase(),
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: theme.colorScheme.onSurface),
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: _textMain),
                 ),
                 const SizedBox(height: 4),
-                Text(subtitle, style: TextStyle(fontSize: 12, color: theme.disabledColor)),
+                Text(subtitle, style: TextStyle(fontSize: 11, color: _textSub)),
               ],
             ),
           ),
@@ -654,42 +657,40 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
     );
   }
 
-  Widget _buildInfoCard({required bool isDark, required IconData icon, required Color iconColor, required String title, required String value, required String desc}) {
-    final theme = Theme.of(context);
+  Widget _buildInfoCard({required IconData icon, required Color iconColor, required String title, required String value, required String desc}) {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E1E) : theme.cardColor,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: theme.dividerColor.withOpacity(0.05)),
-        boxShadow: [if (!isDark) BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4))],
+        color: _isDark ? const Color(0xFF1E1E1E) : _cardBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: iconColor.withOpacity(0.15), borderRadius: BorderRadius.circular(12)),
-            child: Icon(icon, color: iconColor, size: 20),
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(color: iconColor.withOpacity(0.15), borderRadius: BorderRadius.circular(10)),
+            child: Icon(icon, color: iconColor, size: 16),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           Text(
             value,
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: theme.colorScheme.onSurface),
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: _textMain),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           Text(
             title.toTitleCase(),
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _textMain),
           ),
-          Text(desc, style: TextStyle(fontSize: 11, color: theme.disabledColor)),
+          Text(desc, style: TextStyle(fontSize: 10, color: _textSub)),
         ],
       ),
     );
   }
 
   // --- MISSING ALERT ---
-  Widget _buildStudentMissingNotification(bool isDark) {
+  Widget _buildStudentMissingNotification() {
     if (controller.user.value?.role != 'student') return const SizedBox.shrink();
 
     int missingCount = 0;
@@ -712,32 +713,32 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF3B1E22) : const Color(0xFFFFF1F2),
-        borderRadius: BorderRadius.circular(16),
+        color: _isDark ? const Color(0xFF3B1E22) : const Color(0xFFFFF1F2),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: _roseSoft.withOpacity(0.3)),
       ),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(color: _roseSoft.withOpacity(0.15), shape: BoxShape.circle),
-            child: const Icon(Remix.alarm_warning_fill, color: Color(0xFFE11D48), size: 18),
+            child: const Icon(Remix.alarm_warning_fill, color: Color(0xFFE11D48), size: 16),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   AppHelper.translate('missing_activities_title'),
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFFE11D48)),
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFFE11D48)),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   AppHelper.translate('missing_activities_desc', args: [missingCount.toString()]),
-                  style: const TextStyle(fontSize: 12, color: Color(0xFFE11D48)),
+                  style: const TextStyle(fontSize: 11, color: Color(0xFFE11D48)),
                 ),
               ],
             ),
@@ -751,12 +752,11 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
     if (controller.user.value?.role == 'student') return;
     controller.loadActivityAnalytics(node.id);
     final currentSettings = node.data.settingsByClass[widget.classroomId] ?? ClassActivitySettings();
-    final theme = Theme.of(context);
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: theme.scaffoldBackgroundColor,
+      backgroundColor: _scaffoldBg,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => FractionallySizedBox(
         heightFactor: 0.75,
@@ -767,21 +767,21 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
               Center(
                 child: Container(
                   width: 40,
-                  height: 5,
+                  height: 4,
                   margin: const EdgeInsets.only(top: 12, bottom: 8),
-                  decoration: BoxDecoration(color: theme.dividerColor.withOpacity(0.2), borderRadius: BorderRadius.circular(10)),
+                  decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.2), borderRadius: BorderRadius.circular(10)),
                 ),
               ),
               TabBar(
                 labelColor: _primarySoft,
-                unselectedLabelColor: theme.disabledColor,
+                unselectedLabelColor: _textSub,
                 indicatorColor: _primarySoft,
                 indicatorSize: TabBarIndicatorSize.label,
-                dividerColor: theme.dividerColor.withOpacity(0.1),
-                labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                dividerColor: _borderColor,
+                labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                 tabs: [
-                  Tab(text: AppHelper.translate('settings').toTitleCase(), icon: const Icon(Remix.settings_3_line, size: 18)),
-                  Tab(text: AppHelper.translate('student_insight').toTitleCase(), icon: const Icon(Remix.bar_chart_grouped_line, size: 18)),
+                  Tab(text: AppHelper.translate('settings').toTitleCase(), icon: const Icon(Remix.settings_3_line, size: 16)),
+                  Tab(text: AppHelper.translate('student_insight').toTitleCase(), icon: const Icon(Remix.bar_chart_grouped_line, size: 16)),
                 ],
               ),
               Expanded(
@@ -789,18 +789,18 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                   physics: const BouncingScrollPhysics(),
                   children: [
                     SingleChildScrollView(
-                      padding: const EdgeInsets.all(24),
+                      padding: const EdgeInsets.all(20),
                       physics: const BouncingScrollPhysics(),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             AppHelper.translate('visibility_and_status').toTitleCase(),
-                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: theme.colorScheme.onSurface),
+                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: _textMain),
                           ),
                           const SizedBox(height: 4),
-                          Text(AppHelper.translate('control_access_desc'), style: TextStyle(fontSize: 12, color: theme.disabledColor)),
-                          const SizedBox(height: 24),
+                          Text(AppHelper.translate('control_access_desc'), style: TextStyle(fontSize: 11, color: _textSub)),
+                          const SizedBox(height: 20),
                           _buildStatusOption(ctx, Remix.lock_line, Colors.grey, AppHelper.translate('lock_activity').toTitleCase(), AppHelper.translate('lock_activity_desc'), () {
                             Navigator.pop(ctx);
                             controller.updateActivitySettings(activityId: node.id, newSettings: currentSettings.copyWith(isLocked: true));
@@ -835,36 +835,37 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                       final total = analytics.length;
                       final completed = analytics.where((s) => s.isCompleted).length;
 
-                      if (total == 0)
+                      if (total == 0) {
                         return Center(
-                          child: Text(AppHelper.translate('no_students'), style: TextStyle(fontSize: 13, color: theme.disabledColor)),
+                          child: Text(AppHelper.translate('no_students'), style: TextStyle(fontSize: 12, color: _textSub)),
                         );
+                      }
 
                       return Column(
                         children: [
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                             color: _primarySoft.withOpacity(0.05),
                             child: Row(
                               children: [
                                 CircularPercentIndicator(
-                                  radius: 26,
-                                  lineWidth: 5,
+                                  radius: 22,
+                                  lineWidth: 4,
                                   percent: total == 0 ? 0 : completed / total,
-                                  center: Text("${((completed / total) * 100).toInt()}%", style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+                                  center: Text("${((completed / total) * 100).toInt()}%", style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11)),
                                   progressColor: _primarySoft,
-                                  backgroundColor: theme.dividerColor.withOpacity(0.1),
+                                  backgroundColor: Theme.of(context).dividerColor.withOpacity(0.1),
                                   circularStrokeCap: CircularStrokeCap.round,
                                 ),
-                                const SizedBox(width: 16),
+                                const SizedBox(width: 12),
                                 Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(AppHelper.translate('completion_rate').toTitleCase(), style: TextStyle(fontSize: 12, color: theme.disabledColor)),
+                                    Text(AppHelper.translate('completion_rate').toTitleCase(), style: TextStyle(fontSize: 11, color: _textSub)),
                                     const SizedBox(height: 2),
                                     Text(
                                       "$completed / $total ${AppHelper.translate('students').toTitleCase()}",
-                                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: theme.colorScheme.onSurface),
+                                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: _textMain),
                                     ),
                                   ],
                                 ),
@@ -873,10 +874,10 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                           ),
                           Expanded(
                             child: ListView.separated(
-                              padding: const EdgeInsets.all(24),
+                              padding: const EdgeInsets.all(20),
                               physics: const BouncingScrollPhysics(),
                               itemCount: analytics.length,
-                              separatorBuilder: (_, __) => Divider(height: 24, color: theme.dividerColor.withOpacity(0.05)),
+                              separatorBuilder: (_, __) => Divider(height: 20, color: Theme.of(context).dividerColor.withOpacity(0.05)),
                               itemBuilder: (ctx, index) {
                                 final item = analytics[index];
                                 final dateFormat = DateFormat('dd MMM, HH:mm');
@@ -893,8 +894,8 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                                 return Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    ImageWidget(imageUrl: item.student.image, width: 38, height: 38, borderRadius: 19, initialFontSize: 12, initial: AppHelper.getInitials(item.student.name), bgColor: AppHelper.getBgImageColor(item.student.id)),
-                                    const SizedBox(width: 14),
+                                    ImageWidget(imageUrl: item.student.image, width: 32, height: 32, borderRadius: 16, initialFontSize: 10, initial: AppHelper.getInitials(item.student.name), bgColor: AppHelper.getBgImageColor(item.student.id)),
+                                    const SizedBox(width: 12),
                                     Expanded(
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -905,34 +906,34 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                                               Expanded(
                                                 child: Text(
                                                   item.student.name ?? '',
-                                                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: theme.colorScheme.onSurface),
+                                                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: _textMain),
                                                   maxLines: 1,
                                                   overflow: TextOverflow.ellipsis,
                                                 ),
                                               ),
                                               if (item.isCompleted)
                                                 Container(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                                  decoration: BoxDecoration(color: _emeraldSoft.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
+                                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                  decoration: BoxDecoration(color: _emeraldSoft.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
                                                   child: Text(
                                                     AppHelper.translate('completed').toUpperCase(),
-                                                    style: TextStyle(fontSize: 9, color: _emeraldSoft, fontWeight: FontWeight.bold),
+                                                    style: TextStyle(fontSize: 8, color: _emeraldSoft, fontWeight: FontWeight.bold),
                                                   ),
                                                 ),
                                             ],
                                           ),
-                                          const SizedBox(height: 10),
+                                          const SizedBox(height: 8),
                                           Row(
                                             children: [
                                               Expanded(
                                                 child: Column(
                                                   crossAxisAlignment: CrossAxisAlignment.start,
                                                   children: [
-                                                    Text(AppHelper.translate('first_access'), style: TextStyle(fontSize: 10, color: theme.disabledColor)),
+                                                    Text(AppHelper.translate('first_access'), style: TextStyle(fontSize: 9, color: _textSub)),
                                                     const SizedBox(height: 2),
                                                     Text(
                                                       item.firstAccessedAt != null ? dateFormat.format(item.firstAccessedAt!) : "-",
-                                                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: theme.colorScheme.onSurface),
+                                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: _textMain),
                                                     ),
                                                   ],
                                                 ),
@@ -941,11 +942,11 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                                                 child: Column(
                                                   crossAxisAlignment: CrossAxisAlignment.start,
                                                   children: [
-                                                    Text(AppHelper.translate('last_access'), style: TextStyle(fontSize: 10, color: theme.disabledColor)),
+                                                    Text(AppHelper.translate('last_access'), style: TextStyle(fontSize: 9, color: _textSub)),
                                                     const SizedBox(height: 2),
                                                     Text(
                                                       item.lastAccessedAt != null ? dateFormat.format(item.lastAccessedAt!) : "-",
-                                                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: theme.colorScheme.onSurface),
+                                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: _textMain),
                                                     ),
                                                   ],
                                                 ),
@@ -954,11 +955,11 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                                                 child: Column(
                                                   crossAxisAlignment: CrossAxisAlignment.start,
                                                   children: [
-                                                    Text(AppHelper.translate('duration'), style: TextStyle(fontSize: 10, color: theme.disabledColor)),
+                                                    Text(AppHelper.translate('duration'), style: TextStyle(fontSize: 9, color: _textSub)),
                                                     const SizedBox(height: 2),
                                                     Text(
                                                       formatDuration(item.totalTimeSpentSeconds),
-                                                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: _primarySoft),
+                                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: _primarySoft),
                                                     ),
                                                   ],
                                                 ),
@@ -988,19 +989,19 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
 
   Widget _buildStatusOption(BuildContext ctx, IconData icon, Color color, String title, String subtitle, VoidCallback onTap) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 10),
       child: ListTile(
         leading: Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(color: color.withOpacity(0.15), borderRadius: BorderRadius.circular(12)),
-          child: Icon(icon, color: color, size: 20),
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(color: color.withOpacity(0.15), borderRadius: BorderRadius.circular(10)),
+          child: Icon(icon, color: color, size: 16),
         ),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-        subtitle: Text(subtitle, style: TextStyle(fontSize: 12, color: Theme.of(ctx).disabledColor)),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+        subtitle: Text(subtitle, style: TextStyle(fontSize: 11, color: Theme.of(ctx).disabledColor)),
         onTap: onTap,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        tileColor: Theme.of(ctx).dividerColor.withOpacity(0.02),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        tileColor: Theme.of(context).dividerColor.withOpacity(0.02),
       ),
     );
   }
@@ -1023,50 +1024,49 @@ class _SliverAppBarDelegate extends SliverPersistentHeaderDelegate {
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
     return Container(
-      color: backgroundColor, // Background solid agar konten tidak menumpuk saat scroll
+      color: backgroundColor,
       child: _tabBar,
     );
   }
 
   @override
-  bool shouldRebuild(_SliverAppBarDelegate oldDelegate) {
-    return false;
-  }
+  bool shouldRebuild(_SliverAppBarDelegate oldDelegate) => false;
 }
 
-// -----------------------------------------------------------------------------
-// CUSTOM MODULE CARD
-// -----------------------------------------------------------------------------
-class _CustomModuleCard extends StatefulWidget {
-  final CurriculumEntity module;
-  final int index;
+// =====================================================================
+// MODERN NODE TREE DESIGN
+// =====================================================================
+class _DetailCurriculumTreeItem extends StatefulWidget {
+  final CurriculumEntity node;
   final String? userRole;
-  final String classroomId;
   final List<String> learnedIds;
   final Map<String, dynamic> Function(ActivityType) activityConfigHelper;
   final ActivityStatusUI Function(CurriculumEntity) statusLogicHelper;
   final Map<String, dynamic> Function(ActivityStatusUI) statusVisualHelper;
   final Function(CurriculumEntity) onActivityTap;
   final Function(CurriculumEntity) onStatusTap;
+  final List<bool> ancestorIsLast;
+  final bool isLast;
 
-  const _CustomModuleCard({
-    required this.module,
-    required this.index,
+  const _DetailCurriculumTreeItem({
+    super.key,
+    required this.node,
     required this.userRole,
     required this.learnedIds,
     required this.activityConfigHelper,
     required this.statusLogicHelper,
     required this.statusVisualHelper,
-    required this.classroomId,
     required this.onActivityTap,
     required this.onStatusTap,
+    required this.ancestorIsLast,
+    required this.isLast,
   });
 
   @override
-  State<_CustomModuleCard> createState() => _CustomModuleCardState();
+  State<_DetailCurriculumTreeItem> createState() => _DetailCurriculumTreeItemState();
 }
 
-class _CustomModuleCardState extends State<_CustomModuleCard> with SingleTickerProviderStateMixin {
+class _DetailCurriculumTreeItemState extends State<_DetailCurriculumTreeItem> {
   late bool _isExpanded;
 
   @override
@@ -1084,488 +1084,512 @@ class _CustomModuleCardState extends State<_CustomModuleCard> with SingleTickerP
           hasActive = true;
         }
       }
-      for (var child in node.children) {
-        checkNode(child);
-      }
+      for (var child in node.children) checkNode(child);
     }
 
-    for (var child in widget.module.children) {
-      checkNode(child);
+    if (widget.node.type != CurriculumEntityType.activity) {
+      for (var child in widget.node.children) checkNode(child);
     }
     return hasActive;
   }
 
-  Map<String, dynamic> _getModuleStats() {
-    int units = 0;
-    int activities = 0;
-    int finishedCount = 0;
+  // Fungsi memunculkan BottomSheet Detail/Description
+  void _showNodeDetail(BuildContext context, CurriculumEntity node, Color primaryColor) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgColor = isDark ? Theme.of(context).scaffoldBackgroundColor : const Color(0xFFF4F7FC);
+    final textMain = Theme.of(context).colorScheme.onSurface;
+    final textSub = Theme.of(context).colorScheme.onSurface.withOpacity(0.6);
 
-    void processNode(CurriculumEntity node) {
-      if (node.type == CurriculumEntityType.learningUnit) {
-        units++;
-        for (var child in node.children) {
-          processNode(child);
-        }
-      } else if (node.type == CurriculumEntityType.activity) {
-        activities++;
-        final status = widget.statusLogicHelper(node);
-        if (status == ActivityStatusUI.finished) {
-          finishedCount++;
-        }
-      }
-    }
+    String typeLabel = 'Task';
+    if (node.type == CurriculumEntityType.module) typeLabel = 'Module';
+    if (node.type == CurriculumEntityType.learningUnit) typeLabel = 'Learning Unit';
+    if (node.type == CurriculumEntityType.activity) typeLabel = Activity.activityTypeString(node.data.type)?.toTitleCase() ?? 'Activity';
 
-    for (var child in widget.module.children) {
-      processNode(child);
-    }
-
-    return {
-      'units': units,
-      'activities': activities,
-      'finished': finishedCount,
-      'progress': activities > 0 ? (finishedCount / activities) : 0.0,
-    };
-  }
-
-  Color _getProgressColor(double progress, BuildContext context) {
-    if (progress == 0) return Theme.of(context).disabledColor.withOpacity(0.5);
-    if (progress < 0.3) return Colors.grey;
-    if (progress < 0.8) return Colors.orange;
-    return const Color(0xFF10B981);
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: bgColor,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) {
+        return Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).padding.bottom),
+          child: FractionallySizedBox(
+            heightFactor: 0.5,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.only(top: 12, bottom: 16),
+                    decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.2), borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: primaryColor.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          typeLabel,
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: primaryColor),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        node.title,
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: textMain, letterSpacing: -0.3),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Divider(height: 1, color: Theme.of(context).dividerColor.withOpacity(0.08)),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(24),
+                    physics: const BouncingScrollPhysics(),
+                    child: Text(
+                      node.briefDescription ?? AppHelper.translate('no_description_provided'),
+                      style: TextStyle(fontSize: 13, height: 1.6, color: textSub),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final isModule = widget.node.type == CurriculumEntityType.module;
+    final isUnit = widget.node.type == CurriculumEntityType.learningUnit;
+    final isContainer = isModule || isUnit;
 
-    final stats = _getModuleStats();
-    final int units = stats['units'];
-    final int activities = stats['activities'];
-    final int finished = stats['finished'];
-    final double progress = stats['progress'];
-    final int percentage = (progress * 100).toInt();
-    final Color progressColor = _getProgressColor(progress, context);
+    final bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final Color textMain = Theme.of(context).colorScheme.onSurface;
+    final Color textSub = Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E1E) : const Color(0xFFFAFAFA),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: theme.dividerColor.withOpacity(0.04)),
-        boxShadow: [if (!isDark) BoxShadow(color: theme.colorScheme.primary.withOpacity(0.03), blurRadius: 15, offset: const Offset(0, 5))],
-      ),
-      child: Column(
-        children: [
-          InkWell(
-            onTap: () => setState(() => _isExpanded = !_isExpanded),
-            borderRadius: BorderRadius.vertical(top: const Radius.circular(20), bottom: Radius.circular(_isExpanded ? 0 : 20)),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    final Color treeLineColor = isDark ? const Color(0xFF374151) : Colors.grey.shade300;
+    final Color borderColor = isDark ? Colors.white.withOpacity(0.05) : Theme.of(context).dividerColor.withOpacity(0.08);
+    final Color primaryColor = Theme.of(context).primaryColor;
+    final Color solidModuleBg = Color.alphaBlend(primaryColor.withOpacity(isDark ? 0.08 : 0.04), Theme.of(context).cardColor);
+
+    final double stepWidth = isDesktop ? 24.0 : 16.0;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // TREE LINE
+              SizedBox(
+                width: (widget.ancestorIsLast.length + 1) * stepWidth,
+                child: CustomPaint(
+                  painter: _TreeLinePainter(
+                    ancestorIsLast: widget.ancestorIsLast,
+                    isLast: widget.isLast,
+                    lineColor: treeLineColor,
+                    stepWidth: stepWidth,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+
+              // NODE CARD
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: isContainer ? 6.0 : 4.0),
+                  child: isContainer ? _buildContainerNode(isModule, isUnit, solidModuleBg, borderColor, textMain, textSub, primaryColor) : _buildActivityNode(textMain, textSub, primaryColor),
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        // CHILDREN
+        if (_isExpanded && isContainer)
+          if (widget.node.children.isEmpty)
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        "${AppHelper.translate('chapter').toUpperCase()} ${widget.index}",
-                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.0, color: theme.colorScheme.primary),
-                      ),
-                      Text(
-                        "$units ${AppHelper.translate('units')} • $activities ${AppHelper.translate('activities')}",
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: theme.disabledColor),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          widget.module.title,
-                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, letterSpacing: -0.2, color: theme.colorScheme.onSurface),
-                        ),
-                      ),
-                      AnimatedRotation(
-                        turns: _isExpanded ? 0.0 : -0.25,
-                        duration: const Duration(milliseconds: 250),
-                        child: Icon(Remix.arrow_down_s_line, size: 20, color: theme.disabledColor),
-                      ),
-                    ],
-                  ),
-                  if (activities > 0)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: LayoutBuilder(
-                              builder: (context, constraints) {
-                                return Stack(
-                                  children: [
-                                    Container(
-                                      height: 5,
-                                      decoration: BoxDecoration(color: theme.dividerColor.withOpacity(0.08), borderRadius: BorderRadius.circular(4)),
-                                    ),
-                                    AnimatedContainer(
-                                      duration: const Duration(milliseconds: 600),
-                                      height: 5,
-                                      width: constraints.maxWidth * progress,
-                                      decoration: BoxDecoration(color: progressColor, borderRadius: BorderRadius.circular(4)),
-                                    ),
-                                  ],
-                                );
-                              },
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Text(
-                            percentage == 100 ? AppHelper.translate('completed') : "$finished/$activities",
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: progressColor),
-                          ),
-                        ],
+                  SizedBox(
+                    width: (widget.ancestorIsLast.length + 2) * stepWidth,
+                    child: CustomPaint(
+                      painter: _TreeLinePainter(
+                        ancestorIsLast: [...widget.ancestorIsLast, widget.isLast],
+                        isLast: true,
+                        lineColor: treeLineColor,
+                        stepWidth: stepWidth,
                       ),
                     ),
-                  if (widget.module.briefDescription != null && widget.module.briefDescription!.isNotEmpty && _isExpanded)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 8.0, top: 4.0),
                       child: Text(
-                        widget.module.briefDescription!,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, color: theme.disabledColor, height: 1.4),
+                        AppHelper.translate('empty').toSentenceCase(),
+                        style: TextStyle(fontSize: 11, color: textSub, fontStyle: FontStyle.italic),
                       ),
                     ),
+                  ),
                 ],
               ),
-            ),
+            )
+          else
+            ...widget.node.children.asMap().entries.map((entry) {
+              final childIndex = entry.key;
+              final childNode = entry.value;
+              final childIsLast = childIndex == widget.node.children.length - 1;
+
+              return _DetailCurriculumTreeItem(
+                key: Key(childNode.id),
+                node: childNode,
+                userRole: widget.userRole,
+                learnedIds: widget.learnedIds,
+                activityConfigHelper: widget.activityConfigHelper,
+                statusLogicHelper: widget.statusLogicHelper,
+                statusVisualHelper: widget.statusVisualHelper,
+                onActivityTap: widget.onActivityTap,
+                onStatusTap: widget.onStatusTap,
+                ancestorIsLast: [...widget.ancestorIsLast, widget.isLast],
+                isLast: childIsLast,
+              );
+            }),
+      ],
+    );
+  }
+
+  Widget _buildContainerNode(bool isModule, bool isUnit, Color solidModuleBg, Color borderColor, Color textMain, Color textSub, Color primaryColor) {
+    final hasDescription = widget.node.briefDescription != null && widget.node.briefDescription!.isNotEmpty;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => setState(() => _isExpanded = !_isExpanded),
+        borderRadius: BorderRadius.circular(10),
+        hoverColor: textMain.withOpacity(0.02),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: isModule ? solidModuleBg : Theme.of(context).scaffoldBackgroundColor,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: borderColor, width: 0.5),
           ),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            alignment: Alignment.topCenter,
-            child: _isExpanded
-                ? Column(
-                    children: [
-                      Divider(height: 1, color: theme.dividerColor.withOpacity(0.05)),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: widget.module.children.asMap().entries.map((entry) {
-                            final child = entry.value;
-                            final isLastChild = entry.key == widget.module.children.length - 1;
-                            if (child.type == CurriculumEntityType.learningUnit) {
-                              return _buildLearningUnitGroup(context, child, isLastGroup: isLastChild);
-                            } else {
-                              return _buildActivityRow(context, child, isFirst: entry.key == 0, isLast: isLastChild);
-                            }
-                          }).toList(),
-                        ),
-                      ),
-                    ],
-                  )
-                : const SizedBox.shrink(),
+          child: Row(
+            children: [
+              _buildIcon(),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  widget.node.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: isModule ? 12 : 11,
+                    fontWeight: isModule ? FontWeight.w600 : FontWeight.w500,
+                    color: textMain.withOpacity(isModule ? 1 : 0.9),
+                  ),
+                ),
+              ),
+              if (hasDescription)
+                InkWell(
+                  onTap: () => _showNodeDetail(context, widget.node, primaryColor),
+                  borderRadius: BorderRadius.circular(6),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4.0),
+                    child: Icon(Remix.information_line, size: 14, color: textSub),
+                  ),
+                ),
+              const SizedBox(width: 4),
+              AnimatedRotation(
+                turns: _isExpanded ? 0.25 : 0,
+                duration: const Duration(milliseconds: 200),
+                child: Icon(EvaIcons.arrowIosForward, size: 14, color: textSub),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildLearningUnitGroup(BuildContext context, CurriculumEntity unit, {bool isLastGroup = false}) {
-    const double leftPadding = 4;
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(leftPadding, 6, 16, 10),
+  Widget _buildActivityNode(Color textMain, Color textSub, Color primaryColor) {
+    final status = widget.statusLogicHelper(widget.node);
+    final visuals = widget.statusVisualHelper(status);
+    final meta = widget.activityConfigHelper(widget.node.data.type);
+
+    final bool isLearned = (status == ActivityStatusUI.finished) && widget.learnedIds.contains(widget.node.id);
+    final bool isMissing = (status == ActivityStatusUI.finished) && !isLearned && widget.userRole == 'student';
+    final bool isLockedForStudent = status == ActivityStatusUI.locked && widget.userRole == 'student';
+    final bool hasDescription = widget.node.briefDescription != null && widget.node.briefDescription!.isNotEmpty;
+
+    Color cardBg = Theme.of(context).scaffoldBackgroundColor;
+    if (isMissing) {
+      cardBg = Theme.of(context).brightness == Brightness.dark ? const Color(0xFF3B1E22) : const Color(0xFFFFF1F2);
+    }
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          if (isLockedForStudent) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppHelper.translate('activity_locked')), duration: const Duration(seconds: 2)));
+          } else {
+            widget.onActivityTap(widget.node);
+          }
+        },
+        borderRadius: BorderRadius.circular(10),
+        hoverColor: textMain.withOpacity(0.02),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: cardBg,
+            borderRadius: BorderRadius.circular(10),
+          ),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 3,
-                height: 12,
-                margin: const EdgeInsets.only(top: 3),
-                decoration: BoxDecoration(color: theme.colorScheme.secondary.withOpacity(0.5), borderRadius: BorderRadius.circular(2)),
-              ),
+              _buildIcon(),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      unit.title.toUpperCase(),
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: theme.colorScheme.secondary),
+                      widget.node.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textMain),
+                    ),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(color: meta['bg'], borderRadius: BorderRadius.circular(4)),
+                          child: Text(
+                            "${meta['label']}",
+                            style: TextStyle(fontSize: 8, fontWeight: FontWeight.w700, color: meta['color']),
+                          ),
+                        ),
+                        if (isLearned)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF10B981).withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Remix.check_line, size: 8, color: Color(0xFF10B981)),
+                                const SizedBox(width: 2),
+                                Text(
+                                  AppHelper.translate('completed').toUpperCase(),
+                                  style: const TextStyle(fontSize: 8, fontWeight: FontWeight.w800, color: Color(0xFF10B981)),
+                                ),
+                              ],
+                            ),
+                          )
+                        else if (isMissing)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE11D48).withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Remix.error_warning_line, size: 8, color: Color(0xFFE11D48)),
+                                const SizedBox(width: 2),
+                                Text(
+                                  AppHelper.translate('missing').toUpperCase(),
+                                  style: const TextStyle(fontSize: 8, fontWeight: FontWeight.w800, color: Color(0xFFE11D48)),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                 ),
+              ),
+
+              // Actions Indicator (Right side)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (hasDescription)
+                    InkWell(
+                      onTap: () => _showNodeDetail(context, widget.node, primaryColor),
+                      borderRadius: BorderRadius.circular(4),
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        margin: const EdgeInsets.only(right: 6),
+                        decoration: BoxDecoration(color: textSub.withOpacity(0.05), borderRadius: BorderRadius.circular(6)),
+                        child: Icon(Remix.information_line, size: 12, color: textSub),
+                      ),
+                    ),
+                  Tooltip(
+                    message: visuals['tooltip'],
+                    child: Container(
+                      width: 14,
+                      height: 14,
+                      decoration: BoxDecoration(
+                        color: visuals['color'],
+                        shape: BoxShape.circle,
+                        boxShadow: visuals['glow'] ? [BoxShadow(color: (visuals['color'] as Color).withOpacity(0.4), blurRadius: 4, offset: const Offset(0, 1))] : null,
+                      ),
+                      child: visuals['icon'] != null && visuals['glow'] ? Icon(visuals['icon'], size: 8, color: Colors.white) : null,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  if (widget.userRole != 'student')
+                    InkWell(
+                      onTap: () => widget.onStatusTap(widget.node),
+                      borderRadius: BorderRadius.circular(4),
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
+                        child: Icon(Remix.settings_3_line, size: 12, color: Theme.of(context).primaryColor),
+                      ),
+                    )
+                  else if (isLockedForStudent)
+                    Icon(Remix.lock_line, size: 14, color: textSub)
+                  else
+                    Icon(Remix.arrow_right_s_line, size: 14, color: textSub),
+                ],
               ),
             ],
           ),
         ),
-        ...unit.children.asMap().entries.map((entry) {
-          final isFirstChild = entry.key == 0;
-          final isLastChild = entry.key == unit.children.length - 1;
-          return _buildActivityRow(context, entry.value, isFirst: isFirstChild, isLast: isLastChild);
-        }).toList(),
-      ],
-    );
-  }
-
-  Widget _buildActivityRow(BuildContext context, CurriculumEntity node, {bool isFirst = false, bool isLast = false}) {
-    const double trackWidth = 32.0;
-    final theme = Theme.of(context);
-    final ActivityStatusUI status = widget.statusLogicHelper(node);
-    final statusVisuals = widget.statusVisualHelper(status);
-    final bool isLockedForStudent = status == ActivityStatusUI.locked && widget.userRole == 'student';
-
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: trackWidth,
-            child: Stack(
-              alignment: Alignment.topCenter,
-              children: [
-                Positioned(
-                  top: isFirst ? 24 : 0,
-                  bottom: isLast ? null : 0,
-                  height: isLast ? 30 : null,
-                  child: Container(width: 1.5, color: theme.dividerColor.withOpacity(0.1)),
-                ),
-                Positioned(
-                  top: 20,
-                  child: Tooltip(
-                    message: statusVisuals['tooltip'],
-                    child: InkWell(
-                      onTap: widget.userRole != 'student' ? () => widget.onStatusTap(node) : null,
-                      borderRadius: BorderRadius.circular(20),
-                      child: _buildStatusNode(context, statusVisuals),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 14.0, top: 4.0),
-              child: InkWell(
-                onTap: () {
-                  if (isLockedForStudent) {
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppHelper.translate('activity_locked')), duration: const Duration(seconds: 2)));
-                  } else {
-                    widget.onActivityTap(node);
-                  }
-                },
-                borderRadius: BorderRadius.circular(14),
-                child: _buildActivityContentCard(context, node, status),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
 
-  Widget _buildStatusNode(BuildContext context, Map<String, dynamic> visuals) {
-    return Container(
-      width: 18,
-      height: 18,
-      decoration: BoxDecoration(
-        color: visuals['color'],
-        shape: BoxShape.circle,
-        boxShadow: visuals['glow'] ? [BoxShadow(color: (visuals['color'] as Color).withOpacity(0.4), blurRadius: 6, offset: const Offset(0, 2))] : null,
-        border: Border.all(color: Theme.of(context).cardColor, width: 2),
-      ),
-      child: visuals['icon'] != null && visuals['glow'] ? Icon(visuals['icon'], size: 10, color: Colors.white) : null,
-    );
+  Widget _buildIcon() {
+    if (widget.node.type == CurriculumEntityType.module) {
+      return Icon(EvaIcons.cube, color: Colors.blue.shade400, size: 18);
+    } else if (widget.node.type == CurriculumEntityType.learningUnit) {
+      return Icon(EvaIcons.bookOpenOutline, color: Colors.teal.shade400, size: 16);
+    } else {
+      final type = Activity.activityTypeString(widget.node.data.type) ?? 'task';
+      Color c = Colors.grey;
+      String icon = 'note_icon.svg';
+      switch (type) {
+        case 'lessonPlan':
+          c = Colors.indigo.shade300;
+          icon = 'lesson_plan_icon.svg';
+          break;
+        case 'textLesson':
+          c = Colors.deepOrange.shade300;
+          icon = 'summary_note_icon.svg';
+          break;
+        case 'readingMaterial':
+          c = Colors.indigoAccent.shade200;
+          icon = 'reading_activity_icon.svg';
+          break;
+        case 'youtubeVideo':
+          c = Colors.red.shade300;
+          icon = 'youtube_icon.svg';
+          break;
+        case 'quiz':
+          c = Colors.pink.shade300;
+          icon = 'quiz_maker_icon.svg';
+          break;
+        case 'task':
+          c = Colors.purple.shade300;
+          icon = 'task.svg';
+          break;
+        case 'slideDeck':
+          c = Colors.blue.shade300;
+          icon = 'slide_deck_icon.svg';
+          break;
+        case 'whiteboard':
+          c = Colors.teal.shade300;
+          icon = 'whiteboard.svg';
+          break;
+        case 'assignmentGrader':
+          c = Colors.orange.shade300;
+          icon = 'grading_icon.svg';
+          break;
+        default:
+          c = Colors.grey.shade400;
+          icon = 'note_icon.svg';
+      }
+      return SvgPicture.asset('assets/images/vector/$icon', height: 16, colorFilter: ColorFilter.mode(c, BlendMode.srcIn));
+    }
   }
+}
 
-  Widget _buildActivityContentCard(BuildContext context, CurriculumEntity node, ActivityStatusUI classStatus) {
-    final meta = widget.activityConfigHelper(node.data.type);
-    final visuals = widget.statusVisualHelper(classStatus);
-    final bool isLearned = (classStatus == ActivityStatusUI.finished) && widget.learnedIds.contains(node.id);
-    final bool isMissing = (classStatus == ActivityStatusUI.finished) && !isLearned && widget.userRole == 'student';
-    final theme = Theme.of(context);
+class _TreeLinePainter extends CustomPainter {
+  final List<bool> ancestorIsLast;
+  final bool isLast;
+  final Color lineColor;
+  final double stepWidth;
 
-    Color cardBg = visuals['cardBg'];
-    Color borderColor = theme.dividerColor.withOpacity(0.04);
+  _TreeLinePainter({
+    required this.ancestorIsLast,
+    required this.isLast,
+    required this.lineColor,
+    this.stepWidth = 24.0,
+  });
 
-    if (isMissing) {
-      bool isDark = theme.brightness == Brightness.dark;
-      cardBg = isDark ? const Color(0xFF3B1E22) : const Color(0xFFFFF1F2);
-      borderColor = const Color(0xFFFB7185).withOpacity(0.3);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = lineColor
+      ..strokeWidth = 1.0
+      ..style = PaintingStyle.stroke;
+
+    final double halfStep = stepWidth / 2;
+    final double halfHeight = size.height / 2;
+    final double radius = 8.0;
+
+    for (int i = 0; i < ancestorIsLast.length; i++) {
+      if (!ancestorIsLast[i]) {
+        double x = (i * stepWidth) + halfStep;
+        canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+      }
     }
 
-    String classStatusLabel = '';
-    Color classStatusColor = Colors.grey;
-    if (classStatus == ActivityStatusUI.locked) {
-      classStatusLabel = AppHelper.translate('locked');
-      classStatusColor = Colors.grey;
-    } else if (classStatus == ActivityStatusUI.finished) {
-      classStatusLabel = AppHelper.translate('class_finished');
-      classStatusColor = const Color(0xFF10B981);
-    } else if (classStatus == ActivityStatusUI.classOpen) {
-      classStatusLabel = AppHelper.translate('open');
-      classStatusColor = Colors.blue;
-    }
+    double currentX = (ancestorIsLast.length * stepWidth) + halfStep;
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: borderColor),
-        boxShadow: [if (theme.brightness != Brightness.dark) BoxShadow(color: Colors.black.withOpacity(0.015), offset: const Offset(0, 2), blurRadius: 6)],
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: theme.brightness == Brightness.dark ? Colors.grey.withOpacity(0.1) : Colors.white,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: (meta['color'] as Color).withOpacity(0.15), width: 1),
-            ),
-            padding: const EdgeInsets.all(8),
-            child: _getNodeIconSimple(context, node, colorOverride: meta['color']),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  node.title,
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: theme.textTheme.bodyLarge?.color),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(color: meta['bg'], borderRadius: BorderRadius.circular(6)),
-                      child: Text(
-                        "${meta['label']}",
-                        style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: meta['color']),
-                      ),
-                    ),
-                    if (isLearned)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF10B981).withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: const Color(0xFF10B981).withOpacity(0.2), width: 0.5),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Remix.check_line, size: 10, color: Color(0xFF10B981)),
-                            const SizedBox(width: 3),
-                            Text(
-                              AppHelper.translate('completed').toUpperCase(),
-                              style: const TextStyle(fontSize: 8, fontWeight: FontWeight.w800, color: Color(0xFF10B981)),
-                            ),
-                          ],
-                        ),
-                      )
-                    else if (isMissing)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE11D48).withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: const Color(0xFFE11D48).withOpacity(0.2), width: 0.5),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Remix.error_warning_line, size: 10, color: Color(0xFFE11D48)),
-                            const SizedBox(width: 3),
-                            Text(
-                              AppHelper.translate('missing').toUpperCase(),
-                              style: const TextStyle(fontSize: 8, fontWeight: FontWeight.w800, color: Color(0xFFE11D48)),
-                            ),
-                          ],
-                        ),
-                      ),
-                    if (classStatusLabel.isNotEmpty && !isLearned)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: classStatusColor.withOpacity(0.08),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: classStatusColor.withOpacity(0.15), width: 0.5),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(classStatus == ActivityStatusUI.locked ? Remix.lock_line : Remix.information_line, size: 10, color: classStatusColor),
-                            const SizedBox(width: 3),
-                            Text(
-                              classStatusLabel.toUpperCase(),
-                              style: TextStyle(fontSize: 8, fontWeight: FontWeight.w800, color: classStatusColor),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          if (classStatus != ActivityStatusUI.locked) Icon(Remix.arrow_right_s_line, color: theme.dividerColor.withOpacity(0.4), size: 20),
-        ],
-      ),
-    );
+    if (!isLast) {
+      canvas.drawLine(Offset(currentX, 0), Offset(currentX, size.height), paint);
+      final path = Path();
+      path.moveTo(currentX, halfHeight - radius);
+      path.quadraticBezierTo(currentX, halfHeight, currentX + radius, halfHeight);
+      path.lineTo(size.width, halfHeight);
+      canvas.drawPath(path, paint);
+    } else {
+      canvas.drawLine(Offset(currentX, 0), Offset(currentX, halfHeight - radius), paint);
+      final path = Path();
+      path.moveTo(currentX, halfHeight - radius);
+      path.quadraticBezierTo(currentX, halfHeight, currentX + radius, halfHeight);
+      path.lineTo(size.width, halfHeight);
+      canvas.drawPath(path, paint);
+    }
   }
 
-  Widget _getNodeIconSimple(BuildContext context, CurriculumEntity node, {double size = 16, Color? colorOverride}) {
-    String iconPath = 'assets/images/vector/note_icon.svg';
-    final typeStr = Activity.activityTypeString(node.data.type) ?? 'task';
-    switch (typeStr) {
-      case 'lessonPlan':
-        iconPath = 'assets/images/vector/lesson_plan_icon.svg';
-        break;
-      case 'textLesson':
-        iconPath = 'assets/images/vector/summary_note_icon.svg';
-        break;
-      case 'readingMaterial':
-        iconPath = 'assets/images/vector/reading_activity_icon.svg';
-        break;
-      case 'youtubeVideo':
-        iconPath = 'assets/images/vector/youtube_icon.svg';
-        break;
-      case 'quiz':
-        iconPath = 'assets/images/vector/quiz_maker_icon.svg';
-        break;
-      case 'task':
-        iconPath = 'assets/images/vector/task.svg';
-        break;
-      case 'slideDeck':
-        iconPath = 'assets/images/vector/slide_deck_icon.svg';
-        break;
-      case 'assignmentGrader':
-        iconPath = 'assets/images/vector/grading_icon.svg';
-        break;
-      case 'whiteboard':
-        iconPath = 'assets/images/vector/whiteboard.svg';
-        break;
-      default:
-        iconPath = 'assets/images/vector/note_icon.svg';
-        break;
-    }
-    return SvgPicture.asset(iconPath, width: size, height: size, colorFilter: ColorFilter.mode(colorOverride ?? Theme.of(context).colorScheme.primary, BlendMode.srcIn));
-  }
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

@@ -1,10 +1,7 @@
-import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
-import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/constans/app_constants.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
-import 'package:skulhub/config/themes/app_theme.dart';
 
 class LessonPlanDetailScreen extends StatefulWidget {
   final Activity activity;
@@ -15,151 +12,233 @@ class LessonPlanDetailScreen extends StatefulWidget {
 }
 
 class _LessonPlanDetailScreenState extends State<LessonPlanDetailScreen> {
-  final ScrollController _scrollController = ScrollController();
-  final ValueNotifier<bool> _isScrolled = ValueNotifier<bool>(false);
+  // Colorful Soft Palette
+  final Color _primarySoft = const Color(0xFF5B8DEF);
+  final Color _emeraldSoft = const Color(0xFF10B981);
+  final Color _orangeSoft = const Color(0xFFF59E0B);
+  final Color _purpleSoft = const Color(0xFF8B5CF6);
+  final Color _roseSoft = const Color(0xFFF43F5E);
+  final Color _cyanSoft = const Color(0xFF06B6D4);
 
-  @override
-  void initState() {
-    super.initState();
-    _scrollController.addListener(_onScroll);
-  }
-
-  void _onScroll() {
-    // Change AppBar style when scrolled past a threshold
-    final isScrolled = _scrollController.offset > 50;
-    if (_isScrolled.value != isScrolled) {
-      _isScrolled.value = isScrolled;
-    }
-  }
-
-  @override
-  void dispose() {
-    _scrollController.removeListener(_onScroll);
-    _scrollController.dispose();
-    _isScrolled.dispose();
-    super.dispose();
-  }
+  bool get _isDark => Theme.of(context).brightness == Brightness.dark;
+  Color get _cardBg => Theme.of(context).cardColor;
+  Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.05) : Theme.of(context).dividerColor.withOpacity(0.08);
+  Color get _textMain => Theme.of(context).colorScheme.onSurface;
+  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDesktop = ResponsiveBuilder.isDesktop(context);
-    final contentPadding = isDesktop ? desktopContentPadding : kSpacing;
+    bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    final double hPadding = isDesktop ? 32.0 : 16.0;
 
     return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
-      extendBodyBehindAppBar: true, // Allows content to go behind the AppBar
-      body: CustomScrollView(
-        controller: _scrollController,
-        slivers: [
-          // --- Transparent-to-Solid App Bar ---
-          ValueListenableBuilder<bool>(
-            valueListenable: _isScrolled,
-            builder: (context, isScrolled, _) {
-              return SliverAppBar(
-                pinned: true,
-                floating: false,
-                elevation: isScrolled ? 1 : 0,
-                // Animate the background color
-                backgroundColor: isScrolled ? theme.cardColor : Colors.transparent,
-                surfaceTintColor: Colors.transparent,
-                leading: Container(
-                  margin: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: isScrolled ? Colors.transparent : theme.cardColor.withOpacity(0.5),
-                    shape: BoxShape.circle,
-                  ),
-                  child: IconButton(
-                    onPressed: () => AppRoutes.goBack(context: context),
-                    icon: Icon(
-                      EvaIcons.arrowBack,
-                      color: theme.colorScheme.onSurface,
-                      size: 20,
-                    ),
-                  ),
-                ),
-                title: AnimatedOpacity(
-                  duration: const Duration(milliseconds: 200),
-                  opacity: isScrolled ? 1.0 : 0.0,
-                  child: Text(
-                    widget.activity.title,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: theme.colorScheme.onSurface,
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
+      backgroundColor: _scaffoldBg,
+      appBar: _buildCompactAppBar(),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1000),
+          child: Container(
+            height: double.infinity,
+            margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
+            decoration: BoxDecoration(
+              color: _cardBg,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              border: Border.all(color: _borderColor, width: 1),
+            ),
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              child: CustomScrollView(
+                physics: const BouncingScrollPhysics(),
+                slivers: [
+                  SliverPadding(
+                    padding: EdgeInsets.symmetric(horizontal: hPadding, vertical: 24),
+                    sliver: SliverList(
+                      delegate: SliverChildListDelegate([
+                        _buildHeader(),
+                        const SizedBox(height: 24),
 
-          // --- Content Body ---
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                contentPadding,
-                kSpacing,
-                contentPadding,
-                kSpacing,
+                        // Overview
+                        if (widget.activity.lessonPlanOverview != null)
+                          _buildSectionCard(
+                            title: 'Overview',
+                            content: widget.activity.lessonPlanOverview!,
+                            icon: Remix.information_line,
+                            color: _primarySoft,
+                          ),
+
+                        // Objectives
+                        if (widget.activity.lessonPlanObjectives != null) _buildObjectivesSection(widget.activity.lessonPlanObjectives!),
+
+                        // Materials
+                        if (widget.activity.lessonPlanMaterials != null)
+                          _buildSectionCard(
+                            title: 'Materials Needed',
+                            content: widget.activity.lessonPlanMaterials!,
+                            icon: Remix.briefcase_4_line,
+                            color: _orangeSoft,
+                          ),
+
+                        // Procedure
+                        if (widget.activity.lessonPlanProcedure != null && widget.activity.lessonPlanProcedure!.isNotEmpty) _buildProcedureSection(widget.activity.lessonPlanProcedure!),
+
+                        // Assessment
+                        if (widget.activity.lessonPlanAssessment != null)
+                          _buildSectionCard(
+                            title: 'Assessment',
+                            content: widget.activity.lessonPlanAssessment!,
+                            icon: Remix.bar_chart_box_line,
+                            color: _purpleSoft,
+                          ),
+
+                        // Homework
+                        if (widget.activity.lessonPlanHomework != null)
+                          _buildSectionCard(
+                            title: 'Homework',
+                            content: widget.activity.lessonPlanHomework!,
+                            icon: Remix.book_read_line,
+                            color: _roseSoft,
+                          ),
+
+                        const SizedBox(height: 50),
+                      ]),
+                    ),
+                  ),
+                ],
               ),
-              child: Column(
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  PreferredSizeWidget _buildCompactAppBar() {
+    return AppBar(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: true,
+      leading: IconButton(
+        onPressed: () => Navigator.pop(context),
+        icon: Icon(Remix.arrow_left_s_line, size: 22, color: _textMain),
+      ),
+      title: Text(
+        "LESSON PLAN",
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textSub, letterSpacing: 1.2),
+      ),
+    );
+  }
+
+  Widget _buildHeader() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: _primarySoft.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: _primarySoft.withOpacity(0.2)),
+          ),
+          child: Text(
+            "LESSON PLAN",
+            style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: _primarySoft, letterSpacing: 0.5),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          widget.activity.title,
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _textMain, height: 1.2, letterSpacing: -0.2),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSectionCard({required String title, required String content, required IconData icon, required Color color}) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        color: _isDark ? const Color(0xFF1E1E1E) : _cardBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _borderColor),
+      ),
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          initiallyExpanded: true,
+          tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          leading: Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(color: color.withOpacity(0.15), borderRadius: BorderRadius.circular(10)),
+            child: Icon(icon, color: color, size: 16),
+          ),
+          title: Text(
+            title,
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textMain, letterSpacing: -0.2),
+          ),
+          children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                content,
+                style: TextStyle(fontSize: 12, height: 1.5, color: _textSub),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildObjectivesSection(String rawObjectives) {
+    final List<String> objectivesList = rawObjectives.split('\n').where((s) => s.trim().isNotEmpty).map((s) => s.trim().replaceAll(RegExp(r'^[-•*]\s*'), '')).toList();
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: _isDark ? const Color(0xFF1E1E1E) : _cardBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(color: _emeraldSoft.withOpacity(0.15), borderRadius: BorderRadius.circular(10)),
+                child: Icon(Remix.focus_2_line, color: _emeraldSoft, size: 16),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                "Learning Objectives",
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textMain, letterSpacing: -0.2),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          ...objectivesList.map(
+            (obj) => Padding(
+              padding: const EdgeInsets.only(bottom: 12.0),
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Main Header
-                  _buildHeader(theme, isDesktop),
-                  const SizedBox(height: 32),
-
-                  // Overview
-                  if (widget.activity.lessonPlanOverview != null)
-                    _buildSectionCard(
-                      context,
-                      title: 'Overview',
-                      content: widget.activity.lessonPlanOverview!,
-                      icon: EvaIcons.infoOutline,
-                      accentColor: AppTheme.blue,
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Icon(Remix.checkbox_circle_fill, color: _emeraldSoft, size: 14),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      obj,
+                      style: TextStyle(fontSize: 12, height: 1.5, color: _textSub),
                     ),
-
-                  // Objectives (New List Style)
-                  if (widget.activity.lessonPlanObjectives != null)
-                    _buildObjectivesSection(
-                      context,
-                      widget.activity.lessonPlanObjectives!,
-                    ),
-
-                  // Materials
-                  if (widget.activity.lessonPlanMaterials != null)
-                    _buildSectionCard(
-                      context,
-                      title: 'Materials Needed',
-                      content: widget.activity.lessonPlanMaterials!,
-                      icon: EvaIcons.briefcaseOutline,
-                      accentColor: AppTheme.orange,
-                    ),
-
-                  // Procedure
-                  if (widget.activity.lessonPlanProcedure != null && widget.activity.lessonPlanProcedure!.isNotEmpty) _buildProcedureSection(context, widget.activity.lessonPlanProcedure!),
-
-                  // Assessment
-                  if (widget.activity.lessonPlanAssessment != null)
-                    _buildSectionCard(
-                      context,
-                      title: 'Assessment',
-                      content: widget.activity.lessonPlanAssessment!,
-                      icon: EvaIcons.activityOutline,
-                      accentColor: AppTheme.purple,
-                    ),
-
-                  // Homework
-                  if (widget.activity.lessonPlanHomework != null)
-                    _buildSectionCard(
-                      context,
-                      title: 'Homework',
-                      content: widget.activity.lessonPlanHomework!,
-                      icon: EvaIcons.bookOpenOutline,
-                      accentColor: AppTheme.red,
-                    ),
-
-                  const SizedBox(height: 50),
+                  ),
                 ],
               ),
             ),
@@ -169,227 +248,17 @@ class _LessonPlanDetailScreenState extends State<LessonPlanDetailScreen> {
     );
   }
 
-  Widget _buildHeader(ThemeData theme, bool isDesktop) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [AppTheme.blue, AppTheme.cyan],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [
-              BoxShadow(
-                color: AppTheme.blue.withOpacity(0.3),
-                blurRadius: 8,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: const Text(
-            "LESSON PLAN",
-            style: TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-              fontSize: 10,
-              letterSpacing: 1.2,
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-        Text(
-          widget.activity.title,
-          style: theme.textTheme.headlineMedium?.copyWith(
-            fontSize: isDesktop ? 36 : 28,
-            fontWeight: FontWeight.w800,
-            color: theme.colorScheme.onSurface,
-            height: 1.2,
-          ),
-        ),
-      ],
-    );
-  }
-
-  // --- New Objectives Section ---
-  Widget _buildObjectivesSection(BuildContext context, String rawObjectives) {
-    final theme = Theme.of(context);
-    final accentColor = AppTheme.green;
-
-    // Split text by new lines to create a list
-    final List<String> objectivesList = rawObjectives
-        .split('\n')
-        .where((s) => s.trim().isNotEmpty)
-        .map((s) => s.trim().replaceAll(RegExp(r'^[-•*]\s*'), '')) // Remove existing bullets if any
-        .toList();
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 24),
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: theme.cardColor,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: accentColor.withOpacity(0.08),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
-          ),
-        ],
-        border: Border.all(color: accentColor.withOpacity(0.1), width: 1),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: accentColor.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(EvaIcons.radioButtonOnOutline, color: accentColor, size: 22),
-                ),
-                const SizedBox(width: 16),
-                Text(
-                  "Learning Objectives",
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 18,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Divider(color: theme.dividerColor.withOpacity(0.5), height: 1),
-
-          // List Items
-          Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              children: objectivesList
-                  .map(
-                    (obj) => Padding(
-                      padding: const EdgeInsets.only(bottom: 12.0),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Icon(EvaIcons.checkmarkCircle2, color: accentColor, size: 20),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              obj,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                fontSize: 13,
-                                height: 1.5,
-                                color: theme.colorScheme.onSurface.withOpacity(0.9),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
-                  .toList(),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // --- Standard Section Card (Overview, Materials, Assessment) ---
-  Widget _buildSectionCard(
-    BuildContext context, {
-    required String title,
-    required String content,
-    required IconData icon,
-    required Color accentColor,
-  }) {
-    final theme = Theme.of(context);
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 24),
-      decoration: BoxDecoration(
-        color: theme.cardColor,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.03),
-            blurRadius: 15,
-            offset: const Offset(0, 5),
-          ),
-        ],
-        border: Border.all(color: theme.dividerColor.withOpacity(0.1)),
-      ),
-      child: Theme(
-        // Force the expansion tile divider color to transparent
-        data: theme.copyWith(dividerColor: Colors.transparent),
-        child: ExpansionTile(
-          initiallyExpanded: true,
-          tilePadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-          childrenPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-          leading: Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: accentColor.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, color: accentColor, size: 22),
-          ),
-          title: Text(
-            title,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              fontSize: 16,
-            ),
-          ),
-          children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                content,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  height: 1.6,
-                  fontSize: 13,
-                  color: theme.colorScheme.onSurface.withOpacity(0.8),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildProcedureSection(BuildContext context, List<dynamic> procedureSteps) {
-    final theme = Theme.of(context);
-    final accentColor = AppTheme.cyan;
-
+  Widget _buildProcedureSection(List<dynamic> procedureSteps) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(left: 8.0, bottom: 16.0),
+          padding: const EdgeInsets.only(left: 4, bottom: 16),
           child: Text(
             "Procedure",
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.bold,
-              letterSpacing: 0.5,
-            ),
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _textMain, letterSpacing: -0.2),
           ),
         ),
-
         ...procedureSteps.asMap().entries.map((entry) {
           int idx = entry.key;
           var step = entry.value;
@@ -399,34 +268,22 @@ class _LessonPlanDetailScreenState extends State<LessonPlanDetailScreen> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Timeline Line
                 SizedBox(
-                  width: 50,
+                  width: 32,
                   child: Column(
                     children: [
                       Container(
-                        width: 32,
-                        height: 32,
+                        width: 24,
+                        height: 24,
                         decoration: BoxDecoration(
-                          color: theme.cardColor,
+                          color: _cyanSoft.withOpacity(0.15),
                           shape: BoxShape.circle,
-                          border: Border.all(color: accentColor, width: 2),
-                          boxShadow: [
-                            BoxShadow(
-                              color: accentColor.withOpacity(0.2),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
+                          border: Border.all(color: _cyanSoft.withOpacity(0.5)),
                         ),
                         child: Center(
                           child: Text(
                             "${idx + 1}",
-                            style: TextStyle(
-                              color: accentColor,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                            ),
+                            style: TextStyle(color: _cyanSoft, fontWeight: FontWeight.w700, fontSize: 10),
                           ),
                         ),
                       ),
@@ -435,36 +292,21 @@ class _LessonPlanDetailScreenState extends State<LessonPlanDetailScreen> {
                           child: Container(
                             width: 2,
                             margin: const EdgeInsets.symmetric(vertical: 4),
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [accentColor, accentColor.withOpacity(0.1)],
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                              ),
-                            ),
+                            color: _borderColor,
                           ),
                         ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
-
-                // Step Card
+                const SizedBox(width: 12),
                 Expanded(
                   child: Container(
-                    margin: const EdgeInsets.only(bottom: 24),
-                    padding: const EdgeInsets.all(20),
+                    margin: const EdgeInsets.only(bottom: 16),
+                    padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: theme.cardColor,
+                      color: _isDark ? const Color(0xFF1E1E1E) : _cardBg,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: theme.dividerColor.withOpacity(0.1)),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.02),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
+                      border: Border.all(color: _borderColor),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -475,43 +317,34 @@ class _LessonPlanDetailScreenState extends State<LessonPlanDetailScreen> {
                             Expanded(
                               child: Text(
                                 step.title,
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: theme.colorScheme.onSurface,
-                                ),
+                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textMain),
                               ),
                             ),
                             if (step.duration != null)
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: theme.scaffoldBackgroundColor,
-                                  borderRadius: BorderRadius.circular(20),
+                                  color: _textSub.withOpacity(0.1),
+                                  borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(EvaIcons.clockOutline, size: 14, color: theme.colorScheme.onSurface.withOpacity(0.6)),
-                                    const SizedBox(width: 6),
+                                    Icon(Remix.time_line, size: 10, color: _textSub),
+                                    const SizedBox(width: 4),
                                     Text(
                                       step.duration!,
-                                      style: theme.textTheme.labelSmall?.copyWith(
-                                        fontWeight: FontWeight.w600,
-                                        color: theme.colorScheme.onSurface.withOpacity(0.6),
-                                      ),
+                                      style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: _textSub),
                                     ),
                                   ],
                                 ),
                               ),
                           ],
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 8),
                         Text(
                           step.description,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurface.withOpacity(0.7),
-                            height: 1.5,
-                          ),
+                          style: TextStyle(fontSize: 12, height: 1.5, color: _textSub),
                         ),
                       ],
                     ),

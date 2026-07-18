@@ -37,10 +37,15 @@ class _ClassSubjectScreenState extends State<ClassSubjectScreen> {
   final RxList<SubjectModel> subjects = <SubjectModel>[].obs;
   final RxBool isLoading = true.obs;
 
-  // Clean Futuristic Pastel Palette
-  final Color _bgScaffold = const Color(0xFFF4F7FC);
+  // Colors Palette
   final Color _primarySoft = const Color(0xFF5B8DEF);
-  final Color _accentGlow = const Color(0xFF5B8DEF).withOpacity(0.15);
+
+  bool get _isDark => Theme.of(context).brightness == Brightness.dark;
+  Color get _cardBg => Theme.of(context).cardColor;
+  Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.05) : Theme.of(context).dividerColor.withOpacity(0.08);
+  Color get _textMain => Theme.of(context).colorScheme.onSurface;
+  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
 
   @override
   void initState() {
@@ -100,19 +105,15 @@ class _ClassSubjectScreenState extends State<ClassSubjectScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isDesktop = ResponsiveBuilder.isDesktop(context);
 
-    // Jika di mobile, scaffold bg kita samakan dengan warna card agar terlihat menyatu (edge-to-edge)
-    final scaffoldBg = isDesktop ? (isDark ? Theme.of(context).scaffoldBackgroundColor : _bgScaffold) : Theme.of(context).cardColor;
-
     return Scaffold(
-      backgroundColor: scaffoldBg,
+      backgroundColor: _scaffoldBg,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
-        iconTheme: IconThemeData(color: isDark ? Colors.white70 : Colors.black87),
+        iconTheme: IconThemeData(color: _textMain),
         centerTitle: true,
         leading: IconButton(
           onPressed: () => Navigator.of(context).pop(),
@@ -120,12 +121,12 @@ class _ClassSubjectScreenState extends State<ClassSubjectScreen> {
         ),
         title: Text(
           AppHelper.translate('subjects').toUpperCase(),
-          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: isDark ? Colors.white60 : Colors.black54, letterSpacing: 1.5),
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textSub, letterSpacing: 1.2),
         ),
         actions: [
           IconButton(
             onPressed: refreshData,
-            icon: const Icon(Remix.refresh_line, size: 18),
+            icon: Icon(Remix.refresh_line, size: 18, color: _textSub),
             splashRadius: 20,
           ),
         ],
@@ -143,15 +144,15 @@ class _ClassSubjectScreenState extends State<ClassSubjectScreen> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Theme.of(context).dividerColor.withOpacity(0.04),
+                    color: _borderColor,
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(Remix.book_open_line, size: 36, color: Theme.of(context).disabledColor.withOpacity(0.4)),
+                  child: Icon(Remix.book_open_line, size: 36, color: _textSub.withOpacity(0.4)),
                 ),
                 const SizedBox(height: 14),
                 Text(
                   AppHelper.translate('no_subjects_found').toSentenceCase(),
-                  style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13, fontWeight: FontWeight.w500),
+                  style: TextStyle(color: _textSub, fontSize: 13, fontWeight: FontWeight.w500),
                 ),
               ],
             ),
@@ -161,73 +162,74 @@ class _ClassSubjectScreenState extends State<ClassSubjectScreen> {
         return Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 800),
-            child: RefreshIndicator(
-              onRefresh: refreshData,
-              child: ListView(
-                physics: const BouncingScrollPhysics(),
-                // Di mobile margin/padding pembungkus di-nol-kan agar menyatu dengan layar
-                padding: isDesktop ? const EdgeInsets.symmetric(horizontal: 16, vertical: 10) : EdgeInsets.zero,
-                children: [
-                  Container(
-                    margin: isDesktop ? const EdgeInsets.only(bottom: 40) : EdgeInsets.zero,
-                    padding: EdgeInsets.all(isDesktop ? 30 : 20),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).cardColor,
-                      // Di mobile, border radius dihilangkan agar flat dengan layar
-                      borderRadius: isDesktop ? BorderRadius.circular(20) : BorderRadius.zero,
-                      boxShadow: [
-                        if (isDesktop && !isDark) BoxShadow(color: _accentGlow, blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10)),
-                      ],
-                      // Hilangkan border di mobile
-                      border: isDesktop ? Border.all(color: isDark ? Colors.white.withOpacity(0.05) : Colors.white.withOpacity(0.5), width: 2) : null,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // === HEADER BAGIAN DALAM ===
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(color: _primarySoft.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
-                              child: Icon(Remix.book_read_line, color: _primarySoft, size: 20),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    widget.classroom.name ?? AppHelper.translate('classroom'),
-                                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface),
-                                  ),
-                                  Text(AppHelper.translate('list_of_subjects_and_teachers'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-
-                        const SizedBox(height: 22),
-                        Divider(color: Theme.of(context).dividerColor.withOpacity(0.05), height: 1),
-                        const SizedBox(height: 12),
-
-                        // === LIST MATA PELAJARAN ===
-                        ListView.separated(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          padding: EdgeInsets.zero,
-                          itemCount: displayItems.length,
-                          separatorBuilder: (context, index) => const SizedBox(height: 12),
-                          itemBuilder: (context, index) {
-                            return _buildFuturisticListTile(displayItems[index], isDark, isDesktop);
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
+            constraints: const BoxConstraints(maxWidth: 1000),
+            child: Container(
+              height: double.infinity,
+              margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
+              decoration: BoxDecoration(
+                color: _cardBg,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                boxShadow: [
+                  if (isDesktop && !_isDark) BoxShadow(color: _primarySoft.withOpacity(0.1), blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10)),
                 ],
+                border: Border.all(color: _borderColor, width: 1),
+              ),
+              child: ClipRRect(
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                child: RefreshIndicator(
+                  onRefresh: refreshData,
+                  color: _primarySoft,
+                  backgroundColor: _cardBg,
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+                    padding: EdgeInsets.fromLTRB(isDesktop ? 32 : 16, 24, isDesktop ? 32 : 16, 100),
+                    children: [
+                      // === HEADER BAGIAN DALAM ===
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(color: _primarySoft.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
+                            child: Icon(Remix.book_read_line, color: _primarySoft, size: 20),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  widget.classroom.name ?? AppHelper.translate('classroom'),
+                                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: _textMain),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  AppHelper.translate('list_of_subjects_and_teachers'),
+                                  style: TextStyle(fontSize: 12, color: _textSub),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 24),
+                      Divider(color: _borderColor, height: 1),
+                      const SizedBox(height: 24),
+
+                      // === LIST MATA PELAJARAN ===
+                      ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        padding: EdgeInsets.zero,
+                        itemCount: displayItems.length,
+                        separatorBuilder: (context, index) => const SizedBox(height: 12),
+                        itemBuilder: (context, index) {
+                          return _buildFuturisticListTile(displayItems[index], isDesktop);
+                        },
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -237,27 +239,26 @@ class _ClassSubjectScreenState extends State<ClassSubjectScreen> {
   }
 
   // Desain Item List (Adaptive Desktop/Mobile)
-  Widget _buildFuturisticListTile(TeachingAssignmentModel assignment, bool isDark, bool isDesktop) {
+  Widget _buildFuturisticListTile(TeachingAssignmentModel assignment, bool isDesktop) {
     final subject = subjects.firstWhereOrNull((s) => s.id == assignment.subjectId);
     final teacher = teachers.firstWhereOrNull((t) => t.id == assignment.teacherId);
-    final theme = Theme.of(context);
 
     final meetingsCount = assignment.weeklyMeetings ?? 0;
 
     // 1. WIDGET: SUBJECT ICON
     Widget subjectIcon = Container(
-      width: 46,
-      height: 46,
+      width: 42,
+      height: 42,
       decoration: BoxDecoration(
         color: _primarySoft.withOpacity(0.08),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Center(
         child: (subject?.image ?? '') == ''
-            ? Icon(Remix.book_3_line, color: _primarySoft, size: 20)
+            ? Icon(Remix.book_3_line, color: _primarySoft, size: 18)
             : ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: ImageWidget(imageUrl: subject!.image!, width: 46, height: 46),
+                borderRadius: BorderRadius.circular(10),
+                child: ImageWidget(imageUrl: subject!.image!, width: 42, height: 42),
               ),
       ),
     );
@@ -269,9 +270,9 @@ class _ClassSubjectScreenState extends State<ClassSubjectScreen> {
         Text(
           subject?.name ?? 'Unknown Subject',
           style: TextStyle(
-            fontSize: 13,
+            fontSize: 12,
             fontWeight: FontWeight.w600,
-            color: theme.colorScheme.onSurface,
+            color: _textMain,
             letterSpacing: -0.1,
           ),
           maxLines: 1,
@@ -283,20 +284,20 @@ class _ClassSubjectScreenState extends State<ClassSubjectScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: theme.dividerColor.withOpacity(0.08),
+                color: _borderColor,
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
                 (subject?.code ?? 'N/A').toUpperCase(),
-                style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: theme.disabledColor, letterSpacing: 0.5),
+                style: TextStyle(fontSize: 8, fontWeight: FontWeight.w600, color: _textSub, letterSpacing: 0.5),
               ),
             ),
             const SizedBox(width: 8),
-            Icon(Remix.calendar_event_line, size: 10, color: theme.disabledColor),
+            Icon(Remix.calendar_event_line, size: 10, color: _textSub),
             const SizedBox(width: 4),
             Text(
               "$meetingsCount / ${AppHelper.translate('week')}",
-              style: TextStyle(fontSize: 10, color: theme.disabledColor, fontWeight: FontWeight.w500),
+              style: TextStyle(fontSize: 10, color: _textSub, fontWeight: FontWeight.w500),
             ),
           ],
         ),
@@ -308,16 +309,15 @@ class _ClassSubjectScreenState extends State<ClassSubjectScreen> {
       mainAxisAlignment: isDesktop ? MainAxisAlignment.end : MainAxisAlignment.start,
       children: [
         if (!isDesktop) ...[
-          // Di Mobile: Avatar di kiri, nama di kanan (Rata Kiri)
           Container(
-            width: 24,
-            height: 24,
+            width: 20,
+            height: 20,
             decoration: BoxDecoration(
-              color: theme.dividerColor.withOpacity(0.08),
+              color: _borderColor,
               shape: BoxShape.circle,
               image: (teacher?.image ?? '') != '' ? DecorationImage(image: NetworkImage(teacher!.image!), fit: BoxFit.cover) : null,
             ),
-            child: (teacher?.image ?? '') == '' ? Icon(Remix.user_smile_line, size: 12, color: theme.disabledColor) : null,
+            child: (teacher?.image ?? '') == '' ? Icon(Remix.user_smile_line, size: 10, color: _textSub) : null,
           ),
           const SizedBox(width: 8),
           Flexible(
@@ -325,22 +325,21 @@ class _ClassSubjectScreenState extends State<ClassSubjectScreen> {
               teacher?.name ?? AppHelper.translate('no_teacher'),
               style: TextStyle(
                 fontSize: 11,
-                fontWeight: FontWeight.w600, // Sedikit ditebalkan agar jelas
-                color: theme.colorScheme.onSurface.withOpacity(0.8),
+                fontWeight: FontWeight.w500,
+                color: _textMain,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
           ),
         ] else ...[
-          // Di Desktop: Nama di kiri, avatar di kanan (Rata Kanan)
           Flexible(
             child: Text(
               teacher?.name ?? AppHelper.translate('no_teacher'),
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w500,
-                color: theme.colorScheme.onSurface.withOpacity(0.7),
+                color: _textMain,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -349,14 +348,14 @@ class _ClassSubjectScreenState extends State<ClassSubjectScreen> {
           ),
           const SizedBox(width: 8),
           Container(
-            width: 28,
-            height: 28,
+            width: 24,
+            height: 24,
             decoration: BoxDecoration(
-              color: theme.dividerColor.withOpacity(0.08),
+              color: _borderColor,
               shape: BoxShape.circle,
               image: (teacher?.image ?? '') != '' ? DecorationImage(image: NetworkImage(teacher!.image!), fit: BoxFit.cover) : null,
             ),
-            child: (teacher?.image ?? '') == '' ? Icon(Remix.user_smile_line, size: 14, color: theme.disabledColor) : null,
+            child: (teacher?.image ?? '') == '' ? Icon(Remix.user_smile_line, size: 12, color: _textSub) : null,
           ),
         ],
       ],
@@ -364,39 +363,37 @@ class _ClassSubjectScreenState extends State<ClassSubjectScreen> {
 
     return InkWell(
       onTap: () {},
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(12),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E1E1E) : const Color(0xFFFAFAFA),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: theme.dividerColor.withOpacity(0.05)),
+          color: _scaffoldBg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: _borderColor),
         ),
         child: isDesktop
             ? Row(
-                // --- DESKTOP LAYOUT (Horizontal) ---
                 children: [
                   subjectIcon,
-                  const SizedBox(width: 16),
+                  const SizedBox(width: 14),
                   Expanded(flex: 3, child: subjectInfo),
                   const SizedBox(width: 12),
                   Expanded(flex: 2, child: teacherInfo),
                 ],
               )
             : Column(
-                // --- MOBILE LAYOUT (Stacked) ---
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       subjectIcon,
-                      const SizedBox(width: 14),
+                      const SizedBox(width: 12),
                       Expanded(child: subjectInfo),
                     ],
                   ),
                   const SizedBox(height: 12),
-                  Divider(height: 1, color: theme.dividerColor.withOpacity(0.05)),
+                  Divider(height: 1, color: _borderColor),
                   const SizedBox(height: 10),
                   teacherInfo,
                 ],

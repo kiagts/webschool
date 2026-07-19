@@ -7,7 +7,6 @@ import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
-import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/models/institution_attendance/attendance_officer_model.dart';
 
@@ -261,7 +260,7 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
                     borderRadius: BorderRadius.circular(30),
                     padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
                     builder: (_) => controller.isSaving.value
-                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                        ? const SizedBox(width: 18, height: 18, child: LoadingAnimationWidget())
                         : const Text(
                             "Simpan Perubahan",
                             style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
@@ -384,7 +383,7 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
                     borderRadius: BorderRadius.circular(30),
                     padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
                     builder: (_) => controller.isSaving.value
-                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                        ? const SizedBox(width: 18, height: 18, child: LoadingAnimationWidget())
                         : const Text(
                             "Simpan Petugas",
                             style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),

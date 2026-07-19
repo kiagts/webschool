@@ -8,6 +8,7 @@ import 'package:skulhub/models/finance/transaction_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/cloud_function_reference.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
@@ -180,7 +181,7 @@ class PaymentTransactionController extends GetxController {
       showDialog(
         context: context,
         barrierDismissible: false,
-        builder: (_) => const Center(child: CircularProgressIndicator()),
+        builder: (_) => const Center(child: LoadingAnimationWidget()),
       );
 
       final functionName = approve ? approveBankTransfer : rejectBankTransfer;
@@ -235,7 +236,7 @@ class PaymentTransactionController extends GetxController {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const Center(child: CircularProgressIndicator()),
+      builder: (_) => const Center(child: LoadingAnimationWidget()),
     );
 
     try {
@@ -312,7 +313,7 @@ class PaymentTransactionController extends GetxController {
       showDialog(
         context: context,
         barrierDismissible: false,
-        builder: (_) => const Center(child: CircularProgressIndicator()),
+        builder: (_) => const Center(child: LoadingAnimationWidget()),
       );
 
       // 1. Call Cloud Function

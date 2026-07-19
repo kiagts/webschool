@@ -438,7 +438,7 @@ class _TeacherAttendanceAdminScreenState extends State<TeacherAttendanceAdminScr
                         ? FloatingActionButton(
                             onPressed: null,
                             backgroundColor: _primarySoft,
-                            child: const CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                            child: const LoadingAnimationWidget(color: Colors.white, strokeWidth: 2),
                           )
                         : FloatingActionButton.extended(
                             onPressed: () => controller.saveAllTeacherAttendance(context),
@@ -670,7 +670,7 @@ class _TeacherAttendanceAdminScreenState extends State<TeacherAttendanceAdminScr
           ? const SizedBox(
               height: 38,
               width: 38,
-              child: Padding(padding: EdgeInsets.all(8.0), child: CircularProgressIndicator(strokeWidth: 2)),
+              child: Padding(padding: EdgeInsets.all(8.0), child: LoadingAnimationWidget(strokeWidth: 2)),
             )
           : SizedBox(
               height: 38,

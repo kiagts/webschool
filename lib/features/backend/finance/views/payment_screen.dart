@@ -2,17 +2,14 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
-import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/backend/widget/custom_card_widget.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
 import '../controllers/payment_controller.dart';
-import '../../payment/paypal/paypal_payment_screen.dart';
-import '../../payment/stripe/stripe_payment_screen.dart';
-import '../../payment/xendit/xendit_payment_screen.dart';
 
 class PaymentScreen extends StatefulWidget {
   const PaymentScreen({super.key});
@@ -67,7 +64,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
       body: Obx(() {
         // Loading state
         if (controller.isLoadingGateways.value) {
-          return const Center(child: CircularProgressIndicator());
+          return const Center(child: LoadingAnimationWidget());
         }
 
         // Error state

@@ -105,7 +105,7 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      CircularProgressIndicator(color: Theme.of(context).primaryColor),
+                      LoadingAnimationWidget(color: Theme.of(context).primaryColor),
                       const SizedBox(height: 20),
                       Text(
                         "Menyiapkan profil siswa...",
@@ -124,7 +124,7 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      CircularProgressIndicator(color: Theme.of(context).primaryColor),
+                      LoadingAnimationWidget(color: Theme.of(context).primaryColor),
                       const SizedBox(height: 20),
                       Text(
                         "Memverifikasi Kehadiran...",

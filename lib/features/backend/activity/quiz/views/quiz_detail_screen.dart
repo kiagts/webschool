@@ -664,10 +664,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                         ? const SizedBox(
                             height: 20,
                             width: 20,
-                            child: CircularProgressIndicator(
-                              color: Colors.white,
-                              strokeWidth: 2.5,
-                            ),
+                            child: LoadingAnimationWidget(),
                           )
                         : Row(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -886,10 +883,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                                 ? SizedBox(
                                     height: 16,
                                     width: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.amber.shade900,
-                                    ),
+                                    child: LoadingAnimationWidget(),
                                   )
                                 : Icon(EvaIcons.playCircleOutline, color: Colors.amber.shade900, size: 22),
                           ),

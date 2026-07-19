@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 
 import '../controllers/fast_face_verification_controller.dart';
 
@@ -59,7 +60,7 @@ class _FastFaceVerificationViewState extends State<FastFaceVerificationView> {
       backgroundColor: Colors.black,
       body: Obx(() {
         if (!ctrl.isReady.value) {
-          return const Center(child: CircularProgressIndicator(color: Colors.blueAccent));
+          return const Center(child: LoadingAnimationWidget());
         }
 
         final isSuccess = ctrl.verificationStatus.value == FastVerifStatus.success;

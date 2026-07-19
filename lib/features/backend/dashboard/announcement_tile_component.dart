@@ -5,10 +5,8 @@ import 'package:intl/intl.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/models/noticeboard/noticeboard_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
-import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 
-// AnnouncementTilePage Widget
 class AnnouncementTilePage extends StatefulWidget {
   const AnnouncementTilePage({super.key});
 
@@ -40,7 +38,7 @@ class _AnnouncementTilePageState extends State<AnnouncementTilePage> {
 
       return Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 800), // Keeps desktop looking tidy
+          constraints: const BoxConstraints(maxWidth: 800),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -55,8 +53,8 @@ class _AnnouncementTilePageState extends State<AnnouncementTilePage> {
                   );
                 },
                 options: CarouselOptions(
-                  height: 125, // Very compact height
-                  viewportFraction: 1.0, // Fills the whole width
+                  height: 110, // Sangat compact
+                  viewportFraction: 1.0,
                   autoPlay: true,
                   autoPlayInterval: const Duration(seconds: 7),
                   autoPlayAnimationDuration: const Duration(milliseconds: 800),
@@ -66,7 +64,7 @@ class _AnnouncementTilePageState extends State<AnnouncementTilePage> {
                   },
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
 
               // Ultra-minimal dot indicators
               Row(
@@ -76,12 +74,12 @@ class _AnnouncementTilePageState extends State<AnnouncementTilePage> {
                     final isActive = controller.currentIndex.value == entry.key;
                     return AnimatedContainer(
                       duration: const Duration(milliseconds: 300),
-                      width: isActive ? 16.0 : 6.0,
+                      width: isActive ? 14.0 : 6.0,
                       height: 6.0,
                       margin: const EdgeInsets.symmetric(horizontal: 3.0),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(12),
-                        color: isActive ? Theme.of(context).colorScheme.primary : Theme.of(context).dividerColor.withOpacity(0.3),
+                        color: isActive ? const Color(0xFF6C91F2) : Theme.of(context).dividerColor.withOpacity(0.2),
                       ),
                     );
                   });
@@ -95,11 +93,7 @@ class _AnnouncementTilePageState extends State<AnnouncementTilePage> {
   }
 
   Widget _buildCompactCard(NoticeBoardModel data, BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = isDark ? const Color(0xFF262837) : Colors.white;
-    final textColor = isDark ? Colors.white : const Color(0xFF1A202C);
-    final subtitleColor = isDark ? Colors.white60 : const Color(0xFF718096);
-
+    final theme = Theme.of(context);
     final hasImage = data.image != null && data.image!.isNotEmpty;
 
     String dateText = "";
@@ -108,28 +102,22 @@ class _AnnouncementTilePageState extends State<AnnouncementTilePage> {
     }
 
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 4.0),
+      margin: const EdgeInsets.symmetric(horizontal: 2.0, vertical: 2.0),
       decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.2 : 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-        border: isDark ? Border.all(color: Colors.white10) : null,
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [BoxShadow(color: theme.shadowColor.withOpacity(0.015), blurRadius: 12, offset: const Offset(0, 4))],
+        border: Border.all(color: theme.dividerColor.withOpacity(0.04), width: 1.0),
       ),
       child: Row(
         children: [
-          // 1. Image Thumbnail (Left)
+          // 1. Image Thumbnail
           Container(
-            width: 110,
+            width: 90,
             height: double.infinity,
             padding: const EdgeInsets.all(8.0),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(8),
               child: hasImage
                   ? Image.network(
                       data.image!,
@@ -140,84 +128,56 @@ class _AnnouncementTilePageState extends State<AnnouncementTilePage> {
             ),
           ),
 
-          // 2. Text Content (Right)
+          // 2. Text Content
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 14, 16, 14),
+              padding: const EdgeInsets.fromLTRB(8, 12, 12, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  // Badges & Date
                   Row(
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(6),
+                          color: const Color(0xFF6C91F2).withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
                           data.status?.toUpperCase() ?? "NEW",
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.primary,
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.5,
-                          ),
+                          style: const TextStyle(color: Color(0xFF6C91F2), fontSize: 8, fontWeight: FontWeight.w600, letterSpacing: 0.5),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Text(
                         dateText,
-                        style: TextStyle(
-                          color: subtitleColor,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                        ),
+                        style: TextStyle(color: theme.disabledColor, fontSize: 10, fontWeight: FontWeight.w400),
                       ),
                     ],
                   ),
                   const Spacer(),
-
-                  // Title
                   Text(
                     data.title ?? 'No Title',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: textColor,
-                      fontSize: ResponsiveBuilder.isDesktop(context) ? 16 : 14,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: -0.3,
-                    ),
+                    style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: -0.2),
                   ),
                   const SizedBox(height: 4),
-
-                  // Description Snippet
                   Text(
                     data.description ?? 'Tap to read more details...',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: subtitleColor,
-                      fontSize: ResponsiveBuilder.isDesktop(context) ? 13 : 12,
-                      height: 1.3,
-                    ),
+                    style: TextStyle(color: theme.disabledColor, fontSize: 11, fontWeight: FontWeight.w400, height: 1.3),
                   ),
                 ],
               ),
             ),
           ),
 
-          // 3. Tiny Action Icon
           Padding(
             padding: const EdgeInsets.only(right: 16.0),
-            child: Icon(
-              Icons.arrow_forward_ios_rounded,
-              size: 12,
-              color: subtitleColor.withOpacity(0.5),
-            ),
+            child: Icon(Remix.arrow_right_s_line, size: 16, color: theme.disabledColor.withOpacity(0.5)),
           ),
         ],
       ),
@@ -228,13 +188,13 @@ class _AnnouncementTilePageState extends State<AnnouncementTilePage> {
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF6A82FB), Color(0xFFFC5C7D)],
+          colors: [Color(0xFF6C91F2), Color(0xFF51C790)], // Soft Blue to Soft Mint
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
       ),
       child: Center(
-        child: Icon(Remix.megaphone_fill, color: Colors.white.withOpacity(0.8), size: 28),
+        child: Icon(Remix.megaphone_fill, color: Colors.white.withOpacity(0.8), size: 24),
       ),
     );
   }
@@ -250,7 +210,7 @@ class _AnnouncementTilePageState extends State<AnnouncementTilePage> {
   }
 }
 
-// --- PROFESSIONAL DETAIL MODAL ---
+// --- PROFESSIONAL DETAIL MODAL (COMPACT) ---
 class _AnnouncementDetailModal extends StatelessWidget {
   final NoticeBoardModel data;
 
@@ -258,11 +218,7 @@ class _AnnouncementDetailModal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = isDark ? const Color(0xFF1E1E2C) : Colors.white;
-    final textColor = isDark ? Colors.white : const Color(0xFF2D3748);
-    final secondaryText = isDark ? Colors.white60 : const Color(0xFF718096);
-
+    final theme = Theme.of(context);
     final formattedDate = data.createdAt != null ? DateFormat('EEEE, MMM dd, yyyy • hh:mm a').format(data.createdAt!.toDate()) : '';
     final hasImage = data.image != null && data.image!.isNotEmpty;
 
@@ -272,19 +228,14 @@ class _AnnouncementDetailModal extends StatelessWidget {
       child: Container(
         width: double.infinity,
         constraints: BoxConstraints(
-          maxWidth: 500, // Kept compact for desktop too
+          maxWidth: 500,
           maxHeight: MediaQuery.of(context).size.height * 0.85,
         ),
         decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.15),
-              blurRadius: 30,
-              offset: const Offset(0, 10),
-            ),
-          ],
+          color: theme.cardColor,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: theme.dividerColor.withOpacity(0.04)),
+          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 30, offset: const Offset(0, 10))],
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -294,28 +245,19 @@ class _AnnouncementDetailModal extends StatelessWidget {
             Stack(
               children: [
                 Container(
-                  height: 180, // Slightly more compact header
+                  height: 160,
                   decoration: BoxDecoration(
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
                     gradient: hasImage
                         ? null
                         : const LinearGradient(
-                            colors: [Color(0xFF6A82FB), Color(0xFFFC5C7D)],
+                            colors: [Color(0xFF6C91F2), Color(0xFF51C790)],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                           ),
-                    image: hasImage
-                        ? DecorationImage(
-                            image: NetworkImage(data.image!),
-                            fit: BoxFit.cover,
-                          )
-                        : null,
+                    image: hasImage ? DecorationImage(image: NetworkImage(data.image!), fit: BoxFit.cover) : null,
                   ),
-                  child: hasImage
-                      ? null
-                      : Center(
-                          child: Icon(Remix.megaphone_fill, color: Colors.white.withOpacity(0.3), size: 50),
-                        ),
+                  child: hasImage ? null : Center(child: Icon(Remix.megaphone_fill, color: Colors.white.withOpacity(0.3), size: 40)),
                 ),
                 Positioned(
                   top: 12,
@@ -327,11 +269,8 @@ class _AnnouncementDetailModal extends StatelessWidget {
                       borderRadius: BorderRadius.circular(20),
                       child: Container(
                         padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withOpacity(0.4),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(Icons.close, color: Colors.white, size: 18),
+                        decoration: BoxDecoration(color: Colors.black.withOpacity(0.3), shape: BoxShape.circle),
+                        child: const Icon(Remix.close_line, color: Colors.white, size: 16),
                       ),
                     ),
                   ),
@@ -343,7 +282,7 @@ class _AnnouncementDetailModal extends StatelessWidget {
             Flexible(
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.all(20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -352,18 +291,10 @@ class _AnnouncementDetailModal extends StatelessWidget {
                       children: [
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
+                          decoration: BoxDecoration(color: const Color(0xFF6C91F2).withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
                           child: Text(
                             data.status?.toUpperCase() ?? "ANNOUNCEMENT",
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.primary,
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 0.5,
-                            ),
+                            style: const TextStyle(color: Color(0xFF6C91F2), fontSize: 9, fontWeight: FontWeight.w600, letterSpacing: 0.5),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -372,11 +303,7 @@ class _AnnouncementDetailModal extends StatelessWidget {
                             formattedDate,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: secondaryText,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                            ),
+                            style: TextStyle(color: theme.disabledColor, fontSize: 11, fontWeight: FontWeight.w400),
                           ),
                         ),
                       ],
@@ -384,23 +311,14 @@ class _AnnouncementDetailModal extends StatelessWidget {
                     const SizedBox(height: 16),
                     Text(
                       data.title ?? 'No Title',
-                      style: TextStyle(
-                        color: textColor,
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        height: 1.3,
-                      ),
+                      style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 16, fontWeight: FontWeight.w600, height: 1.3),
                     ),
-                    const SizedBox(height: 16),
-                    Divider(color: secondaryText.withOpacity(0.1), height: 1),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
+                    Divider(color: theme.dividerColor.withOpacity(0.05), height: 1),
+                    const SizedBox(height: 12),
                     Text(
                       data.description ?? 'No details available.',
-                      style: TextStyle(
-                        color: textColor.withOpacity(0.9),
-                        fontSize: 15,
-                        height: 1.5,
-                      ),
+                      style: TextStyle(color: theme.colorScheme.onSurface.withOpacity(0.8), fontSize: 13, fontWeight: FontWeight.w400, height: 1.5),
                     ),
                   ],
                 ),
@@ -409,18 +327,21 @@ class _AnnouncementDetailModal extends StatelessWidget {
 
             // Footer
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
               child: SizedBox(
                 width: double.infinity,
                 child: TextButton(
                   onPressed: () => Navigator.of(context).pop(),
                   style: TextButton.styleFrom(
-                    backgroundColor: isDark ? const Color(0xFF35384B) : const Color(0xFFF1F5F9),
-                    foregroundColor: isDark ? Colors.white : const Color(0xFF1A202C),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    backgroundColor: theme.scaffoldBackgroundColor,
+                    foregroundColor: theme.colorScheme.onSurface,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      side: BorderSide(color: theme.dividerColor.withOpacity(0.05)),
+                    ),
                   ),
-                  child: const Text("Got it", style: TextStyle(fontWeight: FontWeight.bold)),
+                  child: const Text("Got it", style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12)),
                 ),
               ),
             ),

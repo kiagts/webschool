@@ -14,7 +14,6 @@ import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
-import 'package:skulhub/utils/helpers/capitalize.dart';
 
 import '../controllers/institution_attendance_report_controller.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
@@ -253,7 +252,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
                           ? FloatingActionButton(
                               onPressed: null,
                               backgroundColor: _successSoft,
-                              child: const CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                              child: const LoadingAnimationWidget(),
                             )
                           : FloatingActionButton(
                               onPressed: () => controller.exportToExcel(),
@@ -569,7 +568,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
           ? const SizedBox(
               height: 36,
               width: 36,
-              child: Padding(padding: EdgeInsets.all(8.0), child: CircularProgressIndicator(strokeWidth: 2)),
+              child: Padding(padding: EdgeInsets.all(8.0), child: LoadingAnimationWidget()),
             )
           : SizedBox(
               height: 36,

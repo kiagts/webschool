@@ -352,7 +352,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
           future: controller.getActivityScore(activity),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const SizedBox(height: 80, child: Center(child: CircularProgressIndicator()));
+              return const SizedBox(height: 80, child: Center(child: LoadingAnimationWidget()));
             }
 
             final data = snapshot.data ?? ActivityDetailResult(statusText: "error", statusColor: Colors.grey);
@@ -755,11 +755,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
                                 child: SizedBox(
                                   height: 100,
                                   width: 100,
-                                  child: CircularProgressIndicator(
-                                    value: 1,
-                                    strokeWidth: 10,
-                                    color: Colors.grey.withOpacity(0.1),
-                                  ),
+                                  child: LoadingAnimationWidget(),
                                 ),
                               ),
                               Center(
@@ -1432,7 +1428,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (isLoadingStatus) const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2)) else Icon(statusIcon, size: 14, color: statusTextColor),
+                        if (isLoadingStatus) const SizedBox(width: 12, height: 12, child: LoadingAnimationWidget()) else Icon(statusIcon, size: 14, color: statusTextColor),
                         const SizedBox(width: 6),
                         Text(
                           statusLabel.toUpperCase(),

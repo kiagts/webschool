@@ -708,7 +708,7 @@ class _ClassroomMultiPickerDialogState extends State<ClassroomMultiPickerDialog>
           const SizedBox(height: 12),
           Expanded(
             child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
+                ? const Center(child: LoadingAnimationWidget())
                 : _filteredClassrooms.isEmpty
                 ? Center(
                     child: Text("No classrooms found.", style: TextStyle(color: Theme.of(context).hintColor)),
@@ -851,7 +851,7 @@ class _StudentPickerDialogState extends State<StudentPickerDialog> {
           const SizedBox(height: 12),
           Expanded(
             child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
+                ? const Center(child: LoadingAnimationWidget())
                 : _filteredStudents.isEmpty
                 ? Center(
                     child: Text("No students found.", style: TextStyle(color: Theme.of(context).hintColor)),

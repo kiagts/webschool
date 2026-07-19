@@ -80,7 +80,7 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                         child: Padding(
                           padding: const EdgeInsets.all(14.0),
                           child: controller.isSyncing.value
-                              ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5))
+                              ? const SizedBox(height: 18, width: 18, child: LoadingAnimationWidget())
                               : const Text(
                                   "Sync Sekarang",
                                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
@@ -242,7 +242,7 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                   ),
                   child: Row(
                     children: [
-                      if (controller.isSyncing.value) const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2)) else const Icon(EvaIcons.cloudUploadOutline, color: Colors.orange, size: 16),
+                      if (controller.isSyncing.value) const SizedBox(width: 12, height: 12, child: LoadingAnimationWidget()) else const Icon(EvaIcons.cloudUploadOutline, color: Colors.orange, size: 16),
                       const SizedBox(width: 6),
                       Text(
                         controller.isSyncing.value ? "Syncing..." : "$pendingCount pending",
@@ -281,7 +281,7 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const CircularProgressIndicator(),
+                  const LoadingAnimationWidget(),
                   const SizedBox(height: 24),
                   Text(
                     "Menyiapkan Database Siswa...\nMohon tunggu sebentar agar proses scanning lebih cepat.",

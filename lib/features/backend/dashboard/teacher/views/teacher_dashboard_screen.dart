@@ -11,9 +11,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/features/backend/dashboard/calendar_component.dart';
-import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
-import 'package:skulhub/shared_components/backend/mobile_appbar.dart';
-import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -437,7 +434,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     if (_isLoadingMenus) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 20),
-        child: Center(child: CircularProgressIndicator()),
+        child: Center(child: LoadingAnimationWidget()),
       );
     }
 
@@ -1108,7 +1105,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                             style: TextStyle(fontSize: 11, color: Colors.grey.shade500, fontWeight: FontWeight.w600),
                           ),
                           isLoadingCounts
-                              ? SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.grey.shade300))
+                              ? SizedBox(width: 12, height: 12, child: LoadingAnimationWidget())
                               : RichText(
                                   text: TextSpan(
                                     children: [

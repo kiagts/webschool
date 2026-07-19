@@ -372,7 +372,7 @@ class _PaypalWebViewState extends State<PaypalWebView> {
       body: Stack(
         children: [
           WebViewWidget(controller: _controller),
-          if (isLoading) const Center(child: CircularProgressIndicator()),
+          if (isLoading) const Center(child: LoadingAnimationWidget()),
         ],
       ),
     );

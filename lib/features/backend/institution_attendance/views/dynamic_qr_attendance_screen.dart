@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:kiosk_mode/kiosk_mode.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import '../controllers/dynamic_qr_attendance_controller.dart';
 
 class DynamicQrAttendanceScreen extends StatefulWidget {
@@ -182,7 +183,7 @@ class _DynamicQrAttendanceScreenState extends State<DynamicQrAttendanceScreen> {
           return SizedBox(
             width: calculatedSize,
             height: calculatedSize,
-            child: const Center(child: CircularProgressIndicator()),
+            child: const Center(child: LoadingAnimationWidget()),
           );
         }
 

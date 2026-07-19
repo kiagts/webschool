@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_fullscreen/flutter_fullscreen.dart';
@@ -12,6 +11,7 @@ import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/activity/slide_deck_item.dart';
 import 'package:skulhub/shared_components/backend/widget/bounding_box_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 
@@ -199,7 +199,7 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
       ),
       body: Obx(() {
         if (controller.firstLoading.value) {
-          return const Center(child: CircularProgressIndicator());
+          return const Center(child: LoadingAnimationWidget());
         }
 
         return Align(

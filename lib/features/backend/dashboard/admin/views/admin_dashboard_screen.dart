@@ -7,11 +7,10 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:intl/intl.dart';
-import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp;
 
 import 'package:skulhub/config/routes/app_url.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/features/backend/dashboard/calendar_component.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
@@ -37,7 +36,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   bool _isLoadingMenus = true;
   Duration _timeOffset = Duration.zero;
 
-  // Master list menggunakan palet Vibrant Pastels yang aman untuk Light & Dark Mode
   final List<QuickMenuItem> _masterMenuList = [
     QuickMenuItem(id: 'classroom', translationKey: 'classroom', icon: Remix.inbox_line, color: const Color(0xFF6C91F2), route: AppUrl.classroom),
     QuickMenuItem(id: 'community', translationKey: 'community', icon: Remix.book_open_line, color: const Color(0xFF51C790), route: AppUrl.community),
@@ -186,6 +184,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   const SizedBox(height: 16),
                   AspectRatio(aspectRatio: 1, child: _buildDailyAttendanceChart()),
                   const SizedBox(height: 16),
+                  AspectRatio(aspectRatio: 1.2, child: _buildAttendanceBarChart()),
+                  const SizedBox(height: 16),
                   AspectRatio(aspectRatio: 1.2, child: _buildMonthlyGrowthChart()),
                   const SizedBox(height: 16),
 
@@ -242,11 +242,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(flex: 3, child: _buildDailyAttendanceChart()),
+                Expanded(flex: 3, child: _buildAttendanceBarChart()),
                 const SizedBox(width: 16),
-                Expanded(flex: 4, child: _buildMonthlyGrowthChart()),
+                Expanded(flex: 4, child: _buildDailyAttendanceChart()),
               ],
             ),
+          ),
+          const SizedBox(height: 16),
+
+          SizedBox(
+            height: 300,
+            child: _buildMonthlyGrowthChart(),
           ),
           const SizedBox(height: 16),
 
@@ -284,7 +290,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           _buildAdminMenuGrid(context),
           const SizedBox(height: 24),
 
-          // BARIS 1: Demografi | Admission | Daily Present
           SizedBox(
             height: 320,
             child: Row(
@@ -300,13 +305,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
           const SizedBox(height: 16),
 
-          // BARIS 2: Monthly Attendance Stack (Lebih lebar karena Overall dihapus)
           SizedBox(
             height: 320,
-            child: _buildMonthlyGrowthChart(),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(flex: 3, child: _buildAttendanceBarChart()),
+                const SizedBox(width: 16),
+                Expanded(flex: 5, child: _buildMonthlyGrowthChart()),
+              ],
+            ),
           ),
           const SizedBox(height: 16),
-
           _buildCalendarSection(),
         ],
       ),
@@ -421,7 +431,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   // --- QUICK MENU ---
   Widget _buildAdminMenuGrid(BuildContext context) {
-    if (_isLoadingMenus) return const Center(child: CircularProgressIndicator());
+    if (_isLoadingMenus) return const Center(child: LoadingAnimationWidget());
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -665,7 +675,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           .where((e) => e.value > 0)
                           .map(
                             (e) => Padding(
-                              // Jangan tampilkan if 0
                               padding: const EdgeInsets.symmetric(vertical: 4),
                               child: Row(
                                 children: [
@@ -796,7 +805,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(color: softAccent.withOpacity(0.08), borderRadius: BorderRadius.circular(6)),
                     child: Text(
-                      DateFormat('dd/MM/yyyy').format(controller.selectedAttendanceDate.value),
+                      DateFormat('dd MMM yyyy').format(controller.selectedAttendanceDate.value),
                       style: TextStyle(fontSize: 10, color: softAccent, fontWeight: FontWeight.w500),
                     ),
                   ),
@@ -896,7 +905,124 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  // --- CHART 4: MONTHLY ATTENDANCE STACK ---
+  // --- CHART 4: OVERALL ATTENDANCE ---
+  Widget _buildAttendanceBarChart() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: _cardDecoration(context),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                "Monthly Accumulation",
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
+              ),
+              Obx(() {
+                final month = controller.selectedAttendanceMonth.value;
+                final label = DateFormat('MMMM yyyy').format(month);
+                final softAccent = const Color(0xFF6C91F2);
+                return InkWell(
+                  onTap: () => _pickMonth(context),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(color: softAccent.withOpacity(0.08), borderRadius: BorderRadius.circular(6)),
+                    child: Row(
+                      children: [
+                        Icon(Remix.calendar_2_line, size: 12, color: softAccent),
+                        const SizedBox(width: 4),
+                        Text(
+                          label,
+                          style: TextStyle(fontSize: 10, color: softAccent, fontWeight: FontWeight.w500),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Expanded(
+            child: Obx(() {
+              final data = controller.attendanceOverview;
+              final present = data['present'] ?? 0.0;
+              final lateCount = data['late'] ?? 0.0;
+              final absent = data['absent'] ?? 0.0;
+              final sick = data['sick'] ?? 0.0;
+              final permit = data['permission'] ?? 0.0;
+              double maxY = [present, lateCount, absent, sick, permit].reduce((a, b) => a > b ? a : b) * 1.2;
+
+              return BarChart(
+                BarChartData(
+                  alignment: BarChartAlignment.spaceAround,
+                  maxY: maxY == 0 ? 10 : maxY,
+                  barTouchData: BarTouchData(
+                    enabled: true,
+                    touchTooltipData: BarTouchTooltipData(getTooltipColor: (group) => Theme.of(context).colorScheme.onSurface),
+                  ),
+                  titlesData: FlTitlesData(
+                    bottomTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        reservedSize: 24,
+                        getTitlesWidget: (value, meta) {
+                          final titles = ["Present", "Late", "Absent", "Sick", "Permit"];
+                          return SideTitleWidget(
+                            meta: meta,
+                            child: Text(
+                              titles[value.toInt()],
+                              style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w400),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    leftTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        reservedSize: 28,
+                        getTitlesWidget: (v, m) => SideTitleWidget(
+                          meta: m,
+                          child: Text(v.toInt().toString(), style: TextStyle(fontSize: 9, color: Theme.of(context).disabledColor)),
+                        ),
+                      ),
+                    ),
+                    topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                  ),
+                  gridData: FlGridData(
+                    show: true,
+                    drawVerticalLine: false,
+                    getDrawingHorizontalLine: (value) => FlLine(color: Theme.of(context).dividerColor.withOpacity(0.08), strokeWidth: 0.5, dashArray: [4, 4]),
+                  ),
+                  borderData: FlBorderData(show: false),
+                  barGroups: [
+                    _buildCleanBar(0, present, const Color(0xFF51C790)),
+                    _buildCleanBar(1, lateCount, const Color(0xFFF9AC53)),
+                    _buildCleanBar(2, absent, const Color(0xFFFF7E84)),
+                    _buildCleanBar(3, sick, const Color(0xFFE2A45C)),
+                    _buildCleanBar(4, permit, const Color(0xFF6C91F2)),
+                  ],
+                ),
+              );
+            }),
+          ),
+        ],
+      ),
+    );
+  }
+
+  BarChartGroupData _buildCleanBar(int x, double y, Color color) {
+    return BarChartGroupData(
+      x: x,
+      barRods: [BarChartRodData(toY: y, color: color, width: 14, borderRadius: BorderRadius.circular(4))],
+    );
+  }
+
+  // --- CHART 5: DAILY ATTENDANCE STACK (MENGGUNAKAN HARI 1-31) ---
   Widget _buildMonthlyGrowthChart() {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -908,15 +1034,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                "Monthly Attendance Stack",
+                "Daily Attendance Stack",
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
               ),
               Obx(() {
-                final range = controller.selectedAttendanceRange.value;
-                final label = range == null ? "Last 6 Months" : "${DateFormat('d MMM').format(range.start)} - ${DateFormat('d MMM').format(range.end)}";
+                final month = controller.selectedAttendanceMonth.value;
+                final label = DateFormat('MMMM yyyy').format(month);
                 final softAccent = const Color(0xFF6C91F2);
                 return InkWell(
-                  onTap: () => _pickDateRange(context),
+                  onTap: () => _pickMonth(context),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(color: softAccent.withOpacity(0.08), borderRadius: BorderRadius.circular(6)),
@@ -939,16 +1065,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           Expanded(
             child: Obx(() {
               final data = controller.monthlyAttendanceTrend;
+              final selectedMonth = controller.selectedAttendanceMonth.value;
+              final daysInMonth = DateTime(selectedMonth.year, selectedMonth.month + 1, 0).day;
+
               List<BarChartGroupData> barGroups = [];
               double maxTotal = 0;
 
-              for (int i = 1; i <= 12; i++) {
-                final monthData = data[i] ?? {};
-                final present = monthData['present'] ?? 0.0;
-                final lateCount = monthData['late'] ?? 0.0;
-                final absent = monthData['absent'] ?? 0.0;
-                final sick = monthData['sick'] ?? 0.0;
-                final permit = monthData['permission'] ?? 0.0;
+              for (int i = 1; i <= daysInMonth; i++) {
+                final dayData = data[i] ?? {};
+                final present = dayData['present'] ?? 0.0;
+                final lateCount = dayData['late'] ?? 0.0;
+                final absent = dayData['absent'] ?? 0.0;
+                final sick = dayData['sick'] ?? 0.0;
+                final permit = dayData['permission'] ?? 0.0;
 
                 final total = present + lateCount + absent + sick + permit;
                 if (total > maxTotal) maxTotal = total;
@@ -982,8 +1111,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     barRods: [
                       BarChartRodData(
                         toY: total,
-                        width: 14,
-                        borderRadius: BorderRadius.circular(4),
+                        width: ResponsiveBuilder.isDesktop(context) ? 10 : 6,
+                        borderRadius: BorderRadius.circular(2),
                         rodStackItems: stackItems,
                         color: Colors.transparent,
                       ),
@@ -1001,14 +1130,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     touchTooltipData: BarTouchTooltipData(
                       getTooltipColor: (group) => Theme.of(context).colorScheme.onSurface,
                       getTooltipItem: (group, groupIndex, rod, rodIndex) {
-                        final monthData = data[group.x.toInt()] ?? {};
+                        final day = group.x.toInt();
+                        final dayData = data[day] ?? {};
+                        final dateStr = DateFormat('dd MMM yyyy').format(DateTime(selectedMonth.year, selectedMonth.month, day));
+
                         return BarTooltipItem(
-                          'Total: ${rod.toY.toInt()}\n'
-                          'Present: ${monthData['present']?.toInt() ?? 0}\n'
-                          'Late: ${monthData['late']?.toInt() ?? 0}\n'
-                          'Absent: ${monthData['absent']?.toInt() ?? 0}\n'
-                          'Sick: ${monthData['sick']?.toInt() ?? 0}\n'
-                          'Permit: ${monthData['permission']?.toInt() ?? 0}',
+                          '$dateStr\nTotal: ${rod.toY.toInt()}\n'
+                          'Present: ${dayData['present']?.toInt() ?? 0}\n'
+                          'Late: ${dayData['late']?.toInt() ?? 0}\n'
+                          'Absent: ${dayData['absent']?.toInt() ?? 0}\n'
+                          'Sick: ${dayData['sick']?.toInt() ?? 0}\n'
+                          'Permit: ${dayData['permission']?.toInt() ?? 0}',
                           TextStyle(color: Theme.of(context).colorScheme.surface, fontWeight: FontWeight.w400, fontSize: 10, height: 1.4),
                         );
                       },
@@ -1020,15 +1152,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         showTitles: true,
                         reservedSize: 24,
                         getTitlesWidget: (value, meta) {
-                          const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-                          if (value >= 1 && value <= 12)
+                          int day = value.toInt();
+                          // Tampilkan label tanggal setiap kelipatan 5 atau awal/akhir bulan
+                          if (day == 1 || day == daysInMonth || day % 5 == 0) {
                             return SideTitleWidget(
                               meta: meta,
-                              child: Text(
-                                months[value.toInt() - 1],
-                                style: TextStyle(fontSize: 9, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w400),
+                              child: Padding(
+                                padding: const EdgeInsets.only(top: 6.0),
+                                child: Text(
+                                  day.toString(),
+                                  style: TextStyle(fontSize: 9, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w400),
+                                ),
                               ),
                             );
+                          }
                           return const SizedBox();
                         },
                       ),
@@ -1036,7 +1173,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     leftTitles: AxisTitles(
                       sideTitles: SideTitles(
                         showTitles: true,
-                        reservedSize: 24,
+                        reservedSize: 28,
                         getTitlesWidget: (v, m) => SideTitleWidget(
                           meta: m,
                           child: Text(v.toInt().toString(), style: TextStyle(fontSize: 9, color: Theme.of(context).disabledColor)),
@@ -1088,24 +1225,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   // --- HELPER DATES ---
-  Future<void> _pickDateRange(BuildContext context) async {
-    final initialStart = controller.selectedAttendanceRange.value?.start ?? _trueSchoolTime.subtract(const Duration(days: 180));
-    final initialEnd = controller.selectedAttendanceRange.value?.end ?? _trueSchoolTime;
-    drp.DateRange? pickedRange = await drp.showDateRangePickerModalDialog(
-      context: context,
-      builder: (context, onDateRangeChanged) => drp.DateRangePickerWidget(
-        doubleMonth: ResponsiveBuilder.isDesktop(context),
-        initialDateRange: drp.DateRange(initialStart, initialEnd),
-        onDateRangeChanged: onDateRangeChanged,
-        maximumDateRangeLength: 365,
-      ),
-    );
-    if (pickedRange != null) controller.updateAttendanceFilter(DateTimeRange(start: pickedRange.start, end: pickedRange.end));
-  }
-
   Future<void> _pickDate(BuildContext context) async {
     final DateTime? picked = await showDatePicker(context: context, initialDate: controller.selectedAttendanceDate.value, firstDate: DateTime(2000), lastDate: _trueSchoolTime);
     if (picked != null) controller.updateSelectedDate(picked);
+  }
+
+  Future<void> _pickMonth(BuildContext context) async {
+    final DateTime? picked = await showDialog<DateTime>(
+      context: context,
+      builder: (context) => _MonthYearPickerDialog(initialDate: controller.selectedAttendanceMonth.value),
+    );
+    if (picked != null) controller.updateAttendanceMonth(picked);
   }
 
   // --- STYLING HELPERS ---
@@ -1151,6 +1281,99 @@ class QuickMenuItem {
   final Color color;
   final String route;
   QuickMenuItem({required this.id, required this.translationKey, required this.icon, required this.color, required this.route});
+}
+
+// --- CUSTOM MONTH PICKER DIALOG ---
+class _MonthYearPickerDialog extends StatefulWidget {
+  final DateTime initialDate;
+  const _MonthYearPickerDialog({required this.initialDate});
+
+  @override
+  State<_MonthYearPickerDialog> createState() => _MonthYearPickerDialogState();
+}
+
+class _MonthYearPickerDialogState extends State<_MonthYearPickerDialog> {
+  late int _selectedYear;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedYear = widget.initialDate.year;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      backgroundColor: theme.cardColor,
+      child: Container(
+        width: 300,
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                IconButton(
+                  icon: Icon(Remix.arrow_left_s_line, color: theme.colorScheme.onSurface),
+                  onPressed: () => setState(() => _selectedYear--),
+                ),
+                Text(
+                  _selectedYear.toString(),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: theme.colorScheme.onSurface),
+                ),
+                IconButton(
+                  icon: Icon(Remix.arrow_right_s_line, color: theme.colorScheme.onSurface),
+                  onPressed: () => setState(() => _selectedYear++),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                childAspectRatio: 2,
+                crossAxisSpacing: 8,
+                mainAxisSpacing: 8,
+              ),
+              itemCount: 12,
+              itemBuilder: (context, index) {
+                final isSelected = widget.initialDate.year == _selectedYear && widget.initialDate.month == index + 1;
+                final softAccent = const Color(0xFF6C91F2);
+
+                return InkWell(
+                  onTap: () => Navigator.pop(context, DateTime(_selectedYear, index + 1, 1)),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: isSelected ? softAccent : Colors.transparent,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: isSelected ? softAccent : theme.dividerColor.withOpacity(0.1)),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      months[index],
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                        color: isSelected ? Colors.white : theme.colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 // --- BOTTOM SHEET MENU REORDER ---

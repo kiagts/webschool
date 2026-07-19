@@ -9,6 +9,7 @@ import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
@@ -330,7 +331,7 @@ class _OnlineExamEventListScreenState extends State<OnlineExamEventListScreen> {
                   builder: (isHovered) => Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (controller.isLoading.value) SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).primaryColor)) else Icon(Remix.arrow_down_line, size: 16, color: Theme.of(context).primaryColor),
+                      if (controller.isLoading.value) LoadingAnimationWidget() else Icon(Remix.arrow_down_line, size: 16, color: Theme.of(context).primaryColor),
                       const SizedBox(width: 6),
                       Text(
                         controller.isLoading.value ? "Loading..." : "Load More",

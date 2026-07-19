@@ -9,6 +9,7 @@ import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/models/user/user_face_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
@@ -348,7 +349,7 @@ class BiometricListController extends GetxController {
       showDialog(
         context: context,
         barrierDismissible: false,
-        builder: (ctx) => const Center(child: CircularProgressIndicator()),
+        builder: (ctx) => const Center(child: LoadingAnimationWidget()),
       );
 
       try {

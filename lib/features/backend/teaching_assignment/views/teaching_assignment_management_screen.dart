@@ -534,7 +534,7 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
                   builder: (isHovered) => Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (controller.isLoading.value) SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).primaryColor)) else Icon(EvaIcons.arrowDownwardOutline, size: 14, color: Theme.of(context).primaryColor),
+                      if (controller.isLoading.value) SizedBox(width: 12, height: 12, child: LoadingAnimationWidget(strokeWidth: 2, color: Theme.of(context).primaryColor)) else Icon(EvaIcons.arrowDownwardOutline, size: 14, color: Theme.of(context).primaryColor),
                       const SizedBox(width: 6),
                       Text(
                         controller.isLoading.value ? "Loading..." : "Load More",

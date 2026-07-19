@@ -7,8 +7,6 @@ import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:get/get.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/controller/user_controller.dart';
-import 'package:skulhub/features/backend/question/helpers/question_helper.dart';
-import 'package:skulhub/models/question/question_group_model.dart';
 import 'package:skulhub/models/question/question_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dropdown_search_field_widget.dart';
@@ -603,7 +601,7 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                             onTap: controller.isSaving.value ? null : () => controller.saveQuestions(context),
                             backgroundColor: Theme.of(context).colorScheme.primary,
                             builder: (isHovered) => controller.isSaving.value
-                                ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white))
+                                ? const SizedBox(height: 20, width: 20, child: LoadingAnimationWidget())
                                 : const Text(
                                     'Confirm & Save',
                                     style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),

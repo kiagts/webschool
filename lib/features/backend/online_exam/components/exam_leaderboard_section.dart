@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import '../controllers/online_exam_detail_controller.dart';
@@ -65,7 +66,7 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
             child: SizedBox(
               height: 20,
               width: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
+              child: LoadingAnimationWidget(),
             ),
           ),
         );

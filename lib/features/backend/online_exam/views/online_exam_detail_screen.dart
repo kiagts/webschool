@@ -463,7 +463,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
               const Center(
                 child: Padding(
                   padding: EdgeInsets.all(16),
-                  child: SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                  child: SizedBox(height: 18, width: 18, child: LoadingAnimationWidget()),
                 ),
               )
             else if (controller.examResults.isEmpty)

@@ -11,6 +11,7 @@ import 'package:skulhub/models/activity/quiz_result_model.dart';
 import 'package:skulhub/models/question/question_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_field_widget.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/view_question_content.dart' show ViewQuestionContent;
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
@@ -298,7 +299,7 @@ class _SubjectiveQuestionQuizStartState extends State<SubjectiveQuestionQuizStar
                           Container(
                             color: Colors.black.withOpacity(0.4),
                             child: const Center(
-                              child: CircularProgressIndicator(color: Colors.white),
+                              child: LoadingAnimationWidget(),
                             ),
                           ),
                       ],

@@ -13,6 +13,7 @@ import 'package:skulhub/models/curriculum/module.dart';
 import 'package:skulhub/models/curriculum/learning_unit.dart';
 import 'package:skulhub/shared_components/backend/widget/dropdown_search_field_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
@@ -445,7 +446,7 @@ class _ReadingMaterialFormScreenState extends State<ReadingMaterialFormScreen> {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      controller.upLoading.value ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : Icon(Remix.upload_cloud_2_line, color: textSub, size: 18),
+                      controller.upLoading.value ? const SizedBox(width: 16, height: 16, child: LoadingAnimationWidget()) : Icon(Remix.upload_cloud_2_line, color: textSub, size: 18),
                     ],
                   ),
                 ),

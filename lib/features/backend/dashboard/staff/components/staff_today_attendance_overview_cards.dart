@@ -456,7 +456,7 @@ class _StaffTodayAttendanceOverviewCardState extends State<StaffTodayAttendanceO
               child: controller.isSwitchingSession.value
                   ? const SizedBox(
                       height: 50,
-                      child: Center(child: SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))),
+                      child: Center(child: SizedBox(height: 20, width: 20, child: LoadingAnimationWidget())),
                     )
                   // TAMPILAN JIKA SESI INI ADALAH HARI LIBUR
                   : controller.isHolidayState.value

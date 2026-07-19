@@ -194,7 +194,7 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> {
                       if (index == controller.items.length && controller.hasMore.value) {
                         return const Padding(
                           padding: EdgeInsets.all(16),
-                          child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                          child: Center(child: LoadingAnimationWidget(strokeWidth: 2)),
                         );
                       }
                       final ticket = controller.items[index];

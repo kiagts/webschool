@@ -6,7 +6,7 @@ import 'package:get/get.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/institution_attendance/institution_attendance_recap_model.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
-import 'package:skulhub/models/student/student_admission_model.dart'; //[cite: 8]
+import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 
 class AdminDashboardController extends GetxController {
@@ -22,13 +22,11 @@ class AdminDashboardController extends GetxController {
   // State Variables
   final isLoading = true.obs;
 
-  final selectedAttendanceDate = DateTime.now().obs;
-  final selectedAttendanceRange = Rxn<DateTimeRange>();
+  final selectedAttendanceDate = DateTime.now().obs; // Untuk Chart Harian
+  final selectedAttendanceMonth = DateTime.now().obs; // Untuk Chart Bulanan & Overall
 
   List<InstitutionAttendanceRecapModel> _cachedRecapList = [];
   final Map<String, ClassroomModel> _classrooms = {};
-
-  // Mapping untuk mengaitkan siswa dengan kelas saat kalkulasi kehadiran harian
   final Map<String, String> _studentToClassroom = {};
 
   // Summary Stats
@@ -46,6 +44,16 @@ class AdminDashboardController extends GetxController {
     'unspecified': 0.0,
   }.obs;
 
+  // Data akumulasi bulan terpilih
+  final attendanceOverview = <String, double>{
+    'present': 0.0,
+    'late': 0.0,
+    'absent': 0.0,
+    'sick': 0.0,
+    'permission': 0.0,
+  }.obs;
+
+  // Data tren harian di dalam bulan terpilih (Key: Tanggal 1-31)
   final monthlyAttendanceTrend = <int, Map<String, double>>{}.obs;
 
   final dailyAttendancePercentage = <String, double>{
@@ -71,8 +79,8 @@ class AdminDashboardController extends GetxController {
     }
   }
 
-  void updateAttendanceFilter(DateTimeRange? range) async {
-    selectedAttendanceRange.value = range;
+  void updateAttendanceMonth(DateTime newMonth) async {
+    selectedAttendanceMonth.value = newMonth;
     await _fetchInstitutionAttendanceAnalytics();
   }
 
@@ -99,7 +107,6 @@ class AdminDashboardController extends GetxController {
     }
   }
 
-  // 🔹 FETCH DEMOGRAFI (MENGGUNAKAN COUNT UNTUK MENCARI SELISIH/UNSPECIFIED)
   Future<void> _fetchStudentDemographics() async {
     try {
       final maleFuture = dbRefs.userRef.where('role', isEqualTo: 'student').where('gender', isEqualTo: 'male').count().get();
@@ -124,10 +131,8 @@ class AdminDashboardController extends GetxController {
     }
   }
 
-  // 🔹 FETCH ADMISSION BEHAVIOUR (MENGGUNAKAN COUNT SESUAI MODEL ENUM)
   Future<void> _fetchAdmissionStatsWithCount(String runningYear) async {
     try {
-      // Menggunakan status yang didefinisikan dalam StudentAdmissionStatus enum[cite: 8]
       final activeFuture = dbRefs.studentAdmissionRef.where('running_year', isEqualTo: runningYear).where('admission_status', isEqualTo: 'active').count().get();
       final inactiveFuture = dbRefs.studentAdmissionRef.where('running_year', isEqualTo: runningYear).where('admission_status', isEqualTo: 'inactive').count().get();
       final graduatedFuture = dbRefs.studentAdmissionRef.where('running_year', isEqualTo: runningYear).where('admission_status', isEqualTo: 'graduated').count().get();
@@ -147,14 +152,13 @@ class AdminDashboardController extends GetxController {
     }
   }
 
-  // 🔹 BUILD MAPPING ID SISWA KE KELAS UNTUK DAILY ATTENDANCE (Hanya siswa aktif)
   Future<void> _buildStudentClassroomMapping(String runningYear) async {
     try {
       final snapshot = await dbRefs.studentAdmissionRef.where('running_year', isEqualTo: runningYear).where('admission_status', isEqualTo: 'active').get();
 
       _studentToClassroom.clear();
       for (var doc in snapshot.docs) {
-        final student = StudentAdmissionModel.fromFirestore(doc as DocumentSnapshot<Map<String, dynamic>>); //[cite: 8]
+        final student = StudentAdmissionModel.fromFirestore(doc as DocumentSnapshot<Map<String, dynamic>>);
         if (student.userId != null && student.classroomId != null) {
           _studentToClassroom[student.userId!] = student.classroomId!;
         }
@@ -197,21 +201,16 @@ class AdminDashboardController extends GetxController {
     }
   }
 
+  // 🔹 FETCH KHUSUS UNTUK 1 BULAN
   Future<void> _fetchInstitutionAttendanceAnalytics() async {
     try {
-      DateTime startDate;
-      DateTime endDate;
+      final year = selectedAttendanceMonth.value.year;
+      final month = selectedAttendanceMonth.value.month;
 
-      if (selectedAttendanceRange.value != null) {
-        startDate = selectedAttendanceRange.value!.start;
-        endDate = selectedAttendanceRange.value!.end;
-      } else {
-        endDate = DateTime.now();
-        startDate = endDate.subtract(const Duration(days: 180));
-      }
-
-      final startTs = Timestamp.fromDate(DateTime(startDate.year, startDate.month, startDate.day, 0, 0, 0));
-      final endTs = Timestamp.fromDate(DateTime(endDate.year, endDate.month, endDate.day, 23, 59, 59));
+      final startTs = Timestamp.fromDate(DateTime(year, month, 1, 0, 0, 0));
+      // Cari hari terakhir di bulan tersebut
+      final lastDay = DateTime(year, month + 1, 0).day;
+      final endTs = Timestamp.fromDate(DateTime(year, month, lastDay, 23, 59, 59));
 
       final snapshot = await dbRefs.institutionAttendanceRecapRef.where('date', isGreaterThanOrEqualTo: startTs).where('date', isLessThanOrEqualTo: endTs).get();
 
@@ -224,39 +223,45 @@ class AdminDashboardController extends GetxController {
   }
 
   void _calculateAttendanceAnalytics() {
-    final Map<int, Map<String, double>> monthlyCounts = {};
+    double present = 0, late = 0, absent = 0, sick = 0, permission = 0;
+    // Key adalah TANGGAL (1 s.d 31)
+    final Map<int, Map<String, double>> dailyCounts = {};
 
     for (var recap in _cachedRecapList) {
       final date = recap.date.toDate();
+      final day = date.day;
 
-      if (selectedAttendanceRange.value != null) {
-        final start = selectedAttendanceRange.value!.start;
-        final end = selectedAttendanceRange.value!.end;
-        if (date.isBefore(start) || date.isAfter(end.add(const Duration(days: 1)).subtract(const Duration(milliseconds: 1)))) {
-          continue;
-        }
-      }
-
-      final month = date.month;
-      monthlyCounts.putIfAbsent(month, () => {'present': 0.0, 'late': 0.0, 'absent': 0.0, 'sick': 0.0, 'permission': 0.0});
+      dailyCounts.putIfAbsent(day, () => {'present': 0.0, 'late': 0.0, 'absent': 0.0, 'sick': 0.0, 'permission': 0.0});
 
       recap.attendanceData.forEach((studentId, detail) {
         final status = detail.finalStatus.toLowerCase();
         if (status == 'present' || status == 'early') {
-          monthlyCounts[month]!['present'] = (monthlyCounts[month]!['present'] ?? 0) + 1;
+          present++;
+          dailyCounts[day]!['present'] = (dailyCounts[day]!['present'] ?? 0) + 1;
         } else if (status == 'late') {
-          monthlyCounts[month]!['late'] = (monthlyCounts[month]!['late'] ?? 0) + 1;
+          late++;
+          dailyCounts[day]!['late'] = (dailyCounts[day]!['late'] ?? 0) + 1;
         } else if (status == 'absent') {
-          monthlyCounts[month]!['absent'] = (monthlyCounts[month]!['absent'] ?? 0) + 1;
+          absent++;
+          dailyCounts[day]!['absent'] = (dailyCounts[day]!['absent'] ?? 0) + 1;
         } else if (status == 'sick') {
-          monthlyCounts[month]!['sick'] = (monthlyCounts[month]!['sick'] ?? 0) + 1;
+          sick++;
+          dailyCounts[day]!['sick'] = (dailyCounts[day]!['sick'] ?? 0) + 1;
         } else if (status == 'permission') {
-          monthlyCounts[month]!['permission'] = (monthlyCounts[month]!['permission'] ?? 0) + 1;
+          permission++;
+          dailyCounts[day]!['permission'] = (dailyCounts[day]!['permission'] ?? 0) + 1;
         }
       });
     }
 
-    monthlyAttendanceTrend.value = monthlyCounts;
+    attendanceOverview.value = {
+      'present': present,
+      'late': late,
+      'absent': absent,
+      'sick': sick,
+      'permission': permission,
+    };
+    monthlyAttendanceTrend.value = dailyCounts;
   }
 
   Future<void> _fetchDailyAttendance() async {

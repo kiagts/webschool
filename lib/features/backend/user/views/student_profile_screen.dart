@@ -315,7 +315,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                 future: dbRefs.studentParentRef.where('relation_type', isEqualTo: type).where('student_id', isEqualTo: widget.userData.id ?? fiEqualSafety).get(),
                 builder: (context, snapshot) {
                   if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2));
+                    return const SizedBox(width: 20, height: 20, child: LoadingAnimationWidget(strokeWidth: 2));
                   }
 
                   if (snapshot.hasData && snapshot.data!.size > 0) {

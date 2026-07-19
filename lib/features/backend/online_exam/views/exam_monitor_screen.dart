@@ -518,7 +518,7 @@ class _ClassMonitorTab extends StatelessWidget {
     return FutureBuilder<List<UserModel>>(
       future: controller.getStudentsForClass(classId),
       builder: (context, userSnapshot) {
-        if (userSnapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+        if (userSnapshot.connectionState == ConnectionState.waiting) return const Center(child: LoadingAnimationWidget());
         final students = userSnapshot.data ?? [];
         if (students.isEmpty) return _buildEmptyState(context);
 

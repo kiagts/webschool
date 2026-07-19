@@ -501,7 +501,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                         SizedBox(
                           width: 14,
                           height: 14,
-                          child: CircularProgressIndicator(
+                          child: LoadingAnimationWidget(
                             strokeWidth: 2,
                             color: Theme.of(context).primaryColor,
                           ),

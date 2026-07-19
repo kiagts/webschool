@@ -232,7 +232,7 @@ class _ReplaceImageDialogState extends State<ReplaceImageDialog> with SingleTick
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              CircularProgressIndicator(),
+              LoadingAnimationWidget(),
               SizedBox(height: 16),
               Text('Uploading...'),
             ],

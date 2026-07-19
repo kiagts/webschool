@@ -8,6 +8,7 @@ import 'package:get/get.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/activity/quiz_result_model.dart';
 import 'package:skulhub/models/question/question_model.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/view_question_content.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
@@ -577,7 +578,7 @@ class _CrosswordQuestionQuizStartState extends State<CrosswordQuestionQuizStart>
 
   @override
   Widget build(BuildContext context) {
-    if (!isLoaded) return const Center(child: CircularProgressIndicator());
+    if (!isLoaded) return const Center(child: LoadingAnimationWidget());
 
     return LayoutBuilder(
       builder: (context, constraints) {

@@ -207,7 +207,7 @@ class _CustomTextAreaState extends State<CustomTextArea> {
                           ? SizedBox(
                               height: 20,
                               width: 20,
-                              child: CircularProgressIndicator(),
+                              child: LoadingAnimationWidget(),
                             )
                           : Text(AppHelper.translate('validate').toSentenceCase()),
                     ),

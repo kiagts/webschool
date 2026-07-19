@@ -11,9 +11,6 @@ import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/features/backend/dashboard/calendar_component.dart';
-import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
-import 'package:skulhub/shared_components/backend/mobile_appbar.dart';
-import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -462,7 +459,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     if (_isLoadingMenus) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 20),
-        child: Center(child: CircularProgressIndicator()),
+        child: Center(child: LoadingAnimationWidget()),
       );
     }
 
@@ -736,7 +733,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                           child: Stack(
                             children: [
                               Center(
-                                child: SizedBox(height: 100, width: 100, child: CircularProgressIndicator(value: 1, strokeWidth: 10, color: Colors.grey.withOpacity(0.1))),
+                                child: SizedBox(height: 100, width: 100, child: LoadingAnimationWidget()),
                               ),
                               Center(
                                 child: SizedBox(
@@ -993,7 +990,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (isLoadingStatus) const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2)) else Icon(statusIcon, size: 14, color: statusTextColor),
+                        if (isLoadingStatus) const SizedBox(width: 12, height: 12, child: LoadingAnimationWidget()) else Icon(statusIcon, size: 14, color: statusTextColor),
                         const SizedBox(width: 6),
                         Text(
                           statusLabel.toUpperCase(),

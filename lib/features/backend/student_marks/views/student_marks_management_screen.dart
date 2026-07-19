@@ -971,7 +971,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                 SizedBox(
                   width: 14,
                   height: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: _successSoft),
+                  child: LoadingAnimationWidget(strokeWidth: 2, color: _successSoft),
                 )
               else
                 Icon(Remix.file_excel_2_line, size: 14, color: _successSoft),

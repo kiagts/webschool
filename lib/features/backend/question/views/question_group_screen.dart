@@ -393,7 +393,7 @@ class _QuestionGroupScreenState extends State<QuestionGroupScreen> {
               hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
               builder: (isHovered) => Obx(
                 () => controller.isLoading.value
-                    ? const CircularProgressIndicator(color: Colors.white)
+                    ? const LoadingAnimationWidget()
                     : Text(
                         AppHelper.translate('save').toTitleCase(),
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(

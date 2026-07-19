@@ -605,7 +605,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
           SizedBox(
             width: 32,
             height: 32,
-            child: CircularProgressIndicator(
+            child: LoadingAnimationWidget(
               value: value,
               strokeWidth: 3.5,
               backgroundColor: _isDark ? Colors.grey[800] : const Color(0xFFF0F0F0),
@@ -1514,7 +1514,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
             if (controller.listData.isNotEmpty)
               IconButton(
                 onPressed: exportToExcel,
-                icon: isExporting ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Remix.file_excel_2_line, size: 18),
+                icon: isExporting ? const SizedBox(width: 16, height: 16, child: LoadingAnimationWidget(strokeWidth: 2)) : const Icon(Remix.file_excel_2_line, size: 18),
                 tooltip: AppHelper.translate('export_excel'),
                 splashRadius: 20,
               ),

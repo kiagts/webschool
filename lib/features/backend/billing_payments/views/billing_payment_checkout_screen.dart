@@ -398,7 +398,7 @@ class _BillingPaymentCheckoutScreenState extends State<BillingPaymentCheckoutScr
             elevation: isEnabled ? 4 : 0,
             shadowColor: Theme.of(context).primaryColor.withOpacity(0.4),
           ),
-          child: isProcessing ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          child: isProcessing ? const SizedBox(width: 24, height: 24, child: LoadingAnimationWidget()) : Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
         );
       }),
     );

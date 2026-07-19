@@ -668,7 +668,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
           const SizedBox(height: 10),
           if (formController.isGenerating.value)
             const Center(
-              child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()),
+              child: Padding(padding: EdgeInsets.all(20), child: LoadingAnimationWidget()),
             ),
           if (!formController.isGenerating.value && formController.previewGrids.isNotEmpty) ...[
             LayoutBuilder(

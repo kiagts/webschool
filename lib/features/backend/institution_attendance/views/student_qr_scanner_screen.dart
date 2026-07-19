@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 
 import '../controllers/student_qr_scanner_controller.dart';
@@ -63,7 +64,7 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      CircularProgressIndicator(),
+                      LoadingAnimationWidget(),
                       SizedBox(height: 16),
                       Text("Menyiapkan jadwal hari ini...", style: TextStyle(color: Colors.grey)),
                     ],
@@ -465,7 +466,7 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    CircularProgressIndicator(color: Theme.of(context).primaryColor),
+                    LoadingAnimationWidget(),
                     const SizedBox(height: 20),
                     Text(
                       "Memverifikasi...",

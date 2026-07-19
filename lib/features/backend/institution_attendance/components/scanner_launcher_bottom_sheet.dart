@@ -6,6 +6,7 @@ import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/models/institution_attendance/attendance_special_case_model.dart';
 import 'package:skulhub/models/institution_attendance/custom_attendance_session_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 
 import '../views/barcode_attendance_screen.dart';
 import '../views/dynamic_qr_attendance_screen.dart';
@@ -146,7 +147,7 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
             if (isLoading)
               const Padding(
                 padding: EdgeInsets.all(40.0),
-                child: Center(child: CircularProgressIndicator(strokeWidth: 3)),
+                child: Center(child: LoadingAnimationWidget()),
               )
             else ...[
               // --- 1. METODE ABSENSI: KIOSK (Paling Atas) ---

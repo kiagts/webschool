@@ -404,7 +404,7 @@ class _EventManagementScreenState extends State<EventManagementScreen> {
                         SizedBox(
                           width: 14,
                           height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).primaryColor),
+                          child: LoadingAnimationWidget(),
                         )
                       else
                         Icon(EvaIcons.arrowDownwardOutline, size: 16, color: Theme.of(context).primaryColor),

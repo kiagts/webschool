@@ -286,7 +286,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
             child: isExporting
                 ? const Padding(
                     padding: EdgeInsets.all(12.0),
-                    child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                    child: SizedBox(width: 18, height: 18, child: LoadingAnimationWidget()),
                   )
                 : IconButton(
                     onPressed: exportToExcel,

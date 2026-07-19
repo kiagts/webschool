@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/models/activity/activity.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 
@@ -180,7 +181,7 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
       ),
       body: Obx(() {
         if (_firstLoading.value) {
-          return const Center(child: CircularProgressIndicator());
+          return const Center(child: LoadingAnimationWidget());
         }
 
         return Align(

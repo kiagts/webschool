@@ -13,6 +13,7 @@ import 'package:skulhub/models/setting/id_card_template_model.dart';
 import 'package:skulhub/models/setting/id_card_global_template_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
@@ -232,7 +233,7 @@ class StudentIdCardPrintController extends GetxController {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  CircularProgressIndicator(color: Theme.of(context).primaryColor, strokeWidth: 3),
+                  LoadingAnimationWidget(),
                   const SizedBox(height: 24),
                   const Text("Menyiapkan Dokumen PDF", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                   const SizedBox(height: 8),

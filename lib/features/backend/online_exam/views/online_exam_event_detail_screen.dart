@@ -8,6 +8,7 @@ import 'package:pdf/pdf.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/models/online_exam/online_exam_model.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/models/online_exam/exam_event_model.dart';
 
@@ -784,7 +785,7 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                   controller.isExporting.value || controller.isPrinting.value
                       ? const Padding(
                           padding: EdgeInsets.all(12),
-                          child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                          child: SizedBox(width: 18, height: 18, child: LoadingAnimationWidget()),
                         )
                       : Theme(
                           data: Theme.of(context).copyWith(

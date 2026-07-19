@@ -272,7 +272,7 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
+            LoadingAnimationWidget(),
             SizedBox(height: 16),
             Text(
               AppHelper.translate('loading_results').toSentenceCase(),
@@ -421,7 +421,7 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
+            LoadingAnimationWidget(),
             SizedBox(height: 16),
             Text(
               AppHelper.translate('loading_results').toSentenceCase(),

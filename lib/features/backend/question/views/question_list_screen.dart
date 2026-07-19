@@ -926,7 +926,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                   builder: (_) => Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (isLoading) SizedBox(width: 14, height: 14, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) else Icon(Remix.download_cloud_2_line, color: Colors.white, size: 14),
+                      if (isLoading) SizedBox(width: 14, height: 14, child: LoadingAnimationWidget()) else Icon(Remix.download_cloud_2_line, color: Colors.white, size: 14),
                       const SizedBox(width: 6),
                       Text(
                         isLoading ? 'Loading...' : 'Load More',

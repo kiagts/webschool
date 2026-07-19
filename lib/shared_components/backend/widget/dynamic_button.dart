@@ -114,7 +114,7 @@ class DynamicButton extends StatelessWidget {
                   ),
                 ),
                 // Button Child Content
-                child: isLoading ? SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: loadingColor, strokeWidth: 2.5)) : builder(hovered),
+                child: isLoading ? SizedBox(height: 20, width: 20, child: LoadingAnimationWidget(color: loadingColor, strokeWidth: 2.5)) : builder(hovered),
               ),
             ),
           );

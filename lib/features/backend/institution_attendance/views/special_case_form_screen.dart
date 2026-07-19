@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/institution_attendance/attendance_special_case_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 
 import '../controllers/special_case_form_controller.dart';
@@ -115,7 +116,7 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
                 backgroundColor: Theme.of(context).primaryColor,
                 elevation: 4,
                 label: controller.isSaving.value
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                    ? const SizedBox(width: 20, height: 20, child: LoadingAnimationWidget())
                     : const Row(
                         children: [
                           Icon(EvaIcons.saveOutline, size: 18, color: Colors.white),
@@ -246,7 +247,7 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
                 if (controller.isFetchingClasses.value)
                   const Padding(
                     padding: EdgeInsets.all(8.0),
-                    child: SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                    child: SizedBox(height: 20, width: 20, child: LoadingAnimationWidget()),
                   )
                 else if (controller.availableClasses.isEmpty)
                   Text("Tidak ada kelas yang tersedia.", style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)))

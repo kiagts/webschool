@@ -114,7 +114,7 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
                 backgroundColor: Theme.of(context).primaryColor,
                 elevation: 4,
                 label: controller.isSaving.value
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                    ? const SizedBox(width: 20, height: 20, child: LoadingAnimationWidget())
                     : const Row(
                         children: [
                           Icon(EvaIcons.saveOutline, size: 18, color: Colors.white),

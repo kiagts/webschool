@@ -383,7 +383,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      controller.isExporting.value ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Remix.file_excel_2_fill, size: 14, color: Colors.white),
+                      controller.isExporting.value ? const SizedBox(width: 14, height: 14, child: LoadingAnimationWidget(strokeWidth: 2, color: Colors.white)) : const Icon(Remix.file_excel_2_fill, size: 14, color: Colors.white),
                       const SizedBox(width: 6),
                       const Text(
                         "Export",

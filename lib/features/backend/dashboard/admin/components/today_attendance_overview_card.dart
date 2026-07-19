@@ -525,7 +525,7 @@ class _TodayAttendanceOverviewCardState extends State<TodayAttendanceOverviewCar
         border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.04), width: 1),
       ),
       child: controller.isSwitchingSession.value
-          ? const Center(child: SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2)))
+          ? const Center(child: SizedBox(height: 18, width: 18, child: LoadingAnimationWidget()))
           : controller.isHolidayState.value
           ? Column(
               mainAxisAlignment: MainAxisAlignment.center,

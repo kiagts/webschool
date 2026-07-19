@@ -3,6 +3,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 
 import '../controllers/face_registration_controller.dart';
 
@@ -60,7 +61,7 @@ class _FaceRegistrationViewState extends State<FaceRegistrationView> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const CircularProgressIndicator(color: Color(0xFFE56A63)),
+                const LoadingAnimationWidget(),
                 const SizedBox(height: 16),
                 Text(
                   ctrl.statusMessage.value,

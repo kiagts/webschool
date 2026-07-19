@@ -1,8 +1,8 @@
-import 'dart:io';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 
 import '../controllers/face_verification_controller.dart';
 
@@ -121,7 +121,7 @@ class _FaceVerificationViewState extends State<FaceVerificationView> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const CircularProgressIndicator(color: Color(0xFFE56A63)),
+                const LoadingAnimationWidget(),
                 const SizedBox(height: 16),
                 Text(
                   ctrl.statusMessage.value,

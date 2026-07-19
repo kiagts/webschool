@@ -348,7 +348,7 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
         child: SizedBox(
           width: 50,
           height: 50,
-          child: CircularProgressIndicator(
+          child: LoadingAnimationWidget(
             strokeWidth: 3,
             valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
           ),

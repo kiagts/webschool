@@ -8,8 +8,6 @@ import 'package:markdown/markdown.dart' as md;
 import 'package:get/get.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/controller/user_controller.dart';
-import 'package:skulhub/features/backend/question/helpers/question_helper.dart';
-import 'package:skulhub/models/question/question_group_model.dart';
 import 'package:skulhub/models/question/question_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dropdown_search_field_widget.dart';
@@ -299,7 +297,7 @@ class _AiQuestionCreationScreenState extends State<AiQuestionCreationScreen> {
                         backgroundColor: Theme.of(context).colorScheme.primary,
                         hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
                         builder: (isHovered) => controller.isGenerating.value && controller.generatedQuestions.isEmpty
-                            ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                            ? const SizedBox(width: 20, height: 20, child: LoadingAnimationWidget())
                             : Text(
                                 AppHelper.translate('generate_questions').toSentenceCase(),
                                 style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: isHovered ? Colors.white70 : Colors.white),
@@ -417,7 +415,7 @@ class _AiQuestionCreationScreenState extends State<AiQuestionCreationScreen> {
                                                 style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
                                               ),
                                             ),
-                                            if (isCardGenerating) SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary)),
+                                            if (isCardGenerating) SizedBox(width: 16, height: 16, child: LoadingAnimationWidget()),
                                             if (!isCardGenerating)
                                               IconButton(
                                                 icon: Icon(isEditing ? Icons.check_circle : Icons.edit_note),
@@ -619,7 +617,7 @@ class _AiQuestionCreationScreenState extends State<AiQuestionCreationScreen> {
                               backgroundColor: Theme.of(context).colorScheme.primary,
                               hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
                               builder: (isHovered) => controller.isSaving.value
-                                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                                  ? const SizedBox(width: 20, height: 20, child: LoadingAnimationWidget())
                                   : Padding(
                                       padding: const EdgeInsets.symmetric(horizontal: 16.0),
                                       child: Text(

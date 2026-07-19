@@ -8,6 +8,7 @@ import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/setting/id_card_template_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 import '../../../../utils/services/storage_service.dart';
@@ -165,7 +166,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
             height: 550,
             child: Obx(() {
               if (controller.isFetchingStudents.value) {
-                return const Center(child: CircularProgressIndicator());
+                return const Center(child: LoadingAnimationWidget());
               }
               if (controller.availableStudentsForPrint.isEmpty) {
                 return Center(
@@ -551,7 +552,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                   ),
                   child: Obx(() {
                     if (controller.template.value == null) {
-                      return Center(child: CircularProgressIndicator(color: Theme.of(context).primaryColor, strokeWidth: 2));
+                      return Center(child: LoadingAnimationWidget());
                     }
 
                     bool isVert = controller.template.value!.activeOrientation == 'vertical';
@@ -903,7 +904,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                         borderRadius: BorderRadius.circular(8),
                         minimumSize: const Size(38, 38),
                         builder: (isHovered) => controller.isUploadingBg.value
-                            ? SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).primaryColor))
+                            ? SizedBox(width: 14, height: 14, child: LoadingAnimationWidget())
                             : Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [

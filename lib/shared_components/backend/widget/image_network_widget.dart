@@ -53,7 +53,7 @@ class ImageCircularLoader extends StatelessWidget {
       child: SizedBox(
         width: circularSize ?? 20,
         height: circularSize ?? 20,
-        child: CircularProgressIndicator(
+        child: LoadingAnimationWidget(
           color: Theme.of(context).colorScheme.primary,
           strokeWidth: 2,
         ),

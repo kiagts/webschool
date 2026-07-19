@@ -8,10 +8,10 @@ import 'package:go_router/go_router.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/routes/app_url.dart';
-import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/forum/controllers/forum_controller.dart';
 import 'package:skulhub/features/backend/forum/views/my_post_screen.dart';
 import 'package:skulhub/shared_components/backend/widget/custom_floating_menu_button.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
@@ -176,7 +176,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                   if (controller.isFetchingMore.value)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 16),
-                      child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary, strokeWidth: 2.5),
+                      child: LoadingAnimationWidget(),
                     ),
 
                   if (!controller.firstLoading.value && controller.posts.isNotEmpty) ...[
@@ -275,7 +275,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                             return Center(
                               child: Padding(
                                 padding: const EdgeInsets.all(24.0),
-                                child: CircularProgressIndicator(color: theme.colorScheme.primary, strokeWidth: 2.5),
+                                child: LoadingAnimationWidget(),
                               ),
                             );
                           }

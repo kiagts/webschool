@@ -522,7 +522,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                         ? const SliverToBoxAdapter(
                             child: Padding(
                               padding: EdgeInsets.all(40.0),
-                              child: Center(child: CircularProgressIndicator()),
+                              child: Center(child: LoadingAnimationWidget()),
                             ),
                           )
                         : controller.filteredStudentRecords.isEmpty

@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/institution_attendance/custom_attendance_session_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 
 import '../controllers/custom_attendance_form_controller.dart';
@@ -114,7 +115,7 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
                   elevation: 4,
                   shape: const StadiumBorder(),
                   label: controller.isSaving.value
-                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                      ? const SizedBox(width: 20, height: 20, child: LoadingAnimationWidget())
                       : const Row(
                           children: [
                             Icon(EvaIcons.saveOutline, size: 18, color: Colors.white),
@@ -233,7 +234,7 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
                 if (controller.isFetchingClasses.value)
                   const Padding(
                     padding: EdgeInsets.all(8.0),
-                    child: SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                    child: SizedBox(height: 20, width: 20, child: LoadingAnimationWidget()),
                   )
                 else if (controller.availableClasses.isEmpty)
                   Text("Tidak ada kelas yang tersedia.", style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)))

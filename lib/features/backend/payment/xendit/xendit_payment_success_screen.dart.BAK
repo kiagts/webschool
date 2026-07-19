@@ -60,7 +60,7 @@ class _XenditPaymentSuccessScreenState extends State<XenditPaymentSuccessScreen>
           builder: (context, snapshot) {
             // 1. Loading State (Waiting for Firestore)
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const CircularProgressIndicator();
+              return const LoadingAnimationWidget();
             }
 
             // 2. Error or Empty Data
@@ -92,7 +92,7 @@ class _XenditPaymentSuccessScreenState extends State<XenditPaymentSuccessScreen>
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const CircularProgressIndicator(),
+        const LoadingAnimationWidget(),
         const SizedBox(height: 24),
         const Text(
           'Menunggu Pembayaran...',

@@ -7,7 +7,6 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp;
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/user/user_model.dart';
 
 import 'package:skulhub/shared_components/backend/widget/classroom_select_bottom_sheet.dart';
@@ -383,7 +382,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      controller.isExporting.value ? const SizedBox(width: 14, height: 14, child: LoadingAnimationWidget(strokeWidth: 2, color: Colors.white)) : const Icon(Remix.file_excel_2_fill, size: 14, color: Colors.white),
+                      controller.isExporting.value ? const SizedBox(width: 14, height: 14, child: LoadingAnimationWidget()) : const Icon(Remix.file_excel_2_fill, size: 14, color: Colors.white),
                       const SizedBox(width: 6),
                       const Text(
                         "Export",

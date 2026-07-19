@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'loading_animation_widget.dart';
+
 class DynamicButton extends StatelessWidget {
   final VoidCallback? onTap;
   final Widget Function(bool isHovered) builder;
@@ -114,7 +116,7 @@ class DynamicButton extends StatelessWidget {
                   ),
                 ),
                 // Button Child Content
-                child: isLoading ? SizedBox(height: 20, width: 20, child: LoadingAnimationWidget(color: loadingColor, strokeWidth: 2.5)) : builder(hovered),
+                child: isLoading ? SizedBox(height: 20, width: 20, child: LoadingAnimationWidget()) : builder(hovered),
               ),
             ),
           );

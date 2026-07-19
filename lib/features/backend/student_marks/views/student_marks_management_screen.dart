@@ -1,6 +1,5 @@
 // student_marks_management_screen.dart
 import 'dart:math' as math;
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -9,7 +8,6 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp;
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/student_marks/student_marks_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 
@@ -971,7 +969,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                 SizedBox(
                   width: 14,
                   height: 14,
-                  child: LoadingAnimationWidget(strokeWidth: 2, color: _successSoft),
+                  child: LoadingAnimationWidget(),
                 )
               else
                 Icon(Remix.file_excel_2_line, size: 14, color: _successSoft),

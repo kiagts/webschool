@@ -10,6 +10,8 @@ import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/helpers/quill_helper.dart';
 import 'package:translator/translator.dart';
 
+import 'loading_animation_widget.dart';
+
 class HtmlTextWidget extends StatefulWidget {
   final String text;
   final double? fontSize;
@@ -348,10 +350,7 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
         child: SizedBox(
           width: 50,
           height: 50,
-          child: LoadingAnimationWidget(
-            strokeWidth: 3,
-            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-          ),
+          child: LoadingAnimationWidget(),
         ),
       ),
     );

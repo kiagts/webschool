@@ -596,7 +596,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
               SizedBox(
                 height: 30,
                 width: 30,
-                child: LoadingAnimationWidget(color: Theme.of(context).primaryColor, strokeWidth: 3),
+                child: LoadingAnimationWidget(),
               ),
               const SizedBox(height: 12),
               Text(

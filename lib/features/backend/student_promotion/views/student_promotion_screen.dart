@@ -6,6 +6,7 @@ import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_dialog.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
@@ -266,7 +267,7 @@ class _StudentPromotionScreenState extends State<StudentPromotionScreen> {
                   if (controller.isCheckingTarget.value)
                     const Padding(
                       padding: EdgeInsets.only(right: 8),
-                      child: SizedBox(width: 14, height: 14, child: LoadingAnimationWidget(strokeWidth: 2)),
+                      child: LoadingAnimationWidget(),
                     ),
                   Obx(
                     () => Text(

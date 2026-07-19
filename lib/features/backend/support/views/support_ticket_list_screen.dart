@@ -7,7 +7,6 @@ import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_url.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/constans/assets_path.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/support_ticket/support_ticket_model.dart';
@@ -194,7 +193,7 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> {
                       if (index == controller.items.length && controller.hasMore.value) {
                         return const Padding(
                           padding: EdgeInsets.all(16),
-                          child: Center(child: LoadingAnimationWidget(strokeWidth: 2)),
+                          child: Center(child: LoadingAnimationWidget()),
                         );
                       }
                       final ticket = controller.items[index];

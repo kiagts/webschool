@@ -584,7 +584,7 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                             Container(
                               padding: const EdgeInsets.all(6),
                               decoration: BoxDecoration(color: Colors.teal.withOpacity(0.08), borderRadius: BorderRadius.circular(8)),
-                              child: controller.isSyncing.value ? const SizedBox(width: 16, height: 16, child: LoadingAnimationWidget(strokeWidth: 2, color: Colors.teal)) : const Icon(EvaIcons.syncOutline, size: 16, color: Colors.teal),
+                              child: controller.isSyncing.value ? LoadingAnimationWidget() : const Icon(EvaIcons.syncOutline, size: 16, color: Colors.teal),
                             ),
                             const SizedBox(width: 12),
                             Text(
@@ -701,7 +701,7 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                   builder: (isHovered) => Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (controller.isLoading.value) SizedBox(width: 12, height: 12, child: LoadingAnimationWidget(strokeWidth: 2, color: Theme.of(context).primaryColor)) else Icon(EvaIcons.arrowDownwardOutline, size: 14, color: Theme.of(context).primaryColor),
+                      if (controller.isLoading.value) LoadingAnimationWidget() else Icon(EvaIcons.arrowDownwardOutline, size: 14, color: Theme.of(context).primaryColor),
                       const SizedBox(width: 6),
                       Text(
                         controller.isLoading.value ? "Loading..." : "Load More",

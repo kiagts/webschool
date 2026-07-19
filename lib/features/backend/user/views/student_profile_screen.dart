@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
@@ -11,7 +10,7 @@ import 'package:skulhub/models/student/student_parent_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
-import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
@@ -315,7 +314,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                 future: dbRefs.studentParentRef.where('relation_type', isEqualTo: type).where('student_id', isEqualTo: widget.userData.id ?? fiEqualSafety).get(),
                 builder: (context, snapshot) {
                   if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const SizedBox(width: 20, height: 20, child: LoadingAnimationWidget(strokeWidth: 2));
+                    return const SizedBox(width: 20, height: 20, child: LoadingAnimationWidget());
                   }
 
                   if (snapshot.hasData && snapshot.data!.size > 0) {

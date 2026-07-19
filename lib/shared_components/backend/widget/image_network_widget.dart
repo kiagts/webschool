@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
 
+import 'loading_animation_widget.dart';
+
 class ImageNetworkWidget extends StatelessWidget {
   final String imageUrl;
   final bool circularLoading;
@@ -53,10 +55,7 @@ class ImageCircularLoader extends StatelessWidget {
       child: SizedBox(
         width: circularSize ?? 20,
         height: circularSize ?? 20,
-        child: LoadingAnimationWidget(
-          color: Theme.of(context).colorScheme.primary,
-          strokeWidth: 2,
-        ),
+        child: LoadingAnimationWidget(),
       ),
     );
   }

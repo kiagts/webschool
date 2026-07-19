@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:excel/excel.dart' as excel_package;
 import 'package:file_saver/file_saver.dart';
 import 'package:flutter/foundation.dart';
@@ -16,7 +15,6 @@ import 'package:skulhub/models/attendance/subject_attendance_model.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
-import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/subject_select_bottom_sheet.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -605,7 +603,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
           SizedBox(
             width: 32,
             height: 32,
-            child: LoadingAnimationWidget(
+            child: CircularProgressIndicator(
               value: value,
               strokeWidth: 3.5,
               backgroundColor: _isDark ? Colors.grey[800] : const Color(0xFFF0F0F0),
@@ -1514,7 +1512,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
             if (controller.listData.isNotEmpty)
               IconButton(
                 onPressed: exportToExcel,
-                icon: isExporting ? const SizedBox(width: 16, height: 16, child: LoadingAnimationWidget(strokeWidth: 2)) : const Icon(Remix.file_excel_2_line, size: 18),
+                icon: isExporting ? const SizedBox(width: 16, height: 16, child: LoadingAnimationWidget()) : const Icon(Remix.file_excel_2_line, size: 18),
                 tooltip: AppHelper.translate('export_excel'),
                 splashRadius: 20,
               ),

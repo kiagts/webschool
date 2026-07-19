@@ -1,13 +1,10 @@
 import 'dart:convert';
-import 'package:easy_localization/easy_localization.dart';
-import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/custom_content_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/youtube_video_player.dart';
@@ -16,6 +13,8 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
+
+import 'loading_animation_widget.dart';
 
 class CustomTextArea extends StatefulWidget {
   final RxList<Map<String, dynamic>> contents;
@@ -227,7 +226,7 @@ class _CustomTextAreaState extends State<CustomTextArea> {
                           ? const SizedBox(
                               height: 20,
                               width: 20,
-                              child: LoadingAnimationWidget(strokeWidth: 2, color: Colors.white),
+                              child: LoadingAnimationWidget(),
                             )
                           : Text(AppHelper.translate('validate').toSentenceCase()),
                     ),

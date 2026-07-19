@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:skulhub/constans/app_constants.dart';
+import 'package:get/get.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/shared_components/backend/widget/youtube_video_player.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -13,170 +14,159 @@ class YoutubeVideoDetailScreen extends StatefulWidget {
 }
 
 class _YoutubeVideoDetailScreenState extends State<YoutubeVideoDetailScreen> {
+  // ── Futuristic Soft Palette ───────────────────────────────────────────────
+  final Color _primarySoft = const Color(0xFF7BAAF7);
+  final Color _cyanSoft = const Color(0xFF5EEAD4);
+
+  bool get _isDark => Theme.of(context).brightness == Brightness.dark;
+  Color get _cardBg => Theme.of(context).cardColor;
+  Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.08) : Theme.of(context).dividerColor.withOpacity(0.1);
+  Color get _textMain => Theme.of(context).colorScheme.onSurface;
+  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final isDesktop = ResponsiveBuilder.isDesktop(context);
+    final double hPadding = isDesktop ? 32.0 : 16.0;
 
     return Scaffold(
-      backgroundColor: colorScheme.surfaceVariant.withOpacity(0.2),
-      body: CustomScrollView(
-        physics: const BouncingScrollPhysics(),
-        slivers: [
-          // 1. Standard Scrollable AppBar
-          SliverAppBar(
-            expandedHeight: 60.0,
-            floating: true,
-            snap: true,
-            pinned: false,
-            backgroundColor: Colors.transparent,
-            elevation: 0,
-            leading: BackButton(color: colorScheme.onSurface),
-            centerTitle: true,
-            title: Text(
-              "Lesson View",
-              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-            ),
+      backgroundColor: _scaffoldBg,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        iconTheme: IconThemeData(color: _textMain),
+        centerTitle: true,
+        leading: IconButton(
+          onPressed: () => Navigator.pop(context),
+          icon: const Icon(Remix.arrow_left_s_line, size: 22),
+        ),
+        title: Text(
+          "VIDEO LESSON",
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: _textSub,
+            letterSpacing: 1.5,
           ),
-
-          // 2. Main Content Body
-          SliverToBoxAdapter(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: ResponsiveBuilder.isDesktop(context) ? 1000 : double.infinity,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10, horizontal: kSpacing),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Video Player Container
-                      Container(
-                        width: double.infinity,
-                        decoration: BoxDecoration(
-                          color: Colors.black,
-                          borderRadius: BorderRadius.circular(16),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.15),
-                              blurRadius: 25,
-                              offset: const Offset(0, 10),
-                            ),
-                          ],
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        // No Stack needed anymore, just the player
-                        child: YoutubeVideoPlayerWidget(
-                          youtubeUrl: widget.activity.lessonVideoUrl ?? '',
-                        ),
-                      ),
-                      const SizedBox(height: 30),
-
-                      // Study Notes Card
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(24),
-                        decoration: BoxDecoration(
-                          color: theme.cardColor,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: colorScheme.onSurface.withOpacity(0.05)),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.02),
-                              blurRadius: 20,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
+        ),
+      ),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1000),
+          child: Container(
+            height: double.infinity, // Wrapper penuh ke bawah
+            margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
+            decoration: BoxDecoration(
+              color: _cardBg,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              border: Border.all(color: _borderColor, width: 1),
+              boxShadow: [
+                if (isDesktop && !_isDark)
+                  BoxShadow(
+                    color: _primarySoft.withOpacity(0.08),
+                    blurRadius: 40,
+                    spreadRadius: 0,
+                    offset: const Offset(0, 10),
+                  ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              child: CustomScrollView(
+                physics: const BouncingScrollPhysics(),
+                slivers: [
+                  // Hapus SliverPadding di sini agar child bisa menembus tepi (edge-to-edge)
+                  SliverList(
+                    delegate: SliverChildListDelegate([
+                      _buildVideoContainer(isDesktop),
+                      // Beri padding hanya untuk bagian deskripsi
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: hPadding),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _buildLessonHeader(colorScheme, theme),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 20),
-                              child: Divider(height: 1, color: theme.dividerColor),
-                            ),
-                            _buildNotesContent(colorScheme, theme),
+                            const SizedBox(height: 24),
+                            _buildFuturisticInfoSection(),
+                            const SizedBox(height: 50),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 50),
-                    ],
+                    ]),
                   ),
-                ),
+                ],
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildLessonHeader(ColorScheme colorScheme, ThemeData theme) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: colorScheme.primary.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Text(
-            "Current Lesson",
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: colorScheme.primary,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-        IntrinsicHeight(
-          child: Row(
-            children: [
-              VerticalDivider(thickness: 4, width: 4, color: colorScheme.primary),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  widget.activity.title,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
+  Widget _buildVideoContainer(bool isDesktop) {
+    return AspectRatio(
+      aspectRatio: 16 / 9,
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.black,
+          // Rounded corners pada bagian atas hanya di desktop agar sejajar dengan outer card wrapper
+          borderRadius: isDesktop ? const BorderRadius.vertical(top: Radius.circular(24)) : BorderRadius.zero,
+          boxShadow: [
+            if (!_isDark)
+              BoxShadow(
+                color: _primarySoft.withOpacity(0.1),
+                blurRadius: 20,
+                offset: const Offset(0, 5),
               ),
-            ],
-          ),
+          ],
         ),
-      ],
+        clipBehavior: Clip.antiAlias,
+        child: YoutubeVideoPlayerWidget(
+          youtubeUrl: widget.activity.lessonVideoUrl ?? '',
+        ),
+      ),
     );
   }
 
-  Widget _buildNotesContent(ColorScheme colorScheme, ThemeData theme) {
+  Widget _buildFuturisticInfoSection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Icon(Icons.auto_stories_outlined, size: 20, color: colorScheme.primary),
-            const SizedBox(width: 8),
-            Text(
-              "Study Notes",
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: colorScheme.onSurface.withOpacity(0.6),
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: _primarySoft.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(Remix.play_circle_line, color: _primarySoft, size: 16),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                widget.activity.title,
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: _textMain,
+                  letterSpacing: -0.3,
+                ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 20),
+        Divider(height: 1, color: _borderColor),
+        const SizedBox(height: 20),
         Text(
           widget.activity.lessonNote ?? 'No notes available.',
-          textAlign: TextAlign.justify,
-          style: theme.textTheme.bodySmall?.copyWith(
-            height: 1.8,
-            fontSize: 15,
-            color: colorScheme.onSurface.withOpacity(0.85),
+          style: TextStyle(
+            fontSize: 13,
+            height: 1.6,
+            color: _textSub,
           ),
         ),
       ],

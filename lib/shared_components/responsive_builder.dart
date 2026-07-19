@@ -30,7 +30,7 @@ class ResponsiveBuilder extends StatelessWidget {
 
   static bool isTablet(BuildContext context) => MediaQuery.of(context).size.width < 1250 && MediaQuery.of(context).size.width >= 650;
 
-  static bool isDesktop(BuildContext context) => MediaQuery.of(context).size.width >= 1250;
+  static bool isDesktop(BuildContext context) => MediaQuery.of(context).size.width >= 1250 || MediaQuery.of(context).orientation == Orientation.landscape;
 
   @override
   Widget build(BuildContext context) {

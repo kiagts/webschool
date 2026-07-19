@@ -1,4 +1,4 @@
-import 'dart:math' as math; // Required for pi calculation
+import 'dart:math' as math;
 
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
@@ -8,7 +8,6 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/activity/slide_deck_item.dart';
 import 'package:skulhub/shared_components/backend/widget/bounding_box_widget.dart';
@@ -30,15 +29,28 @@ class SlideDeckDetailScreen extends StatefulWidget {
 class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with FullScreenListener {
   late final SlideDeckDetailController controller;
 
-  // SEPARATE CONTROLLERS TO AVOID "ATTACHED TO MULTIPLE VIEWS" ERROR
-  late PageController _standardPageController;
-  late PageController _fullscreenPageController;
+  // Controllers
+  late PageController _pageController;
+  PageController? _fsPageController;
 
+  // Separate TransformationControllers to avoid "Multiple views attached" error
   final TransformationController _zoomController = TransformationController();
+  final TransformationController _fsZoomController = TransformationController();
 
   // Animation Constants
   static const _kDuration = Duration(milliseconds: 600);
   static const _kCurve = Curves.easeOutQuart;
+
+  // ── Futuristic Soft Palette ───────────────────────────────────────────────
+  final Color _primarySoft = const Color(0xFF7BAAF7);
+  final Color _roseSoft = const Color(0xFFE56A63);
+
+  bool get _isDark => Theme.of(context).brightness == Brightness.dark;
+  Color get _cardBg => Theme.of(context).cardColor;
+  Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.08) : Theme.of(context).dividerColor.withOpacity(0.1);
+  Color get _textMain => Theme.of(context).colorScheme.onSurface;
+  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
 
   @override
   void initState() {
@@ -46,16 +58,15 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
     FullScreen.addListener(this);
     controller = Get.put(SlideDeckDetailController(activity: widget.activity), tag: widget.activity.id);
 
-    // Initialize both controllers
-    _standardPageController = PageController(initialPage: controller.currentSlideIndex.value);
-    _fullscreenPageController = PageController(initialPage: controller.currentSlideIndex.value);
+    _pageController = PageController(initialPage: controller.currentSlideIndex.value);
   }
 
   @override
   void dispose() {
-    _standardPageController.dispose();
-    _fullscreenPageController.dispose();
+    _pageController.dispose();
+    _fsPageController?.dispose();
     _zoomController.dispose();
+    _fsZoomController.dispose();
     FullScreen.removeListener(this);
     Get.delete<SlideDeckDetailController>(tag: widget.activity.id);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: SystemUiOverlay.values);
@@ -64,40 +75,55 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
 
   @override
   void onFullScreenChanged(bool enabled, SystemUiMode? systemUiMode) {
-    controller.isFullscreen.value = enabled;
-    _syncControllers();
+    // Apabila user keluar dari fullscreen melalui tombol ESC / System Gesture
+    if (!enabled && controller.isFullscreen.value) {
+      Navigator.of(context).pop();
+    }
   }
 
   void _toggleFullscreen() {
-    controller.isFullscreen.value = !controller.isFullscreen.value;
-    FullScreen.setFullScreen(controller.isFullscreen.value);
-    // We sync immediately so the target controller has the right page before it builds
-    _syncControllers();
-  }
-
-  /// Ensures the controller for the upcoming mode is set to the current index
-  void _syncControllers() {
-    final currentIndex = controller.currentSlideIndex.value;
     if (controller.isFullscreen.value) {
-      if (_fullscreenPageController.hasClients) {
-        _fullscreenPageController.jumpToPage(currentIndex);
-      } else {
-        _fullscreenPageController = PageController(initialPage: currentIndex);
-      }
+      Navigator.of(context).pop(); // Trigger pop dialog overlay
     } else {
-      if (_standardPageController.hasClients) {
-        _standardPageController.jumpToPage(currentIndex);
-      } else {
-        _standardPageController = PageController(initialPage: currentIndex);
-      }
+      controller.isFullscreen.value = true;
+      FullScreen.setFullScreen(true);
+
+      _fsPageController = PageController(initialPage: controller.currentSlideIndex.value);
+
+      // Gunakan Overlay/Dialog agar Widget Tree layar utama tidak hancur (Mencegah RenderBox Exception)
+      Navigator.of(context)
+          .push(
+            PageRouteBuilder(
+              opaque: false,
+              pageBuilder: (context, animation, secondaryAnimation) {
+                return _buildFullscreenMode(context);
+              },
+              transitionsBuilder: (context, animation, secondaryAnimation, child) {
+                return FadeTransition(opacity: animation, child: child);
+              },
+            ),
+          )
+          .then((_) {
+            // Callback ketika dialog fullscreen ditutup
+            controller.isFullscreen.value = false;
+            FullScreen.setFullScreen(false);
+            _fsPageController?.dispose();
+            _fsPageController = null;
+
+            // Sinkronisasi posisi slide di layar utama
+            if (_pageController.hasClients) {
+              _pageController.jumpToPage(controller.currentSlideIndex.value);
+            }
+          });
     }
   }
 
   void _resetZoom() {
-    if (_zoomController.value != Matrix4.identity()) {
+    final activeZoomController = controller.isFullscreen.value ? _fsZoomController : _zoomController;
+    if (activeZoomController.value != Matrix4.identity()) {
       final animation =
           Matrix4Tween(
-            begin: _zoomController.value,
+            begin: activeZoomController.value,
             end: Matrix4.identity(),
           ).animate(
             CurvedAnimation(
@@ -110,7 +136,7 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
           );
 
       animation.addListener(() {
-        _zoomController.value = animation.value;
+        activeZoomController.value = animation.value;
       });
     }
   }
@@ -132,9 +158,8 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
   }
 
   void _animateActiveController() {
-    final targetController = controller.isFullscreen.value ? _fullscreenPageController : _standardPageController;
-
-    if (targetController.hasClients) {
+    final targetController = controller.isFullscreen.value ? _fsPageController : _pageController;
+    if (targetController != null && targetController.hasClients) {
       targetController.animateToPage(
         controller.currentSlideIndex.value,
         duration: _kDuration,
@@ -145,226 +170,389 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final isDesktop = ResponsiveBuilder.isDesktop(context);
+    final hasSlides = controller.activity.aiSlides != null && controller.activity.aiSlides!.isNotEmpty;
 
-    return Obx(() {
-      if (controller.isFullscreen.value) {
-        return Scaffold(
-          backgroundColor: Colors.black,
-          body: Stack(
-            children: [
-              Center(
-                child: AspectRatio(
-                  aspectRatio: 16 / 9,
-                  child: _buildSmoothFlipView(
-                    context,
-                    isFullscreen: true,
-                    pageController: _fullscreenPageController, // Pass specific controller
+    // ── STANDARD MODE (Futuristic Master Card) ───────────────────────────
+    // Scaffold utama yang tidak pernah unmount
+    return Scaffold(
+      backgroundColor: isDesktop ? _scaffoldBg : _cardBg,
+      appBar: AppBar(
+        backgroundColor: isDesktop ? Colors.transparent : _cardBg,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        iconTheme: IconThemeData(color: _textMain),
+        centerTitle: true,
+        leading: IconButton(
+          onPressed: () => AppRoutes.goBack(context: context),
+          icon: const Icon(Remix.arrow_left_s_line, size: 22),
+        ),
+        title: Text(
+          "SLIDE DECK",
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: _textSub,
+            letterSpacing: 1.5,
+          ),
+        ),
+      ),
+      body: Obx(() {
+        if (controller.firstLoading.value) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        return Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1000),
+            child: CustomScrollView(
+              physics: const BouncingScrollPhysics(),
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    // Padding wrapper luar: Edge-to-edge (0) untuk mobile, margin untuk desktop
+                    padding: EdgeInsets.fromLTRB(isDesktop ? 32 : 0, isDesktop ? 16 : 0, isDesktop ? 32 : 0, 60),
+                    child: _buildFuturisticMasterCard(context, hasSlides, isDesktop),
                   ),
                 ),
-              ),
-              // Floating Controls
-              Positioned(
-                bottom: 30,
-                left: 0,
-                right: 0,
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: Colors.grey[900],
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: const Icon(Remix.arrow_left_s_line, color: Colors.white),
-                          onPressed: _previousSlide,
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: Text(
-                            '${controller.currentSlideIndex.value + 1} / ${controller.activity.aiSlides?.length ?? 0}',
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Remix.arrow_right_s_line, color: Colors.white),
-                          onPressed: _nextSlide,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              // Close
-              Positioned(
-                top: 40,
-                right: 20,
-                child: IconButton(
-                  onPressed: _toggleFullscreen,
-                  icon: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.2),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(Remix.close_line, color: Colors.white),
-                  ),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
-      }
+      }),
+    );
+  }
 
-      // Standard Mode
-      return Scaffold(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        body: controller.firstLoading.value
-            ? const Center(child: CircularProgressIndicator())
-            : CustomScrollView(
-                physics: const BouncingScrollPhysics(),
-                slivers: [
-                  SliverAppBar(
-                    expandedHeight: 60.0,
-                    floating: true,
-                    pinned: false,
-                    backgroundColor: Colors.transparent,
-                    elevation: 0,
-                    leading: BackButton(
-                      color: colorScheme.onSurface,
-                      onPressed: () => AppRoutes.goBack(context: context),
+  // ── FULLSCREEN MODE OVERLAY ──────────────────────────────────────────────
+  Widget _buildFullscreenMode(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        children: [
+          Center(
+            child: AspectRatio(
+              aspectRatio: 16 / 9,
+              child: _buildSmoothFlipView(
+                context,
+                isFullscreen: true,
+                pageController: _fsPageController!,
+              ),
+            ),
+          ),
+          // Floating Controls
+          Positioned(
+            bottom: 40,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                decoration: BoxDecoration(
+                  color: Colors.black.withOpacity(0.7),
+                  borderRadius: BorderRadius.circular(30),
+                  border: Border.all(color: Colors.white.withOpacity(0.1)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Remix.arrow_left_s_line, color: Colors.white, size: 20),
+                      onPressed: _previousSlide,
+                      constraints: const BoxConstraints(),
+                      padding: EdgeInsets.zero,
                     ),
-                    centerTitle: true,
-                    title: Text(
-                      "Slide Deck",
-                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                  SliverToBoxAdapter(
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: ResponsiveBuilder.isDesktop(context) ? 1000 : double.infinity,
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: kSpacing),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _buildStandardSlideContainer(context),
-                              const SizedBox(height: 24),
-                              _buildInfoCard(context, theme, colorScheme),
-                              const SizedBox(height: 50),
-                            ],
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Obx(
+                        () => Text(
+                          '${controller.currentSlideIndex.value + 1} / ${controller.activity.aiSlides?.length ?? 0}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
+                            letterSpacing: 1,
                           ),
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Remix.arrow_right_s_line, color: Colors.white, size: 20),
+                      onPressed: _nextSlide,
+                      constraints: const BoxConstraints(),
+                      padding: EdgeInsets.zero,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          // Close Fullscreen
+          Positioned(
+            top: 40,
+            right: 20,
+            child: IconButton(
+              onPressed: _toggleFullscreen,
+              icon: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.black.withOpacity(0.4),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white.withOpacity(0.1)),
+                ),
+                child: const Icon(Remix.close_line, color: Colors.white, size: 18),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── THE FUTURISTIC MASTER CARD ───────────────────────────────────────────
+  Widget _buildFuturisticMasterCard(BuildContext context, bool hasSlides, bool isDesktop) {
+    return Container(
+      decoration: BoxDecoration(
+        color: _cardBg,
+        // Card edge-to-edge tanpa border radius & border di mobile
+        borderRadius: isDesktop ? BorderRadius.circular(28) : BorderRadius.zero,
+        border: isDesktop ? Border.all(color: _borderColor, width: 1.2) : null,
+        boxShadow: [
+          if (isDesktop && !_isDark)
+            BoxShadow(
+              color: _primarySoft.withOpacity(0.08),
+              blurRadius: 40,
+              spreadRadius: 0,
+              offset: const Offset(0, 15),
+            ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // 1. Edge-to-Edge Slide Container (Top Corners Rounded only on Desktop)
+          _buildStandardSlideContainer(context, hasSlides, isDesktop),
+
+          // 2. Seamless Controls
+          if (hasSlides) _buildFuturisticControls(isDesktop),
+
+          // 3. Info Section
+          _buildFuturisticInfoSection(isDesktop),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStandardSlideContainer(BuildContext context, bool hasSlides, bool isDesktop) {
+    return AspectRatio(
+      aspectRatio: 16 / 9,
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.black,
+          // Me-round sudut atas hanya di mode desktop
+          borderRadius: isDesktop ? const BorderRadius.vertical(top: Radius.circular(27)) : BorderRadius.zero,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: hasSlides
+            ? Stack(
+                children: [
+                  _buildSmoothFlipView(
+                    context,
+                    isFullscreen: false,
+                    pageController: _pageController,
+                  ),
+                  Positioned(
+                    top: 16,
+                    right: 16,
+                    child: Material(
+                      color: Colors.black.withOpacity(0.4),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: BorderSide(color: Colors.white.withOpacity(0.1)),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: _toggleFullscreen,
+                        child: Padding(
+                          padding: const EdgeInsets.all(10.0),
+                          child: Icon(Remix.fullscreen_line, color: Colors.white.withOpacity(0.9), size: 18),
                         ),
                       ),
                     ),
                   ),
                 ],
+              )
+            : Center(
+                child: Text(
+                  'No slides available',
+                  style: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 13),
+                ),
               ),
-      );
-    });
+      ),
+    );
   }
 
-  Widget _buildStandardSlideContainer(BuildContext context) {
-    final theme = Theme.of(context);
-    final hasSlides = controller.activity.aiSlides != null && controller.activity.aiSlides!.isNotEmpty;
+  Widget _buildFuturisticControls(bool isDesktop) {
+    final slidesCount = controller.activity.aiSlides!.length;
 
-    return Column(
-      children: [
-        AspectRatio(
-          aspectRatio: 16 / 9,
-          child: Container(
-            decoration: BoxDecoration(
-              color: Colors.black, // Dark container behind the slide
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.15),
-                  blurRadius: 20,
-                  offset: const Offset(0, 10),
-                ),
-              ],
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: hasSlides
-                ? Stack(
-                    children: [
-                      _buildSmoothFlipView(
-                        context,
-                        isFullscreen: false,
-                        pageController: _standardPageController, // Pass specific controller
+    return Padding(
+      // Padding spesifik: 16 untuk mobile, 24 untuk desktop
+      padding: EdgeInsets.fromLTRB(isDesktop ? 24 : 16, 24, isDesktop ? 24 : 16, 8),
+      child: Column(
+        children: [
+          // Segmented LED Progress Bar
+          Row(
+            children: [
+              for (int i = 0; i < slidesCount; i++)
+                Expanded(
+                  child: Obx(
+                    () => AnimatedContainer(
+                      duration: const Duration(milliseconds: 300),
+                      margin: EdgeInsets.only(right: i < slidesCount - 1 ? 6 : 0),
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: controller.currentSlideIndex.value == i ? _roseSoft : (controller.currentSlideIndex.value > i ? _roseSoft.withOpacity(0.3) : _borderColor),
+                        borderRadius: BorderRadius.circular(4),
+                        boxShadow: controller.currentSlideIndex.value == i ? [BoxShadow(color: _roseSoft.withOpacity(0.5), blurRadius: 6)] : [],
                       ),
-                      Positioned(
-                        top: 10,
-                        right: 10,
-                        child: Material(
-                          color: Colors.black.withOpacity(0.4),
-                          shape: const CircleBorder(),
-                          child: InkWell(
-                            onTap: _toggleFullscreen,
-                            customBorder: const CircleBorder(),
-                            child: const Padding(
-                              padding: EdgeInsets.all(8.0),
-                              child: Icon(Remix.fullscreen_line, color: Colors.white, size: 20),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  )
-                : Center(
-                    child: Text(
-                      'No slides available',
-                      style: TextStyle(color: Colors.white.withOpacity(0.5)),
                     ),
                   ),
+                ),
+            ],
           ),
-        ),
-        const SizedBox(height: 16),
-        if (hasSlides) _buildControlsBar(context, theme),
-      ],
+          const SizedBox(height: 16),
+          // Clean Navigation
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              InkWell(
+                onTap: _previousSlide,
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: _scaffoldBg,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: _borderColor),
+                  ),
+                  child: Icon(Remix.arrow_left_s_line, color: _textMain, size: 20),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
+                  color: _primarySoft.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Obx(
+                  () => Text(
+                    'SLIDE ${controller.currentSlideIndex.value + 1} OF $slidesCount',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: _primarySoft,
+                      letterSpacing: 1,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ),
+              InkWell(
+                onTap: _nextSlide,
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: _scaffoldBg,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: _borderColor),
+                  ),
+                  child: Icon(Remix.arrow_right_s_line, color: _textMain, size: 20),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFuturisticInfoSection(bool isDesktop) {
+    return Padding(
+      // Padding spesifik: 16 untuk mobile, 24 untuk desktop
+      padding: EdgeInsets.all(isDesktop ? 24 : 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Divider(height: 1, color: _borderColor),
+          const SizedBox(height: 24),
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: _roseSoft.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(Remix.slideshow_line, color: _roseSoft, size: 16),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  controller.activity.title,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: _textMain,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Text(
+            controller.activity.briefDescription ?? 'No description available.',
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.6,
+              color: _textSub,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   // --- SMOOTH FLIP LOGIC ---
   Widget _buildSmoothFlipView(BuildContext context, {required bool isFullscreen, required PageController pageController}) {
-    final bgColor = isFullscreen ? Colors.grey[900] : Theme.of(context).cardColor;
+    final bgColor = isFullscreen ? Colors.grey[900] : _cardBg;
 
     return PageView.builder(
-      controller: pageController, // Use passed controller
+      controller: pageController,
       itemCount: controller.activity.aiSlides!.length,
-      physics: const NeverScrollableScrollPhysics(), // Navigation via buttons only
+      physics: const NeverScrollableScrollPhysics(),
       itemBuilder: (context, index) {
         return AnimatedBuilder(
-          animation: pageController, // Listen to passed controller
+          animation: pageController,
           builder: (context, child) {
             double value = 0.0;
-            // Check if controller has dimensions to avoid errors during build transitions
             if (pageController.position.haveDimensions) {
               value = index.toDouble() - (pageController.page ?? 0);
               value = (value * 1).clamp(-1, 1);
             }
 
-            // Smoother rotation calculation
-            final rotation = value * math.pi / 2; // Rotate 90 degrees max per side
-
-            // Opacity Logic: Fade out as it flips away
+            final rotation = value * math.pi / 2;
             final opacity = 1.0 - (value.abs() * 0.5).clamp(0.0, 1.0);
 
             return Transform(
-              alignment: value > 0 ? Alignment.centerLeft : Alignment.centerRight, // Pivot like a book spine
+              alignment: value > 0 ? Alignment.centerLeft : Alignment.centerRight,
               transform: Matrix4.identity()
-                ..setEntry(3, 2, 0.001) // Perspective
+                ..setEntry(3, 2, 0.001)
                 ..rotateY(rotation),
               child: Opacity(
                 opacity: opacity,
-                child: _buildInteractiveSlide(index, bgColor),
+                child: _buildInteractiveSlide(index, bgColor, isFullscreen),
               ),
             );
           },
@@ -374,8 +562,7 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
     );
   }
 
-  Widget _buildInteractiveSlide(int index, Color? bgColor) {
-    // Safety check
+  Widget _buildInteractiveSlide(int index, Color? bgColor, bool isFullscreen) {
     if (index < 0 || index >= (controller.activity.aiSlides?.length ?? 0)) {
       return const SizedBox();
     }
@@ -384,9 +571,10 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
 
     return Obx(() {
       final theme = controller.themes.firstWhereOrNull((t) => t.id == controller.activity.slideDeckTheme);
+      final activeZoomController = isFullscreen ? _fsZoomController : _zoomController;
 
       return InteractiveViewer(
-        transformationController: _zoomController,
+        transformationController: activeZoomController,
         minScale: 1.0,
         maxScale: 4.0,
         panEnabled: true,
@@ -396,7 +584,7 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
           child: Container(
             width: 1280,
             height: 720,
-            key: Key(slide.id), // Important for performance
+            key: Key('${slide.id}_$isFullscreen'),
             color: bgColor,
             child: Stack(
               children: [
@@ -437,117 +625,6 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
           );
         }
       },
-    );
-  }
-
-  // --- Controls & Info ---
-
-  Widget _buildControlsBar(BuildContext context, ThemeData theme) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-      decoration: BoxDecoration(
-        color: theme.cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.colorScheme.onSurface.withOpacity(0.05)),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              for (int i = 0; i < controller.activity.aiSlides!.length; i++)
-                Expanded(
-                  child: Container(
-                    margin: EdgeInsets.only(right: i < controller.activity.aiSlides!.length - 1 ? 4 : 0),
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: controller.currentSlideIndex.value == i ? theme.colorScheme.primary : theme.colorScheme.onSurface.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              IconButton(
-                onPressed: _previousSlide,
-                icon: Icon(Remix.arrow_left_s_line, color: theme.colorScheme.onSurface),
-                tooltip: "Previous Slide",
-              ),
-              Text(
-                'Slide ${controller.currentSlideIndex.value + 1} of ${controller.activity.aiSlides!.length}',
-                style: theme.textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  fontFeatures: [const FontFeature.tabularFigures()],
-                ),
-              ),
-              IconButton(
-                onPressed: _nextSlide,
-                icon: Icon(Remix.arrow_right_s_line, color: theme.colorScheme.onSurface),
-                tooltip: "Next Slide",
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildInfoCard(BuildContext context, ThemeData theme, ColorScheme colorScheme) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: theme.cardColor,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: colorScheme.onSurface.withOpacity(0.05)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 20,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: colorScheme.primary.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              "Slide Deck",
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: colorScheme.primary,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            controller.activity.title,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 20),
-            child: Divider(height: 1, color: theme.dividerColor),
-          ),
-          Text(
-            controller.activity.briefDescription ?? 'No description available.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              height: 1.6,
-              color: colorScheme.onSurface.withOpacity(0.8),
-            ),
-          ),
-        ],
-      ),
     );
   }
 

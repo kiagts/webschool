@@ -725,15 +725,13 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                             final submission = _getStudentSubmission();
 
                             if (isGroupTask && !_canSubmit() && submission == null) {
-                              return _buildMinimalCard(
-                                child: Center(
-                                  child: Column(
-                                    children: [
-                                      Icon(EvaIcons.lockOutline, size: 24, color: _textSub),
-                                      const SizedBox(height: 8),
-                                      Text("Submission restricted to group leader", style: TextStyle(color: _textSub, fontSize: 12)),
-                                    ],
-                                  ),
+                              return Center(
+                                child: Column(
+                                  children: [
+                                    Icon(EvaIcons.lockOutline, size: 24, color: _textSub),
+                                    const SizedBox(height: 8),
+                                    Text("Submission restricted to group leader", style: TextStyle(color: _textSub, fontSize: 12)),
+                                  ],
                                 ),
                               );
                             }
@@ -741,54 +739,52 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                             return Column(
                               children: [
                                 if (_canSubmit() && (submission == null || isEditing.value))
-                                  _buildMinimalCard(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          isEditing.value ? 'Edit response' : 'Write response',
-                                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
-                                        ),
-                                        const SizedBox(height: 12),
-                                        Obx(
-                                          () => isSubmissionWindowOpen.value
-                                              ? CustomTextArea(
-                                                  contents: submissionContent,
-                                                  isEditing: isEditing,
-                                                  onSaveContent: (content) async {},
-                                                  submit: () async {
-                                                    final submissionData = submissionContent.map((content) => SubmissionData(content: content['content'] ?? '', type: content['type'] ?? '')).toList();
-                                                    await controller.createOrUpdateSubmission(context: context, submissionData: submissionData, existingSubmission: editingSubmission);
-                                                    submissionContent.clear();
-                                                    isEditing.value = false;
-                                                    editingSubmission = null;
-                                                  },
-                                                  hintText: 'Type your answer here...',
-                                                  enableImageButtons: true,
-                                                  enableAudio: false,
-                                                )
-                                              : Container(
-                                                  padding: const EdgeInsets.all(12),
-                                                  decoration: BoxDecoration(
-                                                    color: const Color(0xFFF59E0B).withOpacity(0.1),
-                                                    borderRadius: BorderRadius.circular(10),
-                                                    border: Border.all(color: const Color(0xFFF59E0B).withOpacity(0.2)),
-                                                  ),
-                                                  child: Row(
-                                                    mainAxisAlignment: MainAxisAlignment.center,
-                                                    children: const [
-                                                      Icon(EvaIcons.clockOutline, color: Color(0xFFB45309), size: 16),
-                                                      SizedBox(width: 8),
-                                                      Text(
-                                                        'Submissions are closed.',
-                                                        style: TextStyle(color: Color(0xFFB45309), fontSize: 12, fontWeight: FontWeight.w600),
-                                                      ),
-                                                    ],
-                                                  ),
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        isEditing.value ? 'Edit response' : 'Write response',
+                                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Obx(
+                                        () => isSubmissionWindowOpen.value
+                                            ? CustomTextArea(
+                                                contents: submissionContent,
+                                                isEditing: isEditing,
+                                                onSaveContent: (content) async {},
+                                                submit: () async {
+                                                  final submissionData = submissionContent.map((content) => SubmissionData(content: content['content'] ?? '', type: content['type'] ?? '')).toList();
+                                                  await controller.createOrUpdateSubmission(context: context, submissionData: submissionData, existingSubmission: editingSubmission);
+                                                  submissionContent.clear();
+                                                  isEditing.value = false;
+                                                  editingSubmission = null;
+                                                },
+                                                hintText: 'Type your answer here...',
+                                                enableImageButtons: true,
+                                                enableAudio: false,
+                                              )
+                                            : Container(
+                                                padding: const EdgeInsets.all(12),
+                                                decoration: BoxDecoration(
+                                                  color: const Color(0xFFF59E0B).withOpacity(0.1),
+                                                  borderRadius: BorderRadius.circular(10),
+                                                  border: Border.all(color: const Color(0xFFF59E0B).withOpacity(0.2)),
                                                 ),
-                                        ),
-                                      ],
-                                    ),
+                                                child: Row(
+                                                  mainAxisAlignment: MainAxisAlignment.center,
+                                                  children: const [
+                                                    Icon(EvaIcons.clockOutline, color: Color(0xFFB45309), size: 16),
+                                                    SizedBox(width: 8),
+                                                    Text(
+                                                      'Submissions are closed.',
+                                                      style: TextStyle(color: Color(0xFFB45309), fontSize: 12, fontWeight: FontWeight.w600),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                      ),
+                                    ],
                                   ),
                                 const SizedBox(height: 16),
                                 if (controller.isLoading.value) const SizedBox(height: 80, child: LoadingAnimationWidget(height: 30)) else if (submission != null) _buildSubmissionDetails(submission),

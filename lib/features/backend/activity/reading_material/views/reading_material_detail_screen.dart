@@ -1,8 +1,11 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_fullscreen/flutter_fullscreen.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
@@ -16,16 +19,18 @@ class ReadingMaterialDetailScreen extends StatefulWidget {
 }
 
 class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScreen> with FullScreenListener {
-  final isFullscreen = RxBool(false);
+  final RxBool isFullscreen = false.obs;
+  final RxBool _firstLoading = true.obs;
 
   // PDF Controllers
-  final PdfViewerController _pdfController = PdfViewerController();
-  final GlobalKey<SfPdfViewerState> _pdfViewerKey = GlobalKey();
+  late final PdfViewerController _pdfController;
+  PdfViewerController? _fsPdfController;
 
-  // State for Pages & Sizing
+  // State for Pages, Zoom & Sizing
   final RxInt _currentPage = 1.obs;
   final RxInt _totalPages = 0.obs;
   final RxDouble _documentAspectRatio = 0.7.obs;
+  final RxDouble _zoomLevel = 1.0.obs;
   final TextEditingController _pageInputController = TextEditingController();
 
   // State for Search
@@ -33,13 +38,14 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
   final TextEditingController _searchController = TextEditingController();
   final Rx<PdfTextSearchResult> _searchResult = PdfTextSearchResult().obs;
 
-  // Colorful Soft Palette
-  final Color _primarySoft = const Color(0xFF5B8DEF);
+  // ── Futuristic Soft Palette ───────────────────────────────────────────────
+  final Color _primarySoft = const Color(0xFF7BAAF7);
+  final Color _cyanSoft = const Color(0xFF5EEAD4);
 
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
   Color get _cardBg => Theme.of(context).cardColor;
   Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
-  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.05) : Theme.of(context).dividerColor.withOpacity(0.08);
+  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.08) : Theme.of(context).dividerColor.withOpacity(0.1);
   Color get _textMain => Theme.of(context).colorScheme.onSurface;
   Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
 
@@ -47,12 +53,19 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
   void initState() {
     super.initState();
     FullScreen.addListener(this);
+    _pdfController = PdfViewerController();
     _pageInputController.text = "1";
+
+    Future.delayed(const Duration(milliseconds: 400), () {
+      if (mounted) _firstLoading.value = false;
+    });
   }
 
   @override
   void dispose() {
     FullScreen.removeListener(this);
+    _pdfController.dispose();
+    _fsPdfController?.dispose();
     _pageInputController.dispose();
     _searchController.dispose();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: SystemUiOverlay.values);
@@ -61,17 +74,47 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
 
   @override
   void onFullScreenChanged(bool enabled, SystemUiMode? systemUiMode) {
-    isFullscreen.value = enabled;
+    if (!enabled && isFullscreen.value) {
+      Navigator.of(context).pop();
+    }
   }
 
   void _toggleFullscreen() {
-    isFullscreen.value = !isFullscreen.value;
-    FullScreen.setFullScreen(isFullscreen.value);
+    if (isFullscreen.value) {
+      Navigator.of(context).pop();
+    } else {
+      isFullscreen.value = true;
+      FullScreen.setFullScreen(true);
+
+      _fsPdfController = PdfViewerController();
+      _zoomLevel.value = 1.0;
+
+      Navigator.of(context)
+          .push(
+            PageRouteBuilder(
+              opaque: false,
+              pageBuilder: (context, animation, secondaryAnimation) => _buildFullscreenMode(context),
+              transitionsBuilder: (context, animation, secondaryAnimation, child) => FadeTransition(opacity: animation, child: child),
+            ),
+          )
+          .then((_) {
+            isFullscreen.value = false;
+            FullScreen.setFullScreen(false);
+            _zoomLevel.value = _pdfController.zoomLevel;
+
+            _pdfController.jumpToPage(_currentPage.value);
+
+            _fsPdfController?.dispose();
+            _fsPdfController = null;
+          });
+    }
   }
 
+  // ── CONTROLS LOGIC ────────────────────────────────────────────────────────
   void _performSearch() {
     if (_searchController.text.isNotEmpty) {
-      _searchResult.value = _pdfController.searchText(_searchController.text);
+      final activeController = isFullscreen.value ? _fsPdfController : _pdfController;
+      _searchResult.value = activeController?.searchText(_searchController.text) ?? PdfTextSearchResult();
     }
   }
 
@@ -79,6 +122,17 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
     _searchController.clear();
     _isSearchActive.value = false;
     _pdfController.clearSelection();
+    _fsPdfController?.clearSelection();
+  }
+
+  void _previousPage() {
+    final activeController = isFullscreen.value ? _fsPdfController : _pdfController;
+    activeController?.previousPage();
+  }
+
+  void _nextPage() {
+    final activeController = isFullscreen.value ? _fsPdfController : _pdfController;
+    activeController?.nextPage();
   }
 
   void _handlePageInput(String value) {
@@ -86,7 +140,10 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
     if (page != null) {
       if (page < 1) page = 1;
       if (page > _totalPages.value) page = _totalPages.value;
-      _pdfController.jumpToPage(page);
+
+      final activeController = isFullscreen.value ? _fsPdfController : _pdfController;
+      activeController?.jumpToPage(page);
+
       _pageInputController.text = page.toString();
       FocusScope.of(context).unfocus();
     } else {
@@ -96,335 +153,462 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
 
   @override
   Widget build(BuildContext context) {
-    bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    final isDesktop = ResponsiveBuilder.isDesktop(context);
     final double hPadding = isDesktop ? 32.0 : 16.0;
 
-    return Obx(() {
-      // 1. FULLSCREEN MODE
-      if (isFullscreen.value) {
-        return Scaffold(
-          backgroundColor: Colors.black,
-          body: Stack(
-            children: [
-              Center(
-                child: _buildPdfViewer(bgColor: Colors.black, layoutMode: PdfPageLayoutMode.single),
-              ),
-              if (_isSearchActive.value)
-                Positioned(
-                  top: 50,
-                  left: 0,
-                  right: 0,
-                  child: Center(child: SizedBox(width: 400, child: _buildSearchBar(isDark: true))),
-                ),
-              Positioned(
-                bottom: 30,
-                left: 0,
-                right: 0,
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(color: Colors.grey[900], borderRadius: BorderRadius.circular(50)),
-                    child: _buildNavigationRow(isDark: true),
-                  ),
-                ),
-              ),
-              Positioned(
-                top: 40,
-                right: 20,
-                child: Row(
-                  children: [
-                    if (!_isSearchActive.value) _buildCircleButton(icon: Remix.search_line, onTap: () => _isSearchActive.value = true, color: Colors.white.withOpacity(0.2), iconColor: Colors.white),
-                    const SizedBox(width: 12),
-                    _buildCircleButton(icon: Remix.close_line, onTap: _toggleFullscreen, color: Colors.white.withOpacity(0.2), iconColor: Colors.white),
-                  ],
-                ),
-              ),
-            ],
+    return Scaffold(
+      backgroundColor: _scaffoldBg,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        iconTheme: IconThemeData(color: _textMain),
+        centerTitle: true,
+        leading: IconButton(
+          onPressed: () => AppRoutes.goBack(context: context),
+          icon: const Icon(Remix.arrow_left_s_line, size: 22),
+        ),
+        title: Text(
+          "MATERIAL VIEW",
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: _textSub,
+            letterSpacing: 1.5,
           ),
-        );
-      }
+        ),
+      ),
+      body: Obx(() {
+        if (_firstLoading.value) {
+          return const Center(child: CircularProgressIndicator());
+        }
 
-      // 2. STANDARD COMPACT MODE
-      return Scaffold(
-        backgroundColor: _scaffoldBg,
-        appBar: _buildCompactAppBar(),
-        body: Align(
+        return Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1000),
             child: Container(
-              height: double.infinity,
+              height: double.infinity, // Wrapper penuh ke bawah
               margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
               decoration: BoxDecoration(
                 color: _cardBg,
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
                 border: Border.all(color: _borderColor, width: 1),
+                boxShadow: [
+                  if (isDesktop && !_isDark)
+                    BoxShadow(
+                      color: _primarySoft.withOpacity(0.08),
+                      blurRadius: 40,
+                      spreadRadius: 0,
+                      offset: const Offset(0, 10),
+                    ),
+                ],
               ),
               child: ClipRRect(
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
                 child: CustomScrollView(
                   physics: const BouncingScrollPhysics(),
                   slivers: [
-                    SliverPadding(
-                      padding: EdgeInsets.symmetric(horizontal: hPadding, vertical: 24),
-                      sliver: SliverList(
-                        delegate: SliverChildListDelegate([
-                          _buildAdaptivePdfContainer(),
-                          const SizedBox(height: 20),
-                          _buildNotesCard(),
-                          const SizedBox(height: 50),
-                        ]),
-                      ),
+                    // Hapus SliverPadding di sini agar PDF bisa menembus tepi (edge-to-edge)
+                    SliverList(
+                      delegate: SliverChildListDelegate([
+                        _buildPdfViewerContainer(isDesktop),
+                        // Beri padding untuk kontrol dan informasi
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: hPadding),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const SizedBox(height: 20),
+                              _buildFuturisticControls(),
+                              const SizedBox(height: 24),
+                              _buildFuturisticInfoSection(),
+                              const SizedBox(height: 50),
+                            ],
+                          ),
+                        ),
+                      ]),
                     ),
                   ],
                 ),
               ),
             ),
           ),
-        ),
-      );
-    });
+        );
+      }),
+    );
   }
 
-  PreferredSizeWidget _buildCompactAppBar() {
-    return AppBar(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      scrolledUnderElevation: 0,
-      centerTitle: true,
-      leading: IconButton(
-        onPressed: () => Navigator.pop(context),
-        icon: Icon(Remix.arrow_left_s_line, size: 22, color: _textMain),
-      ),
-      title: Text(
-        "MATERIAL VIEW",
-        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textSub, letterSpacing: 1.2),
+  Widget _buildPdfViewerContainer(bool isDesktop) {
+    return AspectRatio(
+      aspectRatio: _documentAspectRatio.value == 0 ? 0.7 : _documentAspectRatio.value,
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.black,
+          // Rounded corners pada bagian atas hanya di desktop agar sejajar dengan outer card wrapper
+          borderRadius: isDesktop ? const BorderRadius.vertical(top: Radius.circular(24)) : BorderRadius.zero,
+          boxShadow: [
+            if (!_isDark)
+              BoxShadow(
+                color: _primarySoft.withOpacity(0.1),
+                blurRadius: 20,
+                offset: const Offset(0, 5),
+              ),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          children: [
+            ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+              child: GestureDetector(
+                onHorizontalDragUpdate: _zoomLevel.value <= 1.0 ? (details) {} : null,
+                child: SfPdfViewer.network(
+                  widget.activity.lessonDocumentUrl ?? '',
+                  controller: _pdfController,
+                  pageLayoutMode: PdfPageLayoutMode.single,
+                  enableDoubleTapZooming: true,
+                  canShowScrollHead: false,
+                  onDocumentLoaded: (details) {
+                    if (details.document.pages.count > 0) {
+                      _totalPages.value = details.document.pages.count;
+                      final size = details.document.pages[0].size;
+                      if (size.height > 0) {
+                        _documentAspectRatio.value = size.width / size.height;
+                      }
+                    }
+                  },
+                  onPageChanged: (details) {
+                    _currentPage.value = details.newPageNumber;
+                    _pageInputController.text = details.newPageNumber.toString();
+                  },
+                  onZoomLevelChanged: (details) {
+                    _zoomLevel.value = details.newZoomLevel;
+                  },
+                ),
+              ),
+            ),
+
+            Positioned(
+              top: 16,
+              right: 16,
+              left: 16,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (_isSearchActive.value) Expanded(child: _buildFloatingSearchBar()) else _buildFloatingButton(Remix.search_line, () => _isSearchActive.value = true),
+
+                  if (!_isSearchActive.value) ...[
+                    const SizedBox(width: 8),
+                    _buildFloatingButton(Remix.fullscreen_line, _toggleFullscreen),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildAdaptivePdfContainer() {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: _isDark ? const Color(0xFF1A1A1A) : const Color(0xFFF9FAFB),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _borderColor),
+  Widget _buildFloatingButton(IconData icon, VoidCallback onTap) {
+    return Material(
+      color: Colors.black.withOpacity(0.4),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: Colors.white.withOpacity(0.1)),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          // Toolbar (Search / Fullscreen)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: _primarySoft.withOpacity(0.05),
-              border: Border(bottom: BorderSide(color: _borderColor)),
-            ),
-            child: _isSearchActive.value ? _buildSearchBar() : _buildToolbar(),
-          ),
-
-          // PDF Document Viewer
-          AspectRatio(
-            aspectRatio: _documentAspectRatio.value,
-            child: _buildPdfViewer(bgColor: Colors.white, layoutMode: PdfPageLayoutMode.single),
-          ),
-
-          // Footer Controls (Pagination)
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            decoration: BoxDecoration(
-              color: _isDark ? const Color(0xFF1E1E1E) : _cardBg,
-              border: Border(top: BorderSide(color: _borderColor)),
-            ),
-            child: _buildNavigationRow(),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildToolbar() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.end,
-      children: [
-        _buildMiniButton(icon: Remix.search_line, onTap: () => _isSearchActive.value = true, tooltip: "Find in document"),
-        const SizedBox(width: 8),
-        _buildMiniButton(icon: Remix.fullscreen_line, onTap: _toggleFullscreen, tooltip: "Fullscreen"),
-      ],
-    );
-  }
-
-  Widget _buildSearchBar({bool isDark = false}) {
-    final textColor = isDark ? Colors.white : _textMain;
-    return Row(
-      children: [
-        IconButton(
-          icon: Icon(Remix.arrow_left_line, color: textColor, size: 18),
-          onPressed: _clearSearch,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: TextField(
-            controller: _searchController,
-            style: TextStyle(color: textColor, fontSize: 12),
-            decoration: InputDecoration(
-              hintText: "Find...",
-              hintStyle: TextStyle(color: _textSub, fontSize: 12),
-              border: InputBorder.none,
-              isDense: true,
-            ),
-            onSubmitted: (_) => _performSearch(),
-            textInputAction: TextInputAction.search,
-          ),
-        ),
-        IconButton(
-          icon: Icon(Remix.search_line, color: textColor, size: 18),
-          onPressed: _performSearch,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(),
-        ),
-        if (_searchResult.value.hasResult) ...[
-          Container(height: 14, width: 1, color: _borderColor, margin: const EdgeInsets.symmetric(horizontal: 8)),
-          IconButton(
-            icon: Icon(Remix.arrow_up_s_line, color: textColor, size: 18),
-            onPressed: () => _searchResult.value.previousInstance(),
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
-          ),
-          const SizedBox(width: 8),
-          IconButton(
-            icon: Icon(Remix.arrow_down_s_line, color: textColor, size: 18),
-            onPressed: () => _searchResult.value.nextInstance(),
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            "${_searchResult.value.currentInstanceIndex} / ${_searchResult.value.totalInstanceCount}",
-            style: TextStyle(color: textColor, fontSize: 11, fontWeight: FontWeight.w600),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildPdfViewer({required Color bgColor, required PdfPageLayoutMode layoutMode}) {
-    return SfPdfViewer.network(
-      widget.activity.lessonDocumentUrl ?? '',
-      key: _pdfViewerKey,
-      controller: _pdfController,
-      pageLayoutMode: layoutMode,
-      enableDoubleTapZooming: true,
-      onDocumentLoaded: (PdfDocumentLoadedDetails details) {
-        _totalPages.value = details.document.pages.count;
-        final Size pageSize = details.document.pages[0].size;
-        if (pageSize.height > 0) {
-          _documentAspectRatio.value = pageSize.width / pageSize.height;
-        }
-      },
-      onPageChanged: (PdfPageChangedDetails details) {
-        _currentPage.value = details.newPageNumber;
-        _pageInputController.text = details.newPageNumber.toString();
-      },
-    );
-  }
-
-  Widget _buildNavigationRow({bool isDark = false}) {
-    final color = isDark ? Colors.white : _textMain;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        IconButton(
-          onPressed: () => _pdfController.previousPage(),
-          icon: Icon(Remix.arrow_left_s_line, color: color, size: 18),
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-        ),
-        const SizedBox(width: 12),
-        Text(
-          "Page ",
-          style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w500),
-        ),
-        SizedBox(
-          width: 30,
-          child: TextField(
-            controller: _pageInputController,
-            keyboardType: TextInputType.number,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 11),
-            decoration: const InputDecoration(isDense: true, contentPadding: EdgeInsets.symmetric(vertical: 4), border: UnderlineInputBorder()),
-            onSubmitted: _handlePageInput,
-          ),
-        ),
-        Text(
-          " / ${_totalPages.value}",
-          style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w500),
-        ),
-        const SizedBox(width: 12),
-        IconButton(
-          onPressed: () => _pdfController.nextPage(),
-          icon: Icon(Remix.arrow_right_s_line, color: color, size: 18),
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildNotesCard() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: _isDark ? const Color(0xFF1E1E1E) : _cardBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _borderColor),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            widget.activity.title,
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: _textMain),
-          ),
-          const SizedBox(height: 12),
-          Divider(height: 1, color: _borderColor),
-          const SizedBox(height: 12),
-          Text(
-            widget.activity.lessonNote ?? 'No description available.',
-            style: TextStyle(fontSize: 12, height: 1.5, color: _textSub),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCircleButton({required IconData icon, required VoidCallback onTap, required Color color, required Color iconColor}) {
-    return Material(
-      color: color,
-      shape: const CircleBorder(),
       child: InkWell(
         onTap: onTap,
-        customBorder: const CircleBorder(),
         child: Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: Icon(icon, color: iconColor, size: 18),
+          padding: const EdgeInsets.all(10.0),
+          child: Icon(icon, color: Colors.white.withOpacity(0.9), size: 18),
         ),
       ),
     );
   }
 
-  Widget _buildMiniButton({required IconData icon, required VoidCallback onTap, required String tooltip}) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(color: _textSub.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
-        child: Icon(icon, size: 16, color: _textMain),
+  Widget _buildFloatingSearchBar() {
+    return Container(
+      margin: const EdgeInsets.only(right: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.black.withOpacity(0.7),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white.withOpacity(0.2)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _searchController,
+              style: const TextStyle(color: Colors.white, fontSize: 13),
+              decoration: InputDecoration(
+                hintText: "Find in document...",
+                hintStyle: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 13),
+                border: InputBorder.none,
+                isDense: true,
+              ),
+              onSubmitted: (_) => _performSearch(),
+              textInputAction: TextInputAction.search,
+            ),
+          ),
+          if (_searchResult.value.hasResult) ...[
+            Container(height: 14, width: 1, color: Colors.white.withOpacity(0.3), margin: const EdgeInsets.symmetric(horizontal: 10)),
+            Text(
+              "${_searchResult.value.currentInstanceIndex} / ${_searchResult.value.totalInstanceCount}",
+              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(width: 10),
+            InkWell(
+              onTap: () => _searchResult.value.previousInstance(),
+              child: const Icon(Remix.arrow_up_s_line, color: Colors.white, size: 20),
+            ),
+            const SizedBox(width: 8),
+            InkWell(
+              onTap: () => _searchResult.value.nextInstance(),
+              child: const Icon(Remix.arrow_down_s_line, color: Colors.white, size: 20),
+            ),
+          ],
+          const SizedBox(width: 8),
+          InkWell(
+            onTap: _clearSearch,
+            child: const Icon(Remix.close_line, color: Colors.white, size: 18),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFuturisticControls() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        InkWell(
+          onTap: _previousPage,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: _scaffoldBg,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: _borderColor),
+            ),
+            child: Icon(Remix.arrow_left_s_line, color: _textMain, size: 20),
+          ),
+        ),
+
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          decoration: BoxDecoration(
+            color: _primarySoft.withOpacity(0.08),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'PAGE',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: _primarySoft,
+                  letterSpacing: 1,
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 24,
+                child: TextField(
+                  controller: _pageInputController,
+                  keyboardType: TextInputType.number,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: _primarySoft, fontWeight: FontWeight.w700, fontSize: 11, fontFeatures: const [FontFeature.tabularFigures()]),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    contentPadding: EdgeInsets.zero,
+                    border: InputBorder.none,
+                  ),
+                  onSubmitted: _handlePageInput,
+                ),
+              ),
+              Text(
+                'OF ${_totalPages.value}',
+                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: _primarySoft, letterSpacing: 1, fontFeatures: const [FontFeature.tabularFigures()]),
+              ),
+            ],
+          ),
+        ),
+
+        InkWell(
+          onTap: _nextPage,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: _scaffoldBg,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: _borderColor),
+            ),
+            child: Icon(Remix.arrow_right_s_line, color: _textMain, size: 20),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFuturisticInfoSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Divider(height: 1, color: _borderColor),
+        const SizedBox(height: 24),
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: _cyanSoft.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(Remix.file_text_line, color: _cyanSoft, size: 16),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                widget.activity.title,
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: _textMain,
+                  letterSpacing: -0.3,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Text(
+          widget.activity.lessonNote ?? 'No description available.',
+          style: TextStyle(
+            fontSize: 13,
+            height: 1.6,
+            color: _textSub,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ── FULLSCREEN OVERLAY ───────────────────────────────────────────────────
+  Widget _buildFullscreenMode(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        children: [
+          Center(
+            child: AspectRatio(
+              aspectRatio: _documentAspectRatio.value == 0 ? 0.7 : _documentAspectRatio.value,
+              child: ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+                child: GestureDetector(
+                  onHorizontalDragUpdate: _zoomLevel.value <= 1.0 ? (details) {} : null,
+                  child: SfPdfViewer.network(
+                    widget.activity.lessonDocumentUrl ?? '',
+                    controller: _fsPdfController,
+                    pageLayoutMode: PdfPageLayoutMode.single,
+                    enableDoubleTapZooming: true,
+                    canShowScrollHead: false,
+                    onDocumentLoaded: (details) {
+                      _fsPdfController?.jumpToPage(_currentPage.value);
+                    },
+                    onPageChanged: (details) {
+                      _currentPage.value = details.newPageNumber;
+                    },
+                    onZoomLevelChanged: (details) {
+                      _zoomLevel.value = details.newZoomLevel;
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+          if (_isSearchActive.value)
+            Positioned(
+              top: 50,
+              left: 16,
+              right: 16,
+              child: Center(
+                child: SizedBox(
+                  width: 400,
+                  child: _buildFloatingSearchBar(),
+                ),
+              ),
+            ),
+
+          Positioned(
+            bottom: 40,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                decoration: BoxDecoration(
+                  color: Colors.black.withOpacity(0.7),
+                  borderRadius: BorderRadius.circular(30),
+                  border: Border.all(color: Colors.white.withOpacity(0.1)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Remix.arrow_left_s_line, color: Colors.white, size: 20),
+                      onPressed: _previousPage,
+                      constraints: const BoxConstraints(),
+                      padding: EdgeInsets.zero,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Obx(
+                        () => Text(
+                          'PAGE ${_currentPage.value} OF ${_totalPages.value}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
+                            letterSpacing: 1,
+                          ),
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Remix.arrow_right_s_line, color: Colors.white, size: 20),
+                      onPressed: _nextPage,
+                      constraints: const BoxConstraints(),
+                      padding: EdgeInsets.zero,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          if (!_isSearchActive.value)
+            Positioned(
+              top: 40,
+              right: 20,
+              child: Row(
+                children: [
+                  _buildFloatingButton(Remix.search_line, () => _isSearchActive.value = true),
+                  const SizedBox(width: 12),
+                  _buildFloatingButton(Remix.close_line, _toggleFullscreen),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }

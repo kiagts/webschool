@@ -13,7 +13,6 @@ import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/services/app_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
-// --- Helper Class for Leaderboard ---
 class LeaderboardItem {
   final ExamResultModel result;
   int rank;
@@ -44,6 +43,7 @@ class OnlineExamDetailController extends GetxController {
   // Leaderboard States
   final isLeaderboardLoading = false.obs;
   final leaderboard = <LeaderboardItem>[].obs;
+  bool _hasFetchedLeaderboard = false; // Mencegah fetch berulang
 
   // --- TIME CALIBRATION (Anti-Lag) ---
   Duration _timeOffset = Duration.zero;
@@ -113,7 +113,7 @@ class OnlineExamDetailController extends GetxController {
           examResults.sort((a, b) => (b.startAt ?? Timestamp.now()).compareTo(a.startAt ?? Timestamp.now()));
           isFetchingResults.value = false;
         } else {
-          // Teacher/Admin Logic (Tanpa Statistik)
+          // Teacher/Admin Logic
           List<String> monitoredClasses = [];
           if (currentUser.role == 'admin') {
             monitoredClasses = examData.assignedClassIds;
@@ -140,8 +140,6 @@ class OnlineExamDetailController extends GetxController {
             }
           }
         }
-
-        _loadLeaderboard();
       }
     } catch (e) {
       debugPrint("Error loading exam details: $e");
@@ -149,6 +147,13 @@ class OnlineExamDetailController extends GetxController {
     } finally {
       isLoading.value = false;
     }
+  }
+
+  // --- FUNGSI BARU UNTUK FETCH LEADERBOARD JIKA BELUM PERNAH (LAZY LOAD) ---
+  Future<void> fetchLeaderboardIfNeeded() async {
+    if (_hasFetchedLeaderboard) return;
+    _hasFetchedLeaderboard = true;
+    await _loadLeaderboard();
   }
 
   Future<void> _loadLeaderboard() async {
@@ -209,7 +214,6 @@ class OnlineExamDetailController extends GetxController {
   String getSubjectName() => subject.value?.name ?? exam.value?.subjectId ?? 'Mata Pelajaran';
   String getClassName(String classId) => classroomsMap[classId]?.name ?? 'Kelas Tidak Dikenal';
 
-  // Synchronous Validation
   bool validateExamAvailability(BuildContext context, String classroomId) {
     final currentExam = exam.value;
     if (currentExam == null) return false;

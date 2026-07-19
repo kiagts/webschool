@@ -1,12 +1,13 @@
+// quiz_question_management_screen.dart
 import 'dart:async';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
-import 'package:skulhub/config/themes/app_decoration.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/curriculum/study_program.dart';
+import 'package:skulhub/models/question/question_group_model.dart';
 import 'package:skulhub/models/question/question_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
@@ -26,13 +27,14 @@ import '../controllers/quiz_question_management_controller.dart';
 class _StickyHeaderDelegate extends SliverPersistentHeaderDelegate {
   final Widget child;
   final double height;
+  final Color backgroundColor;
 
-  _StickyHeaderDelegate({required this.child, required this.height});
+  _StickyHeaderDelegate({required this.child, required this.height, required this.backgroundColor});
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
     return Container(
-      color: Theme.of(context).scaffoldBackgroundColor,
+      color: backgroundColor,
       child: child,
     );
   }
@@ -45,7 +47,7 @@ class _StickyHeaderDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(covariant _StickyHeaderDelegate oldDelegate) {
-    return oldDelegate.height != height || oldDelegate.child != child;
+    return oldDelegate.height != height || oldDelegate.child != child || oldDelegate.backgroundColor != backgroundColor;
   }
 }
 
@@ -67,11 +69,18 @@ class QuizQuestionManagementScreen extends StatefulWidget {
 
 class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScreen> {
   late QuizQuestionManagementController _controller;
-  late TextEditingController _searchTextController;
+  late TextEditingController _searchCtrl;
   Timer? _debounceTimer;
   final UserModel? user = Get.find<UserController>().userData.value;
 
   final RxInt _activeTabIndex = 0.obs;
+
+  // Color Palette senada dengan QuestionListScreen
+  final Color _bgScaffold = const Color(0xFFF9FAFC);
+  final Color _primarySoft = const Color(0xFF5B8DEF);
+  final Color _dangerSoft = const Color(0xFFE56A63);
+  final Color _successSoft = const Color(0xFF23C16B);
+  final Color _warningSoft = const Color(0xFFF6C23E);
 
   @override
   void initState() {
@@ -81,14 +90,18 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
       tag: 'quiz_question_management_${widget.questions.hashCode}',
     );
     _controller.initializeQuestions(widget.questions);
-    _searchTextController = TextEditingController();
+    _searchCtrl = TextEditingController();
   }
 
   @override
   void dispose() {
     _debounceTimer?.cancel();
-    _searchTextController.dispose();
-    Get.delete<QuizQuestionManagementController>(tag: 'quiz_question_management_${widget.questions.hashCode}', force: true);
+    _searchCtrl.dispose();
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (Get.isRegistered<QuizQuestionManagementController>(tag: 'quiz_question_management_${widget.questions.hashCode}')) {
+        Get.delete<QuizQuestionManagementController>(tag: 'quiz_question_management_${widget.questions.hashCode}', force: true);
+      }
+    });
     super.dispose();
   }
 
@@ -102,16 +115,26 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final bool isDesktop = ResponsiveBuilder.isDesktop(context);
+
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title: Text("Manage Quiz Questions", style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.bold)),
+        title: Text(
+          "Manage Quiz Questions",
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
+        ),
         centerTitle: true,
         elevation: 0,
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        backgroundColor: theme.scaffoldBackgroundColor,
+        leading: IconButton(
+          icon: Icon(EvaIcons.arrowBack, color: theme.colorScheme.onSurface),
+          onPressed: () => Navigator.pop(context),
+        ),
         actions: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             child: DynamicButton(
               onTap: () {
                 widget.onSave(_controller.addedQuestionIds.toList());
@@ -119,79 +142,95 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
               },
               builder: (isHovered) => Text(
                 AppHelper.translate('save').toTitleCase(),
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
               ),
-              minimumSize: const Size(60, 36),
-              backgroundColor: Theme.of(context).primaryColor,
-              hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
-              borderRadius: BorderRadius.circular(8),
+              backgroundColor: _primarySoft,
+              hoverColor: _primarySoft.withOpacity(0.8),
+              borderRadius: BorderRadius.circular(10),
             ),
           ),
         ],
       ),
-      body: CustomScrollView(
-        physics: const BouncingScrollPhysics(),
-        slivers: [
-          // 1. TABS (Sticky di atas)
-          SliverPersistentHeader(
-            pinned: true,
-            delegate: _StickyHeaderDelegate(
-              height: 56,
-              child: Container(
-                padding: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing, vertical: 8),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).scaffoldBackgroundColor,
-                ),
-                child: _buildCompactTabs(),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1000), // Wrapper Max 1000
+          child: Container(
+            margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
+            decoration: BoxDecoration(
+              color: theme.cardColor,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              border: isDesktop ? Border.all(color: theme.dividerColor.withOpacity(0.06)) : null,
+              boxShadow: isDesktop ? [BoxShadow(color: theme.shadowColor.withOpacity(0.02), blurRadius: 15, offset: const Offset(0, -2))] : [],
+            ),
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              child: CustomScrollView(
+                physics: const BouncingScrollPhysics(),
+                slivers: [
+                  // 1. TABS (Sticky di atas)
+                  SliverPersistentHeader(
+                    pinned: true,
+                    delegate: _StickyHeaderDelegate(
+                      height: 60,
+                      backgroundColor: theme.cardColor,
+                      child: Container(
+                        padding: EdgeInsets.only(left: isDesktop ? 24 : 16, right: isDesktop ? 24 : 16, top: 16, bottom: 4),
+                        alignment: Alignment.center,
+                        child: _buildCompactTabs(),
+                      ),
+                    ),
+                  ),
+
+                  // 2. SEARCH & BREADCRUMB
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 16, vertical: 12),
+                      child: Obx(
+                        () => Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _buildCompactSearchBar(),
+                            if (_activeTabIndex.value == 1) ...[
+                              const SizedBox(height: 12),
+                              _buildBreadcrumbs(),
+                            ],
+                            const SizedBox(height: 8),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // 3. MAIN CONTENT
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 16),
+                      child: Obx(() {
+                        if (_activeTabIndex.value == 0) return _buildAddedQuestionsContent();
+                        return _buildBrowseContent();
+                      }),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-
-          // 2. SEARCH & BREADCRUMB (Ikut Scroll)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing, vertical: 6),
-              child: Obx(
-                () => Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildCompactSearchBar(),
-                    if (_activeTabIndex.value == 1) ...[
-                      const SizedBox(height: 10),
-                      _buildBreadcrumbs(),
-                    ],
-                    const SizedBox(height: 10),
-                  ],
-                ),
-              ),
-            ),
-          ),
-
-          // 3. MAIN CONTENT
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing),
-              child: Obx(() {
-                if (_activeTabIndex.value == 0) return _buildAddedQuestionsContent();
-                return _buildBrowseContent();
-              }),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  // --- COMPACT UI COMPONENTS ---
+  // --- UI COMPONENTS ---
 
   Widget _buildCompactTabs() {
+    final theme = Theme.of(context);
     return Obx(() {
       return Container(
         height: 40,
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
-          color: Theme.of(context).dividerColor.withOpacity(0.06),
+          color: theme.dividerColor.withOpacity(0.06),
           borderRadius: BorderRadius.circular(10),
         ),
         child: Row(
@@ -200,7 +239,7 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
               child: _buildTabItem(
                 index: 0,
                 title: 'Added (${_controller.totalAddedItems.value})',
-                icon: EvaIcons.checkmarkCircle2Outline,
+                icon: Remix.checkbox_circle_line,
                 isActive: _activeTabIndex.value == 0,
               ),
             ),
@@ -208,7 +247,7 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
               child: _buildTabItem(
                 index: 1,
                 title: 'Browse Bank',
-                icon: EvaIcons.folderOutline,
+                icon: Remix.folder_open_line,
                 isActive: _activeTabIndex.value == 1,
               ),
             ),
@@ -219,10 +258,14 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
   }
 
   Widget _buildTabItem({required int index, required String title, required IconData icon, required bool isActive}) {
+    final theme = Theme.of(context);
+    final Color activeColor = _primarySoft;
+    final Color inactiveColor = theme.colorScheme.onSurface.withOpacity(0.5);
+
     return InkWell(
       onTap: () {
         _activeTabIndex.value = index;
-        _searchTextController.clear();
+        _searchCtrl.clear();
         _controller.searchQuery.value = '';
       },
       borderRadius: BorderRadius.circular(8),
@@ -230,21 +273,21 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
         duration: const Duration(milliseconds: 200),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: isActive ? Theme.of(context).cardColor : Colors.transparent,
+          color: isActive ? theme.cardColor : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
-          boxShadow: isActive ? [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 4, offset: const Offset(0, 1))] : [],
+          boxShadow: isActive ? [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 4, offset: const Offset(0, 1))] : [],
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 16, color: isActive ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+            Icon(icon, size: 16, color: isActive ? activeColor : inactiveColor),
             const SizedBox(width: 6),
             Text(
               title,
               style: TextStyle(
                 fontSize: 12,
-                fontWeight: isActive ? FontWeight.bold : FontWeight.w600,
-                color: isActive ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+                fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
+                color: isActive ? activeColor : inactiveColor,
               ),
             ),
           ],
@@ -254,56 +297,69 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
   }
 
   Widget _buildCompactSearchBar() {
-    return Container(
-      height: 40,
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(10),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 6, offset: const Offset(0, 2)),
-        ],
-      ),
+    final theme = Theme.of(context);
+    return SizedBox(
+      height: 38,
       child: TextField(
-        controller: _searchTextController,
+        controller: _searchCtrl,
         onChanged: _onSearchTextChanged,
-        style: const TextStyle(fontSize: 13),
+        style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface),
         decoration: InputDecoration(
           hintText: _activeTabIndex.value == 0 ? "Search added questions..." : "Search folders or questions...",
-          hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13, fontWeight: FontWeight.normal),
-          prefixIcon: Icon(EvaIcons.searchOutline, size: 20, color: Colors.grey.shade400),
-          suffixIcon: IconButton(
-            iconSize: 18,
-            onPressed: () {
-              _searchTextController.clear();
-              _controller.searchQuery.value = '';
-              _debounceTimer?.cancel();
-              if (_activeTabIndex.value == 1) {
-                _controller.refreshDirectory();
-              } else {
-                _controller.updateDisplayQuestions();
-              }
-            },
-            icon: Icon(EvaIcons.refreshOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
-          ),
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          hintStyle: TextStyle(color: theme.disabledColor, fontSize: 12),
+          prefixIcon: Icon(Remix.search_line, size: 16, color: theme.disabledColor),
+          suffixIcon: _searchCtrl.text.isNotEmpty
+              ? IconButton(
+                  iconSize: 14,
+                  splashRadius: 20,
+                  onPressed: () {
+                    _searchCtrl.clear();
+                    _controller.searchQuery.value = '';
+                    _debounceTimer?.cancel();
+                    if (_activeTabIndex.value == 1) {
+                      _controller.refreshDirectory();
+                    } else {
+                      _controller.updateDisplayQuestions();
+                    }
+                  },
+                  icon: Icon(Remix.close_circle_fill, color: theme.disabledColor),
+                )
+              : null,
+          filled: true,
+          fillColor: theme.scaffoldBackgroundColor,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(vertical: 10),
         ),
       ),
     );
   }
 
   Widget _buildBreadcrumbs() {
+    final greyColor = Colors.grey.shade400;
+
     return Obx(() {
       List<Widget> trails = [];
       trails.add(
         InkWell(
           onTap: () => _controller.goToBreadcrumb(-1),
-          borderRadius: BorderRadius.circular(6),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 2),
-            child: Text(
-              'Root',
-              style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary, fontSize: 12),
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: _controller.breadcrumbs.isEmpty ? _primarySoft.withOpacity(0.1) : Colors.transparent,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Remix.folder_2_fill, size: 12, color: _primarySoft),
+                const SizedBox(width: 4),
+                Text(
+                  'Root',
+                  style: TextStyle(fontWeight: FontWeight.w600, color: _primarySoft, fontSize: 11),
+                ),
+              ],
             ),
           ),
         ),
@@ -313,20 +369,28 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
         bool isLast = i == _controller.breadcrumbs.length - 1;
         trails.add(
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: Icon(EvaIcons.chevronRightOutline, size: 16, color: Theme.of(context).dividerColor),
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: Icon(Remix.arrow_right_s_line, size: 12, color: greyColor),
           ),
         );
         trails.add(
           InkWell(
             onTap: isLast ? null : () => _controller.goToBreadcrumb(i),
-            borderRadius: BorderRadius.circular(6),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(color: isLast ? Theme.of(context).colorScheme.primary.withOpacity(0.1) : Colors.transparent, borderRadius: BorderRadius.circular(6)),
+            borderRadius: BorderRadius.circular(8),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: isLast ? _primarySoft.withOpacity(0.1) : Colors.transparent,
+                borderRadius: BorderRadius.circular(8),
+              ),
               child: Text(
                 _controller.breadcrumbs[i].title ?? 'Unknown',
-                style: TextStyle(fontWeight: isLast ? FontWeight.bold : FontWeight.w500, color: isLast ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface, fontSize: 12),
+                style: TextStyle(
+                  fontWeight: isLast ? FontWeight.w700 : FontWeight.w500,
+                  color: isLast ? _primarySoft : Colors.grey.shade500,
+                  fontSize: 11,
+                ),
               ),
             ),
           ),
@@ -348,7 +412,7 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
     }
 
     if (_controller.displayAddedQuestions.isEmpty) {
-      return _buildEmptyState(icon: EvaIcons.inboxOutline, title: "No Questions Added", subtitle: "Switch to 'Browse Bank' to add some.");
+      return _buildEmptyState(icon: Remix.inbox_line, title: "No Questions Added", subtitle: "Switch to 'Browse Bank' to add some.");
     }
 
     return Column(
@@ -359,24 +423,34 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
           physics: const NeverScrollableScrollPhysics(),
           padding: const EdgeInsets.only(bottom: 80),
           crossAxisCount: ResponsiveBuilder.isMobile(context) ? 1 : 2,
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
+          mainAxisSpacing: 16,
+          crossAxisSpacing: 16,
           itemCount: _controller.displayAddedQuestions.length,
           itemBuilder: (context, index) {
-            return _buildCompactQuestionCard(_controller.displayAddedQuestions[index], index);
+            return _SelectableQuestionCardWidget(
+              question: _controller.displayAddedQuestions[index],
+              index: index,
+              isAdded: _controller.addedQuestionIds.contains(_controller.displayAddedQuestions[index].id),
+              primaryColor: _primarySoft,
+              onToggleAdd: () => _controller.toggleQuestionSelection(_controller.displayAddedQuestions[index]),
+              onTap: () => _showQuestionDetailsBottomSheet(context, _controller.displayAddedQuestions[index]),
+            );
           },
         ),
         if (_controller.hasMoreAddedPages.value)
           Center(
             child: Padding(
-              padding: const EdgeInsets.all(12.0),
+              padding: const EdgeInsets.all(16.0),
               child: DynamicButton(
                 onTap: () => _controller.loadMoreAddedQuestions(),
-                builder: (isHovered) => const Text("Load More", style: TextStyle(color: Colors.white, fontSize: 12)),
+                builder: (isHovered) => const Text(
+                  "Load More",
+                  style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                ),
                 minimumSize: const Size(100, 36),
-                backgroundColor: Theme.of(context).primaryColor,
-                hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
-                borderRadius: BorderRadius.circular(8),
+                backgroundColor: _primarySoft,
+                hoverColor: _primarySoft.withOpacity(0.8),
+                borderRadius: BorderRadius.circular(10),
               ),
             ),
           ),
@@ -385,12 +459,14 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
   }
 
   Widget _buildBrowseContent() {
+    final theme = Theme.of(context);
+
     if (_controller.isLoading.value && _controller.currentGroups.isEmpty && _controller.displayQuestions.isEmpty) {
       return const SizedBox(height: 150, child: Center(child: LoadingAnimationWidget()));
     }
 
     if (_controller.currentGroups.isEmpty && _controller.displayQuestions.isEmpty && _controller.searchQuery.value.isEmpty) {
-      return _buildEmptyState(icon: EvaIcons.folderOutline, title: "Empty Folder", subtitle: "There are no questions here.");
+      return _buildEmptyState(icon: Remix.folder_open_line, title: "Empty Folder", subtitle: "There are no questions here.");
     }
 
     return Column(
@@ -398,70 +474,54 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
       children: [
         if (_controller.currentGroups.isNotEmpty) ...[
           Text(
-            "FOLDERS",
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 10, letterSpacing: 1, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+            "Folders",
+            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: theme.colorScheme.onSurface),
           ),
-          const SizedBox(height: 8),
-          GridView.builder(
+          const SizedBox(height: 12),
+          MasonryGridView.count(
             shrinkWrap: true,
             padding: EdgeInsets.zero,
             physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: ResponsiveBuilder.isMobile(context) ? 2 : 4,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-              mainAxisExtent: 45,
-            ),
+            crossAxisCount: ResponsiveBuilder.isMobile(context) ? 2 : 4,
+            crossAxisSpacing: 16,
+            mainAxisSpacing: 16,
             itemCount: _controller.currentGroups.length,
             itemBuilder: (context, index) {
               final group = _controller.currentGroups[index];
-              return InkWell(
+              return _SelectableFolderCardWidget(
+                group: group,
+                primaryColor: _primarySoft,
                 onTap: () => _controller.enterGroup(group),
-                borderRadius: BorderRadius.circular(10),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).cardColor,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.15)),
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Row(
-                    children: [
-                      const Icon(EvaIcons.folder, color: Color(0xFFFFB020), size: 20),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          group.title ?? 'Untitled',
-                          style: TextStyle(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface, fontSize: 12),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
               );
             },
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 24),
         ],
 
         if (_controller.displayQuestions.isNotEmpty) ...[
           Text(
-            "QUESTIONS",
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 10, letterSpacing: 1, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+            "Questions",
+            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: theme.colorScheme.onSurface),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           MasonryGridView.count(
             shrinkWrap: true,
             padding: const EdgeInsets.only(bottom: 80),
             physics: const NeverScrollableScrollPhysics(),
             crossAxisCount: ResponsiveBuilder.isMobile(context) ? 1 : 2,
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
+            mainAxisSpacing: 16,
+            crossAxisSpacing: 16,
             itemCount: _controller.displayQuestions.length,
             itemBuilder: (context, index) {
-              return _buildCompactQuestionCard(_controller.displayQuestions[index], index);
+              final question = _controller.displayQuestions[index];
+              return _SelectableQuestionCardWidget(
+                question: question,
+                index: index,
+                isAdded: _controller.addedQuestionIds.contains(question.id),
+                primaryColor: _primarySoft,
+                onToggleAdd: () => _controller.toggleQuestionSelection(question),
+                onTap: () => _showQuestionDetailsBottomSheet(context, question),
+              );
             },
           ),
         ],
@@ -469,22 +529,25 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
         if (_controller.searchQuery.value.isNotEmpty && _controller.displayQuestions.isEmpty && _controller.currentGroups.isEmpty)
           Center(
             child: Padding(
-              padding: const EdgeInsets.all(30.0),
-              child: Text("No matches found.", style: TextStyle(color: Colors.grey.shade500, fontSize: 13)),
+              padding: const EdgeInsets.all(40.0),
+              child: Text("No matches found for your search.", style: TextStyle(color: theme.disabledColor, fontSize: 13)),
             ),
           ),
 
         if (_controller.hasMorePages.value)
           Center(
             child: Padding(
-              padding: const EdgeInsets.all(12.0),
+              padding: const EdgeInsets.all(16.0),
               child: DynamicButton(
                 onTap: () => _controller.loadMore(),
-                builder: (isHovered) => const Text("Load More", style: TextStyle(color: Colors.white, fontSize: 12)),
+                builder: (isHovered) => const Text(
+                  "Load More",
+                  style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                ),
                 minimumSize: const Size(100, 36),
-                backgroundColor: Theme.of(context).primaryColor,
-                hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
-                borderRadius: BorderRadius.circular(8),
+                backgroundColor: _primarySoft,
+                hoverColor: _primarySoft.withOpacity(0.8),
+                borderRadius: BorderRadius.circular(10),
               ),
             ),
           ),
@@ -492,113 +555,36 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
     );
   }
 
-  // --- VERY COMPACT QUESTION CARD ---
-  Widget _buildCompactQuestionCard(QuestionModel question, int index) {
-    return Obx(() {
-      final isAdded = _controller.addedQuestionIds.contains(question.id);
-
-      return InkWell(
-        onTap: () => _showQuestionDetailsBottomSheet(context, question, index),
-        borderRadius: BorderRadius.circular(12),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: isAdded ? Theme.of(context).colorScheme.primary.withOpacity(0.04) : Theme.of(context).cardColor,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: isAdded ? Theme.of(context).colorScheme.primary.withOpacity(0.5) : Theme.of(context).dividerColor.withOpacity(0.1),
-              width: 1,
-            ),
-            boxShadow: [
-              BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 6, offset: const Offset(0, 2)),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
-                    child: Text(
-                      QuestionModel.questionTypeText(question.questionType) ?? '',
-                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
-                    ),
-                  ),
-                  InkWell(
-                    onTap: () => _controller.toggleQuestionSelection(question),
-                    borderRadius: BorderRadius.circular(6),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: isAdded ? Colors.red.withOpacity(0.1) : Theme.of(context).colorScheme.primary.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(isAdded ? Remix.delete_bin_line : Remix.add_line, size: 14, color: isAdded ? Colors.red : Theme.of(context).colorScheme.primary),
-                          const SizedBox(width: 4),
-                          Text(
-                            isAdded ? "Remove" : "Add",
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isAdded ? Colors.red : Theme.of(context).colorScheme.primary),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-
-              // Tampilan Konten Penuh
-              ViewQuestionContent(question: question),
-
-              const SizedBox(height: 10),
-              Divider(height: 1, color: Theme.of(context).dividerColor.withOpacity(0.1)),
-              const SizedBox(height: 8),
-
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    '${question.mark} Marks',
-                    style: const TextStyle(fontSize: 11, color: Colors.orange, fontWeight: FontWeight.bold),
-                  ),
-                  Icon(Remix.arrow_right_s_line, size: 16, color: Colors.grey.shade400),
-                ],
-              ),
-            ],
-          ),
-        ),
-      );
-    });
-  }
-
   Widget _buildEmptyState({required IconData icon, required String title, required String subtitle}) {
+    final theme = Theme.of(context);
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           const SizedBox(height: 40),
-          Icon(icon, size: 36, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.2)),
-          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(color: _primarySoft.withOpacity(0.05), shape: BoxShape.circle),
+            child: Icon(icon, size: 48, color: _primarySoft.withOpacity(0.4)),
+          ),
+          const SizedBox(height: 20),
           Text(
             title,
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface.withOpacity(0.8)),
           ),
-          const SizedBox(height: 4),
-          Text(subtitle, style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), fontSize: 12)),
+          const SizedBox(height: 8),
+          Text(subtitle, style: TextStyle(color: theme.disabledColor, fontSize: 13)),
         ],
       ),
     );
   }
 
   // --- DETAIL BOTTOM SHEET ---
-  void _showQuestionDetailsBottomSheet(BuildContext context, QuestionModel item, int index) {
+  void _showQuestionDetailsBottomSheet(BuildContext context, QuestionModel item) {
+    final theme = Theme.of(context);
+    final greyShade600 = Colors.grey.shade600;
+    final successColor = const Color(0xFF23C16B);
+
     showModalBottomSheet(
       context: context,
       useRootNavigator: true,
@@ -607,10 +593,10 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
       builder: (context) {
         return Container(
           constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.85),
-          padding: const EdgeInsets.only(top: 16, left: 20, right: 20, bottom: 20),
+          padding: const EdgeInsets.only(top: 16, left: 24, right: 24, bottom: 24),
           decoration: BoxDecoration(
-            color: Theme.of(context).scaffoldBackgroundColor,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+            color: theme.cardColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -620,28 +606,39 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
                 child: Container(
                   width: 40,
                   height: 5,
-                  margin: const EdgeInsets.only(bottom: 20),
-                  decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.3), borderRadius: BorderRadius.circular(10)),
+                  margin: const EdgeInsets.only(bottom: 24),
+                  decoration: BoxDecoration(color: theme.dividerColor.withOpacity(0.3), borderRadius: BorderRadius.circular(10)),
                 ),
               ),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Question Options',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface),
+                    'Question Detail',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: theme.colorScheme.onSurface),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
-                    child: Text(
-                      QuestionModel.questionTypeText(item.questionType) ?? '',
-                      style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: _warningSoft.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: _warningSoft.withOpacity(0.3)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Remix.medal_line, size: 14, color: _warningSoft),
+                        const SizedBox(width: 6),
+                        Text(
+                          '${item.mark} Marks',
+                          style: TextStyle(fontSize: 12, color: _warningSoft.withOpacity(0.9), fontWeight: FontWeight.w700),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
               Flexible(
                 child: SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
@@ -653,16 +650,16 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
 
                       if (item.questionType == QuestionType.mcqSingleAnswer || item.questionType == QuestionType.mcqMultipleAnswer) ...[
                         Text(
-                          "Answer Options:",
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.grey.shade500),
+                          "Options:",
+                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: greyShade600),
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 12),
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: Theme.of(context).cardColor,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                            color: theme.scaffoldBackgroundColor,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: theme.dividerColor.withOpacity(0.06)),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -672,73 +669,49 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
 
                               return Container(
                                 margin: const EdgeInsets.only(bottom: 8),
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                                 decoration: BoxDecoration(
-                                  color: isCorrect ? Colors.green.withOpacity(0.05) : Theme.of(context).scaffoldBackgroundColor,
-                                  border: Border.all(color: isCorrect ? Colors.green.withOpacity(0.4) : Colors.transparent),
-                                  borderRadius: BorderRadius.circular(8),
+                                  color: isCorrect ? successColor.withOpacity(0.05) : theme.cardColor,
+                                  border: Border.all(color: isCorrect ? successColor.withOpacity(0.4) : Colors.transparent),
+                                  borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
                                       '$letter.',
-                                      style: TextStyle(fontWeight: FontWeight.bold, color: isCorrect ? Colors.green.shade700 : Colors.grey.shade500, fontSize: 13),
+                                      style: TextStyle(fontWeight: FontWeight.bold, color: isCorrect ? successColor : theme.disabledColor, fontSize: 13),
                                     ),
-                                    const SizedBox(width: 10),
+                                    const SizedBox(width: 12),
                                     Expanded(
                                       child: MarkdownBody(
                                         data: opt.text ?? '',
                                         styleSheet: MarkdownStyleSheet(
-                                          p: TextStyle(fontSize: 13, height: 1.4, color: isCorrect ? Colors.green.shade800 : Theme.of(context).colorScheme.onSurface, fontWeight: isCorrect ? FontWeight.w600 : FontWeight.normal),
+                                          p: TextStyle(fontSize: 14, height: 1.5, color: isCorrect ? Colors.green.shade800 : theme.colorScheme.onSurface),
                                         ),
                                         builders: {'latex': LatexElementBuilder()},
                                         extensionSet: md.ExtensionSet([LatexBlockSyntax()], [LatexInlineSyntax()]),
                                       ),
                                     ),
-                                    if (isCorrect) ...[const SizedBox(width: 10), Icon(Icons.check_circle, color: Colors.green.shade600, size: 18)],
+                                    if (isCorrect) ...[const SizedBox(width: 10), Icon(Remix.checkbox_circle_fill, color: successColor, size: 18)],
                                   ],
                                 ),
                               );
                             }).toList(),
                           ),
                         ),
-                      ] else ...[
-                        Text(
-                          "No multiple choice options for this question type.",
-                          style: TextStyle(color: Colors.grey.shade500, fontStyle: FontStyle.italic, fontSize: 12),
-                        ),
                       ],
 
                       if (item.explanation != null && item.explanation!.trim().isNotEmpty) ...[
                         const SizedBox(height: 24),
-                        Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: Colors.blue.withOpacity(0.05),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.blue.withOpacity(0.2)),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Icon(EvaIcons.bulbOutline, color: Colors.blue.shade700, size: 16),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    "Explanation",
-                                    style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue.shade700, fontSize: 12),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Text(item.explanation!, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface, height: 1.5)),
-                            ],
-                          ),
+                        Text(
+                          "Explanation:",
+                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: greyShade600),
                         ),
+                        const SizedBox(height: 8),
+                        Text(item.explanation!, style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurface, height: 1.5)),
                       ],
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 40),
                     ],
                   ),
                 ),
@@ -747,6 +720,226 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
           ),
         );
       },
+    );
+  }
+}
+
+// =========================================================================
+// CUSTOM WIDGETS REPLICA OF QUESTION_LIST_SCREEN
+// =========================================================================
+
+class _SelectableFolderCardWidget extends StatefulWidget {
+  final QuestionGroupModel group;
+  final Color primaryColor;
+  final VoidCallback onTap;
+
+  const _SelectableFolderCardWidget({
+    required this.group,
+    required this.primaryColor,
+    required this.onTap,
+  });
+
+  @override
+  State<_SelectableFolderCardWidget> createState() => _SelectableFolderCardWidgetState();
+}
+
+class _SelectableFolderCardWidgetState extends State<_SelectableFolderCardWidget> {
+  bool isHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => isHovered = true),
+      onExit: (_) => setState(() => isHovered = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          decoration: BoxDecoration(
+            color: theme.cardColor,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: isHovered ? widget.primaryColor.withOpacity(0.4) : theme.dividerColor.withOpacity(0.06)),
+            boxShadow: isHovered ? [BoxShadow(color: widget.primaryColor.withOpacity(0.08), blurRadius: 12, offset: const Offset(0, 4))] : [BoxShadow(color: theme.shadowColor.withOpacity(0.01), blurRadius: 4, offset: const Offset(0, 2))],
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: widget.primaryColor.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(Remix.folder_2_fill, color: widget.primaryColor, size: 22),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                widget.group.title ?? 'Untitled',
+                style: TextStyle(fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface, fontSize: 13),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.left,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                widget.group.authorName ?? 'Unknown',
+                style: TextStyle(fontSize: 10, color: theme.disabledColor, fontWeight: FontWeight.w500),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.left,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SelectableQuestionCardWidget extends StatefulWidget {
+  final QuestionModel question;
+  final int index;
+  final bool isAdded;
+  final Color primaryColor;
+  final VoidCallback onToggleAdd;
+  final VoidCallback onTap;
+
+  const _SelectableQuestionCardWidget({
+    required this.question,
+    required this.index,
+    required this.isAdded,
+    required this.primaryColor,
+    required this.onToggleAdd,
+    required this.onTap,
+  });
+
+  @override
+  State<_SelectableQuestionCardWidget> createState() => _SelectableQuestionCardWidgetState();
+}
+
+class _SelectableQuestionCardWidgetState extends State<_SelectableQuestionCardWidget> {
+  bool isHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final warningColor = const Color(0xFFF6C23E);
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => isHovered = true),
+      onExit: (_) => setState(() => isHovered = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: widget.isAdded ? widget.primaryColor.withOpacity(0.02) : theme.cardColor,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: widget.isAdded ? widget.primaryColor.withOpacity(0.5) : (isHovered ? widget.primaryColor.withOpacity(0.3) : theme.dividerColor.withOpacity(0.06)),
+              width: 1,
+            ),
+            boxShadow: isHovered || widget.isAdded ? [BoxShadow(color: widget.primaryColor.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4))] : [],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(color: widget.primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
+                        child: Text(
+                          '#${widget.index + 1}',
+                          style: TextStyle(fontSize: 11, color: widget.primaryColor, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: theme.scaffoldBackgroundColor,
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: theme.dividerColor.withOpacity(0.1)),
+                        ),
+                        child: Text(
+                          QuestionModel.questionTypeText(widget.question.questionType) ?? '',
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: theme.disabledColor),
+                        ),
+                      ),
+                    ],
+                  ),
+                  InkWell(
+                    onTap: widget.onToggleAdd,
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: widget.isAdded ? Colors.red.withOpacity(0.08) : widget.primaryColor.withOpacity(0.08),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: widget.isAdded ? Colors.red.withOpacity(0.2) : widget.primaryColor.withOpacity(0.2)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(widget.isAdded ? Remix.delete_bin_4_line : Remix.add_line, size: 14, color: widget.isAdded ? Colors.redAccent : widget.primaryColor),
+                          const SizedBox(width: 6),
+                          Text(
+                            widget.isAdded ? "Remove" : "Add",
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: widget.isAdded ? Colors.redAccent : widget.primaryColor),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+
+              // Question Content
+              ViewQuestionContent(question: widget.question),
+
+              const SizedBox(height: 14),
+              Divider(height: 1, color: theme.dividerColor.withOpacity(0.06)),
+              const SizedBox(height: 12),
+
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: warningColor.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Remix.medal_line, size: 12, color: warningColor),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${widget.question.mark} Marks',
+                          style: TextStyle(fontSize: 10, color: warningColor.withOpacity(0.9), fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(Remix.arrow_right_s_line, size: 16, color: theme.disabledColor.withOpacity(0.5)),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

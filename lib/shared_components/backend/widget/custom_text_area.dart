@@ -288,13 +288,13 @@ class _CustomTextAreaState extends State<CustomTextArea> {
       decoration: BoxDecoration(
         color: cardColor,
         borderRadius: BorderRadius.circular(widget.borderRadius ?? 20),
-        boxShadow: [
-          BoxShadow(
-            color: shadowColor,
-            blurRadius: 15,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        // boxShadow: [
+        //   BoxShadow(
+        //     color: shadowColor,
+        //     blurRadius: 15,
+        //     offset: const Offset(0, 4),
+        //   ),
+        // ],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -444,7 +444,7 @@ class _CustomTextAreaState extends State<CustomTextArea> {
   // --- UNIFIED EDITOR & TOOLBAR AREA ---
   Widget _buildEditorArea(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      //margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,

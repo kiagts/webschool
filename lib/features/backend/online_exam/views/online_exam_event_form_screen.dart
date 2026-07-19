@@ -1,19 +1,14 @@
-import 'package:eva_icons_flutter/eva_icons_flutter.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/backend/widget/dropdown_search_field_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
-import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
-import 'package:skulhub/utils/helpers/app_helper.dart';
-import 'package:skulhub/utils/helpers/capitalize.dart';
 
 import '../controllers/online_exam_event_form_controller.dart';
 
@@ -45,243 +40,356 @@ class _OnlineExamEventFormScreenState extends State<OnlineExamEventFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // === THEME ADAPTATION VARIABLES ===
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    final bool isMobile = !isDesktop;
+    final Color primaryColor = Theme.of(context).primaryColor;
+    final Color scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
+    final Color cardBg = Theme.of(context).cardColor;
+
+    // Adaptive colors based on theme
+    final Color textMain = isDark ? Colors.white : Colors.black87;
+    final Color textSub = isDark ? Colors.white70 : Colors.grey.shade600;
+    final Color borderColor = isDark ? const Color(0xFF35384B) : Colors.grey.shade200;
+    final Color inputBg = isDark ? scaffoldBg : const Color(0xFFF9FAFB);
+    final Color accentGlow = primaryColor.withOpacity(isDark ? 0.05 : 0.15);
+
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: scaffoldBg,
       appBar: AppBar(
-        title: Text(
-          widget.eventId == null ? 'Create Event' : 'Edit Event',
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        centerTitle: false,
+        backgroundColor: Colors.transparent,
         elevation: 0,
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        iconTheme: IconThemeData(color: Theme.of(context).colorScheme.onSurface),
+        scrolledUnderElevation: 0,
+        iconTheme: IconThemeData(color: textMain),
+        centerTitle: true,
+        title: Text(
+          (widget.eventId == null ? 'Create Event' : 'Edit Event').toUpperCase(),
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.5),
+        ),
         leading: IconButton(
           onPressed: () => Navigator.pop(context),
-          icon: const Icon(EvaIcons.arrowBackOutline),
+          icon: const Icon(Remix.arrow_left_line, size: 22),
         ),
       ),
-      body: Obx(() {
-        if (controller.isLoading.value) {
-          return const Center(child: LoadingAnimationWidget());
-        }
-        return FormBuilder(
-          key: controller.formKey,
-          // !!! ADDED THIS LINE !!!
-          initialValue: controller.initialValues,
-          child: ResponsiveBuilder(
-            mobileBuilder: (context, constraints) => _buildContent(isMobile: true),
-            desktopBuilder: (context, constraints) => _buildContent(isMobile: false),
-          ),
-        );
-      }),
-      bottomNavigationBar: _buildBottomBar(),
-    );
-  }
-
-  Widget _buildContent({required bool isMobile}) {
-    return SingleChildScrollView(
-      padding: EdgeInsets.symmetric(vertical: 20, horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : 20),
-      child: Column(
-        children: [
-          // Section 1: General Information
-          _buildSectionCard(
-            title: 'General Info',
-            icon: EvaIcons.infoOutline,
-            color: Colors.blue,
-            child: StaggeredGrid.count(
-              crossAxisCount: isMobile ? 1 : 12,
-              mainAxisSpacing: 20,
-              crossAxisSpacing: 20,
-              children: [
-                // Title
-                StaggeredGridTile.fit(
-                  crossAxisCellCount: isMobile ? 1 : 12,
-                  child: _buildTextField(
-                    name: 'title',
-                    label: 'Event Title',
-                    hint: 'e.g. Final Exam Semester 1 2024',
-                    validators: [FormBuilderValidators.required()],
-                  ),
-                ),
-                // Description
-                StaggeredGridTile.fit(
-                  crossAxisCellCount: isMobile ? 1 : 12,
-                  child: _buildTextField(
-                    name: 'description',
-                    label: 'Description',
-                    hint: 'Instructions or details...',
-                    maxLines: 3,
-                  ),
-                ),
-                // Academic Year
-                StaggeredGridTile.fit(
-                  crossAxisCellCount: isMobile ? 1 : 4,
-                  child: Obx(
-                    () => _buildDropdownWrapper(
-                      label: 'Academic Year',
-                      child: FormBuilderDropdown<String>(
-                        name: 'running_year',
-                        decoration: _cleanInputDecoration(hint: 'Select Year'),
-                        items: controller.runningYears.map((year) {
-                          return DropdownMenuItem<String>(
-                            value: year,
-                            child: Text(year, style: AppDecoration.inputTextStyle(context)),
-                          );
-                        }).toList(),
-                        initialValue: controller.selectedYear.value,
-                        onChanged: (value) => controller.selectedYear.value = value,
-                        validator: FormBuilderValidators.required(errorText: 'Required'),
-                      ),
-                    ),
-                  ),
-                ),
-                // Semester (Updated with Custom Label)
-                StaggeredGridTile.fit(
-                  crossAxisCellCount: isMobile ? 1 : 4,
-                  child: _buildDropdownWrapper(
-                    label: 'Semester',
-                    child: DropdownSearchFieldWidget<String>(
-                      // labelText removed to avoid double labeling
-                      hintText: 'Select',
-                      selectedValue: controller.selectedSemester.value,
-                      asyncItems: (filter) async => ['Ganjil', 'Genap', '1', '2'],
-                      onChanged: (val) => controller.selectedSemester.value = val,
-                      itemAsString: (item) => item,
-                      compareFn: (item, selectedItem) => item == selectedItem,
-                    ),
-                  ),
-                ),
-                // Type (Updated with Custom Label)
-                StaggeredGridTile.fit(
-                  crossAxisCellCount: isMobile ? 1 : 4,
-                  child: _buildDropdownWrapper(
-                    label: 'Event Type',
-                    child: DropdownSearchFieldWidget<String>(
-                      // labelText removed
-                      hintText: 'Select',
-                      selectedValue: controller.selectedType.value,
-                      asyncItems: (filter) async => ['UAS', 'UTS', 'TRY_OUT', 'REMEDIAL', 'QUIZ'],
-                      onChanged: (val) => controller.selectedType.value = val,
-                      itemAsString: (item) => item,
-                      compareFn: (item, selectedItem) => item == selectedItem,
-                    ),
-                  ),
-                ),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1000), // Max Width Wrapper 1000
+          child: Container(
+            height: double.infinity, // Full height layout ke bawah layar
+            margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
+            decoration: BoxDecoration(
+              color: cardBg,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              boxShadow: [
+                if (isDesktop && !isDark) BoxShadow(color: accentGlow, blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10)),
               ],
+              border: Border.all(color: isDark ? Colors.white10 : borderColor, width: 1),
+            ),
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              child: Stack(
+                children: [
+                  // --- SINGLE CHILD SCROLL VIEW BERADA DI DALAM CARD ---
+                  SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    padding: EdgeInsets.all(isDesktop ? 32 : 24).copyWith(bottom: MediaQuery.of(context).padding.bottom + 60),
+                    child: Obx(() {
+                      if (controller.isLoading.value) {
+                        return const SizedBox.shrink(); // Ditangani oleh loading overlay di atas stack
+                      }
+                      return FormBuilder(
+                        key: controller.formKey,
+                        initialValue: controller.initialValues,
+                        child: _buildContent(
+                          isMobile: isMobile,
+                          isDark: isDark,
+                          primaryColor: primaryColor,
+                          textMain: textMain,
+                          textSub: textSub,
+                          borderColor: borderColor,
+                          inputBg: inputBg,
+                        ),
+                      );
+                    }),
+                  ),
+
+                  // Loading Overlay
+                  Obx(() {
+                    if (controller.isLoading.value) {
+                      return Container(
+                        color: cardBg.withOpacity(0.8),
+                        child: const Center(child: CupertinoActivityIndicator()),
+                      );
+                    }
+                    return const SizedBox.shrink();
+                  }),
+                ],
+              ),
             ),
           ),
-          const SizedBox(height: 20),
-
-          // Section 2: Schedule & Status
-          _buildSectionCard(
-            title: 'Schedule & Status',
-            icon: EvaIcons.calendarOutline,
-            color: Colors.orange,
-            child: StaggeredGrid.count(
-              crossAxisCount: isMobile ? 1 : 12,
-              mainAxisSpacing: 20,
-              crossAxisSpacing: 20,
-              children: [
-                StaggeredGridTile.fit(
-                  crossAxisCellCount: isMobile ? 1 : 5,
-                  child: _buildDatePicker(name: 'startDate', label: 'Start Date'),
-                ),
-                StaggeredGridTile.fit(
-                  crossAxisCellCount: isMobile ? 1 : 5,
-                  child: _buildDatePicker(name: 'endDate', label: 'End Date'),
-                ),
-                // Status (Updated with Custom Label)
-                StaggeredGridTile.fit(
-                  crossAxisCellCount: isMobile ? 1 : 2,
-                  child: _buildDropdownWrapper(
-                    label: 'Status',
-                    child: DropdownSearchFieldWidget<String>(
-                      // labelText removed
-                      hintText: 'Set Status',
-                      selectedValue: controller.selectedStatus.value,
-                      asyncItems: (filter) async => const ['DRAFT', 'PUBLISHED', 'ARCHIVED'],
-                      onChanged: (val) => controller.selectedStatus.value = val,
-                      itemAsString: (item) => item,
-                      compareFn: (item, selectedItem) => item == selectedItem,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
-
-          // Section 3: Participants
-          _buildSectionCard(
-            title: 'Participants',
-            icon: EvaIcons.peopleOutline,
-            color: Colors.purple,
-            child: _buildClassSelector(),
-          ),
-          const SizedBox(height: 100),
-        ],
+        ),
       ),
     );
   }
 
-  // --- UI Components ---
-
-  Widget _buildSectionCard({
-    required String title,
-    required IconData icon,
-    required Color color,
-    required Widget child,
+  Widget _buildContent({
+    required bool isMobile,
+    required bool isDark,
+    required Color primaryColor,
+    required Color textMain,
+    required Color textSub,
+    required Color borderColor,
+    required Color inputBg,
   }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.3)),
-        boxShadow: [
-          BoxShadow(
-            color: Theme.of(context).shadowColor.withOpacity(0.04),
-            blurRadius: 20,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: color.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // 1. GENERAL INFO SECTION
+        _buildSectionHeader('General Info', 'Event details and academic configuration', Remix.information_line, primaryColor, textMain, textSub),
+        const SizedBox(height: 24),
+
+        _buildTextField(
+          name: 'title',
+          label: 'Event Title',
+          hint: 'e.g. Final Exam Semester 1 2024',
+          validators: [FormBuilderValidators.required()],
+          textSub: textSub,
+          inputBg: inputBg,
+          borderColor: borderColor,
+        ),
+        const SizedBox(height: 16),
+
+        _buildTextField(
+          name: 'description',
+          label: 'Description',
+          hint: 'Instructions or details...',
+          maxLines: 3,
+          textSub: textSub,
+          inputBg: inputBg,
+          borderColor: borderColor,
+        ),
+        const SizedBox(height: 16),
+
+        _buildResponsiveRow(
+          isMobile: isMobile,
+          children: [
+            Expanded(
+              child: Obx(
+                () => _buildDropdownWrapper(
+                  label: 'Academic Year',
+                  textSub: textSub,
+                  child: FormBuilderDropdown<String>(
+                    name: 'running_year',
+                    decoration: _cleanInputDecoration(hint: 'Select Year', inputBg: inputBg, borderColor: borderColor),
+                    items: controller.runningYears.map((year) {
+                      return DropdownMenuItem<String>(
+                        value: year,
+                        child: Text(year, style: AppDecoration.inputTextStyle(context)),
+                      );
+                    }).toList(),
+                    initialValue: controller.selectedYear.value,
+                    onChanged: (value) => controller.selectedYear.value = value,
+                    validator: FormBuilderValidators.required(errorText: 'Required'),
                   ),
-                  child: Icon(icon, size: 18, color: color),
                 ),
-                const SizedBox(width: 12),
-                Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
-                ),
-              ],
+              ),
             ),
+            const SizedBox(width: 16, height: 16),
+            Expanded(
+              child: _buildDropdownWrapper(
+                label: 'Semester',
+                textSub: textSub,
+                child: DropdownSearchFieldWidget<String>(
+                  hintText: 'Select',
+                  selectedValue: controller.selectedSemester.value,
+                  asyncItems: (filter) async => ['Ganjil', 'Genap', '1', '2'],
+                  onChanged: (val) => controller.selectedSemester.value = val,
+                  itemAsString: (item) => item,
+                  compareFn: (item, selectedItem) => item == selectedItem,
+                ),
+              ),
+            ),
+            const SizedBox(width: 16, height: 16),
+            Expanded(
+              child: _buildDropdownWrapper(
+                label: 'Event Type',
+                textSub: textSub,
+                child: DropdownSearchFieldWidget<String>(
+                  hintText: 'Select',
+                  selectedValue: controller.selectedType.value,
+                  asyncItems: (filter) async => ['UAS', 'UTS', 'TRY_OUT', 'REMEDIAL', 'QUIZ'],
+                  onChanged: (val) => controller.selectedType.value = val,
+                  itemAsString: (item) => item,
+                  compareFn: (item, selectedItem) => item == selectedItem,
+                ),
+              ),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 32),
+        Divider(color: isDark ? Colors.white10 : Colors.grey.shade100, height: 1),
+        const SizedBox(height: 32),
+
+        // 2. SCHEDULE & STATUS SECTION
+        _buildSectionHeader('Schedule & Status', 'Set event timeline and visibility', Remix.calendar_event_line, primaryColor, textMain, textSub),
+        const SizedBox(height: 24),
+
+        _buildResponsiveRow(
+          isMobile: isMobile,
+          children: [
+            Expanded(
+              child: _buildDatePicker(
+                name: 'startDate',
+                label: 'Start Date',
+                textSub: textSub,
+                inputBg: inputBg,
+                borderColor: borderColor,
+              ),
+            ),
+            const SizedBox(width: 16, height: 16),
+            Expanded(
+              child: _buildDatePicker(
+                name: 'endDate',
+                label: 'End Date',
+                textSub: textSub,
+                inputBg: inputBg,
+                borderColor: borderColor,
+              ),
+            ),
+            const SizedBox(width: 16, height: 16),
+            Expanded(
+              child: _buildDropdownWrapper(
+                label: 'Status',
+                textSub: textSub,
+                child: DropdownSearchFieldWidget<String>(
+                  hintText: 'Set Status',
+                  selectedValue: controller.selectedStatus.value,
+                  asyncItems: (filter) async => const ['DRAFT', 'PUBLISHED', 'ARCHIVED'],
+                  onChanged: (val) => controller.selectedStatus.value = val,
+                  itemAsString: (item) => item,
+                  compareFn: (item, selectedItem) => item == selectedItem,
+                ),
+              ),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 32),
+        Divider(color: isDark ? Colors.white10 : Colors.grey.shade100, height: 1),
+        const SizedBox(height: 32),
+
+        // 3. PARTICIPANTS SECTION
+        _buildSectionHeader('Participants', 'Select targeted classes', Remix.group_line, primaryColor, textMain, textSub),
+        const SizedBox(height: 24),
+        _buildClassSelector(textSub),
+
+        const SizedBox(height: 40),
+
+        // --- TOMBOL AKSI BAWAH ---
+        Row(
+          children: [
+            Expanded(
+              flex: 1,
+              child: SizedBox(
+                height: 45,
+                child: OutlinedButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: OutlinedButton.styleFrom(
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    side: BorderSide(color: borderColor),
+                  ),
+                  child: Text(
+                    "Cancel",
+                    style: TextStyle(color: textSub, fontWeight: FontWeight.w600, fontSize: 12),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              flex: 2,
+              child: SizedBox(
+                height: 45,
+                child: Obx(
+                  () => DynamicButton(
+                    onTap: controller.isSaving.value ? null : () => controller.saveData(),
+                    backgroundColor: primaryColor,
+                    hoverColor: primaryColor.withOpacity(0.85),
+                    borderRadius: BorderRadius.circular(8),
+                    isLoading: controller.isSaving.value,
+                    builder: (isHovered) {
+                      return Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            (widget.eventId == null ? 'Save Event' : 'Update Event').toUpperCase(),
+                            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.2),
+                          ),
+                          const SizedBox(width: 8),
+                          const Icon(Remix.arrow_right_up_line, color: Colors.white, size: 16),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  // --- WIDGET HELPER: SECTION HEADER ---
+  Widget _buildSectionHeader(String title, String subtitle, IconData icon, Color primaryColor, Color textMain, Color textSub) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(color: primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
+          child: Icon(icon, color: primaryColor, size: 20),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: textMain),
+              ),
+              const SizedBox(height: 2),
+              Text(subtitle, style: TextStyle(fontSize: 11, color: textSub)),
+            ],
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-            child: Divider(color: Theme.of(context).dividerColor.withOpacity(0.5), height: 1),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-            child: child,
-          ),
-        ],
-      ),
+        ),
+      ],
+    );
+  }
+
+  // --- WIDGET HELPER: Responsive Row ---
+  Widget _buildResponsiveRow({required bool isMobile, required List<Widget> children}) {
+    if (isMobile) {
+      // Unwrap Expanded/Flexible untuk mencegah crash unbounded height pada Column di Mobile[cite: 5]
+      final mobileChildren = children.map((child) {
+        if (child is Expanded) return child.child;
+        if (child is Flexible) return child.child;
+        return child;
+      }).toList();
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: mobileChildren);
+    }
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: children);
+  }
+
+  // --- REUSABLE WIDGETS ---
+  Widget _labelWidget(String label, Color textSub) {
+    return Text(
+      label.toUpperCase(),
+      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.2),
     );
   }
 
@@ -291,67 +399,84 @@ class _OnlineExamEventFormScreenState extends State<OnlineExamEventFormScreen> {
     String? hint,
     int maxLines = 1,
     List<String? Function(String?)>? validators,
+    required Color textSub,
+    required Color inputBg,
+    required Color borderColor,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _labelWidget(label),
-        const SizedBox(height: 8),
-        FormBuilderTextField(
-          name: name,
-          maxLines: maxLines,
-          style: AppDecoration.inputTextStyle(context),
-          decoration: _cleanInputDecoration(hint: hint),
-          validator: FormBuilderValidators.compose(validators ?? []),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildDropdownWrapper({required String label, required Widget child}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _labelWidget(label),
-        const SizedBox(height: 8),
-        child,
-      ],
-    );
-  }
-
-  Widget _buildDatePicker({required String name, required String label}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _labelWidget(label),
-        const SizedBox(height: 8),
-        FormBuilderDateTimePicker(
-          name: name,
-          inputType: InputType.both,
-          format: DateFormat("dd MMM yyyy HH:mm"),
-          style: AppDecoration.inputTextStyle(context),
-          decoration: _cleanInputDecoration(
-            hint: 'Pick Date',
-            suffixIcon: Icon(EvaIcons.calendarOutline, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+        _labelWidget(label, textSub),
+        const SizedBox(height: 6),
+        SizedBox(
+          height: maxLines == 1 ? 45 : null,
+          child: FormBuilderTextField(
+            name: name,
+            maxLines: maxLines,
+            style: AppDecoration.inputTextStyle(context),
+            decoration: _cleanInputDecoration(hint: hint, inputBg: inputBg, borderColor: borderColor),
+            validator: FormBuilderValidators.compose(validators ?? []),
           ),
-          validator: FormBuilderValidators.required(),
         ),
       ],
     );
   }
 
-  Widget _buildClassSelector() {
+  Widget _buildDropdownWrapper({required String label, required Widget child, required Color textSub}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _labelWidget('Select Assigned Classes'),
+        _labelWidget(label, textSub),
+        const SizedBox(height: 6),
+        SizedBox(height: 45, child: child),
+      ],
+    );
+  }
+
+  Widget _buildDatePicker({
+    required String name,
+    required String label,
+    required Color textSub,
+    required Color inputBg,
+    required Color borderColor,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _labelWidget(label, textSub),
+        const SizedBox(height: 6),
+        SizedBox(
+          height: 45,
+          child: FormBuilderDateTimePicker(
+            name: name,
+            inputType: InputType.both,
+            format: DateFormat("dd MMM yyyy HH:mm"),
+            style: AppDecoration.inputTextStyle(context),
+            decoration: _cleanInputDecoration(
+              hint: 'Pick Date',
+              suffixIcon: Icon(Remix.calendar_event_line, size: 16, color: textSub),
+              inputBg: inputBg,
+              borderColor: borderColor,
+            ),
+            validator: FormBuilderValidators.required(),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildClassSelector(Color textSub) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _labelWidget('Select Assigned Classes', textSub),
         const SizedBox(height: 12),
         controller.availableClasses.isEmpty
             ? Padding(
                 padding: const EdgeInsets.all(8.0),
                 child: Text(
                   "No classes available.",
-                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                  style: TextStyle(color: textSub.withOpacity(0.5), fontSize: 13),
                 ),
               )
             : FormBuilderCheckboxGroup<String>(
@@ -383,107 +508,29 @@ class _OnlineExamEventFormScreenState extends State<OnlineExamEventFormScreen> {
   }
 
   // --- Styling Helpers ---
-
-  InputDecoration _cleanInputDecoration({String? hint, Widget? suffixIcon}) {
+  InputDecoration _cleanInputDecoration({String? hint, Widget? suffixIcon, required Color inputBg, required Color borderColor}) {
     return InputDecoration(
       hintText: hint,
       hintStyle: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
       filled: true,
-      fillColor: Theme.of(context).canvasColor,
+      fillColor: inputBg,
       suffixIcon: suffixIcon,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.3)),
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide(color: borderColor),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.3)),
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide(color: borderColor),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(8),
         borderSide: BorderSide(color: Theme.of(context).colorScheme.primary.withOpacity(0.5)),
       ),
       errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(8),
         borderSide: BorderSide(color: Theme.of(context).colorScheme.error.withOpacity(0.5)),
-      ),
-    );
-  }
-
-  Widget _labelWidget(String label) {
-    return Text(
-      label,
-      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-        fontWeight: FontWeight.w700,
-        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
-      ),
-    );
-  }
-
-  Widget _buildBottomBar() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        border: Border(top: BorderSide(color: Theme.of(context).dividerColor)),
-        boxShadow: [
-          BoxShadow(
-            color: Theme.of(context).shadowColor.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, -2),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          DynamicButton(
-            onTap: () => Navigator.pop(context),
-            builder: (_) => Text(
-              AppHelper.translate('cancel').toTitleCase(),
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            backgroundColor: Colors.transparent,
-          ),
-          const SizedBox(width: 16),
-          Obx(
-            () => DynamicButton(
-              onTap: controller.isSaving.value ? null : () => controller.saveData(),
-              builder: (_) => Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary,
-                  borderRadius: BorderRadius.circular(30),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Theme.of(context).colorScheme.primary.withOpacity(0.3),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (controller.isSaving.value) ...[
-                      const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
-                      const SizedBox(width: 8),
-                    ],
-                    Text(
-                      AppHelper.translate('save_changes').toTitleCase(),
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
-                    ),
-                  ],
-                ),
-              ),
-              backgroundColor: Colors.transparent,
-            ),
-          ),
-        ],
       ),
     );
   }

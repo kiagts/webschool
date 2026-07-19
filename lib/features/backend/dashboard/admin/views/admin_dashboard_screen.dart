@@ -1,35 +1,24 @@
-// admin_dashboard_screen.dart
-
-import 'dart:async'; // Ditambahkan untuk Stream Jam Live
+import 'dart:async';
 import 'package:easy_sticky_header/easy_sticky_header.dart';
-import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:fl_chart/fl_chart.dart';
-import 'package:bubble_chart/bubble_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:intl/intl.dart';
+import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp;
+
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/constans/app_constants.dart';
-// NOTE: Please verify the paths below are correct for your project structure
 import 'package:skulhub/features/backend/dashboard/calendar_component.dart';
-import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
-import 'package:skulhub/shared_components/backend/mobile_appbar.dart';
-import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import '../../../../../utils/services/app_service.dart';
 import '../../../institution_attendance/components/scanner_launcher_bottom_sheet.dart';
 import '../../announcement_tile_component.dart';
-import 'package:intl/intl.dart';
-
-// Date Picker Import
-import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp;
-
-// --- TAMBAHAN IMPORT UNTUK KEAMANAN WAKTU SEKOLAH ---
 import 'package:skulhub/controller/institution_setting_controller.dart';
-
 import '../components/today_attendance_overview_card.dart';
 import '../controllers/admin_dashboard_controller.dart';
 
@@ -42,35 +31,28 @@ class AdminDashboardScreen extends StatefulWidget {
 
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   final controller = Get.put(AdminDashboardController());
-
-  // Controller pengaturan sekolah untuk mengambil GMT
   final InstitutionSettingController _settingController = Get.find<InstitutionSettingController>();
 
-  // --- QUICK MENU STATE ---
   List<QuickMenuItem> _activeMenuOrder = [];
   bool _isLoadingMenus = true;
-
   Duration _timeOffset = Duration.zero;
 
-  // Master list of all available menus
+  // Master list menggunakan palet Vibrant Pastels yang aman untuk Light & Dark Mode
   final List<QuickMenuItem> _masterMenuList = [
-    QuickMenuItem(id: 'classroom', translationKey: 'classroom', icon: EvaIcons.inboxOutline, color: const Color(0xFF6A82FB), route: AppUrl.classroom),
-    QuickMenuItem(id: 'community', translationKey: 'community', icon: EvaIcons.bookOpenOutline, color: const Color(0xFF11998e), route: AppUrl.community),
-    QuickMenuItem(id: 'forum', translationKey: 'forum', icon: EvaIcons.messageSquareOutline, color: const Color(0xFFFF9966), route: AppUrl.forum),
-    QuickMenuItem(id: 'online_exam', translationKey: 'online_exam', icon: EvaIcons.smartphoneOutline, color: const Color(0xFF8360c3), route: AppUrl.onlineExamEvent),
-    QuickMenuItem(id: 'billing_payment', translationKey: 'billing_payment', icon: EvaIcons.creditCardOutline, color: const Color(0xFFFC5C7D), route: AppUrl.billing),
-    QuickMenuItem(id: 'support', translationKey: 'support', icon: EvaIcons.questionMarkCircleOutline, color: const Color(0xFF2ebf91), route: AppUrl.support),
-    QuickMenuItem(id: 'manage_teacher_attendance', translationKey: 'manage_teacher_attendance', icon: EvaIcons.calendarOutline, color: const Color(0xFFF2994A), route: AppUrl.manageTeacherAttendance),
-    QuickMenuItem(id: 'subject_attendance_teacher_report', translationKey: 'subject_attendance_teacher_report', icon: EvaIcons.clipboardOutline, color: const Color(0xFF56CCF2), route: AppUrl.subjectAttendanceTeacherReport),
-    QuickMenuItem(id: 'subject_attendance_student_report', translationKey: 'subject_attendance_student_report', icon: EvaIcons.fileTextOutline, color: const Color(0xFF2D9CDB), route: AppUrl.subjectAttendanceStudentReport),
-    QuickMenuItem(id: 'student_marks', translationKey: 'student_marks', icon: EvaIcons.awardOutline, color: const Color(0xFF9B51E0), route: AppUrl.studentMarksManagement),
-    QuickMenuItem(id: 'master_management', translationKey: 'master_management', icon: EvaIcons.gridOutline, color: const Color(0xFF5B8DEF), route: AppUrl.masterManagement),
-    QuickMenuItem(id: 'school_setting', translationKey: 'school_setting', icon: EvaIcons.settingsOutline, color: const Color(0xFF607D8B), route: AppUrl.setting),
+    QuickMenuItem(id: 'classroom', translationKey: 'classroom', icon: Remix.inbox_line, color: const Color(0xFF6C91F2), route: AppUrl.classroom),
+    QuickMenuItem(id: 'community', translationKey: 'community', icon: Remix.book_open_line, color: const Color(0xFF51C790), route: AppUrl.community),
+    QuickMenuItem(id: 'forum', translationKey: 'forum', icon: Remix.message_2_line, color: const Color(0xFFFF7E84), route: AppUrl.forum),
+    QuickMenuItem(id: 'online_exam', translationKey: 'online_exam', icon: Remix.smartphone_line, color: const Color(0xFFA17AF2), route: AppUrl.onlineExamEvent),
+    QuickMenuItem(id: 'billing_payment', translationKey: 'billing_payment', icon: Remix.bank_card_line, color: const Color(0xFFF282B9), route: AppUrl.billing),
+    QuickMenuItem(id: 'support', translationKey: 'support', icon: Remix.question_line, color: const Color(0xFF38B2AC), route: AppUrl.support),
+    QuickMenuItem(id: 'manage_teacher_attendance', translationKey: 'manage_teacher_attendance', icon: Remix.calendar_event_line, color: const Color(0xFFF9AC53), route: AppUrl.manageTeacherAttendance),
+    QuickMenuItem(id: 'subject_attendance_teacher_report', translationKey: 'subject_attendance_teacher_report', icon: Remix.clipboard_line, color: const Color(0xFF4A90E2), route: AppUrl.subjectAttendanceTeacherReport),
+    QuickMenuItem(id: 'subject_attendance_student_report', translationKey: 'subject_attendance_student_report', icon: Remix.file_text_line, color: const Color(0xFFE2A45C), route: AppUrl.subjectAttendanceStudentReport),
+    QuickMenuItem(id: 'student_marks', translationKey: 'student_marks', icon: Remix.award_line, color: const Color(0xFF788896), route: AppUrl.studentMarksManagement),
+    QuickMenuItem(id: 'master_management', translationKey: 'master_management', icon: Remix.grid_line, color: const Color(0xFF5B8DEF), route: AppUrl.masterManagement),
+    QuickMenuItem(id: 'school_setting', translationKey: 'school_setting', icon: Remix.settings_3_line, color: const Color(0xFF90A4AE), route: AppUrl.setting),
   ];
 
-  // ====================================================================
-  // GETTER WAKTU ABSOLUT SEKOLAH
-  // ====================================================================
   DateTime get _trueSchoolTime {
     final trueNowUtc = DateTime.now().toUtc().add(_timeOffset);
     final int schoolGmtOffset = _settingController.schoolSetting.value?.gmtOffset ?? 7;
@@ -87,18 +69,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   Future<void> _syncTimeOffset() async {
     try {
-      // Ambil UTC dari server
       final internetTimeUtc = await AppService.getInternetTime(returnUtc: true);
-      if (internetTimeUtc != null) {
-        if (mounted) {
-          setState(() {
-            // Hitung selisih waktu
-            _timeOffset = internetTimeUtc.difference(DateTime.now().toUtc());
-          });
-        }
+      if (internetTimeUtc != null && mounted) {
+        setState(() => _timeOffset = internetTimeUtc.difference(DateTime.now().toUtc()));
       }
     } catch (e) {
-      debugPrint("Gagal sync waktu internet di staff dashboard: $e");
+      debugPrint("Gagal sync waktu: $e");
     }
   }
 
@@ -108,86 +84,112 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
     if (savedIds != null && savedIds.isNotEmpty) {
       _activeMenuOrder = savedIds.map((id) => _masterMenuList.firstWhere((item) => item.id == id, orElse: () => _masterMenuList.first)).toSet().toList();
-
       for (var item in _masterMenuList) {
-        if (!_activeMenuOrder.any((active) => active.id == item.id)) {
-          _activeMenuOrder.add(item);
-        }
+        if (!_activeMenuOrder.any((active) => active.id == item.id)) _activeMenuOrder.add(item);
       }
     } else {
       _activeMenuOrder = List.from(_masterMenuList);
     }
-
-    if (mounted) {
-      setState(() {
-        _isLoadingMenus = false;
-      });
-    }
+    if (mounted) setState(() => _isLoadingMenus = false);
   }
 
   Future<void> _saveMenuOrder() async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
-    List<String> idsToSave = _activeMenuOrder.map((item) => item.id).toList();
-    await prefs.setStringList('quick_menu_order', idsToSave);
+    await prefs.setStringList('quick_menu_order', _activeMenuOrder.map((item) => item.id).toList());
   }
 
   @override
   void dispose() {
-    super.dispose();
     Get.delete<AdminDashboardController>();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    final theme = Theme.of(context);
+
     return Scaffold(
-      backgroundColor: ResponsiveBuilder.isDesktop(context) ? Theme.of(context).canvasColor : Theme.of(context).cardColor,
-      body: ResponsiveBuilder(
-        mobileBuilder: (context, constraints) => _mobileBuilder(),
-        tabletBuilder: (context, constraints) => _tabletBuilder(),
-        desktopBuilder: (context, constraints) => _desktopBuilder(),
+      backgroundColor: Colors.transparent,
+      body: Container(
+        decoration: BoxDecoration(
+          color: theme.cardColor,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: isDesktop ? Border.all(color: theme.dividerColor.withOpacity(0.04), width: 1.0) : null,
+          boxShadow: !isDesktop ? [BoxShadow(color: theme.shadowColor.withOpacity(0.015), blurRadius: 15, offset: const Offset(0, -2))] : null,
+        ),
+        child: ClipRRect(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          child: ResponsiveBuilder(
+            mobileBuilder: (context, constraints) => _mobileBuilder(),
+            tabletBuilder: (context, constraints) => _tabletBuilder(),
+            desktopBuilder: (context, constraints) => _desktopBuilder(),
+          ),
+        ),
       ),
     );
   }
 
-  // --- Layout Builders ---
+  Widget _buildSectionTitle(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Dashboard Overview',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.5,
+            color: theme.colorScheme.onSurface,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Monitor institution activities and daily attendance summary',
+          style: TextStyle(fontSize: 12, color: theme.disabledColor, height: 1.4),
+        ),
+      ],
+    );
+  }
+
+  // --- LAYOUT BUILDERS ---
 
   Widget _mobileBuilder() {
     return StickyHeader(
       child: CustomScrollView(
         slivers: [
-          //const MobileSliverAppbar(),
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.all(kSpacing),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // 1. LIVE CLOCK & SCANNER BUTTON
-                  _buildOperationalHeader(context),
-                  const SizedBox(height: 24),
+                  _buildSectionTitle(context),
+                  const SizedBox(height: 20),
 
-                  // 2. TODAY ATTENDANCE OVERVIEW CARD
+                  _buildOperationalHeader(context),
+                  const SizedBox(height: 16),
                   const TodayAttendanceOverviewCard(),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 20),
 
                   _buildSummaryGrid(crossAxisCount: 2),
-                  const SizedBox(height: 30),
+                  const SizedBox(height: 24),
                   AnnouncementTilePage(),
-                  const SizedBox(height: kSpacing),
+                  const SizedBox(height: 24),
                   _buildAdminMenuGrid(context),
-                  const SizedBox(height: kSpacing),
+                  const SizedBox(height: 24),
 
-                  AspectRatio(aspectRatio: 1, child: _buildAdmissionPieChart()),
-                  const SizedBox(height: kSpacing),
-                  AspectRatio(aspectRatio: 1, child: _buildAttendanceBarChart()),
-                  const SizedBox(height: kSpacing),
-                  AspectRatio(aspectRatio: 3 / 2, child: _buildMonthlyGrowthChart()),
-                  const SizedBox(height: kSpacing),
+                  AspectRatio(aspectRatio: 1.2, child: _buildDemographicsChart()),
+                  const SizedBox(height: 16),
+                  AspectRatio(aspectRatio: 1.2, child: _buildAdmissionPieChart()),
+                  const SizedBox(height: 16),
                   AspectRatio(aspectRatio: 1, child: _buildDailyAttendanceChart()),
-                  const SizedBox(height: kSpacing),
+                  const SizedBox(height: 16),
+                  AspectRatio(aspectRatio: 1.2, child: _buildMonthlyGrowthChart()),
+                  const SizedBox(height: 16),
 
                   _buildCalendarSection(),
-                  const SafeArea(top: false, child: SizedBox.shrink()),
                 ],
               ),
             ),
@@ -198,223 +200,187 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Widget _tabletBuilder() {
-    return Column(
-      children: [
-        //const MobileAppbar(),
-        Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(kSpacing * 2),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionTitle(context),
+          const SizedBox(height: 20),
+
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(flex: 3, child: _buildOperationalHeader(context)),
+              const SizedBox(width: 16),
+              const Expanded(flex: 5, child: TodayAttendanceOverviewCard()),
+            ],
+          ),
+          const SizedBox(height: 20),
+          _buildSummaryGrid(crossAxisCount: 4),
+          const SizedBox(height: 24),
+          AnnouncementTilePage(),
+          const SizedBox(height: 24),
+          _buildAdminMenuGrid(context),
+          const SizedBox(height: 20),
+
+          SizedBox(
+            height: 300,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // 1. LIVE CLOCK & SCANNER BUTTON
-                _buildOperationalHeader(context),
-                const SizedBox(height: 24),
-
-                // 2. TODAY ATTENDANCE OVERVIEW CARD
-                const TodayAttendanceOverviewCard(),
-                const SizedBox(height: 24),
-
-                _buildSummaryGrid(crossAxisCount: 4),
-                const SizedBox(height: 30),
-                AnnouncementTilePage(),
-                const SizedBox(height: kSpacing * 2),
-                _buildAdminMenuGrid(context),
-                const SizedBox(height: kSpacing * 2),
-
-                // Row 1: Pie + Overall Radar
-                SizedBox(
-                  height: 350,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(flex: 3, child: _buildAdmissionPieChart()),
-                      const SizedBox(width: kSpacing),
-                      Expanded(flex: 4, child: _buildAttendanceBarChart()),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: kSpacing * 2),
-
-                // Row 2: Monthly Growth + Daily Stats
-                SizedBox(
-                  height: 350,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(flex: 4, child: _buildMonthlyGrowthChart()),
-                      const SizedBox(width: kSpacing),
-                      Expanded(flex: 3, child: _buildDailyAttendanceChart()),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: kSpacing * 2),
-
-                // Row 3: Calendar + Announcements
-                _buildCalendarSection(),
+                Expanded(flex: 2, child: _buildDemographicsChart()),
+                const SizedBox(width: 16),
+                Expanded(flex: 2, child: _buildAdmissionPieChart()),
               ],
             ),
           ),
-        ),
-      ],
+          const SizedBox(height: 16),
+
+          SizedBox(
+            height: 300,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(flex: 3, child: _buildDailyAttendanceChart()),
+                const SizedBox(width: 16),
+                Expanded(flex: 4, child: _buildMonthlyGrowthChart()),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          _buildCalendarSection(),
+        ],
+      ),
     );
   }
 
   Widget _desktopBuilder() {
-    return Column(
-      children: [
-        //const DesktopAppBar(),
-        Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(kSpacing * 2),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionTitle(context),
+          const SizedBox(height: 24),
+
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // 1. LIVE CLOCK & SCANNER BUTTON
-                _buildOperationalHeader(context),
-                const SizedBox(height: 24),
-
-                // 2. TODAY ATTENDANCE OVERVIEW CARD
-                const TodayAttendanceOverviewCard(),
-                const SizedBox(height: 24),
-
-                _buildSummaryGrid(crossAxisCount: 4),
-                const SizedBox(height: 40),
-                AnnouncementTilePage(),
-                const SizedBox(height: 40),
-                _buildAdminMenuGrid(context),
-                const SizedBox(height: kSpacing * 2),
-
-                // Row 1: Pie + Overall Radar
-                SizedBox(
-                  height: 350,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(flex: 1, child: _buildAdmissionPieChart()),
-                      const SizedBox(width: kSpacing),
-                      Expanded(flex: 2, child: _buildAttendanceBarChart()),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: kSpacing * 2),
-
-                // Row 2: Monthly Growth + Daily Stats
-                SizedBox(
-                  height: 350,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(flex: 2, child: _buildMonthlyGrowthChart()),
-                      const SizedBox(width: kSpacing),
-                      Expanded(flex: 1, child: _buildDailyAttendanceChart()),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: kSpacing * 2),
-
-                _buildCalendarSection(),
+                Expanded(flex: 3, child: _buildOperationalHeader(context)),
+                const SizedBox(width: 16),
+                const Expanded(flex: 6, child: TodayAttendanceOverviewCard()),
               ],
             ),
           ),
-        ),
-      ],
-    );
-  }
+          const SizedBox(height: 20),
 
-  // ====================================================================
-  // --- KOMPONEN: OPERATIONAL HEADER (LIVE CLOCK + SCANNER) ---
-  // ====================================================================
-  Widget _buildOperationalHeader(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.all(ResponsiveBuilder.isDesktop(context) ? 20 : 16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Theme.of(context).primaryColor, Theme.of(context).primaryColor.withOpacity(0.8)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Theme.of(context).primaryColor.withOpacity(0.3),
-            blurRadius: 15,
-            offset: const Offset(0, 8),
+          _buildSummaryGrid(crossAxisCount: 4),
+          const SizedBox(height: 24),
+          AnnouncementTilePage(),
+          const SizedBox(height: 24),
+          _buildAdminMenuGrid(context),
+          const SizedBox(height: 24),
+
+          // BARIS 1: Demografi | Admission | Daily Present
+          SizedBox(
+            height: 320,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(flex: 2, child: _buildDemographicsChart()),
+                const SizedBox(width: 16),
+                Expanded(flex: 2, child: _buildAdmissionPieChart()),
+                const SizedBox(width: 16),
+                Expanded(flex: 4, child: _buildDailyAttendanceChart()),
+              ],
+            ),
           ),
+          const SizedBox(height: 16),
+
+          // BARIS 2: Monthly Attendance Stack (Lebih lebar karena Overall dihapus)
+          SizedBox(
+            height: 320,
+            child: _buildMonthlyGrowthChart(),
+          ),
+          const SizedBox(height: 16),
+
+          _buildCalendarSection(),
         ],
       ),
-      child: ResponsiveBuilder(
-        mobileBuilder: (context, constraints) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildLiveClockContent(),
-              const SizedBox(height: 20),
-              _buildScannerLauncherButton(isExpanded: true),
-            ],
-          );
-        },
-        tabletBuilder: (context, constraints) => _buildOperationalHeaderDesktop(),
-        desktopBuilder: (context, constraints) => _buildOperationalHeaderDesktop(),
+    );
+  }
+
+  // --- OPERATIONAL HEADER ---
+  Widget _buildOperationalHeader(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: isDark ? theme.scaffoldBackgroundColor.withOpacity(0.5) : const Color(0xFFF9FAFF),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFF6C91F2).withOpacity(0.12), width: 1.0),
+        boxShadow: [BoxShadow(color: theme.shadowColor.withOpacity(0.02), blurRadius: 16, offset: const Offset(0, 4))],
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Expanded(child: _buildLiveClockContent(context)),
+          _buildScannerLauncherButton(context),
+        ],
       ),
     );
   }
 
-  Widget _buildOperationalHeaderDesktop() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        _buildLiveClockContent(),
-        _buildScannerLauncherButton(isExpanded: false),
-      ],
-    );
-  }
-
-  Widget _buildLiveClockContent() {
+  Widget _buildLiveClockContent(BuildContext context) {
     return StreamBuilder(
       stream: Stream.periodic(const Duration(seconds: 1)),
       builder: (context, snapshot) {
-        // PENTING: Gunakan Waktu Sekolah, bukan UTC.toLocal()
         final timeNow = _trueSchoolTime;
-
+        final dateString = DateFormat('dd MMMM yyyy').format(timeNow);
         final timeString = DateFormat('HH:mm:ss').format(timeNow);
-        final dateString = DateFormat('EEEE, dd MMMM yyyy').format(timeNow);
+        final dayString = DateFormat('EEEE').format(timeNow);
+
+        final softAccent = const Color(0xFF6C91F2);
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.2),
-                borderRadius: BorderRadius.circular(10),
+                color: softAccent.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(6),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: const BoxDecoration(color: Colors.greenAccent, shape: BoxShape.circle),
-                  ),
-                  const SizedBox(width: 8),
-                  const Text(
+                  Icon(Remix.time_line, color: softAccent, size: 10),
+                  const SizedBox(width: 4),
+                  Text(
                     "WAKTU SISTEM",
-                    style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w500, letterSpacing: 1.0),
+                    style: TextStyle(color: softAccent, fontSize: 9, fontWeight: FontWeight.w600, letterSpacing: 0.5),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 12),
-            Text(
-              timeString,
-              style: TextStyle(color: Colors.white, fontSize: ResponsiveBuilder.isDesktop(context) ? 34 : 28, fontWeight: FontWeight.w800, letterSpacing: 2.0, height: 1.0),
-            ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 16),
             Text(
               dateString,
-              style: TextStyle(color: Colors.white.withOpacity(0.85), fontSize: ResponsiveBuilder.isDesktop(context) ? 13 : 11, fontWeight: FontWeight.w500, letterSpacing: 0.5),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: ResponsiveBuilder.isDesktop(context) ? 26 : 22, fontWeight: FontWeight.w300, letterSpacing: -0.5, height: 1.1),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              "$dayString • $timeString",
+              style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12, fontWeight: FontWeight.w400, letterSpacing: 0.2),
             ),
           ],
         );
@@ -422,89 +388,61 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  Widget _buildScannerLauncherButton({required bool isExpanded}) {
+  Widget _buildScannerLauncherButton(BuildContext context) {
+    final softAccent = const Color(0xFF6C91F2);
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: () {
-          // Memanggil ScannerLauncher dari bottom sheet file
-          ScannerLauncher.showOptions(context);
-        },
-        borderRadius: BorderRadius.circular(20),
+        onTap: () => ScannerLauncher.showOptions(context),
+        borderRadius: BorderRadius.circular(8),
         child: Container(
-          width: isExpanded ? double.infinity : null,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), // Padding lebih compact
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.15), // Efek kaca (Glassmorphism)
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.white.withOpacity(0.3), width: 1), // Garis luar putih tipis
+            color: softAccent.withOpacity(0.1),
+            border: Border.all(color: softAccent.withOpacity(0.3), width: 1),
+            borderRadius: BorderRadius.circular(8),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.qr_code_scanner_rounded, color: Colors.white, size: 18),
-              const SizedBox(width: 8),
-              const Text(
-                "Buka Scanner", // Teks dipersingkat agar lebih compact
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13,
-                  letterSpacing: 0.5,
-                ),
+              Icon(Remix.qr_scan_2_line, color: softAccent, size: 14),
+              const SizedBox(width: 6),
+              Text(
+                "Buka Absensi",
+                style: TextStyle(color: softAccent, fontWeight: FontWeight.w500, fontSize: 11),
               ),
-              if (!isExpanded) ...[
-                const SizedBox(width: 12),
-                const Icon(EvaIcons.arrowIosForwardOutline, color: Colors.white, size: 16),
-              ],
             ],
           ),
         ),
       ),
     );
   }
-  // ====================================================================
 
-  // --- Quick Menu Components ---
-
+  // --- QUICK MENU ---
   Widget _buildAdminMenuGrid(BuildContext context) {
-    if (_isLoadingMenus) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 20),
-        child: Center(child: CircularProgressIndicator()),
-      );
-    }
+    if (_isLoadingMenus) return const Center(child: CircularProgressIndicator());
 
     return LayoutBuilder(
       builder: (context, constraints) {
         bool isDesktop = ResponsiveBuilder.isDesktop(context);
         bool isTablet = ResponsiveBuilder.isTablet(context);
-        bool isMobile = ResponsiveBuilder.isMobile(context);
 
-        // 6 Columns for Desktop, 4 for Tablet, 3 for Mobile
-        int crossAxisCount = isDesktop ? 6 : (isTablet ? 4 : 3);
-        double gridSpacing = isMobile ? 8.0 : 12.0;
+        int crossAxisCount = isDesktop ? 5 : (isTablet ? 3 : 2);
+        double gridSpacing = 12.0;
+        double itemWidth = (constraints.maxWidth - (gridSpacing * (crossAxisCount - 1))) / crossAxisCount;
+        int limit = isDesktop ? 9 : (isTablet ? 8 : 7);
 
-        double totalSpacing = gridSpacing * (crossAxisCount - 1);
-        double itemWidth = (constraints.maxWidth - totalSpacing) / crossAxisCount;
-
-        // Ensure exactly 11 for Desktop, 7 for Tablet, and 8 for Mobile
-        int limit = isDesktop ? 11 : (isTablet ? 7 : 8);
-
-        // Take the top items to leave room for the final "More" button
         List<QuickMenuItem> displayMenus = _activeMenuOrder.take(limit).toList();
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              AppHelper.translate('quick_menu').toTitleCase(),
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+              "Quick Menu",
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
             ),
-            SizedBox(height: isMobile ? 10 : 15),
+            const SizedBox(height: 12),
             Wrap(
               spacing: gridSpacing,
               runSpacing: gridSpacing,
@@ -518,11 +456,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     onTap: () => context.go(item.route),
                   ),
                 ),
-                // The "More" Button
                 _buildMenuCard(
                   title: AppHelper.translate("more").toTitleCase(),
-                  icon: EvaIcons.gridOutline,
-                  color: Theme.of(context).iconTheme.color?.withOpacity(0.5) ?? Colors.grey.shade500,
+                  icon: Remix.function_line,
+                  color: Theme.of(context).disabledColor,
                   width: itemWidth,
                   onTap: () => _showMoreMenuBottomSheet(context),
                 ),
@@ -534,15 +471,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  Widget _buildMenuCard({
-    required String title,
-    required IconData icon,
-    required Color color,
-    required VoidCallback onTap,
-    double? width,
-  }) {
-    bool isMobile = ResponsiveBuilder.isMobile(context);
-
+  Widget _buildMenuCard({required String title, required IconData icon, required Color color, required VoidCallback onTap, double? width}) {
+    final theme = Theme.of(context);
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -550,30 +480,30 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         borderRadius: BorderRadius.circular(12),
         child: Container(
           width: width,
-          padding: EdgeInsets.symmetric(vertical: isMobile ? 12 : 16, horizontal: 4),
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
           decoration: BoxDecoration(
-            color: Colors.transparent,
+            color: color.withOpacity(0.08),
             borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: color.withOpacity(0.15), width: 1.0),
           ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+          child: Row(
             children: [
-              Icon(
-                icon,
-                color: color,
-                size: isMobile ? 26 : 32,
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: theme.cardColor,
+                  borderRadius: BorderRadius.circular(8),
+                  boxShadow: [BoxShadow(color: color.withOpacity(0.2), blurRadius: 4, offset: const Offset(0, 2))],
+                ),
+                child: Icon(icon, color: color, size: 16),
               ),
-              SizedBox(height: isMobile ? 8 : 12),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontWeight: FontWeight.w500,
-                  fontSize: isMobile ? 10 : 12,
-                  height: 1.2,
-                  color: Theme.of(context).textTheme.bodyLarge?.color,
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(fontWeight: FontWeight.w500, fontSize: 11, color: theme.colorScheme.onSurface),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
@@ -587,126 +517,77 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      useRootNavigator: true,
       backgroundColor: Theme.of(context).cardColor,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (context) {
-        return _MoreMenuSheet(
-          menus: _activeMenuOrder,
-          onReorder: (oldIndex, newIndex) {
-            setState(() {
-              if (newIndex > oldIndex) newIndex -= 1;
-              final item = _activeMenuOrder.removeAt(oldIndex);
-              _activeMenuOrder.insert(newIndex, item);
-              _saveMenuOrder(); // Saves to SharedPreferences on drop
-            });
-          },
-          onMenuTap: (route) {
-            Navigator.pop(context);
-            context.go(route);
-          },
-        );
-      },
+      builder: (context) => _MoreMenuSheet(
+        menus: _activeMenuOrder,
+        onReorder: (oldIndex, newIndex) {
+          setState(() {
+            if (newIndex > oldIndex) newIndex -= 1;
+            final item = _activeMenuOrder.removeAt(oldIndex);
+            _activeMenuOrder.insert(newIndex, item);
+            _saveMenuOrder();
+          });
+        },
+        onMenuTap: (route) {
+          Navigator.pop(context);
+          context.go(route);
+        },
+      ),
     );
   }
 
-  // --- Charts and Grids ---
-
+  // --- STATS GRIDS ---
   Widget _buildSummaryGrid({required int crossAxisCount}) {
     return Obx(() {
       final stats = [
-        _StatData(
-          AppHelper.translate("students").toTitleCase(),
-          controller.totalStudents.value.toString(),
-          EvaIcons.people,
-          const Color(0xFFD6DFFF),
-          const Color(0xFF6A82FB),
-        ),
-        _StatData(
-          AppHelper.translate("teachers").toTitleCase(),
-          controller.totalTeachers.value.toString(),
-          EvaIcons.person,
-          const Color(0xFFC7F0E6),
-          const Color(0xFF1CB59C),
-        ),
-        _StatData(
-          AppHelper.translate("classrooms").toTitleCase(),
-          controller.totalClassrooms.value.toString(),
-          EvaIcons.grid,
-          const Color(0xFFFFD6E0),
-          const Color(0xFFF05A7E),
-        ),
-        _StatData(
-          AppHelper.translate("subjects").toTitleCase(),
-          controller.totalSubjects.value.toString(),
-          EvaIcons.book,
-          const Color(0xFFFFE8B3),
-          const Color(0xFFF59E0B),
-        ),
+        _StatData("Total Students", controller.totalStudents.value.toString(), Remix.user_3_line, const Color(0xFF6C91F2)),
+        _StatData("Total Teachers", controller.totalTeachers.value.toString(), Remix.presentation_line, const Color(0xFF51C790)),
+        _StatData("Total Classrooms", controller.totalClassrooms.value.toString(), Remix.building_4_line, const Color(0xFFFF7E84)),
+        _StatData("Total Subjects", controller.totalSubjects.value.toString(), Remix.book_read_line, const Color(0xFFA17AF2)),
       ];
 
       return LayoutBuilder(
         builder: (context, constraints) {
-          double width = (constraints.maxWidth - (kSpacing * (crossAxisCount - 1))) / crossAxisCount;
-          double itemWidth = (width > 120) ? width : constraints.maxWidth;
+          double totalSpacing = 16.0 * (crossAxisCount - 1);
+          double width = (constraints.maxWidth - totalSpacing) / crossAxisCount;
 
           return Wrap(
-            spacing: kSpacing,
-            runSpacing: kSpacing,
+            spacing: 16,
+            runSpacing: 16,
             children: stats.map((stat) {
               return Container(
-                width: itemWidth,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: stat.backgroundColor,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: stat.accentColor.withOpacity(0.4),
-                    width: 1.5,
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                width: width,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                decoration: _cardDecoration(context),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.6),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Icon(stat.icon, color: stat.accentColor, size: 22),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(color: stat.accentColor.withOpacity(0.15), borderRadius: BorderRadius.circular(8)),
-                          child: Text(
-                            AppHelper.translate("active").toTitleCase(),
-                            style: TextStyle(color: stat.accentColor, fontSize: 10, fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                      ],
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: stat.color.withOpacity(0.12)),
+                      child: Icon(stat.icon, color: stat.color, size: 18),
                     ),
-                    const SizedBox(height: 16),
-                    Text(
-                      stat.value,
-                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: stat.accentColor,
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            stat.title,
+                            style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 11, fontWeight: FontWeight.w400),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            stat.value,
+                            style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 18, fontWeight: FontWeight.w600),
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      stat.title,
-                      style: TextStyle(
-                        color: stat.accentColor.withOpacity(0.8),
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
@@ -718,57 +599,94 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     });
   }
 
-  Widget _buildAdmissionPieChart() {
+  // --- CHART 1: STUDENT DEMOGRAPHICS ---
+  Widget _buildDemographicsChart() {
     return Container(
-      padding: const EdgeInsets.all(kSpacing),
+      padding: const EdgeInsets.all(16),
       decoration: _cardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(AppHelper.translate("admission_behaviour").toTitleCase(), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 15),
+          Text(
+            "Student Demographics",
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
+          ),
+          const SizedBox(height: 16),
           Expanded(
             child: Obx(() {
-              final data = controller.admissionStatusDistribution;
-              if (data.isEmpty) return Center(child: Text(AppHelper.translate("no_data").toTitleCase()));
+              final data = controller.studentDemographics;
+              if (data.isEmpty) return const Center(child: Text("No Data"));
+
+              double total = data.values.fold(0, (sum, item) => sum + item);
 
               return Row(
                 children: [
                   Expanded(
-                    child: PieChart(
-                      PieChartData(
-                        sectionsSpace: 2,
-                        centerSpaceRadius: 40,
-                        sections: data.entries.map((e) {
-                          return PieChartSectionData(
-                            color: _getColorForAdmissionStatus(e.key),
-                            value: e.value,
-                            title: '${e.value.toInt()}',
-                            radius: 50,
-                            titleStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
-                          );
-                        }).toList(),
-                      ),
+                    flex: 3,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        PieChart(
+                          PieChartData(
+                            sectionsSpace: 4,
+                            centerSpaceRadius: 40,
+                            sections: data.entries.map((e) {
+                              Color color;
+                              if (e.key == 'male')
+                                color = const Color(0xFF6C91F2);
+                              else if (e.key == 'female')
+                                color = const Color(0xFFFF7E84);
+                              else
+                                color = const Color(0xFF90A4AE); // unspecified
+                              return PieChartSectionData(color: color, value: e.value, radius: 20, showTitle: false);
+                            }).toList(),
+                          ),
+                        ),
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              total.toInt().toString(),
+                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface),
+                            ),
+                            Text("Siswa", style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor)),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: data.entries
-                        .map(
-                          (e) => Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 4),
-                            child: Row(
-                              children: [
-                                CircleAvatar(backgroundColor: _getColorForAdmissionStatus(e.key), radius: 4),
-                                const SizedBox(width: 8),
-                                Text("${e.key.toTitleCase()} (${e.value.toInt()})", style: const TextStyle(fontSize: 11)),
-                              ],
+                  const SizedBox(width: 16),
+                  Expanded(
+                    flex: 2,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: data.entries
+                          .where((e) => e.value > 0)
+                          .map(
+                            (e) => Padding(
+                              // Jangan tampilkan if 0
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              child: Row(
+                                children: [
+                                  Icon(Icons.circle, size: 8, color: e.key == 'male' ? const Color(0xFF6C91F2) : (e.key == 'female' ? const Color(0xFFFF7E84) : const Color(0xFF90A4AE))),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      e.key == 'unspecified' ? 'Belum diset' : e.key.toTitleCase(),
+                                      style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w400),
+                                    ),
+                                  ),
+                                  Text(
+                                    "${e.value.toInt()}",
+                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                        )
-                        .toList(),
+                          )
+                          .toList(),
+                    ),
                   ),
                 ],
               );
@@ -779,129 +697,74 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  Widget _buildAttendanceBarChart() {
+  // --- CHART 2: ADMISSION BEHAVIOUR ---
+  Widget _buildAdmissionPieChart() {
     return Container(
-      padding: const EdgeInsets.all(kSpacing),
+      padding: const EdgeInsets.all(16),
       decoration: _cardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(AppHelper.translate("overall_attendance").toTitleCase(), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-              Obx(() {
-                final range = controller.selectedAttendanceRange.value;
-                final String label = range == null ? AppHelper.translate("all_time").toTitleCase() : "${DateFormat('d MMM').format(range.start)} - ${DateFormat('d MMM').format(range.end)}";
-
-                return TextButton.icon(
-                  onPressed: () => _pickDateRange(context),
-                  icon: Icon(EvaIcons.calendarOutline, size: 16, color: Theme.of(context).primaryColor),
-                  label: Text(label, style: const TextStyle(fontSize: 12)),
-                  style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
-                );
-              }),
-            ],
+          Text(
+            "Admission Behaviour",
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
           ),
-          const SizedBox(height: 15),
+          const SizedBox(height: 16),
           Expanded(
             child: Obx(() {
-              final data = controller.attendanceOverview;
-
-              if (data.values.every((element) => element == 0)) {
-                return Center(child: Text(AppHelper.translate("no_data_for_selected_period")));
-              }
-
-              final present = data['Present'] ?? 0.0;
-              final absent = data['Absent'] ?? 0.0;
-              final sick = data['Sick'] ?? 0.0;
-              final permit = data['Permission'] ?? 0.0;
-
-              double maxY = [present, absent, sick, permit].reduce((a, b) => a > b ? a : b) * 1.2;
-              if (maxY == 0) maxY = 10;
-
-              return Padding(
-                padding: const EdgeInsets.only(top: 10, right: 10),
-                child: BarChart(
-                  BarChartData(
-                    alignment: BarChartAlignment.spaceAround,
-                    maxY: maxY,
-                    barTouchData: BarTouchData(
-                      enabled: true,
-                      touchTooltipData: BarTouchTooltipData(
-                        getTooltipColor: (group) => Colors.black87,
-                        getTooltipItem: (group, groupIndex, rod, rodIndex) {
-                          return BarTooltipItem(
-                            rod.toY.toInt().toString(),
-                            const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+              final data = controller.admissionStatusDistribution;
+              if (data.isEmpty) return const Center(child: Text("No Data"));
+              return Row(
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: PieChart(
+                      PieChartData(
+                        sectionsSpace: 2,
+                        centerSpaceRadius: 35,
+                        sections: data.entries.map((e) {
+                          return PieChartSectionData(
+                            color: _getColorForAdmissionStatus(e.key),
+                            value: e.value,
+                            title: '',
+                            radius: 28,
                           );
-                        },
+                        }).toList(),
                       ),
                     ),
-                    titlesData: FlTitlesData(
-                      show: true,
-                      bottomTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          reservedSize: 30,
-                          getTitlesWidget: (value, meta) {
-                            Widget text;
-                            switch (value.toInt()) {
-                              case 0:
-                                text = Text(AppHelper.translate("present").toTitleCase(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600));
-                                break;
-                              case 1:
-                                text = Text(AppHelper.translate("absent").toTitleCase(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600));
-                                break;
-                              case 2:
-                                text = Text(AppHelper.translate("sick").toTitleCase(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600));
-                                break;
-                              case 3:
-                                text = Text(AppHelper.translate("permit").toTitleCase(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600));
-                                break;
-                              default:
-                                text = const Text('');
-                                break;
-                            }
-                            return SideTitleWidget(meta: meta, child: text);
-                          },
-                        ),
-                      ),
-                      leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                      topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                      rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                    ),
-                    gridData: FlGridData(
-                      show: true,
-                      drawVerticalLine: false,
-                      getDrawingHorizontalLine: (value) => FlLine(
-                        color: Colors.grey.withOpacity(0.15),
-                        strokeWidth: 1,
-                        dashArray: [5, 5],
-                      ),
-                    ),
-                    borderData: FlBorderData(show: false),
-                    barGroups: [
-                      BarChartGroupData(
-                        x: 0,
-                        barRods: [BarChartRodData(toY: present, color: Colors.green.withOpacity(0.6), width: 24, borderRadius: BorderRadius.circular(6))],
-                      ),
-                      BarChartGroupData(
-                        x: 1,
-                        barRods: [BarChartRodData(toY: absent, color: Colors.red.withOpacity(0.6), width: 24, borderRadius: BorderRadius.circular(6))],
-                      ),
-                      BarChartGroupData(
-                        x: 2,
-                        barRods: [BarChartRodData(toY: sick, color: Colors.orange.withOpacity(0.6), width: 24, borderRadius: BorderRadius.circular(6))],
-                      ),
-                      BarChartGroupData(
-                        x: 3,
-                        barRods: [BarChartRodData(toY: permit, color: Colors.blue.withOpacity(0.6), width: 24, borderRadius: BorderRadius.circular(6))],
-                      ),
-                    ],
                   ),
-                  swapAnimationDuration: const Duration(milliseconds: 400),
-                ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    flex: 2,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: data.entries
+                          .map(
+                            (e) => Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              child: Row(
+                                children: [
+                                  Icon(Icons.circle, size: 8, color: _getColorForAdmissionStatus(e.key)),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      e.key.toTitleCase(),
+                                      style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w400),
+                                    ),
+                                  ),
+                                  Text(
+                                    "${e.value.toInt()}",
+                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                          .toList(),
+                    ),
+                  ),
+                ],
               );
             }),
           ),
@@ -910,235 +773,287 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  Future<void> _pickDateRange(BuildContext context) async {
-    // Gunakan _trueSchoolTime untuk date picker agar sinkron
-    final initialStart = controller.selectedAttendanceRange.value?.start ?? _trueSchoolTime.subtract(const Duration(days: 30));
-    final initialEnd = controller.selectedAttendanceRange.value?.end ?? _trueSchoolTime;
-
-    drp.DateRange? pickedRange = await drp.showDateRangePickerModalDialog(
-      context: context,
-      footerBuilder: ({selectedDateRange}) {
-        return Row(
-          children: [
-            TextButton(
-              onPressed: () {
-                Navigator.of(context, rootNavigator: true).pop();
-              },
-              child: Text(AppHelper.translate("close").toTitleCase()),
-            ),
-            TextButton(
-              onPressed: () {
-                if (selectedDateRange != null) {
-                  controller.updateAttendanceFilter(DateTimeRange(start: selectedDateRange.start, end: selectedDateRange.end));
-                }
-                Navigator.of(context, rootNavigator: true).pop();
-              },
-              child: Text(AppHelper.translate("confirm").toTitleCase()),
-            ),
-          ],
-        );
-      },
-      builder: (context, onDateRangeChanged) => drp.DateRangePickerWidget(
-        doubleMonth: ResponsiveBuilder.isDesktop(context),
-        initialDateRange: drp.DateRange(initialStart, initialEnd),
-        onDateRangeChanged: onDateRangeChanged,
-        quickDateRanges: !ResponsiveBuilder.isDesktop(context)
-            ? []
-            : [
-                drp.QuickDateRange(dateRange: null, label: AppHelper.translate("all_time_remove_filter")),
-                drp.QuickDateRange(
-                  label: AppHelper.translate("last_7_days"),
-                  dateRange: drp.DateRange(
-                    _trueSchoolTime.subtract(const Duration(days: 7)),
-                    _trueSchoolTime,
-                  ),
-                ),
-                drp.QuickDateRange(
-                  label: AppHelper.translate("last_30_days"),
-                  dateRange: drp.DateRange(
-                    _trueSchoolTime.subtract(const Duration(days: 30)),
-                    _trueSchoolTime,
-                  ),
-                ),
-              ],
-        maximumDateRangeLength: 365,
-      ),
-    );
-  }
-
-  Widget _buildMonthlyGrowthChart() {
+  // --- CHART 3: DAILY PRESENT BY CLASS ---
+  Widget _buildDailyAttendanceChart() {
     return Container(
-      padding: const EdgeInsets.all(kSpacing),
+      padding: const EdgeInsets.all(16),
       decoration: _cardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(AppHelper.translate("monthly_trend_attendance").toTitleCase(), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 15),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                "Daily Present by Class",
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
+              ),
+              Obx(() {
+                final softAccent = const Color(0xFF6C91F2);
+                return InkWell(
+                  onTap: () => _pickDate(context),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(color: softAccent.withOpacity(0.08), borderRadius: BorderRadius.circular(6)),
+                    child: Text(
+                      DateFormat('dd/MM/yyyy').format(controller.selectedAttendanceDate.value),
+                      style: TextStyle(fontSize: 10, color: softAccent, fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                );
+              }),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Expanded(child: Obx(() => _buildDailyChartContent(controller.selectedAttendanceDate.value))),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDailyChartContent(DateTime selectedDate) {
+    final data = controller.dailyAttendanceClassroomData;
+    if (data.isEmpty)
+      return Center(
+        child: Text(
+          "No Data",
+          style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 11, fontWeight: FontWeight.w300),
+        ),
+      );
+
+    return BarChart(
+      BarChartData(
+        alignment: BarChartAlignment.spaceAround,
+        maxY: 100,
+        barTouchData: BarTouchData(
+          enabled: true,
+          touchTooltipData: BarTouchTooltipData(
+            getTooltipColor: (group) => Theme.of(context).colorScheme.onSurface,
+            getTooltipItem: (group, groupIndex, rod, rodIndex) {
+              final className = data[group.x.toInt()]['className'];
+              return BarTooltipItem('$className\n${rod.toY.toInt()}% Present', TextStyle(color: Theme.of(context).colorScheme.surface, fontWeight: FontWeight.w500, fontSize: 10));
+            },
+          ),
+        ),
+        titlesData: FlTitlesData(
+          show: true,
+          bottomTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: 26,
+              getTitlesWidget: (value, meta) {
+                if (value.toInt() >= 0 && value.toInt() < data.length) {
+                  final classCode = data[value.toInt()]['classCode'] as String;
+                  final displayText = classCode.isNotEmpty ? classCode : data[value.toInt()]['className'] as String;
+                  return SideTitleWidget(
+                    meta: meta,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 6.0),
+                      child: Text(
+                        displayText,
+                        style: TextStyle(fontSize: 9, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w400),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  );
+                }
+                return const SizedBox();
+              },
+            ),
+          ),
+          leftTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: 28,
+              getTitlesWidget: (value, meta) => SideTitleWidget(
+                meta: meta,
+                child: Text('${value.toInt()}%', style: TextStyle(fontSize: 9, color: Theme.of(context).disabledColor)),
+              ),
+            ),
+          ),
+          topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+        ),
+        gridData: FlGridData(
+          show: true,
+          drawVerticalLine: false,
+          getDrawingHorizontalLine: (value) => FlLine(color: Theme.of(context).dividerColor.withOpacity(0.08), strokeWidth: 0.5, dashArray: [4, 4]),
+        ),
+        borderData: FlBorderData(show: false),
+        barGroups: data.asMap().entries.map((entry) {
+          final index = entry.key;
+          final classroomData = entry.value;
+          final presentPercentage = double.tryParse(classroomData['presentPercentage'].toString()) ?? 0.0;
+          Color baseColor = presentPercentage >= 85 ? const Color(0xFF51C790) : (presentPercentage >= 70 ? const Color(0xFFF9AC53) : const Color(0xFFFF7E84));
+
+          return BarChartGroupData(
+            x: index,
+            barRods: [BarChartRodData(toY: presentPercentage, color: baseColor, width: 12, borderRadius: BorderRadius.circular(4))],
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  // --- CHART 4: MONTHLY ATTENDANCE STACK ---
+  Widget _buildMonthlyGrowthChart() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: _cardDecoration(context),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                "Monthly Attendance Stack",
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
+              ),
+              Obx(() {
+                final range = controller.selectedAttendanceRange.value;
+                final label = range == null ? "Last 6 Months" : "${DateFormat('d MMM').format(range.start)} - ${DateFormat('d MMM').format(range.end)}";
+                final softAccent = const Color(0xFF6C91F2);
+                return InkWell(
+                  onTap: () => _pickDateRange(context),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(color: softAccent.withOpacity(0.08), borderRadius: BorderRadius.circular(6)),
+                    child: Row(
+                      children: [
+                        Icon(Remix.calendar_2_line, size: 12, color: softAccent),
+                        const SizedBox(width: 4),
+                        Text(
+                          label,
+                          style: TextStyle(fontSize: 10, color: softAccent, fontWeight: FontWeight.w500),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }),
+            ],
+          ),
+          const SizedBox(height: 20),
           Expanded(
             child: Obx(() {
               final data = controller.monthlyAttendanceTrend;
-              if (data.isEmpty || data.values.every((map) => map.values.every((count) => count == 0))) {
-                return Center(child: Text(AppHelper.translate("no_data").toTitleCase()));
-              }
-
-              double maxTotalY = 0;
               List<BarChartGroupData> barGroups = [];
+              double maxTotal = 0;
 
-              for (int month = 1; month <= 12; month++) {
-                double present = (data[month]?['Present'] ?? 0).toDouble();
-                double absent = (data[month]?['Absent'] ?? 0).toDouble();
-                double sick = (data[month]?['Sick'] ?? 0).toDouble();
-                double permit = (data[month]?['Permission'] ?? 0).toDouble();
+              for (int i = 1; i <= 12; i++) {
+                final monthData = data[i] ?? {};
+                final present = monthData['present'] ?? 0.0;
+                final lateCount = monthData['late'] ?? 0.0;
+                final absent = monthData['absent'] ?? 0.0;
+                final sick = monthData['sick'] ?? 0.0;
+                final permit = monthData['permission'] ?? 0.0;
 
-                double total = present + absent + sick + permit;
-                if (total > maxTotalY) maxTotalY = total;
+                final total = present + lateCount + absent + sick + permit;
+                if (total > maxTotal) maxTotal = total;
 
-                List<BarChartRodStackItem> stackItems = [];
                 double currentY = 0;
-
+                List<BarChartRodStackItem> stackItems = [];
                 if (present > 0) {
-                  stackItems.add(BarChartRodStackItem(currentY, currentY + present, Colors.green.withOpacity(0.6)));
+                  stackItems.add(BarChartRodStackItem(currentY, currentY + present, const Color(0xFF51C790)));
                   currentY += present;
                 }
+                if (lateCount > 0) {
+                  stackItems.add(BarChartRodStackItem(currentY, currentY + lateCount, const Color(0xFFF9AC53)));
+                  currentY += lateCount;
+                }
                 if (absent > 0) {
-                  stackItems.add(BarChartRodStackItem(currentY, currentY + absent, Colors.red.withOpacity(0.6)));
+                  stackItems.add(BarChartRodStackItem(currentY, currentY + absent, const Color(0xFFFF7E84)));
                   currentY += absent;
                 }
                 if (sick > 0) {
-                  stackItems.add(BarChartRodStackItem(currentY, currentY + sick, Colors.orange.withOpacity(0.6)));
+                  stackItems.add(BarChartRodStackItem(currentY, currentY + sick, const Color(0xFFE2A45C)));
                   currentY += sick;
                 }
                 if (permit > 0) {
-                  stackItems.add(BarChartRodStackItem(currentY, currentY + permit, Colors.blue.withOpacity(0.6)));
+                  stackItems.add(BarChartRodStackItem(currentY, currentY + permit, const Color(0xFF6C91F2)));
                   currentY += permit;
                 }
 
                 barGroups.add(
                   BarChartGroupData(
-                    x: month,
+                    x: i,
                     barRods: [
                       BarChartRodData(
                         toY: total,
-                        width: 16,
-                        borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                        width: 14,
+                        borderRadius: BorderRadius.circular(4),
                         rodStackItems: stackItems,
+                        color: Colors.transparent,
                       ),
                     ],
                   ),
                 );
               }
 
-              double finalMaxY = maxTotalY == 0 ? 10 : maxTotalY * 1.2;
-
               return BarChart(
                 BarChartData(
                   alignment: BarChartAlignment.spaceAround,
-                  maxY: finalMaxY,
+                  maxY: maxTotal == 0 ? 10 : maxTotal * 1.2,
                   barTouchData: BarTouchData(
                     enabled: true,
                     touchTooltipData: BarTouchTooltipData(
-                      getTooltipColor: (group) => Colors.black87,
+                      getTooltipColor: (group) => Theme.of(context).colorScheme.onSurface,
                       getTooltipItem: (group, groupIndex, rod, rodIndex) {
-                        int month = group.x.toInt();
-
-                        int present = (data[month]?['Present'] ?? 0).toInt();
-                        int absent = (data[month]?['Absent'] ?? 0).toInt();
-                        int sick = (data[month]?['Sick'] ?? 0).toInt();
-                        int permit = (data[month]?['Permission'] ?? 0).toInt();
-
-                        List<TextSpan> breakdown = [];
-                        if (present > 0) {
-                          breakdown.add(
-                            TextSpan(
-                              text: '\n${AppHelper.translate("present").toTitleCase()}: $present',
-                              style: const TextStyle(color: Colors.greenAccent, fontSize: 11, fontWeight: FontWeight.normal),
-                            ),
-                          );
-                        }
-                        if (absent > 0) {
-                          breakdown.add(
-                            TextSpan(
-                              text: '\n${AppHelper.translate("absent").toTitleCase()}: $absent',
-                              style: const TextStyle(color: Colors.redAccent, fontSize: 11, fontWeight: FontWeight.normal),
-                            ),
-                          );
-                        }
-                        if (sick > 0) {
-                          breakdown.add(
-                            TextSpan(
-                              text: '\n${AppHelper.translate("sick").toTitleCase()}: $sick',
-                              style: const TextStyle(color: Colors.orangeAccent, fontSize: 11, fontWeight: FontWeight.normal),
-                            ),
-                          );
-                        }
-                        if (permit > 0) {
-                          breakdown.add(
-                            TextSpan(
-                              text: '\n${AppHelper.translate("permit").toTitleCase()}: $permit',
-                              style: const TextStyle(color: Colors.lightBlueAccent, fontSize: 11, fontWeight: FontWeight.normal),
-                            ),
-                          );
-                        }
-
+                        final monthData = data[group.x.toInt()] ?? {};
                         return BarTooltipItem(
-                          '${AppHelper.translate("total").toTitleCase()}: ${rod.toY.toInt()}',
-                          const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
-                          children: breakdown,
+                          'Total: ${rod.toY.toInt()}\n'
+                          'Present: ${monthData['present']?.toInt() ?? 0}\n'
+                          'Late: ${monthData['late']?.toInt() ?? 0}\n'
+                          'Absent: ${monthData['absent']?.toInt() ?? 0}\n'
+                          'Sick: ${monthData['sick']?.toInt() ?? 0}\n'
+                          'Permit: ${monthData['permission']?.toInt() ?? 0}',
+                          TextStyle(color: Theme.of(context).colorScheme.surface, fontWeight: FontWeight.w400, fontSize: 10, height: 1.4),
                         );
                       },
                     ),
                   ),
                   titlesData: FlTitlesData(
-                    show: true,
                     bottomTitles: AxisTitles(
                       sideTitles: SideTitles(
                         showTitles: true,
-                        reservedSize: 30,
+                        reservedSize: 24,
                         getTitlesWidget: (value, meta) {
                           const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-                          if (value >= 1 && value <= 12) {
+                          if (value >= 1 && value <= 12)
                             return SideTitleWidget(
                               meta: meta,
-                              child: Text(months[value.toInt() - 1], style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                              child: Text(
+                                months[value.toInt() - 1],
+                                style: TextStyle(fontSize: 9, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w400),
+                              ),
                             );
-                          }
-                          return Container();
+                          return const SizedBox();
                         },
                       ),
                     ),
                     leftTitles: AxisTitles(
                       sideTitles: SideTitles(
                         showTitles: true,
-                        reservedSize: 40,
-                        getTitlesWidget: (value, meta) {
-                          if (value == 0 || value == finalMaxY) return const SizedBox.shrink();
-                          return SideTitleWidget(
-                            meta: meta,
-                            child: Text(
-                              value.toInt().toString(),
-                              style: const TextStyle(fontSize: 10, color: Colors.grey),
-                            ),
-                          );
-                        },
+                        reservedSize: 24,
+                        getTitlesWidget: (v, m) => SideTitleWidget(
+                          meta: m,
+                          child: Text(v.toInt().toString(), style: TextStyle(fontSize: 9, color: Theme.of(context).disabledColor)),
+                        ),
                       ),
                     ),
-                    topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
                     rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
                   ),
                   gridData: FlGridData(
                     show: true,
                     drawVerticalLine: false,
-                    getDrawingHorizontalLine: (value) => FlLine(
-                      color: Colors.grey.withOpacity(0.15),
-                      strokeWidth: 1,
-                      dashArray: [5, 5],
-                    ),
+                    getDrawingHorizontalLine: (value) => FlLine(color: Theme.of(context).dividerColor.withOpacity(0.08), strokeWidth: 0.5, dashArray: [4, 4]),
                   ),
                   borderData: FlBorderData(show: false),
                   barGroups: barGroups,
                 ),
-                swapAnimationDuration: const Duration(milliseconds: 400),
               );
             }),
           ),
@@ -1147,207 +1062,103 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  Widget _buildDailyAttendanceChart() {
-    return Container(
-      padding: const EdgeInsets.all(kSpacing),
-      decoration: _cardDecoration(context),
-      child: Obx(() {
-        final selectedDate = controller.selectedAttendanceDate.value;
-        final dateString = DateFormat('dd/MM/yyyy').format(selectedDate);
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(AppHelper.translate("daily_present").toTitleCase(), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-                TextButton.icon(
-                  icon: const Icon(EvaIcons.calendarOutline, size: 16),
-                  label: Text(
-                    dateString,
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                  ),
-                  onPressed: () => _pickDate(context),
-                ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8.0),
-              child: Text(
-                '${AppHelper.translate("attendance_for")} $dateString (${AppHelper.translate("bubble_size_indicates_present_percentage")})',
-                style: const TextStyle(fontSize: 11, color: Colors.grey),
-              ),
-            ),
-            const SizedBox(height: 15),
-            Expanded(
-              child: _buildDailyChartContent(selectedDate),
-            ),
-          ],
-        );
-      }),
-    );
-  }
-
-  Future<void> _pickDate(BuildContext context) async {
-    final DateTime? picked = await showDatePicker(
-      context: context,
-      initialDate: controller.selectedAttendanceDate.value,
-      firstDate: DateTime(2000),
-      lastDate: _trueSchoolTime, // Batasi hingga tanggal sekolah saat ini
-    );
-    if (picked != null) {
-      controller.updateSelectedDate(picked);
-    }
-  }
-
-  Widget _buildDailyChartContent(DateTime selectedDate) {
-    final data = controller.dailyAttendanceClassroomData;
-
-    if (data.isEmpty) {
-      final now = _trueSchoolTime;
-      final isToday = selectedDate.day == now.day && selectedDate.month == now.month && selectedDate.year == now.year;
-      return Center(child: Text(isToday ? AppHelper.translate("no_data_found_today") : AppHelper.translate("no_data_found_on_this_date")));
-    }
-
-    final List<BubbleNode> leafNodes = data.map((classroomData) {
-      final className = classroomData['className'] as String;
-      final goodThreshold = 85;
-      final warningThreshold = 70;
-      final presentPercentage = double.tryParse(classroomData['presentPercentage'].toString()) ?? 0.0;
-
-      Color baseColor = Colors.redAccent.withOpacity(0.8);
-      if (presentPercentage >= goodThreshold) {
-        baseColor = Colors.green.withOpacity(0.7);
-      } else if (presentPercentage >= warningThreshold) {
-        baseColor = Colors.orange.withOpacity(0.8);
-      }
-
-      return BubbleNode.leaf(
-        value: presentPercentage < 10 ? 10 : presentPercentage,
-        options: BubbleOptions(
-          color: baseColor.withOpacity(0.15),
-          border: Border.all(color: baseColor, width: 1.5),
-          child: FittedBox(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  className,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: baseColor.withOpacity(0.9),
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12,
-                  ),
-                ),
-                Text(
-                  '${presentPercentage.toStringAsFixed(0)}%',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: baseColor.withOpacity(0.9),
-                    fontSize: 10,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }).toList();
-
-    final BubbleNode rootNode = BubbleNode.node(
-      padding: 10,
-      children: leafNodes,
-      options: BubbleOptions(color: Colors.transparent),
-    );
-
-    return BubbleChartLayout(
-      children: [rootNode],
-      duration: const Duration(milliseconds: 400),
-    );
-  }
-
+  // --- CALENDAR WIDGET ---
   Widget _buildCalendarSection() {
     return Container(
       decoration: _cardDecoration(context),
-      padding: const EdgeInsets.all(kSpacing),
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(AppHelper.translate("academic_calendar").toTitleCase(), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-              Icon(EvaIcons.calendarOutline, color: Theme.of(context).primaryColor),
+              Text(
+                "Academic Calendar",
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
+              ),
+              const Icon(Remix.calendar_2_line, color: Color(0xFF6C91F2), size: 14),
             ],
           ),
-          const SizedBox(height: kSpacing),
+          const SizedBox(height: 16),
           CalendarComponent(),
         ],
       ),
     );
   }
 
+  // --- HELPER DATES ---
+  Future<void> _pickDateRange(BuildContext context) async {
+    final initialStart = controller.selectedAttendanceRange.value?.start ?? _trueSchoolTime.subtract(const Duration(days: 180));
+    final initialEnd = controller.selectedAttendanceRange.value?.end ?? _trueSchoolTime;
+    drp.DateRange? pickedRange = await drp.showDateRangePickerModalDialog(
+      context: context,
+      builder: (context, onDateRangeChanged) => drp.DateRangePickerWidget(
+        doubleMonth: ResponsiveBuilder.isDesktop(context),
+        initialDateRange: drp.DateRange(initialStart, initialEnd),
+        onDateRangeChanged: onDateRangeChanged,
+        maximumDateRangeLength: 365,
+      ),
+    );
+    if (pickedRange != null) controller.updateAttendanceFilter(DateTimeRange(start: pickedRange.start, end: pickedRange.end));
+  }
+
+  Future<void> _pickDate(BuildContext context) async {
+    final DateTime? picked = await showDatePicker(context: context, initialDate: controller.selectedAttendanceDate.value, firstDate: DateTime(2000), lastDate: _trueSchoolTime);
+    if (picked != null) controller.updateSelectedDate(picked);
+  }
+
+  // --- STYLING HELPERS ---
   BoxDecoration _cardDecoration(BuildContext context) {
+    final theme = Theme.of(context);
     return BoxDecoration(
-      color: Theme.of(context).cardColor.withOpacity(0.5),
+      color: theme.cardColor,
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.3), width: 1),
+      border: Border.all(color: theme.dividerColor.withOpacity(0.04), width: 1.0),
+      boxShadow: [BoxShadow(color: theme.shadowColor.withOpacity(0.015), blurRadius: 12, offset: const Offset(0, 4))],
     );
   }
 
   Color _getColorForAdmissionStatus(String status) {
     switch (status.toLowerCase()) {
       case 'active':
-        return const Color(0xFF2ebf91).withOpacity(0.7);
+        return const Color(0xFF6C91F2);
       case 'graduated':
-        return const Color(0xFF8360c3).withOpacity(0.7);
+        return const Color(0xFF51C790);
       case 'terminated':
-        return const Color(0xFFFF5E62).withOpacity(0.7);
+        return const Color(0xFFFF7E84);
       case 'inactive':
-        return Colors.grey.withOpacity(0.6);
+        return const Color(0xFF90A4AE);
       default:
-        return Colors.blue.withOpacity(0.7);
+        return const Color(0xFFF9AC53);
     }
   }
 }
 
+// --- MODELS ---
 class _StatData {
   final String title;
   final String value;
   final IconData icon;
-  final Color backgroundColor;
-  final Color accentColor;
-
-  _StatData(this.title, this.value, this.icon, this.backgroundColor, this.accentColor);
+  final Color color;
+  _StatData(this.title, this.value, this.icon, this.color);
 }
 
-// --- MENU DATA MODEL ---
 class QuickMenuItem {
   final String id;
   final String translationKey;
   final IconData icon;
   final Color color;
   final String route;
-
-  QuickMenuItem({
-    required this.id,
-    required this.translationKey,
-    required this.icon,
-    required this.color,
-    required this.route,
-  });
+  QuickMenuItem({required this.id, required this.translationKey, required this.icon, required this.color, required this.route});
 }
 
-// --- BOTTOM SHEET WIDGET ---
+// --- BOTTOM SHEET MENU REORDER ---
 class _MoreMenuSheet extends StatefulWidget {
   final List<QuickMenuItem> menus;
   final Function(int, int) onReorder;
   final Function(String) onMenuTap;
-
   const _MoreMenuSheet({required this.menus, required this.onReorder, required this.onMenuTap});
-
   @override
   State<_MoreMenuSheet> createState() => _MoreMenuSheetState();
 }
@@ -1364,91 +1175,72 @@ class _MoreMenuSheetState extends State<_MoreMenuSheet> {
 
   @override
   Widget build(BuildContext context) {
-    bool isDesktop = ResponsiveBuilder.isDesktop(context);
-    bool isTablet = ResponsiveBuilder.isTablet(context);
-
-    int limit = isDesktop ? 11 : (isTablet ? 7 : 8);
-
     return Container(
       height: MediaQuery.of(context).size.height * 0.75,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(AppHelper.translate("all_menus").toTitleCase(), style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+              Text(
+                "All Menus",
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface),
+              ),
               TextButton.icon(
-                onPressed: () {
-                  setState(() => isEditing = !isEditing);
-                },
-                icon: Icon(isEditing ? EvaIcons.checkmark : EvaIcons.editOutline),
-                label: Text(isEditing ? AppHelper.translate("done").toTitleCase() : AppHelper.translate("edit").toTitleCase()),
-                style: TextButton.styleFrom(
-                  foregroundColor: isEditing ? Colors.green : Theme.of(context).primaryColor,
-                ),
+                onPressed: () => setState(() => isEditing = !isEditing),
+                icon: Icon(isEditing ? Remix.check_line : Remix.edit_line, size: 14),
+                label: Text(isEditing ? "Done" : "Edit", style: const TextStyle(fontWeight: FontWeight.w500)),
+                style: TextButton.styleFrom(foregroundColor: isEditing ? Colors.green : const Color(0xFF6C91F2)),
               ),
             ],
           ),
-          if (isEditing)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(
-                AppHelper.translate("drag_items_to_rearrange", args: [limit.toString()]),
-                style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color, fontSize: 12),
-              ),
-            ),
-          Divider(color: Theme.of(context).dividerColor, thickness: 0.5, height: 24),
-          Expanded(
-            child: isEditing ? _buildReorderableList(limit) : _buildAllGrid(),
-          ),
+          const Divider(height: 30, thickness: 0.5),
+          Expanded(child: isEditing ? _buildReorderableList() : _buildAllGrid()),
         ],
       ),
     );
   }
 
   Widget _buildAllGrid() {
-    bool isMobile = ResponsiveBuilder.isMobile(context);
-
     return GridView.builder(
-      padding: const EdgeInsets.only(top: 10),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: isMobile ? 4 : 5,
-        crossAxisSpacing: 8,
-        mainAxisSpacing: 16,
-        childAspectRatio: isMobile ? 1 : 1,
-      ),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 2.5),
       itemCount: localMenus.length,
       itemBuilder: (context, index) {
         final item = localMenus[index];
         return InkWell(
-          hoverColor: Colors.transparent,
-          splashColor: Colors.transparent,
           onTap: () => widget.onMenuTap(item.route),
-          borderRadius: BorderRadius.circular(12),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.start,
-            children: [
-              Icon(item.icon, color: item.color, size: isMobile ? 26 : 30),
-              const SizedBox(height: 8),
-              Text(
-                AppHelper.translate(item.translationKey).toTitleCase(),
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: isMobile ? 10 : 11, height: 1.2),
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              color: item.color.withOpacity(0.06),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: item.color.withOpacity(0.12)),
+            ),
+            child: Row(
+              children: [
+                Icon(item.icon, color: item.color, size: 14),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    AppHelper.translate(item.translationKey).toTitleCase(),
+                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       },
     );
   }
 
-  Widget _buildReorderableList(int limit) {
+  Widget _buildReorderableList() {
     return ReorderableListView.builder(
-      buildDefaultDragHandles: false,
       itemCount: localMenus.length,
       onReorder: (oldIndex, newIndex) {
         setState(() {
@@ -1460,45 +1252,18 @@ class _MoreMenuSheetState extends State<_MoreMenuSheet> {
       },
       itemBuilder: (context, index) {
         final item = localMenus[index];
-        final isInQuickMenu = index < limit;
-
-        return Container(
+        return ListTile(
           key: ValueKey(item.id),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.5), width: 0.5)),
+          leading: Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(color: item.color.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
+            child: Icon(item.icon, color: item.color, size: 14),
           ),
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            leading: Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(color: item.color.withOpacity(0.1), shape: BoxShape.circle),
-              child: Icon(item.icon, color: item.color, size: 20),
-            ),
-            title: Text(AppHelper.translate(item.translationKey).toTitleCase(), style: const TextStyle(fontSize: 13)),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (isInQuickMenu)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(color: Colors.green.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
-                    child: Text(
-                      AppHelper.translate("visible").toTitleCase(),
-                      style: const TextStyle(color: Colors.green, fontSize: 10, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                const SizedBox(width: 15),
-
-                ReorderableDragStartListener(
-                  index: index,
-                  child: MouseRegion(
-                    cursor: SystemMouseCursors.grab,
-                    child: Icon(EvaIcons.menu, color: Theme.of(context).iconTheme.color?.withOpacity(0.4) ?? Colors.grey),
-                  ),
-                ),
-              ],
-            ),
+          title: Text(
+            AppHelper.translate(item.translationKey).toTitleCase(),
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
           ),
+          trailing: const Icon(Remix.draggable, color: Colors.grey, size: 18),
         );
       },
     );

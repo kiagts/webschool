@@ -1,12 +1,12 @@
-import 'package:eva_icons_flutter/eva_icons_flutter.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/online_exam/online_exam_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dropdown_search_field_widget.dart';
-import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 
@@ -37,284 +37,614 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // === THEME ADAPTATION VARIABLES ===
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    final bool isMobile = !isDesktop;
+    final Color primaryColor = Theme.of(context).primaryColor;
+    final Color scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
+    final Color cardBg = Theme.of(context).cardColor;
+
+    // Adaptive colors based on theme
+    final Color textMain = isDark ? Colors.white : Colors.black87;
+    final Color textSub = isDark ? Colors.white70 : Colors.grey.shade600;
+    final Color borderColor = isDark ? const Color(0xFF35384B) : Colors.grey.shade200;
+    final Color inputBg = isDark ? scaffoldBg : const Color(0xFFF9FAFB);
+    final Color accentGlow = primaryColor.withOpacity(isDark ? 0.05 : 0.15);
+
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: scaffoldBg,
       appBar: AppBar(
-        title: Text(
-          widget.examId == null ? 'Create Online Exam' : 'Edit Online Exam',
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600, fontSize: 16),
-        ),
+        backgroundColor: Colors.transparent,
         elevation: 0,
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        scrolledUnderElevation: 0,
+        iconTheme: IconThemeData(color: textMain),
         centerTitle: true,
-        iconTheme: IconThemeData(color: Theme.of(context).colorScheme.onSurface),
+        title: Text(
+          (widget.examId == null ? 'Create Online Exam' : 'Edit Online Exam').toUpperCase(),
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.5),
+        ),
         leading: IconButton(
           onPressed: () => Navigator.pop(context),
-          icon: const Icon(EvaIcons.arrowBackOutline, size: 22),
+          icon: const Icon(Remix.arrow_left_line, size: 22),
         ),
       ),
-      body: Obx(() {
-        if (controller.isLoading.value) {
-          return const Center(child: LoadingAnimationWidget());
-        }
-        return ResponsiveBuilder(
-          mobileBuilder: (context, constraints) => _buildContent(isMobile: true),
-          desktopBuilder: (context, constraints) => _buildContent(isMobile: false),
-        );
-      }),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1000), // Max Width Wrapper 1000
+          child: Container(
+            height: double.infinity, // Full height layout ke bawah layar
+            margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
+            decoration: BoxDecoration(
+              color: cardBg,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              boxShadow: [
+                if (isDesktop && !isDark) BoxShadow(color: accentGlow, blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10)),
+              ],
+              border: Border.all(color: isDark ? Colors.white10 : borderColor, width: 1),
+            ),
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              child: Stack(
+                children: [
+                  // --- SINGLE CHILD SCROLL VIEW BERADA DI DALAM CARD ---
+                  SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    padding: EdgeInsets.all(isDesktop ? 32 : 24).copyWith(bottom: MediaQuery.of(context).padding.bottom + 60),
+                    child: _buildContent(
+                      isMobile: isMobile,
+                      isDark: isDark,
+                      primaryColor: primaryColor,
+                      textMain: textMain,
+                      textSub: textSub,
+                      borderColor: borderColor,
+                      inputBg: inputBg,
+                    ),
+                  ),
+
+                  // Loading Overlay
+                  Obx(() {
+                    if (controller.isLoading.value) {
+                      return Container(
+                        color: cardBg.withOpacity(0.8),
+                        child: const Center(child: CupertinoActivityIndicator()),
+                      );
+                    }
+                    return const SizedBox.shrink();
+                  }),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
-  Widget _buildContent({required bool isMobile}) {
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(isMobile ? 16 : desktopContentPadding, 12, isMobile ? 16 : desktopContentPadding, 40),
-      physics: const BouncingScrollPhysics(),
-      child: Column(
-        children: [
-          // 1. BASIC INFO
-          _buildShadowContainer(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildSectionHeader('Basic Information', EvaIcons.fileTextOutline),
-                const SizedBox(height: 24),
-                _buildResponsiveRow(
-                  isMobile: isMobile,
-                  children: [
-                    Expanded(
-                      flex: 2,
-                      child: _buildTextField(controller: controller.titleCtrl, label: 'Exam Title'),
-                    ),
-                    const SizedBox(width: 16, height: 16),
-                    Expanded(
-                      flex: 1,
-                      child: _buildTextField(controller: controller.codeCtrl, label: 'Exam Code', hint: 'Optional'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                _buildResponsiveRow(
-                  isMobile: isMobile,
-                  children: [
-                    Expanded(
-                      child: _buildDropdownWrapper(
-                        label: 'Subject',
-                        child: Obx(
-                          () => DropdownSearchFieldWidget<String>(
-                            hintText: 'Select Subject',
-                            selectedValue: controller.selectedSubject.value,
-                            asyncItems: (filter) async => controller.subjects.map((e) => e['name'].toString()).where((name) => name.toLowerCase().contains(filter.toLowerCase())).toList(),
-                            itemAsString: (item) => item,
-                            compareFn: (i, s) => i == s,
-                            onChanged: (val) {
-                              final subj = controller.subjects.firstWhere((e) => e['name'] == val, orElse: () => {});
-                              if (subj.isNotEmpty) controller.selectedSubject.value = subj['name'];
-                            },
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 16, height: 16),
-                    Expanded(
-                      child: _buildDropdownWrapper(
-                        label: 'Category',
-                        child: DropdownSearchFieldWidget<String>(
-                          hintText: 'Select Category',
-                          selectedValue: controller.selectedCategory.value,
-                          asyncItems: (filter) async => ['UAS', 'UTS', 'QUIZ', 'TRY_OUT'].where((e) => e.toLowerCase().contains(filter.toLowerCase())).toList(),
-                          itemAsString: (item) => item,
-                          compareFn: (i, s) => i == s,
-                          onChanged: (val) => controller.selectedCategory.value = val,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                _labelWidget('Supported Platforms'),
-                const SizedBox(height: 12),
-                _buildPlatformChips(),
-              ],
+  Widget _buildContent({
+    required bool isMobile,
+    required bool isDark,
+    required Color primaryColor,
+    required Color textMain,
+    required Color textSub,
+    required Color borderColor,
+    required Color inputBg,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // 1. BASIC INFO SECTION
+        _buildSectionHeader('Basic Information', 'General details of the online exam', Remix.file_text_line, primaryColor, textMain, textSub),
+        const SizedBox(height: 24),
+        _buildResponsiveRow(
+          isMobile: isMobile,
+          children: [
+            Expanded(
+              flex: 2,
+              child: _buildTextField(controller: controller.titleCtrl, label: 'Exam Title', textSub: textSub, inputBg: inputBg),
             ),
-          ),
-          const SizedBox(height: 16),
-
-          // 2. QUESTIONS CONFIGURATION (Rombak Urutan)
-          _buildQuestionsSection(isMobile),
-          const SizedBox(height: 16),
-
-          // 3. SECURITY & TOKENS
-          _buildShadowContainer(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildSectionHeader('Security & Tokens', EvaIcons.shieldOutline),
-                const SizedBox(height: 24),
-                _buildResponsiveRow(
-                  isMobile: isMobile,
-                  children: [
-                    Expanded(
-                      child: _buildTokenField(controller: controller.startTokenCtrl, label: 'Start Token'),
-                    ),
-                    const SizedBox(width: 16, height: 16),
-                    Expanded(
-                      child: _buildTokenField(controller: controller.endTokenCtrl, label: 'End Token'),
-                    ),
-                    const SizedBox(width: 16, height: 16),
-                    Expanded(
-                      child: _buildTextField(
-                        controller: controller.allowedTimeCtrl,
-                        label: 'Allowed Submit Time',
-                        hint: '0 for anytime',
-                        isNumeric: true,
-                        suffixText: "Mins",
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 32),
-
-                _labelWidget('Proctoring & Rules'),
-                const SizedBox(height: 12),
-                Container(
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5),
-                    borderRadius: BorderRadius.circular(16),
+            const SizedBox(width: 16, height: 16),
+            Expanded(
+              flex: 1,
+              child: _buildTextField(controller: controller.codeCtrl, label: 'Exam Code', hint: 'Optional', textSub: textSub, inputBg: inputBg),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        _buildResponsiveRow(
+          isMobile: isMobile,
+          children: [
+            Expanded(
+              child: _buildDropdownWrapper(
+                label: 'Subject',
+                textSub: textSub,
+                child: Obx(
+                  () => DropdownSearchFieldWidget<String>(
+                    hintText: 'Select Subject',
+                    selectedValue: controller.selectedSubject.value,
+                    asyncItems: (filter) async => controller.subjects.map((e) => e['name'].toString()).where((name) => name.toLowerCase().contains(filter.toLowerCase())).toList(),
+                    itemAsString: (item) => item,
+                    compareFn: (i, s) => i == s,
+                    onChanged: (val) {
+                      final subj = controller.subjects.firstWhere((e) => e['name'] == val, orElse: () => {});
+                      if (subj.isNotEmpty) controller.selectedSubject.value = subj['name'];
+                    },
                   ),
-                  child: Column(
+                ),
+              ),
+            ),
+            const SizedBox(width: 16, height: 16),
+            Expanded(
+              child: _buildDropdownWrapper(
+                label: 'Category',
+                textSub: textSub,
+                child: DropdownSearchFieldWidget<String>(
+                  hintText: 'Select Category',
+                  selectedValue: controller.selectedCategory.value,
+                  asyncItems: (filter) async => ['UAS', 'UTS', 'QUIZ', 'TRY_OUT'].where((e) => e.toLowerCase().contains(filter.toLowerCase())).toList(),
+                  itemAsString: (item) => item,
+                  compareFn: (i, s) => i == s,
+                  onChanged: (val) => controller.selectedCategory.value = val,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        _labelWidget('Supported Platforms', textSub),
+        const SizedBox(height: 12),
+        _buildPlatformChips(primaryColor, inputBg),
+
+        const SizedBox(height: 32),
+        Divider(color: isDark ? Colors.white10 : Colors.grey.shade100, height: 1),
+        const SizedBox(height: 32),
+
+        // 2. QUESTIONS CONFIGURATION
+        _buildSectionHeader('Questions Configuration', 'Manage and randomize exam questions', Remix.question_answer_line, primaryColor, textMain, textSub),
+        const SizedBox(height: 24),
+        _buildResponsiveRow(
+          isMobile: isMobile,
+          children: [
+            Expanded(
+              child: _buildTextField(
+                controller: controller.numberOfQuestionsController,
+                label: 'Questions to Show',
+                hint: 'e.g. 10 (Leave empty to show all)',
+                isNumeric: true,
+                textSub: textSub,
+                inputBg: inputBg,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        _labelWidget('Question Pool', textSub),
+        const SizedBox(height: 6),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: isDark ? inputBg : const Color(0xFFFAFAFA),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: borderColor),
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).cardColor,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: borderColor.withOpacity(0.5)),
+                ),
+                child: Icon(Remix.stack_line, color: primaryColor, size: 20),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Obx(
+                  () => Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildFuturisticToggle(
-                        title: 'Kiosk Mode',
-                        subtitle: 'Lock device to prevent switching apps',
-                        obsValue: controller.kioskMode,
+                      Text(
+                        "Manage Pool",
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: textMain),
                       ),
-                      Divider(height: 1, color: Theme.of(context).dividerColor.withOpacity(0.05), indent: 16, endIndent: 16),
-                      _buildFuturisticToggle(
-                        title: 'Anti-Cheating',
-                        subtitle: 'Detect suspicious activities',
-                        obsValue: controller.isSuspicionProtectionEnabled,
-                        expandedInputCtrl: controller.suspiciousTolCtrl,
-                        expandedInputHint: 'Tolerance (e.g. 5)',
-                      ),
-                      Divider(height: 1, color: Theme.of(context).dividerColor.withOpacity(0.05), indent: 16, endIndent: 16),
-                      _buildFuturisticToggle(
-                        title: 'AI Proctoring',
-                        subtitle: 'Face & activity tracking via camera',
-                        obsValue: controller.isAiProctoringEnabled,
-                        expandedInputCtrl: controller.aiProctoringTolCtrl,
-                        expandedInputHint: 'Tolerance (e.g. 2)',
+                      const SizedBox(height: 2),
+                      Text(
+                        "${controller.examQuestions.length} Questions Added",
+                        style: TextStyle(fontSize: 11, color: controller.examQuestions.isEmpty ? Colors.red.shade400 : textSub),
                       ),
                     ],
                   ),
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // 4. SCHEDULING
-          _buildShadowContainer(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildSectionHeader('Scheduling & Assignments', EvaIcons.calendarOutline),
-                const SizedBox(height: 24),
-                _buildResponsiveRow(
-                  isMobile: isMobile,
-                  children: [
-                    Expanded(
-                      child: _buildDatePicker(obsDate: controller.startDate, label: 'Default Start Date'),
-                    ),
-                    const SizedBox(width: 16, height: 16),
-                    Expanded(
-                      child: _buildDatePicker(obsDate: controller.endDate, label: 'Default End Date'),
-                    ),
-                    const SizedBox(width: 16, height: 16),
-                    Expanded(
-                      child: _buildTextField(
-                        controller: controller.durationCtrl,
-                        label: 'Duration',
-                        isNumeric: true,
-                        suffixText: "Mins",
+              ),
+              IconButton(
+                onPressed: () async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => OnlineExamQuestionManagementScreen(
+                        questions: controller.examQuestions,
+                        onSave: (updated) => controller.examQuestions.assignAll(updated),
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 32),
-
-                _labelWidget('Select Assigned Classes'),
-                const SizedBox(height: 12),
-                _buildClassChips(),
-                const SizedBox(height: 32),
-
-                _labelWidget('Class Configuration (Overrides)'),
-                const SizedBox(height: 12),
-                _buildClassConfigList(),
-              ],
-            ),
+                  );
+                },
+                icon: Icon(Remix.edit_2_line, color: primaryColor, size: 16),
+              ),
+            ],
           ),
-          const SizedBox(height: 32),
+        ),
+        const SizedBox(height: 16),
+        _buildFuturisticToggle(
+          title: 'Randomize Questions',
+          subtitle: 'Shuffle question order for each student',
+          obsValue: controller.isRandomQuestion,
+          primaryColor: primaryColor,
+          textMain: textMain,
+          textSub: textSub,
+          inputBg: inputBg,
+        ),
 
-          // --- TOMBOL AKSI ---
-          _buildActionButtons(),
-        ],
-      ),
+        const SizedBox(height: 32),
+        Divider(color: isDark ? Colors.white10 : Colors.grey.shade100, height: 1),
+        const SizedBox(height: 32),
+
+        // 3. SECURITY & TOKENS
+        _buildSectionHeader('Security & Tokens', 'Proctoring, cheating prevention, and access', Remix.shield_check_line, primaryColor, textMain, textSub),
+        const SizedBox(height: 24),
+        _buildResponsiveRow(
+          isMobile: isMobile,
+          children: [
+            Expanded(
+              child: _buildTokenField(controller: controller.startTokenCtrl, label: 'Start Token', primaryColor: primaryColor, textSub: textSub, inputBg: inputBg),
+            ),
+            const SizedBox(width: 16, height: 16),
+            Expanded(
+              child: _buildTokenField(controller: controller.endTokenCtrl, label: 'End Token', primaryColor: primaryColor, textSub: textSub, inputBg: inputBg),
+            ),
+            const SizedBox(width: 16, height: 16),
+            Expanded(
+              child: _buildTextField(
+                controller: controller.allowedTimeCtrl,
+                label: 'Allowed Submit Time',
+                hint: '0 for anytime',
+                isNumeric: true,
+                suffixText: "Mins",
+                textSub: textSub,
+                inputBg: inputBg,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        _labelWidget('Proctoring & Rules', textSub),
+        const SizedBox(height: 12),
+        Container(
+          decoration: BoxDecoration(
+            color: isDark ? inputBg : const Color(0xFFFAFAFA),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: borderColor),
+          ),
+          child: Column(
+            children: [
+              _buildFuturisticToggle(
+                title: 'Kiosk Mode',
+                subtitle: 'Lock device to prevent switching apps',
+                obsValue: controller.kioskMode,
+                primaryColor: primaryColor,
+                textMain: textMain,
+                textSub: textSub,
+                inputBg: inputBg,
+              ),
+              Divider(height: 1, color: isDark ? Colors.white10 : Colors.grey.shade200, indent: 16, endIndent: 16),
+              _buildFuturisticToggle(
+                title: 'Anti-Cheating',
+                subtitle: 'Detect suspicious activities',
+                obsValue: controller.isSuspicionProtectionEnabled,
+                expandedInputCtrl: controller.suspiciousTolCtrl,
+                expandedInputHint: 'Tolerance (e.g. 5)',
+                primaryColor: primaryColor,
+                textMain: textMain,
+                textSub: textSub,
+                inputBg: inputBg,
+              ),
+              Divider(height: 1, color: isDark ? Colors.white10 : Colors.grey.shade200, indent: 16, endIndent: 16),
+              _buildFuturisticToggle(
+                title: 'AI Proctoring',
+                subtitle: 'Face & activity tracking via camera',
+                obsValue: controller.isAiProctoringEnabled,
+                expandedInputCtrl: controller.aiProctoringTolCtrl,
+                expandedInputHint: 'Tolerance (e.g. 2)',
+                primaryColor: primaryColor,
+                textMain: textMain,
+                textSub: textSub,
+                inputBg: inputBg,
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 32),
+        Divider(color: isDark ? Colors.white10 : Colors.grey.shade100, height: 1),
+        const SizedBox(height: 32),
+
+        // 4. SCHEDULING
+        _buildSectionHeader('Scheduling & Assignments', 'Dates, durations, and targeted classes', Remix.calendar_event_line, primaryColor, textMain, textSub),
+        const SizedBox(height: 24),
+        _buildResponsiveRow(
+          isMobile: isMobile,
+          children: [
+            Expanded(
+              child: _buildDatePicker(obsDate: controller.startDate, label: 'Default Start Date', textSub: textSub, textMain: textMain, inputBg: inputBg),
+            ),
+            const SizedBox(width: 16, height: 16),
+            Expanded(
+              child: _buildDatePicker(obsDate: controller.endDate, label: 'Default End Date', textSub: textSub, textMain: textMain, inputBg: inputBg),
+            ),
+            const SizedBox(width: 16, height: 16),
+            Expanded(
+              child: _buildTextField(
+                controller: controller.durationCtrl,
+                label: 'Duration',
+                isNumeric: true,
+                suffixText: "Mins",
+                textSub: textSub,
+                inputBg: inputBg,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 32),
+
+        _labelWidget('Assigned Classes', textSub),
+        const SizedBox(height: 12),
+        _buildClassChips(primaryColor, isDark, inputBg, borderColor, textSub),
+        const SizedBox(height: 32),
+
+        _labelWidget('Class Configuration (Overrides)', textSub),
+        const SizedBox(height: 12),
+        _buildClassConfigList(primaryColor, isDark, inputBg, textMain, textSub),
+
+        const SizedBox(height: 40),
+
+        // --- TOMBOL AKSI BAWAH ---
+        Row(
+          children: [
+            Expanded(
+              flex: 1,
+              child: SizedBox(
+                height: 45,
+                child: OutlinedButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: OutlinedButton.styleFrom(
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    side: BorderSide(color: borderColor),
+                  ),
+                  child: Text(
+                    "Cancel",
+                    style: TextStyle(color: textSub, fontWeight: FontWeight.w600, fontSize: 12),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              flex: 2,
+              child: SizedBox(
+                height: 45,
+                child: Obx(
+                  () => DynamicButton(
+                    onTap: () => controller.saveData(),
+                    backgroundColor: primaryColor,
+                    hoverColor: primaryColor.withOpacity(0.85),
+                    borderRadius: BorderRadius.circular(8),
+                    isLoading: controller.isSaving.value,
+                    builder: (isHovered) {
+                      return Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            (widget.examId == null ? 'Save Exam' : 'Update Exam').toUpperCase(),
+                            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.2),
+                          ),
+                          const SizedBox(width: 8),
+                          const Icon(Remix.arrow_right_up_line, color: Colors.white, size: 16),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
-  // --- ACTION BUTTONS (Tinggi 45px) ---
-  Widget _buildActionButtons() {
+  // --- WIDGET HELPER: SECTION HEADER (Senada dengan Study Program) ---
+  Widget _buildSectionHeader(String title, String subtitle, IconData icon, Color primaryColor, Color textMain, Color textSub) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.end,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          style: TextButton.styleFrom(
-            minimumSize: const Size(100, 45), // TINGGI 45px
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          ),
-          child: Text(
-            "Cancel",
-            style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontWeight: FontWeight.w600, fontSize: 13),
-          ),
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(color: primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
+          child: Icon(icon, color: primaryColor, size: 20),
         ),
-        const SizedBox(width: 12),
-        Obx(
-          () => FilledButton(
-            onPressed: controller.isSaving.value ? null : () => controller.saveData(),
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).primaryColor,
-              elevation: 0,
-              minimumSize: const Size(130, 45), // TINGGI 45px
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            ),
-            child: controller.isSaving.value
-                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                : const Text(
-                    "Save Exam",
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
-                  ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: textMain),
+              ),
+              const SizedBox(height: 2),
+              Text(subtitle, style: TextStyle(fontSize: 11, color: textSub)),
+            ],
           ),
         ),
       ],
     );
   }
 
-  // --- WIDGET HELPER: Responsive Row ---
+  // --- WIDGET HELPER: Responsive Row (Tetap dengan Fix Unwrap) ---
   Widget _buildResponsiveRow({required bool isMobile, required List<Widget> children}) {
     if (isMobile) {
-      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: children);
+      final mobileChildren = children.map((child) {
+        if (child is Expanded) return child.child;
+        if (child is Flexible) return child.child;
+        return child;
+      }).toList();
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: mobileChildren);
     }
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: children);
   }
 
-  // --- FUTURISTIC TOGGLE WITH INLINE INPUT (Tinggi TextField 45px) ---
+  // --- REUSABLE WIDGETS ---
+  Widget _labelWidget(String label, Color textSub) {
+    return Text(
+      label.toUpperCase(),
+      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.2),
+    );
+  }
+
+  Widget _buildTextField({required TextEditingController controller, required String label, String? hint, bool isNumeric = false, String? suffixText, required Color textSub, required Color inputBg}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.3),
+        ),
+        const SizedBox(height: 6),
+        SizedBox(
+          height: 45,
+          child: TextFormField(
+            controller: controller,
+            keyboardType: isNumeric ? TextInputType.number : TextInputType.text,
+            style: AppDecoration.inputTextStyle(context),
+            decoration: AppDecoration.customInputDecoration(
+              context,
+              hintText: hint ?? 'Enter $label...',
+              borderRadius: 8,
+              bgColor: inputBg,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTokenField({required TextEditingController controller, required String label, required Color primaryColor, required Color textSub, required Color inputBg}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.3),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Expanded(
+              child: SizedBox(
+                height: 45,
+                child: TextFormField(
+                  controller: controller,
+                  style: TextStyle(letterSpacing: 1.5, fontWeight: FontWeight.w600, fontSize: 13, color: Theme.of(context).colorScheme.onSurface),
+                  decoration: AppDecoration.customInputDecoration(
+                    context,
+                    hintText: 'Empty to auto-gen',
+                    borderRadius: 8,
+                    bgColor: inputBg,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            IconButton(
+              onPressed: () => this.controller.generateToken(controller),
+              icon: Icon(Remix.refresh_line, size: 18, color: primaryColor),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDatePicker({required Rx<DateTime?> obsDate, required String label, required Color textSub, required Color textMain, required Color inputBg}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.3),
+        ),
+        const SizedBox(height: 6),
+        InkWell(
+          onTap: () async {
+            final date = await _pickDateTime(context, obsDate.value ?? DateTime.now());
+            if (date != null) {
+              obsDate.value = date;
+              controller.onGlobalScheduleChanged();
+            }
+          },
+          borderRadius: BorderRadius.circular(8),
+          child: Obx(
+            () => Container(
+              height: 45,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                color: inputBg,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF35384B) : Colors.grey.shade200),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    obsDate.value != null ? DateFormat("dd MMM yyyy HH:mm").format(obsDate.value!) : 'Pick Date',
+                    style: TextStyle(fontSize: 13, color: obsDate.value != null ? textMain : textSub, fontWeight: FontWeight.w500),
+                  ),
+                  Icon(Remix.calendar_event_line, size: 16, color: textSub),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDropdownWrapper({required String label, required Widget child, required Color textSub}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.3),
+        ),
+        const SizedBox(height: 6),
+        SizedBox(height: 45, child: child),
+      ],
+    );
+  }
+
+  // --- FUTURISTIC TOGGLE WITH INLINE INPUT ---
   Widget _buildFuturisticToggle({
     required String title,
     required String subtitle,
     required RxBool obsValue,
     TextEditingController? expandedInputCtrl,
     String? expandedInputHint,
+    required Color primaryColor,
+    required Color textMain,
+    required Color textSub,
+    required Color inputBg,
   }) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -327,10 +657,10 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
               children: [
                 Text(
                   title,
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Theme.of(context).colorScheme.onSurface),
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: textMain),
                 ),
-                const SizedBox(height: 4),
-                Text(subtitle, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+                const SizedBox(height: 2),
+                Text(subtitle, style: TextStyle(fontSize: 11, color: textSub)),
               ],
             ),
           ),
@@ -338,22 +668,26 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
             Obx(
               () => AnimatedContainer(
                 duration: const Duration(milliseconds: 300),
-                width: obsValue.value ? 120 : 0,
+                width: obsValue.value ? 100 : 0,
                 curve: Curves.easeInOut,
                 margin: EdgeInsets.only(right: obsValue.value ? 16 : 0),
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   physics: const NeverScrollableScrollPhysics(),
                   child: SizedBox(
-                    width: 120,
-                    height: 45, // TINGGI 45px
-                    child: TextField(
+                    width: 100,
+                    height: 35,
+                    child: TextFormField(
                       controller: expandedInputCtrl,
                       keyboardType: TextInputType.number,
                       textAlign: TextAlign.center,
-                      textAlignVertical: TextAlignVertical.center,
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                      decoration: _cleanInputDecoration(hint: expandedInputHint),
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                      decoration: AppDecoration.customInputDecoration(
+                        context,
+                        hintText: expandedInputHint,
+                        borderRadius: 8,
+                        bgColor: inputBg,
+                      ),
                     ),
                   ),
                 ),
@@ -363,9 +697,9 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
             () => Switch(
               value: obsValue.value,
               activeColor: Colors.white,
-              activeTrackColor: Theme.of(context).primaryColor.withOpacity(0.7),
-              inactiveThumbColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.3),
-              inactiveTrackColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
+              activeTrackColor: primaryColor.withOpacity(0.8),
+              inactiveThumbColor: textSub.withOpacity(0.5),
+              inactiveTrackColor: textSub.withOpacity(0.15),
               onChanged: (val) => obsValue.value = val,
             ),
           ),
@@ -375,40 +709,41 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
   }
 
   // --- MODERN PLATFORM CHIPS ---
-  Widget _buildPlatformChips() {
+  Widget _buildPlatformChips(Color primaryColor, Color inputBg) {
     final platforms = ['Web Browser', 'Android App', 'iOS App', 'Windows App'];
     return Obx(
       () => Wrap(
-        spacing: 12,
-        runSpacing: 12,
+        spacing: 10,
+        runSpacing: 10,
         children: platforms.map((platform) {
           final isSelected = controller.selectedPlatforms.contains(platform);
           return InkWell(
             onTap: () => controller.togglePlatform(platform),
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(30),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: BoxDecoration(
-                color: isSelected ? Theme.of(context).primaryColor.withOpacity(0.1) : Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: isSelected ? Theme.of(context).primaryColor.withOpacity(0.5) : Colors.transparent),
+                color: isSelected ? primaryColor : inputBg,
+                borderRadius: BorderRadius.circular(30),
+                border: Border.all(color: isSelected ? primaryColor : Theme.of(context).dividerColor.withOpacity(0.5)),
+                boxShadow: isSelected ? [BoxShadow(color: primaryColor.withOpacity(0.25), blurRadius: 8, offset: const Offset(0, 3))] : [],
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    isSelected ? EvaIcons.checkmarkCircle2 : EvaIcons.radioButtonOffOutline,
-                    size: 16,
-                    color: isSelected ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withOpacity(0.3),
+                    isSelected ? Remix.check_line : Remix.checkbox_blank_circle_line,
+                    size: 14,
+                    color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface.withOpacity(0.4),
                   ),
                   const SizedBox(width: 8),
                   Text(
                     platform,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 11,
                       fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                      color: isSelected ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+                      color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
                     ),
                   ),
                 ],
@@ -420,56 +755,71 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
     );
   }
 
-  // --- MODERN CLASS CHIPS ---
-  Widget _buildClassChips() {
+  // --- MODERN CLASS CHIPS (Senada dengan Subject Select) ---
+  Widget _buildClassChips(Color primaryColor, bool isDark, Color inputBg, Color borderColor, Color textSub) {
     return Obx(
-      () => Wrap(
-        spacing: 10,
-        runSpacing: 10,
-        children: controller.availableClasses.map((c) {
-          final classId = c['id'] as String;
-          final isSelected = controller.selectedClassIds.contains(classId);
-          return InkWell(
-            onTap: () {
-              if (isSelected) {
-                controller.selectedClassIds.remove(classId);
-              } else {
-                controller.selectedClassIds.add(classId);
-              }
-            },
-            borderRadius: BorderRadius.circular(20),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              decoration: BoxDecoration(
-                color: isSelected ? Theme.of(context).primaryColor : Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                c['name'],
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
-                ),
-              ),
+      () => controller.availableClasses.isEmpty
+          ? Text("No classes available. Select Subject & Year first.", style: TextStyle(color: textSub, fontSize: 12))
+          : Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: controller.availableClasses.map((c) {
+                final classId = c['id'] as String;
+                final isSelected = controller.selectedClassIds.contains(classId);
+                return InkWell(
+                  onTap: () {
+                    if (isSelected) {
+                      controller.selectedClassIds.remove(classId);
+                    } else {
+                      controller.selectedClassIds.add(classId);
+                    }
+                  },
+                  borderRadius: BorderRadius.circular(30),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: isSelected ? primaryColor : (isDark ? inputBg : Colors.white),
+                      borderRadius: BorderRadius.circular(30),
+                      border: Border.all(color: isSelected ? primaryColor : borderColor, width: 1.5),
+                      boxShadow: isSelected ? [BoxShadow(color: primaryColor.withOpacity(0.25), blurRadius: 8, offset: const Offset(0, 3))] : [],
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          isSelected ? Remix.check_line : Remix.add_line,
+                          color: isSelected ? Colors.white : textSub,
+                          size: 14,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          c['name'],
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                            color: isSelected ? Colors.white : textSub,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(),
             ),
-          );
-        }).toList(),
-      ),
     );
   }
 
   // --- CLASS CONFIGURATION LIST ---
-  Widget _buildClassConfigList() {
+  Widget _buildClassConfigList(Color primaryColor, bool isDark, Color inputBg, Color textMain, Color textSub) {
     return Obx(() {
       if (controller.selectedClassIds.isEmpty) {
         return Container(
           padding: const EdgeInsets.all(20),
           width: double.infinity,
-          decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5), borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(color: isDark ? inputBg : const Color(0xFFFAFAFA), borderRadius: BorderRadius.circular(12)),
           child: Center(
-            child: Text("Select classes to configure.", style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+            child: Text("Select classes to configure.", style: TextStyle(fontSize: 12, color: textSub)),
           ),
         );
       }
@@ -487,7 +837,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
 
           String subtitleText = customSchedule != null ? "${AppHelper.formatDate(customSchedule.start, format: 'dd MMM HH:mm')} - ${AppHelper.formatDate(customSchedule.end, format: 'dd MMM HH:mm')}" : "Using default schedule";
 
-          // FORMAT ROLE SESUAI REQUEST (Misal: Teacher: 1, Proctor: 2)
           List<String> roleTexts = [];
           if (customTeachers != null && customTeachers.isNotEmpty) roleTexts.add("Teacher: ${customTeachers.length}");
           if (customProctors != null && customProctors.isNotEmpty) roleTexts.add("Proctor: ${customProctors.length}");
@@ -498,20 +847,21 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
           return Container(
             margin: const EdgeInsets.only(bottom: 10),
             decoration: BoxDecoration(
-              color: isCustom ? Theme.of(context).primaryColor.withOpacity(0.04) : Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5),
+              color: isCustom ? primaryColor.withOpacity(0.04) : (isDark ? inputBg : const Color(0xFFFAFAFA)),
               borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: isCustom ? primaryColor.withOpacity(0.2) : Theme.of(context).dividerColor.withOpacity(0.5)),
             ),
             child: ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              onTap: () => _showRolesBottomSheet(context, classId, className, customTeachers, customProctors, customPengawas), // BOTTOM SHEET TRIGGER
+              onTap: () => _showRolesBottomSheet(context, classId, className, customTeachers, customProctors, customPengawas),
               leading: CircleAvatar(
                 radius: 18,
-                backgroundColor: isCustom ? Theme.of(context).primaryColor.withOpacity(0.1) : Theme.of(context).dividerColor.withOpacity(0.05),
-                child: Icon(EvaIcons.browserOutline, size: 18, color: isCustom ? Theme.of(context).primaryColor : Theme.of(context).iconTheme.color?.withOpacity(0.5)),
+                backgroundColor: isCustom ? primaryColor.withOpacity(0.1) : textSub.withOpacity(0.1),
+                child: Icon(Remix.book_read_line, size: 16, color: isCustom ? primaryColor : textSub),
               ),
               title: Text(
                 className,
-                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Theme.of(context).colorScheme.onSurface),
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: textMain),
               ),
               subtitle: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -519,22 +869,22 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                   const SizedBox(height: 6),
                   Row(
                     children: [
-                      Icon(EvaIcons.clockOutline, size: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+                      Icon(Remix.time_line, size: 12, color: textSub),
                       const SizedBox(width: 6),
                       Expanded(
-                        child: Text(subtitleText, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6))),
+                        child: Text(subtitleText, style: TextStyle(fontSize: 11, color: textSub)),
                       ),
                     ],
                   ),
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      Icon(EvaIcons.peopleOutline, size: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+                      Icon(Remix.group_line, size: 12, color: textSub),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
                           assignedText,
-                          style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                          style: TextStyle(fontSize: 11, color: textSub),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -543,12 +893,12 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                 ],
               ),
               trailing: InkWell(
-                onTap: () => _showConfigDialog(context, classId, className), // TETAP BISA DIKLIK GEAR-NYA UNTUK EDIT
+                onTap: () => _showConfigDialog(context, classId, className),
                 borderRadius: BorderRadius.circular(8),
                 child: Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(8)),
-                  child: Icon(EvaIcons.settings2Outline, size: 16, color: Theme.of(context).iconTheme.color?.withOpacity(0.5)),
+                  child: Icon(Remix.settings_4_line, size: 16, color: textSub),
                 ),
               ),
             ),
@@ -589,7 +939,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                     ],
                   ),
                   IconButton(
-                    icon: Icon(EvaIcons.closeCircle, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+                    icon: Icon(Remix.close_circle_fill, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ],
@@ -607,9 +957,9 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                   ),
                 )
               else ...[
-                if (teachers != null && teachers.isNotEmpty) _buildRoleGroupList("Teacher", teachers, EvaIcons.bookOpenOutline, Colors.blue),
-                if (proctors != null && proctors.isNotEmpty) _buildRoleGroupList("Proctor", proctors, EvaIcons.monitorOutline, Colors.orange),
-                if (pengawas != null && pengawas.isNotEmpty) _buildRoleGroupList("Pengawas", pengawas, EvaIcons.eyeOutline, Colors.purple),
+                if (teachers != null && teachers.isNotEmpty) _buildRoleGroupList("Teacher", teachers, Remix.user_4_line, Colors.blue),
+                if (proctors != null && proctors.isNotEmpty) _buildRoleGroupList("Proctor", proctors, Remix.macbook_line, Colors.orange),
+                if (pengawas != null && pengawas.isNotEmpty) _buildRoleGroupList("Pengawas", pengawas, Remix.eye_line, Colors.purple),
               ],
             ],
           ),
@@ -646,263 +996,12 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
     );
   }
 
-  // --- QUESTIONS SECTION (Rombak Urutan) ---
-  Widget _buildQuestionsSection(bool isMobile) {
-    return _buildShadowContainer(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildSectionHeader('Questions Configuration', EvaIcons.questionMarkCircleOutline),
-          const SizedBox(height: 24),
-
-          // 1. Questions To Show (Full Width or Row)
-          _buildTextField(
-            controller: controller.numberOfQuestionsController,
-            label: 'Questions to Show',
-            hint: 'e.g. 10 (Leave empty to show all)',
-            isNumeric: true,
-          ),
-
-          const SizedBox(height: 16),
-
-          // 2. Question Pool
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.05), borderRadius: BorderRadius.circular(12)),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: Theme.of(context).cardColor, shape: BoxShape.circle),
-                  child: Icon(EvaIcons.layersOutline, color: Theme.of(context).primaryColor, size: 20),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Obx(
-                    () => Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          "Question Pool",
-                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Theme.of(context).colorScheme.onSurface),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          "${controller.examQuestions.length} Questions Added",
-                          style: TextStyle(fontSize: 12, color: controller.examQuestions.isEmpty ? Colors.red.shade400 : Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                InkWell(
-                  onTap: () async {
-                    await Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => OnlineExamQuestionManagementScreen(
-                          questions: controller.examQuestions,
-                          onSave: (updated) => controller.examQuestions.assignAll(updated),
-                        ),
-                      ),
-                    );
-                  },
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    height: 45, // TINGGI 45px
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(EvaIcons.edit2Outline, color: Theme.of(context).primaryColor, size: 16),
-                        if (!isMobile) ...[
-                          const SizedBox(width: 8),
-                          Text(
-                            "Manage",
-                            style: TextStyle(color: Theme.of(context).primaryColor, fontSize: 13, fontWeight: FontWeight.w600),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
-          // 3. Randomize Toggle (Di bawah Question Pool agar nyambung)
-          _buildFuturisticToggle(
-            title: 'Randomize Questions',
-            subtitle: 'Shuffle question order for each student',
-            obsValue: controller.isRandomQuestion,
-          ),
-        ],
-      ),
-    );
-  }
-
-  // --- REUSABLE WIDGETS ---
-  Widget _buildShadowContainer({required Widget child}) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: isDark ? [] : [BoxShadow(color: Colors.black.withOpacity(0.015), blurRadius: 24, offset: const Offset(0, 8))],
-      ),
-      child: child,
-    );
-  }
-
-  Widget _buildSectionHeader(String title, IconData icon) {
-    return Row(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.08), borderRadius: BorderRadius.circular(8)),
-          child: Icon(icon, color: Theme.of(context).primaryColor, size: 18),
-        ),
-        const SizedBox(width: 12),
-        Text(
-          title,
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface),
-        ),
-      ],
-    );
-  }
-
-  Widget _labelWidget(String label) {
-    return Text(
-      label.toUpperCase(),
-      style: TextStyle(fontSize: 10, letterSpacing: 0.8, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
-    );
-  }
-
-  Widget _buildTextField({required TextEditingController controller, required String label, String? hint, bool isNumeric = false, String? suffixText}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _labelWidget(label),
-        const SizedBox(height: 8),
-        SizedBox(
-          height: 45, // TINGGI 45px
-          child: TextField(
-            controller: controller,
-            keyboardType: isNumeric ? TextInputType.number : TextInputType.text,
-            textAlignVertical: TextAlignVertical.center, // Centering text
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-            decoration: _cleanInputDecoration(hint: hint, suffixText: suffixText),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTokenField({required TextEditingController controller, required String label}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _labelWidget(label),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: SizedBox(
-                height: 45, // TINGGI 45px
-                child: TextField(
-                  controller: controller,
-                  textAlignVertical: TextAlignVertical.center,
-                  style: TextStyle(letterSpacing: 1.5, fontWeight: FontWeight.w600, fontSize: 13, color: Theme.of(context).colorScheme.onSurface),
-                  decoration: _cleanInputDecoration(hint: 'Empty to auto-gen'),
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            InkWell(
-              onTap: () => this.controller.generateToken(controller),
-              borderRadius: BorderRadius.circular(10),
-              child: Container(
-                height: 45, // TINGGI 45px
-                width: 45,
-                decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.08), borderRadius: BorderRadius.circular(10)),
-                child: Center(child: Icon(EvaIcons.refreshOutline, size: 20, color: Theme.of(context).primaryColor)),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildDatePicker({required Rx<DateTime?> obsDate, required String label}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _labelWidget(label),
-        const SizedBox(height: 8),
-        InkWell(
-          onTap: () async {
-            final date = await _pickDateTime(context, obsDate.value ?? DateTime.now());
-            if (date != null) {
-              obsDate.value = date;
-              controller.onGlobalScheduleChanged();
-            }
-          },
-          borderRadius: BorderRadius.circular(10),
-          child: Obx(
-            () => Container(
-              height: 45, // TINGGI 45px
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5), borderRadius: BorderRadius.circular(10)),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    obsDate.value != null ? DateFormat("dd MMM yyyy HH:mm").format(obsDate.value!) : 'Pick Date',
-                    style: TextStyle(fontSize: 13, color: obsDate.value != null ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.onSurface.withOpacity(0.4), fontWeight: FontWeight.w500),
-                  ),
-                  Icon(EvaIcons.calendarOutline, size: 18, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildDropdownWrapper({required String label, required Widget child}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _labelWidget(label),
-        const SizedBox(height: 8),
-        // Dibungkus agar tingginya pas (bila DropdownSearchFieldWidget belum menggunakan 45px)
-        SizedBox(height: 45, child: child),
-      ],
-    );
-  }
-
-  InputDecoration _cleanInputDecoration({String? hint, Widget? suffixIcon, String? suffixText}) {
-    return AppDecoration.customInputDecoration(
-      context,
-      hintText: hint,
-      suffixIcon: suffixIcon,
-    );
-  }
-
   // --- DIALOG CONFIG KELAS DENGAN 3 TAB ROLE ---
   void _showConfigDialog(BuildContext context, String classId, String className) {
     ExamTimeWindow schedule = controller.getClassScheduleOrGlobal(classId);
     DateTime tempStart = schedule.start;
     DateTime tempEnd = schedule.end;
 
-    // Lists untuk 3 role
     List<String> tempTeachers = List.from(controller.getClassTeachers(classId));
     List<String> tempProctors = List.from(controller.getClassProctors(classId));
     List<String> tempPengawas = List.from(controller.getClassPengawas(classId));
@@ -943,7 +1042,10 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const SizedBox(height: 12),
-                    _labelWidget("Schedule Override"),
+                    Text(
+                      "SCHEDULE OVERRIDE",
+                      style: TextStyle(fontSize: 10, letterSpacing: 0.8, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+                    ),
                     const SizedBox(height: 10),
                     Row(
                       children: [
@@ -982,13 +1084,13 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
 
                     const SizedBox(height: 12),
                     SizedBox(
-                      height: 45, // TINGGI 45px
+                      height: 45,
                       child: TextField(
                         textAlignVertical: TextAlignVertical.center,
                         decoration: InputDecoration(
                           hintText: 'Search staff...',
                           hintStyle: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
-                          prefixIcon: Icon(EvaIcons.searchOutline, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+                          prefixIcon: Icon(Remix.search_line, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
                           contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 16),
                           filled: true,
                           fillColor: Theme.of(context).scaffoldBackgroundColor,
@@ -1082,13 +1184,13 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   backgroundColor: Theme.of(context).primaryColor,
                   elevation: 0,
-                  minimumSize: const Size(100, 45), // TINGGI 45px
+                  minimumSize: const Size(100, 40),
                 ),
                 onPressed: () {
                   controller.updateClassConfig(classId, ExamTimeWindow(start: tempStart, end: tempEnd), tempTeachers, tempProctors, tempPengawas);
                   Navigator.pop(context);
                 },
-                child: const Text("Save Config", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                child: const Text("Save Config", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
               ),
             ],
           );

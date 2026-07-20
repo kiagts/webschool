@@ -1,5 +1,5 @@
-import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
 // Import AppRoutes
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/constans/app_constants.dart';
@@ -34,6 +34,10 @@ class InstitutionAttendanceManagementScreen extends StatelessWidget {
         backgroundColor: Theme.of(context).cardColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
         centerTitle: true,
+        leading: IconButton(
+          icon: const Icon(Remix.arrow_left_s_line),
+          onPressed: () => Navigator.pop(context),
+        ),
       ),
       body: CustomScrollView(
         physics: const BouncingScrollPhysics(),
@@ -63,11 +67,15 @@ class InstitutionAttendanceManagementScreen extends StatelessWidget {
         elevation: 0,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
+        leading: IconButton(
+          icon: const Icon(Remix.arrow_left_s_line),
+          onPressed: () => Navigator.pop(context),
+        ),
       ),
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1200),
+          constraints: const BoxConstraints(maxWidth: 1000), // Diubah menjadi 1000
           child: Padding(
             padding: const EdgeInsets.fromLTRB(kSpacing, 0, kSpacing, kSpacing),
             child: Container(
@@ -88,7 +96,7 @@ class InstitutionAttendanceManagementScreen extends StatelessWidget {
                 physics: const BouncingScrollPhysics(),
                 slivers: [
                   SliverPadding(
-                    padding: const EdgeInsets.symmetric(vertical: 24),
+                    padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
                     sliver: SliverList(
                       delegate: SliverChildListDelegate([
                         _buildHeader(context),
@@ -124,23 +132,30 @@ class InstitutionAttendanceManagementScreen extends StatelessWidget {
   }
 
   Widget _buildMenuGrid(BuildContext context, {required bool isMobile}) {
-    // Menu Data
+    // Soft Colorful Palette
+    const Color blueSoft = Color(0xFF6C91F2);
+    const Color tealSoft = Color(0xFF38B2AC);
+    const Color orangeSoft = Color(0xFFF9AC53);
+    const Color purpleSoft = Color(0xFFA17AF2);
+    const Color pinkSoft = Color(0xFFF48FB1);
+
+    // Menu Data dengan Remix Icons & Warna Baru
     final List<Map<String, dynamic>> menus = [
       {
         'title': 'Aturan & Jam Kerja',
         'subtitle': 'Atur jam masuk, jam pulang, dan toleransi keterlambatan',
-        'icon': EvaIcons.settings2Outline,
-        'color': Theme.of(context).primaryColor,
+        'icon': Remix.settings_3_line,
+        'color': blueSoft,
         'onTap': () => AppRoutes.pushGlobalScreen(
           child: const InstitutionAttendanceSettingScreen(),
           type: TransitionType.slideFromRight,
         ),
       },
       {
-        'title': 'Metode & Perangkat', // TAMBAHAN MENU BARU
+        'title': 'Metode & Perangkat',
         'subtitle': 'Atur pemindai barcode, fingerprint, geofencing lokasi, dan absensi wajah',
-        'icon': EvaIcons.smartphoneOutline, // Ikon device
-        'color': Colors.teal,
+        'icon': Remix.smartphone_line,
+        'color': tealSoft,
         'onTap': () {
           AppRoutes.pushGlobalScreen(child: const AttendanceDeviceSettingScreen(), type: TransitionType.slideFromRight);
         },
@@ -148,8 +163,8 @@ class InstitutionAttendanceManagementScreen extends StatelessWidget {
       {
         'title': 'Special Cases & Libur',
         'subtitle': 'Kelola hari libur nasional atau pengecualian jam masuk',
-        'icon': EvaIcons.calendarOutline,
-        'color': Colors.orange,
+        'icon': Remix.calendar_event_line,
+        'color': orangeSoft,
         'onTap': () => AppRoutes.pushGlobalScreen(
           child: const SpecialCaseListScreen(),
           type: TransitionType.slideFromRight,
@@ -158,8 +173,8 @@ class InstitutionAttendanceManagementScreen extends StatelessWidget {
       {
         'title': 'Event Attendance',
         'subtitle': 'Buat sesi absensi custom untuk acara, seminar, atau ekskul',
-        'icon': EvaIcons.starOutline,
-        'color': Colors.blue,
+        'icon': Remix.star_line,
+        'color': purpleSoft,
         'onTap': () {
           return AppRoutes.pushGlobalScreen(child: const CustomAttendanceListScreen(), type: TransitionType.slideFromRight);
         },
@@ -167,8 +182,8 @@ class InstitutionAttendanceManagementScreen extends StatelessWidget {
       {
         'title': 'Petugas Absensi',
         'subtitle': 'Tetapkan guru atau staf sebagai pemindai absensi',
-        'icon': EvaIcons.peopleOutline,
-        'color': Colors.purple,
+        'icon': Remix.group_line,
+        'color': pinkSoft,
         'onTap': () => AppRoutes.pushGlobalScreen(
           child: const AttendanceOfficerListScreen(),
           type: TransitionType.slideFromRight,
@@ -182,16 +197,15 @@ class InstitutionAttendanceManagementScreen extends StatelessWidget {
         physics: const NeverScrollableScrollPhysics(),
         itemCount: menus.length,
         separatorBuilder: (_, __) => const SizedBox(height: 12),
-        itemBuilder: (context, index) => _buildMenuCard(context, menus[index]),
+        itemBuilder: (context, index) => _InteractiveMenuCard(item: menus[index]),
       );
     }
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final double width = constraints.maxWidth;
-        // Saya buat 2 kolom agar 4 menu terlihat balance (2 atas, 2 bawah) jika lebarnya cukup.
-        // Jika Anda ingin tetap 3, bisa ganti columnCount = 3.
-        final int columnCount = width > 800 ? 3 : 2;
+        // Gunakan 2 kolom di desktop agar tata letak horizontal proporsional
+        final int columnCount = width > 700 ? 2 : 1;
         const double spacing = 16.0;
         final double itemWidth = (width - (spacing * (columnCount - 1))) / columnCount;
 
@@ -201,56 +215,104 @@ class InstitutionAttendanceManagementScreen extends StatelessWidget {
           children: menus.map((menu) {
             return SizedBox(
               width: itemWidth,
-              child: _buildMenuCard(context, menu),
+              child: _InteractiveMenuCard(item: menu),
             );
           }).toList(),
         );
       },
     );
   }
+}
 
-  Widget _buildMenuCard(BuildContext context, Map<String, dynamic> menu) {
-    final Color iconColor = menu['color'];
+// === CARD COMPONENT (QUICK MENU STYLE DENGAN ANIMASI HOVER) ===
+class _InteractiveMenuCard extends StatefulWidget {
+  final Map<String, dynamic> item;
+  const _InteractiveMenuCard({required this.item});
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: menu['onTap'],
-        borderRadius: BorderRadius.circular(16),
-        hoverColor: iconColor.withOpacity(0.05),
-        child: Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: Theme.of(context).scaffoldBackgroundColor,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: iconColor.withOpacity(0.1),
-                  shape: BoxShape.circle,
+  @override
+  State<_InteractiveMenuCard> createState() => _InteractiveMenuCardState();
+}
+
+class _InteractiveMenuCardState extends State<_InteractiveMenuCard> {
+  bool _isHovered = false;
+  bool _isPressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final onSurfaceColor = theme.colorScheme.onSurface;
+    final Color color = widget.item['color'];
+
+    double scale = _isPressed ? 0.97 : (_isHovered ? 1.02 : 1.0);
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _isPressed = true),
+        onTapUp: (_) {
+          setState(() => _isPressed = false);
+          if (widget.item['onTap'] != null) {
+            widget.item['onTap']();
+          }
+        },
+        onTapCancel: () => setState(() => _isPressed = false),
+        child: AnimatedScale(
+          scale: scale,
+          duration: const Duration(milliseconds: 150),
+          curve: Curves.easeOutCubic,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
+            decoration: BoxDecoration(
+              color: _isHovered ? color.withOpacity(0.12) : color.withOpacity(0.08),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: color.withOpacity(0.15), width: 1.0),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Ikon di kiri
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: theme.cardColor,
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: [
+                      BoxShadow(color: color.withOpacity(0.25), blurRadius: 8, offset: const Offset(0, 3)),
+                    ],
+                  ),
+                  child: Icon(widget.item['icon'], color: color, size: 24),
                 ),
-                child: Icon(menu['icon'], color: iconColor, size: 24),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                menu['title'],
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                menu['subtitle'],
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
-                  height: 1.4,
+                const SizedBox(width: 16),
+
+                // Teks Title & Subtitle di Kanan
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.item['title'],
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: onSurfaceColor),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        widget.item['subtitle'],
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: onSurfaceColor.withOpacity(0.6),
+                          height: 1.4,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

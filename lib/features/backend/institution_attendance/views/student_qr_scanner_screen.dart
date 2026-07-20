@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 
@@ -17,6 +18,20 @@ class StudentQrScannerScreen extends StatefulWidget {
 
 class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
   late StudentQrScannerController controller;
+
+  // Futuristic Soft Palette
+  final Color _primarySoft = const Color(0xFF5B8DEF);
+  final Color _emeraldSoft = const Color(0xFF10B981);
+  final Color _roseSoft = const Color(0xFFFB7185);
+  final Color _orangeSoft = const Color(0xFFFF9800);
+  final Color _purpleSoft = const Color(0xFF9C27B0);
+
+  bool get _isDark => Theme.of(context).brightness == Brightness.dark;
+  Color get _cardBg => Theme.of(context).cardColor;
+  Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.05) : Theme.of(context).dividerColor.withOpacity(0.08);
+  Color get _textMain => Theme.of(context).colorScheme.onSurface;
+  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
 
   @override
   void initState() {
@@ -44,29 +59,62 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
           }
         },
         child: Scaffold(
-          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+          backgroundColor: _scaffoldBg,
+          appBar: isScanning ? null : _buildCompactAppBar(),
           body: isScanning ? _buildScannerMode(context) : _buildSelectionMode(context),
         ),
       );
     });
   }
 
+  PreferredSizeWidget _buildCompactAppBar() {
+    return AppBar(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: true,
+      iconTheme: IconThemeData(color: _textMain),
+      leading: IconButton(
+        onPressed: () => context.pop(),
+        icon: const Icon(Remix.arrow_left_s_line, size: 22),
+      ),
+      title: Text(
+        "PILIH JADWAL ABSENSI",
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textSub, letterSpacing: 1.2),
+      ),
+    );
+  }
+
   Widget _buildSelectionMode(BuildContext context) {
-    return SafeArea(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildAppBar(title: "Pilih Jadwal Absensi", showBack: true),
-          Expanded(
+    bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    final double hPadding = isDesktop ? 32.0 : 16.0;
+
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1000),
+        child: Container(
+          height: double.infinity,
+          margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
+          decoration: BoxDecoration(
+            color: _cardBg,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            boxShadow: [
+              if (isDesktop && !_isDark) BoxShadow(color: _primarySoft.withOpacity(0.1), blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10)),
+            ],
+            border: Border.all(color: _borderColor, width: 1),
+          ),
+          child: ClipRRect(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
             child: Obx(() {
               if (controller.isInitializing.value) {
-                return const Center(
+                return Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      LoadingAnimationWidget(),
-                      SizedBox(height: 16),
-                      Text("Menyiapkan jadwal hari ini...", style: TextStyle(color: Colors.grey)),
+                      const LoadingAnimationWidget(),
+                      const SizedBox(height: 16),
+                      Text("Menyiapkan jadwal hari ini...", style: TextStyle(color: _textSub)),
                     ],
                   ),
                 );
@@ -77,16 +125,17 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(EvaIcons.calendarOutline, size: 64, color: Colors.grey.withOpacity(0.3)),
+                      Icon(Remix.calendar_close_line, size: 64, color: _textSub.withOpacity(0.3)),
                       const SizedBox(height: 16),
-                      const Text("Tidak ada jadwal absensi hari ini", style: TextStyle(color: Colors.grey)),
+                      Text("Tidak ada jadwal absensi hari ini", style: TextStyle(color: _textSub)),
                     ],
                   ),
                 );
               }
 
               return ListView.builder(
-                padding: const EdgeInsets.all(20),
+                padding: EdgeInsets.all(hPadding).copyWith(top: 24),
+                physics: const BouncingScrollPhysics(),
                 itemCount: controller.availableSessions.length,
                 itemBuilder: (context, index) {
                   final session = controller.availableSessions[index];
@@ -95,7 +144,7 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
               );
             }),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -110,56 +159,60 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
   }
 
   Color _getStatusColor(String? status) {
-    if (status == 'present') return Colors.green;
-    if (status == 'late' || status == 'early') return Colors.orange;
-    if (status == 'late_checkout') return Colors.purple;
+    if (status == 'present') return _emeraldSoft;
+    if (status == 'late' || status == 'early') return _orangeSoft;
+    if (status == 'late_checkout') return _purpleSoft;
     return Colors.grey;
   }
 
   Widget _buildSessionCard(AttendanceSessionUI session) {
+    // Deteksi apakah device adalah mobile
+    bool isMobile = ResponsiveBuilder.isMobile(context);
+
+    // Tentukan padding dan margin dinamis
+    final double cardPadding = isMobile ? 16.0 : 24.0;
+    final double holidayPadding = isMobile ? 20.0 : 32.0;
+    final double bottomMargin = isMobile ? 16.0 : 24.0;
+
     // === TAMPILAN KHUSUS JIKA HARI INI LIBUR / SPECIAL CASE NON-AKTIF ===
     if (session.isHoliday) {
-      // PERBAIKAN: Jika Judul bukan 'Holiday' bawaan, tampilkan judul Special Case-nya
       final displayTitle = session.title == 'Holiday' ? 'Today is Free!' : session.title;
-      // Gunakan deskripsi dari DB jika ada, jika tidak, gunakan default
       final displayDesc = session.description ?? session.holidayMessage ?? 'Tidak ada absensi yang perlu dilakukan hari ini.';
 
       return Container(
-        margin: const EdgeInsets.only(bottom: 24),
+        margin: EdgeInsets.only(bottom: bottomMargin),
         decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
+          color: _isDark ? const Color(0xFF1E1E1E) : _cardBg,
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: const Color(0xFF4CAF50).withOpacity(0.15)),
-          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 20, offset: const Offset(0, 10))],
+          border: Border.all(color: _emeraldSoft.withOpacity(0.3)),
+          boxShadow: [
+            if (!_isDark) BoxShadow(color: _emeraldSoft.withOpacity(0.05), blurRadius: 15, offset: const Offset(0, 8)),
+          ],
         ),
         child: Padding(
-          padding: const EdgeInsets.all(32),
+          padding: EdgeInsets.all(holidayPadding),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF4CAF50).withOpacity(0.1),
+                  color: _emeraldSoft.withOpacity(0.1),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(EvaIcons.smilingFaceOutline, color: Color(0xFF4CAF50), size: 48),
+                child: Icon(Remix.emotion_happy_line, color: _emeraldSoft, size: 48),
               ),
               const SizedBox(height: 20),
-
-              // Menampilkan Judul Acara (Besar)
               Text(
                 displayTitle,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF4CAF50), height: 1.2),
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: _emeraldSoft, height: 1.2, letterSpacing: -0.5),
               ),
               const SizedBox(height: 12),
-
-              // Menampilkan Deskripsi/Catatan (Lebih Kecil)
               Text(
                 displayDesc,
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w500, height: 1.4),
+                style: TextStyle(fontSize: 13, color: _textSub, fontWeight: FontWeight.w500, height: 1.4),
               ),
             ],
           ),
@@ -169,15 +222,15 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
 
     // === TAMPILAN NORMAL (ABSENSI AKTIF) ===
     return Container(
-      margin: const EdgeInsets.only(bottom: 24),
+      margin: EdgeInsets.only(bottom: bottomMargin),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
+        color: _isDark ? const Color(0xFF1E1E1E) : _cardBg,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.08)),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 20, offset: const Offset(0, 10))],
+        border: Border.all(color: _borderColor),
+        boxShadow: [if (!_isDark) BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 20, offset: const Offset(0, 10))],
       ),
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.all(cardPadding),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -185,31 +238,32 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: EdgeInsets.all(isMobile ? 10 : 12),
                   decoration: BoxDecoration(
-                    color: Theme.of(context).primaryColor.withOpacity(0.1),
-                    shape: BoxShape.circle,
+                    color: _primarySoft.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
-                    session.isDaily ? EvaIcons.clockOutline : EvaIcons.starOutline,
-                    color: Theme.of(context).primaryColor,
+                    session.isDaily ? Remix.time_line : Remix.star_line,
+                    color: _primarySoft,
+                    size: isMobile ? 18 : 20,
                   ),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         session.title,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: isMobile ? 15 : 16, color: _textMain, letterSpacing: -0.2),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 4),
                       Text(
                         session.description ?? (session.isDaily ? "Jadwal Rutin Sekolah" : "Acara Tambahan"),
-                        style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12),
+                        style: TextStyle(color: _textSub, fontSize: 11),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -218,9 +272,9 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 20),
+            SizedBox(height: isMobile ? 16 : 20),
 
-            // INFO RENTANG WAKTU & STATUS (MASUK vs PULANG)
+            // INFO RENTANG WAKTU & STATUS
             Row(
               children: [
                 Expanded(
@@ -230,9 +284,10 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
                     scannedTime: session.checkInTime,
                     statusText: _translateStatus(session.checkInStatus, true),
                     statusColor: _getStatusColor(session.checkInStatus),
+                    isMobile: isMobile,
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 Expanded(
                   child: _buildTimeInfoBox(
                     label: "ABSEN PULANG",
@@ -240,11 +295,12 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
                     scannedTime: session.checkOutTime,
                     statusText: _translateStatus(session.checkOutStatus, false),
                     statusColor: _getStatusColor(session.checkOutStatus),
+                    isMobile: isMobile,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 24),
+            SizedBox(height: isMobile ? 16 : 24),
 
             // TOMBOL AKSI
             Row(
@@ -252,19 +308,21 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
                 Expanded(
                   child: _buildActionBtn(
                     title: session.hasCheckedIn ? "Tuntas" : "Scan Masuk",
-                    icon: EvaIcons.logInOutline,
-                    color: const Color(0xFF4CAF50), // Soft Green
+                    icon: Remix.login_circle_line,
+                    color: _emeraldSoft,
                     isDisabled: session.hasCheckedIn,
+                    isMobile: isMobile,
                     onTap: () => controller.startScan(session.id, session.title, 'checkin'),
                   ),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 12),
                 Expanded(
                   child: _buildActionBtn(
                     title: session.hasCheckedOut ? "Tuntas" : "Scan Pulang",
-                    icon: EvaIcons.logOutOutline,
-                    color: const Color(0xFFE56A63), // Soft Red
+                    icon: Remix.logout_circle_line,
+                    color: _roseSoft,
                     isDisabled: !session.hasCheckedIn || session.hasCheckedOut,
+                    isMobile: isMobile,
                     onTap: () => controller.startScan(session.id, session.title, 'checkout'),
                   ),
                 ),
@@ -277,15 +335,15 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
   }
 
   // WIDGET KOTAK INFORMASI WAKTU
-  Widget _buildTimeInfoBox({required String label, required String timeRange, required String? scannedTime, required String statusText, required Color statusColor}) {
+  Widget _buildTimeInfoBox({required String label, required String timeRange, required String? scannedTime, required String statusText, required Color statusColor, required bool isMobile}) {
     bool hasScanned = scannedTime != null;
 
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: EdgeInsets.all(isMobile ? 10 : 12),
       decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
+        color: _isDark ? const Color(0xFF252525) : const Color(0xFFF9FAFB),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
+        border: Border.all(color: _borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -295,41 +353,46 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
             children: [
               Text(
                 label,
-                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).disabledColor),
+                style: TextStyle(fontSize: isMobile ? 9 : 10, fontWeight: FontWeight.bold, color: _textSub),
               ),
-              if (hasScanned) Icon(EvaIcons.checkmarkCircle2, size: 12, color: statusColor),
+              if (hasScanned) Icon(Remix.checkbox_circle_fill, size: isMobile ? 12 : 14, color: statusColor),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
 
-          // Rentang Waktu
           Row(
             children: [
-              Icon(EvaIcons.clockOutline, size: 12, color: Theme.of(context).disabledColor),
+              Icon(Remix.time_line, size: 12, color: _textSub),
               const SizedBox(width: 4),
-              Text(
-                timeRange,
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
+              Expanded(
+                child: Text(
+                  timeRange,
+                  style: TextStyle(fontSize: isMobile ? 10 : 11, fontWeight: FontWeight.w600, color: _textMain.withOpacity(0.8)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
           ),
 
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
 
-          // Hasil Scan & Badge
           if (hasScanned)
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Text(scannedTime, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-                const SizedBox(width: 8),
+                Text(
+                  scannedTime,
+                  style: TextStyle(fontSize: isMobile ? 16 : 18, fontWeight: FontWeight.w900, color: _textMain, letterSpacing: -0.5),
+                ),
+                const SizedBox(width: 6),
                 Expanded(
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                    decoration: BoxDecoration(color: statusColor.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                    decoration: BoxDecoration(color: statusColor.withOpacity(0.15), borderRadius: BorderRadius.circular(6)),
                     child: Text(
                       statusText,
-                      style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: statusColor),
+                      style: TextStyle(fontSize: isMobile ? 8 : 9, fontWeight: FontWeight.w800, color: statusColor),
                       textAlign: TextAlign.center,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -339,31 +402,32 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
               ],
             )
           else
-            const Text(
+            Text(
               "--:--",
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.grey),
+              style: TextStyle(fontSize: isMobile ? 16 : 18, fontWeight: FontWeight.w900, color: Colors.grey, letterSpacing: -0.5),
             ),
         ],
       ),
     );
   }
 
-  Widget _buildActionBtn({required String title, required IconData icon, required Color color, required bool isDisabled, required VoidCallback onTap}) {
+  Widget _buildActionBtn({required String title, required IconData icon, required Color color, required bool isDisabled, required bool isMobile, required VoidCallback onTap}) {
     return Material(
-      color: isDisabled ? Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.5) : color.withOpacity(0.1),
+      color: isDisabled ? Theme.of(context).disabledColor.withOpacity(0.05) : color.withOpacity(0.1),
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         onTap: isDisabled ? null : onTap,
         borderRadius: BorderRadius.circular(16),
+        hoverColor: color.withOpacity(0.05),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14),
+          padding: EdgeInsets.symmetric(vertical: isMobile ? 12 : 14),
           child: Column(
             children: [
-              Icon(icon, color: isDisabled ? Theme.of(context).disabledColor : color, size: 24),
-              const SizedBox(height: 8),
+              Icon(icon, color: isDisabled ? Theme.of(context).disabledColor : color, size: isMobile ? 20 : 24),
+              const SizedBox(height: 6),
               Text(
                 title,
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: isDisabled ? Theme.of(context).disabledColor : color),
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: isMobile ? 11 : 12, color: isDisabled ? Theme.of(context).disabledColor : color),
               ),
             ],
           ),
@@ -373,7 +437,7 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
   }
 
   // =========================================================================
-  // 2. MODE KAMERA SCANNER (DIBUKA SETELAH TOMBOL DI-KLIK)
+  // 2. MODE KAMERA SCANNER
   // =========================================================================
   Widget _buildScannerMode(BuildContext context) {
     return Stack(
@@ -404,12 +468,12 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
             child: Row(
               children: [
                 IconButton(
-                  icon: const Icon(EvaIcons.close, color: Colors.white, size: 32),
+                  icon: const Icon(Remix.close_line, color: Colors.white, size: 32),
                   onPressed: () => controller.cancelScan(),
                 ),
                 const Spacer(),
                 IconButton(
-                  icon: const Icon(EvaIcons.flashOutline, color: Colors.white),
+                  icon: const Icon(Remix.flashlight_line, color: Colors.white),
                   onPressed: () => controller.cameraController.toggleTorch(),
                 ),
               ],
@@ -422,7 +486,7 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
             width: ResponsiveBuilder.isMobile(context) ? 250 : 350,
             height: ResponsiveBuilder.isMobile(context) ? 250 : 350,
             decoration: BoxDecoration(
-              border: Border.all(color: Theme.of(context).primaryColor, width: 4),
+              border: Border.all(color: _primarySoft, width: 4),
               borderRadius: BorderRadius.circular(24),
             ),
           ),
@@ -466,7 +530,7 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    LoadingAnimationWidget(),
+                    const LoadingAnimationWidget(),
                     const SizedBox(height: 20),
                     Text(
                       "Memverifikasi...",
@@ -480,19 +544,6 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
           return const SizedBox.shrink();
         }),
       ],
-    );
-  }
-
-  Widget _buildAppBar({required String title, bool showBack = false}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      child: Row(
-        children: [
-          if (showBack) IconButton(icon: const Icon(EvaIcons.arrowBackOutline), onPressed: () => context.pop()),
-          const SizedBox(width: 8),
-          Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-        ],
-      ),
     );
   }
 }

@@ -1,4 +1,3 @@
-import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
@@ -18,6 +17,12 @@ class AttendanceDeviceSettingScreen extends StatefulWidget {
 
 class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingScreen> {
   late AttendanceDeviceSettingController controller;
+
+  // Soft Palette disesuaikan dengan keseluruhan sistem
+  final Color blueSoft = const Color(0xFF6C91F2);
+  final Color tealSoft = const Color(0xFF38B2AC);
+  final Color purpleSoft = const Color(0xFFA17AF2);
+  final Color orangeSoft = const Color(0xFFF9AC53);
 
   @override
   void initState() {
@@ -39,11 +44,15 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text("Metode & Perangkat Absensi", style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+        title: const Text("Metode & Perangkat", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         elevation: 0,
         backgroundColor: theme.scaffoldBackgroundColor,
         foregroundColor: theme.colorScheme.onSurface,
         centerTitle: true,
+        leading: IconButton(
+          icon: const Icon(Remix.arrow_left_s_line),
+          onPressed: () => Navigator.pop(context),
+        ),
         actions: [
           if (isDesktop)
             Obx(
@@ -69,17 +78,17 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
       floatingActionButton: !isDesktop
           ? Obx(
               () => SizedBox(
-                height: 44,
+                height: 48,
                 child: FloatingActionButton.extended(
                   onPressed: controller.isSaving.value ? null : () => controller.saveSettings(),
                   backgroundColor: theme.primaryColor,
                   elevation: 4,
-                  shape: const StadiumBorder(),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   label: controller.isSaving.value
                       ? const SizedBox(width: 20, height: 20, child: LoadingAnimationWidget())
                       : const Row(
                           children: [
-                            Icon(EvaIcons.saveOutline, size: 18, color: Colors.white),
+                            Icon(Remix.save_3_line, size: 18, color: Colors.white),
                             SizedBox(width: 8),
                             Text(
                               "Simpan",
@@ -97,7 +106,7 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
         return Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1200),
+            constraints: const BoxConstraints(maxWidth: 1000), // Diselaraskan menjadi 1000
             child: ListView(
               padding: const EdgeInsets.all(kSpacing),
               physics: const BouncingScrollPhysics(),
@@ -105,14 +114,14 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
                 _buildSectionHeader("Metode Identifikasi"),
                 _buildSettingCard(
                   title: "Barcode / QR Code",
-                  icon: EvaIcons.gridOutline,
-                  color: Colors.blue,
+                  icon: Remix.qr_code_line,
+                  color: blueSoft,
                   value: controller.enableBarcode,
                   description: "Absensi via scanner QR pada ID Card.",
                 ),
                 const SizedBox(height: 12),
 
-                // 🔹 CARD FACIAL DENGAN OPSI PILIH KELAS
+                // CARD FACIAL RECOGNITION
                 _buildFacialCard(),
 
                 const SizedBox(height: 24),
@@ -134,7 +143,7 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
 
   Widget _buildSectionHeader(String title) {
     return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 12),
+      padding: const EdgeInsets.only(left: 4, bottom: 12, top: 8),
       child: Text(
         title.toUpperCase(),
         style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Theme.of(context).primaryColor, letterSpacing: 1),
@@ -143,18 +152,22 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
   }
 
   Widget _buildSettingCard({required String title, required String description, required IconData icon, required Color color, required RxBool value}) {
+    final theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
+        color: theme.cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.08)),
+        border: Border.all(color: theme.dividerColor.withOpacity(0.08)),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4)),
+        ],
       ),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(color: color.withOpacity(0.12), borderRadius: BorderRadius.circular(12)),
             child: Icon(icon, color: color, size: 20),
           ),
           const SizedBox(width: 16),
@@ -163,24 +176,30 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-                Text(description, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+                const SizedBox(height: 4),
+                Text(description, style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurface.withOpacity(0.5))),
               ],
             ),
           ),
+          const SizedBox(width: 12),
           _buildCompactSwitch(value),
         ],
       ),
     );
   }
 
-  // 🔹 IMPLEMENTASI CARD FACIAL BARU
+  // --- CARD FACIAL RECOGNITION ---
   Widget _buildFacialCard() {
+    final theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
+        color: theme.cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.08)),
+        border: Border.all(color: theme.dividerColor.withOpacity(0.08)),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4)),
+        ],
       ),
       child: Column(
         children: [
@@ -188,19 +207,21 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
             children: [
               Container(
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: Colors.teal.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
-                child: const Icon(EvaIcons.personOutline, color: Colors.teal, size: 20),
+                decoration: BoxDecoration(color: tealSoft.withOpacity(0.12), borderRadius: BorderRadius.circular(12)),
+                child: Icon(Remix.focus_3_line, color: tealSoft, size: 20),
               ),
               const SizedBox(width: 16),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text("Pengenalan Wajah", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-                    Text("Verifikasi biometrik wajah via kamera.", style: TextStyle(fontSize: 11, color: Colors.grey)),
+                    const Text("Pengenalan Wajah", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 4),
+                    Text("Verifikasi biometrik wajah via kamera.", style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurface.withOpacity(0.5))),
                   ],
                 ),
               ),
+              const SizedBox(width: 12),
               _buildCompactSwitch(controller.enableFacial),
             ],
           ),
@@ -212,9 +233,9 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
 
             return Column(
               children: [
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Divider(height: 1, thickness: 1, color: Colors.black12),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Divider(height: 1, thickness: 1, color: theme.dividerColor.withOpacity(0.05)),
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -224,23 +245,22 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
                       const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(color: isGlobal ? Colors.green.withOpacity(0.1) : Theme.of(context).primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
+                        decoration: BoxDecoration(color: isGlobal ? Colors.green.withOpacity(0.1) : theme.primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
                         child: Text(
                           isGlobal ? "Global (Semua Kelas)" : "$classCount Kelas Dipilih",
-                          style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: isGlobal ? Colors.green : Theme.of(context).primaryColor),
+                          style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: isGlobal ? Colors.green : theme.primaryColor),
                         ),
                       ),
                     ],
                   ),
-                  subtitle: const Padding(
-                    padding: EdgeInsets.only(top: 4.0),
-                    child: Text("Atur spesifik ke kelas mana saja fitur wajah diwajibkan.", style: TextStyle(fontSize: 11)),
+                  subtitle: Padding(
+                    padding: const EdgeInsets.only(top: 6.0),
+                    child: Text("Atur spesifik ke kelas mana saja fitur wajah diwajibkan.", style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurface.withOpacity(0.6))),
                   ),
-                  // 🔹 MENGGUNAKAN CUSTOM SOFT BUTTON
                   trailing: _SoftActionButton(
                     title: "Pilih Kelas",
                     icon: Remix.equalizer_line,
-                    color: Theme.of(context).primaryColor,
+                    color: theme.primaryColor,
                     onTap: _showClassSelectionDialog,
                   ),
                 ),
@@ -254,20 +274,24 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
 
   // --- ZKTECO CARD ---
   Widget _buildZktecoCard() {
+    final theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
+        color: theme.cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.08)),
+        border: Border.all(color: theme.dividerColor.withOpacity(0.08)),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4)),
+        ],
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
             padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: Colors.purple.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
-            child: const Icon(EvaIcons.hardDriveOutline, color: Colors.purple, size: 20),
+            decoration: BoxDecoration(color: purpleSoft.withOpacity(0.12), borderRadius: BorderRadius.circular(12)),
+            child: Icon(Remix.fingerprint_line, color: purpleSoft, size: 20),
           ),
           const SizedBox(width: 16),
           Expanded(
@@ -275,10 +299,10 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text("Mesin Fingerprint", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 2),
+                const SizedBox(height: 4),
                 Text(
                   "Aktifkan integrasi mesin sidik jari. Konfigurasi IP dilakukan di sisi klien.",
-                  style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), height: 1.3),
+                  style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurface.withOpacity(0.5), height: 1.3),
                 ),
               ],
             ),
@@ -292,12 +316,16 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
 
   // --- GEOFENCE CARD ---
   Widget _buildGeofenceCard() {
+    final theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
+        color: theme.cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.08)),
+        border: Border.all(color: theme.dividerColor.withOpacity(0.08)),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4)),
+        ],
       ),
       child: Column(
         children: [
@@ -305,19 +333,21 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
             children: [
               Container(
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: Colors.orange.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
-                child: const Icon(EvaIcons.pinOutline, color: Colors.orange, size: 20),
+                decoration: BoxDecoration(color: orangeSoft.withOpacity(0.12), borderRadius: BorderRadius.circular(12)),
+                child: Icon(Remix.map_pin_line, color: orangeSoft, size: 20),
               ),
               const SizedBox(width: 16),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text("Geofencing Lokasi", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-                    Text("Batasi area absen mandiri di peta.", style: TextStyle(fontSize: 11, color: Colors.grey)),
+                    const Text("Geofencing Lokasi", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 4),
+                    Text("Batasi area absen mandiri di peta.", style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurface.withOpacity(0.5))),
                   ],
                 ),
               ),
+              const SizedBox(width: 12),
               _buildCompactSwitch(controller.enableGeofence),
             ],
           ),
@@ -325,19 +355,21 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
             if (!controller.enableGeofence.value) return const SizedBox.shrink();
             return Column(
               children: [
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Divider(height: 1, thickness: 1, color: Colors.black12),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Divider(height: 1, thickness: 1, color: theme.dividerColor.withOpacity(0.05)),
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text("Area Polygon Terdaftar", style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                  subtitle: Text("${controller.polygonPoints.length} titik koordinat ditandai.", style: const TextStyle(fontSize: 11)),
-                  // 🔹 MENGGUNAKAN CUSTOM SOFT BUTTON
+                  subtitle: Padding(
+                    padding: const EdgeInsets.only(top: 4.0),
+                    child: Text("${controller.polygonPoints.length} titik koordinat ditandai.", style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurface.withOpacity(0.6))),
+                  ),
                   trailing: _SoftActionButton(
                     title: "Atur Area",
-                    icon: EvaIcons.editOutline,
-                    color: Colors.orange,
+                    icon: Remix.edit_2_line,
+                    color: orangeSoft,
                     onTap: () => controller.openMapScreen(),
                   ),
                 ),
@@ -350,6 +382,7 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
   }
 
   Widget _buildCompactSwitch(RxBool rxValue) {
+    final theme = Theme.of(context);
     return SizedBox(
       height: 24,
       child: Transform.scale(
@@ -359,9 +392,9 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
             value: rxValue.value,
             onChanged: (val) => rxValue.value = val,
             activeColor: Colors.white,
-            activeTrackColor: Theme.of(context).primaryColor.withOpacity(0.8),
+            activeTrackColor: theme.primaryColor.withOpacity(0.8),
             inactiveThumbColor: Colors.white,
-            inactiveTrackColor: Theme.of(context).dividerColor.withOpacity(0.15),
+            inactiveTrackColor: theme.dividerColor.withOpacity(0.15),
             trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             splashRadius: 0,
@@ -372,7 +405,7 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
   }
 
   // ===========================================================================
-  // 🔹 DIALOG PEMILIHAN KELAS YANG MODERN & RESPONSIF (DESKTOP FRIENDLY)
+  // DIALOG PEMILIHAN KELAS
   // ===========================================================================
   void _showClassSelectionDialog() {
     showDialog(
@@ -401,12 +434,12 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
                         child: Icon(Remix.group_line, color: theme.primaryColor, size: 20),
                       ),
                       const SizedBox(width: 16),
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text("Penerapan Bertahap", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                            Text("Pilih spesifik kelas mana saja", style: TextStyle(fontSize: 12, color: Colors.grey)),
+                            const Text("Penerapan Bertahap", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                            Text("Pilih spesifik kelas mana saja", style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface.withOpacity(0.5))),
                           ],
                         ),
                       ),
@@ -508,10 +541,7 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
 }
 
 // ===========================================================================
-// 🔹 WIDGET KHUSUS: SOFT ACTION BUTTON
-// Tombol ini dibuat khusus untuk mengatasi masalah shadow/ripple bawaan Material
-// yang sering bocor saat menggunakan background ber-opacity transparan.
-// Tetap memiliki animasi scale mengecil layaknya DynamicButton.
+// WIDGET KHUSUS: SOFT ACTION BUTTON
 // ===========================================================================
 class _SoftActionButton extends StatefulWidget {
   final String title;
@@ -547,14 +577,13 @@ class _SoftActionButtonState extends State<_SoftActionButton> {
         },
         onTapCancel: () => setState(() => _isPressed = false),
         child: AnimatedScale(
-          scale: _isPressed ? 0.94 : 1.0, // Efek mengecil saat di-klik
+          scale: _isPressed ? 0.94 : 1.0,
           duration: const Duration(milliseconds: 100),
           curve: Curves.easeInOut,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
-              // Transisi warna: Makin ditekan, makin pekat
               color: _isPressed
                   ? widget.color.withOpacity(0.25)
                   : _isHovered

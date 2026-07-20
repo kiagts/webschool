@@ -1,12 +1,14 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/config/themes/app_decoration.dart'; // Pastikan import ini ada
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_field_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/imaget_picker_sheet.dart';
-import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/shared_components/responsive_builder.dart'; // Digunakan untuk cek desktop
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
@@ -23,6 +25,9 @@ class UserAccountScreen extends StatefulWidget {
 
 class _UserAccountScreenState extends State<UserAccountScreen> {
   late UserAccountController userFormController;
+  // Tetap gunakan softAccent asli untuk warna identitas screen ini,
+  // tapi terapkan pada style komponen reference.
+  final Color softAccent = const Color(0xFFE56A63);
 
   @override
   void initState() {
@@ -45,579 +50,499 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    // === THEME ADAPTATION VARIABLES (Bergaya StudyProgramForm) ===
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    final Color scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
+    final Color cardBg = Theme.of(context).cardColor;
 
-    final primaryColor = theme.primaryColor;
-    final scaffoldBg = theme.scaffoldBackgroundColor;
-    final surfaceColor = isDark ? const Color(0xFF1E1F29) : Colors.white;
-    final headerTextColor = isDark ? Colors.white : Colors.black87;
+    // Adaptive colors based on theme
+    final Color textMain = isDark ? Colors.white : Colors.black87;
+    final Color textSub = isDark ? Colors.white70 : Colors.grey.shade600;
+    final Color borderColor = isDark ? const Color(0xFF35384B) : Colors.grey.shade200;
+    final Color inputBg = isDark ? scaffoldBg : const Color(0xFFF9FAFB);
+    // Glow aksen lembut (menggunakan softAccent)
+    final Color accentGlow = softAccent.withOpacity(isDark ? 0.05 : 0.1);
 
-    // Shadow sangat tipis untuk kesan flat/modern
-    final cardShadow = [
-      BoxShadow(
-        color: Colors.black.withOpacity(isDark ? 0.15 : 0.02),
-        blurRadius: 8,
-        offset: const Offset(0, 2),
-      ),
-    ];
+    // Widget konten utama form (agar Obx bisa diletakkan spesifik)
+    Widget bodyContent() {
+      return Form(
+        key: userFormController.formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // --- Avatar Section (Gaya Center) ---
+            Center(child: _buildAvatarSection(context)),
+            const SizedBox(height: 24),
 
-    return Obx(
-      () => Stack(
-        children: [
-          Scaffold(
-            backgroundColor: scaffoldBg,
-            appBar: AppBar(
-              backgroundColor: scaffoldBg,
-              elevation: 0,
-              scrolledUnderElevation: 0,
-              toolbarHeight: 56,
-              leading: IconButton(
-                onPressed: () => Navigator.pop(context),
-                icon: Icon(Remix.arrow_left_s_line, size: 24, color: headerTextColor),
-              ),
-              title: Text(
-                AppHelper.translate('edit_profile').toTitleCase(),
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  color: headerTextColor,
-                ),
-              ),
-              centerTitle: true,
+            // --- Section 1: Personal Info ---
+            _buildSectionHeader(
+              context,
+              title: "Personal Information",
+              subtitle: "Update your basic profile details.",
+              icon: Remix.user_smile_line,
+              textMain: textMain,
+              textSub: textSub,
             ),
-            body: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 800),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  child: Column(
-                    children: [
-                      // --- Profile Header Card ---
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: surfaceColor,
-                          borderRadius: BorderRadius.circular(12),
-                          boxShadow: cardShadow,
-                        ),
-                        child: Row(
-                          children: [
-                            _buildAvatarSection(context),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    userFormController.nameController.text.isEmpty ? "User Name" : userFormController.nameController.text,
-                                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: headerTextColor),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    userFormController.emailController.text,
-                                    style: TextStyle(
-                                      color: isDark ? Colors.grey[400] : Colors.grey[600],
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
+            const SizedBox(height: 24),
+
+            _buildModernTextField(
+              context,
+              controller: userFormController.nameController,
+              readOnly: true, // Nama dikunci di model asli
+              label: AppHelper.translate('name'),
+              hint: "e.g., John Doe",
+              validator: _validateRequired,
+              inputBg: inputBg,
+              textSub: textSub,
+            ),
+            const SizedBox(height: 16),
+
+            // Responsive Phone & Email (seperti Teacher/Year di ref)
+            _buildResponsiveRow(
+              isDesktop,
+              child1: _buildModernTextField(
+                context,
+                controller: userFormController.phoneController,
+                label: AppHelper.translate('phone'),
+                hint: "e.g., 08123456xxx",
+                keyboardType: TextInputType.phone,
+                inputBg: inputBg,
+                textSub: textSub,
+              ),
+              child2: _buildModernTextField(
+                context,
+                controller: userFormController.emailController,
+                label: AppHelper.translate('email'),
+                hint: "e.g., mail@domain.com",
+                readOnly: true, // Email dikunci di model asli
+                keyboardType: TextInputType.emailAddress,
+                inputBg: inputBg,
+                textSub: textSub,
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Responsive Gender & Date
+            _buildResponsiveRow(
+              isDesktop,
+              child1: _buildGenderSelector(context, inputBg, borderColor, textMain, textSub),
+              child2: _buildDateSelector(context, inputBg, borderColor, textMain, textSub, isDark),
+            ),
+            const SizedBox(height: 16),
+
+            _buildModernTextField(
+              context,
+              controller: userFormController.addressController,
+              label: AppHelper.translate('address'),
+              hint: "Enter your full address...",
+              inputBg: inputBg,
+              textSub: textSub,
+            ),
+            const SizedBox(height: 16),
+
+            _buildModernTextField(
+              context,
+              controller: userFormController.descriptionController,
+              label: AppHelper.translate('bio'),
+              hint: "Write a short bio about yourself...",
+              maxLines: 3,
+              inputBg: inputBg,
+              textSub: textSub,
+            ),
+
+            const SizedBox(height: 24),
+
+            // Tombol Simpan Perubahan Personal (Full Width, gaya reference)
+            Obx(
+              () => _buildFullWidthActionButton(
+                context,
+                isLoading: userFormController.isLoading.value,
+                onTap: () => userFormController.save(context: context),
+                color: softAccent,
+                text: AppHelper.translate('save_changes'),
+              ),
+            ),
+
+            const SizedBox(height: 32),
+            Divider(color: borderColor, height: 1),
+            const SizedBox(height: 32),
+
+            // --- Section 2: Security ---
+            _buildSectionHeader(
+              context,
+              title: "Security & Password",
+              subtitle: "Change your password to secure your account.",
+              icon: Remix.shield_keyhole_line,
+              textMain: textMain,
+              textSub: textSub,
+            ),
+            const SizedBox(height: 24),
+
+            _buildModernTextField(
+              context,
+              controller: userFormController.newPasswordController,
+              label: "New Password",
+              hint: "Enter new secure password",
+              isPassword: true,
+              inputBg: inputBg,
+              textSub: textSub,
+            ),
+            const SizedBox(height: 16),
+
+            _buildModernTextField(
+              context,
+              controller: userFormController.confirmPasswordController,
+              label: "Confirm Password",
+              hint: "Re-enter new password",
+              isPassword: true,
+              inputBg: inputBg,
+              textSub: textSub,
+            ),
+            const SizedBox(height: 24),
+
+            // Tombol Update Password (menggunakan warna gelap seperti ref admin)
+            Obx(
+              () => _buildFullWidthActionButton(
+                context,
+                isLoading: userFormController.isUpdatingPassword.value,
+                onTap: () => userFormController.updatePassword(context: context),
+                color: const Color(0xFF2D3142), // Warna gelap tombol keamanan
+                text: "Update Password",
+              ),
+            ),
+
+            const SizedBox(height: 32),
+            Divider(color: borderColor, height: 1),
+            const SizedBox(height: 32),
+
+            // --- Section 3: Biometric ---
+            _buildSectionHeader(
+              context,
+              title: "Biometric Authentication",
+              subtitle: "Data wajah digunakan untuk absensi mandiri dan akses cepat.",
+              icon: Remix.fingerprint_line,
+              textMain: textMain,
+              textSub: textSub,
+            ),
+            const SizedBox(height: 24),
+
+            // Bagian Biometrik menggunakan Obx internal (seperti Objectives list di ref)
+            Obx(() {
+              final faceData = userFormController.userFaceData.value;
+              final bool isConfirmed = faceData?.status == FaceStatus.confirmed;
+              final bool hasFaceData = faceData != null && faceData.embedding != null;
+
+              if (userFormController.isUploadingFace.value) {
+                return const SizedBox(height: 100, child: Center(child: CupertinoActivityIndicator()));
+              }
+
+              if (userFormController.faceLoaded.value == false) {
+                return Center(
+                  child: Text('Error load face data', style: TextStyle(color: textSub)),
+                );
+              }
+
+              return Column(
+                children: [
+                  if (faceData != null && faceData.faceImageUrl != null) ...[
+                    // Kartu Status Wajah Modern
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: inputBg,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: borderColor),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 60,
+                            height: 60,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(color: softAccent.withOpacity(0.3), width: 2),
+                              image: DecorationImage(
+                                image: NetworkImage(faceData.faceImageUrl!),
+                                fit: BoxFit.cover,
                               ),
                             ),
-                          ],
-                        ),
-                      ),
-
-                      const SizedBox(height: 12),
-
-                      // --- Personal Info Form ---
-                      Form(
-                        key: userFormController.formKey,
-                        child: Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: surfaceColor,
-                            borderRadius: BorderRadius.circular(12),
-                            boxShadow: cardShadow,
                           ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _buildSectionTitle(context, "Personal Information"),
-                              const SizedBox(height: 16),
-                              LayoutBuilder(
-                                builder: (context, constraints) {
-                                  bool isWide = constraints.maxWidth > 600;
-                                  return Column(
-                                    children: [
-                                      Flex(
-                                        direction: isWide ? Axis.horizontal : Axis.vertical,
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Expanded(
-                                            flex: isWide ? 1 : 0,
-                                            child: _buildModernTextField(
-                                              context,
-                                              controller: userFormController.nameController,
-                                              readOnly: true,
-                                              label: AppHelper.translate('name'),
-                                              hint: "John Doe",
-                                              validator: _validateRequired,
-                                              prefixIcon: Remix.user_line,
-                                            ),
-                                          ),
-                                          SizedBox(width: isWide ? 12 : 0, height: isWide ? 0 : 12),
-                                          Expanded(
-                                            flex: isWide ? 1 : 0,
-                                            child: _buildModernTextField(
-                                              context,
-                                              controller: userFormController.phoneController,
-                                              label: AppHelper.translate('phone'),
-                                              prefixIcon: Remix.phone_line,
-                                              keyboardType: TextInputType.phone,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 12),
-                                      Flex(
-                                        direction: isWide ? Axis.horizontal : Axis.vertical,
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Expanded(
-                                            flex: isWide ? 1 : 0,
-                                            child: _buildGenderSelector(context),
-                                          ),
-                                          SizedBox(width: isWide ? 12 : 0, height: isWide ? 0 : 12),
-                                          Expanded(
-                                            flex: isWide ? 1 : 0,
-                                            child: _buildDateSelector(context),
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 12),
-                                      _buildModernTextField(
-                                        context,
-                                        controller: userFormController.emailController,
-                                        label: AppHelper.translate('email'),
-                                        readOnly: true,
-                                        prefixIcon: Remix.mail_line,
-                                      ),
-                                      const SizedBox(height: 12),
-                                      _buildModernTextField(
-                                        context,
-                                        controller: userFormController.addressController,
-                                        label: AppHelper.translate('address'),
-                                        prefixIcon: Remix.map_pin_line,
-                                      ),
-                                      const SizedBox(height: 12),
-                                      _buildModernTextField(
-                                        context,
-                                        controller: userFormController.descriptionController,
-                                        label: AppHelper.translate('bio'),
-                                        maxLines: 2,
-                                      ),
-                                    ],
-                                  );
-                                },
-                              ),
-                              const SizedBox(height: 20),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _buildStatusBadge(faceData.status),
+                                const SizedBox(height: 8),
+                                if (isConfirmed)
+                                  Text(
+                                    "Dikonfirmasi Admin. Tidak dapat diubah.",
+                                    style: TextStyle(fontSize: 11, color: const Color(0xFF51C790), fontWeight: FontWeight.w500),
+                                  )
+                                else if (faceData.status == FaceStatus.rejected)
+                                  Text(
+                                    "Pendaftaran ditolak. Silakan rekam ulang.",
+                                    style: TextStyle(fontSize: 11, color: Colors.redAccent, fontWeight: FontWeight.w500),
+                                  )
+                                else
+                                  Text(
+                                    "Menunggu review admin.",
+                                    style: TextStyle(fontSize: 11, color: textSub, fontWeight: FontWeight.w500),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                  ],
 
-                              _buildResponsiveAction(
-                                context,
-                                isLoading: userFormController.isLoading.value,
-                                onTap: () => userFormController.save(context: context),
-                                backgroundColor: primaryColor,
-                                hoverColor: primaryColor.withOpacity(0.9),
-                                child: Text(
-                                  AppHelper.translate('save_changes').toTitleCase(),
-                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
+                  // Tombol Aksi Biometrik (Gaya Row Responsive)
+                  Row(
+                    children: [
+                      if (hasFaceData) ...[
+                        Expanded(
+                          child: DynamicButton(
+                            onTap: () => userFormController.testFaceVerification(context),
+                            backgroundColor: isDark ? Colors.blueAccent.withOpacity(0.1) : Colors.blue.shade50,
+                            borderRadius: BorderRadius.circular(8),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            builder: (_) => Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Remix.scan_2_line, color: isDark ? Colors.blueAccent : Colors.blue.shade700, size: 16),
+                                const SizedBox(width: 8),
+                                Text(
+                                  "Uji Coba",
+                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: isDark ? Colors.blueAccent : Colors.blue.shade700),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                      ],
+                      Expanded(
+                        child: !isConfirmed
+                            ? DynamicButton(
+                                onTap: () => userFormController.registerFace(context),
+                                backgroundColor: softAccent,
+                                borderRadius: BorderRadius.circular(8),
+                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                builder: (_) => Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const Icon(Remix.focus_3_line, color: Colors.white, size: 16),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      faceData == null ? "Rekam Wajah" : "Perbarui",
+                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            : Container(
+                                height: 45,
+                                decoration: BoxDecoration(
+                                  color: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(Remix.lock_line, color: textSub, size: 16),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      "Terkunci",
+                                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textSub),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ],
-                          ),
-                        ),
                       ),
-
-                      const SizedBox(height: 12),
-
-                      // --- Security (Change Password) Card ---
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: surfaceColor,
-                          borderRadius: BorderRadius.circular(12),
-                          boxShadow: cardShadow,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _buildSectionTitle(context, "Security"),
-                            const SizedBox(height: 16),
-                            _buildModernTextField(
-                              context,
-                              controller: userFormController.newPasswordController,
-                              label: "New Password",
-                              hint: "Enter new password",
-                              isPassword: true,
-                              prefixIcon: Remix.lock_password_line,
-                            ),
-                            const SizedBox(height: 12),
-                            _buildModernTextField(
-                              context,
-                              controller: userFormController.confirmPasswordController,
-                              label: "Confirm Password",
-                              hint: "Re-enter new password",
-                              isPassword: true,
-                              prefixIcon: Remix.lock_password_line,
-                            ),
-                            const SizedBox(height: 20),
-
-                            _buildResponsiveAction(
-                              context,
-                              isLoading: userFormController.isUpdatingPassword.value,
-                              onTap: () => userFormController.updatePassword(context: context),
-                              backgroundColor: Colors.redAccent,
-                              hoverColor: Colors.redAccent.withOpacity(0.9),
-                              child: const Text(
-                                "Update Password",
-                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      const SizedBox(height: 12),
-
-                      // --- 🔹 Biometric Security (Face Recognition) Card ---
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: surfaceColor,
-                          borderRadius: BorderRadius.circular(12),
-                          boxShadow: cardShadow,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _buildSectionTitle(context, "Biometric Authentication"),
-                            const SizedBox(height: 4),
-                            Text(
-                              "Data wajah digunakan untuk absensi mandiri dan akses cepat.",
-                              style: TextStyle(
-                                color: isDark ? Colors.grey.shade400 : Colors.grey[500],
-                                fontSize: 12,
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-
-                            Obx(() {
-                              final faceData = userFormController.userFaceData.value;
-                              final bool isConfirmed = faceData?.status == FaceStatus.confirmed;
-                              final bool hasFaceData = faceData != null && faceData.embedding != null;
-
-                              if (userFormController.isUploadingFace.value) {
-                                return SizedBox(
-                                  height: 200,
-                                  child: LoadingAnimationWidget(),
-                                );
-                              }
-
-                              if (userFormController.faceLoaded.value == false) {
-                                return SizedBox(
-                                  height: 200,
-                                  width: double.infinity,
-                                  child: Center(
-                                    child: Text('Error load face data'),
-                                  ),
-                                );
-                              }
-
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  if (faceData != null && faceData.faceImageUrl != null) ...[
-                                    Row(
-                                      children: [
-                                        Container(
-                                          width: 60,
-                                          height: 60,
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            border: Border.all(color: theme.primaryColor.withOpacity(0.3), width: 1.5),
-                                            image: DecorationImage(
-                                              image: NetworkImage(faceData.faceImageUrl!),
-                                              fit: BoxFit.cover,
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 12),
-
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                "Status Wajah",
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: isDark ? Colors.grey.shade400 : Colors.grey.shade500,
-                                                ),
-                                              ),
-                                              const SizedBox(height: 4),
-                                              _buildStatusBadge(faceData.status),
-
-                                              if (isConfirmed) ...[
-                                                const SizedBox(height: 4),
-                                                Text(
-                                                  "Dikonfirmasi Admin. Tidak dapat diubah.",
-                                                  style: TextStyle(fontSize: 11, color: Colors.green.shade600, fontWeight: FontWeight.w500),
-                                                ),
-                                              ] else if (faceData.status == FaceStatus.rejected) ...[
-                                                const SizedBox(height: 4),
-                                                Text(
-                                                  "Pendaftaran ditolak. Silakan rekam ulang wajah Anda.",
-                                                  style: TextStyle(fontSize: 11, color: Colors.redAccent, fontWeight: FontWeight.w500),
-                                                ),
-                                              ],
-                                            ],
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 16),
-                                  ],
-
-                                  // 1. TOMBOL REGISTRASI (UTAMA)
-                                  if (!isConfirmed)
-                                    _buildResponsiveAction(
-                                      context,
-                                      isLoading: userFormController.isUploadingFace.value,
-                                      onTap: () => userFormController.registerFace(context),
-                                      backgroundColor: primaryColor,
-                                      hoverColor: primaryColor.withOpacity(0.9),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        children: [
-                                          const Icon(Remix.focus_3_line, color: Colors.white, size: 16),
-                                          const SizedBox(width: 6),
-                                          Text(
-                                            faceData == null ? "Rekam Wajah Sekarang" : "Perbarui Wajah",
-                                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
-                                          ),
-                                        ],
-                                      ),
-                                    )
-                                  else
-                                    _buildResponsiveAction(
-                                      context,
-                                      isLocked: true,
-                                      child: Row(
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        children: [
-                                          Icon(Remix.lock_line, color: isDark ? Colors.grey.shade500 : Colors.grey.shade400, size: 16),
-                                          const SizedBox(width: 6),
-                                          Text(
-                                            "Wajah Terkunci",
-                                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: isDark ? Colors.grey.shade500 : Colors.grey.shade400),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-
-                                  // 2. 🔹 TOMBOL UJI COBA (Tampil Jika Siswa Sudah Punya Wajah)
-                                  if (hasFaceData) ...[
-                                    const SizedBox(height: 10),
-                                    _buildResponsiveAction(
-                                      context,
-                                      onTap: () => userFormController.testFaceVerification(context),
-                                      backgroundColor: isDark ? Colors.blueAccent.withOpacity(0.15) : Colors.blue.shade50,
-                                      hoverColor: isDark ? Colors.blueAccent.withOpacity(0.25) : Colors.blue.shade100,
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        children: [
-                                          Icon(Remix.scan_2_line, color: isDark ? Colors.blueAccent : Colors.blue.shade700, size: 16),
-                                          const SizedBox(width: 6),
-                                          Text(
-                                            "Uji Coba Verifikasi",
-                                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: isDark ? Colors.blueAccent : Colors.blue.shade700),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              );
-                            }),
-                          ],
-                        ),
-                      ),
-
-                      const SizedBox(height: 24),
                     ],
                   ),
-                ),
+                ],
+              );
+            }),
+
+            const SizedBox(height: 40),
+          ],
+        ),
+      );
+    }
+
+    // === MAIN SCALFFOLD & LAYOUT STRUCTURE (Bergaya StudyProgramForm) ===
+    return Scaffold(
+      backgroundColor: scaffoldBg,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent, // Gaya ref
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        leading: IconButton(
+          onPressed: () => Navigator.pop(context),
+          icon: Icon(Remix.arrow_left_s_line, size: 24, color: textMain),
+        ),
+        centerTitle: true,
+        // Gaya Judul UpperCase, Kecil, Spasi lebar
+        title: Text(
+          AppHelper.translate('edit_profile').toUpperCase(),
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: textSub,
+            letterSpacing: 1.5,
+          ),
+        ),
+      ),
+      // Menerapkan pola struktur Constrained Box + Container Card dari reference
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 800), // Max width gaya ref
+          child: Container(
+            height: double.infinity,
+            margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
+            decoration: BoxDecoration(
+              color: cardBg,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)), // Gaya ref
+              boxShadow: [
+                if (isDesktop && !isDark) BoxShadow(color: accentGlow, blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10)),
+              ],
+              border: Border.all(color: isDark ? Colors.white10 : borderColor, width: 1),
+            ),
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              child: Stack(
+                children: [
+                  SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    // Padding konsisten gaya reference
+                    padding: EdgeInsets.all(isDesktop ? 32 : 24).copyWith(bottom: MediaQuery.of(context).padding.bottom + 20),
+                    child: bodyContent(),
+                  ),
+
+                  // Loading Overlay terpisah (menggunakan Obx spesifik)
+                  Obx(() {
+                    if (userFormController.isLoading.value || userFormController.isUploadingFace.value) {
+                      return Container(
+                        color: Colors.black.withOpacity(0.4), // Gelap transparan
+                        child: Center(
+                          child: Container(
+                            padding: const EdgeInsets.all(24),
+                            decoration: BoxDecoration(color: cardBg, borderRadius: BorderRadius.circular(16)),
+                            child: const CupertinoActivityIndicator(),
+                          ),
+                        ),
+                      );
+                    }
+                    return const SizedBox.shrink();
+                  }),
+                ],
               ),
             ),
           ),
-
-          if (userFormController.isLoading.value || userFormController.isUploadingFace.value) _buildLoadingOverlay(context),
-        ],
+        ),
       ),
     );
   }
 
   // ===========================================================================
-  // 🔹 HELPER: TOMBOL 40px ULTRA-COMPACT (MOBILE FULL, DESKTOP KANAN)
+  // 🔹 HELPERS (Disesuaikan dengan style StudyProgramForm)
   // ===========================================================================
-  Widget _buildResponsiveAction(
+
+  // Gaya Header Section: Ikon berlatar belakang lingkaran + Teks & Subteks
+  Widget _buildSectionHeader(
     BuildContext context, {
-    required Widget child,
-    VoidCallback? onTap,
-    bool isLoading = false,
-    Color? backgroundColor,
-    Color? hoverColor,
-    bool isLocked = false,
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color textMain,
+    required Color textSub,
   }) {
-    final isDesktop = MediaQuery.of(context).size.width > 600;
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    Widget buttonWidget;
-
-    if (isLocked) {
-      buttonWidget = Container(
-        height: 40,
-        width: isDesktop ? 180 : double.infinity,
-        decoration: BoxDecoration(
-          color: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
-          borderRadius: BorderRadius.circular(8),
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(color: softAccent.withOpacity(0.1), shape: BoxShape.circle),
+          child: Icon(icon, color: softAccent, size: 20),
         ),
-        child: child,
-      );
-    } else {
-      buttonWidget = SizedBox(
-        height: 40,
-        width: isDesktop ? 180 : double.infinity,
-        child: DynamicButton(
-          isLoading: isLoading,
-          onTap: onTap,
-          builder: (isHovered) => child,
-          backgroundColor: backgroundColor ?? theme.primaryColor,
-          hoverColor: hoverColor ?? theme.primaryColor.withOpacity(0.9),
-          padding: EdgeInsets.zero,
-          borderRadius: BorderRadius.circular(8),
-        ),
-      );
-    }
-
-    if (isDesktop) {
-      return Align(
-        alignment: Alignment.centerRight,
-        child: buttonWidget,
-      );
-    }
-
-    return buttonWidget;
-  }
-
-  // --- Helpers ---
-
-  Widget _buildStatusBadge(FaceStatus status) {
-    Color bgColor;
-    Color textColor;
-    String text;
-    IconData icon;
-
-    switch (status) {
-      case FaceStatus.confirmed:
-        bgColor = Colors.green.withOpacity(0.15);
-        textColor = Colors.green.shade700;
-        text = "Verified";
-        icon = Remix.shield_check_fill;
-        break;
-      case FaceStatus.rejected:
-        bgColor = Colors.red.withOpacity(0.15);
-        textColor = Colors.red.shade700;
-        text = "Rejected";
-        icon = Remix.close_circle_fill;
-        break;
-      case FaceStatus.pending:
-      default:
-        bgColor = Colors.orange.withOpacity(0.15);
-        textColor = Colors.orange.shade800;
-        text = "Pending Review";
-        icon = Remix.time_fill;
-        break;
-    }
-
-    if (Theme.of(context).brightness == Brightness.dark) {
-      if (status == FaceStatus.confirmed) textColor = Colors.greenAccent;
-      if (status == FaceStatus.rejected) textColor = Colors.redAccent;
-      if (status == FaceStatus.pending) textColor = Colors.orangeAccent;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(color: bgColor, borderRadius: BorderRadius.circular(4)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 10, color: textColor),
-          const SizedBox(width: 4),
-          Text(
-            text,
-            style: TextStyle(color: textColor, fontSize: 10, fontWeight: FontWeight.bold),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildLoadingOverlay(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Scaffold(
-      backgroundColor: Colors.black.withOpacity(0.5),
-      body: Center(
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 24),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E1F29) : Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 20, offset: Offset(0, 10))],
-          ),
+        const SizedBox(width: 14),
+        Expanded(
           child: Column(
-            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                height: 30,
-                width: 30,
-                child: LoadingAnimationWidget(),
-              ),
-              const SizedBox(height: 12),
               Text(
-                userFormController.isUploadingFace.value ? "Mengunggah..." : "Processing...",
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black87),
+                title,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: textMain),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: TextStyle(fontSize: 12, color: textSub),
               ),
             ],
           ),
         ),
-      ),
+      ],
     );
   }
 
-  Widget _buildSectionTitle(BuildContext context, String title) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Text(
-      title,
-      style: TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.bold,
-        color: isDark ? Colors.white : Colors.black87,
+  // Helper untuk membuat Row Responsive (2 kolom di desktop, stack di mobile)
+  Widget _buildResponsiveRow(bool isDesktop, {required Widget child1, required Widget child2}) {
+    if (isDesktop) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: child1),
+          const SizedBox(width: 16),
+          Expanded(child: child2),
+        ],
+      );
+    } else {
+      return Column(
+        children: [
+          child1,
+          const SizedBox(height: 16),
+          child2,
+        ],
+      );
+    }
+  }
+
+  // Tombol aksi full width di bawah form gaya reference
+  Widget _buildFullWidthActionButton(
+    BuildContext context, {
+    required bool isLoading,
+    required VoidCallback onTap,
+    required Color color,
+    required String text,
+  }) {
+    return SizedBox(
+      width: double.infinity,
+      height: 48,
+      child: DynamicButton(
+        onTap: onTap,
+        backgroundColor: color,
+        hoverColor: color.withOpacity(0.85),
+        borderRadius: BorderRadius.circular(8), // Gaya ref radius 8
+        isLoading: isLoading,
+        builder: (isHovered) {
+          return Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                text.toUpperCase(),
+                style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.2),
+              ),
+              const SizedBox(width: 8),
+              const Icon(Remix.arrow_right_up_line, color: Colors.white, size: 16),
+            ],
+          );
+        },
       ),
     );
   }
@@ -625,13 +550,15 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
   Widget _buildAvatarSection(BuildContext context) {
     return Stack(
       children: [
-        ImageFieldWidget(
-          onTap: _showImagePicker,
-          imageUrl: userFormController.imageUrl.value,
-          fileImage: userFormController.fileImage.value,
-          width: 60,
-          height: 60,
-          borderRadius: 60,
+        Obx(
+          () => ImageFieldWidget(
+            onTap: _showImagePicker,
+            imageUrl: userFormController.imageUrl.value,
+            fileImage: userFormController.fileImage.value,
+            width: 90, // Sedikit lebih besar
+            height: 90,
+            borderRadius: 90,
+          ),
         ),
         Positioned(
           bottom: 0,
@@ -639,13 +566,13 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
           child: GestureDetector(
             onTap: _showImagePicker,
             child: Container(
-              padding: const EdgeInsets.all(4),
+              padding: const EdgeInsets.all(7),
               decoration: BoxDecoration(
-                color: Theme.of(context).primaryColor,
+                color: softAccent,
                 shape: BoxShape.circle,
-                border: Border.all(color: Theme.of(context).scaffoldBackgroundColor, width: 2),
+                border: Border.all(color: Theme.of(context).cardColor, width: 2.5),
               ),
-              child: const Icon(Remix.camera_line, color: Colors.white, size: 12),
+              child: const Icon(Remix.camera_line, color: Colors.white, size: 16),
             ),
           ),
         ),
@@ -672,169 +599,123 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
     );
   }
 
+  // Refactored TextField bergaya reference (tanpa prefix icon, label di atas)
   Widget _buildModernTextField(
     BuildContext context, {
     required TextEditingController controller,
     required String label,
     String? hint,
-    IconData? prefixIcon,
     bool readOnly = false,
     bool isPassword = false,
     int maxLines = 1,
     TextInputType? keyboardType,
     String? Function(String?)? validator,
+    required Color inputBg,
+    required Color textSub,
   }) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    final fillColor = isDark ? const Color(0xFF13141B) : const Color(0xFFF7F8FA);
-    final borderColor = isDark ? const Color(0xFF2C2D3A) : Colors.grey.shade200;
-    final textColor = isDark ? Colors.white : Colors.black87;
-    final hintColor = isDark ? Colors.grey.shade600 : Colors.grey.shade400;
-    final labelColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // Label Kecil di Atas
         Text(
-          label.toTitleCase(),
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: labelColor,
-          ),
+          label,
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.3),
         ),
         const SizedBox(height: 6),
         isPassword
             ? Obx(
                 () => _textFieldWidget(
+                  context,
                   controller: controller,
                   readOnly: readOnly,
                   maxLines: 1,
                   keyboardType: keyboardType,
                   validator: validator,
-                  textColor: textColor,
-                  hintColor: hintColor,
-                  fillColor: fillColor,
-                  labelColor: labelColor,
-                  borderColor: borderColor,
-                  theme: theme,
-                  isDark: isDark,
+                  inputBg: inputBg,
                   hint: hint,
-                  prefixIcon: prefixIcon,
                   obscureText: !userFormController.isPasswordVisible.value,
                   suffixIcon: IconButton(
                     icon: Icon(
                       userFormController.isPasswordVisible.value ? Remix.eye_line : Remix.eye_off_line,
-                      color: labelColor,
-                      size: 16,
+                      color: textSub,
+                      size: 18,
                     ),
                     onPressed: () => userFormController.isPasswordVisible.toggle(),
                   ),
                 ),
               )
             : _textFieldWidget(
+                context,
                 controller: controller,
                 readOnly: readOnly,
                 maxLines: maxLines,
                 keyboardType: keyboardType,
                 validator: validator,
-                textColor: textColor,
-                hintColor: hintColor,
-                fillColor: fillColor,
-                labelColor: labelColor,
-                borderColor: borderColor,
-                theme: theme,
-                isDark: isDark,
+                inputBg: inputBg,
                 hint: hint,
-                prefixIcon: prefixIcon,
                 obscureText: false,
               ),
       ],
     );
   }
 
-  Widget _textFieldWidget({
+  Widget _textFieldWidget(
+    BuildContext context, {
     required TextEditingController controller,
     required bool readOnly,
     required int maxLines,
     TextInputType? keyboardType,
     String? Function(String?)? validator,
-    required Color textColor,
-    required Color hintColor,
-    required Color fillColor,
-    required Color labelColor,
-    required Color borderColor,
-    required ThemeData theme,
-    required bool isDark,
+    required Color inputBg,
     String? hint,
-    IconData? prefixIcon,
     bool obscureText = false,
     Widget? suffixIcon,
   }) {
-    return TextFormField(
-      controller: controller,
-      readOnly: readOnly,
-      maxLines: maxLines,
-      keyboardType: keyboardType,
-      validator: validator,
-      obscureText: obscureText,
-      style: TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.w500,
-        color: readOnly ? (isDark ? Colors.grey : Colors.grey[600]) : textColor,
-      ),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: TextStyle(color: hintColor, fontSize: 12),
-        filled: true,
-        fillColor: fillColor,
-        prefixIcon: prefixIcon != null ? Icon(prefixIcon, color: readOnly ? Colors.grey.shade600 : labelColor, size: 16) : null,
-        suffixIcon: suffixIcon,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(color: borderColor, width: 1),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(color: theme.primaryColor, width: 1),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Colors.redAccent, width: 1),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Colors.redAccent, width: 1),
-        ),
+    // Gunakan AppDecoration.inputTextStyle jika tersedia, atau style custom
+    final textStyle = AppDecoration.inputTextStyle(context);
+
+    return SizedBox(
+      height: maxLines == 1 ? 45 : null, // Tinggi standar gaya ref
+      child: TextFormField(
+        controller: controller,
+        readOnly: readOnly,
+        maxLines: maxLines,
+        keyboardType: keyboardType,
+        validator: validator,
+        obscureText: obscureText,
+        style: textStyle,
+        // Menggunakan AppDecoration custom bergaya reference
+        decoration:
+            AppDecoration.customInputDecoration(
+              context,
+              hintText: hint ?? '',
+              borderRadius: 8, // Radius standar ref
+              bgColor: readOnly ? inputBg.withOpacity(0.5) : inputBg,
+            ).copyWith(
+              suffixIcon: suffixIcon,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            ),
       ),
     );
   }
 
-  Widget _buildGenderSelector(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final fillColor = isDark ? const Color(0xFF13141B) : const Color(0xFFF7F8FA);
-    final borderColor = isDark ? const Color(0xFF2C2D3A) : Colors.grey.shade200;
-    final textColor = isDark ? Colors.white : Colors.black87;
-    final labelColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
-
+  Widget _buildGenderSelector(BuildContext context, Color inputBg, Color borderColor, Color textMain, Color textSub) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          AppHelper.translate('gender').toTitleCase(),
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: labelColor),
+          AppHelper.translate('gender'),
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.3),
         ),
         const SizedBox(height: 6),
-        GestureDetector(
+        InkWell(
           onTap: () => _showGenderBottomSheet(context),
+          borderRadius: BorderRadius.circular(8),
           child: Container(
-            height: 40,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            height: 45,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
-              color: fillColor,
+              color: inputBg,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: borderColor),
             ),
@@ -846,12 +727,11 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                     userFormController.gender.value == null ? AppHelper.translate('select') : AppHelper.translate(userFormController.gender.value!).toTitleCase(),
                     style: TextStyle(
                       fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: userFormController.gender.value == null ? (isDark ? Colors.grey.shade600 : Colors.grey.shade400) : textColor,
+                      color: userFormController.gender.value == null ? textSub : textMain,
                     ),
                   ),
                 ),
-                Icon(Remix.arrow_down_s_line, size: 16, color: labelColor),
+                Icon(Remix.arrow_down_s_line, size: 16, color: textSub),
               ],
             ),
           ),
@@ -860,9 +740,11 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
     );
   }
 
+  // Bottom sheet gender bergaya list reference
   void _showGenderBottomSheet(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = isDark ? const Color(0xFF1E1F29) : Colors.white;
+    final bgColor = Theme.of(context).cardColor;
+    final Color textMain = isDark ? Colors.white : Colors.black87;
 
     showModalBottomSheet(
       context: context,
@@ -872,15 +754,15 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const SizedBox(height: 8),
-            Container(
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(color: Colors.grey.withOpacity(0.3), borderRadius: BorderRadius.circular(2)),
-            ),
             const SizedBox(height: 12),
-            _buildBottomSheetOption("Male", "male", ctx),
-            _buildBottomSheetOption("Female", "female", ctx),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(color: Colors.grey.withOpacity(0.3), borderRadius: BorderRadius.circular(4)),
+            ),
+            const SizedBox(height: 8),
+            _buildBottomSheetOption("Male", "male", ctx, textMain),
+            _buildBottomSheetOption("Female", "female", ctx, textMain),
             const SizedBox(height: 16),
           ],
         ),
@@ -888,38 +770,31 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
     );
   }
 
-  Widget _buildBottomSheetOption(String label, String value, BuildContext ctx) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+  Widget _buildBottomSheetOption(String label, String value, BuildContext ctx, Color textMain) {
+    final bool isSelected = userFormController.gender.value == value;
     return ListTile(
       title: Text(
         AppHelper.translate(label).toTitleCase(),
-        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: isDark ? Colors.white : Colors.black87),
+        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: textMain),
       ),
+      trailing: isSelected ? Icon(Remix.check_line, color: softAccent, size: 20) : null,
       onTap: () {
         userFormController.gender.value = value;
         Navigator.pop(ctx);
       },
-      trailing: userFormController.gender.value == value ? Icon(Remix.check_line, color: Theme.of(context).primaryColor, size: 20) : null,
     );
   }
 
-  Widget _buildDateSelector(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final fillColor = isDark ? const Color(0xFF13141B) : const Color(0xFFF7F8FA);
-    final borderColor = isDark ? const Color(0xFF2C2D3A) : Colors.grey.shade200;
-    final textColor = isDark ? Colors.white : Colors.black87;
-    final labelColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
-
+  Widget _buildDateSelector(BuildContext context, Color inputBg, Color borderColor, Color textMain, Color textSub, bool isDark) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          AppHelper.translate('birthdate').toTitleCase(),
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: labelColor),
+          AppHelper.translate('birthdate'),
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.3),
         ),
         const SizedBox(height: 6),
-        GestureDetector(
+        InkWell(
           onTap: () async {
             DateTime? picked = await showDatePicker(
               context: context,
@@ -929,7 +804,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
               builder: (context, child) {
                 return Theme(
                   data: Theme.of(context).copyWith(
-                    colorScheme: isDark ? ColorScheme.dark(primary: Theme.of(context).primaryColor, surface: const Color(0xFF1E1F29)) : ColorScheme.light(primary: Theme.of(context).primaryColor, surface: Colors.white),
+                    colorScheme: isDark ? ColorScheme.dark(primary: softAccent, surface: Theme.of(context).cardColor) : ColorScheme.light(primary: softAccent, surface: Colors.white),
                   ),
                   child: child!,
                 );
@@ -939,33 +814,74 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
               userFormController.birthdate.value = Timestamp.fromDate(picked);
             }
           },
+          borderRadius: BorderRadius.circular(8),
           child: Container(
-            height: 40,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            height: 45,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
-              color: fillColor,
+              color: inputBg,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: borderColor),
             ),
             child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Icon(Remix.calendar_line, size: 16, color: labelColor),
-                const SizedBox(width: 8),
                 Obx(
                   () => Text(
                     userFormController.birthdate.value == null ? 'DD/MM/YYYY' : AppHelper.dateFormat(timestamp: userFormController.birthdate.value, format: 'dd/MM/yyyy'),
                     style: TextStyle(
                       fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: userFormController.birthdate.value == null ? (isDark ? Colors.grey.shade600 : Colors.grey.shade400) : textColor,
+                      color: userFormController.birthdate.value == null ? textSub : textMain,
                     ),
                   ),
                 ),
+                Icon(Remix.calendar_line, size: 16, color: textSub),
               ],
             ),
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildStatusBadge(FaceStatus status) {
+    Color color;
+    String text;
+    IconData icon;
+
+    switch (status) {
+      case FaceStatus.confirmed:
+        color = const Color(0xFF51C790); // Green
+        text = "Verified";
+        icon = Remix.shield_check_fill;
+        break;
+      case FaceStatus.rejected:
+        color = Colors.redAccent;
+        text = "Rejected";
+        icon = Remix.close_circle_fill;
+        break;
+      case FaceStatus.pending:
+      default:
+        color = const Color(0xFFF9AC53); // Orange
+        text = "Pending Review";
+        icon = Remix.time_fill;
+        break;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: color),
+          const SizedBox(width: 6),
+          Text(
+            text,
+            style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.bold),
+          ),
+        ],
+      ),
     );
   }
 }

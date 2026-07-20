@@ -1,13 +1,12 @@
+// staff_dashboard_screen.dart
+
+import 'dart:async';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
-import 'package:easy_sticky_header/easy_sticky_header.dart';
 
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
-import 'package:skulhub/shared_components/backend/mobile_appbar.dart';
-import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 
 // --- IMPORT KOMPONEN ABSENSI ---
@@ -77,64 +76,116 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    final theme = Theme.of(context);
+
     return Scaffold(
-      backgroundColor: ResponsiveBuilder.isDesktop(context) ? Theme.of(context).canvasColor : Theme.of(context).cardColor,
-      body: ResponsiveBuilder(
-        mobileBuilder: (context, constraints) => _mobileBuilder(),
-        tabletBuilder: (context, constraints) => _tabletDesktopBuilder(isDesktop: false),
-        desktopBuilder: (context, constraints) => _tabletDesktopBuilder(isDesktop: true),
+      backgroundColor: Colors.transparent,
+      body: Container(
+        height: double.infinity,
+        decoration: BoxDecoration(
+          color: theme.cardColor,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: isDesktop ? Border.all(color: theme.dividerColor.withOpacity(0.04), width: 1.0) : null,
+          boxShadow: !isDesktop ? [BoxShadow(color: theme.shadowColor.withOpacity(0.015), blurRadius: 15, offset: const Offset(0, -2))] : null,
+        ),
+        child: ClipRRect(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          child: ResponsiveBuilder(
+            mobileBuilder: (context, constraints) => _mobileBuilder(),
+            tabletBuilder: (context, constraints) => _tabletBuilder(),
+            desktopBuilder: (context, constraints) => _desktopBuilder(),
+          ),
+        ),
       ),
     );
   }
 
-  // --- LAYOUT MOBILE ---
-  Widget _mobileBuilder() {
-    return StickyHeader(
-      child: CustomScrollView(
-        slivers: [
-          //const MobileSliverAppbar(),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.all(kSpacing),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildOperationalHeader(context),
-                  const SizedBox(height: 24),
-
-                  // Komponen rekap absensi hari ini (Daur ulang dari komponen Teacher)
-                  const StaffTodayAttendanceOverviewCard(),
-
-                  const SizedBox(height: 40),
-                ],
-              ),
-            ),
+  Widget _buildSectionTitle(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Staff Dashboard',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.5,
+            color: theme.colorScheme.onSurface,
           ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Manage your daily tasks and monitor overall attendance',
+          style: TextStyle(fontSize: 12, color: theme.disabledColor, height: 1.4),
+        ),
+      ],
+    );
+  }
+
+  // --- LAYOUT BUILDERS ---
+
+  Widget _mobileBuilder() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildSectionTitle(context),
+          const SizedBox(height: 20),
+          _buildOperationalHeader(context),
+          const SizedBox(height: 16),
+          const StaffTodayAttendanceOverviewCard(),
+          const SizedBox(height: 40),
         ],
       ),
     );
   }
 
-  // --- LAYOUT TABLET & DESKTOP ---
-  Widget _tabletDesktopBuilder({required bool isDesktop}) {
-    return Column(
-      children: [
-        //isDesktop ? const DesktopAppBar() : const MobileAppbar(),
-        Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(kSpacing * 2),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _tabletBuilder() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionTitle(context),
+          const SizedBox(height: 20),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(flex: 3, child: _buildOperationalHeader(context)),
+              const SizedBox(width: 16),
+              const Expanded(flex: 5, child: StaffTodayAttendanceOverviewCard()),
+            ],
+          ),
+          const SizedBox(height: 40),
+        ],
+      ),
+    );
+  }
+
+  Widget _desktopBuilder() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionTitle(context),
+          const SizedBox(height: 24),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildOperationalHeader(context),
-                const SizedBox(height: 24),
-                const StaffTodayAttendanceOverviewCard(),
-                const SizedBox(height: 40),
+                Expanded(flex: 3, child: _buildOperationalHeader(context)),
+                const SizedBox(width: 16),
+                const Expanded(flex: 6, child: StaffTodayAttendanceOverviewCard()),
               ],
             ),
           ),
-        ),
-      ],
+          const SizedBox(height: 40),
+        ],
+      ),
     );
   }
 
@@ -142,102 +193,73 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   // --- HEADER OPERASIONAL (JAM LIVE + TOMBOL SCANNER BERSYARAT) ---
   // ====================================================================
   Widget _buildOperationalHeader(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Theme.of(context).primaryColor, Theme.of(context).primaryColor.withOpacity(0.8)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: isDark ? theme.scaffoldBackgroundColor.withOpacity(0.5) : const Color(0xFFF9FAFF),
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Theme.of(context).primaryColor.withOpacity(0.3),
-            blurRadius: 15,
-            offset: const Offset(0, 8),
-          ),
+        border: Border.all(color: const Color(0xFF6C91F2).withOpacity(0.12), width: 1.0),
+        boxShadow: [BoxShadow(color: theme.shadowColor.withOpacity(0.02), blurRadius: 16, offset: const Offset(0, 4))],
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Expanded(child: _buildLiveClockContent(context)),
+
+          // --- LOGIKA TOMBOL: HANYA MUNCUL JIKA STATUS BISA ABSEN ---
+          if (controller.canTakeAttendance) _buildScannerLauncherButton(context),
         ],
       ),
-      child: ResponsiveBuilder(
-        mobileBuilder: (context, constraints) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildLiveClockContent(),
-
-              // --- LOGIKA TOMBOL: HANYA MUNCUL JIKA STATUS BISA ABSEN ---
-              if (controller.canTakeAttendance)
-                Padding(
-                  padding: const EdgeInsets.only(top: 20),
-                  child: _buildScannerLauncherButton(isExpanded: true),
-                ),
-            ],
-          );
-        },
-        tabletBuilder: (context, constraints) => _buildOperationalHeaderDesktop(),
-        desktopBuilder: (context, constraints) => _buildOperationalHeaderDesktop(),
-      ),
     );
   }
 
-  Widget _buildOperationalHeaderDesktop() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        _buildLiveClockContent(),
-
-        // --- LOGIKA TOMBOL DI DESKTOP ---
-        if (controller.canTakeAttendance) _buildScannerLauncherButton(isExpanded: false),
-      ],
-    );
-  }
-
-  Widget _buildLiveClockContent() {
+  Widget _buildLiveClockContent(BuildContext context) {
     return StreamBuilder(
       stream: Stream.periodic(const Duration(seconds: 1)),
       builder: (context, snapshot) {
-        // PENTING: Gunakan Waktu Sekolah, bukan UTC.toLocal()
         final timeNow = _trueSchoolTime;
-
+        final dateString = DateFormat('dd MMMM yyyy').format(timeNow);
         final timeString = DateFormat('HH:mm:ss').format(timeNow);
-        final dateString = DateFormat('EEEE, dd MMMM yyyy').format(timeNow);
+        final dayString = DateFormat('EEEE').format(timeNow);
+        final softAccent = const Color(0xFF6C91F2);
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.2),
-                borderRadius: BorderRadius.circular(10),
+                color: softAccent.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(6),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: const BoxDecoration(color: Colors.greenAccent, shape: BoxShape.circle),
-                  ),
-                  const SizedBox(width: 8),
-                  const Text(
+                  Icon(EvaIcons.clockOutline, color: softAccent, size: 10),
+                  const SizedBox(width: 4),
+                  Text(
                     "WAKTU SISTEM",
-                    style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 1.0),
+                    style: TextStyle(color: softAccent, fontSize: 9, fontWeight: FontWeight.w600, letterSpacing: 0.5),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 12),
-            Text(
-              timeString,
-              style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: 2.0, height: 1.0),
-            ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 16),
             Text(
               dateString,
-              style: TextStyle(color: Colors.white.withOpacity(0.85), fontSize: 13, fontWeight: FontWeight.w500, letterSpacing: 0.5),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: ResponsiveBuilder.isDesktop(context) ? 26 : 22, fontWeight: FontWeight.w300, letterSpacing: -0.5, height: 1.1),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              "$dayString • $timeString",
+              style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12, fontWeight: FontWeight.w400, letterSpacing: 0.2),
             ),
           ],
         );
@@ -245,7 +267,9 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
     );
   }
 
-  Widget _buildScannerLauncherButton({required bool isExpanded}) {
+  Widget _buildScannerLauncherButton(BuildContext context) {
+    final softAccent = const Color(0xFF6C91F2);
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -253,29 +277,23 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
           // Membuka modal launcher scanner (pilihan kamera / scanner eksternal)
           ScannerLauncher.showOptions(context);
         },
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(8),
         child: Container(
-          width: isExpanded ? double.infinity : null,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.15),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.white.withOpacity(0.3), width: 1),
+            color: softAccent.withOpacity(0.1),
+            border: Border.all(color: softAccent.withOpacity(0.3), width: 1),
+            borderRadius: BorderRadius.circular(8),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.qr_code_scanner_rounded, color: Colors.white, size: 18),
-              const SizedBox(width: 8),
-              const Text(
+              Icon(Icons.qr_code_scanner_rounded, color: softAccent, size: 14),
+              const SizedBox(width: 6),
+              Text(
                 "Buka Scanner",
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13, letterSpacing: 0.5),
+                style: TextStyle(color: softAccent, fontWeight: FontWeight.w500, fontSize: 11),
               ),
-              if (!isExpanded) ...[
-                const SizedBox(width: 12),
-                const Icon(EvaIcons.arrowIosForwardOutline, color: Colors.white, size: 16),
-              ],
             ],
           ),
         ),

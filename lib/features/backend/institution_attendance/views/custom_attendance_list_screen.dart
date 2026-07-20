@@ -1,7 +1,7 @@
-import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
@@ -63,7 +63,7 @@ class _CustomAttendanceListScreenState extends State<CustomAttendanceListScreen>
                   children: [
                     const Text("Daftar Kelas Target", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                     IconButton(
-                      icon: const Icon(EvaIcons.close),
+                      icon: const Icon(Remix.close_line),
                       onPressed: () => Navigator.pop(context),
                     ),
                   ],
@@ -91,7 +91,7 @@ class _CustomAttendanceListScreenState extends State<CustomAttendanceListScreen>
                         return Container(
                           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
                           child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               Container(
                                 padding: const EdgeInsets.all(10),
@@ -99,7 +99,7 @@ class _CustomAttendanceListScreenState extends State<CustomAttendanceListScreen>
                                   color: Theme.of(context).primaryColor.withOpacity(0.1),
                                   shape: BoxShape.circle,
                                 ),
-                                child: Icon(EvaIcons.bookOpenOutline, size: 18, color: Theme.of(context).primaryColor),
+                                child: Icon(Remix.book_open_line, size: 16, color: Theme.of(context).primaryColor),
                               ),
                               const SizedBox(width: 16),
                               Expanded(
@@ -124,14 +124,33 @@ class _CustomAttendanceListScreenState extends State<CustomAttendanceListScreen>
 
   @override
   Widget build(BuildContext context) {
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    final Color scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
+    final Color cardBg = Theme.of(context).cardColor;
+    final Color textMain = isDark ? Colors.white : Colors.black87;
+    final Color textSub = isDark ? Colors.white70 : Colors.grey.shade600;
+    final Color borderColor = isDark ? const Color(0xFF35384B) : Colors.grey.shade200;
+
+    // Soft color khusus layar ini
+    const Color softAccent = Color(0xFFA17AF2);
 
     return Scaffold(
-      backgroundColor: Theme.of(context).cardColor,
+      backgroundColor: scaffoldBg,
       appBar: AppBar(
-        title: const Text("Event Attendance", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        backgroundColor: Colors.transparent,
         elevation: 0,
-        backgroundColor: Theme.of(context).cardColor,
+        scrolledUnderElevation: 0,
+        iconTheme: IconThemeData(color: textMain),
+        centerTitle: true,
+        leading: IconButton(
+          icon: const Icon(Remix.arrow_left_s_line, size: 22),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: Text(
+          "EVENT ATTENDANCE",
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.5),
+        ),
         actions: [
           if (isDesktop)
             Padding(
@@ -141,15 +160,15 @@ class _CustomAttendanceListScreenState extends State<CustomAttendanceListScreen>
                   final result = await AppRoutes.pushGlobalScreen(child: const CustomAttendanceFormScreen());
                   if (result == true) controller.fetchEvents();
                 },
-                backgroundColor: Colors.blue,
+                backgroundColor: softAccent,
                 borderRadius: BorderRadius.circular(8),
                 builder: (isHovered) => const Row(
                   children: [
-                    Icon(EvaIcons.plus, color: Colors.white, size: 18),
-                    SizedBox(width: 4),
+                    Icon(Remix.add_line, color: Colors.white, size: 16),
+                    SizedBox(width: 6),
                     Text(
                       "Tambah Acara",
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
                     ),
                   ],
                 ),
@@ -165,10 +184,10 @@ class _CustomAttendanceListScreenState extends State<CustomAttendanceListScreen>
                   final result = await AppRoutes.pushGlobalScreen(child: const CustomAttendanceFormScreen());
                   if (result == true) controller.fetchEvents();
                 },
-                backgroundColor: Colors.blue,
+                backgroundColor: softAccent,
                 elevation: 4,
-                shape: const StadiumBorder(),
-                icon: const Icon(EvaIcons.plus, color: Colors.white, size: 18),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                icon: const Icon(Remix.add_line, color: Colors.white, size: 18),
                 label: const Text(
                   "Tambah Acara",
                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
@@ -176,41 +195,75 @@ class _CustomAttendanceListScreenState extends State<CustomAttendanceListScreen>
               ),
             )
           : null,
-      body: Obx(() {
-        if (controller.firstLoading.value) return const Center(child: LoadingAnimationWidget());
-        if (controller.items.isEmpty) return const Center(child: Text("Belum ada acara khusus yang dibuat."));
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1000),
+          child: Container(
+            height: double.infinity,
+            margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
+            decoration: BoxDecoration(
+              color: cardBg,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              boxShadow: [
+                if (isDesktop && !isDark) BoxShadow(color: softAccent.withOpacity(0.05), blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10)),
+              ],
+              border: Border.all(color: isDark ? Colors.white10 : borderColor, width: 1),
+            ),
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              child: Obx(() {
+                if (controller.firstLoading.value) return const Center(child: LoadingAnimationWidget());
+                if (controller.items.isEmpty) {
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Remix.file_list_3_line, size: 40, color: textSub.withOpacity(0.3)),
+                        const SizedBox(height: 12),
+                        Text("Belum ada acara khusus yang dibuat.", style: TextStyle(fontSize: 12, color: textSub)),
+                      ],
+                    ),
+                  );
+                }
 
-        return ListView.separated(
-          padding: const EdgeInsets.fromLTRB(kSpacing, kSpacing, kSpacing, 80),
-          itemCount: controller.items.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 12),
-          itemBuilder: (context, index) {
-            return _buildEventCard(controller.items[index]);
-          },
-        );
-      }),
+                return ListView.separated(
+                  physics: const BouncingScrollPhysics(),
+                  padding: EdgeInsets.all(isDesktop ? 32 : 24).copyWith(bottom: 100),
+                  itemCount: controller.items.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 12),
+                  itemBuilder: (context, index) {
+                    return _buildEventCard(controller.items[index], isDark, cardBg, textMain, textSub, borderColor);
+                  },
+                );
+              }),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
-  Widget _buildEventCard(CustomAttendanceSessionModel event) {
+  Widget _buildEventCard(CustomAttendanceSessionModel event, bool isDark, Color cardBg, Color textMain, Color textSub, Color borderColor) {
     String formattedDate = DateFormat('EEE, dd MMM yyyy').format(event.date.toDate());
     final isSelectedGroups = event.targetParticipants == 'selected_groups';
     final classCount = event.targetGroupIds?.length ?? 0;
+    final inputBg = isDark ? const Color(0xFF1A1B22) : const Color(0xFFF9FAFB);
 
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
+        color: inputBg,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+        border: Border.all(color: borderColor),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: Colors.blue.withOpacity(0.1), shape: BoxShape.circle),
-            child: const Icon(EvaIcons.star, color: Colors.blue, size: 24),
+            decoration: BoxDecoration(color: const Color(0xFFA17AF2).withOpacity(0.12), shape: BoxShape.circle),
+            child: const Icon(Remix.star_line, color: Color(0xFFA17AF2), size: 20),
           ),
           const SizedBox(width: 16),
           Expanded(
@@ -220,12 +273,15 @@ class _CustomAttendanceListScreenState extends State<CustomAttendanceListScreen>
                 Row(
                   children: [
                     Expanded(
-                      child: Text(event.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                      child: Text(
+                        event.title,
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: textMain),
+                      ),
                     ),
                     if (event.isClosed)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(color: Colors.red.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(color: Colors.red.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
                         child: const Text(
                           "TUTUP",
                           style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.red),
@@ -236,20 +292,29 @@ class _CustomAttendanceListScreenState extends State<CustomAttendanceListScreen>
                 const SizedBox(height: 4),
                 Text(
                   formattedDate,
-                  style: TextStyle(fontSize: 12, color: Theme.of(context).primaryColor, fontWeight: FontWeight.w600),
+                  style: const TextStyle(fontSize: 12, color: Color(0xFFA17AF2), fontWeight: FontWeight.w600),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
                 Wrap(
                   spacing: 8,
-                  runSpacing: 6,
+                  runSpacing: 8,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                      decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
-                      child: Text("Mulai: ${event.startTime}", style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.08), borderRadius: BorderRadius.circular(6)),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Remix.time_line, size: 12, color: textSub),
+                          const SizedBox(width: 4),
+                          Text(
+                            event.startTime ?? '-',
+                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: textSub),
+                          ),
+                        ],
+                      ),
                     ),
-
                     if (isSelectedGroups)
                       Material(
                         color: Colors.blue.withOpacity(0.1),
@@ -258,7 +323,7 @@ class _CustomAttendanceListScreenState extends State<CustomAttendanceListScreen>
                           onTap: () => _showClassroomBottomSheet(event.targetGroupIds ?? []),
                           borderRadius: BorderRadius.circular(6),
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -267,7 +332,7 @@ class _CustomAttendanceListScreenState extends State<CustomAttendanceListScreen>
                                   style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.blue),
                                 ),
                                 const SizedBox(width: 4),
-                                const Icon(EvaIcons.externalLinkOutline, size: 12, color: Colors.blue),
+                                const Icon(Remix.external_link_line, size: 12, color: Colors.blue),
                               ],
                             ),
                           ),
@@ -275,9 +340,12 @@ class _CustomAttendanceListScreenState extends State<CustomAttendanceListScreen>
                       )
                     else
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                        decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
-                        child: Text("Scope: ${event.targetParticipants}", style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.08), borderRadius: BorderRadius.circular(6)),
+                        child: Text(
+                          "Scope: ${event.targetParticipants}",
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: textSub),
+                        ),
                       ),
                   ],
                 ),
@@ -287,9 +355,10 @@ class _CustomAttendanceListScreenState extends State<CustomAttendanceListScreen>
 
           // --- POPUP MENU ---
           PopupMenuButton<String>(
-            icon: Icon(EvaIcons.moreVerticalOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+            icon: Icon(Remix.more_2_line, color: textSub.withOpacity(0.6)),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             elevation: 4,
+            color: cardBg,
             offset: const Offset(0, 40),
             onSelected: (val) async {
               if (val == 'view') {
@@ -312,9 +381,9 @@ class _CustomAttendanceListScreenState extends State<CustomAttendanceListScreen>
                 value: 'view',
                 child: Row(
                   children: [
-                    Icon(EvaIcons.eyeOutline, size: 18),
+                    Icon(Remix.eye_line, size: 16),
                     SizedBox(width: 12),
-                    Text("Lihat Records", style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    Text("Lihat Records", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                   ],
                 ),
               ),
@@ -322,9 +391,9 @@ class _CustomAttendanceListScreenState extends State<CustomAttendanceListScreen>
                 value: 'edit',
                 child: Row(
                   children: [
-                    Icon(EvaIcons.editOutline, size: 18, color: Colors.blue),
+                    Icon(Remix.edit_line, size: 16, color: Colors.blue),
                     SizedBox(width: 12),
-                    Text("Edit", style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    Text("Edit", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                   ],
                 ),
               ),
@@ -332,11 +401,11 @@ class _CustomAttendanceListScreenState extends State<CustomAttendanceListScreen>
                 value: 'delete',
                 child: Row(
                   children: [
-                    Icon(EvaIcons.trashOutline, size: 18, color: Colors.redAccent),
+                    Icon(Remix.delete_bin_line, size: 16, color: Colors.redAccent),
                     SizedBox(width: 12),
                     Text(
                       "Hapus",
-                      style: TextStyle(color: Colors.redAccent, fontSize: 13, fontWeight: FontWeight.w600),
+                      style: TextStyle(color: Colors.redAccent, fontSize: 12, fontWeight: FontWeight.w600),
                     ),
                   ],
                 ),

@@ -143,10 +143,10 @@ class MasterManagementDashboard extends StatelessWidget {
               padding: EdgeInsets.fromLTRB(isMobile ? 16 : 24, isMobile ? 12 : 16, isMobile ? 16 : 24, 24),
               sliver: SliverGrid(
                 gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 160, // Responsive Compact Column Size
+                  maxCrossAxisExtent: 260, // Diperlebar agar teks dan ikon muat secara horizontal
+                  mainAxisExtent: 68, // Tinggi card fixed, tidak menggunakan aspect ratio lagi
                   mainAxisSpacing: 12,
                   crossAxisSpacing: 12,
-                  childAspectRatio: 1.15, // Proporsi kotak yang rapih
                 ),
                 delegate: SliverChildBuilderDelegate(
                   (context, index) => InteractiveMenuCard(item: filteredItems[index]),
@@ -206,7 +206,7 @@ class _CategoryHeaderDelegate extends SliverPersistentHeaderDelegate {
   bool shouldRebuild(covariant _CategoryHeaderDelegate oldDelegate) => oldDelegate.title != title;
 }
 
-// === CARD COMPONENT (COMPACT & FUTURISTIC) ===
+// === CARD COMPONENT (QUICK MENU STYLE) ===
 class InteractiveMenuCard extends StatefulWidget {
   final MenuItem item;
   const InteractiveMenuCard({super.key, required this.item});
@@ -223,8 +223,9 @@ class _InteractiveMenuCardState extends State<InteractiveMenuCard> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final onSurfaceColor = theme.colorScheme.onSurface;
+    final color = widget.item.color;
 
-    double scale = _isPressed ? 0.94 : (_isHovered ? 1.02 : 1.0);
+    double scale = _isPressed ? 0.96 : (_isHovered ? 1.02 : 1.0);
 
     return MouseRegion(
       onEnter: (_) => setState(() => _isHovered = true),
@@ -242,29 +243,30 @@ class _InteractiveMenuCardState extends State<InteractiveMenuCard> {
           curve: Curves.easeOutCubic,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
             decoration: BoxDecoration(
-              color: _isHovered ? onSurfaceColor.withOpacity(0.03) : Colors.transparent,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: _isHovered ? onSurfaceColor.withOpacity(0.15) : theme.dividerColor.withOpacity(0.06)),
+              color: _isHovered ? color.withOpacity(0.12) : color.withOpacity(0.08),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: color.withOpacity(0.15), width: 1.0),
             ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+            child: Row(
               children: [
-                Icon(widget.item.icon, size: 26, color: onSurfaceColor),
-                const SizedBox(height: 12),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: theme.cardColor,
+                    borderRadius: BorderRadius.circular(8),
+                    boxShadow: [BoxShadow(color: color.withOpacity(0.2), blurRadius: 4, offset: const Offset(0, 2))],
+                  ),
+                  child: Icon(widget.item.icon, color: color, size: 20),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
                   child: Text(
                     AppHelper.translate(widget.item.key).toTitleCase(),
-                    textAlign: TextAlign.center,
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: onSurfaceColor),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 11,
-                      color: onSurfaceColor.withOpacity(0.85),
-                      height: 1.2,
-                    ),
                   ),
                 ),
               ],
@@ -287,78 +289,88 @@ class MenuCategory {
 class MenuItem {
   final String key;
   final IconData icon;
+  final Color color;
   final Widget targetScreen;
-  MenuItem({required this.key, required this.icon, required this.targetScreen});
+  MenuItem({required this.key, required this.icon, required this.color, required this.targetScreen});
 }
+
+// Soft Palette Colors
+const Color _blueSoft = Color(0xFF6C91F2);
+const Color _redSoft = Color(0xFFFF7E84);
+const Color _greenSoft = Color(0xFF51C790);
+const Color _tealSoft = Color(0xFF38B2AC);
+const Color _orangeSoft = Color(0xFFF9AC53);
+const Color _purpleSoft = Color(0xFFA17AF2);
+const Color _pinkSoft = Color(0xFFF48FB1);
 
 final List<MenuCategory> _managementCategories = [
   MenuCategory(
     title: 'User & Assignment',
     icon: EvaIcons.personOutline,
     items: [
-      MenuItem(key: 'user_management', icon: EvaIcons.peopleOutline, targetScreen: const UserManagementScreen()),
-      MenuItem(key: 'biometric_data', icon: Icons.face_retouching_natural_sharp, targetScreen: const BiometricManagementScreen()),
-      MenuItem(key: 'teaching_assignment', icon: EvaIcons.briefcaseOutline, targetScreen: const TeachingAssignmentManagementScreen()),
-      MenuItem(key: 'student_admission', icon: EvaIcons.folderAddOutline, targetScreen: const StudentAdmissionManagementScreen()),
-      MenuItem(key: 'student_promotion', icon: EvaIcons.trendingUpOutline, targetScreen: const StudentPromotionScreen()),
-      MenuItem(key: 'id_card_generator', icon: EvaIcons.creditCardOutline, targetScreen: const StudentIdCardPrintScreen()),
-      MenuItem(key: 'graduation', icon: EvaIcons.awardOutline, targetScreen: const GraduationManagementScreen()),
+      MenuItem(key: 'user_management', icon: EvaIcons.peopleOutline, color: _blueSoft, targetScreen: const UserManagementScreen()),
+      MenuItem(key: 'biometric_data', icon: Icons.face_retouching_natural_sharp, color: _tealSoft, targetScreen: const BiometricManagementScreen()),
+      MenuItem(key: 'teaching_assignment', icon: EvaIcons.briefcaseOutline, color: _orangeSoft, targetScreen: const TeachingAssignmentManagementScreen()),
+      MenuItem(key: 'student_admission', icon: EvaIcons.folderAddOutline, color: _greenSoft, targetScreen: const StudentAdmissionManagementScreen()),
+      MenuItem(key: 'student_promotion', icon: EvaIcons.trendingUpOutline, color: _purpleSoft, targetScreen: const StudentPromotionScreen()),
+      MenuItem(key: 'id_card_generator', icon: EvaIcons.creditCardOutline, color: _redSoft, targetScreen: const StudentIdCardPrintScreen()),
+      MenuItem(key: 'graduation', icon: EvaIcons.awardOutline, color: _orangeSoft, targetScreen: const GraduationManagementScreen()),
     ],
   ),
   MenuCategory(
     title: 'Academic Setup',
     icon: EvaIcons.bookOpenOutline,
     items: [
-      MenuItem(key: 'faculty', icon: EvaIcons.gridOutline, targetScreen: const FacultyManagementScreen()),
-      MenuItem(key: 'department', icon: EvaIcons.layersOutline, targetScreen: const DepartmentManagementScreen()),
-      MenuItem(key: 'major', icon: EvaIcons.awardOutline, targetScreen: const TrackMajorManagementScreen()),
-      MenuItem(key: 'study_year', icon: EvaIcons.calendarOutline, targetScreen: const StudyYearManagementScreen()),
-      MenuItem(key: 'section', icon: EvaIcons.pieChartOutline, targetScreen: const SectionManagementScreen()),
-      MenuItem(key: 'classroom', icon: EvaIcons.layoutOutline, targetScreen: const ClassroomManagementScreen()),
-      MenuItem(key: 'subject', icon: EvaIcons.bookmarkOutline, targetScreen: const SubjectManagementScreen()),
+      MenuItem(key: 'faculty', icon: EvaIcons.gridOutline, color: _purpleSoft, targetScreen: const FacultyManagementScreen()),
+      MenuItem(key: 'department', icon: EvaIcons.layersOutline, color: _blueSoft, targetScreen: const DepartmentManagementScreen()),
+      MenuItem(key: 'major', icon: EvaIcons.awardOutline, color: _orangeSoft, targetScreen: const TrackMajorManagementScreen()),
+      MenuItem(key: 'study_year', icon: EvaIcons.calendarOutline, color: _greenSoft, targetScreen: const StudyYearManagementScreen()),
+      MenuItem(key: 'section', icon: EvaIcons.pieChartOutline, color: _redSoft, targetScreen: const SectionManagementScreen()),
+      MenuItem(key: 'classroom', icon: EvaIcons.layoutOutline, color: _tealSoft, targetScreen: const ClassroomManagementScreen()),
+      MenuItem(key: 'subject', icon: EvaIcons.bookmarkOutline, color: _pinkSoft, targetScreen: const SubjectManagementScreen()),
     ],
   ),
   MenuCategory(
     title: 'Online Exam',
     icon: EvaIcons.edit2Outline,
     items: [
-      MenuItem(key: 'online_exam_management', icon: EvaIcons.monitorOutline, targetScreen: const OnlineExamEventListScreen()),
+      MenuItem(key: 'online_exam_management', icon: EvaIcons.monitorOutline, color: _redSoft, targetScreen: const OnlineExamEventListScreen()),
     ],
   ),
   MenuCategory(
     title: 'Finance Management',
     icon: EvaIcons.creditCardOutline,
     items: [
-      MenuItem(key: 'institution_invoices', icon: EvaIcons.fileTextOutline, targetScreen: const InstitutionInvoiceManagementScreen()),
-      MenuItem(key: 'transaction_payments', icon: EvaIcons.swapOutline, targetScreen: const PaymentTransactionScreen()),
+      MenuItem(key: 'institution_invoices', icon: EvaIcons.fileTextOutline, color: _greenSoft, targetScreen: const InstitutionInvoiceManagementScreen()),
+      MenuItem(key: 'transaction_payments', icon: EvaIcons.swapOutline, color: _blueSoft, targetScreen: const PaymentTransactionScreen()),
     ],
   ),
   MenuCategory(
     title: 'School Operations',
     icon: EvaIcons.settings2Outline,
     items: [
-      MenuItem(key: 'timetable', icon: EvaIcons.clockOutline, targetScreen: const ScheduleManagementScreen()),
-      MenuItem(key: 'community', icon: EvaIcons.peopleOutline, targetScreen: const LearningCenterManagementScreen()),
-      MenuItem(key: 'institution_attendance', icon: EvaIcons.checkmarkSquare2Outline, targetScreen: InstitutionAttendanceManagementScreen()),
+      MenuItem(key: 'timetable', icon: EvaIcons.clockOutline, color: _tealSoft, targetScreen: const ScheduleManagementScreen()),
+      MenuItem(key: 'community', icon: EvaIcons.peopleOutline, color: _purpleSoft, targetScreen: const LearningCenterManagementScreen()),
+      MenuItem(key: 'institution_attendance', icon: EvaIcons.checkmarkSquare2Outline, color: _orangeSoft, targetScreen: InstitutionAttendanceManagementScreen()),
     ],
   ),
   MenuCategory(
     title: 'Content Management',
     icon: EvaIcons.fileTextOutline,
     items: [
-      MenuItem(key: 'event', icon: EvaIcons.calendarOutline, targetScreen: const EventManagementScreen()),
-      MenuItem(key: 'noticeboard', icon: EvaIcons.clipboardOutline, targetScreen: const NoticeboardManagementScreen()),
-      MenuItem(key: 'article', icon: EvaIcons.bookOutline, targetScreen: const ArticleManagementScreen()),
+      MenuItem(key: 'event', icon: EvaIcons.calendarOutline, color: _pinkSoft, targetScreen: const EventManagementScreen()),
+      MenuItem(key: 'noticeboard', icon: EvaIcons.clipboardOutline, color: _blueSoft, targetScreen: const NoticeboardManagementScreen()),
+      MenuItem(key: 'article', icon: EvaIcons.bookOutline, color: _greenSoft, targetScreen: const ArticleManagementScreen()),
     ],
   ),
   MenuCategory(
     title: 'Frontend Setting',
     icon: EvaIcons.browserOutline,
     items: [
-      MenuItem(key: 'home_page', icon: EvaIcons.homeOutline, targetScreen: const HomeSettingScreen()),
-      MenuItem(key: 'feature_page', icon: EvaIcons.starOutline, targetScreen: const FeatureSettingScreen()),
-      MenuItem(key: 'about_page', icon: EvaIcons.infoOutline, targetScreen: const AboutSettingScreen()),
-      MenuItem(key: 'contact_page', icon: EvaIcons.phoneOutline, targetScreen: const ContactSettingScreen()),
+      MenuItem(key: 'home_page', icon: EvaIcons.homeOutline, color: _orangeSoft, targetScreen: const HomeSettingScreen()),
+      MenuItem(key: 'feature_page', icon: EvaIcons.starOutline, color: _purpleSoft, targetScreen: const FeatureSettingScreen()),
+      MenuItem(key: 'about_page', icon: EvaIcons.infoOutline, color: _tealSoft, targetScreen: const AboutSettingScreen()),
+      MenuItem(key: 'contact_page', icon: EvaIcons.phoneOutline, color: _redSoft, targetScreen: const ContactSettingScreen()),
     ],
   ),
 ];

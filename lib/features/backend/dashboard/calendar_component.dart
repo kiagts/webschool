@@ -5,8 +5,11 @@ import 'package:intl/intl.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/models/event/event_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
-import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:table_calendar/table_calendar.dart';
+
+// 🔹 IMPORT APP ROUTES & EVENT DETAIL SCREEN (Sesuaikan dengan path project Anda)
+import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/features/backend/event/views/event_detail_screen.dart';
 
 class CalendarComponent extends StatefulWidget {
   const CalendarComponent({super.key});
@@ -102,6 +105,14 @@ class _CalendarComponentState extends State<CalendarComponent> {
     }
   }
 
+  // 🔹 MENGGUNAKAN PUSH GLOBAL KE SCREEN DETAIL
+  void _showEventDetailModal(BuildContext context, EventModel event) {
+    AppRoutes.pushGlobalScreen(
+      child: EventDetailScreen(event: event),
+      type: TransitionType.slideFromRight, // Slide transition yang smooth
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -134,7 +145,6 @@ class _CalendarComponentState extends State<CalendarComponent> {
     );
   }
 
-  // --- 1. COMPACT & FLAT CALENDAR BOX ---
   Widget _buildCalendarBox(BuildContext context) {
     return TableCalendar<EventModel>(
       firstDay: DateTime.utc(DateTime.now().year - 2, 1, 1),
@@ -144,8 +154,8 @@ class _CalendarComponentState extends State<CalendarComponent> {
       calendarFormat: _calendarFormat,
       eventLoader: _getEventsForDay,
       startingDayOfWeek: StartingDayOfWeek.monday,
-      rowHeight: 42, // Lebih compact
-      // Header Styling (Lebih tipis dan kecil)
+      rowHeight: 42,
+
       headerStyle: HeaderStyle(
         titleCentered: true,
         formatButtonVisible: true,
@@ -162,7 +172,6 @@ class _CalendarComponentState extends State<CalendarComponent> {
         rightChevronIcon: Icon(Remix.arrow_right_s_line, color: softBlue, size: 18),
       ),
 
-      // Days Styling
       daysOfWeekStyle: DaysOfWeekStyle(
         weekdayStyle: TextStyle(color: Theme.of(context).disabledColor, fontWeight: FontWeight.w500, fontSize: 11),
         weekendStyle: TextStyle(color: softRed.withOpacity(0.8), fontWeight: FontWeight.w500, fontSize: 11),
@@ -184,7 +193,6 @@ class _CalendarComponentState extends State<CalendarComponent> {
         selectedTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
       ),
 
-      // Event Markers
       calendarBuilders: CalendarBuilders(
         markerBuilder: (context, date, events) {
           if (events.isEmpty) return null;
@@ -214,7 +222,6 @@ class _CalendarComponentState extends State<CalendarComponent> {
     );
   }
 
-  // --- 2. SIDE/BOTTOM INFORMATION PANEL ---
   Widget _buildInfoPanel(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -300,7 +307,6 @@ class _CalendarComponentState extends State<CalendarComponent> {
     );
   }
 
-  // --- 3. DEDICATED "UP NEXT" CARD ---
   Widget _buildNextEventCard(BuildContext context, EventModel event) {
     final bool isHoliday = event.isHoliday ?? false;
     final Color mainColor = isHoliday ? softRed : softBlue;
@@ -311,62 +317,64 @@ class _CalendarComponentState extends State<CalendarComponent> {
       timeText = DateFormat('EEEE, MMM dd • hh:mm a').format(date);
     }
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: mainColor.withOpacity(0.05),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: mainColor.withOpacity(0.15), width: 1),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(color: mainColor.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(isHoliday ? Remix.ri_calendar_schedule_fill : Remix.time_fill, color: mainColor, size: 10),
-                    const SizedBox(width: 4),
-                    Text(
-                      isHoliday ? "UPCOMING HOLIDAY" : "NEXT EVENT",
-                      style: TextStyle(color: mainColor, fontSize: 9, fontWeight: FontWeight.w600, letterSpacing: 0.5),
-                    ),
-                  ],
+    return GestureDetector(
+      onTap: () => _showEventDetailModal(context, event),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: mainColor.withOpacity(0.05),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: mainColor.withOpacity(0.15), width: 1),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(color: mainColor.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(isHoliday ? Remix.ri_calendar_schedule_fill : Remix.time_fill, color: mainColor, size: 10),
+                      const SizedBox(width: 4),
+                      Text(
+                        isHoliday ? "UPCOMING HOLIDAY" : "NEXT EVENT",
+                        style: TextStyle(color: mainColor, fontSize: 9, fontWeight: FontWeight.w600, letterSpacing: 0.5),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              Icon(isHoliday ? Remix.landscape_line : Remix.calendar_event_line, color: mainColor.withOpacity(0.5), size: 16),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            event.title ?? "Untitled",
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 13, fontWeight: FontWeight.w600, height: 1.3),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Icon(Remix.ri_calendar_schedule_fill, color: Theme.of(context).disabledColor, size: 12),
-              const SizedBox(width: 6),
-              Text(
-                timeText,
-                style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 10, fontWeight: FontWeight.w400),
-              ),
-            ],
-          ),
-        ],
+                Icon(isHoliday ? Remix.landscape_line : Remix.calendar_event_line, color: mainColor.withOpacity(0.5), size: 16),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              event.title ?? "Untitled",
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 13, fontWeight: FontWeight.w600, height: 1.3),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(Remix.ri_calendar_schedule_line, color: Theme.of(context).disabledColor, size: 12),
+                const SizedBox(width: 6),
+                Text(
+                  timeText,
+                  style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 10, fontWeight: FontWeight.w400),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  // --- 4. STANDARD EVENT LIST CARD ---
   Widget _buildEventCard(BuildContext context, EventModel event) {
     final bool isHoliday = event.isHoliday ?? false;
     final Color mainColor = isHoliday ? softRed : softBlue;
@@ -374,50 +382,59 @@ class _CalendarComponentState extends State<CalendarComponent> {
     String timeRange = "";
     if (event.startAt != null && event.endAt != null) {
       timeRange = "${DateFormat.Hm().format((event.startAt as Timestamp).toDate())} - ${DateFormat.Hm().format((event.endAt as Timestamp).toDate())}";
+    } else if (event.startAt != null) {
+      timeRange = DateFormat.Hm().format((event.startAt as Timestamp).toDate());
     }
 
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.04), width: 1),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: mainColor.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
-            child: Icon(isHoliday ? Remix.magic_line : Remix.pushpin_line, color: mainColor, size: 14),
+        onTap: () => _showEventDetailModal(context, event),
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.04), width: 1),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  event.title ?? "Untitled Event",
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontWeight: FontWeight.w500, fontSize: 11, color: Theme.of(context).colorScheme.onSurface),
-                ),
-                if (timeRange.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Icon(Remix.time_line, size: 10, color: Theme.of(context).disabledColor),
-                      const SizedBox(width: 4),
-                      Text(
-                        timeRange,
-                        style: TextStyle(fontSize: 9, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w400),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(color: mainColor.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+                child: Icon(isHoliday ? Remix.magic_line : Remix.pushpin_line, color: mainColor, size: 14),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      event.title ?? "Untitled Event",
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontWeight: FontWeight.w500, fontSize: 11, color: Theme.of(context).colorScheme.onSurface),
+                    ),
+                    if (timeRange.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Icon(Remix.time_line, size: 10, color: Theme.of(context).disabledColor),
+                          const SizedBox(width: 4),
+                          Text(
+                            timeRange,
+                            style: TextStyle(fontSize: 9, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w400),
+                          ),
+                        ],
                       ),
                     ],
-                  ),
-                ],
-              ],
-            ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

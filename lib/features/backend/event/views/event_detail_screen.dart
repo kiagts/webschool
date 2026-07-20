@@ -1,12 +1,13 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:remixicon_updated/remixicon_updated.dart'; // Kept Remix as per original
-import 'package:skulhub/constans/app_constants.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/models/event/event_model.dart';
 import 'package:skulhub/shared_components/backend/widget/custom_content_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/photo_viewer.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart'; // Dibutuhkan untuk AppHelper.translate
 
 class EventDetailScreen extends StatefulWidget {
   final EventModel event;
@@ -18,29 +19,18 @@ class EventDetailScreen extends StatefulWidget {
 }
 
 class _EventDetailScreenState extends State<EventDetailScreen> {
-  final ScrollController _scrollController = ScrollController();
-  final ValueNotifier<bool> _showTitleInAppBar = ValueNotifier<bool>(false);
+  // Futuristic Soft Palette (Sama persis dengan Study Program Detail)[cite: 13]
+  final Color _primarySoft = const Color(0xFF5B8DEF);
+  final Color _emeraldSoft = const Color(0xFF10B981);
+  final Color _roseSoft = const Color(0xFFFB7185);
 
-  @override
-  void initState() {
-    super.initState();
-    _scrollController.addListener(_onScroll);
-  }
+  bool get _isDark => Theme.of(context).brightness == Brightness.dark;
+  Color get _cardBg => Theme.of(context).cardColor;
+  Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.05) : Theme.of(context).dividerColor.withOpacity(0.08);
+  Color get _textMain => Theme.of(context).colorScheme.onSurface;
+  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
 
-  void _onScroll() {
-    // Show title if scrolled past 50 pixels
-    _showTitleInAppBar.value = _scrollController.offset > 50;
-  }
-
-  @override
-  void dispose() {
-    _scrollController.removeListener(_onScroll);
-    _scrollController.dispose();
-    _showTitleInAppBar.dispose();
-    super.dispose();
-  }
-
-  // --- Helpers ---
   String _formatDate(Timestamp? timestamp) {
     if (timestamp == null) return 'N/A';
     return DateFormat('dd MMM yyyy').format(timestamp.toDate());
@@ -53,91 +43,99 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDesktop = ResponsiveBuilder.isDesktop(context);
-    final backgroundColor = theme.scaffoldBackgroundColor;
+    bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    final double hPadding = isDesktop ? 32.0 : 16.0;
     final event = widget.event;
 
     return Scaffold(
-      backgroundColor: backgroundColor,
-      body: CustomScrollView(
-        controller: _scrollController,
-        slivers: [
-          // --- App Bar ---
-          SliverAppBar(
-            pinned: true,
-            centerTitle: true,
-            elevation: 0,
-            backgroundColor: backgroundColor,
-            surfaceTintColor: Colors.transparent,
-            leading: Padding(
-              padding: const EdgeInsets.all(8.0),
-              child: CircleAvatar(
-                backgroundColor: theme.cardColor,
-                child: BackButton(color: theme.colorScheme.onSurface),
-              ),
+      backgroundColor: _scaffoldBg,
+      // 1. APP BAR SEPERTI STUDY PROGRAM (Tidak terpotong Card Wrapper)[cite: 13]
+      appBar: _buildCompactAppBar(),
+
+      // 2. BODY DENGAN CARD WRAPPER[cite: 13]
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1000),
+          child: Container(
+            height: double.infinity,
+            margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
+            decoration: BoxDecoration(
+              color: _cardBg,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              boxShadow: [
+                if (isDesktop && !_isDark) BoxShadow(color: _primarySoft.withOpacity(0.1), blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10)),
+              ],
+              border: Border.all(color: _borderColor, width: 1),
             ),
-            title: ValueListenableBuilder<bool>(
-              valueListenable: _showTitleInAppBar,
-              builder: (context, showTitle, _) {
-                return AnimatedOpacity(
-                  opacity: showTitle ? 1.0 : 0.0,
-                  duration: const Duration(milliseconds: 200),
-                  child: Text(
-                    event.title ?? "Event Details",
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              child: CustomScrollView(
+                physics: const BouncingScrollPhysics(),
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: hPadding, vertical: 24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // 1. Header (Badges & Title)
+                          _buildHeaderSection(context, event),
+                          const SizedBox(height: 24),
+
+                          // 2. Image
+                          if (event.image != null && event.image!.isNotEmpty) ...[
+                            _buildImageSection(context, event.image!),
+                            const SizedBox(height: 24),
+                          ],
+
+                          // 3. Timeline
+                          _buildTimelineSection(context, event),
+                          const SizedBox(height: 16),
+
+                          // 4. Location
+                          if (event.hasGeo) ...[
+                            _buildLocationCard(context, event),
+                            const SizedBox(height: 24),
+                          ],
+
+                          // 5. About
+                          if (event.body.isNotEmpty) _buildAboutSection(context, event),
+
+                          const SizedBox(height: 24),
+
+                          // 6. Check-in Status
+                          if (event.isCheckInAllowed) _buildAttendanceStatus(context),
+
+                          const SizedBox(height: 40),
+                        ],
+                      ),
                     ),
                   ),
-                );
-              },
-            ),
-          ),
-
-          // --- Body ---
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: isDesktop ? desktopContentPadding : kSpacing,
-                vertical: kSpacing,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // 1. Header (Badges & Title)
-                  _buildHeaderSection(context, event),
-                  const SizedBox(height: 24),
-
-                  // 2. Image (If exists)
-                  if (event.image != null && event.image!.isNotEmpty) ...[
-                    _buildImageSection(context, event.image!),
-                    const SizedBox(height: 24),
-                  ],
-
-                  // 3. Timeline (Start/End)
-                  _buildTimelineSection(context, event),
-                  const SizedBox(height: 16),
-
-                  // 4. Location (If exists)
-                  if (event.hasGeo) ...[
-                    _buildLocationCard(context, event),
-                    const SizedBox(height: 24),
-                  ],
-
-                  // 5. About Section (Content)
-                  if (event.body.isNotEmpty) _buildAboutSection(context, event),
-
-                  const SizedBox(height: 24),
-
-                  // 6. Check-in Status
-                  if (event.isCheckInAllowed) _buildAttendanceStatus(context),
-
-                  const SizedBox(height: 40),
                 ],
               ),
             ),
           ),
-        ],
+        ),
+      ),
+    );
+  }
+
+  // --- APP BAR COMPACT ---
+  PreferredSizeWidget _buildCompactAppBar() {
+    return AppBar(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: true,
+      iconTheme: IconThemeData(color: _textMain),
+      leading: IconButton(
+        onPressed: () => context.pop(),
+        icon: const Icon(Remix.arrow_left_s_line, size: 22),
+      ),
+      title: Text(
+        (widget.event.title ?? AppHelper.translate('event')).toUpperCase(),
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textSub, letterSpacing: 1.2), // Tipografi seragam
       ),
     );
   }
@@ -145,23 +143,14 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   // --- WIDGET BUILDERS ---
 
   Widget _buildSoftCard({
-    required BuildContext context,
     required Widget child,
     EdgeInsetsGeometry? padding,
-    Color? color,
     VoidCallback? onTap,
   }) {
     final cardDecoration = BoxDecoration(
-      color: color ?? Theme.of(context).cardColor,
-      borderRadius: BorderRadius.circular(24),
-      boxShadow: [
-        BoxShadow(
-          color: Colors.black.withOpacity(0.03),
-          blurRadius: 20,
-          offset: const Offset(0, 10),
-          spreadRadius: 0,
-        ),
-      ],
+      color: _scaffoldBg.withOpacity(0.5),
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: _borderColor, width: 1.0),
     );
 
     if (onTap != null) {
@@ -169,9 +158,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(16),
           child: Ink(
-            padding: padding ?? const EdgeInsets.all(24),
+            padding: padding ?? const EdgeInsets.all(20),
             decoration: cardDecoration,
             child: child,
           ),
@@ -180,55 +169,32 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     }
 
     return Container(
-      padding: padding ?? const EdgeInsets.all(24),
+      padding: padding ?? const EdgeInsets.all(20),
       decoration: cardDecoration,
       child: child,
     );
   }
 
   Widget _buildHeaderSection(BuildContext context, EventModel event) {
-    final primaryColor = Theme.of(context).primaryColor;
     final isHoliday = event.isHoliday ?? false;
+    final mainColor = isHoliday ? _roseSoft : _primarySoft;
 
     return Column(
       children: [
-        // Badges Row
         Wrap(
           spacing: 8,
           alignment: WrapAlignment.center,
           children: [
-            if (isHoliday)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFC5C7D).withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(30),
-                  border: Border.all(color: const Color(0xFFFC5C7D).withOpacity(0.5)),
-                ),
-                child: const Text(
-                  "HOLIDAY",
-                  style: TextStyle(
-                    color: Color(0xFFFC5C7D),
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 1.0,
-                  ),
-                ),
-              ),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: primaryColor.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(30),
+                color: mainColor.withOpacity(_isDark ? 0.15 : 0.08),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: mainColor.withOpacity(0.2)),
               ),
               child: Text(
-                event.status?.toUpperCase() ?? "EVENT",
-                style: TextStyle(
-                  color: primaryColor,
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1.0,
-                ),
+                isHoliday ? "HOLIDAY" : (event.status?.toUpperCase() ?? "EVENT"),
+                style: TextStyle(color: mainColor, fontSize: 10, fontWeight: FontWeight.w600, letterSpacing: 0.5),
               ),
             ),
           ],
@@ -237,11 +203,12 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         Text(
           event.title ?? "Untitled Event",
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.w800,
-            color: Theme.of(context).colorScheme.onSurface,
-            letterSpacing: -0.5,
-            height: 1.2,
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w600, // Tidak terlalu tebal (berubah dari w700/w800 ke w600)
+            color: _textMain,
+            height: 1.3,
+            letterSpacing: -0.2,
           ),
         ),
       ],
@@ -251,22 +218,16 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   Widget _buildImageSection(BuildContext context, String imageUrl) {
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _borderColor),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(16),
         child: AspectRatio(
-          aspectRatio: 6 / 3,
+          aspectRatio: 21 / 9,
           child: PhotoViewerImage(
             imageUrl: imageUrl,
-            borderRadius: 24,
+            borderRadius: 16,
           ),
         ),
       ),
@@ -275,7 +236,6 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
 
   Widget _buildTimelineSection(BuildContext context, EventModel event) {
     return _buildSoftCard(
-      context: context,
       child: Row(
         children: [
           Expanded(
@@ -284,13 +244,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               "STARTS",
               event.startAt,
               Remix.calendar_event_line,
-              const Color(0xFF6A82FB),
+              _primarySoft,
             ),
           ),
           Container(
             height: 40,
             width: 1,
-            color: Theme.of(context).dividerColor,
+            color: _borderColor,
             margin: const EdgeInsets.symmetric(horizontal: 16),
           ),
           Expanded(
@@ -299,7 +259,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               "ENDS",
               event.endAt,
               Remix.flag_line,
-              const Color(0xFFFC5C7D),
+              _roseSoft,
             ),
           ),
         ],
@@ -307,13 +267,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     );
   }
 
-  Widget _buildDateItem(
-    BuildContext context,
-    String label,
-    Timestamp? timestamp,
-    IconData icon,
-    Color color,
-  ) {
+  Widget _buildDateItem(BuildContext context, String label, Timestamp? timestamp, IconData icon, Color color) {
     final dateStr = _formatDate(timestamp);
     final timeStr = _formatTime(timestamp);
 
@@ -322,10 +276,10 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: color.withOpacity(0.08),
-            borderRadius: BorderRadius.circular(14),
+            color: color.withOpacity(_isDark ? 0.15 : 0.08),
+            borderRadius: BorderRadius.circular(12),
           ),
-          child: Icon(icon, color: color, size: 20),
+          child: Icon(icon, color: color, size: 16),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -334,28 +288,17 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             children: [
               Text(
                 label,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.8,
-                  fontSize: 10,
-                ),
+                style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, letterSpacing: 0.5, fontSize: 10),
               ),
               const SizedBox(height: 4),
               Text(
                 dateStr,
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13,
-                ),
+                style: TextStyle(color: _textMain, fontWeight: FontWeight.w500, fontSize: 12), // Font w500 agar lebih tipis
               ),
               if (timeStr.isNotEmpty)
                 Text(
                   timeStr,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(color: _textSub, fontSize: 11, fontWeight: FontWeight.w400),
                 ),
             ],
           ),
@@ -366,54 +309,41 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
 
   Widget _buildLocationCard(BuildContext context, EventModel event) {
     return _buildSoftCard(
-      context: context,
-      // Optional: Add onTap logic here to open maps if needed
       onTap: () {
         // Handle map open logic
       },
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(0xFF11998e).withOpacity(0.1),
-              borderRadius: BorderRadius.circular(16),
+              color: _emeraldSoft.withOpacity(_isDark ? 0.15 : 0.08),
+              borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(Remix.map_pin_line, color: Color(0xFF11998e), size: 24),
+            child: Icon(Remix.map_pin_line, color: _emeraldSoft, size: 16),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   "LOCATION",
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.8,
-                    fontSize: 10,
-                  ),
+                  style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, letterSpacing: 0.5, fontSize: 10),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   event.isPolygon ? "Designated Area" : "Radius Location",
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 15,
-                  ),
+                  style: TextStyle(color: _textMain, fontWeight: FontWeight.w500, fontSize: 12), // Font w500 agar lebih tipis
                 ),
                 Text(
                   "Tap to view on map",
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Colors.blue,
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(color: _emeraldSoft, fontWeight: FontWeight.w400, fontSize: 11),
                 ),
               ],
             ),
           ),
-          Icon(Icons.arrow_forward_ios_rounded, size: 16, color: Theme.of(context).dividerColor),
+          Icon(Remix.arrow_right_s_line, size: 16, color: _textSub),
         ],
       ),
     );
@@ -421,28 +351,23 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
 
   Widget _buildAboutSection(BuildContext context, EventModel event) {
     return _buildSoftCard(
-      context: context,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Remix.file_text_line, size: 22, color: Theme.of(context).colorScheme.primary),
-              const SizedBox(width: 10),
+              Icon(Remix.file_text_line, size: 16, color: _textMain),
+              const SizedBox(width: 8),
               Text(
                 "About Event",
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                ),
+                style: TextStyle(color: _textMain, fontWeight: FontWeight.w500, fontSize: 13),
               ),
             ],
           ),
           const SizedBox(height: 16),
-          // Parsing dynamic body content
           ...event.body.map((content) {
             return Padding(
-              padding: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.only(bottom: 12),
               child: CustomContentWidget(data: content),
             );
           }),
@@ -453,44 +378,35 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
 
   Widget _buildAttendanceStatus(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       decoration: BoxDecoration(
-        color: const Color(0xFF11998e).withOpacity(0.08),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFF11998e).withOpacity(0.2)),
+        color: _emeraldSoft.withOpacity(_isDark ? 0.1 : 0.05),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _emeraldSoft.withOpacity(0.2)),
       ),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
-            decoration: const BoxDecoration(
-              color: Colors.white,
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: _isDark ? _cardBg : Colors.white,
               shape: BoxShape.circle,
             ),
-            child: const Icon(Remix.checkbox_circle_line, color: Color(0xFF11998e), size: 20),
+            child: Icon(Remix.checkbox_circle_line, color: _emeraldSoft, size: 16),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   "ATTENDANCE",
-                  style: TextStyle(
-                    color: const Color(0xFF11998e).withOpacity(0.8),
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.8,
-                  ),
+                  style: TextStyle(color: _emeraldSoft.withOpacity(0.8), fontSize: 9, fontWeight: FontWeight.w600, letterSpacing: 0.5),
                 ),
-                const SizedBox(height: 4),
-                const Text(
+                const SizedBox(height: 2),
+                Text(
                   "Check-in is enabled",
-                  style: TextStyle(
-                    color: Color(0xFF11998e),
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                  ),
+                  style: TextStyle(color: _emeraldSoft, fontWeight: FontWeight.w500, fontSize: 12),
                 ),
               ],
             ),

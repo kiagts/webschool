@@ -1,3 +1,5 @@
+// staff_today_attendance_overview_cards.dart
+
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
@@ -7,6 +9,7 @@ import 'package:intl/intl.dart';
 
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/shared_components/responsive_builder.dart';
 import '../../../institution_attendance/views/attendance_records_screen.dart';
 
 import 'package:skulhub/controller/institution_setting_controller.dart';
@@ -301,14 +304,18 @@ class _StaffTodayAttendanceOverviewCardState extends State<StaffTodayAttendanceO
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDesktop = ResponsiveBuilder.isDesktop(context);
+
     return Container(
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(24),
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: theme.dividerColor.withOpacity(0.04), width: 1.0),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
-            blurRadius: 20,
+            color: theme.shadowColor.withOpacity(0.03),
+            blurRadius: 16,
             offset: const Offset(0, 4),
           ),
         ],
@@ -321,194 +328,249 @@ class _StaffTodayAttendanceOverviewCardState extends State<StaffTodayAttendanceO
           );
         }
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text("Kehadiran Hari Ini", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 2),
-                        Text(
-                          DateFormat('EEEE, dd MMM yyyy').format(DateTime.now()),
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Theme.of(context).disabledColor),
-                        ),
-                      ],
+        if (isDesktop) {
+          return _buildDesktopLayout(context);
+        } else {
+          return _buildMobileLayout(context);
+        }
+      }),
+    );
+  }
+
+  Widget _buildDesktopLayout(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          flex: 4,
+          child: Container(
+            decoration: BoxDecoration(
+              border: Border(right: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.04), width: 1.0)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildCardHeader(context),
+                Expanded(child: _buildVerticalTabs(context)),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          flex: 5,
+          child: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: _buildStatsContent(context),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMobileLayout(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildCardHeader(context),
+        _buildHorizontalTabs(context),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          child: _buildStatsContent(context),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCardHeader(BuildContext context) {
+    final softAccent = const Color(0xFF6C91F2);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "Kehadiran Hari Ini",
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  DateFormat('dd MMM yyyy').format(DateTime.now()),
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: Theme.of(context).disabledColor),
+                ),
+              ],
+            ),
+          ),
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () => AppRoutes.pushGlobalScreen(child: const AttendanceRecordsScreen()),
+              borderRadius: BorderRadius.circular(6),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: softAccent.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(EvaIcons.fileTextOutline, size: 12, color: softAccent),
+                    const SizedBox(width: 4),
+                    Text(
+                      "Records",
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: softAccent),
                     ),
-                  ),
-                  Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: () => AppRoutes.pushGlobalScreen(child: const AttendanceRecordsScreen()),
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).primaryColor.withOpacity(0.05),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              "Records",
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
-                            ),
-                            const SizedBox(width: 4),
-                            Icon(EvaIcons.arrowIosForwardOutline, size: 16, color: Theme.of(context).primaryColor),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
 
-            if (controller.availableSessions.length > 1)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: SizedBox(
-                  height: 36,
-                  child: ListView.separated(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    scrollDirection: Axis.horizontal,
-                    physics: const BouncingScrollPhysics(),
-                    itemCount: controller.availableSessions.length,
-                    separatorBuilder: (context, index) => const SizedBox(width: 8),
-                    itemBuilder: (context, index) {
-                      final tab = controller.availableSessions[index];
-                      final isSelected = controller.selectedSessionId.value == tab.id;
-
-                      return GestureDetector(
-                        onTap: () => controller.switchSession(tab.id),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: isSelected ? tab.color.withOpacity(0.15) : Theme.of(context).dividerColor.withOpacity(0.05),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: isSelected ? tab.color.withOpacity(0.5) : Colors.transparent,
-                              width: 1.5,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(tab.icon, size: 14, color: isSelected ? tab.color : Theme.of(context).disabledColor),
-                              const SizedBox(width: 6),
-                              Text(
-                                tab.title,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                                  color: isSelected ? tab.color : Theme.of(context).disabledColor,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              )
-            else if (controller.availableSessions.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: controller.availableSessions.first.color.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(controller.availableSessions.first.icon, size: 14, color: controller.availableSessions.first.color),
-                      const SizedBox(width: 6),
-                      Text(
-                        controller.availableSessions.first.title,
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: controller.availableSessions.first.color),
-                      ),
-                    ],
-                  ),
-                ),
+  Widget _buildHorizontalTabs(BuildContext context) {
+    if (controller.availableSessions.isEmpty) return const SizedBox.shrink();
+    if (controller.availableSessions.length == 1) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(color: controller.availableSessions.first.color.withOpacity(0.08), borderRadius: BorderRadius.circular(6)),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(controller.availableSessions.first.icon, size: 12, color: controller.availableSessions.first.color),
+              const SizedBox(width: 6),
+              Text(
+                controller.availableSessions.first.title,
+                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: controller.availableSessions.first.color),
               ),
+            ],
+          ),
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: SizedBox(
+        height: 32,
+        child: ListView.separated(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          itemCount: controller.availableSessions.length,
+          separatorBuilder: (context, index) => const SizedBox(width: 8),
+          itemBuilder: (context, index) => _buildTabItem(context, controller.availableSessions[index]),
+        ),
+      ),
+    );
+  }
 
-            const SizedBox(height: 12),
+  Widget _buildVerticalTabs(BuildContext context) {
+    if (controller.availableSessions.isEmpty) return const SizedBox.shrink();
 
-            Container(
-              margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              decoration: BoxDecoration(
-                color: Theme.of(context).dividerColor.withOpacity(0.03),
-                borderRadius: BorderRadius.circular(16),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: controller.availableSessions.map((tab) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8.0),
+            child: _buildTabItem(context, tab, isFullWidth: true),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  Widget _buildTabItem(BuildContext context, StaffTodaySessionTab tab, {bool isFullWidth = false}) {
+    final isSelected = controller.selectedSessionId.value == tab.id;
+    return GestureDetector(
+      onTap: () => controller.switchSession(tab.id),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: isSelected ? tab.color.withOpacity(0.08) : Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: isSelected ? tab.color.withOpacity(0.3) : Theme.of(context).dividerColor.withOpacity(0.05), width: 1),
+        ),
+        child: Row(
+          mainAxisSize: isFullWidth ? MainAxisSize.max : MainAxisSize.min,
+          children: [
+            Icon(tab.icon, size: 12, color: isSelected ? tab.color : Theme.of(context).disabledColor),
+            const SizedBox(width: 6),
+            Expanded(
+              flex: isFullWidth ? 1 : 0,
+              child: Text(
+                tab.title,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                  color: isSelected ? tab.color : Theme.of(context).disabledColor,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-              child: controller.isSwitchingSession.value
-                  ? const SizedBox(
-                      height: 50,
-                      child: Center(child: SizedBox(height: 20, width: 20, child: LoadingAnimationWidget())),
-                    )
-                  // TAMPILAN JIKA SESI INI ADALAH HARI LIBUR
-                  : controller.isHolidayState.value
-                  ? Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF4CAF50).withOpacity(0.05),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFF4CAF50).withOpacity(0.15)),
-                      ),
-                      child: Column(
-                        children: [
-                          const Icon(EvaIcons.smilingFaceOutline, size: 40, color: Color(0xFF4CAF50)),
-                          const SizedBox(height: 12),
-                          const Text(
-                            "Today is Free!",
-                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF4CAF50)),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            controller.holidayMessageState.value.isNotEmpty ? controller.holidayMessageState.value : "Tidak ada absensi yang perlu dipantau hari ini.",
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w500),
-                          ),
-                        ],
-                      ),
-                    )
-                  // TAMPILAN NORMAL (STATISTIK ABSENSI)
-                  : Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        _buildStatItem(context, "Hadir", controller.presentCount.value, Colors.green),
-                        _buildStatItem(context, "Terlambat", controller.lateCount.value, Colors.orange),
-                        _buildStatItem(context, "Belum", controller.absentCount, Colors.redAccent),
-                      ],
-                    ),
             ),
           ],
-        );
-      }),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatsContent(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 24),
+      decoration: BoxDecoration(
+        color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.04), width: 1),
+      ),
+      child: controller.isSwitchingSession.value
+          ? const Center(child: SizedBox(height: 18, width: 18, child: LoadingAnimationWidget()))
+          : controller.isHolidayState.value
+          ? Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(EvaIcons.smilingFaceOutline, size: 26, color: Color(0xFF51C790)),
+                const SizedBox(height: 8),
+                const Text(
+                  "Today is Free!",
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF51C790)),
+                ),
+                Text(controller.holidayMessageState.value.isNotEmpty ? controller.holidayMessageState.value : "Tidak ada absensi yang perlu dipantau hari ini.", style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor)),
+              ],
+            )
+          : Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                _buildStatItem(context, "Hadir", controller.presentCount.value, const Color(0xFF51C790)),
+                _buildStatItem(context, "Terlambat", controller.lateCount.value, const Color(0xFFF9AC53)),
+                _buildStatItem(context, "Belum", controller.absentCount, const Color(0xFFFF7E84)),
+              ],
+            ),
     );
   }
 
   Widget _buildStatItem(BuildContext context, String label, int value, Color color) {
     return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Text(
           value.toString(),
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.onSurface),
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w300, color: Theme.of(context).colorScheme.onSurface),
         ),
-        const SizedBox(height: 2),
+        const SizedBox(height: 6),
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -520,11 +582,7 @@ class _StaffTodayAttendanceOverviewCardState extends State<StaffTodayAttendanceO
             const SizedBox(width: 6),
             Text(
               label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
-              ),
+              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: Theme.of(context).disabledColor),
             ),
           ],
         ),

@@ -182,7 +182,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   const SizedBox(height: 16),
                   AspectRatio(aspectRatio: 1.2, child: _buildAdmissionPieChart()),
                   const SizedBox(height: 16),
-                  AspectRatio(aspectRatio: 1, child: _buildDailyAttendanceChart()),
+                  AspectRatio(aspectRatio: 1.2, child: _buildDailyAttendanceChart()),
                   const SizedBox(height: 16),
                   AspectRatio(aspectRatio: 1.2, child: _buildAttendanceBarChart()),
                   const SizedBox(height: 16),
@@ -527,6 +527,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useRootNavigator: true,
       backgroundColor: Theme.of(context).cardColor,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (context) => _MoreMenuSheet(

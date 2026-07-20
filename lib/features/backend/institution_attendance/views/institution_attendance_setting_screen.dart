@@ -1,7 +1,7 @@
-import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
@@ -76,15 +76,20 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
   @override
   Widget build(BuildContext context) {
     final bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    final theme = Theme.of(context);
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text("Attendance Rules & Settings", style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+        title: const Text("Aturan & Jam Kerja", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         elevation: 0,
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        foregroundColor: Theme.of(context).colorScheme.onSurface,
+        backgroundColor: theme.scaffoldBackgroundColor,
+        foregroundColor: theme.colorScheme.onSurface,
         centerTitle: true,
+        leading: IconButton(
+          icon: const Icon(Remix.arrow_left_s_line),
+          onPressed: () => Navigator.pop(context),
+        ),
         actions: [
           if (isDesktop)
             Obx(
@@ -92,13 +97,13 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
                 padding: const EdgeInsets.only(right: 16.0, top: 8, bottom: 8),
                 child: DynamicButton(
                   onTap: controller.isSaving.value ? null : () => controller.saveRule(),
-                  backgroundColor: Theme.of(context).primaryColor,
+                  backgroundColor: theme.primaryColor,
                   borderRadius: BorderRadius.circular(10),
                   isLoading: controller.isSaving.value,
                   builder: (isHovered) => const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 12.0),
                     child: Text(
-                      "Simpan",
+                      "Simpan Perubahan",
                       style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
                     ),
                   ),
@@ -109,22 +114,26 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
       ),
       floatingActionButton: !isDesktop
           ? Obx(
-              () => FloatingActionButton.extended(
-                onPressed: controller.isSaving.value ? null : () => controller.saveRule(),
-                backgroundColor: Theme.of(context).primaryColor,
-                elevation: 4,
-                label: controller.isSaving.value
-                    ? const SizedBox(width: 20, height: 20, child: LoadingAnimationWidget())
-                    : const Row(
-                        children: [
-                          Icon(EvaIcons.saveOutline, size: 18, color: Colors.white),
-                          SizedBox(width: 8),
-                          Text(
-                            "Simpan",
-                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
-                          ),
-                        ],
-                      ),
+              () => SizedBox(
+                height: 48,
+                child: FloatingActionButton.extended(
+                  onPressed: controller.isSaving.value ? null : () => controller.saveRule(),
+                  backgroundColor: theme.primaryColor,
+                  elevation: 4,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  label: controller.isSaving.value
+                      ? const SizedBox(width: 20, height: 20, child: LoadingAnimationWidget())
+                      : const Row(
+                          children: [
+                            Icon(Remix.save_3_line, size: 18, color: Colors.white),
+                            SizedBox(width: 8),
+                            Text(
+                              "Simpan",
+                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                            ),
+                          ],
+                        ),
+                ),
               ),
             )
           : null,
@@ -134,7 +143,7 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
         return Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1200),
+            constraints: const BoxConstraints(maxWidth: 1000), // Diselaraskan menjadi 1000
             child: ListView(
               padding: const EdgeInsets.all(kSpacing),
               physics: const BouncingScrollPhysics(),
@@ -153,15 +162,20 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
 
   Widget _buildSection({required String title, required String description, required bool isTeacher}) {
     final Map<String, DaySetting> schedules = isTeacher ? controller.teacherSchedules : controller.studentSchedules;
+    final theme = Theme.of(context);
+
+    // Menggunakan warna soft yang senada
+    final Color softColor = isTeacher ? const Color(0xFFF9AC53) : const Color(0xFF6C91F2);
+    final IconData sectionIcon = isTeacher ? Remix.briefcase_line : Remix.book_open_line;
 
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
+        color: theme.cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.08)),
+        border: Border.all(color: theme.dividerColor.withOpacity(0.08)),
         boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.01), blurRadius: 10, offset: const Offset(0, 4)),
+          BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4)),
         ],
       ),
       child: Column(
@@ -171,24 +185,25 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).primaryColor.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(10),
+                  color: softColor.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
-                  isTeacher ? EvaIcons.briefcaseOutline : EvaIcons.bookOpenOutline,
-                  color: Theme.of(context).primaryColor,
+                  sectionIcon,
+                  color: softColor,
                   size: 20,
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
-                    Text(description, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+                    const SizedBox(height: 4),
+                    Text(description, style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurface.withOpacity(0.5))),
                   ],
                 ),
               ),
@@ -196,8 +211,8 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
           ),
 
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor.withOpacity(0.05)),
+            padding: const EdgeInsets.symmetric(vertical: 20),
+            child: Divider(height: 1, thickness: 1, color: theme.dividerColor.withOpacity(0.05)),
           ),
 
           // Daftar Jadwal Harian
@@ -207,32 +222,32 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
           }),
 
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor.withOpacity(0.05)),
+            padding: const EdgeInsets.symmetric(vertical: 20),
+            child: Divider(height: 1, thickness: 1, color: theme.dividerColor.withOpacity(0.05)),
           ),
 
           // --- TOLERANSI CHECK-IN (MASUK) ---
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.blue.withOpacity(0.05),
+              color: const Color(0xFF38B2AC).withOpacity(0.05),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.blue.withOpacity(0.1)),
+              border: Border.all(color: const Color(0xFF38B2AC).withOpacity(0.15)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Row(
                   children: [
-                    Icon(EvaIcons.logInOutline, size: 16, color: Colors.blue),
+                    Icon(Remix.login_circle_line, size: 18, color: Color(0xFF38B2AC)),
                     SizedBox(width: 8),
                     Text(
                       "Toleransi Absen Masuk",
-                      style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue, fontSize: 13),
+                      style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF38B2AC), fontSize: 13),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -249,26 +264,26 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
 
           // --- TOLERANSI CHECK-OUT (PULANG) ---
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.orange.withOpacity(0.05),
+              color: const Color(0xFFFF7E84).withOpacity(0.05),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.orange.withOpacity(0.1)),
+              border: Border.all(color: const Color(0xFFFF7E84).withOpacity(0.15)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Row(
                   children: [
-                    Icon(EvaIcons.logOutOutline, size: 16, color: Colors.orange),
+                    Icon(Remix.logout_circle_line, size: 18, color: Color(0xFFFF7E84)),
                     SizedBox(width: 8),
                     Text(
                       "Toleransi Absen Pulang",
-                      style: TextStyle(fontWeight: FontWeight.bold, color: Colors.orange, fontSize: 13),
+                      style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFFF7E84), fontSize: 13),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -289,18 +304,18 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
   Widget _buildDailyScheduleRow(String dayName, DaySetting setting) {
     return Obx(() {
       final bool isActive = setting.isActive.value;
+      final theme = Theme.of(context);
 
       return Container(
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
-          color: isActive ? Theme.of(context).scaffoldBackgroundColor : Theme.of(context).dividerColor.withOpacity(0.03),
+          color: isActive ? theme.scaffoldBackgroundColor : theme.dividerColor.withOpacity(0.03),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: isActive ? Theme.of(context).primaryColor.withOpacity(0.2) : Theme.of(context).dividerColor.withOpacity(0.1)),
+          border: Border.all(color: isActive ? theme.primaryColor.withOpacity(0.2) : theme.dividerColor.withOpacity(0.1)),
         ),
         child: Row(
           children: [
-            // --- SWITCH YG LEBIH SOFT & COMPACT ---
             SizedBox(
               height: 24,
               child: Transform.scale(
@@ -310,9 +325,9 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
                   padding: EdgeInsets.zero,
                   onChanged: (val) => setting.isActive.value = val,
                   activeColor: Colors.white,
-                  activeTrackColor: Theme.of(context).primaryColor.withOpacity(0.8),
+                  activeTrackColor: theme.primaryColor.withOpacity(0.8),
                   inactiveThumbColor: Colors.white,
-                  inactiveTrackColor: Theme.of(context).dividerColor.withOpacity(0.15),
+                  inactiveTrackColor: theme.dividerColor.withOpacity(0.15),
                   trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   splashRadius: 0,
@@ -320,7 +335,6 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
               ),
             ),
             const SizedBox(width: 8),
-            // Nama Hari
             SizedBox(
               width: 55,
               child: Text(
@@ -328,20 +342,19 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
                 style: TextStyle(
                   fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
                   fontSize: 12,
-                  color: isActive ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.onSurface.withOpacity(0.4),
+                  color: isActive ? theme.colorScheme.onSurface : theme.colorScheme.onSurface.withOpacity(0.4),
                 ),
               ),
             ),
 
-            // Kolom Waktu (Jika Aktif)
             Expanded(
               child: isActive
                   ? Row(
                       children: [
                         Expanded(child: _buildTimeTrigger(setting.startTime)),
                         Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: Text("-", style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: Text("-", style: TextStyle(color: theme.colorScheme.onSurface.withOpacity(0.5))),
                         ),
                         Expanded(child: _buildTimeTrigger(setting.endTime)),
                       ],
@@ -364,7 +377,6 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
     });
   }
 
-  // --- TRIGGER TIME PICKER COMPACT ---
   Widget _buildTimeTrigger(TextEditingController ctrl) {
     return InkWell(
       onTap: () => _pickTime(context, ctrl),
@@ -380,8 +392,8 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(ctrl.text.isEmpty ? "--:--" : ctrl.text, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
-            const SizedBox(width: 6),
-            Icon(EvaIcons.clockOutline, size: 14, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+            const Spacer(),
+            Icon(Remix.time_line, size: 14, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
           ],
         ),
       ),

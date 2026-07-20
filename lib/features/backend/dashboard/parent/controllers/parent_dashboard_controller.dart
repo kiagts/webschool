@@ -1,3 +1,5 @@
+// parent_dashboard_controller.dart
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -10,6 +12,7 @@ import 'package:skulhub/models/activity/task_submission_model.dart';
 import 'package:skulhub/models/attendance/subject_attendance_model.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/curriculum/study_program.dart';
+import 'package:skulhub/models/institution_attendance/institution_attendance_recap_model.dart';
 import 'package:skulhub/models/schedule/academic_schedule_model.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/models/student/student_parent_model.dart';
@@ -163,6 +166,11 @@ class ParentDashboardController extends GetxController {
   final weeklyAttendanceEvents = <DateTime, List<DailyAttendanceEvent>>{}.obs;
   final isLoadingAttendanceLog = false.obs;
 
+  // --- Monthly Institution Attendance State ---
+  final selectedInstitutionAttendanceMonth = DateTime.now().obs;
+  final monthlyInstitutionAttendanceTrend = <int, Map<String, double>>{}.obs;
+  final isLoadingInstitutionAttendance = false.obs;
+
   static DateTime _getStartOfWeek(DateTime date) {
     return date.subtract(Duration(days: date.weekday - 1));
   }
@@ -174,40 +182,7 @@ class ParentDashboardController extends GetxController {
   void onInit() {
     super.onInit();
     _fetchMyChildren();
-    //fixQuizRunningYears();
   }
-
-  // Future<void> fixQuizRunningYears() async {
-  //   try {
-  //     // 1. Get the target running year from your controller (e.g., "2025-2026")
-  //     final targetRunningYear = institutionSettingController?.schoolSetting.value?.runningYear ?? '2025-2026';
-  //
-  //     debugPrint("Starting migration: Changing '2025' to '$targetRunningYear'...");
-  //
-  //     // 2. Fetch all documents where running_year is explicitly '2025'
-  //     final snapshot = await dbRefs.quizResultRef.where('runningYear', isEqualTo: '2025').get();
-  //
-  //     if (snapshot.docs.isEmpty) {
-  //       debugPrint("No quiz results found with running_year == '2025'.");
-  //       return;
-  //     }
-  //
-  //     // 3. Batch Update (Firestore allows up to 500 ops per batch)
-  //     // If you have >500 docs, you might need to loop batches,
-  //     // but this handles the common case safely.
-  //     final batch = FirebaseFirestore.instance.batch();
-  //
-  //     for (var doc in snapshot.docs) {
-  //       // Use the document reference to update specific field
-  //       batch.update(doc.reference, {'runningYear': targetRunningYear});
-  //     }
-  //
-  //     await batch.commit();
-  //     debugPrint("Successfully updated ${snapshot.docs.length} quiz results to '$targetRunningYear'.");
-  //   } catch (e) {
-  //     debugPrint("Error updating quiz running years: $e");
-  //   }
-  // }
 
   Future<void> _fetchMyChildren() async {
     isLoadingChildren.value = true;
@@ -305,6 +280,7 @@ class ParentDashboardController extends GetxController {
           _fetchActiveQuizzesAndTasks(runningYear, studentId, _currentClassroomId),
           _fetchPerformanceStats(runningYear, _currentClassroomId, studentId),
           _fetchWeeklyAttendanceLog(),
+          _fetchMonthlyInstitutionAttendance(),
         ]);
       }
     } catch (e) {
@@ -628,22 +604,17 @@ class ParentDashboardController extends GetxController {
     pendingQuizzes.value = pQuizzes;
   }
 
-  // --- UPDATED: Fetch Score and Feedback for Dialog ---
   Future<ActivityDetailResult> getActivityScore(StudentActivityInsight insight) async {
     final studentId = selectedChild.value?.id;
     if (studentId == null) return ActivityDetailResult(statusText: 'N/A', statusColor: Colors.grey);
 
     try {
       if (insight.type == ActivityType.quiz) {
-        // UPDATED: Fetch ALL attempts, not just limit(1)
         final snapshot = await dbRefs.quizResultRef.where('activityId', isEqualTo: insight.activityId).where('userId', isEqualTo: studentId).get();
 
         if (snapshot.docs.isNotEmpty) {
-          // Parse all attempts
           final attempts = snapshot.docs.map((d) => QuizResultModel.fromFirestore(d)).toList();
 
-          // Filter out ungraded/pending if needed, or just sort by percentage
-          // We assume we want the best valid attempt
           attempts.sort((a, b) => (b.markPercentage ?? 0.0).compareTo(a.markPercentage ?? 0.0));
 
           final bestAttempt = attempts.first;
@@ -651,12 +622,10 @@ class ParentDashboardController extends GetxController {
           if (bestAttempt.status == null || bestAttempt.isValidated != true) {
             return ActivityDetailResult(statusText: "Submitted (Pending Grade)", statusColor: Colors.orange);
           } else {
-            // Score Logic: Total / Max (Percentage)
             final total = bestAttempt.totalMark ?? 0;
             final max = bestAttempt.maxMark ?? 100;
             final percentage = bestAttempt.markPercentage ?? 0.0;
 
-            // Simple number formatting to remove .0
             String fmt(double v) => v.toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '');
             final scoreStr = "${fmt(total)}/${fmt(max)} (${fmt(percentage)}%)";
 
@@ -694,9 +663,6 @@ class ParentDashboardController extends GetxController {
 
   Future<void> _fetchPerformanceStats(String runningYear, String classroomId, String studentId) async {
     try {
-      // ---------------------------------------------------------
-      // 1. Calculate Attendance Percentage (Weighted)
-      // ---------------------------------------------------------
       final attSnap = await dbRefs.subjectAttendanceRef.where('classroom_id', isEqualTo: classroomId).where('running_year', isEqualTo: runningYear).get();
 
       int totalSessions = 0;
@@ -705,7 +671,6 @@ class ParentDashboardController extends GetxController {
       for (var doc in attSnap.docs) {
         final data = SubjectAttendanceModel.fromFirestore(doc);
 
-        // Check if student exists in this record
         if (data.attendanceData != null && data.attendanceData!.containsKey(studentId)) {
           totalSessions++;
 
@@ -717,17 +682,11 @@ class ParentDashboardController extends GetxController {
           } else if (status == 'sick' || status == 'permission') {
             earnedPoints += 0.5;
           }
-          // 'absent' adds 0.0
         }
       }
 
-      // Default to 100% if no sessions recorded yet
       performanceMetrics['Attendance'] = totalSessions == 0 ? 100.0 : (earnedPoints / totalSessions) * 100;
 
-      // ---------------------------------------------------------
-      // 2. Fetch ALL Assigned Activities (The Denominator)
-      // ---------------------------------------------------------
-      // Optimized: Filter by Class AND Type (Quiz/Task) in one go
       final activitySnapshot = await dbRefs.activityRef
           .where('assignedClassIds', arrayContains: classroomId)
           .where(
@@ -751,13 +710,9 @@ class ParentDashboardController extends GetxController {
         }
       }
 
-      // ---------------------------------------------------------
-      // 3. Calculate Quiz Performance
-      // ---------------------------------------------------------
       double totalQuizScore = 0.0;
 
       if (assignedQuizIds.isNotEmpty) {
-        // Efficient: 1 Query for student results
         final quizResultsSnapshot = await dbRefs.quizResultRef.where('userId', isEqualTo: studentId).where('running_year', isEqualTo: runningYear).get();
 
         final Map<String, double> bestQuizScores = {};
@@ -765,16 +720,13 @@ class ParentDashboardController extends GetxController {
         for (var doc in quizResultsSnapshot.docs) {
           final result = QuizResultModel.fromFirestore(doc);
 
-          // Local Filter: Only count if activity is currently assigned to class
           if (assignedQuizIds.contains(result.activityId)) {
             double currentPercentage = result.markPercentage ?? 0.0;
 
-            // Fallback calculation
             if (currentPercentage == 0.0 && (result.maxMark ?? 0) > 0) {
               currentPercentage = (result.totalMark ?? 0) / result.maxMark! * 100;
             }
 
-            // Keep the BEST score
             if (bestQuizScores.containsKey(result.activityId)) {
               if (currentPercentage > bestQuizScores[result.activityId]!) {
                 bestQuizScores[result.activityId] = currentPercentage;
@@ -787,16 +739,11 @@ class ParentDashboardController extends GetxController {
         totalQuizScore = bestQuizScores.values.fold(0.0, (sum, score) => sum + score);
       }
 
-      // Avg = Total Score / Total ASSIGNED Quizzes (100% if none assigned)
       performanceMetrics['Quiz'] = assignedQuizIds.isEmpty ? 100.0 : (totalQuizScore / assignedQuizIds.length);
 
-      // ---------------------------------------------------------
-      // 4. Calculate Task Performance
-      // ---------------------------------------------------------
       double totalTaskScore = 0.0;
 
       if (assignedTaskIds.isNotEmpty) {
-        // Efficient: 1 Query for student submissions
         final taskSubSnapshot = await dbRefs.taskSubmissionsRef.where('studentIds', arrayContains: studentId).where('running_year', isEqualTo: runningYear).where('status', isEqualTo: 'accepted').get();
 
         final Map<String, double> taskScores = {};
@@ -804,7 +751,6 @@ class ParentDashboardController extends GetxController {
         for (var doc in taskSubSnapshot.docs) {
           final submission = TaskSubmission.fromFirestore(doc);
 
-          // Local Filter: Only count if activity is currently assigned to class
           if (assignedTaskIds.contains(submission.activityId)) {
             double score = (submission.grade ?? 0).toDouble();
             taskScores[submission.activityId] = score;
@@ -813,7 +759,6 @@ class ParentDashboardController extends GetxController {
         totalTaskScore = taskScores.values.fold(0.0, (sum, score) => sum + score);
       }
 
-      // Avg = Total Score / Total ASSIGNED Tasks (100% if none assigned)
       performanceMetrics['Task'] = assignedTaskIds.isEmpty ? 100.0 : (totalTaskScore / assignedTaskIds.length);
     } catch (e) {
       debugPrint("Error fetching performance stats: $e");
@@ -911,6 +856,74 @@ class ParentDashboardController extends GetxController {
       debugPrint("Error fetching weekly attendance: $e");
     } finally {
       isLoadingAttendanceLog.value = false;
+    }
+  }
+
+  void updateInstitutionAttendanceMonth(DateTime newMonth) {
+    selectedInstitutionAttendanceMonth.value = newMonth;
+    _fetchMonthlyInstitutionAttendance();
+  }
+
+  Future<void> _fetchMonthlyInstitutionAttendance() async {
+    isLoadingInstitutionAttendance.value = true;
+    monthlyInstitutionAttendanceTrend.clear();
+
+    final studentId = selectedChild.value?.id;
+    if (studentId == null) {
+      isLoadingInstitutionAttendance.value = false;
+      return;
+    }
+
+    final year = selectedInstitutionAttendanceMonth.value.year;
+    final month = selectedInstitutionAttendanceMonth.value.month;
+
+    // Ambil tanggal 1 sampai akhir bulan berjalan
+    final startTs = Timestamp.fromDate(DateTime(year, month, 1, 0, 0, 0));
+    final lastDay = DateTime(year, month + 1, 0).day;
+    final endTs = Timestamp.fromDate(DateTime(year, month, lastDay, 23, 59, 59));
+
+    try {
+      final snapshot = await dbRefs.institutionAttendanceRecapRef
+          .where('date', isGreaterThanOrEqualTo: startTs)
+          .where('date', isLessThanOrEqualTo: endTs)
+          .where('is_finalized', isEqualTo: true) // Pastikan hanya data yang sudah difinalisasi seperti di Student Report
+          .get();
+
+      final Map<int, Map<String, double>> dailyCounts = {};
+
+      // Parsing Firestore snapshot menggunakan Model agar lebih aman
+      final recaps = snapshot.docs.map((doc) => InstitutionAttendanceRecapModel.fromFirestore(doc as DocumentSnapshot<Map<String, dynamic>>)).toList();
+
+      for (var recap in recaps) {
+        final date = recap.date.toDate();
+        final day = date.day;
+
+        // Cek spesifik data anak yang sedang dipilih dari Map
+        if (recap.attendanceData.containsKey(studentId)) {
+          // Ambil object AttendanceStudentDetail milik siswa tersebut
+          final detail = recap.attendanceData[studentId]!;
+          final status = detail.finalStatus.toLowerCase();
+
+          dailyCounts.putIfAbsent(day, () => {'present': 0.0, 'late': 0.0, 'absent': 0.0, 'sick': 0.0, 'permission': 0.0});
+
+          if (status == 'present' || status == 'early') {
+            dailyCounts[day]!['present'] = (dailyCounts[day]!['present'] ?? 0) + 1;
+          } else if (status == 'late') {
+            dailyCounts[day]!['late'] = (dailyCounts[day]!['late'] ?? 0) + 1;
+          } else if (status == 'absent') {
+            dailyCounts[day]!['absent'] = (dailyCounts[day]!['absent'] ?? 0) + 1;
+          } else if (status == 'sick') {
+            dailyCounts[day]!['sick'] = (dailyCounts[day]!['sick'] ?? 0) + 1;
+          } else if (status == 'permission') {
+            dailyCounts[day]!['permission'] = (dailyCounts[day]!['permission'] ?? 0) + 1;
+          }
+        }
+      }
+      monthlyInstitutionAttendanceTrend.value = dailyCounts;
+    } catch (e) {
+      debugPrint("Error fetching monthly institution attendance: $e");
+    } finally {
+      isLoadingInstitutionAttendance.value = false;
     }
   }
 }

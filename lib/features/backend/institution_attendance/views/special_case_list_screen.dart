@@ -1,7 +1,7 @@
-import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
@@ -35,9 +35,7 @@ class _SpecialCaseListScreenState extends State<SpecialCaseListScreen> {
     super.dispose();
   }
 
-  // --- BOTTOM SHEET DIPERBARUI MENJADI LIST DENGAN SOFT DIVIDER ---
   void _showClassroomBottomSheet(List<String> classIds) {
-    // Urutkan kelas berdasarkan nama agar rapi
     final sortedClassIds = List<String>.from(classIds)
       ..sort((a, b) {
         final nameA = controller.classMap[a] ?? 'Kelas $a';
@@ -49,17 +47,13 @@ class _SpecialCaseListScreenState extends State<SpecialCaseListScreen> {
       context: context,
       backgroundColor: Theme.of(context).cardColor,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (context) {
         return Padding(
           padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom),
           child: Container(
             padding: const EdgeInsets.all(24),
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(context).size.height * 0.6,
-            ),
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.6),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -69,13 +63,12 @@ class _SpecialCaseListScreenState extends State<SpecialCaseListScreen> {
                   children: [
                     const Text("Daftar Kelas Target", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                     IconButton(
-                      icon: const Icon(EvaIcons.close), // Ikon close yang lebih soft
+                      icon: const Icon(Remix.close_line),
                       onPressed: () => Navigator.pop(context),
                     ),
                   ],
                 ),
                 const SizedBox(height: 8),
-                // Soft Divider di bawah judul
                 Divider(color: Theme.of(context).dividerColor.withOpacity(0.05), height: 1, thickness: 1),
                 const SizedBox(height: 12),
 
@@ -88,7 +81,6 @@ class _SpecialCaseListScreenState extends State<SpecialCaseListScreen> {
                       itemCount: sortedClassIds.length,
                       separatorBuilder: (context, index) => Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4),
-                        // Soft Divider antar item list
                         child: Divider(color: Theme.of(context).dividerColor.withOpacity(0.05), height: 1, thickness: 1),
                       ),
                       itemBuilder: (context, index) {
@@ -99,21 +91,17 @@ class _SpecialCaseListScreenState extends State<SpecialCaseListScreen> {
                           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
                           child: Row(
                             children: [
-                              // Ikon buku dengan background warna utama yang soft
                               Container(
                                 padding: const EdgeInsets.all(10),
                                 decoration: BoxDecoration(
                                   color: Theme.of(context).primaryColor.withOpacity(0.1),
                                   shape: BoxShape.circle,
                                 ),
-                                child: Icon(EvaIcons.bookOpenOutline, size: 18, color: Theme.of(context).primaryColor),
+                                child: Icon(Remix.book_open_line, size: 16, color: Theme.of(context).primaryColor),
                               ),
                               const SizedBox(width: 16),
                               Expanded(
-                                child: Text(
-                                  className,
-                                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                                ),
+                                child: Text(className, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                               ),
                             ],
                           ),
@@ -131,14 +119,33 @@ class _SpecialCaseListScreenState extends State<SpecialCaseListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    final Color scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
+    final Color cardBg = Theme.of(context).cardColor;
+    final Color textMain = isDark ? Colors.white : Colors.black87;
+    final Color textSub = isDark ? Colors.white70 : Colors.grey.shade600;
+    final Color borderColor = isDark ? const Color(0xFF35384B) : Colors.grey.shade200;
+
+    // Soft color khusus layar ini
+    const Color softAccent = Color(0xFFF9AC53);
 
     return Scaffold(
-      backgroundColor: Theme.of(context).cardColor,
+      backgroundColor: scaffoldBg,
       appBar: AppBar(
-        title: const Text("Special Cases & Holidays", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        backgroundColor: Colors.transparent,
         elevation: 0,
-        backgroundColor: Theme.of(context).cardColor,
+        scrolledUnderElevation: 0,
+        iconTheme: IconThemeData(color: textMain),
+        centerTitle: true,
+        leading: IconButton(
+          icon: const Icon(Remix.arrow_left_s_line, size: 22),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: Text(
+          "SPECIAL CASES",
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.5),
+        ),
         actions: [
           if (isDesktop)
             Padding(
@@ -146,19 +153,17 @@ class _SpecialCaseListScreenState extends State<SpecialCaseListScreen> {
               child: DynamicButton(
                 onTap: () async {
                   final result = await AppRoutes.pushGlobalScreen(child: const SpecialCaseFormScreen());
-                  if (result == true) {
-                    controller.fetchData();
-                  }
+                  if (result == true) controller.fetchData();
                 },
-                backgroundColor: Colors.orange,
+                backgroundColor: softAccent,
                 borderRadius: BorderRadius.circular(8),
                 builder: (isHovered) => const Row(
                   children: [
-                    Icon(EvaIcons.plus, color: Colors.white, size: 18),
-                    SizedBox(width: 4),
+                    Icon(Remix.add_line, color: Colors.white, size: 16),
+                    SizedBox(width: 6),
                     Text(
-                      "Add Case",
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                      "Tambah Case",
+                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
                     ),
                   ],
                 ),
@@ -172,85 +177,124 @@ class _SpecialCaseListScreenState extends State<SpecialCaseListScreen> {
               child: FloatingActionButton.extended(
                 onPressed: () async {
                   final result = await AppRoutes.pushGlobalScreen(child: const SpecialCaseFormScreen());
-                  if (result == true) {
-                    controller.fetchData();
-                  }
+                  if (result == true) controller.fetchData();
                 },
-                backgroundColor: Colors.orange,
+                backgroundColor: softAccent,
                 elevation: 4,
-                shape: const StadiumBorder(),
-                icon: const Icon(EvaIcons.plus, color: Colors.white, size: 18),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                icon: const Icon(Remix.add_line, color: Colors.white, size: 18),
                 label: const Text(
                   "Tambah Case",
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                  ),
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                 ),
               ),
             )
           : null,
-      body: Obx(() {
-        if (controller.isLoading.value) return const Center(child: LoadingAnimationWidget());
-        if (controller.items.isEmpty) return const Center(child: Text("No special cases found."));
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1000),
+          child: Container(
+            height: double.infinity,
+            margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
+            decoration: BoxDecoration(
+              color: cardBg,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              boxShadow: [
+                if (isDesktop && !isDark) BoxShadow(color: softAccent.withOpacity(0.05), blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10)),
+              ],
+              border: Border.all(color: isDark ? Colors.white10 : borderColor, width: 1),
+            ),
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              child: Obx(() {
+                if (controller.isLoading.value) return const Center(child: LoadingAnimationWidget());
+                if (controller.items.isEmpty) {
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Remix.calendar_event_line, size: 40, color: textSub.withOpacity(0.3)),
+                        const SizedBox(height: 12),
+                        Text("Tidak ada special case yang ditemukan.", style: TextStyle(fontSize: 12, color: textSub)),
+                      ],
+                    ),
+                  );
+                }
 
-        return ListView.separated(
-          padding: const EdgeInsets.fromLTRB(kSpacing, kSpacing, kSpacing, 80),
-          itemCount: controller.items.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 12),
-          itemBuilder: (context, index) {
-            final item = controller.items[index];
-            return _buildCaseCard(item);
-          },
-        );
-      }),
+                return ListView.separated(
+                  physics: const BouncingScrollPhysics(),
+                  padding: EdgeInsets.all(isDesktop ? 32 : 24).copyWith(bottom: 100),
+                  itemCount: controller.items.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 12),
+                  itemBuilder: (context, index) {
+                    return _buildCaseCard(controller.items[index], isDark, cardBg, textMain, textSub, borderColor);
+                  },
+                );
+              }),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
-  Widget _buildCaseCard(AttendanceSpecialCaseModel item) {
+  Widget _buildCaseCard(AttendanceSpecialCaseModel item, bool isDark, Color cardBg, Color textMain, Color textSub, Color borderColor) {
     final dateStr = item.date != null ? DateFormat('EEE, dd MMM yyyy').format(item.date!.toDate()) : 'Multiple Dates / Global';
     final isClassroom = item.participantType == 'classroom';
     final classCount = item.participantIds?.length ?? 0;
+    final inputBg = isDark ? const Color(0xFF1A1B22) : const Color(0xFFF9FAFB);
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
+        color: inputBg,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+        border: Border.all(color: borderColor),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: Colors.orange.withOpacity(0.1), shape: BoxShape.circle),
-            child: Icon(item.type == 'holiday' ? EvaIcons.calendarOutline : EvaIcons.clockOutline, color: Colors.orange),
+            decoration: BoxDecoration(color: const Color(0xFFF9AC53).withOpacity(0.12), shape: BoxShape.circle),
+            child: Icon(item.type == 'holiday' ? Remix.calendar_event_line : Remix.time_line, color: const Color(0xFFF9AC53), size: 20),
           ),
           const SizedBox(width: 16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(item.title ?? 'Untitled Case', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                Text(
+                  item.title ?? 'Untitled Case',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: textMain),
+                ),
                 const SizedBox(height: 4),
                 Text(
                   dateStr,
-                  style: TextStyle(fontSize: 12, color: Theme.of(context).primaryColor, fontWeight: FontWeight.w600),
+                  style: const TextStyle(fontSize: 12, color: Color(0xFFF9AC53), fontWeight: FontWeight.w600),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
                 Wrap(
                   spacing: 8,
-                  runSpacing: 6,
+                  runSpacing: 8,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                      decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
-                      child: Text("Type: ${item.type}", style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.08), borderRadius: BorderRadius.circular(6)),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Remix.bookmark_3_line, size: 12, color: textSub),
+                          const SizedBox(width: 4),
+                          Text(
+                            item.type ?? '-',
+                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: textSub),
+                          ),
+                        ],
+                      ),
                     ),
-
-                    // --- LOGIKA SCOPE KELAS ---
                     if (isClassroom)
                       Material(
                         color: Colors.blue.withOpacity(0.1),
@@ -259,7 +303,7 @@ class _SpecialCaseListScreenState extends State<SpecialCaseListScreen> {
                           onTap: () => _showClassroomBottomSheet(item.participantIds ?? []),
                           borderRadius: BorderRadius.circular(6),
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -268,7 +312,7 @@ class _SpecialCaseListScreenState extends State<SpecialCaseListScreen> {
                                   style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.blue),
                                 ),
                                 const SizedBox(width: 4),
-                                const Icon(EvaIcons.externalLinkOutline, size: 12, color: Colors.blue),
+                                const Icon(Remix.external_link_line, size: 12, color: Colors.blue),
                               ],
                             ),
                           ),
@@ -276,9 +320,12 @@ class _SpecialCaseListScreenState extends State<SpecialCaseListScreen> {
                       )
                     else
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                        decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
-                        child: Text("Scope: ${item.participantType}", style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.08), borderRadius: BorderRadius.circular(6)),
+                        child: Text(
+                          "Scope: ${item.participantType}",
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: textSub),
+                        ),
                       ),
                   ],
                 ),
@@ -288,49 +335,46 @@ class _SpecialCaseListScreenState extends State<SpecialCaseListScreen> {
 
           // --- POPUP MENU BUTTON ---
           PopupMenuButton<String>(
-            icon: Icon(EvaIcons.moreVerticalOutline, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+            icon: Icon(Remix.more_2_line, size: 20, color: textSub.withOpacity(0.6)),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             elevation: 4,
+            color: cardBg,
             offset: const Offset(0, 40),
             onSelected: (value) async {
               if (value == 'edit') {
-                final result = await AppRoutes.pushGlobalScreen(
-                  child: SpecialCaseFormScreen(existingCase: item),
-                );
-                if (result == true) {
-                  controller.fetchData();
-                }
+                final result = await AppRoutes.pushGlobalScreen(child: SpecialCaseFormScreen(existingCase: item));
+                if (result == true) controller.fetchData();
               } else if (value == 'delete') {
                 AppDialog.show(
                   context: context,
-                  title: 'Delete Case',
-                  content: 'Are you sure you want to delete this special case?',
-                  confirmText: 'Delete',
-                  cancelText: 'Cancel',
+                  title: 'Hapus Case',
+                  content: 'Apakah Anda yakin ingin menghapus special case ini?',
+                  confirmText: 'Hapus',
+                  cancelText: 'Batal',
                   onConfirm: () => controller.deleteCase(item.id),
                 );
               }
             },
             itemBuilder: (BuildContext context) => [
-              PopupMenuItem<String>(
+              const PopupMenuItem<String>(
                 value: 'edit',
                 child: Row(
                   children: [
-                    const Icon(EvaIcons.editOutline, size: 18, color: Colors.blue),
-                    const SizedBox(width: 12),
-                    const Text('Edit', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                    Icon(Remix.edit_line, size: 16, color: Colors.blue),
+                    SizedBox(width: 12),
+                    Text('Edit', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                   ],
                 ),
               ),
-              PopupMenuItem<String>(
+              const PopupMenuItem<String>(
                 value: 'delete',
                 child: Row(
                   children: [
-                    const Icon(EvaIcons.trashOutline, size: 18, color: Colors.redAccent),
-                    const SizedBox(width: 12),
-                    const Text(
-                      'Delete',
-                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Colors.redAccent),
+                    Icon(Remix.delete_bin_line, size: 16, color: Colors.redAccent),
+                    SizedBox(width: 12),
+                    Text(
+                      'Hapus',
+                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Colors.redAccent),
                     ),
                   ],
                 ),

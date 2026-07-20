@@ -1,13 +1,14 @@
-import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
-import 'package:skulhub/constans/app_constants.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/models/institution_attendance/attendance_special_case_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import '../controllers/special_case_form_controller.dart';
 
@@ -74,164 +75,178 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final bool isDesktop = ResponsiveBuilder.isDesktop(context);
-    final isEdit = widget.existingCase != null;
-
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        title: Text(isEdit ? "Edit Special Case" : "Tambah Special Case", style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
-        elevation: 0,
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        foregroundColor: Theme.of(context).colorScheme.onSurface,
-        centerTitle: true,
-        actions: [
-          if (isDesktop)
-            Obx(
-              () => Padding(
-                padding: const EdgeInsets.only(right: 16.0, top: 8, bottom: 8),
-                child: DynamicButton(
-                  onTap: controller.isSaving.value ? null : () => controller.saveCase(),
-                  backgroundColor: Theme.of(context).primaryColor,
-                  borderRadius: BorderRadius.circular(10),
-                  isLoading: controller.isSaving.value,
-                  builder: (isHovered) => const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 12.0),
-                    child: Text(
-                      "Simpan",
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
-                    ),
-                  ),
-                ),
-              ),
+  Widget _futuristicInputField(
+    String title,
+    TextEditingController ctrl, {
+    TextInputType? type,
+    int maxLines = 1,
+    String? hint,
+    required Color textSub,
+    required Color inputBg,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.3),
+        ),
+        const SizedBox(height: 6),
+        SizedBox(
+          height: maxLines == 1 ? 45 : null,
+          child: TextFormField(
+            controller: ctrl,
+            keyboardType: type,
+            maxLines: maxLines,
+            style: AppDecoration.inputTextStyle(context),
+            decoration: AppDecoration.customInputDecoration(
+              context,
+              hintText: hint ?? 'Masukkan $title...',
+              borderRadius: 8,
+              bgColor: inputBg,
             ),
-        ],
-      ),
-      floatingActionButton: !isDesktop
-          ? Obx(
-              () => FloatingActionButton.extended(
-                onPressed: controller.isSaving.value ? null : () => controller.saveCase(),
-                backgroundColor: Theme.of(context).primaryColor,
-                elevation: 4,
-                label: controller.isSaving.value
-                    ? const SizedBox(width: 20, height: 20, child: LoadingAnimationWidget())
-                    : const Row(
-                        children: [
-                          Icon(EvaIcons.saveOutline, size: 18, color: Colors.white),
-                          SizedBox(width: 8),
-                          Text(
-                            "Simpan",
-                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
-                          ),
-                        ],
-                      ),
-              ),
-            )
-          : null,
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 800),
-          child: ListView(
-            padding: const EdgeInsets.all(kSpacing),
-            physics: const BouncingScrollPhysics(),
-            children: [
-              _buildGeneralSection(),
-              const SizedBox(height: 16),
-              _buildRuleSection(),
-              const SizedBox(height: 80),
-            ],
           ),
         ),
-      ),
+      ],
     );
   }
 
-  // --- SECTIONS ---
+  @override
+  Widget build(BuildContext context) {
+    // === THEME ADAPTATION VARIABLES (Gaya StudyProgramForm) ===
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    final Color primaryColor = Theme.of(context).primaryColor;
+    final Color scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
+    final Color cardBg = Theme.of(context).cardColor;
 
-  Widget _buildGeneralSection() {
-    return _buildCardWrapper(
-      child: Column(
+    final Color textMain = isDark ? Colors.white : Colors.black87;
+    final Color textSub = isDark ? Colors.white70 : Colors.grey.shade600;
+    final Color borderColor = isDark ? const Color(0xFF35384B) : Colors.grey.shade200;
+    final Color inputBg = isDark ? scaffoldBg : const Color(0xFFF9FAFB);
+    final Color accentGlow = primaryColor.withOpacity(isDark ? 0.05 : 0.15);
+
+    final isEdit = widget.existingCase != null;
+
+    Widget bodyContent() {
+      return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildSectionHeader("Informasi Umum", EvaIcons.infoOutline, Colors.blue),
-          const SizedBox(height: 20),
-          _buildTextField("Judul Kasus / Acara", controller.titleController, hint: "Contoh: Libur Nasional Kemerdekaan"),
+          // === HEADER FORM ===
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: const Color(0xFFF9AC53).withOpacity(0.12), borderRadius: BorderRadius.circular(12)),
+                child: const Icon(Remix.calendar_event_line, color: Color(0xFFF9AC53), size: 20),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isEdit ? "Edit Special Case" : "Tambah Special Case",
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: textMain),
+                    ),
+                    Text(
+                      "Kelola hari libur nasional, izin khusus, atau penyesuaian jam masuk.",
+                      style: TextStyle(fontSize: 12, color: textSub),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 32),
+
+          // === INFORMASI UMUM ===
+          _futuristicInputField("Judul Kasus / Acara", controller.titleController, hint: "Contoh: Libur Nasional Kemerdekaan", textSub: textSub, inputBg: inputBg),
           const SizedBox(height: 16),
-          _buildTextField("Deskripsi Singkat", controller.descriptionController, maxLines: 3, hint: "Jelaskan alasan pengecualian jadwal ini..."),
+          _futuristicInputField("Deskripsi Singkat", controller.descriptionController, maxLines: 3, hint: "Jelaskan alasan pengecualian jadwal ini...", textSub: textSub, inputBg: inputBg),
           const SizedBox(height: 16),
-          const Text(
+
+          // Tanggal Acara
+          Text(
             "Tanggal Acara",
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.grey),
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.3),
           ),
           const SizedBox(height: 6),
           Obx(
             () => InkWell(
               onTap: _pickDate,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(8),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                height: 45,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).scaffoldBackgroundColor,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                  color: inputBg,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: borderColor),
                 ),
                 child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Icon(EvaIcons.calendarOutline, size: 18, color: Theme.of(context).primaryColor),
-                    const SizedBox(width: 12),
                     Text(
                       controller.selectedDate.value != null ? DateFormat('EEEE, dd MMMM yyyy').format(controller.selectedDate.value!) : "Pilih Tanggal",
                       style: TextStyle(
                         fontSize: 13,
-                        fontWeight: controller.selectedDate.value != null ? FontWeight.bold : FontWeight.normal,
-                        color: controller.selectedDate.value != null ? Theme.of(context).colorScheme.onSurface : Colors.grey,
+                        color: controller.selectedDate.value != null ? textMain : textSub,
                       ),
                     ),
+                    Icon(Remix.calendar_line, size: 18, color: textSub),
                   ],
                 ),
               ),
             ),
           ),
-        ],
-      ),
-    );
-  }
 
-  Widget _buildRuleSection() {
-    return _buildCardWrapper(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildSectionHeader("Aturan & Waktu", EvaIcons.settings2Outline, Colors.orange),
-          const SizedBox(height: 20),
+          const SizedBox(height: 24),
+          Divider(color: borderColor, height: 1),
+          const SizedBox(height: 24),
 
+          // === ATURAN & WAKTU ===
           Row(
             children: [
               Expanded(
-                child: _buildDropdownField("Tipe Pengecualian", controller.selectedType, [
-                  const DropdownMenuItem(value: 'holiday', child: Text("Hari Libur")),
-                  const DropdownMenuItem(value: 'early_dismissal', child: Text("Pulang Cepat")),
-                  const DropdownMenuItem(value: 'late_start', child: Text("Masuk Terlambat")),
-                  const DropdownMenuItem(value: 'special_hours', child: Text("Jam Khusus")),
-                  const DropdownMenuItem(value: 'other', child: Text("Lainnya")),
-                ]),
+                child: _buildDropdownField(
+                  "Tipe Pengecualian",
+                  controller.selectedType,
+                  [
+                    const DropdownMenuItem(value: 'holiday', child: Text("Hari Libur")),
+                    const DropdownMenuItem(value: 'early_dismissal', child: Text("Pulang Cepat")),
+                    const DropdownMenuItem(value: 'late_start', child: Text("Masuk Terlambat")),
+                    const DropdownMenuItem(value: 'special_hours', child: Text("Jam Khusus")),
+                    const DropdownMenuItem(value: 'other', child: Text("Lainnya")),
+                  ],
+                  textSub: textSub,
+                  inputBg: inputBg,
+                  borderColor: borderColor,
+                  textMain: textMain,
+                ),
               ),
               const SizedBox(width: 16),
               Expanded(
-                child: _buildDropdownField("Target Peserta", controller.selectedParticipant, [
-                  const DropdownMenuItem(value: 'all', child: Text("Semua (Guru & Siswa)")),
-                  const DropdownMenuItem(value: 'teacher', child: Text("Hanya Guru")),
-                  const DropdownMenuItem(value: 'student', child: Text("Hanya Siswa")),
-                  const DropdownMenuItem(value: 'classroom', child: Text("Kelas Spesifik")),
-                ]),
+                child: _buildDropdownField(
+                  "Target Peserta",
+                  controller.selectedParticipant,
+                  [
+                    const DropdownMenuItem(value: 'all', child: Text("Semua (Guru & Siswa)")),
+                    const DropdownMenuItem(value: 'teacher', child: Text("Hanya Guru")),
+                    const DropdownMenuItem(value: 'student', child: Text("Hanya Siswa")),
+                    const DropdownMenuItem(value: 'classroom', child: Text("Kelas Spesifik")),
+                  ],
+                  textSub: textSub,
+                  inputBg: inputBg,
+                  borderColor: borderColor,
+                  textMain: textMain,
+                ),
               ),
             ],
           ),
 
-          // --- CLASS SELECTION ---
+          // PILIH KELAS
           Obx(() {
             if (controller.selectedParticipant.value != 'classroom') return const SizedBox.shrink();
 
@@ -239,9 +254,9 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SizedBox(height: 16),
-                const Text(
+                Text(
                   "Pilih Kelas",
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.grey),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.3),
                 ),
                 const SizedBox(height: 8),
                 if (controller.isFetchingClasses.value)
@@ -250,34 +265,42 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
                     child: SizedBox(height: 20, width: 20, child: LoadingAnimationWidget()),
                   )
                 else if (controller.availableClasses.isEmpty)
-                  Text("Tidak ada kelas yang tersedia.", style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)))
+                  Text("Tidak ada kelas yang tersedia.", style: TextStyle(fontSize: 12, color: textSub))
                 else
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     children: controller.availableClasses.map((cls) {
                       final isSelected = controller.selectedClassIds.contains(cls['id']);
-                      return FilterChip(
-                        label: Text(
-                          cls['name'],
-                          style: TextStyle(fontSize: 11, fontWeight: isSelected ? FontWeight.bold : FontWeight.w500, color: isSelected ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-                        selectedColor: Theme.of(context).primaryColor.withOpacity(0.1),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          side: BorderSide(color: isSelected ? Theme.of(context).primaryColor.withOpacity(0.3) : Theme.of(context).dividerColor.withOpacity(0.1)),
-                        ),
-                        showCheckmark: false,
-                        selected: isSelected,
-                        onSelected: (val) {
-                          if (val) {
-                            controller.selectedClassIds.add(cls['id']);
-                          } else {
+                      return InkWell(
+                        onTap: () {
+                          if (isSelected) {
                             controller.selectedClassIds.remove(cls['id']);
+                          } else {
+                            controller.selectedClassIds.add(cls['id']);
                           }
                         },
+                        borderRadius: BorderRadius.circular(30),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: isSelected ? primaryColor : inputBg,
+                            borderRadius: BorderRadius.circular(30),
+                            border: Border.all(color: isSelected ? primaryColor : borderColor, width: 1.5),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(isSelected ? Remix.check_line : Remix.add_line, size: 14, color: isSelected ? Colors.white : textSub),
+                              const SizedBox(width: 6),
+                              Text(
+                                cls['name'] ?? '',
+                                style: TextStyle(fontSize: 11, fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500, color: isSelected ? Colors.white : textSub),
+                              ),
+                            ],
+                          ),
+                        ),
                       );
                     }).toList(),
                   ),
@@ -287,19 +310,19 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
 
           const SizedBox(height: 16),
 
-          // --- TIME PICKERS ---
+          // JAM MASUK & PULANG
           Row(
             children: [
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       "Jam Masuk (Opsional)",
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.grey),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.3),
                     ),
                     const SizedBox(height: 6),
-                    _buildTimeTrigger(isStart: true),
+                    _buildTimeTrigger(isStart: true, inputBg: inputBg, borderColor: borderColor, textMain: textMain, textSub: textSub),
                   ],
                 ),
               ),
@@ -308,12 +331,12 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       "Jam Pulang (Opsional)",
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.grey),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.3),
                     ),
                     const SizedBox(height: 6),
-                    _buildTimeTrigger(isStart: false),
+                    _buildTimeTrigger(isStart: false, inputBg: inputBg, borderColor: borderColor, textMain: textMain, textSub: textSub),
                   ],
                 ),
               ),
@@ -321,49 +344,50 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
           ),
 
           const SizedBox(height: 24),
-          Divider(color: Theme.of(context).dividerColor.withOpacity(0.1)),
-          const SizedBox(height: 16),
+          Divider(color: borderColor, height: 1),
+          const SizedBox(height: 24),
 
-          // --- SECTION: TOLERANSI KHUSUS (OVERRIDE) ---
-          const Text(
-            "Pengecualian Toleransi Waktu (Opsional)",
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 4),
+          // === TOLERANSI KHUSUS (OVERRIDE) ===
           Text(
-            "Kosongkan jika ingin mengikuti pengaturan master sekolah.",
-            style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor),
+            "Pengecualian Toleransi Waktu (Opsional)",
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textMain),
           ),
+          const SizedBox(height: 2),
+          Text("Kosongkan jika ingin mengikuti pengaturan master sekolah.", style: TextStyle(fontSize: 11, color: textSub)),
           const SizedBox(height: 16),
 
-          // Check-in Tolerance Box
+          // Toleransi Absen Masuk
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.blue.withOpacity(0.05),
+              color: const Color(0xFF38B2AC).withOpacity(0.05),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.blue.withOpacity(0.1)),
+              border: Border.all(color: const Color(0xFF38B2AC).withOpacity(0.15)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Row(
                   children: [
-                    Icon(EvaIcons.logInOutline, size: 16, color: Colors.blue),
+                    Icon(Remix.login_circle_line, size: 18, color: Color(0xFF38B2AC)),
                     SizedBox(width: 8),
                     Text(
                       "Toleransi Absen Masuk",
-                      style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue, fontSize: 13),
+                      style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF38B2AC), fontSize: 13),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(child: _buildNumberField("Buka Mesin Awal", controller.checkInEarlyToleranceCtrl)),
+                    Expanded(
+                      child: _buildNumberField("Buka Mesin Awal", controller.checkInEarlyToleranceCtrl, inputBg: inputBg, borderColor: borderColor, textSub: textSub),
+                    ),
                     const SizedBox(width: 16),
-                    Expanded(child: _buildNumberField("Batas Terlambat", controller.checkInLateToleranceCtrl)),
+                    Expanded(
+                      child: _buildNumberField("Batas Terlambat", controller.checkInLateToleranceCtrl, inputBg: inputBg, borderColor: borderColor, textSub: textSub),
+                    ),
                   ],
                 ),
               ],
@@ -371,34 +395,38 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
           ),
           const SizedBox(height: 16),
 
-          // Check-out Tolerance Box
+          // Toleransi Absen Pulang
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.orange.withOpacity(0.05),
+              color: const Color(0xFFFF7E84).withOpacity(0.05),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.orange.withOpacity(0.1)),
+              border: Border.all(color: const Color(0xFFFF7E84).withOpacity(0.15)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Row(
                   children: [
-                    Icon(EvaIcons.logOutOutline, size: 16, color: Colors.orange),
+                    Icon(Remix.logout_circle_line, size: 18, color: Color(0xFFFF7E84)),
                     SizedBox(width: 8),
                     Text(
                       "Toleransi Absen Pulang",
-                      style: TextStyle(fontWeight: FontWeight.bold, color: Colors.orange, fontSize: 13),
+                      style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFFF7E84), fontSize: 13),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(child: _buildNumberField("Batas Pulang Cepat", controller.checkOutEarlyToleranceCtrl)),
+                    Expanded(
+                      child: _buildNumberField("Batas Pulang Cepat", controller.checkOutEarlyToleranceCtrl, inputBg: inputBg, borderColor: borderColor, textSub: textSub),
+                    ),
                     const SizedBox(width: 16),
-                    Expanded(child: _buildNumberField("Batas Akhir Mesin", controller.checkOutLateToleranceCtrl)),
+                    Expanded(
+                      child: _buildNumberField("Batas Akhir Mesin", controller.checkOutLateToleranceCtrl, inputBg: inputBg, borderColor: borderColor, textSub: textSub),
+                    ),
                   ],
                 ),
               ],
@@ -406,16 +434,14 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
           ),
 
           const SizedBox(height: 24),
-          Divider(color: Theme.of(context).dividerColor.withOpacity(0.1)),
-          const SizedBox(height: 16),
 
-          // --- ALLOW REGULAR ATTENDANCE SWITCH ---
+          // ALLOW REGULAR ATTENDANCE SWITCH
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
-              color: Theme.of(context).scaffoldBackgroundColor,
+              color: inputBg,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.08)),
+              border: Border.all(color: borderColor),
             ),
             child: Row(
               children: [
@@ -423,9 +449,12 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text("Izinkan Absensi Harian", style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                      Text(
+                        "Izinkan Absensi Harian",
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textMain),
+                      ),
                       const SizedBox(height: 2),
-                      Text("Jika aktif, scanner absen reguler tetap bisa digunakan.", style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+                      Text("Jika aktif, scanner absen reguler tetap bisa digunakan.", style: TextStyle(fontSize: 11, color: textSub)),
                     ],
                   ),
                 ),
@@ -438,7 +467,7 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
                         value: controller.allowDailyAttendance.value,
                         onChanged: (val) => controller.allowDailyAttendance.value = val,
                         activeColor: Colors.white,
-                        activeTrackColor: Theme.of(context).primaryColor.withOpacity(0.8),
+                        activeTrackColor: primaryColor.withOpacity(0.8),
                         inactiveThumbColor: Colors.white,
                         inactiveTrackColor: Theme.of(context).dividerColor.withOpacity(0.15),
                         trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
@@ -451,102 +480,120 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
               ],
             ),
           ),
-        ],
-      ),
-    );
-  }
 
-  // --- REUSABLE UI COMPONENTS ---
+          const SizedBox(height: 40),
 
-  Widget _buildCardWrapper({required Widget child}) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.08)),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.01), blurRadius: 10, offset: const Offset(0, 4)),
-        ],
-      ),
-      child: child,
-    );
-  }
-
-  Widget _buildSectionHeader(String title, IconData icon, Color color) {
-    return Row(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
-          child: Icon(icon, color: color, size: 20),
-        ),
-        const SizedBox(width: 12),
-        Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
-      ],
-    );
-  }
-
-  Widget _buildTextField(String label, TextEditingController ctrl, {int maxLines = 1, String? hint}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
-        ),
-        const SizedBox(height: 6),
-        TextField(
-          controller: ctrl,
-          maxLines: maxLines,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-          decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.3), fontSize: 13),
-            isDense: true,
-            filled: true,
-            fillColor: Theme.of(context).scaffoldBackgroundColor,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+          // === ACTION BUTTON ===
+          SizedBox(
+            width: double.infinity,
+            height: 45,
+            child: Obx(
+              () => DynamicButton(
+                onTap: controller.isSaving.value ? null : () => controller.saveCase(),
+                backgroundColor: primaryColor,
+                hoverColor: primaryColor.withOpacity(0.85),
+                borderRadius: BorderRadius.circular(8),
+                isLoading: controller.isSaving.value,
+                builder: (isHovered) {
+                  return Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        (isEdit ? "Update Special Case" : "Simpan Special Case").toUpperCase(),
+                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.2),
+                      ),
+                      const SizedBox(width: 8),
+                      const Icon(Remix.arrow_right_up_line, color: Colors.white, size: 16),
+                    ],
+                  );
+                },
+              ),
             ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+          ),
+        ],
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: scaffoldBg,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        iconTheme: IconThemeData(color: textMain),
+        centerTitle: true,
+        leading: IconButton(
+          icon: const Icon(Remix.arrow_left_s_line, size: 22),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: Text(
+          (isEdit ? "Edit Special Case" : "Tambah Special Case").toUpperCase(),
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.5),
+        ),
+      ),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 800),
+          child: Container(
+            height: double.infinity,
+            margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
+            decoration: BoxDecoration(
+              color: cardBg,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              boxShadow: [
+                if (isDesktop && !isDark) BoxShadow(color: accentGlow, blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10)),
+              ],
+              border: Border.all(color: isDark ? Colors.white10 : borderColor, width: 1),
             ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.5)),
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                padding: EdgeInsets.all(isDesktop ? 32 : 24).copyWith(bottom: MediaQuery.of(context).padding.bottom + 40),
+                child: bodyContent(),
+              ),
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 
-  Widget _buildDropdownField(String label, RxString rxValue, List<DropdownMenuItem<String>> items) {
+  // --- HELPERS ---
+
+  Widget _buildDropdownField(
+    String label,
+    RxString rxValue,
+    List<DropdownMenuItem<String>> items, {
+    required Color textSub,
+    required Color inputBg,
+    required Color borderColor,
+    required Color textMain,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.3),
         ),
         const SizedBox(height: 6),
         Obx(
           () => Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            height: 45,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
-              color: Theme.of(context).scaffoldBackgroundColor,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+              color: inputBg,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: borderColor),
             ),
             child: DropdownButtonHideUnderline(
               child: DropdownButton<String>(
                 value: rxValue.value,
                 isExpanded: true,
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface),
+                icon: Icon(Remix.arrow_down_s_line, size: 16, color: textSub),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: textMain),
                 dropdownColor: Theme.of(context).cardColor,
                 items: items,
                 onChanged: (val) {
@@ -565,29 +612,36 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
     );
   }
 
-  Widget _buildTimeTrigger({required bool isStart}) {
+  Widget _buildTimeTrigger({
+    required bool isStart,
+    required Color inputBg,
+    required Color borderColor,
+    required Color textMain,
+    required Color textSub,
+  }) {
     return Obx(() {
       final time = isStart ? controller.startTime.value : controller.endTime.value;
       final timeStr = time != null ? '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}' : '--:--';
 
       return InkWell(
         onTap: () => _pickTime(isStart),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(8),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          height: 45,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
-            color: Theme.of(context).scaffoldBackgroundColor,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+            color: inputBg,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: borderColor),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
                 timeStr,
-                style: TextStyle(fontSize: 13, fontWeight: time != null ? FontWeight.bold : FontWeight.normal, color: time != null ? Theme.of(context).colorScheme.onSurface : Colors.grey),
+                style: TextStyle(fontSize: 13, fontWeight: time != null ? FontWeight.w600 : FontWeight.normal, color: time != null ? textMain : textSub),
               ),
-              Icon(EvaIcons.clockOutline, size: 18, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+              Icon(Remix.time_line, size: 16, color: textSub),
             ],
           ),
         ),
@@ -595,50 +649,46 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
     });
   }
 
-  // --- COMPONENT UNTUK NUMBER FIELD ---
-  Widget _buildNumberField(String label, TextEditingController ctrl) {
+  Widget _buildNumberField(
+    String label,
+    TextEditingController ctrl, {
+    required Color inputBg,
+    required Color borderColor,
+    required Color textSub,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: textSub),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
         const SizedBox(height: 6),
-        TextField(
-          controller: ctrl,
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-          decoration: InputDecoration(
-            hintText: "Default",
-            hintStyle: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12),
-            isDense: true,
-            filled: true,
-            fillColor: Colors.white,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.5)),
-            ),
-            suffixIcon: Padding(
-              padding: const EdgeInsets.all(10.0),
-              child: Text(
-                "min",
-                style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.3), fontWeight: FontWeight.bold, fontSize: 10),
-              ),
-            ),
-            suffixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+        SizedBox(
+          height: 45,
+          child: TextField(
+            controller: ctrl,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            style: AppDecoration.inputTextStyle(context),
+            decoration:
+                AppDecoration.customInputDecoration(
+                  context,
+                  hintText: "Default",
+                  borderRadius: 8,
+                  bgColor: inputBg,
+                ).copyWith(
+                  suffixIcon: Padding(
+                    padding: const EdgeInsets.all(12.0),
+                    child: Text(
+                      "min",
+                      style: TextStyle(color: textSub, fontWeight: FontWeight.bold, fontSize: 10),
+                    ),
+                  ),
+                  suffixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+                ),
           ),
         ),
       ],

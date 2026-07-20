@@ -1,6 +1,7 @@
 // backend_wrapper.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart'; // Ditambahkan untuk ScrollDirection
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
@@ -28,7 +29,8 @@ class BackendWrapper extends StatefulWidget {
   State<BackendWrapper> createState() => _BackendWrapperState();
 }
 
-class _BackendWrapperState extends State<BackendWrapper> with WidgetsBindingObserver {
+// Menambahkan SingleTickerProviderStateMixin untuk animasi
+class _BackendWrapperState extends State<BackendWrapper> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   final learningCenterController = Get.put<LearningCenterController>(LearningCenterController());
   final NotificationController notificationController = Get.put(NotificationController());
   final FirestoreReferences firestoreRefs = Get.find<FirestoreReferences>();
@@ -40,16 +42,28 @@ class _BackendWrapperState extends State<BackendWrapper> with WidgetsBindingObse
   bool isInactive = false;
   bool isDetached = false;
 
+  // Deklarasi Animation Controller untuk Bottom Navigation
+  late AnimationController _bottomNavAnimController;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     Get.lazyPut(() => ForumController());
     Get.lazyPut(() => ClassroomController(context: context));
+
+    // Inisialisasi Animation Controller
+    _bottomNavAnimController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 300), // Durasi animasi slide
+      value: 1.0, // Mulai dengan state 1.0 (Navbar Terlihat)
+    );
   }
 
   @override
   void dispose() {
+    // Membuang controller saat widget dihancurkan
+    _bottomNavAnimController.dispose();
     WidgetsBinding.instance.removeObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Get.delete<ForumController>();
@@ -95,10 +109,8 @@ class _BackendWrapperState extends State<BackendWrapper> with WidgetsBindingObse
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final String currentPath = widget.state.uri.toString();
 
-    // Perhitungan padding dinamis & presisi
-    final double appBarHeight = 56.0; // Tinggi appbar baru yang lebih compact
-    final double topPadding = MediaQuery.of(context).padding.top + appBarHeight + 8; // +8 jarak nafas
-    final double bottomPadding = ResponsiveBuilder.isMobile(context) ? 90.0 : 0;
+    // Padding Atas disederhanakan murni untuk jarak/ruang nafas[cite: 1]
+    final double topPadding = ResponsiveBuilder.isDesktop(context) ? 8 : 0;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
@@ -108,19 +120,17 @@ class _BackendWrapperState extends State<BackendWrapper> with WidgetsBindingObse
       ),
       child: Scaffold(
         key: globalController.scaffoldKey,
-        extendBodyBehindAppBar: true,
-        extendBody: true,
         backgroundColor: ResponsiveBuilder.isDesktop(context) ? Theme.of(context).scaffoldBackgroundColor : Theme.of(context).cardColor,
         drawer: ResponsiveBuilder.isDesktop(context)
             ? null
             : Drawer(
                 backgroundColor: Theme.of(context).cardColor,
                 elevation: 0,
-                shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero), // Hilangkan Radius di Drawer
+                shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
                 child: SafeArea(
                   child: Sidebar(
                     currentLocation: currentPath,
-                    insideDrawer: true, // Parameter ini yang mengatur hilangnya border/radius
+                    insideDrawer: true,
                   ),
                 ),
               ),
@@ -130,7 +140,8 @@ class _BackendWrapperState extends State<BackendWrapper> with WidgetsBindingObse
         body: Stack(
           children: [
             Padding(
-              padding: EdgeInsets.only(top: topPadding, bottom: bottomPadding),
+              // Hanya menggunakan topPadding karena bottomPadding sudah ditangani oleh animasi SizeTransition
+              padding: EdgeInsets.only(top: topPadding),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -139,7 +150,27 @@ class _BackendWrapperState extends State<BackendWrapper> with WidgetsBindingObse
                   Expanded(
                     child: Padding(
                       padding: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isDesktop(context) ? 8 : 0),
-                      child: widget.child,
+                      // Membungkus widget.child saja agar Sidebar terbebas dari deteksi scroll
+                      child: NotificationListener<UserScrollNotification>(
+                        onNotification: (UserScrollNotification notification) {
+                          // Hanya jalankan logika scroll ini di mobile
+                          if (ResponsiveBuilder.isMobile(context)) {
+                            if (notification.direction == ScrollDirection.reverse) {
+                              // Scroll ke bawah -> Sembunyikan dengan animasi ke bawah
+                              if (_bottomNavAnimController.isCompleted) {
+                                _bottomNavAnimController.reverse();
+                              }
+                            } else if (notification.direction == ScrollDirection.forward) {
+                              // Scroll ke atas -> Tampilkan dengan animasi ke atas
+                              if (_bottomNavAnimController.isDismissed) {
+                                _bottomNavAnimController.forward();
+                              }
+                            }
+                          }
+                          return false;
+                        },
+                        child: widget.child,
+                      ),
                     ),
                   ),
                 ],
@@ -148,7 +179,14 @@ class _BackendWrapperState extends State<BackendWrapper> with WidgetsBindingObse
           ],
         ),
 
-        bottomNavigationBar: globalController.hideBottomNavbar.value || !ResponsiveBuilder.isMobile(context) ? null : BottomNavigation(currentLocation: currentPath),
+        // Menggunakan SizeTransition agar terlihat efek animasi meluncur yang mulus (slide)
+        bottomNavigationBar: ResponsiveBuilder.isMobile(context)
+            ? SizeTransition(
+                sizeFactor: _bottomNavAnimController,
+                axisAlignment: -1.0, // Memastikan animasi keluar ke bawah dan masuk dari bawah
+                child: BottomNavigation(currentLocation: currentPath),
+              )
+            : const SizedBox.shrink(),
       ),
     );
   }

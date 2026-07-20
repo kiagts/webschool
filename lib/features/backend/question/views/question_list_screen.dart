@@ -225,124 +225,120 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
     final isAdmin = controller.user?.role == 'admin';
     final screenWidth = MediaQuery.of(context).size.width;
 
-    return SizedBox(
-      height: 55,
-      child: Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.centerLeft,
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Text(
-                      AppHelper.translate('question_bank').toTitleCase(),
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
-                    ),
+    return Stack(
+      clipBehavior: Clip.none,
+      alignment: Alignment.centerLeft,
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    AppHelper.translate('question_bank').toTitleCase(),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
                   ),
-                  SizedBox(width: 12),
-                  Row(
-                    children: [
-                      _buildHeaderCleanIconButton(
-                        icon: EvaIcons.searchOutline,
-                        isActive: controller.searchQuery.value.isNotEmpty,
-                        onTap: () => _isSearchExpanded.value = true,
-                      ),
-                      if (isAdmin) ...[
-                        _buildHeaderCleanIconButton(
-                          icon: EvaIcons.personOutline,
-                          isActive: controller.selectedTeacher.value != null,
-                          onTap: () => TeacherSelectBottomSheet.show(
-                            context,
-                            selectedTeacher: controller.selectedTeacher.value,
-                            onTeacherSelected: (teacher) {
-                              controller.selectedTeacher.value = teacher;
-                              controller.refreshData();
-                            },
-                          ),
-                        ),
-                      ],
-                      _buildTopMenuActions(isMobile: true),
-                    ],
-                  ),
-                ],
-              ),
-              _buildBreadcrumbs(),
-            ],
-          ),
-
-          // Overlay: Form Search Slide-In
-          Obx(() {
-            final isExpanded = _isSearchExpanded.value;
-            return AnimatedPositioned(
-              duration: const Duration(milliseconds: 350),
-              curve: Curves.fastOutSlowIn,
-              top: 0,
-              bottom: 0,
-              left: isExpanded ? 0 : screenWidth,
-              right: isExpanded ? 0 : -screenWidth,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: theme.scaffoldBackgroundColor,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: theme.primaryColor.withOpacity(0.3)),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: Row(
+                SizedBox(width: 12),
+                Row(
                   children: [
-                    Icon(Remix.search_line, size: 16, color: theme.primaryColor),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: IgnorePointer(
-                        ignoring: !isExpanded,
-                        child: TextField(
-                          controller: _searchCtrl,
-                          decoration: InputDecoration(
-                            hintText: AppHelper.translate('search_here').toSentenceCase(),
-                            border: InputBorder.none,
-                            isDense: true,
-                            hintStyle: TextStyle(fontSize: 12, color: theme.disabledColor),
-                          ),
-                          style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface),
+                    _buildHeaderCleanIconButton(
+                      icon: EvaIcons.searchOutline,
+                      isActive: controller.searchQuery.value.isNotEmpty,
+                      onTap: () => _isSearchExpanded.value = true,
+                    ),
+                    if (isAdmin) ...[
+                      _buildHeaderCleanIconButton(
+                        icon: EvaIcons.personOutline,
+                        isActive: controller.selectedTeacher.value != null,
+                        onTap: () => TeacherSelectBottomSheet.show(
+                          context,
+                          selectedTeacher: controller.selectedTeacher.value,
+                          onTeacherSelected: (teacher) {
+                            controller.selectedTeacher.value = teacher;
+                            controller.refreshData();
+                          },
                         ),
+                      ),
+                    ],
+                    _buildTopMenuActions(isMobile: true),
+                  ],
+                ),
+              ],
+            ),
+            _buildBreadcrumbs(),
+          ],
+        ),
+
+        // Overlay: Form Search Slide-In
+        Obx(() {
+          final isExpanded = _isSearchExpanded.value;
+          return AnimatedPositioned(
+            duration: const Duration(milliseconds: 350),
+            curve: Curves.fastOutSlowIn,
+            top: 0,
+            bottom: 0,
+            left: isExpanded ? 0 : screenWidth,
+            right: isExpanded ? 0 : -screenWidth,
+            child: Container(
+              decoration: BoxDecoration(
+                color: theme.scaffoldBackgroundColor,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: theme.primaryColor.withOpacity(0.3)),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(
+                children: [
+                  Icon(Remix.search_line, size: 16, color: theme.primaryColor),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: IgnorePointer(
+                      ignoring: !isExpanded,
+                      child: TextField(
+                        controller: _searchCtrl,
+                        decoration: InputDecoration(
+                          hintText: AppHelper.translate('search_here').toSentenceCase(),
+                          border: InputBorder.none,
+                          isDense: true,
+                          hintStyle: TextStyle(fontSize: 12, color: theme.disabledColor),
+                        ),
+                        style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface),
                       ),
                     ),
-                    if (_searchCtrl.text.isNotEmpty)
-                      InkWell(
-                        onTap: () {
-                          _searchCtrl.clear();
-                          controller.searchQuery.value = '';
-                          controller.updateDisplayItems();
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.all(4.0),
-                          child: Icon(Remix.close_circle_fill, size: 16, color: theme.disabledColor),
-                        ),
-                      ),
-                    const SizedBox(width: 8),
+                  ),
+                  if (_searchCtrl.text.isNotEmpty)
                     InkWell(
                       onTap: () {
-                        _isSearchExpanded.value = false;
-                        FocusScope.of(context).unfocus();
+                        _searchCtrl.clear();
+                        controller.searchQuery.value = '';
+                        controller.updateDisplayItems();
                       },
                       child: Padding(
                         padding: const EdgeInsets.all(4.0),
-                        child: Text(
-                          AppHelper.translate('cancel') ?? "Cancel",
-                          style: TextStyle(color: theme.primaryColor, fontWeight: FontWeight.w600, fontSize: 12),
-                        ),
+                        child: Icon(Remix.close_circle_fill, size: 16, color: theme.disabledColor),
                       ),
                     ),
-                  ],
-                ),
+                  const SizedBox(width: 8),
+                  InkWell(
+                    onTap: () {
+                      _isSearchExpanded.value = false;
+                      FocusScope.of(context).unfocus();
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.all(4.0),
+                      child: Text(
+                        AppHelper.translate('cancel') ?? "Cancel",
+                        style: TextStyle(color: theme.primaryColor, fontWeight: FontWeight.w600, fontSize: 12),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            );
-          }),
-        ],
-      ),
+            ),
+          );
+        }),
+      ],
     );
   }
 

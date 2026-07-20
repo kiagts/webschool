@@ -122,52 +122,13 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
   Widget _buildModernMobileClassSelector() {
     final theme = Theme.of(context);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      AppHelper.translate('classroom_list'),
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                        color: theme.colorScheme.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      AppHelper.translate('select_classroom_to_view_activity'),
-                      style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface.withOpacity(0.5)),
-                    ),
-                  ],
-                ),
-              ),
-              _buildSleekRefreshButton(isDesktop: false),
-            ],
-          ),
-        ),
-
-        // List Kelas Modern
-        Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.only(left: 16, right: 16, top: 8, bottom: 32),
-            itemCount: controller.classrooms.length,
-            itemBuilder: (context, index) {
-              final classroom = controller.classrooms[index];
-              return _buildModernListTile(classroom);
-            },
-          ),
-        ),
-      ],
+    return ListView.builder(
+      padding: const EdgeInsets.only(left: 16, right: 16, top: 8, bottom: 32),
+      itemCount: controller.classrooms.length,
+      itemBuilder: (context, index) {
+        final classroom = controller.classrooms[index];
+        return _buildModernListTile(classroom);
+      },
     );
   }
 

@@ -160,9 +160,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _buildSectionTitle(context),
-          const SizedBox(height: 20),
-          _buildOperationalHeader(context),
+          AspectRatio(aspectRatio: 2 / 1, child: _buildOperationalHeader(context)),
           const SizedBox(height: 16),
           const TeacherTodayAttendanceOverviewCard(),
           const SizedBox(height: 20),
@@ -189,15 +187,15 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildSectionTitle(context),
-          const SizedBox(height: 20),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(flex: 3, child: _buildOperationalHeader(context)),
-              const SizedBox(width: 16),
-              const Expanded(flex: 5, child: TeacherTodayAttendanceOverviewCard()),
-            ],
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(flex: 3, child: _buildOperationalHeader(context)),
+                const SizedBox(width: 16),
+                const Expanded(flex: 5, child: TeacherTodayAttendanceOverviewCard()),
+              ],
+            ),
           ),
           const SizedBox(height: 20),
           _buildSummaryGrid(crossAxisCount: 4),
@@ -265,11 +263,13 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
   Widget _buildOperationalHeader(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final timeNow = _trueSchoolTime;
+    final dayString = DateFormat('EEEE', 'en_US').format(timeNow);
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? theme.scaffoldBackgroundColor.withOpacity(0.5) : const Color(0xFFF9FAFF),
+        image: DecorationImage(image: AssetImage("assets/images/raster/${dayString.toLowerCase()}.png"), fit: BoxFit.cover),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFF6C91F2).withOpacity(0.12), width: 1.0),
         boxShadow: [BoxShadow(color: theme.shadowColor.withOpacity(0.02), blurRadius: 16, offset: const Offset(0, 4))],
@@ -325,7 +325,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
             const SizedBox(height: 16),
             Text(
               dateString,
-              style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: ResponsiveBuilder.isDesktop(context) ? 26 : 22, fontWeight: FontWeight.w300, letterSpacing: -0.5, height: 1.1),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: ResponsiveBuilder.isDesktop(context) ? 26 : 22, fontWeight: FontWeight.w500, letterSpacing: -0.5, height: 1.1),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -506,27 +506,27 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
 
       return LayoutBuilder(
         builder: (context, constraints) {
-          double totalSpacing = 16.0 * (crossAxisCount - 1);
+          double totalSpacing = ResponsiveBuilder.isMobile(context) ? 10 : 16 * (crossAxisCount - 1);
           double width = (constraints.maxWidth - totalSpacing) / crossAxisCount;
 
           return Wrap(
-            spacing: 16,
-            runSpacing: 16,
+            spacing: ResponsiveBuilder.isMobile(context) ? 10 : 16,
+            runSpacing: ResponsiveBuilder.isMobile(context) ? 10 : 16,
             children: stats.map((stat) {
               return Container(
                 width: width,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                padding: EdgeInsets.all(ResponsiveBuilder.isMobile(context) ? 10 : 16),
                 decoration: _cardDecoration(context),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Container(
-                      width: 42,
-                      height: 42,
+                      width: ResponsiveBuilder.isMobile(context) ? 36 : 42,
+                      height: ResponsiveBuilder.isMobile(context) ? 36 : 42,
                       decoration: BoxDecoration(shape: BoxShape.circle, color: stat.color.withOpacity(0.12)),
                       child: Icon(stat.icon, color: stat.color, size: 18),
                     ),
-                    const SizedBox(width: 14),
+                    SizedBox(width: ResponsiveBuilder.isMobile(context) ? 10 : 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -534,7 +534,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                         children: [
                           Text(
                             stat.title,
-                            style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 11, fontWeight: FontWeight.w400),
+                            style: TextStyle(color: Theme.of(context).disabledColor, fontSize: ResponsiveBuilder.isMobile(context) ? 9 : 11, fontWeight: FontWeight.w400),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -636,7 +636,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
         decoration: BoxDecoration(
           color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.04), width: 1),
+          border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1), width: 1),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -922,7 +922,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                   decoration: BoxDecoration(
                     color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.04), width: 1),
+                    border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1), width: 1),
                   ),
                   child: IntrinsicHeight(
                     child: Row(
@@ -1009,7 +1009,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     return BoxDecoration(
       color: theme.cardColor,
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: theme.dividerColor.withOpacity(0.04), width: 1.0),
+      border: Border.all(color: theme.dividerColor.withOpacity(0.1), width: 1.0),
       boxShadow: [BoxShadow(color: theme.shadowColor.withOpacity(0.015), blurRadius: 12, offset: const Offset(0, 4))],
     );
   }

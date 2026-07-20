@@ -304,7 +304,7 @@ class _StudentTodayAttendanceCardState extends State<StudentTodayAttendanceCard>
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.dividerColor.withOpacity(0.04), width: 1.0),
+        border: Border.all(color: theme.dividerColor.withOpacity(0.1), width: 1.0),
         boxShadow: [
           BoxShadow(
             color: theme.shadowColor.withOpacity(0.03),

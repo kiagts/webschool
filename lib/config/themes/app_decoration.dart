@@ -20,7 +20,7 @@ class AppDecoration {
       prefixIcon: prefixIcon,
       suffixIcon: suffixIcon,
       filled: true,
-      fillColor: bgColor ?? Theme.of(context).canvasColor,
+      fillColor: bgColor ?? Theme.of(context).canvasColor.withOpacity(0.4),
       contentPadding: const EdgeInsets.all(kSpacing),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(borderRadius ?? 10),

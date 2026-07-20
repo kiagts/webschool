@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/routes/app_url.dart';
+import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/features/backend/forum/controllers/forum_controller.dart';
 import 'package:skulhub/features/backend/forum/views/my_post_screen.dart';
 import 'package:skulhub/shared_components/backend/widget/custom_floating_menu_button.dart';
@@ -88,23 +89,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
 
   Widget _buildMobileWrapper(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.cardColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        boxShadow: [
-          BoxShadow(
-            color: theme.shadowColor.withOpacity(0.02),
-            blurRadius: 15,
-            offset: const Offset(0, -2),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        child: mobileBuilder(context, const BoxConstraints()),
-      ),
-    );
+    return mobileBuilder(context, const BoxConstraints());
   }
 
   Widget mobileBuilder(BuildContext context, BoxConstraints constrain) => Obx(
@@ -119,27 +104,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Community Forum',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: -0.5,
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Discuss, share knowledge, and connect with your academic community',
-                    style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor, height: 1.4),
-                  ),
-                  const SizedBox(height: 10),
-                  buildHeader(),
-                ],
-              ),
+              child: buildHeader(),
             ),
           ),
 
@@ -339,33 +304,18 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
     return Row(
       children: [
         Expanded(
-          child: Container(
+          child: SizedBox(
             height: 40,
-            decoration: BoxDecoration(
-              color: isMobile ? theme.scaffoldBackgroundColor.withOpacity(0.5) : theme.scaffoldBackgroundColor,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: theme.dividerColor.withOpacity(0.06)),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                Icon(EvaIcons.searchOutline, size: 18, color: theme.disabledColor),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextField(
-                    controller: controller.searchController,
-                    onSubmitted: (value) => controller.fetchPosts(isRefresh: true),
-                    decoration: InputDecoration(
-                      hintText: AppHelper.translate('search_topics').toSentenceCase(),
-                      isDense: true,
-                      enabledBorder: InputBorder.none,
-                      border: InputBorder.none,
-                      hintStyle: TextStyle(color: theme.disabledColor, fontSize: 12),
-                    ),
-                    style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 12),
-                  ),
-                ),
-              ],
+
+            child: TextField(
+              controller: controller.searchController,
+              onSubmitted: (value) => controller.fetchPosts(isRefresh: true),
+              decoration: AppDecoration.customInputDecoration(
+                context,
+                prefixIcon: Icon(EvaIcons.searchOutline, size: 18, color: theme.disabledColor),
+                hintText: AppHelper.translate('search_topics').toSentenceCase(),
+              ),
+              style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 12),
             ),
           ),
         ),

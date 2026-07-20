@@ -1,5 +1,4 @@
 // backend_appbar.dart
-import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
@@ -26,7 +25,6 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Size get preferredSize => const Size.fromHeight(56);
 
-  // Ditambahkan parameter iconSize dan padding agar tombol drawer bisa diperbesar secara fleksibel
   Widget _buildSoftIconButton(
     BuildContext context, {
     required IconData icon,
@@ -35,9 +33,6 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
     double iconSize = 18,
     EdgeInsetsGeometry padding = const EdgeInsets.all(8),
   }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    // Menggunakan warna onSurface untuk ikon agar lebih kontras dan tegas
     final iconColor = Theme.of(context).colorScheme.onSurface;
 
     final button = InkWell(
@@ -45,7 +40,7 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
       borderRadius: BorderRadius.circular(10),
       child: Padding(
         padding: padding,
-        child: Icon(icon, color: iconColor, size: iconSize), // Menggunakan iconColor & iconSize kustom
+        child: Icon(icon, color: iconColor, size: iconSize),
       ),
     );
 
@@ -71,22 +66,24 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
     final primaryColor = Theme.of(context).primaryColor;
 
     return AppBar(
-      backgroundColor: Colors.transparent,
+      // Menggunakan warna solid dari cardColor (putih di light mode, gelap di dark mode)
+      backgroundColor: Theme.of(context).cardColor,
+      surfaceTintColor: Colors.transparent, // Mencegah warna berubah saat di-scroll
       elevation: 0,
-      scrolledUnderElevation: 0,
+      shadowColor: ResponsiveBuilder.isDesktop(context) ? Theme.of(context).colorScheme.onSurface.withOpacity(0.05) : Theme.of(context).colorScheme.onSurface.withOpacity(0.2),
+      scrolledUnderElevation: 0.5,
       centerTitle: false,
       titleSpacing: ResponsiveBuilder.isDesktop(context) ? 20 : 0,
       leadingWidth: ResponsiveBuilder.isDesktop(context) ? 0 : 60,
 
-      // Tombol Menu Mobile diperbesar (iconSize: 22 dan padding disesuaikan)
       leading: !ResponsiveBuilder.isDesktop(context)
           ? Padding(
               padding: const EdgeInsets.only(left: 16.0, top: 6, bottom: 6),
               child: _buildSoftIconButton(
                 context,
                 icon: EvaIcons.menu,
-                iconSize: 22, // Ukuran ikon diperbesar dari 18 ke 22
-                padding: const EdgeInsets.all(6), // Padding diperkecil agar pas dengan tinggi AppBar 56
+                iconSize: 22,
+                padding: const EdgeInsets.all(6),
                 onTap: globalController.toggleDrawer,
               ),
             )
@@ -103,30 +100,8 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
         );
       }),
 
-      // Efek Glassmorphism dengan Bayangan Tegas berbasis onSurface
-      flexibleSpace: Container(
-        decoration: BoxDecoration(
-          boxShadow: [
-            BoxShadow(
-              // Menggunakan onSurface dinamis agar shadow terlihat natural di Dark & Light mode
-              color: Theme.of(context).colorScheme.onSurface.withOpacity(isDark ? 0.12 : 0.06),
-              blurRadius: 12,
-              offset: const Offset(0, 4), // Arah bayangan ke bawah
-            ),
-          ],
-        ),
-        child: ClipRect(
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-            child: Container(
-              color: Theme.of(context).cardColor.withOpacity(0.75),
-            ),
-          ),
-        ),
-      ),
-
+      // flexibleSpace DIHAPUS SEPENUHNYA
       actions: [
-        // Theme Toggler menggunakan warna onSurface dari fungsi pembantu
         Obx(() {
           final themeController = Get.find<ThemeController>();
           return _buildSoftIconButton(
@@ -137,7 +112,6 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
         }),
         const SizedBox(width: 6),
 
-        // Notification Anchor
         MenuAnchor(
           alignmentOffset: const Offset(-140, 10),
           style: MenuStyle(
@@ -172,7 +146,6 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
         ),
         const SizedBox(width: 10),
 
-        // Profile Menu Anchor
         Padding(
           padding: const EdgeInsets.only(right: 16.0),
           child: MenuAnchor(
@@ -222,7 +195,6 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
     );
   }
 
-  // 2. Logika Notifikasi yang Direstorasi & Tanpa Divider
   Widget _buildNotificationMenu(BuildContext context, NotificationController nc, UserController uc) {
     return SizedBox(
       width: 320,
@@ -236,7 +208,6 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
               child: Row(
@@ -266,7 +237,6 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
               ),
             ),
 
-            // List Notifications
             if (latestNotifications.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(40.0),
@@ -345,7 +315,6 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
                 );
               }),
 
-            // Footer (Show All)
             if (latestNotifications.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.all(12.0),
@@ -377,7 +346,6 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
     );
   }
 
-  // 3. Profile Menu Tanpa Divider
   Widget _buildProfileMenu(BuildContext context, UserController uc) {
     final user = uc.userData.value;
     return SizedBox(
@@ -410,10 +378,8 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
               ],
             ),
           ),
-          // Mengganti Divider kasar dengan Spacing yang mulus
           const SizedBox(height: 4),
 
-          // Menu: My Profile
           _buildHoverTile(
             context,
             icon: EvaIcons.personOutline,
@@ -422,7 +388,6 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
             onTap: () => AppRoutes.pushGlobalScreen(child: UserAccountScreen()),
           ),
 
-          // Menu: Language Picker
           _buildHoverTile(
             context,
             iconWidget: Text(
@@ -438,7 +403,6 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
             ),
           ),
 
-          // Menu: Logout
           _buildHoverTile(
             context,
             icon: EvaIcons.logOutOutline,
@@ -452,7 +416,6 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
     );
   }
 
-  // Custom widget diperbarui agar bisa menerima 'iconWidget' (untuk emoji bendera) atau 'icon' biasa
   Widget _buildHoverTile(BuildContext context, {IconData? icon, Widget? iconWidget, required String title, required Color color, required VoidCallback onTap}) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),

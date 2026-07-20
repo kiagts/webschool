@@ -151,13 +151,15 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         children: [
           _buildSectionTitle(context),
           const SizedBox(height: 20),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(flex: 3, child: _buildOperationalHeader(context)),
-              const SizedBox(width: 16),
-              const Expanded(flex: 5, child: StaffTodayAttendanceOverviewCard()),
-            ],
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(flex: 3, child: _buildOperationalHeader(context)),
+                const SizedBox(width: 16),
+                const Expanded(flex: 5, child: StaffTodayAttendanceOverviewCard()),
+              ],
+            ),
           ),
           const SizedBox(height: 40),
         ],

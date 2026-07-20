@@ -2,7 +2,7 @@ import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_nav_bar/google_nav_bar.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/learning_center/controllers/learning_center_controller.dart';
@@ -19,13 +19,12 @@ class BottomNavigation extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Theme-based Colors
     final backgroundColor = isDark ? Theme.of(context).cardColor : Colors.white;
-    final shadowColor = isDark ? Colors.black.withOpacity(0.3) : Colors.black.withOpacity(0.1);
-    final inactiveColor = isDark ? Colors.grey.shade500 : Colors.grey.shade600;
+    final shadowColor = isDark ? Colors.black.withOpacity(0.2) : Colors.black.withOpacity(0.04);
 
-    // Define Icon Size Here for consistency
-    const double myIconSize = 20.0;
+    // Warna aktif diambil dari tema utama, warna inaktif menggunakan abu-abu
+    final activeColor = Theme.of(context).primaryColor;
+    final inactiveColor = isDark ? Colors.grey.shade500 : Colors.grey.shade400;
 
     // 1. Get User Role
     String? role;
@@ -33,39 +32,35 @@ class BottomNavigation extends StatelessWidget {
       role = Get.find<UserController>().userData.value?.role;
     }
 
-    // 2. Define All Navigation Items Data
+    // 2. Define All Navigation Items Data (Warna individual dihapus)
     final List<Map<String, dynamic>> allNavItems = [
       {
         'label': 'dashboard',
         'route': AppUrl.dashboard,
-        'activeIcon': EvaIcons.grid,
-        'icon': EvaIcons.gridOutline,
-        'color': const Color(0xFF6A82FB), // Royal Blue
+        'activeIcon': Remix.home_5_line,
+        'icon': Remix.home_5_line,
       },
       {
         'label': 'classroom',
         'route': AppUrl.classroom,
-        'activeIcon': EvaIcons.inbox,
-        'icon': EvaIcons.inboxOutline,
-        'color': const Color(0xFF00B4DB), // Cyan
+        'activeIcon': Remix.inbox_2_line,
+        'icon': Remix.inbox_2_line,
       },
       {
         'label': 'community',
         'route': AppUrl.community,
-        'activeIcon': EvaIcons.bookOpen,
-        'icon': EvaIcons.bookOpenOutline,
-        'color': const Color(0xFF11998e), // Teal
+        'activeIcon': Remix.group_line,
+        'icon': Remix.group_line,
       },
       {
         'label': 'forum',
         'route': AppUrl.forum,
-        'activeIcon': EvaIcons.messageSquare,
-        'icon': EvaIcons.messageSquareOutline,
-        'color': const Color(0xFFFC5C7D), // Pink
+        'activeIcon': Remix.stack_overflow_line,
+        'icon': Remix.stack_overflow_line,
       },
     ];
 
-    // 3. Filter Items (Exclude Community & Classroom for Staff, Exclude Community for Parents)
+    // 3. Filter Items
     final displayItems = allNavItems.where((item) {
       if (item['label'] == 'community' && (role == 'parent' || role == 'staff')) {
         return false;
@@ -83,72 +78,73 @@ class BottomNavigation extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: backgroundColor,
-        boxShadow: [
-          BoxShadow(
-            blurRadius: 20,
-            color: shadowColor,
-            offset: const Offset(0, -1),
-          ),
-        ],
+        border: Border(top: BorderSide(color: shadowColor)),
+        // boxShadow: [
+        //   BoxShadow(
+        //     color: shadowColor,
+        //     blurRadius: 5,
+        //     offset: const Offset(0, -2),
+        //   ),
+        // ],
       ),
       child: SafeArea(
+        top: false,
         child: Padding(
-          // Compact outer padding
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-          child: GNav(
-            rippleColor: Colors.grey[300]!,
-            hoverColor: Colors.grey[100]!,
-            gap: 6,
-            activeColor: Colors.white,
-
-            // REDUCED: Global icon size set to 20
-            iconSize: myIconSize,
+          padding: const EdgeInsets.only(top: 6, bottom: 4), // Padding disesuaikan agar tidak terlalu padat
+          child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
-
-            // Compact pill padding
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-
-            duration: const Duration(milliseconds: 400),
-            tabBackgroundColor: Colors.grey[100]!,
-            color: inactiveColor,
-
-            selectedIndex: selectedIndex,
-            onTabChange: (index) => context.go(displayItems[index]['route']),
-
-            tabs: displayItems.asMap().entries.map((entry) {
+            children: displayItems.asMap().entries.map((entry) {
               final int index = entry.key;
               final Map<String, dynamic> item = entry.value;
               final bool isSelected = index == selectedIndex;
-              final Color itemColor = item['color'];
 
-              // Logic to fix Black Icon:
-              final Color currentIconColor = isSelected ? itemColor : inactiveColor;
+              final Color currentColor = isSelected ? activeColor : inactiveColor;
+              const double iconSize = 20.0; // Ukuran ikon statis untuk kondisi aktif & inaktif
 
-              Widget? leadingWidget;
+              Widget iconWidget;
 
-              // Pass the size and color to the badge helper
               if (item['label'] == 'community') {
-                leadingWidget = _buildBadgeIcon(
+                iconWidget = _buildBadgeIcon(
                   context,
                   isSelected ? item['activeIcon'] : item['icon'],
-                  currentIconColor,
-                  myIconSize, // Passing the smaller size
+                  currentColor,
+                  iconSize,
+                );
+              } else {
+                iconWidget = Icon(
+                  isSelected ? item['activeIcon'] : item['icon'],
+                  color: currentColor,
+                  size: iconSize,
                 );
               }
 
-              return GButton(
-                icon: isSelected ? item['activeIcon'] : item['icon'],
-                leading: leadingWidget,
-                text: AppHelper.translate(item['label']).toTitleCase(),
-                textStyle: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontFamily: 'Urbanist',
-                  fontSize: 12,
-                  color: itemColor,
+              return Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    if (!isSelected) {
+                      context.go(item['route']);
+                    }
+                  },
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      iconWidget,
+                      const SizedBox(height: 4), // Spacing tambahan antara ikon dan label
+                      AnimatedDefaultTextStyle(
+                        duration: const Duration(milliseconds: 250),
+                        curve: Curves.easeOut,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w400,
+                          fontSize: 10,
+                          color: currentColor,
+                        ),
+                        child: Text(AppHelper.translate(item['label']).toTitleCase()),
+                      ),
+                    ],
+                  ),
                 ),
-                backgroundColor: itemColor.withOpacity(0.1),
-                iconActiveColor: itemColor,
-                textColor: itemColor,
               );
             }).toList(),
           ),
@@ -159,7 +155,6 @@ class BottomNavigation extends StatelessWidget {
 
   /// Builds the icon with an optional notification badge
   Widget _buildBadgeIcon(BuildContext context, IconData icon, Color color, double size) {
-    // Apply size and color here manually since GNav doesn't control the 'leading' widget
     final iconWidget = Icon(icon, color: color, size: size);
 
     if (!Get.isRegistered<LearningCenterController>()) {
@@ -176,20 +171,20 @@ class BottomNavigation extends StatelessWidget {
       }
 
       return badges.Badge(
-        position: badges.BadgePosition.topEnd(top: -10, end: -8),
+        position: badges.BadgePosition.topEnd(top: -6, end: -6),
         badgeAnimation: const badges.BadgeAnimation.scale(
           animationDuration: Duration(milliseconds: 200),
           curve: Curves.fastOutSlowIn,
         ),
         badgeStyle: badges.BadgeStyle(
           badgeColor: const Color(0xFFFF5E62),
-          padding: const EdgeInsets.all(4), // Slightly smaller padding for smaller icon
+          padding: const EdgeInsets.all(3.5),
           elevation: 0,
-          borderSide: BorderSide(color: Theme.of(context).cardColor, width: 2),
+          borderSide: BorderSide(color: Theme.of(context).cardColor, width: 1.5),
         ),
         badgeContent: Text(
           totalNotif > 99 ? '99+' : totalNotif.toString(),
-          style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w900),
+          style: const TextStyle(color: Colors.white, fontSize: 7, fontWeight: FontWeight.w900),
         ),
         child: iconWidget,
       );

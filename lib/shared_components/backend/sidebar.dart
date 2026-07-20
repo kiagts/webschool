@@ -1,8 +1,8 @@
-import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:remixicon_updated/remixicon_updated.dart'; // Updated Import
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/controller/global_controller.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
@@ -91,10 +91,10 @@ class _SidebarState extends State<Sidebar> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final Color primaryColor = Theme.of(context).primaryColor;
     final Color primarySoft = primaryColor.withOpacity(0.08);
-    final Color textInactive = isDark ? Colors.grey.shade400 : const Color(0xFF6B7280); // Warna abu-abu halus (Tailwind Gray 500)
+    final Color textInactive = isDark ? Colors.grey.shade400 : const Color(0xFF6B7280);
 
     return Container(
-      width: 280, // Compact size
+      width: 280,
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         border: widget.insideDrawer ? null : Border(right: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.05), width: 1.5)),
@@ -102,7 +102,6 @@ class _SidebarState extends State<Sidebar> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Sidebar Header Component yang context-aware
           SidebarHeader(insideDrawer: widget.insideDrawer),
 
           Expanded(
@@ -126,47 +125,47 @@ class _SidebarState extends State<Sidebar> {
                   children: [
                     const SizedBox(height: 8),
                     _buildSectionLabel("OVERVIEW", textInactive),
-                    _buildAnimatedNavItem(context, _NavItemData(icon: EvaIcons.gridOutline, label: "dashboard", route: AppUrl.dashboard), primaryColor, primarySoft, textInactive),
+                    _buildAnimatedNavItem(context, _NavItemData(icon: Remix.home_5_line, label: "dashboard", route: AppUrl.dashboard), primaryColor, primarySoft, textInactive),
 
                     if (!isParent && !isStaff) ...[
                       const SizedBox(height: 12),
                       _buildSectionLabel("ACADEMICS & LEARNING", textInactive),
                     ],
 
-                    if (isAdmin || isTeacher || isStudent || isParent) _buildAnimatedNavItem(context, _NavItemData(icon: EvaIcons.inboxOutline, label: "classroom", route: AppUrl.classroom), primaryColor, primarySoft, textInactive),
+                    if (isAdmin || isTeacher || isStudent || isParent) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.inbox_2_line, label: "classroom", route: AppUrl.classroom), primaryColor, primarySoft, textInactive),
 
                     if (isAdmin || isTeacher) ...[
-                      _buildAnimatedNavItem(context, _NavItemData(icon: EvaIcons.fileTextOutline, label: "study_program", route: AppUrl.studyProgram), primaryColor, primarySoft, textInactive),
-                      _buildAnimatedNavItem(context, _NavItemData(icon: EvaIcons.folderOutline, label: "question_bank", route: AppUrl.questionBank), primaryColor, primarySoft, textInactive),
+                      _buildAnimatedNavItem(context, _NavItemData(icon: Remix.file_text_line, label: "study_program", route: AppUrl.studyProgram), primaryColor, primarySoft, textInactive),
+                      _buildAnimatedNavItem(context, _NavItemData(icon: Remix.folder_line, label: "question_bank", route: AppUrl.questionBank), primaryColor, primarySoft, textInactive),
                     ],
 
-                    if (!isParent && !isStaff) _buildAnimatedNavItem(context, _NavItemData(icon: EvaIcons.edit2Outline, label: "online_exam", route: AppUrl.onlineExamEvent), primaryColor, primarySoft, textInactive),
+                    if (!isParent && !isStaff) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.edit_box_line, label: "online_exam", route: AppUrl.onlineExamEvent), primaryColor, primarySoft, textInactive),
 
                     if (isAdmin || isTeacher || isStudent || isParent) ...[
                       const SizedBox(height: 12),
                       _buildSectionLabel("INTERACTIONS", textInactive),
                     ],
-                    if (isAdmin || isTeacher || isStudent) _buildAnimatedNavItem(context, _NavItemData(icon: EvaIcons.globe2Outline, label: "community", route: AppUrl.community, totalNotif: notifCount > 0 ? notifCount : null), primaryColor, primarySoft, textInactive),
-                    _buildAnimatedNavItem(context, _NavItemData(icon: EvaIcons.messageSquareOutline, label: "forum", route: AppUrl.forum), primaryColor, primarySoft, textInactive),
+                    if (isAdmin || isTeacher || isStudent) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.group_line, label: "community", route: AppUrl.community, totalNotif: notifCount > 0 ? notifCount : null), primaryColor, primarySoft, textInactive),
+                    _buildAnimatedNavItem(context, _NavItemData(icon: Remix.stack_overflow_line, label: "forum", route: AppUrl.forum), primaryColor, primarySoft, textInactive),
 
                     const SizedBox(height: 12),
                     _buildSectionLabel("ADMINISTRATION", textInactive),
 
-                    if (isParent) _buildAnimatedNavItem(context, _NavItemData(icon: EvaIcons.pieChartOutline, label: "daily_attendance_report", route: AppUrl.institutionAttendanceReport), primaryColor, primarySoft, textInactive),
-                    if (isStudent) _buildAnimatedNavItem(context, _NavItemData(icon: EvaIcons.pieChartOutline, label: "institution_attendance", route: AppUrl.institutionAttendanceReport), primaryColor, primarySoft, textInactive),
-                    if (isStudent && setting.value?.allowStudentViewMark == true) _buildAnimatedNavItem(context, _NavItemData(icon: EvaIcons.awardOutline, label: "student_mark", route: AppUrl.studentMarksReport), primaryColor, primarySoft, textInactive),
+                    if (isParent) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.pie_chart_line, label: "daily_attendance_report", route: AppUrl.institutionAttendanceReport), primaryColor, primarySoft, textInactive),
+                    if (isStudent) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.pie_chart_line, label: "institution_attendance", route: AppUrl.institutionAttendanceReport), primaryColor, primarySoft, textInactive),
+                    if (isStudent && setting.value?.allowStudentViewMark == true) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.award_line, label: "student_mark", route: AppUrl.studentMarksReport), primaryColor, primarySoft, textInactive),
 
                     if (isAdmin || isTeacher) ...[
                       _buildAttendanceDropdown(context, primaryColor, textInactive),
                       _buildStudentMarksDropdown(context, primaryColor, textInactive),
                     ],
 
-                    if (!isTeacher && !isStaff) _buildAnimatedNavItem(context, _NavItemData(icon: EvaIcons.creditCardOutline, label: "billing_payment", route: AppUrl.billing), primaryColor, primarySoft, textInactive),
+                    if (!isTeacher && !isStaff) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.bank_card_line, label: "billing_payment", route: AppUrl.billing), primaryColor, primarySoft, textInactive),
 
                     const SizedBox(height: 12),
                     _buildSectionLabel("SYSTEM", textInactive),
                     if (isAdmin) _buildAdminDropdown(context, primaryColor, textInactive),
-                    _buildAnimatedNavItem(context, _NavItemData(icon: EvaIcons.questionMarkCircleOutline, label: "support", route: AppUrl.support), primaryColor, primarySoft, textInactive),
+                    _buildAnimatedNavItem(context, _NavItemData(icon: Remix.question_line, label: "support", route: AppUrl.support), primaryColor, primarySoft, textInactive),
 
                     const SizedBox(height: 24),
                   ],
@@ -191,7 +190,6 @@ class _SidebarState extends State<Sidebar> {
     );
   }
 
-  // --- STYLE HELPERS (Desain Compact & Tipis) ---
   Widget _buildSectionLabel(String text, Color color) {
     return Padding(
       padding: const EdgeInsets.only(left: 10, bottom: 6, top: 4),
@@ -200,7 +198,7 @@ class _SidebarState extends State<Sidebar> {
         style: TextStyle(
           color: color.withOpacity(0.5),
           fontSize: 9,
-          fontWeight: FontWeight.w600, // Tidak terlalu tebal
+          fontWeight: FontWeight.w600,
           letterSpacing: 1.2,
         ),
       ),
@@ -220,7 +218,7 @@ class _SidebarState extends State<Sidebar> {
           hoverColor: primarySoft,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10), // Padding vertikal compact
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
             decoration: BoxDecoration(
               color: isSelected ? primarySoft : Colors.transparent,
               borderRadius: BorderRadius.circular(8),
@@ -235,7 +233,7 @@ class _SidebarState extends State<Sidebar> {
                     AppHelper.translate(item.label).toTitleCase(),
                     style: TextStyle(
                       color: isSelected ? primaryColor : textInactive,
-                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400, // Tipis saat tidak aktif
+                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
                       fontSize: 13,
                     ),
                   ),
@@ -278,12 +276,12 @@ class _SidebarState extends State<Sidebar> {
                     AppHelper.translate(label).toTitleCase(),
                     style: TextStyle(
                       color: isExpanded ? Theme.of(context).colorScheme.onSurface : textInactive,
-                      fontWeight: isExpanded ? FontWeight.w600 : FontWeight.w400, // Tipis saat tidak aktif
+                      fontWeight: isExpanded ? FontWeight.w600 : FontWeight.w400,
                       fontSize: 12,
                     ),
                   ),
                 ),
-                Icon(isExpanded ? EvaIcons.chevronUp : EvaIcons.chevronDown, color: isExpanded ? primaryColor : textInactive, size: 16),
+                Icon(isExpanded ? Remix.arrow_up_s_line : Remix.arrow_down_s_line, color: isExpanded ? primaryColor : textInactive, size: 16),
               ],
             ),
           ),
@@ -292,7 +290,6 @@ class _SidebarState extends State<Sidebar> {
     );
   }
 
-  // --- SUB MENU (TANPA IKON, HANYA INDENTASI) ---
   Widget _buildSubMenuItem(BuildContext context, String label, String route, Color primaryColor, Color textInactive) {
     bool isSelected = widget.currentLocation.startsWith(route);
     return Container(
@@ -312,14 +309,13 @@ class _SidebarState extends State<Sidebar> {
             ),
             child: Row(
               children: [
-                // Ruang kosong untuk menggantikan icon agar sejajar dengan teks induknya
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     AppHelper.translate(label).toTitleCase(),
                     style: TextStyle(
                       fontSize: 11.5,
-                      fontWeight: isSelected ? FontWeight.w500 : FontWeight.w400, // Tipis saat tidak aktif
+                      fontWeight: isSelected ? FontWeight.w500 : FontWeight.w400,
                       color: isSelected ? Theme.of(context).colorScheme.onSurface : textInactive,
                     ),
                   ),
@@ -332,36 +328,26 @@ class _SidebarState extends State<Sidebar> {
     );
   }
 
-  // --- DROPDOWN WIDGETS ---
   Widget _buildAttendanceDropdown(BuildContext context, Color primaryColor, Color textInactive) {
     final userData = user.value;
     return Column(
       children: [
-        _buildDropdownHeader(label: "attendance", icon: EvaIcons.calendarOutline, isExpanded: _isAttendanceExpanded, onTap: () => setState(() => _isAttendanceExpanded = !_isAttendanceExpanded), primaryColor: primaryColor, textInactive: textInactive),
+        _buildDropdownHeader(label: "attendance", icon: Remix.calendar_line, isExpanded: _isAttendanceExpanded, onTap: () => setState(() => _isAttendanceExpanded = !_isAttendanceExpanded), primaryColor: primaryColor, textInactive: textInactive),
         AnimatedSize(
           duration: const Duration(milliseconds: 200),
           child: _isAttendanceExpanded
               ? Container(
-                  margin: const EdgeInsets.only(left: 20, bottom: 4), // Margin kiri untuk membuat visual "Tree"
+                  margin: const EdgeInsets.only(left: 20, bottom: 4),
                   padding: const EdgeInsets.only(left: 8, top: 4, bottom: 2),
                   decoration: BoxDecoration(
                     border: Border(left: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1), width: 1.5)),
                   ),
                   child: Column(
                     children: [
-                      // Menu Institution Attendance (Admin & Teacher)
                       if (userData?.role == 'admin' || userData?.role == 'teacher') _buildSubMenuItem(context, "institution_attendance", AppUrl.institutionAttendanceReport, primaryColor, textInactive),
-
-                      // Menu Teacher Attendance (Teacher)
                       if (userData?.role == 'teacher') _buildSubMenuItem(context, "teacher_attendance", AppUrl.teacherAttendance, primaryColor, textInactive),
-
-                      // TAMBAHAN: Menu Manage Teacher Attendance (Admin)
                       if (userData?.role == 'admin') _buildSubMenuItem(context, "manage_teacher_attendance", AppUrl.manageTeacherAttendance, primaryColor, textInactive),
-
-                      // TAMBAHAN: Menu Subject Attendance Teacher Report (Admin & Teacher)
                       if (userData?.role == 'admin' || userData?.role == 'teacher') _buildSubMenuItem(context, "subject_attendance_teacher", AppUrl.subjectAttendanceTeacherReport, primaryColor, textInactive),
-
-                      // TAMBAHAN: Menu Subject Attendance Student Report (Admin & Teacher)
                       if (userData?.role == 'admin' || userData?.role == 'teacher') _buildSubMenuItem(context, "subject_attendance_student", AppUrl.subjectAttendanceStudentReport, primaryColor, textInactive),
                     ],
                   ),
@@ -375,7 +361,7 @@ class _SidebarState extends State<Sidebar> {
   Widget _buildStudentMarksDropdown(BuildContext context, Color primaryColor, Color textInactive) {
     return Column(
       children: [
-        _buildDropdownHeader(label: "student_marks", icon: EvaIcons.awardOutline, isExpanded: _isStudentMarksExpanded, onTap: () => setState(() => _isStudentMarksExpanded = !_isStudentMarksExpanded), primaryColor: primaryColor, textInactive: textInactive),
+        _buildDropdownHeader(label: "student_marks", icon: Remix.award_line, isExpanded: _isStudentMarksExpanded, onTap: () => setState(() => _isStudentMarksExpanded = !_isStudentMarksExpanded), primaryColor: primaryColor, textInactive: textInactive),
         AnimatedSize(
           duration: const Duration(milliseconds: 200),
           child: _isStudentMarksExpanded
@@ -396,7 +382,7 @@ class _SidebarState extends State<Sidebar> {
   Widget _buildAdminDropdown(BuildContext context, Color primaryColor, Color textInactive) {
     return Column(
       children: [
-        _buildDropdownHeader(label: "management", icon: EvaIcons.shieldOutline, isExpanded: _isAdminExpanded, onTap: () => setState(() => _isAdminExpanded = !_isAdminExpanded), primaryColor: primaryColor, textInactive: textInactive),
+        _buildDropdownHeader(label: "management", icon: Remix.shield_check_line, isExpanded: _isAdminExpanded, onTap: () => setState(() => _isAdminExpanded = !_isAdminExpanded), primaryColor: primaryColor, textInactive: textInactive),
         AnimatedSize(
           duration: const Duration(milliseconds: 200),
           child: _isAdminExpanded

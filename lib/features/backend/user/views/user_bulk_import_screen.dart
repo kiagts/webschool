@@ -368,56 +368,58 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
                                   height: controller.isLoading.value ? null : 0,
                                   curve: Curves.easeInOut,
                                   child: controller.isLoading.value
-                                      ? Container(
-                                          padding: const EdgeInsets.all(16),
-                                          margin: const EdgeInsets.only(bottom: kSpacing),
-                                          decoration: BoxDecoration(
-                                            color: Theme.of(context).primaryColor.withOpacity(0.05),
-                                            borderRadius: BorderRadius.circular(12),
-                                            border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.2)),
-                                          ),
-                                          child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            children: [
-                                              Row(
-                                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                                children: [
-                                                  Text(
-                                                    'Memproses...',
-                                                    style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
-                                                  ),
-                                                  Text(
-                                                    '${controller.currentIndex.value} / ${controller.importedData.length - 1}',
-                                                    style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
-                                                  ),
-                                                ],
-                                              ),
-                                              const SizedBox(height: 8),
-                                              ClipRRect(
-                                                borderRadius: BorderRadius.circular(10),
-                                                child: LinearProgressIndicator(
-                                                  value: controller.uploadProgress.value,
-                                                  minHeight: 8,
-                                                  backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
-                                                  valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).primaryColor),
-                                                ),
-                                              ),
-                                              const SizedBox(height: 8),
-                                              Row(
-                                                children: [
-                                                  Icon(Remix.loader_4_line, size: 14, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
-                                                  const SizedBox(width: 8),
-                                                  Expanded(
-                                                    child: Text(
-                                                      'Sedang menyimpan: ${controller.currentProcessingName.value}',
-                                                      style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
-                                                      maxLines: 1,
-                                                      overflow: TextOverflow.ellipsis,
+                                      ? Obx(
+                                          () => Container(
+                                            padding: const EdgeInsets.all(16),
+                                            margin: const EdgeInsets.only(bottom: kSpacing),
+                                            decoration: BoxDecoration(
+                                              color: Theme.of(context).primaryColor.withOpacity(0.05),
+                                              borderRadius: BorderRadius.circular(12),
+                                              border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.2)),
+                                            ),
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Row(
+                                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                                  children: [
+                                                    Text(
+                                                      'Memproses...',
+                                                      style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
                                                     ),
+                                                    Text(
+                                                      '${controller.currentIndex.value} / ${controller.importedData.length - 1}',
+                                                      style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
+                                                    ),
+                                                  ],
+                                                ),
+                                                const SizedBox(height: 8),
+                                                ClipRRect(
+                                                  borderRadius: BorderRadius.circular(10),
+                                                  child: LinearProgressIndicator(
+                                                    value: controller.uploadProgress.value,
+                                                    minHeight: 8,
+                                                    backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
+                                                    valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).primaryColor),
                                                   ),
-                                                ],
-                                              ),
-                                            ],
+                                                ),
+                                                const SizedBox(height: 8),
+                                                Row(
+                                                  children: [
+                                                    Icon(Remix.loader_4_line, size: 14, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                                                    const SizedBox(width: 8),
+                                                    Expanded(
+                                                      child: Text(
+                                                        'Sedang menyimpan: ${controller.currentProcessingName.value}',
+                                                        style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow.ellipsis,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ],
+                                            ),
                                           ),
                                         )
                                       : const SizedBox.shrink(),
@@ -548,6 +550,7 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
                                   alignment: Alignment.centerRight,
                                   child: DynamicButton(
                                     onTap: (controller.userType.value == null || (controller.userType.value == UserType.student && controller.selectedClassroom.value == null)) ? null : () => controller.saveImport(context: context),
+                                    isLoading: controller.isLoading.value,
                                     builder: (isHovered) => Text(
                                       AppHelper.translate('import').toTitleCase(),
                                       style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),

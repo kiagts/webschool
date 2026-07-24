@@ -28,7 +28,6 @@ class TextLessonFormScreen extends StatefulWidget {
 
 class _TextLessonFormScreenState extends State<TextLessonFormScreen> {
   late TextLessonFormController controller;
-  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
 
   // --- AI Overlay Status Tracker ---
   late Worker _aiWorker;
@@ -367,7 +366,7 @@ class _TextLessonFormScreenState extends State<TextLessonFormScreen> {
             child: Obx(
               () => DynamicButton(
                 onTap: () {
-                  if (_formKey.currentState!.validate()) controller.saveData(context);
+                  controller.saveData(context);
                 },
                 backgroundColor: primaryColor,
                 borderRadius: BorderRadius.circular(8),
@@ -422,7 +421,7 @@ class _TextLessonFormScreenState extends State<TextLessonFormScreen> {
                   SingleChildScrollView(
                     physics: const BouncingScrollPhysics(),
                     padding: EdgeInsets.all(isDesktop ? 32 : 16).copyWith(bottom: MediaQuery.of(context).padding.bottom + 60),
-                    child: Form(key: _formKey, child: bodyContent()),
+                    child: Form(key: controller.formKey, child: bodyContent()),
                   ),
                   Obx(() {
                     if (controller.firstLoading.value) {

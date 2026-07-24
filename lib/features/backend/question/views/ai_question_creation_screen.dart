@@ -53,12 +53,13 @@ class _AiQuestionCreationScreenState extends State<AiQuestionCreationScreen> {
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         backgroundColor: Theme.of(context).cardColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text("Select Folder", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
         contentPadding: const EdgeInsets.only(top: 16, bottom: 8),
         content: SizedBox(
-          width: double.maxFinite,
+          width: 600,
           child: ListView(
             shrinkWrap: true,
             padding: EdgeInsets.zero,

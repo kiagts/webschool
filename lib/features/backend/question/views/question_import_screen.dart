@@ -53,19 +53,22 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(
+        // 🔹 1. Kurangi padding luar agar bisa full-width di HP
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         backgroundColor: Theme.of(context).cardColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text("Select Folder", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
         contentPadding: const EdgeInsets.only(top: 16, bottom: 8),
         content: SizedBox(
-          width: double.maxFinite,
+          // 🔹 2. Set lebar ke 600 (di desktop/tablet max 600px, di mobile otomatis menyesuaikan lebar layar minus insetPadding)
+          width: 600,
           child: ListView(
             shrinkWrap: true,
             padding: EdgeInsets.zero,
             children: [
               InkWell(
                 onTap: () {
-                  controller.selectedQuestionGroup.value = null; // Memilih root jika diizinkan (pada import wajib pilih folder, tapi kita kasih opsi root jika logic Anda mendukung)
+                  controller.selectedQuestionGroup.value = null;
                   Navigator.pop(dialogCtx);
                 },
                 child: Padding(

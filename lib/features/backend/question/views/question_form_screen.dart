@@ -14,8 +14,6 @@ import 'package:markdown/markdown.dart' as md;
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
-import 'package:skulhub/features/backend/question/helpers/question_helper.dart';
-import 'package:skulhub/models/question/question_group_model.dart';
 import 'package:skulhub/models/question/question_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dropdown_search_field_widget.dart';
@@ -345,11 +343,12 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
       context: context,
       builder: (dialogCtx) => AlertDialog(
         backgroundColor: Theme.of(context).cardColor,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text("Select Folder", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
         contentPadding: const EdgeInsets.only(top: 16, bottom: 8),
         content: SizedBox(
-          width: double.maxFinite,
+          width: 600,
           child: ListView(
             shrinkWrap: true,
             padding: EdgeInsets.zero,

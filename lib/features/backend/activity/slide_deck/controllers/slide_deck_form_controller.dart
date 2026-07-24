@@ -1,6 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:openai_dart/openai_dart.dart';
 import 'package:get/get.dart';
@@ -22,7 +21,6 @@ import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
-import 'package:skulhub/utils/ui/app_dialog.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class SlideDeckFormController extends GetxController {
@@ -35,8 +33,6 @@ class SlideDeckFormController extends GetxController {
     this.activity,
     required this.context,
   });
-
-  final formKey = GlobalKey<FormBuilderState>();
   final titleController = TextEditingController();
   final briefDescriptionController = TextEditingController();
   final selectedModule = Rxn<Module>();

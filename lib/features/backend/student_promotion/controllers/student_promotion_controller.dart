@@ -28,13 +28,18 @@ class StudentPromotionController extends GetxController {
   // Target Individu
   final individualTargets = <String, ClassroomModel>{}.obs;
 
-  // Students List
+  // Students List & Search
   final sourceStudents = RxList<StudentAdmissionModel>([]);
   final selectedAdmissions = <String>[].obs;
+  final searchQuery = ''.obs;
 
   // Data Validasi (Di-fetch di background)
   final targetYearAdmissions = <String, List<StudentAdmissionModel>>{}.obs;
   final isCheckingTarget = RxBool(false);
+
+  // Daftar Siswa di Kelas Target (Untuk tampilan panel kanan di layar desktop)
+  final targetClassStudents = <StudentAdmissionModel>[].obs;
+  final isLoadingTarget = RxBool(false);
 
   // States
   final isLoading = RxBool(false);
@@ -60,9 +65,11 @@ class StudentPromotionController extends GetxController {
       selectedAdmissions.clear();
       _fetchTargetYearAdmissions();
     });
+
     ever(targetClassroom, (_) {
       individualTargets.clear();
       _cleanUpSelections();
+      fetchTargetClassStudents(); // Panggil data siswa target untuk panel kanan
     });
 
     // Validasi ulang target siswa yang baru di-fetch
@@ -103,8 +110,15 @@ class StudentPromotionController extends GetxController {
     }
   }
 
+  // Getter untuk list siswa yang sudah di-filter via pencarian lokal
+  List<StudentAdmissionModel> get filteredStudents {
+    if (searchQuery.value.trim().isEmpty) return sourceStudents;
+    return sourceStudents.where((s) => (s.name ?? '').toLowerCase().contains(searchQuery.value.trim().toLowerCase())).toList();
+  }
+
   Future<void> fetchSourceStudents() async {
-    if (sourceRunningYear.value == null || sourceClassroom.value == null) {
+    // Kelas opsional, yang wajib hanya Tahun Ajaran
+    if (sourceRunningYear.value == null) {
       sourceStudents.clear();
       selectedAdmissions.clear();
       individualTargets.clear();
@@ -114,9 +128,21 @@ class StudentPromotionController extends GetxController {
 
     isLoading.value = true;
     try {
-      final snap = await dbRefs.studentAdmissionRef.where('running_year', isEqualTo: sourceRunningYear.value).where('classroom_id', isEqualTo: sourceClassroom.value!.id).where('admission_status', isEqualTo: 'active').orderBy('name').get();
+      Query query = dbRefs.studentAdmissionRef.where('running_year', isEqualTo: sourceRunningYear.value).where('admission_status', isEqualTo: 'active');
 
-      sourceStudents.value = snap.docs.map((doc) => StudentAdmissionModel.fromFirestore(doc)).toList();
+      // Jika kelas dipilih, tambahkan filter kelas
+      if (sourceClassroom.value != null) {
+        query = query.where('classroom_id', isEqualTo: sourceClassroom.value!.id);
+      }
+
+      final snap = await query.get();
+
+      final students = snap.docs.map((doc) => StudentAdmissionModel.fromFirestore(doc)).toList();
+
+      // Sort client-side berdasarkan nama
+      students.sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
+
+      sourceStudents.value = students;
       selectedAdmissions.clear();
       individualTargets.clear();
     } catch (e) {
@@ -124,6 +150,29 @@ class StudentPromotionController extends GetxController {
       if (context.mounted) AppSnackbar.error(context, 'Gagal mengambil data siswa.');
     } finally {
       isLoading.value = false;
+    }
+  }
+
+  // Mengambil daftar siswa yang sudah ada di dalam kelas target (panel kanan)
+  Future<void> fetchTargetClassStudents() async {
+    if (targetRunningYear.value == null || targetClassroom.value == null) {
+      targetClassStudents.clear();
+      return;
+    }
+
+    isLoadingTarget.value = true;
+    try {
+      final snap = await dbRefs.studentAdmissionRef.where('running_year', isEqualTo: targetRunningYear.value).where('admission_status', isEqualTo: 'active').where('classroom_id', isEqualTo: targetClassroom.value!.id).get();
+
+      final students = snap.docs.map((doc) => StudentAdmissionModel.fromFirestore(doc)).toList();
+
+      // Sort client-side
+      students.sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
+      targetClassStudents.value = students;
+    } catch (e) {
+      debugPrint('Error fetching target class students: $e');
+    } finally {
+      isLoadingTarget.value = false;
     }
   }
 
@@ -139,7 +188,6 @@ class StudentPromotionController extends GetxController {
       final map = <String, List<StudentAdmissionModel>>{};
       final userIds = sourceStudents.map((s) => s.userId).whereType<String>().toSet().toList();
 
-      // Chunking per 30 data (Batas maksimal 'whereIn' Firebase)
       for (var i = 0; i < userIds.length; i += 30) {
         final end = (i + 30 < userIds.length) ? i + 30 : userIds.length;
         final chunk = userIds.sublist(i, end);
@@ -162,7 +210,7 @@ class StudentPromotionController extends GetxController {
     }
   }
 
-  // Cek apakah siswa diizinkan dipilih, jika tidak kembalikan pesan errornya
+  // Cek duplikat atau kondisi tidak valid
   String? getDisableReason(StudentAdmissionModel student) {
     if (targetRunningYear.value == null || targetClassroom.value == null) return 'Pilih Target Kelas di atas';
 
@@ -176,8 +224,16 @@ class StudentPromotionController extends GetxController {
     final bool supportsDualPaths = setting.schoolSetting.value?.supportsDualPaths ?? false;
     final int maxAllowedPaths = supportsDualPaths ? 2 : 1;
 
-    if (existing.length >= maxAllowedPaths) return 'Limit maksimum kelas ($maxAllowedPaths) tercapai';
-    if (existing.any((e) => e.classroomId == specificTarget.id)) return 'Sudah aktif di ${specificTarget.name}';
+    // Jika sudah ada data di tahun target dan mencapai limit, tampilkan nama kelasnya
+    if (existing.length >= maxAllowedPaths) {
+      final classNames = existing.map((e) => e.className ?? 'Kelas Tidak Diketahui').join(' & ');
+      return 'Sudah aktif di $classNames';
+    }
+
+    // Jika belum mencapai limit tapi sudah terdaftar di kelas target yang dipilih saat ini
+    if (existing.any((e) => e.classroomId == specificTarget.id)) {
+      return 'Sudah aktif di ${specificTarget.name}';
+    }
 
     return null;
   }
@@ -186,7 +242,7 @@ class StudentPromotionController extends GetxController {
     final invalidIds = selectedAdmissions.where((id) {
       final student = sourceStudents.firstWhereOrNull((s) => s.id == id);
       if (student == null) return true;
-      return getDisableReason(student) != null; // Invalid jika punya disable reason
+      return getDisableReason(student) != null;
     }).toList();
 
     for (var id in invalidIds) {
@@ -201,7 +257,8 @@ class StudentPromotionController extends GetxController {
     }
 
     if (selectAll) {
-      final validIds = sourceStudents.where((s) => getDisableReason(s) == null).map((e) => e.id!).toList();
+      // Pilih semua siswa valid berdasarkan hasil filter pencarian
+      final validIds = filteredStudents.where((s) => getDisableReason(s) == null).map((e) => e.id!).toList();
       selectedAdmissions.assignAll(validIds);
     } else {
       selectedAdmissions.clear();
@@ -225,7 +282,6 @@ class StudentPromotionController extends GetxController {
     individualTargets[studentId] = classroom;
   }
 
-  // Mengembalikan hasil Laporan Detail
   Future<Map<String, List<Map<String, dynamic>>>?> promoteStudents() async {
     if (selectedAdmissions.isEmpty) return null;
     if (targetRunningYear.value == null || targetClassroom.value == null) {
@@ -249,7 +305,6 @@ class StudentPromotionController extends GetxController {
       for (var student in studentsToPromote) {
         final specificTarget = individualTargets[student.id] ?? targetClassroom.value!;
 
-        // Pengecekan ulang sebagai fallback aman (Backend Rules)
         if (sourceRunningYear.value == targetRunningYear.value && sourceClassroom.value?.id == specificTarget.id) {
           skips.add({'name': student.name, 'reason': 'Tujuan & Asal Sama'});
           continue;
@@ -257,7 +312,7 @@ class StudentPromotionController extends GetxController {
 
         final existingAdmissions = targetYearAdmissions[student.userId] ?? [];
         if (existingAdmissions.length >= maxAllowedPaths) {
-          skips.add({'name': student.name, 'reason': 'Limit Jalur Tercapai'});
+          skips.add({'name': student.name, 'reason': 'Limit Kelas Tercapai'});
           continue;
         }
 
@@ -299,8 +354,9 @@ class StudentPromotionController extends GetxController {
       selectedAdmissions.clear();
       individualTargets.clear();
 
-      // Refresh state memori agar validasi di background tetap terupdate
+      // Refresh state memori agar data validasi dan panel kanan terupdate otomatis
       _fetchTargetYearAdmissions();
+      fetchTargetClassStudents();
 
       return {'successes': successes, 'skips': skips};
     } catch (e) {

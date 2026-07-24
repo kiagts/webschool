@@ -389,7 +389,7 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
       final rulesSnap = await dbRefs.attendanceRuleRef.get();
       if (rulesSnap.exists) {
         final rules = InstitutionAttendanceModel.fromFirestore(rulesSnap);
-        final dayName = DateFormat('EEEE').format(_trueSchoolTime).toLowerCase();
+        final dayName = DateFormat('EEEE', 'en_US').format(_trueSchoolTime).toLowerCase();
         final ruleForToday = rules.studentRule.dailyRules[dayName];
 
         if (ruleForToday == null || !ruleForToday.isActive) {

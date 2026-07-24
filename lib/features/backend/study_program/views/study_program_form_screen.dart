@@ -29,8 +29,45 @@ class StudyProgramFormScreen extends StatefulWidget {
 class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
   StudyProgramFormController get controller => Get.put(StudyProgramFormController(spId: widget.studyProgramId));
 
+  late Worker _aiWorker;
+  bool _isDialogShowing = false;
+
+  @override
+  void initState() {
+    super.initState();
+
+    // Memicu Full Screen Dialog untuk Overlay AI
+    _aiWorker = ever(controller.isGeneratingAi, (bool isGenerating) {
+      if (isGenerating) {
+        _isDialogShowing = true;
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          useRootNavigator: true,
+          useSafeArea: false,
+          barrierColor: Colors.transparent,
+          builder: (context) => WillPopScope(
+            onWillPop: () async => false,
+            child: Material(
+              type: MaterialType.transparency,
+              child: _AiThinkingOverlay(language: controller.selectedAiLanguage.value),
+            ),
+          ),
+        ).then((_) {
+          _isDialogShowing = false;
+        });
+      } else {
+        if (_isDialogShowing && mounted) {
+          Navigator.of(context, rootNavigator: true).pop();
+          _isDialogShowing = false;
+        }
+      }
+    });
+  }
+
   @override
   void dispose() {
+    _aiWorker.dispose();
     Get.delete<StudyProgramFormController>();
     super.dispose();
   }
@@ -76,14 +113,12 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // === THEME ADAPTATION VARIABLES ===
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final bool isDesktop = ResponsiveBuilder.isDesktop(context);
     final Color primaryColor = Theme.of(context).primaryColor;
     final Color scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
     final Color cardBg = Theme.of(context).cardColor;
 
-    // Adaptive colors based on theme
     final Color textMain = isDark ? Colors.white : Colors.black87;
     final Color textSub = isDark ? Colors.white70 : Colors.grey.shade600;
     final Color borderColor = isDark ? const Color(0xFF35384B) : Colors.grey.shade200;
@@ -94,7 +129,6 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // === HEADER FORM ===
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -123,6 +157,10 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
           ),
           const SizedBox(height: 32),
 
+          // === FULL WIDTH UPLOAD SYLLABUS (DIPINDAHKAN KE ATAS) ===
+          _buildSyllabusUploadField(textMain, textSub, borderColor, inputBg, primaryColor),
+          const SizedBox(height: 16),
+
           // === AI GENERATION SECTION ===
           _buildAiGenerationSection(isDark, primaryColor, cardBg, textMain, textSub, borderColor, inputBg),
           const SizedBox(height: 24),
@@ -135,10 +173,6 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
           _futuristicInputField(AppHelper.translate('title'), controller.titleController, isDark: isDark, textSub: textSub, inputBg: inputBg),
           const SizedBox(height: 16),
           _futuristicInputField(AppHelper.translate('brief_description'), controller.briefDescriptionController, maxLines: 3, isDark: isDark, textSub: textSub, inputBg: inputBg),
-          const SizedBox(height: 16),
-
-          // === FULL WIDTH UPLOAD SYLLABUS ===
-          _buildSyllabusUploadField(textMain, textSub, borderColor, inputBg),
           const SizedBox(height: 24),
 
           // === RESPONSIVE TEACHER & RUNNING YEAR ===
@@ -161,14 +195,13 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
           ),
           const SizedBox(height: 16),
 
-          // MENGGUNAKAN OBX HANYA PADA BAGIAN LIST INI
           Obx(
             () => Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (int i = 0; i < controller.objectives.length; i++) ...[
                   _ObjectiveField(
-                    key: ValueKey(i), // ValueKey menjaga state TextFormField agar tidak di-rebuild ulang saat mengetik
+                    key: ValueKey(i),
                     index: i,
                     initialValue: controller.objectives[i],
                     onChanged: (val) => controller.objectives[i] = val,
@@ -233,7 +266,6 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
       );
     }
 
-    // PENGHAPUSAN OBX GLOBAL UNTUK MENCEGAH UI CRASH DAN LAG
     return Scaffold(
       backgroundColor: scaffoldBg,
       appBar: AppBar(
@@ -254,7 +286,7 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 800),
             child: Container(
-              height: double.infinity, // Full height layout ke bawah layar
+              height: double.infinity,
               margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
               decoration: BoxDecoration(
                 color: cardBg,
@@ -273,8 +305,6 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
                       padding: EdgeInsets.all(isDesktop ? 32 : 24).copyWith(bottom: MediaQuery.of(context).padding.bottom + 60),
                       child: bodyContent(),
                     ),
-
-                    // Loading Overlay Obx terpisah
                     Obx(() {
                       if (controller.firstLoading.value || !controller.firestoreRefs.isInitialized.value) {
                         return Container(
@@ -294,6 +324,58 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
     );
   }
 
+  Widget _buildSyllabusUploadField(Color textMain, Color textSub, Color borderColor, Color inputBg, Color primaryColor) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Unggah File Silabus (Opsional, PDF disarankan untuk AI)',
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.3),
+        ),
+        const SizedBox(height: 6),
+        InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => controller.pickSyllabusAndExtractText(context),
+          child: Container(
+            height: 45,
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(
+              color: inputBg,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: borderColor),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Obx(
+                    () => Text(
+                      controller.syllabusFileName.value.isNotEmpty ? controller.syllabusFileName.value : 'Pilih File Silabus...',
+                      style: TextStyle(fontSize: 13, color: controller.syllabusFileName.value.isNotEmpty ? textMain : textSub),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+                Obx(() {
+                  if (controller.isExtractingPdf.value) {
+                    return SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: primaryColor),
+                    );
+                  }
+                  return Icon(Remix.upload_cloud_2_line, color: textSub, size: 18);
+                }),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildAiGenerationSection(bool isDark, Color primaryColor, Color cardBg, Color textMain, Color textSub, Color borderColor, Color inputBg) {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -310,7 +392,7 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
               Icon(Remix.magic_line, color: primaryColor, size: 18),
               const SizedBox(width: 8),
               Text(
-                AppHelper.translate('generate_with_ai').toTitleCase(),
+                'Generate dengan AI',
                 style: TextStyle(color: primaryColor, fontWeight: FontWeight.bold, fontSize: 13),
               ),
             ],
@@ -320,7 +402,7 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
             controller: controller.aiPromptController,
             decoration: AppDecoration.customInputDecoration(
               context,
-              hintText: 'e.g., The French Revolution: Causes and Effects',
+              hintText: 'Ketik instruksi tambahan jika perlu (kosongkan jika sudah unggah silabus)',
               bgColor: isDark ? cardBg : Colors.white,
             ),
             style: AppDecoration.inputTextStyle(context),
@@ -344,7 +426,7 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
                     underline: const SizedBox(),
                     icon: Icon(Remix.arrow_down_s_line, size: 16, color: textSub),
                     dropdownColor: cardBg,
-                    items: ['English', 'Indonesian']
+                    items: ['Indonesian', 'English']
                         .map(
                           (lang) => DropdownMenuItem(
                             value: lang,
@@ -368,9 +450,9 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
                     children: [
                       const Icon(Remix.sparkling_line, color: Colors.white, size: 14),
                       const SizedBox(width: 6),
-                      Text(
-                        AppHelper.translate('generate'),
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                      const Text(
+                        'Generate',
+                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
                       ),
                     ],
                   ),
@@ -380,55 +462,6 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildSyllabusUploadField(Color textMain, Color textSub, Color borderColor, Color inputBg) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          AppHelper.translate('syllabus_file').toTitleCase(),
-          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.3),
-        ),
-        const SizedBox(height: 6),
-        InkWell(
-          borderRadius: BorderRadius.circular(8),
-          onTap: () async {
-            final file = await StorageService.pickFile(allowedType: ['pdf', 'doc', 'docx']);
-            if (file != null) {
-              controller.syllabusFile.value = file;
-              controller.syllabusFileName.value = file.name;
-            }
-          },
-          child: Container(
-            height: 45,
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(
-              color: inputBg,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: borderColor),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Obx(
-                    () => Text(
-                      controller.syllabusFileName.value.isNotEmpty ? controller.syllabusFileName.value : AppHelper.translate('upload_syllabus'),
-                      style: TextStyle(fontSize: 13, color: controller.syllabusFileName.value.isNotEmpty ? textMain : textSub),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-                Icon(Remix.upload_cloud_2_line, color: textSub, size: 18),
-              ],
-            ),
-          ),
-        ),
-      ],
     );
   }
 
@@ -752,10 +785,6 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
   );
 }
 
-// === KOMPONEN STATEFUL UNTUK OBJECTIVE FIELD ===
-// Berfungsi untuk mengelola TextEditingController-nya sendiri
-// agar tidak tercipta ulang saat parent (Obx) me-rebuild list,
-// sehingga MENCEGAH KURSOR LOMPAT dan JANK saat mengetik.
 class _ObjectiveField extends StatefulWidget {
   final int index;
   final String initialValue;
@@ -790,7 +819,6 @@ class _ObjectiveFieldState extends State<_ObjectiveField> {
   @override
   void didUpdateWidget(covariant _ObjectiveField oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Jika value dari backend/parent terhapus, pastikan text di update
     if (oldWidget.initialValue != widget.initialValue && _ctrl.text != widget.initialValue) {
       _ctrl.text = widget.initialValue;
     }
@@ -848,6 +876,93 @@ class _ObjectiveFieldState extends State<_ObjectiveField> {
           ),
         ),
       ],
+    );
+  }
+}
+
+// === KOMPONEN OVERLAY UNTUK ANIMASI AI ===
+class _AiThinkingOverlay extends StatefulWidget {
+  final String language;
+
+  const _AiThinkingOverlay({super.key, required this.language});
+
+  @override
+  State<_AiThinkingOverlay> createState() => _AiThinkingOverlayState();
+}
+
+class _AiThinkingOverlayState extends State<_AiThinkingOverlay> with SingleTickerProviderStateMixin {
+  late AnimationController _animController;
+  late Animation<double> _scaleAnimation;
+  int _textIndex = 0;
+  final List<String> _thinkingMessages = ["Menganalisis file silabus...", "Menyusun kerangka kurikulum...", "Merumuskan deskripsi program...", "Mengekstrak tujuan pembelajaran...", "Menyelesaikan data..."];
+
+  @override
+  void initState() {
+    super.initState();
+    _animController = AnimationController(vsync: this, duration: const Duration(seconds: 1))..repeat(reverse: true);
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 1.2).animate(CurvedAnimation(parent: _animController, curve: Curves.easeInOut));
+    _startTextRotation();
+  }
+
+  void _startTextRotation() async {
+    while (mounted) {
+      await Future.delayed(const Duration(seconds: 2));
+      if (mounted) setState(() => _textIndex = (_textIndex + 1) % _thinkingMessages.length);
+    }
+  }
+
+  @override
+  void dispose() {
+    _animController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    String currentMsg = _thinkingMessages[_textIndex];
+    if (widget.language == 'English') {
+      currentMsg = ["Analyzing syllabus file...", "Structuring curriculum framework...", "Formulating program description...", "Extracting learning objectives...", "Finalizing data..."][_textIndex];
+    }
+
+    return Container(
+      width: double.infinity,
+      height: double.infinity,
+      color: Colors.black.withOpacity(0.4),
+      child: Center(
+        child: Container(
+          height: 250,
+          width: 250,
+          padding: const EdgeInsets.all(32),
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 20, spreadRadius: 5)],
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              ScaleTransition(
+                scale: _scaleAnimation,
+                child: Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.1), shape: BoxShape.circle),
+                  child: Icon(Remix.openai_fill, size: 48, color: Theme.of(context).primaryColor),
+                ),
+              ),
+              const SizedBox(height: 24),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 500),
+                child: Text(
+                  currentMsg,
+                  key: ValueKey<String>(currentMsg),
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

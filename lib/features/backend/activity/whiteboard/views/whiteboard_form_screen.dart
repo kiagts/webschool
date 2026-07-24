@@ -29,7 +29,6 @@ class WhiteboardFormScreen extends StatefulWidget {
 
 class _WhiteboardFormScreenState extends State<WhiteboardFormScreen> {
   late WhiteboardFormController controller;
-  final GlobalKey<FormBuilderState> _formKey = GlobalKey<FormBuilderState>();
 
   @override
   void initState() {
@@ -328,7 +327,7 @@ class _WhiteboardFormScreenState extends State<WhiteboardFormScreen> {
             child: Obx(
               () => DynamicButton(
                 onTap: () {
-                  if (_formKey.currentState!.validate()) controller.saveData(context);
+                  controller.saveData(context);
                 },
                 backgroundColor: primaryColor,
                 borderRadius: BorderRadius.circular(8),
@@ -383,14 +382,15 @@ class _WhiteboardFormScreenState extends State<WhiteboardFormScreen> {
                   SingleChildScrollView(
                     physics: const BouncingScrollPhysics(),
                     padding: EdgeInsets.all(isDesktop ? 32 : 16).copyWith(bottom: MediaQuery.of(context).padding.bottom + 60),
-                    child: FormBuilder(key: _formKey, child: bodyContent()),
+                    child: FormBuilder(key: controller.formKey, child: bodyContent()),
                   ),
                   Obx(() {
-                    if (controller.firstLoading.value)
+                    if (controller.firstLoading.value) {
                       return Container(
                         color: cardBg,
                         child: const Center(child: CupertinoActivityIndicator()),
                       );
+                    }
                     return const SizedBox.shrink();
                   }),
                 ],

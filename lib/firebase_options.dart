@@ -48,6 +48,16 @@ class DefaultFirebaseOptions {
     databaseURL: 'https://mediasekolah-1dfe4-default-rtdb.asia-southeast1.firebasedatabase.app',
     storageBucket: 'mediasekolah-1dfe4.appspot.com',
     measurementId: 'G-D3HJYEFX03',
+    ///////////////////////
+    // apiKey: "AIzaSyARTnyu9MiqyyODNZXynSpbEWJbUXZnNb8",
+    // authDomain: "sekolahub-c2999.firebaseapp.com",
+    // databaseURL: "https://sekolahub-c2999-default-rtdb.asia-southeast1.firebasedatabase.app",
+    // projectId: "sekolahub-c2999",
+    // storageBucket: "sekolahub-c2999.firebasestorage.app",
+    // messagingSenderId: "1033349595483",
+    // appId: "1:1033349595483:web:ce94a36287294c127c5a7e",
+    // measurementId: "G-8XHKTTF9H3",
+    ///////////////////////
     // apiKey: "AIzaSyATm7btiCZ7-XtZDiwpjBLwJZHuI0s4BDQ",
     // authDomain: "edtechng-ddfb6.firebaseapp.com",
     // databaseURL: "https://edtechng-ddfb6-default-rtdb.firebaseio.com",

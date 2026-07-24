@@ -1,4 +1,6 @@
+// study_program_curriculum_screen.dart
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
@@ -9,10 +11,12 @@ import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/shared_components/backend/widget/chip_button_widget.dart';
+import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/ui/app_dialog.dart';
+import 'package:skulhub/config/themes/app_decoration.dart';
 
 // --- Feature Imports ---
 import 'package:skulhub/features/backend/activity/assignment_grader/views/assignment_grader_form_screen.dart';
@@ -41,7 +45,9 @@ class StudyProgramCurriculumScreen extends StatefulWidget {
 class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScreen> {
   StudyProgramCurriculumController get controller => Get.put(StudyProgramCurriculumController(widget.studyProgramId), tag: widget.studyProgramId);
 
-  // Colors Palette
+  late Worker _aiWorker;
+  bool _isDialogShowing = false;
+
   final Color _primarySoft = const Color(0xFF5B8DEF);
 
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
@@ -52,13 +58,382 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
   Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
 
   @override
+  void initState() {
+    super.initState();
+
+    _aiWorker = ever(controller.isGeneratingAi, (bool isGenerating) {
+      if (isGenerating) {
+        _isDialogShowing = true;
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          useRootNavigator: true,
+          useSafeArea: false,
+          barrierColor: Colors.transparent,
+          builder: (context) => WillPopScope(
+            onWillPop: () async => false,
+            child: Material(
+              type: MaterialType.transparency,
+              child: _AiThinkingOverlay(loadingMessage: controller.aiLoadingMessage),
+            ),
+          ),
+        ).then((_) {
+          _isDialogShowing = false;
+        });
+      } else {
+        if (_isDialogShowing && mounted) {
+          Navigator.of(context, rootNavigator: true).pop();
+          _isDialogShowing = false;
+        }
+      }
+    });
+  }
+
+  @override
   void dispose() {
+    _aiWorker.dispose();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (Get.isRegistered<StudyProgramCurriculumController>(tag: widget.studyProgramId)) {
         Get.delete<StudyProgramCurriculumController>(tag: widget.studyProgramId);
       }
     });
     super.dispose();
+  }
+
+  void _showAiPromptDialog() {
+    controller.aiPromptController.clear();
+    final hasSyllabus = (controller.studyProgram.value?.syllabusUrl ?? '').isNotEmpty;
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: _cardBg,
+        surfaceTintColor: _cardBg,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        titlePadding: const EdgeInsets.only(top: 24, left: 24, right: 24, bottom: 8),
+        contentPadding: const EdgeInsets.only(left: 24, right: 24, bottom: 24, top: 16),
+        title: Row(
+          children: [
+            Icon(Remix.magic_line, color: _primarySoft, size: 20),
+            const SizedBox(width: 8),
+            Text(
+              'Generate Kurikulum AI',
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: _textMain),
+            ),
+          ],
+        ),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'AI akan membuat kerangka Modul dan Unit secara otomatis berdasarkan data Program Studi.',
+                style: TextStyle(color: _textSub, fontSize: 12),
+              ),
+              const SizedBox(height: 16),
+
+              // === BAGIAN SILABUS (TOGGLE & PREVIEW) ===
+              if (hasSyllabus)
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: _isDark ? _scaffoldBg : const Color(0xFFF9FAFB),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: _borderColor),
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(Remix.file_pdf_line, color: Colors.redAccent, size: 18),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Gunakan Silabus Terlampir',
+                                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: _textMain),
+                              ),
+                            ],
+                          ),
+                          Obx(
+                            () => CupertinoSwitch(
+                              value: controller.useSyllabus.value,
+                              onChanged: (val) => controller.useSyllabus.value = val,
+                              activeColor: _primarySoft,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 38,
+                        child: Obx(
+                          () => OutlinedButton.icon(
+                            onPressed: controller.isFetchingSyllabus.value
+                                ? null
+                                : () async {
+                                    final success = await controller.extractSyllabusText(context);
+                                    if (success) _showSyllabusPreviewDialog();
+                                  },
+                            icon: controller.isFetchingSyllabus.value ? SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: _primarySoft)) : const Icon(Remix.eye_line, size: 14),
+                            label: Text(
+                              controller.isFetchingSyllabus.value ? 'Memuat PDF...' : 'Preview Teks Silabus',
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: _textMain,
+                              side: BorderSide(color: _borderColor),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(color: Colors.orange.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+                  child: Row(
+                    children: [
+                      const Icon(Remix.information_line, color: Colors.orange, size: 16),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Tidak ada silabus PDF yang terlampir pada program studi ini. AI akan menggunakan detail program studi saja.',
+                          style: TextStyle(fontSize: 11, color: _textMain),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: controller.aiPromptController,
+                decoration: AppDecoration.customInputDecoration(context, hintText: 'Instruksi tambahan (misal: "Buatkan modul 12 minggu")', bgColor: _isDark ? _scaffoldBg : Colors.white),
+                style: AppDecoration.inputTextStyle(context),
+                maxLines: 2,
+              ),
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Container(
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: _isDark ? _scaffoldBg : Colors.white,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: _borderColor),
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Obx(
+                      () => DropdownButton<String>(
+                        value: controller.selectedAiLanguage.value,
+                        underline: const SizedBox(),
+                        icon: Icon(Remix.arrow_down_s_line, size: 16, color: _textSub),
+                        dropdownColor: _cardBg,
+                        items: ['Indonesian', 'English']
+                            .map(
+                              (lang) => DropdownMenuItem(
+                                value: lang,
+                                child: Text(lang, style: TextStyle(fontSize: 12, color: _textMain)),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (val) {
+                          if (val != null) controller.setAiLanguage(val);
+                        },
+                      ),
+                    ),
+                  ),
+                  SizedBox(
+                    height: 38,
+                    child: DynamicButton(
+                      onTap: () async {
+                        Navigator.pop(context);
+                        final success = await controller.generateCurriculumWithAi(context);
+                        if (success) _showPreviewDialog();
+                      },
+                      backgroundColor: _primarySoft,
+                      borderRadius: BorderRadius.circular(8),
+                      builder: (isHovered) => Row(
+                        children: [
+                          const Icon(Remix.sparkling_line, color: Colors.white, size: 14),
+                          const SizedBox(width: 6),
+                          const Text(
+                            'Generate',
+                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showSyllabusPreviewDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: _cardBg,
+        surfaceTintColor: _cardBg,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(
+          'Preview Hasil Ekstrak Silabus',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: _textMain),
+        ),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 500, maxHeight: 400),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: _isDark ? _scaffoldBg : const Color(0xFFF9FAFB),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: _borderColor),
+            ),
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: Text(
+                controller.aiPdfContextText.value.isNotEmpty ? controller.aiPdfContextText.value : "Teks kosong atau tidak terbaca.",
+                style: TextStyle(fontSize: 12, color: _textSub, height: 1.5),
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(
+              'Tutup',
+              style: TextStyle(color: _textMain, fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showPreviewDialog() {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        backgroundColor: _cardBg,
+        surfaceTintColor: _cardBg,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        titlePadding: const EdgeInsets.all(24),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+        actionsPadding: const EdgeInsets.all(24),
+        title: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: Colors.green.withOpacity(0.1), shape: BoxShape.circle),
+              child: const Icon(Remix.check_line, color: Colors.green, size: 28),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Kurikulum Berhasil Dibuat',
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 18, color: _textMain),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Tinjau struktur kurikulum sebelum menyimpan ke database.',
+              style: TextStyle(color: _textSub, fontSize: 12),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 500, maxHeight: 400),
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: Column(
+              children: controller.generatedPreview.asMap().entries.map((entry) {
+                final module = entry.value;
+                final units = (module['learning_units'] as List<dynamic>?) ?? [];
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: _isDark ? _scaffoldBg : const Color(0xFFF9FAFB),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: _borderColor),
+                  ),
+                  child: ExpansionTile(
+                    shape: const Border(),
+                    leading: Icon(EvaIcons.cube, color: Colors.blue.shade400, size: 20),
+                    title: Text(
+                      module['title'] ?? 'Tanpa Judul',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
+                    ),
+                    subtitle: Text(
+                      module['brief_description'] ?? '',
+                      style: TextStyle(fontSize: 11, color: _textSub),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    children: units.map((unit) {
+                      return Container(
+                        decoration: BoxDecoration(
+                          border: Border(top: BorderSide(color: _borderColor)),
+                        ),
+                        child: ListTile(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+                          leading: Icon(EvaIcons.bookOpenOutline, color: Colors.teal.shade400, size: 18),
+                          title: Text(
+                            unit['title'] ?? 'Tanpa Judul',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: _textMain),
+                          ),
+                          subtitle: Text(unit['brief_description'] ?? '', style: TextStyle(fontSize: 11, color: _textSub)),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              controller.generatedPreview.clear();
+              Navigator.pop(context);
+            },
+            child: const Text('Buang (Discard)', style: TextStyle(color: Colors.redAccent, fontSize: 13)),
+          ),
+          Obx(
+            () => DynamicButton(
+              onTap: () async {
+                await controller.saveGeneratedCurriculum(context);
+                if (mounted) Navigator.pop(context);
+              },
+              isLoading: controller.isLoading.value,
+              backgroundColor: _primarySoft,
+              borderRadius: BorderRadius.circular(8),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              builder: (isHovered) => const Text(
+                'Simpan ke Kurikulum',
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showCreateActivityDialog() {
@@ -210,7 +585,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1000),
             child: Container(
-              height: double.infinity, // Membentang penuh ke bawah layar (Full Height)
+              height: double.infinity,
               margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
               decoration: BoxDecoration(
                 color: _cardBg,
@@ -231,7 +606,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
                     ),
                     Divider(height: 1, color: _borderColor),
 
-                    // Main Scrollable List di tangani langsung oleh ListView tanpa padding Container
+                    // Main Scrollable List
                     Expanded(
                       child: controller.firstLoading.value
                           ? _buildLoading()
@@ -243,7 +618,6 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
                                 if (controller.roots.isEmpty) return _buildEmptyState();
 
                                 return ListView.builder(
-                                  // Padding diminimalkan agar ruang tengah lebih padat
                                   padding: EdgeInsets.fromLTRB(isDesktop ? 24 : 12, 16, isDesktop ? 24 : 12, 100),
                                   physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                                   itemCount: controller.roots.length,
@@ -254,7 +628,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
                                       node: controller.roots[index],
                                       controller: controller,
                                       onEdit: editEntity,
-                                      ancestorIsLast: const [], // Root tidak punya ancestor
+                                      ancestorIsLast: const [],
                                       isLast: isLastRoot,
                                     );
                                   },
@@ -297,6 +671,13 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
         EvaIcons.activity,
         Colors.orange,
         _showCreateActivityDialog,
+      ),
+      // --- AI Button Tambahan ---
+      _buildHeaderBtn(
+        'AI Generate',
+        Remix.sparkling_line,
+        Colors.purple,
+        _showAiPromptDialog,
       ),
     ];
 
@@ -412,8 +793,6 @@ class _CurriculumTreeItem extends StatelessWidget {
   final CurriculumEntity node;
   final StudyProgramCurriculumController controller;
   final Function(CurriculumEntity) onEdit;
-
-  // Variabel untuk melacak garis vertikal (Tree View)
   final List<bool> ancestorIsLast;
   final bool isLast;
 
@@ -437,21 +816,15 @@ class _CurriculumTreeItem extends StatelessWidget {
     final Color textMain = Theme.of(context).colorScheme.onSurface;
     final Color textSub = Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
 
-    // Warna SOLID tanpa opacity untuk mencegah warna bertumpuk jadi gelap/hitam
     final Color treeLineColor = isDark ? const Color(0xFF374151) : Colors.grey.shade300;
     final Color borderColor = isDark ? Colors.white.withOpacity(0.1) : Theme.of(context).dividerColor.withOpacity(0.2);
     final Color primaryColor = Theme.of(context).primaryColor;
-    final Color scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
 
-    // Background Module SOLID
     final Color solidModuleBg = Color.alphaBlend(primaryColor.withOpacity(isDark ? 0.1 : 0.06), Theme.of(context).cardColor);
 
     return Obx(() {
       controller.updateSignal.value;
       final isExpanded = controller.isExpanded(node.id);
-      final bool hasExpandedChildren = isContainer && isExpanded && node.children.isNotEmpty;
-
-      // INDENTASI RESPONSIF: Dipersempit sangat signifikan untuk Mobile agar tidak memakan ruang
       final double stepWidth = isDesktop ? 24.0 : 16.0;
 
       return Column(
@@ -461,7 +834,6 @@ class _CurriculumTreeItem extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // TREE LINE PAINTER
                 SizedBox(
                   width: (ancestorIsLast.length + 1) * stepWidth,
                   child: CustomPaint(
@@ -473,12 +845,9 @@ class _CurriculumTreeItem extends StatelessWidget {
                     ),
                   ),
                 ),
-
-                const SizedBox(width: 4), // Jarak tipis ekstra antara garis tree dengan card
-                // ACTUAL NODE CARD
+                const SizedBox(width: 4),
                 Expanded(
                   child: Padding(
-                    // Margin bawah dikecilkan untuk activity agar jauh lebih compact
                     padding: EdgeInsets.only(bottom: isContainer ? 8.0 : 4.0),
                     child: _buildNodeCard(context, isExpanded, isContainer, isModule, isUnit, textMain, textSub, borderColor, solidModuleBg),
                   ),
@@ -486,11 +855,8 @@ class _CurriculumTreeItem extends StatelessWidget {
               ],
             ),
           ),
-
-          // RENDER CHILDREN RECURSIVELY
           if (isExpanded && isContainer)
             if (node.children.isEmpty)
-              // Handle Empty Child
               IntrinsicHeight(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -530,7 +896,7 @@ class _CurriculumTreeItem extends StatelessWidget {
                   node: childNode,
                   controller: controller,
                   onEdit: onEdit,
-                  ancestorIsLast: [...ancestorIsLast, isLast], // Kirim rekam jejak posisi ke anak
+                  ancestorIsLast: [...ancestorIsLast, isLast],
                   isLast: childIsLast,
                 );
               }),
@@ -549,18 +915,16 @@ class _CurriculumTreeItem extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         hoverColor: textMain.withOpacity(0.02),
         child: Container(
-          // Padding dinamis: Activity jauh lebih tipis dan compact
           padding: EdgeInsets.symmetric(horizontal: isContainer ? 14 : 8, vertical: isContainer ? 12 : 8),
           decoration: BoxDecoration(
             color: isModule ? solidModuleBg : (isUnit ? Theme.of(context).scaffoldBackgroundColor : Colors.transparent),
             borderRadius: BorderRadius.circular(10),
-            // Border hanya diberikan pada Container (Module/Unit), Activity tanpa border (clean)
             border: isModule || isUnit ? Border.all(color: borderColor, width: 0.5) : null,
           ),
           child: Row(
             children: [
               _buildIcon(),
-              SizedBox(width: isContainer ? 12 : 8), // Tighter spacing for activity
+              SizedBox(width: isContainer ? 12 : 8),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -603,7 +967,6 @@ class _CurriculumTreeItem extends StatelessWidget {
     );
   }
 
-  // --- ICON DIPERBESAR SEDIKIT ---
   Widget _buildIcon() {
     if (node.type == CurriculumEntityType.module) {
       return Icon(EvaIcons.cube, color: Colors.blue.shade400, size: 22);
@@ -688,8 +1051,15 @@ class _CurriculumTreeItem extends StatelessWidget {
             onConfirm: () => controller.deleteEntity(entity: node, context: context),
           );
         }
+        if (val == 'generate_activities') {
+          controller.generateActivitiesForUnit(node, context);
+        }
       },
       itemBuilder: (context) => [
+        if (node.type == CurriculumEntityType.learningUnit) ...[
+          _buildPopupItem('generate_activities', Remix.sparkling_line, 'AI Generate Activities', colorOverride: Colors.purple),
+          PopupMenuDivider(height: 1, color: borderColor),
+        ],
         _buildPopupItem('edit', Remix.pencil_line, AppHelper.translate('edit')),
         PopupMenuDivider(height: 1, color: borderColor),
         _buildPopupItem('up', Remix.arrow_up_line, AppHelper.translate('move_up')),
@@ -700,18 +1070,19 @@ class _CurriculumTreeItem extends StatelessWidget {
     );
   }
 
-  PopupMenuItem<String> _buildPopupItem(String value, IconData icon, String text, {bool isDestructive = false}) {
+  PopupMenuItem<String> _buildPopupItem(String value, IconData icon, String text, {bool isDestructive = false, Color? colorOverride}) {
+    final finalColor = isDestructive ? Colors.redAccent : (colorOverride ?? Colors.grey[600]);
     return PopupMenuItem(
       value: value,
       height: 32,
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
         children: [
-          Icon(icon, size: 14, color: isDestructive ? Colors.redAccent : Colors.grey[600]),
+          Icon(icon, size: 14, color: finalColor),
           const SizedBox(width: 10),
           Text(
             text,
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: isDestructive ? Colors.redAccent : null),
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: finalColor),
           ),
         ],
       ),
@@ -719,35 +1090,24 @@ class _CurriculumTreeItem extends StatelessWidget {
   }
 }
 
-// =====================================================================
-// CUSTOM PAINTER UNTUK GARIS NODE TREE YANG MODERN & HALUS
-// =====================================================================
 class _TreeLinePainter extends CustomPainter {
   final List<bool> ancestorIsLast;
   final bool isLast;
   final Color lineColor;
   final double stepWidth;
 
-  _TreeLinePainter({
-    required this.ancestorIsLast,
-    required this.isLast,
-    required this.lineColor,
-    this.stepWidth = 24.0,
-  });
+  _TreeLinePainter({required this.ancestorIsLast, required this.isLast, required this.lineColor, this.stepWidth = 24.0});
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
       ..color = lineColor
-      ..strokeWidth =
-          1.0 // Garis tipis 1.0px (Solid tanpa opacity)
+      ..strokeWidth = 1.0
       ..style = PaintingStyle.stroke;
-
     final double halfStep = stepWidth / 2;
     final double halfHeight = size.height / 2;
-    final double radius = 10.0; // Radius lengkungan L-Shape
+    final double radius = 10.0;
 
-    // 1. Gambar garis vertikal passthrough untuk leluhur (ancestors)
     for (int i = 0; i < ancestorIsLast.length; i++) {
       if (!ancestorIsLast[i]) {
         double x = (i * stepWidth) + halfStep;
@@ -755,39 +1115,95 @@ class _TreeLinePainter extends CustomPainter {
       }
     }
 
-    // 2. Gambar garis untuk Node (Card) ini
     double currentX = (ancestorIsLast.length * stepWidth) + halfStep;
 
     if (!isLast) {
-      // Jika BUKAN item terakhir (T-Junction)
-      // Tarik garis lurus penuh dari atas ke bawah untuk menyambung.
       canvas.drawLine(Offset(currentX, 0), Offset(currentX, size.height), paint);
-
-      // Buat cabang ke kanan (T-Junction) dengan lengkungan kecil
-      final path = Path();
-      path.moveTo(currentX, halfHeight - radius);
-      path.quadraticBezierTo(currentX, halfHeight, currentX + radius, halfHeight);
-
-      // FIX OVERSHOOT: Berhenti pas di ujung lebar canvas (SizedBox)
-      path.lineTo(size.width, halfHeight);
+      final path = Path()
+        ..moveTo(currentX, halfHeight - radius)
+        ..quadraticBezierTo(currentX, halfHeight, currentX + radius, halfHeight)
+        ..lineTo(size.width, halfHeight);
       canvas.drawPath(path, paint);
     } else {
-      // JIKA INI BENAR-BENAR ITEM TERAKHIR (L-Shape):
-      // Tarik garis lurus dari atas dan BERHENTI TEPAT SEBELUM lengkungan dimulai.
-      // Ini menghentikan 'Ekor' dan overshoot ke bawah.
       canvas.drawLine(Offset(currentX, 0), Offset(currentX, halfHeight - radius), paint);
-
-      // Belok ke kanan (L-Curve sempurna)
-      final path = Path();
-      path.moveTo(currentX, halfHeight - radius);
-      path.quadraticBezierTo(currentX, halfHeight, currentX + radius, halfHeight);
-
-      // FIX OVERSHOOT: Berhenti pas di ujung lebar canvas (SizedBox)
-      path.lineTo(size.width, halfHeight);
+      final path = Path()
+        ..moveTo(currentX, halfHeight - radius)
+        ..quadraticBezierTo(currentX, halfHeight, currentX + radius, halfHeight)
+        ..lineTo(size.width, halfHeight);
       canvas.drawPath(path, paint);
     }
   }
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+// === KOMPONEN OVERLAY UNTUK ANIMASI AI ===
+class _AiThinkingOverlay extends StatefulWidget {
+  final RxString loadingMessage;
+
+  const _AiThinkingOverlay({super.key, required this.loadingMessage});
+
+  @override
+  State<_AiThinkingOverlay> createState() => _AiThinkingOverlayState();
+}
+
+class _AiThinkingOverlayState extends State<_AiThinkingOverlay> with SingleTickerProviderStateMixin {
+  late AnimationController _animController;
+  late Animation<double> _scaleAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _animController = AnimationController(vsync: this, duration: const Duration(seconds: 1))..repeat(reverse: true);
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 1.2).animate(CurvedAnimation(parent: _animController, curve: Curves.easeInOut));
+  }
+
+  @override
+  void dispose() {
+    _animController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      height: double.infinity,
+      color: Colors.black.withOpacity(0.4),
+      child: Center(
+        child: Container(
+          height: 250,
+          width: 250,
+          padding: const EdgeInsets.all(32),
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 20, spreadRadius: 5)],
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              ScaleTransition(
+                scale: _scaleAnimation,
+                child: Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.1), shape: BoxShape.circle),
+                  child: Icon(Remix.openai_fill, size: 48, color: Theme.of(context).primaryColor),
+                ),
+              ),
+              const SizedBox(height: 24),
+              Obx(
+                () => Text(
+                  widget.loadingMessage.value,
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

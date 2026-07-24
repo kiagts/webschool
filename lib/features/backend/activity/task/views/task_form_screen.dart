@@ -34,7 +34,6 @@ class TaskFormScreen extends StatefulWidget {
 
 class _TaskFormScreenState extends State<TaskFormScreen> {
   late TaskFormController controller;
-  final GlobalKey<FormBuilderState> _formKey = GlobalKey<FormBuilderState>();
 
   // --- Tambahan: Worker untuk memantau status AI dan menampilkan Dialog ---
   late Worker _aiWorker;
@@ -686,7 +685,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
             child: Obx(
               () => DynamicButton(
                 onTap: () {
-                  if (_formKey.currentState!.validate()) controller.saveData(context);
+                  controller.saveData(context);
                 },
                 backgroundColor: primaryColor,
                 borderRadius: BorderRadius.circular(6),
@@ -740,7 +739,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
                 padding: EdgeInsets.all(isDesktop ? 24 : 16).copyWith(bottom: MediaQuery.of(context).padding.bottom + 40),
-                child: FormBuilder(key: _formKey, child: bodyContent()),
+                child: FormBuilder(key: controller.formKey, child: bodyContent()),
               ),
             ),
           ),

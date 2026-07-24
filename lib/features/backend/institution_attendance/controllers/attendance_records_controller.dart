@@ -152,7 +152,7 @@ class AttendanceRecordsController extends GetxController {
         final rulesSnap = await dbRefs.attendanceRuleRef.get();
         if (rulesSnap.exists) {
           final rules = InstitutionAttendanceModel.fromFirestore(rulesSnap);
-          final dayName = DateFormat('EEEE').format(selectedDate.value).toLowerCase();
+          final dayName = DateFormat('EEEE', 'en_US').format(selectedDate.value).toLowerCase();
 
           final ruleForToday = rules.studentRule.dailyRules[dayName];
 

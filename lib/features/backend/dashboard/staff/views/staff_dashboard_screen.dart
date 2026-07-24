@@ -226,7 +226,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         final timeNow = _trueSchoolTime;
         final dateString = DateFormat('dd MMMM yyyy').format(timeNow);
         final timeString = DateFormat('HH:mm:ss').format(timeNow);
-        final dayString = DateFormat('EEEE').format(timeNow);
+        final dayString = DateFormat('EEEE', 'en_US').format(timeNow);
         final softAccent = const Color(0xFF6C91F2);
 
         return Column(

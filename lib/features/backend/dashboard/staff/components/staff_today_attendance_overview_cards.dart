@@ -126,7 +126,7 @@ class StaffTodayAttendanceOverviewController extends GetxController {
         final rulesSnap = await dbRefs.attendanceRuleRef.get();
         if (rulesSnap.exists) {
           final rules = InstitutionAttendanceModel.fromFirestore(rulesSnap);
-          final dayName = DateFormat('EEEE').format(today).toLowerCase();
+          final dayName = DateFormat('EEEE', 'en_US').format(today).toLowerCase();
 
           final ruleForToday = rules.studentRule.dailyRules[dayName];
 

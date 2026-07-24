@@ -35,7 +35,6 @@ class QuizFormScreen extends StatefulWidget {
 
 class _QuizFormScreenState extends State<QuizFormScreen> {
   late QuizFormController controller;
-  final GlobalKey<FormBuilderState> _formKey = GlobalKey<FormBuilderState>();
 
   @override
   void initState() {
@@ -713,7 +712,7 @@ class _QuizFormScreenState extends State<QuizFormScreen> {
             child: Obx(
               () => DynamicButton(
                 onTap: () {
-                  if (_formKey.currentState!.validate()) controller.saveData(context);
+                  controller.saveData(context);
                 },
                 backgroundColor: primaryColor,
                 borderRadius: BorderRadius.circular(6),
@@ -769,16 +768,17 @@ class _QuizFormScreenState extends State<QuizFormScreen> {
                     physics: const BouncingScrollPhysics(),
                     padding: EdgeInsets.all(isDesktop ? 24 : 16).copyWith(bottom: MediaQuery.of(context).padding.bottom + 40),
                     child: FormBuilder(
-                      key: _formKey,
+                      key: controller.formKey,
                       child: bodyContent(),
                     ),
                   ),
                   Obx(() {
-                    if (controller.firstLoading.value)
+                    if (controller.firstLoading.value) {
                       return Container(
                         color: cardBg,
                         child: const Center(child: CupertinoActivityIndicator()),
                       );
+                    }
                     return const SizedBox.shrink();
                   }),
                 ],

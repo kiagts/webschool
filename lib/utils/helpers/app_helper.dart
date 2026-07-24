@@ -103,7 +103,7 @@ class AppHelper {
 
   static String dateFormat({required Timestamp? timestamp, required String format}) {
     if (timestamp == null) return '';
-    return DateFormat(format).format(timestamp.toDate());
+    return DateFormat(format, 'en_US').format(timestamp.toDate());
   }
 
   static Future<List> listTextToList(List<TextEditingController> listText) async {

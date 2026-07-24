@@ -29,7 +29,6 @@ class AssignmentGraderFormScreen extends StatefulWidget {
 
 class _AssignmentGraderFormScreenState extends State<AssignmentGraderFormScreen> {
   late AssignmentGraderFormController controller;
-  final GlobalKey<FormBuilderState> _formKey = GlobalKey<FormBuilderState>();
 
   // --- AI Overlay Status Tracker ---
   late Worker _aiWorker;
@@ -422,7 +421,7 @@ class _AssignmentGraderFormScreenState extends State<AssignmentGraderFormScreen>
             child: Obx(
               () => DynamicButton(
                 onTap: () {
-                  if (_formKey.currentState!.validate()) controller.saveData(context);
+                  controller.saveData(context);
                 },
                 backgroundColor: primaryColor,
                 borderRadius: BorderRadius.circular(8),
@@ -477,7 +476,7 @@ class _AssignmentGraderFormScreenState extends State<AssignmentGraderFormScreen>
                   SingleChildScrollView(
                     physics: const BouncingScrollPhysics(),
                     padding: EdgeInsets.all(isDesktop ? 32 : 16).copyWith(bottom: MediaQuery.of(context).padding.bottom + 60),
-                    child: FormBuilder(key: _formKey, child: bodyContent()),
+                    child: FormBuilder(key: controller.formKey, child: bodyContent()),
                   ),
                   Obx(() {
                     if (controller.firstLoading.value) {

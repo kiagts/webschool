@@ -1,10 +1,14 @@
 // study_program_form_controller.dart
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:openai_dart/openai_dart.dart';
+import 'package:syncfusion_flutter_pdf/pdf.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
@@ -14,7 +18,6 @@ import 'package:skulhub/models/teracher/teaching_assignment_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
@@ -34,9 +37,13 @@ class StudyProgramFormController extends GetxController {
   final TextEditingController titleController = TextEditingController();
   final TextEditingController briefDescriptionController = TextEditingController();
 
-  // Syllabus state for upload only
+  // Syllabus state for upload & AI
   final RxString syllabusFileName = ''.obs;
   final Rx<PlatformFile?> syllabusFile = Rx<PlatformFile?>(null);
+
+  // PDF Extraction State
+  final RxString aiPdfContextText = ''.obs;
+  final RxBool isExtractingPdf = false.obs;
 
   final RxList<String> objectives = <String>[].obs;
   final RxList<String> selectedClassIds = <String>[].obs;
@@ -55,9 +62,10 @@ class StudyProgramFormController extends GetxController {
   final RxList<ClassroomModel> classes = <ClassroomModel>[].obs;
   final RxList<SubjectModel> subjects = <SubjectModel>[].obs;
 
+  // AI Generation State
   final TextEditingController aiPromptController = TextEditingController();
   final RxBool isGeneratingAi = false.obs;
-  final RxString selectedAiLanguage = 'English'.obs;
+  final RxString selectedAiLanguage = 'Indonesian'.obs; // Default ke Indonesia
   OpenAIClient? openAIClient;
 
   StudyProgramFormController({this.spId});
@@ -94,7 +102,6 @@ class StudyProgramFormController extends GetxController {
 
   String _getDefaultRunningYear() => '${DateTime.now().year}-${DateTime.now().year + 1}';
 
-  // --- MENGAMBIL SUBJECT SESUAI TEACHER TERPILIH ---
   Future<void> loadSubjects() async {
     if (selectedTeacher.value == null) {
       subjects.clear();
@@ -121,7 +128,6 @@ class StudyProgramFormController extends GetxController {
     }
   }
 
-  // --- MENGAMBIL KELAS BERDASARKAN DUET TEACHER & SUBJECT ---
   Future<void> loadClasses() async {
     if (selectedTeacher.value == null || selectedSubject.value == null) {
       classes.clear();
@@ -183,6 +189,55 @@ class StudyProgramFormController extends GetxController {
     } finally {
       isLoading.value = false;
       firstLoading.value = false;
+    }
+  }
+
+  Future<void> pickSyllabusAndExtractText(BuildContext context) async {
+    try {
+      isExtractingPdf.value = true;
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf', 'doc', 'docx'],
+        withData: true,
+      );
+
+      if (result != null && result.files.isNotEmpty) {
+        final pickedFile = result.files.single;
+        syllabusFile.value = pickedFile;
+        syllabusFileName.value = pickedFile.name;
+
+        if (pickedFile.extension?.toLowerCase() == 'pdf') {
+          Uint8List? fileBytes;
+          if (kIsWeb) {
+            fileBytes = pickedFile.bytes;
+          } else {
+            if (pickedFile.bytes != null) {
+              fileBytes = pickedFile.bytes;
+            } else if (pickedFile.path != null) {
+              fileBytes = await File(pickedFile.path!).readAsBytes();
+            }
+          }
+
+          if (fileBytes != null) {
+            final document = PdfDocument(inputBytes: fileBytes);
+            final extractor = PdfTextExtractor(document);
+            String extractedText = extractor.extractText();
+            document.dispose();
+
+            if (extractedText.length > 15000) {
+              extractedText = extractedText.substring(0, 15000);
+            }
+            aiPdfContextText.value = extractedText;
+          }
+        } else {
+          aiPdfContextText.value = '';
+        }
+      }
+    } catch (e) {
+      debugPrint('Error extracting PDF: $e');
+      AppSnackbar.error(context, 'Gagal membaca file.');
+    } finally {
+      isExtractingPdf.value = false;
     }
   }
 
@@ -257,15 +312,51 @@ class StudyProgramFormController extends GetxController {
     if (apiKey.isNotEmpty) openAIClient = OpenAIClient(apiKey: apiKey);
   }
 
+  // --- GENERATE AI CONTENT ---
   Future<void> generateAiContent(BuildContext context) async {
-    if (openAIClient == null || aiPromptController.text.trim().isEmpty) return;
+    if (openAIClient == null) {
+      AppSnackbar.error(context, 'API Key OpenAI belum dikonfigurasi.');
+      return;
+    }
+
+    if (aiPromptController.text.trim().isEmpty && aiPdfContextText.value.isEmpty) {
+      AppSnackbar.error(context, 'Masukkan instruksi tambahan atau unggah file silabus PDF.');
+      return;
+    }
+
     isGeneratingAi.value = true;
     try {
-      final prompt = 'Generate a study program curriculum outline in ${selectedAiLanguage.value} for: "${aiPromptController.text.trim()}". Return JSON with fields title, brief_description, objectives array.';
+      final topic = aiPromptController.text.trim();
+      final language = selectedAiLanguage.value;
+
+      String pdfContextPrompt = "";
+      if (aiPdfContextText.value.isNotEmpty) {
+        pdfContextPrompt =
+            '''
+        Berdasarkan konteks dokumen silabus berikut, hasilkan detail program studi. 
+        Ekstrak konsep, deskripsi, dan tujuan yang paling relevan dari teks ini:
+        """
+        ${aiPdfContextText.value}
+        """
+        ''';
+      }
+
+      final prompt =
+          '''
+      Buatkan outline kurikulum program studi dalam bahasa $language.
+      ${topic.isNotEmpty ? 'Instruksi Tambahan (Jadikan Pelengkap): "$topic"' : ''}
+      $pdfContextPrompt
+      ''';
+
       final completion = await openAIClient!.createChatCompletion(
         request: CreateChatCompletionRequest(
           model: ChatCompletionModel.modelId('gpt-4o-mini'),
-          messages: [ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(prompt))],
+          messages: [
+            ChatCompletionMessage.system(
+              content: 'Anda adalah seorang ahli pengembang kurikulum. Prioritaskan konten dari silabus jika disediakan. Hasil akhir harus menggunakan bahasa $language yang baik dan benar.',
+            ),
+            ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(prompt)),
+          ],
           responseFormat: ResponseFormat.jsonSchema(
             jsonSchema: JsonSchemaObject(
               name: 'StudyProgram',
@@ -287,15 +378,18 @@ class StudyProgramFormController extends GetxController {
           ),
         ),
       );
+
       final res = completion.choices.first.message.content;
       if (res != null) {
         final data = AppHelper.jsonDecodeHelper(res);
         titleController.text = data['title'] ?? '';
         briefDescriptionController.text = data['brief_description'] ?? '';
         objectives.assignAll((data['objectives'] as List).map((e) => e.toString()).toList());
+        AppSnackbar.success(context, 'Berhasil menghasilkan konten dari AI.');
       }
     } catch (e) {
       debugPrint('$e');
+      AppSnackbar.error(context, 'Gagal menghasilkan konten: $e');
     } finally {
       isGeneratingAi.value = false;
     }

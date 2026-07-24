@@ -1,4 +1,4 @@
-import 'dart:typed_data'; // 🔹 Wajib diimport untuk Uint8List
+import 'dart:typed_data';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -38,13 +38,13 @@ class FaceVerificationController extends GetxController {
   int _failedMatchCount = 0;
   int _holdingFrameCount = 0;
 
-  // 🔹 STATE CONCURRENT & FOTO BUKTI
+  // STATE CONCURRENT & FOTO BUKTI
   int? _lockedTrackingId;
   var livenessStep = LivenessStep.positioning.obs;
   var livenessProgress = 0.0.obs;
   bool isIdentityMatched = false;
   double finalScore = 0.0;
-  Uint8List? proofImageBytes; // 🔹 TEMPAT MENYIMPAN FOTO BUKTI ABSEN
+  Uint8List? proofImageBytes;
 
   @override
   void onInit() {
@@ -204,15 +204,26 @@ class FaceVerificationController extends GetxController {
     _isIsolateBusy = true;
 
     try {
+      // 🔹 Ambil deskripsi kamera aktif untuk orientasi dinamis
+      final controller = cameraService.cameraController;
+      if (controller == null) return;
+      final description = controller.description;
+
       final response = await isolateHelper.sendAndWait(
-        FrameRequest(image: image, face: face, referenceEmbedding: referenceEmbedding),
+        FrameRequest(
+          image: image,
+          face: face,
+          referenceEmbedding: referenceEmbedding,
+          sensorOrientation: description.sensorOrientation, // 🔹 Dinamis dari kamera
+          lensDirection: description.lensDirection, // 🔹 Depan / Belakang
+        ),
       );
 
       finalScore = response.similarityScore * 100;
 
       if (response.success && response.similarityScore >= 0.65) {
         isIdentityMatched = true;
-        proofImageBytes = response.imageBytes; // 🔹 TANGKAP FOTO BUKTI DI SINI!
+        proofImageBytes = response.imageBytes;
       } else {
         _failedMatchCount++;
         if (_failedMatchCount >= 15) {
@@ -235,7 +246,7 @@ class FaceVerificationController extends GetxController {
     livenessStep.value = LivenessStep.positioning;
     livenessProgress.value = 0.0;
     currentFace.value = null;
-    proofImageBytes = null; // 🔹 Reset foto bukti saat diulang
+    proofImageBytes = null;
     statusMessage.value = "Posisikan wajah Anda di layar";
   }
 

@@ -6,11 +6,15 @@ class FrameRequest {
   final CameraImage image;
   final Face face;
   final List<double> referenceEmbedding;
+  final int sensorOrientation;
+  final CameraLensDirection lensDirection;
 
   FrameRequest({
     required this.image,
     required this.face,
     required this.referenceEmbedding,
+    required this.sensorOrientation,
+    required this.lensDirection,
   });
 }
 

@@ -1,16 +1,14 @@
 import 'dart:developer' as dev;
-import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 import 'package:camera/camera.dart';
-import 'package:flutter/services.dart'; // 🔹 Tambahan untuk membaca model dengan rootBundle
+import 'package:flutter/services.dart';
 import 'package:flutter_litert/flutter_litert.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:image/image.dart' as imglib;
 
 import 'image_converter.dart';
 
-/// Wadah baru untuk menyimpan hasil ekstraksi ganda (Angka Vektor & File Gambar JPG)
 class FaceData {
   final List<double> embedding;
   final Uint8List imageBytes;
@@ -19,23 +17,15 @@ class FaceData {
 }
 
 class MLService {
-  // 🚀 MENGGUNAKAN COMPILED MODEL (PENGGANTI INTERPRETER LAMA)
   CompiledModel? _compiledModel;
-
-  // Cosine similarity threshold (Semakin tinggi semakin ketat).
-  // Rentang wajar untuk MobileFaceNet adalah 0.65 - 0.75
   double threshold = 0.70;
 
-  /// Memuat model TFLite ke dalam memori aplikasi (MAIN THREAD)
   Future<void> initialize() async {
     final String modelPath = 'assets/models/mobilefacenet.tflite';
-
     try {
-      // 1. Baca model dari asset menjadi bytes
       final ByteData modelData = await rootBundle.load(modelPath);
       final Uint8List modelBytes = modelData.buffer.asUint8List();
 
-      // 2. 🚀 HARDWARE ACCELERATION: Aktifkan NPU/GPU/CPU Otomatis!
       _compiledModel = CompiledModel.fromBuffer(
         modelBytes,
         accelerators: {
@@ -44,29 +34,37 @@ class MLService {
           Accelerator.cpu,
         },
       );
-      dev.log('✅ MLService: Model dimuat dengan Hardware Acceleration (NPU/GPU)');
+      dev.log('✅ MLService: Model dimuat');
     } catch (e) {
-      dev.log('❌ MLService: Gagal memuat model. $e');
+      dev.log('❌ MLService Error: $e');
     }
   }
 
-  /// FUNGSI BARU (Untuk Registrasi): Mengekstrak vektor AI DAN Gambar JPG
-  FaceData extractFaceData(CameraImage cameraImage, Face face) {
+  /// 🔹 Didefinisikan ulang: Menerima sensorOrientation & lensDirection secara dinamis
+  FaceData extractFaceData(
+    CameraImage cameraImage,
+    Face face, {
+    required int sensorOrientation,
+    required CameraLensDirection lensDirection,
+  }) {
     if (_compiledModel == null) throw Exception('CompiledModel is null');
 
-    // 1. Potong gambar sesuai area wajah
-    imglib.Image croppedImage = _cropFace(cameraImage, face);
+    // 1. Crop wajah berdasarkan rotasi dinamis
+    imglib.Image croppedImage = _cropFace(
+      cameraImage,
+      face,
+      sensorOrientation: sensorOrientation,
+      lensDirection: lensDirection,
+    );
 
-    // 2. Konversi hasil potongan ke format JPG bytes agar siap di-upload ke Firebase Storage
+    // 2. Encode JPG
     Uint8List imageBytes = Uint8List.fromList(imglib.encodeJpg(croppedImage, quality: 85));
 
-    // 3. Lanjutkan proses komputasi
+    // 3. Preproses Tensor
     imglib.Image img = imglib.copyResizeCropSquare(croppedImage, size: 112);
-
-    // 💡 Lebih Bersih: Tidak perlu di-.reshape() lagi!
     Float32List inputTensor = imageToByteListFloat32(img);
 
-    // 4. ⚡ EKSEKUSI DI NPU/GPU: (Mengembalikan array flat, tanpa perlu deklarasi output array manual)
+    // 4. Run Model
     final outputs = _compiledModel!.run([inputTensor]);
     final Float32List flatOutput = outputs[0];
 
@@ -76,47 +74,92 @@ class MLService {
     );
   }
 
-  /// Fungsi Lama (Untuk Absensi Isolate): Hanya mengekstrak vektor tanpa merender gambar
-  List<double> extractEmbedding(CameraImage cameraImage, Face face) {
+  List<double> extractEmbedding(
+    CameraImage cameraImage,
+    Face face, {
+    required int sensorOrientation,
+    required CameraLensDirection lensDirection,
+  }) {
     if (_compiledModel == null) throw Exception('CompiledModel is null');
 
-    // Pre-proses gambar (Mengembalikan Float32List langsung)
-    Float32List inputTensor = _preProcess(cameraImage, face);
+    Float32List inputTensor = _preProcess(
+      cameraImage,
+      face,
+      sensorOrientation: sensorOrientation,
+      lensDirection: lensDirection,
+    );
 
-    // ⚡ EKSEKUSI DI NPU/GPU
     final outputs = _compiledModel!.run([inputTensor]);
     final Float32List flatOutput = outputs[0];
 
     return List<double>.from(flatOutput);
   }
 
-  Float32List _preProcess(CameraImage image, Face faceDetected) {
-    imglib.Image croppedImage = _cropFace(image, faceDetected);
+  Float32List _preProcess(
+    CameraImage image,
+    Face faceDetected, {
+    required int sensorOrientation,
+    required CameraLensDirection lensDirection,
+  }) {
+    imglib.Image croppedImage = _cropFace(
+      image,
+      faceDetected,
+      sensorOrientation: sensorOrientation,
+      lensDirection: lensDirection,
+    );
     imglib.Image img = imglib.copyResizeCropSquare(croppedImage, size: 112);
 
     return imageToByteListFloat32(img);
   }
 
-  imglib.Image _cropFace(CameraImage image, Face faceDetected) {
-    imglib.Image convertedImage = _convertCameraImage(image);
-    double x = faceDetected.boundingBox.left - 10.0;
-    double y = faceDetected.boundingBox.top - 10.0;
-    double w = faceDetected.boundingBox.width + 10.0;
-    double h = faceDetected.boundingBox.height + 10.0;
+  imglib.Image _cropFace(
+    CameraImage image,
+    Face faceDetected, {
+    required int sensorOrientation,
+    required CameraLensDirection lensDirection,
+  }) {
+    // 🔹 Dapatkan gambar tegak (upright) secara dinamis
+    imglib.Image rotatedImage = _convertAndRotateImage(
+      image,
+      sensorOrientation: sensorOrientation,
+      lensDirection: lensDirection,
+    );
+
+    // Clamp bounding box agar tidak melebihi batas area gambar
+    double left = (faceDetected.boundingBox.left - 10.0).clamp(0, rotatedImage.width - 1.0);
+    double top = (faceDetected.boundingBox.top - 10.0).clamp(0, rotatedImage.height - 1.0);
+    double right = (faceDetected.boundingBox.right + 10.0).clamp(1.0, rotatedImage.width.toDouble());
+    double bottom = (faceDetected.boundingBox.bottom + 10.0).clamp(1.0, rotatedImage.height.toDouble());
+
+    int w = (right - left).round().clamp(1, rotatedImage.width - left.round());
+    int h = (bottom - top).round().clamp(1, rotatedImage.height - top.round());
 
     return imglib.copyCrop(
-      convertedImage,
-      x: x.round(),
-      y: y.round(),
-      width: w.round(),
-      height: h.round(),
+      rotatedImage,
+      x: left.round(),
+      y: top.round(),
+      width: w,
+      height: h,
     );
   }
 
-  imglib.Image _convertCameraImage(CameraImage image) {
-    var img = convertToImage(image);
-    var img1 = imglib.copyRotate(img, angle: -90);
-    return img1;
+  /// 🔹 ROTASI DINAMIS: Menggunakan sensorOrientation & lensDirection
+  imglib.Image _convertAndRotateImage(
+    CameraImage image, {
+    required int sensorOrientation,
+    required CameraLensDirection lensDirection,
+  }) {
+    imglib.Image convertedImage = convertToImage(image);
+
+    // Rotasi sesuai orientasi sensor perangkat (biasanya 90 atau 270)
+    imglib.Image rotatedImage = imglib.copyRotate(convertedImage, angle: sensorOrientation);
+
+    // Mirroring horizontal khusus untuk kamera depan
+    if (lensDirection == CameraLensDirection.front) {
+      rotatedImage = imglib.flipHorizontal(rotatedImage);
+    }
+
+    return rotatedImage;
   }
 
   Float32List imageToByteListFloat32(imglib.Image image) {
@@ -156,10 +199,8 @@ class MLService {
     return dot / denom;
   }
 
-  /// Memuat model TFLite dari Bytes (DI DALAM ISOLATE WORKER)
   Future<void> initializeFromBytes(Uint8List modelBytes) async {
     try {
-      // 🚀 HARDWARE ACCELERATION DI DALAM ISOLATE
       _compiledModel = CompiledModel.fromBuffer(
         modelBytes,
         accelerators: {
@@ -168,9 +209,8 @@ class MLService {
           Accelerator.cpu,
         },
       );
-      dev.log('✅ MLService Isolate: Model dimuat dengan Hardware Acceleration (NPU/GPU)');
     } catch (e) {
-      dev.log('❌ MLService Isolate: Gagal memuat model dari bytes. $e');
+      dev.log('❌ MLService Isolate Error: $e');
     }
   }
 

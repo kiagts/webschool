@@ -263,7 +263,6 @@ class StudyProgramCurriculumController extends GetxController {
     }
   }
 
-  // === FUNGSI DELETE DIPERBARUI UNTUK MEMBERSIHKAN RELATED DATA ===
   Future<bool> deleteEntity({required CurriculumEntity entity, required BuildContext context}) async {
     try {
       if (entity.type == CurriculumEntityType.studyProgram) return false;
@@ -276,14 +275,13 @@ class StudyProgramCurriculumController extends GetxController {
         return false;
       }
 
-      // 2. Jika ini adalah Activity, Bersihkan semua Data Terkait (Submission/Result)[cite: 12, 13, 15, 16]
+      // 2. Jika ini adalah Activity, Bersihkan semua Data Terkait
       if (entity.type == CurriculumEntityType.activity) {
         final activityType = entity.data.type;
         final batch = FirebaseFirestore.instance.batch();
         final int batchLimit = 500;
         int operationCount = 0;
 
-        // Cleanup Task Submissions[cite: 12, 16]
         if (activityType == 'task') {
           final submissionsSnap = await firestoreRefs.taskSubmissionsRef.where('activityId', isEqualTo: entity.id).get();
           for (var doc in submissionsSnap.docs) {
@@ -291,27 +289,21 @@ class StudyProgramCurriculumController extends GetxController {
             operationCount++;
             if (operationCount >= batchLimit) break;
           }
-        }
-        // Cleanup Quiz Results[cite: 13, 16]
-        else if (activityType == 'quiz') {
+        } else if (activityType == 'quiz') {
           final resultsSnap = await firestoreRefs.quizResultRef.where('activityId', isEqualTo: entity.id).get();
           for (var doc in resultsSnap.docs) {
             batch.delete(doc.reference);
             operationCount++;
             if (operationCount >= batchLimit) break;
           }
-        }
-        // Cleanup Assignment Grader Submissions[cite: 15, 16]
-        else if (activityType == 'assignmentGrader') {
+        } else if (activityType == 'assignmentGrader') {
           final graderSubmissionsSnap = await firestoreRefs.assignmentGraderSubmissionsRef.where('assignment_id', isEqualTo: entity.id).get();
           for (var doc in graderSubmissionsSnap.docs) {
             batch.delete(doc.reference);
             operationCount++;
             if (operationCount >= batchLimit) break;
           }
-        }
-        // Cleanup Whiteboard Document[cite: 16]
-        else if (activityType == 'whiteboard') {
+        } else if (activityType == 'whiteboard') {
           final whiteboardDoc = firestoreRefs.whiteboardRef.doc(entity.id);
           batch.delete(whiteboardDoc);
         }
@@ -332,13 +324,13 @@ class StudyProgramCurriculumController extends GetxController {
       updateSignal.value++;
       roots.refresh();
 
-      // 4. Hapus Dokumen Utama (Module/Unit/Activity)
+      // 4. Hapus Dokumen Utama
       await docRef.delete();
 
       return true;
     } catch (e) {
       debugPrint('Error deleting entity: $e');
-      loadEntities(); // Reload UI to ensure it reflects reality
+      loadEntities();
       AppSnackbar.error(context, 'Terjadi kesalahan saat menghapus data.');
       return false;
     }
@@ -642,14 +634,16 @@ Materi/Deskripsi Konteks: ${unit.briefDescription ?? 'Tidak ada deskripsi spesif
 
 PILIHAN JENIS AKTIVITAS YANG DIIZINKAN HANYA: 
 1. "lessonPlan" (Rencana Pelaksanaan Pembelajaran/RPP panduan untuk guru)
-2. "textLesson" (Materi bacaan berbasis teks/artikel untuk siswa)
-3. "assignmentGrader" (Tugas terstruktur yang dinilai secara otomatis oleh AI dengan rubrik)
-4. "whiteboard" (Papan tulis digital interaktif untuk sesi diskusi/penjelasan konsep secara visual)
-5. "youtubeVideo" (Aktivitas untuk menonton video referensi dari YouTube)
-6. "task" (Tugas/Assignment reguler berbasis file/teks untuk dikumpulkan siswa)
-7. "quiz" (Kuis/Ujian untuk menguji pemahaman siswa)
+2. "textLesson" (Materi bacaan terstruktur untuk siswa)
+3. "readingMaterial" (Materi bacaan PDF/dokumen referensi)
+4. "youtubeVideo" (Aktivitas untuk menonton video referensi dari YouTube)
+5. "quiz" (Kuis/Ujian untuk menguji pemahaman siswa)
+6. "task" (Tugas/Assignment reguler berba-sis file/teks untuk dikumpulkan siswa)
+7. "slideDeck" (Presentasi slide/PowerPoint interaktif)
+8. "assignmentGrader" (Tugas terstruktur yang dinilai secara otomatis oleh AI dengan rubrik)
+9. "whiteboard" (Papan tulis digital interaktif untuk sesi diskusi/penjelasan konsep secara visual)
 
-Buatkan alur yang logis dan pedagogis (misalnya: diawali dengan Lesson Plan, lalu YoutubeVideo/TextLesson untuk materi, diikuti Whiteboard untuk diskusi, dan diakhiri dengan Quiz/Task/AssignmentGrader untuk evaluasi).
+Buatkan alur yang logis dan pedagogis (misalnya: diawali dengan Lesson Plan, lalu YoutubeVideo/TextLesson/ReadingMaterial untuk materi, diikuti Whiteboard/SlideDeck untuk diskusi, dan diakhiri dengan Quiz/Task/AssignmentGrader untuk evaluasi).
 Hasilkan response dalam format JSON yang valid.
 ''';
 
@@ -676,8 +670,8 @@ Hasilkan response dalam format JSON yang valid.
                       'properties': {
                         'type': {
                           'type': 'string',
-                          // Menambahkan semua enum activity yang baru
-                          'enum': ['lessonPlan', 'textLesson', 'assignmentGrader', 'whiteboard', 'youtubeVideo', 'task', 'quiz'],
+                          // Menambahkan semua enum activity
+                          'enum': ['lessonPlan', 'textLesson', 'readingMaterial', 'youtubeVideo', 'quiz', 'task', 'slideDeck', 'assignmentGrader', 'whiteboard'],
                         },
                         'title': {'type': 'string'},
                         'brief_description': {'type': 'string'},

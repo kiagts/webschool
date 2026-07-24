@@ -164,7 +164,18 @@ class FaceRegistrationController extends GetxController {
     await cameraService.stopImageStreamIfActive();
 
     try {
-      final faceData = mlService.extractFaceData(image, face);
+      // 🔹 Ambil deskripsi kamera aktif
+      final controller = cameraService.cameraController;
+      if (controller == null) throw Exception("CameraController null");
+
+      final description = controller.description;
+
+      final faceData = mlService.extractFaceData(
+        image,
+        face,
+        sensorOrientation: description.sensorOrientation, // 🔹 Dinamis dari sensor
+        lensDirection: description.lensDirection, // 🔹 Dinamis dari jenis kamera
+      );
 
       finalResult = {
         'success': true,
@@ -174,7 +185,7 @@ class FaceRegistrationController extends GetxController {
 
       currentStep.value = RegStep.success;
     } catch (e) {
-      errorMessage = "AI Error: $e (Periksa model AI)";
+      errorMessage = "AI Error: $e";
       currentStep.value = RegStep.failed;
     }
   }

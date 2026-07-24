@@ -1,3 +1,4 @@
+// task_form_controller.dart
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -537,8 +538,10 @@ class TaskFormController extends GetxController {
       return;
     }
 
-    if (aiPromptController.text.trim().isEmpty && aiPdfContextText.value.isEmpty) {
-      AppSnackbar.error(context, 'Masukkan instruksi atau unggah dokumen PDF referensi.');
+    final hasLearningUnitContext = selectedLearningUnit.value?.briefDescription?.isNotEmpty == true;
+
+    if (aiPromptController.text.trim().isEmpty && aiPdfContextText.value.isEmpty && !hasLearningUnitContext) {
+      AppSnackbar.error(context, 'Silakan pilih Learning Unit dengan deskripsi, unggah PDF, atau masukkan instruksi.');
       return;
     }
 
@@ -553,6 +556,18 @@ class TaskFormController extends GetxController {
         IMPORTANT LINGUISTIC STYLE FOR INDONESIAN:
         - Do NOT use imperative/command sentences (Kalimat Perintah).
         - You MUST use Active/Descriptive sentences (Kalimat Aktif) starting with the prefix "Me-".
+        ''';
+      }
+
+      // --- INJEKSI KONTEKS LEARNING UNIT ---
+      String unitContextPrompt = "";
+      if (hasLearningUnitContext) {
+        unitContextPrompt =
+            '''
+        Learning Unit Context:
+        Title: ${selectedLearningUnit.value!.title}
+        Description/Material: ${selectedLearningUnit.value!.briefDescription}
+        Use this learning unit context as the foundational material for the task assignment.
         ''';
       }
 
@@ -573,6 +588,8 @@ class TaskFormController extends GetxController {
           '''
       Generate a detailed task assignment in $language.
       Topic/Additional Instructions: "${topic.isNotEmpty ? topic : 'Create a task based on the provided document'}".
+      
+      $unitContextPrompt
       $pdfContextPrompt
       
       Required fields:

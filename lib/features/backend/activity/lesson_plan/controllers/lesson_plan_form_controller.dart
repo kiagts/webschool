@@ -1,3 +1,4 @@
+// lesson_plan_form_controller.dart
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -167,8 +168,11 @@ class LessonPlanFormController extends GetxController {
       return;
     }
 
-    if (aiPromptController.text.trim().isEmpty && aiPdfContextText.value.isEmpty) {
-      AppSnackbar.error(context, 'Masukkan instruksi atau unggah dokumen PDF referensi.');
+    // Ubah validasi: sekarang boleh memproses jika Learning Unit memiliki deskripsi[cite: 26]
+    final hasLearningUnitContext = selectedLearningUnit.value?.briefDescription?.isNotEmpty == true;
+
+    if (aiPromptController.text.trim().isEmpty && aiPdfContextText.value.isEmpty && !hasLearningUnitContext) {
+      AppSnackbar.error(context, 'Silakan pilih Learning Unit dengan deskripsi, unggah PDF, atau masukkan instruksi.');
       return;
     }
 
@@ -188,6 +192,18 @@ class LessonPlanFormController extends GetxController {
         ''';
       }
 
+      // --- INJEKSI KONTEKS LEARNING UNIT ---[cite: 26]
+      String unitContextPrompt = "";
+      if (hasLearningUnitContext) {
+        unitContextPrompt =
+            '''
+        Learning Unit Context:
+        Title: ${selectedLearningUnit.value!.title}
+        Description/Material: ${selectedLearningUnit.value!.briefDescription}
+        Use this learning unit context as the foundational material for the lesson plan.
+        ''';
+      }
+
       String pdfContextPrompt = "";
       if (aiPdfContextText.value.isNotEmpty) {
         pdfContextPrompt =
@@ -203,7 +219,9 @@ class LessonPlanFormController extends GetxController {
       final prompt =
           '''
       Generate a detailed lesson plan in $language.
-      Topic/Additional Instructions: "${topic.isNotEmpty ? topic : 'Create a lesson plan based on the provided document'}".
+      Topic/Additional Instructions: "${topic.isNotEmpty ? topic : 'Create a lesson plan based on the provided context'}".
+      
+      $unitContextPrompt
       $pdfContextPrompt
       
       Required fields:

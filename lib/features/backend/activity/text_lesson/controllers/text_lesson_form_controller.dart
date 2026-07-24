@@ -1,3 +1,4 @@
+// text_lesson_form_controller.dart
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
@@ -168,8 +169,10 @@ class TextLessonFormController extends GetxController {
       return;
     }
 
-    if (aiPromptController.text.trim().isEmpty && aiPdfContextText.value.isEmpty) {
-      AppSnackbar.error(context, 'Masukkan instruksi atau unggah dokumen PDF referensi.');
+    final hasLearningUnitContext = selectedLearningUnit.value?.briefDescription?.isNotEmpty == true;
+
+    if (aiPromptController.text.trim().isEmpty && aiPdfContextText.value.isEmpty && !hasLearningUnitContext) {
+      AppSnackbar.error(context, 'Silakan pilih Learning Unit dengan deskripsi, unggah PDF, atau masukkan instruksi.');
       return;
     }
 
@@ -177,6 +180,18 @@ class TextLessonFormController extends GetxController {
     try {
       final language = selectedAiLanguage.value;
       final topic = aiPromptController.text.trim();
+
+      // --- INJEKSI KONTEKS LEARNING UNIT ---[cite: 29]
+      String unitContextPrompt = "";
+      if (hasLearningUnitContext) {
+        unitContextPrompt =
+            '''
+        Learning Unit Context:
+        Title: ${selectedLearningUnit.value!.title}
+        Description/Material: ${selectedLearningUnit.value!.briefDescription}
+        Use this learning unit context as the core foundational material for the text lesson.
+        ''';
+      }
 
       String pdfContextPrompt = "";
       if (aiPdfContextText.value.isNotEmpty) {
@@ -193,7 +208,9 @@ class TextLessonFormController extends GetxController {
       final prompt =
           '''
       Create a comprehensive educational text lesson.
-      Topic/Additional Instructions: "${topic.isNotEmpty ? topic : 'Create a lesson based on the provided document'}".
+      Topic/Additional Instructions: "${topic.isNotEmpty ? topic : 'Create a lesson based on the provided context'}".
+      
+      $unitContextPrompt
       $pdfContextPrompt
       
       Configuration:
@@ -224,7 +241,7 @@ class TextLessonFormController extends GetxController {
       final responseContent = completion.choices.first.message.content;
       if (responseContent != null) {
         _populateContentFromAi(responseContent);
-        AppSnackbar.success(context, AppHelper.translate('lesson_plan_generated_successfully'));
+        AppSnackbar.success(context, AppHelper.translate('content_generated_successfully').toSentenceCase());
       }
     } catch (e) {
       debugPrint('Error generating content: $e');

@@ -1,3 +1,4 @@
+// slide_deck_form_controller.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -586,8 +587,21 @@ class SlideDeckFormController extends GetxController {
         throw Exception('OpenAI client not initialized');
       }
 
-      final (minSlides, maxSlides) = getExpectedSlideCount();
+      // --- INJEKSI KONTEKS LEARNING UNIT ---
+      final hasLearningUnitContext = selectedLearningUnit.value?.briefDescription?.isNotEmpty == true;
+      String unitContextPrompt = "";
 
+      if (hasLearningUnitContext) {
+        unitContextPrompt =
+            '''
+**LEARNING UNIT CONTEXT (FOUNDATIONAL MATERIAL):**
+- Unit Title: "${selectedLearningUnit.value!.title}"
+- Unit Description/Material: "${selectedLearningUnit.value!.briefDescription}"
+Use this learning unit context as the foundational factual material for the slide deck to ensure it aligns with the curriculum.
+''';
+      }
+
+      final (minSlides, maxSlides) = getExpectedSlideCount();
       final int schemaMinSlides = (minSlides - 2) < 1 ? 1 : (minSlides - 2);
 
       final singlePrompt =
@@ -597,6 +611,7 @@ Your task is to generate a comprehensive, high-quality educational slide deck JS
 
 **CORE SUBJECT MATTER:**
 - **Primary Topic:** "${topicController.text.trim()}" (Content must STRICTLY focus on this topic).
+$unitContextPrompt
 - **Style/Context Instructions:** "${additionalInstructionsController.text.trim()}" (Use these *only* to guide tone or specific inclusions. Do not let these instructions override the factual content of the Primary Topic).
 - **Language:** ${languages.firstWhere((lang) => lang['code'] == outputLanguage.value, orElse: () => {'name': 'English'})['name']!}
 - **Target Slide Count:** Approximately $minSlides to $maxSlides slides.
@@ -833,11 +848,18 @@ Return a strict JSON object.
     try {
       final slide = slides[index];
 
+      // --- INJEKSI KONTEKS LEARNING UNIT ---
+      String unitContextPrompt = "";
+      if (selectedLearningUnit.value?.briefDescription?.isNotEmpty == true) {
+        unitContextPrompt = '**Learning Unit Context:** "${selectedLearningUnit.value!.briefDescription}"\nEnsure the slide aligns with this curriculum context.';
+      }
+
       final prompt =
           '''
 Generate professional content for a PowerPoint slide.
 **Current Title:** "${titleControllers[slide.id]?.text ?? slide.title}"
 **General Topic:** "${topicController.text.trim()}"
+$unitContextPrompt
 **User Feedback/Refinement:** "${customInstruction ?? "Improve professional depth and clarity."}"
 **Language:** ${languages.firstWhere((lang) => lang['code'] == outputLanguage.value, orElse: () => {'name': 'English'})['name']!}
 

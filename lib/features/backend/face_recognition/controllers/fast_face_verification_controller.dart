@@ -12,7 +12,7 @@ enum FastVerifStatus { processing, success, failed }
 
 class FastFaceVerificationController extends GetxController {
   final List<double> referenceEmbedding;
-  final bool initialUseFrontCamera; // 👈 Parameter baru
+  final bool initialUseFrontCamera;
 
   FastFaceVerificationController({
     required this.referenceEmbedding,
@@ -27,9 +27,9 @@ class FastFaceVerificationController extends GetxController {
   var statusMessage = "Memindai wajah...".obs;
   var verificationStatus = FastVerifStatus.processing.obs;
 
-  late RxBool isFrontCamera; // 👈 Melacak status kamera aktif saat ini
+  late RxBool isFrontCamera;
 
-  // 🔹 STATE UNTUK BOUNDING BOX REAL-TIME
+  // STATE UNTUK BOUNDING BOX REAL-TIME
   var currentFace = Rxn<Face>();
   var imageSize = Rxn<Size>();
 
@@ -47,7 +47,6 @@ class FastFaceVerificationController extends GetxController {
 
   Future<void> _initializeSystem() async {
     try {
-      // 👈 Pass status kamera (depan/belakang)
       await cameraService.initialize(front: isFrontCamera.value);
       faceDetectorService.initialize();
 
@@ -66,21 +65,19 @@ class FastFaceVerificationController extends GetxController {
     }
   }
 
-  // 👈 FUNGSI BARU UNTUK SWITCH KAMERA
   Future<void> toggleCamera() async {
-    if (!isReady.value) return; // Jangan switch jika sedang loading
+    if (!isReady.value) return;
 
-    isReady.value = false; // Tampilkan loading
-    await cameraService.stopImageStreamIfActive(); // Hentikan stream lama
+    isReady.value = false;
+    await cameraService.stopImageStreamIfActive();
 
-    isFrontCamera.value = !isFrontCamera.value; // Balikkan status
+    isFrontCamera.value = !isFrontCamera.value;
 
-    // Inisialisasi ulang dengan orientasi baru
     await cameraService.initialize(front: isFrontCamera.value);
 
     _updateImageSize();
-    isReady.value = true; // Selesai loading
-    _startStream(); // Mulai scan lagi
+    isReady.value = true;
+    _startStream();
   }
 
   void _updateImageSize() {
@@ -101,7 +98,23 @@ class FastFaceVerificationController extends GetxController {
           currentFace.value = face;
 
           if (face.headEulerAngleY! > -30 && face.headEulerAngleY! < 30 && face.headEulerAngleX! > -30 && face.headEulerAngleX! < 30) {
-            final response = await isolateHelper.sendAndWait(FrameRequest(image: image, face: face, referenceEmbedding: referenceEmbedding));
+            // 🔹 Ambil deskripsi kamera aktif untuk orientasi dinamis
+            final controller = cameraService.cameraController;
+            if (controller == null) {
+              _isProcessingFrame = false;
+              return;
+            }
+            final description = controller.description;
+
+            final response = await isolateHelper.sendAndWait(
+              FrameRequest(
+                image: image,
+                face: face,
+                referenceEmbedding: referenceEmbedding,
+                sensorOrientation: description.sensorOrientation, // 🔹 Dinamis dari kamera
+                lensDirection: description.lensDirection, // 🔹 Depan / Belakang
+              ),
+            );
 
             if (response.success && response.similarityScore >= 0.60) {
               finalScore = response.similarityScore * 100;

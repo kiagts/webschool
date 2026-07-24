@@ -29,7 +29,12 @@ void kioskMatchWorkerEntry(SendPort mainSendPort) {
       }
 
       // 🔹 PERUBAHAN: Gunakan extractFaceData agar kita mendapat vektor DAN gambar JPG
-      FaceData faceData = mlService.extractFaceData(request.image, request.face);
+      FaceData faceData = mlService.extractFaceData(
+        request.image,
+        request.face,
+        sensorOrientation: request.sensorOrientation,
+        lensDirection: request.lensDirection,
+      );
 
       // Bandingkan
       double score = mlService.calculateCosineSimilarity(faceData.embedding, request.referenceEmbedding);

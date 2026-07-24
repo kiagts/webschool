@@ -1212,7 +1212,7 @@
   "unknown_student": "Siswa Tidak Diketahui",
   "student_not_started": "Siswa belum memulai ujian.",
   "answered_count": "Dijawab: {} / {}",
-  "score": "Skor: {}",
+  "score": "Skor",
   "graded": "Dinilai",
   "ungraded": "Belum Dinilai",
   "validated": "Divalidasi",

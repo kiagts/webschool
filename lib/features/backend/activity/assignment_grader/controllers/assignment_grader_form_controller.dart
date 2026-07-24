@@ -1,4 +1,3 @@
-// assignment_grader_form_controller.dart
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -33,10 +32,10 @@ class AssignmentGraderFormController extends GetxController {
   final assignmentDetailsController = TextEditingController();
   final gradingInstructionsController = TextEditingController();
   final briefDescriptionController = TextEditingController();
-  final rubricItems = RxList<RubricItem>();
-  final rubricContentControllers = RxList<TextEditingController>();
-  final rubricDescriptionControllers = RxList<TextEditingController>();
-  final rubricScoreControllers = RxList<TextEditingController>();
+
+  // PERBAIKAN: Menggunakan struktur Map seperti TaskFormController
+  final rubricItems = RxList<Map<String, TextEditingController>>();
+
   final selectedModule = Rxn<Module>();
   final selectedLearningUnit = Rxn<LearningUnit>();
   final selectedClassIds = RxList<String>();
@@ -58,7 +57,7 @@ class AssignmentGraderFormController extends GetxController {
 
   final aiPromptController = TextEditingController();
   final RxBool isGeneratingAi = false.obs;
-  final RxString selectedAiLanguage = 'English'.obs; // Matches Lesson Plan logic
+  final RxString selectedAiLanguage = 'English'.obs;
 
   // --- PDF Extraction State ---
   final aiPdfContextText = RxString('');
@@ -77,9 +76,6 @@ class AssignmentGraderFormController extends GetxController {
   void onInit() {
     super.onInit();
     _initializeOpenAI();
-    if (activity == null) {
-      addRubricItem();
-    }
     loadInitialData();
   }
 
@@ -92,42 +88,35 @@ class AssignmentGraderFormController extends GetxController {
     }
   }
 
+  // PERBAIKAN: Fungsi penambahan rubric
   void addRubricItem() {
-    rubricItems.add(RubricItem(content: '', description: '', score: 0));
-    rubricContentControllers.add(TextEditingController());
-    rubricDescriptionControllers.add(TextEditingController());
-    rubricScoreControllers.add(TextEditingController());
+    rubricItems.add({
+      'content': TextEditingController(),
+      'description': TextEditingController(),
+      'score': TextEditingController(),
+    });
     rubricItems.refresh();
-    rubricContentControllers.refresh();
-    rubricDescriptionControllers.refresh();
-    rubricScoreControllers.refresh();
+    updateFormState(); // Patch value to FormBuilder
   }
 
-  void removeRubricItem(int index) {
+  // PERBAIKAN: Fungsi penghapusan rubric
+  void removeRubricItem(Map<String, TextEditingController> item) {
     if (rubricItems.length > 1) {
-      rubricItems.removeAt(index);
-      rubricContentControllers[index].dispose();
-      rubricDescriptionControllers[index].dispose();
-      rubricScoreControllers[index].dispose();
-      rubricContentControllers.removeAt(index);
-      rubricDescriptionControllers.removeAt(index);
-      rubricScoreControllers.removeAt(index);
+      rubricItems.remove(item);
       rubricItems.refresh();
-      rubricContentControllers.refresh();
-      rubricDescriptionControllers.refresh();
-      rubricScoreControllers.refresh();
+      updateFormState(); // Patch value to FormBuilder
     } else {
       AppSnackbar.warning(context, 'At least one rubric item is required.');
     }
   }
 
-  void updateRubricItem(int index, {String? content, String? description, String? score}) {
-    rubricItems[index] = RubricItem(
-      content: content ?? rubricItems[index].content,
-      description: description ?? rubricItems[index].description,
-      score: int.tryParse(score ?? rubricItems[index].score.toString()) ?? rubricItems[index].score,
-    );
-    rubricItems.refresh();
+  // PERBAIKAN: Menambahkan updateFormState agar formBuilder tidak mendeteksi field kosong
+  void updateFormState() {
+    formKey.currentState?.patchValue({
+      for (var i = 0; i < rubricItems.length; i++) 'content_$i': rubricItems[i]['content']?.text ?? '',
+      for (var i = 0; i < rubricItems.length; i++) 'description_$i': rubricItems[i]['description']?.text ?? '',
+      for (var i = 0; i < rubricItems.length; i++) 'score_$i': rubricItems[i]['score']?.text ?? '',
+    });
   }
 
   Future<void> loadInitialData() async {
@@ -148,6 +137,10 @@ class AssignmentGraderFormController extends GetxController {
         loadModules(),
         if (activity != null) loadActivity(),
       ]);
+
+      if (rubricItems.isEmpty) {
+        addRubricItem();
+      }
     } catch (e) {
       AppSnackbar.error(context, 'Error loading initial data: $e');
     } finally {
@@ -253,20 +246,21 @@ class AssignmentGraderFormController extends GetxController {
         briefDescriptionController.text = activity!.briefDescription ?? '';
         outputLanguage.value = activity!.aiLanguage ?? 'en';
 
+        // PERBAIKAN: Load existing rubric
         if (activity!.aiRubricItems != null && activity!.aiRubricItems!.isNotEmpty) {
-          rubricItems.assignAll(activity!.aiRubricItems!);
-          rubricContentControllers.assignAll(
-            activity!.aiRubricItems!.map((item) => TextEditingController(text: item.content)).toList(),
-          );
-          rubricDescriptionControllers.assignAll(
-            activity!.aiRubricItems!.map((item) => TextEditingController(text: item.description)).toList(),
-          );
-          rubricScoreControllers.assignAll(
-            activity!.aiRubricItems!.map((item) => TextEditingController(text: item.score.toString())).toList(),
-          );
+          rubricItems.value = activity!.aiRubricItems!
+              .map(
+                (item) => {
+                  'content': TextEditingController(text: item.content),
+                  'description': TextEditingController(text: item.description),
+                  'score': TextEditingController(text: item.score.toString()),
+                },
+              )
+              .toList();
         } else {
           addRubricItem();
         }
+        updateFormState();
 
         if (activity!.moduleId != null) {
           final moduleDoc = await dbRefs.learningModuleRef.doc(activity!.moduleId).get();
@@ -303,7 +297,17 @@ class AssignmentGraderFormController extends GetxController {
       AppSnackbar.error(context, AppHelper.translate('required_fields_missing'));
       return;
     }
-    if (rubricItems.isEmpty || rubricItems.any((item) => item.content.isEmpty || item.description.isEmpty || item.score == 0)) {
+
+    // PERBAIKAN: Parsing rubric dari TextEditingController
+    final parsedRubrics = rubricItems.map((item) {
+      return RubricItem(
+        content: item['content']?.text ?? '',
+        description: item['description']?.text ?? '',
+        score: int.tryParse(item['score']?.text ?? '') ?? 0,
+      );
+    }).toList();
+
+    if (parsedRubrics.isEmpty || parsedRubrics.any((item) => item.content.isEmpty || item.description.isEmpty || item.score == 0)) {
       AppSnackbar.error(context, 'At least one rubric item with content, description, and valid score is required.');
       return;
     }
@@ -352,7 +356,7 @@ class AssignmentGraderFormController extends GetxController {
             : null,
         aiAssignmentGraderDetails: assignmentDetailsController.text.isNotEmpty ? assignmentDetailsController.text : null,
         aiAssignmentGraderInstructions: gradingInstructionsController.text.isNotEmpty ? gradingInstructionsController.text : null,
-        aiRubricItems: rubricItems.isNotEmpty ? rubricItems.toList() : null,
+        aiRubricItems: parsedRubrics.isNotEmpty ? parsedRubrics : null, // USE parsedRubrics
         aiLanguage: outputLanguage.value,
         aiAllowAssignmentGraderSubmission: true,
         briefDescription: briefDescriptionController.text,
@@ -366,10 +370,6 @@ class AssignmentGraderFormController extends GetxController {
       isLoading.value = false;
     }
   }
-
-  // ---------------------------------------------------------------------------
-  // AI GENERATION & PDF LOGIC
-  // ---------------------------------------------------------------------------
 
   void setAiLanguage(String language) {
     selectedAiLanguage.value = language;
@@ -385,10 +385,8 @@ class AssignmentGraderFormController extends GetxController {
 
       if (result != null && result.files.isNotEmpty) {
         isExtractingPdf.value = true;
-
         final pickedFile = result.files.single;
         aiPdfFileName.value = pickedFile.name;
-
         Uint8List? fileBytes;
 
         if (kIsWeb) {
@@ -410,7 +408,6 @@ class AssignmentGraderFormController extends GetxController {
         final PdfDocument document = PdfDocument(inputBytes: fileBytes);
         final PdfTextExtractor extractor = PdfTextExtractor(document);
         String extractedText = extractor.extractText();
-
         document.dispose();
 
         if (extractedText.length > 15000) {
@@ -436,11 +433,8 @@ class AssignmentGraderFormController extends GetxController {
       return;
     }
 
-    // Ubah validasi: sekarang boleh memproses jika Learning Unit memiliki deskripsi[cite: 25]
-    final hasLearningUnitContext = selectedLearningUnit.value?.briefDescription?.isNotEmpty == true;
-
-    if (aiPromptController.text.trim().isEmpty && aiPdfContextText.value.isEmpty && !hasLearningUnitContext) {
-      AppSnackbar.error(context, 'Silakan pilih Learning Unit dengan deskripsi, unggah PDF, atau masukkan instruksi.');
+    if (aiPromptController.text.trim().isEmpty && aiPdfContextText.value.isEmpty) {
+      AppSnackbar.error(context, 'Masukkan instruksi atau unggah dokumen PDF referensi.');
       return;
     }
 
@@ -455,18 +449,6 @@ class AssignmentGraderFormController extends GetxController {
         IMPORTANT LINGUISTIC STYLE FOR INDONESIAN:
         - Do NOT use imperative/command sentences (Kalimat Perintah).
         - You MUST use Active/Descriptive sentences (Kalimat Aktif) starting with the prefix "Me-".
-        ''';
-      }
-
-      // --- INJEKSI KONTEKS LEARNING UNIT ---[cite: 25]
-      String unitContextPrompt = "";
-      if (hasLearningUnitContext) {
-        unitContextPrompt =
-            '''
-        Learning Unit Context:
-        Title: ${selectedLearningUnit.value!.title}
-        Description/Material: ${selectedLearningUnit.value!.briefDescription}
-        Use this learning unit context as the foundational material for the assignment.
         ''';
       }
 
@@ -485,9 +467,7 @@ class AssignmentGraderFormController extends GetxController {
       final prompt =
           '''
       Generate a detailed assignment grader configuration in $language.
-      Topic/Additional Instructions: "${topic.isNotEmpty ? topic : 'Create an assignment grader based on the provided context'}".
-      
-      $unitContextPrompt
+      Topic/Additional Instructions: "${topic.isNotEmpty ? topic : 'Create an assignment grader based on the provided document'}".
       $pdfContextPrompt
       
       Required fields:
@@ -559,45 +539,23 @@ class AssignmentGraderFormController extends GetxController {
     if (titleController.text.isEmpty) {
       titleController.text = (data['title'] ?? aiPromptController.text.trim()).toString().toTitleCase();
     }
-
     briefDescriptionController.text = data['briefDescription'] ?? '';
     assignmentDetailsController.text = data['assignmentDetails'] ?? '';
     gradingInstructionsController.text = data['gradingInstructions'] ?? '';
 
-    // Handle Rubric Items
+    // PERBAIKAN: Handle Rubric Items AI
     final List<dynamic> newRubrics = data['rubricItems'] ?? [];
-
     if (newRubrics.isNotEmpty) {
-      // Clear existing rubrics
       rubricItems.clear();
-      for (var c in rubricContentControllers) c.dispose();
-      for (var c in rubricDescriptionControllers) c.dispose();
-      for (var c in rubricScoreControllers) c.dispose();
-
-      rubricContentControllers.clear();
-      rubricDescriptionControllers.clear();
-      rubricScoreControllers.clear();
-
-      // Add new rubrics
       for (var item in newRubrics) {
-        final score = item['score'] ?? 10;
-        final rubric = RubricItem(
-          content: item['content'] ?? '',
-          description: item['description'] ?? '',
-          score: score is int ? score : int.tryParse(score.toString()) ?? 10,
-        );
-
-        rubricItems.add(rubric);
-        rubricContentControllers.add(TextEditingController(text: rubric.content));
-        rubricDescriptionControllers.add(TextEditingController(text: rubric.description));
-        rubricScoreControllers.add(TextEditingController(text: rubric.score.toString()));
+        rubricItems.add({
+          'content': TextEditingController(text: item['content'] ?? ''),
+          'description': TextEditingController(text: item['description'] ?? ''),
+          'score': TextEditingController(text: (item['score'] ?? 10).toString()),
+        });
       }
-
-      // Refresh Lists
       rubricItems.refresh();
-      rubricContentControllers.refresh();
-      rubricDescriptionControllers.refresh();
-      rubricScoreControllers.refresh();
+      updateFormState(); // WAJIB patch values
     }
   }
 
@@ -606,14 +564,10 @@ class AssignmentGraderFormController extends GetxController {
     titleController.dispose();
     assignmentDetailsController.dispose();
     gradingInstructionsController.dispose();
-    for (var controller in rubricContentControllers) {
-      controller.dispose();
-    }
-    for (var controller in rubricDescriptionControllers) {
-      controller.dispose();
-    }
-    for (var controller in rubricScoreControllers) {
-      controller.dispose();
+    for (var item in rubricItems) {
+      item['content']?.dispose();
+      item['description']?.dispose();
+      item['score']?.dispose();
     }
     super.onClose();
   }

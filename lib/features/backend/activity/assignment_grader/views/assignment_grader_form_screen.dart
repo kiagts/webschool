@@ -29,8 +29,6 @@ class AssignmentGraderFormScreen extends StatefulWidget {
 
 class _AssignmentGraderFormScreenState extends State<AssignmentGraderFormScreen> {
   late AssignmentGraderFormController controller;
-
-  // --- AI Overlay Status Tracker ---
   late Worker _aiWorker;
   bool _isDialogShowing = false;
 
@@ -46,18 +44,17 @@ class _AssignmentGraderFormScreenState extends State<AssignmentGraderFormScreen>
       tag: 'form_${widget.activity?.id ?? widget.studyProgramId}',
     );
 
-    // Memicu Full Screen Dialog untuk Overlay AI
     _aiWorker = ever(controller.isGeneratingAi, (bool isGenerating) {
       if (isGenerating) {
         _isDialogShowing = true;
         showDialog(
           context: context,
           barrierDismissible: false,
-          useRootNavigator: true, // Membuatnya Full Screen
-          useSafeArea: false, // Menutupi seluruh tepi area
+          useRootNavigator: true,
+          useSafeArea: false,
           barrierColor: Colors.transparent,
           builder: (context) => WillPopScope(
-            onWillPop: () async => false, // Mencegah back saat memuat
+            onWillPop: () async => false,
             child: Material(
               type: MaterialType.transparency,
               child: _AiThinkingOverlay(language: controller.selectedAiLanguage.value),
@@ -121,6 +118,28 @@ class _AssignmentGraderFormScreenState extends State<AssignmentGraderFormScreen>
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildShimmerPlaceholder(bool isDark) {
+    return Shimmer.fromColors(
+      baseColor: isDark ? Colors.grey[800]! : Colors.grey[300]!,
+      highlightColor: isDark ? Colors.grey[700]! : Colors.grey[100]!,
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: List.generate(
+          3,
+          (index) => Container(
+            width: 80,
+            height: 35,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(30),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -355,10 +374,12 @@ class _AssignmentGraderFormScreenState extends State<AssignmentGraderFormScreen>
             ],
           ),
           const SizedBox(height: 32),
-
           Divider(color: borderColor, height: 1),
           const SizedBox(height: 24),
+
+          // PERBAIKAN: Menambahkan form builder rubric UI yang dinamis dari parameter list map
           _buildRubricItemsField(primaryColor, textSub, inputBg, borderColor),
+
           const SizedBox(height: 32),
           Divider(color: borderColor, height: 1),
           const SizedBox(height: 24),
@@ -496,6 +517,7 @@ class _AssignmentGraderFormScreenState extends State<AssignmentGraderFormScreen>
     );
   }
 
+  // --- Melengkapi Potongan Kode AI ---
   Widget _buildAiGenerationSection(bool isDark, Color primaryColor, Color cardBg, Color textMain, Color textSub, Color borderColor, Color inputBg) {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -509,24 +531,22 @@ class _AssignmentGraderFormScreenState extends State<AssignmentGraderFormScreen>
         children: [
           Row(
             children: [
-              Icon(Remix.magic_line, color: primaryColor, size: 18),
-              const SizedBox(width: 8),
+              Icon(Remix.magic_line, color: primaryColor, size: 16),
+              const SizedBox(width: 6),
               Text(
                 AppHelper.translate('generate_with_ai').toTitleCase(),
-                style: TextStyle(color: primaryColor, fontWeight: FontWeight.bold, fontSize: 13),
+                style: TextStyle(color: primaryColor, fontWeight: FontWeight.w600, fontSize: 12),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           TextFormField(
             controller: controller.aiPromptController,
-            decoration: AppDecoration.customInputDecoration(context, hintText: 'e.g., Creative Writing Assignment on "A Day in 2050"', bgColor: isDark ? cardBg : Colors.white),
+            decoration: AppDecoration.customInputDecoration(context, hintText: 'e.g., Essay Assignment or leave empty if using PDF', bgColor: isDark ? cardBg : Colors.white),
             style: AppDecoration.inputTextStyle(context),
             maxLines: 2,
           ),
-          const SizedBox(height: 12),
-
-          // --- UI Upload PDF ---
+          const SizedBox(height: 10),
           Obx(
             () => Row(
               children: [
@@ -535,17 +555,17 @@ class _AssignmentGraderFormScreenState extends State<AssignmentGraderFormScreen>
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     decoration: BoxDecoration(
                       color: controller.aiPdfFileName.value != null ? primaryColor.withOpacity(0.1) : (isDark ? cardBg : Colors.white),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(6),
                       border: Border.all(color: controller.aiPdfFileName.value != null ? primaryColor : borderColor),
                     ),
                     child: Row(
                       children: [
-                        Icon(Remix.file_pdf_line, size: 16, color: controller.aiPdfFileName.value != null ? primaryColor : textSub),
+                        Icon(Remix.file_pdf_line, size: 14, color: controller.aiPdfFileName.value != null ? primaryColor : textSub),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             controller.aiPdfFileName.value ?? 'Attach PDF as reference (Optional)',
-                            style: TextStyle(fontSize: 12, color: controller.aiPdfFileName.value != null ? primaryColor : textSub),
+                            style: TextStyle(fontSize: 11, color: controller.aiPdfFileName.value != null ? primaryColor : textSub),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -556,7 +576,7 @@ class _AssignmentGraderFormScreenState extends State<AssignmentGraderFormScreen>
                               controller.aiPdfFileName.value = null;
                               controller.aiPdfContextText.value = '';
                             },
-                            child: const Icon(Remix.close_circle_line, size: 16, color: Colors.redAccent),
+                            child: const Icon(Remix.close_circle_line, size: 14, color: Colors.redAccent),
                           ),
                       ],
                     ),
@@ -567,37 +587,36 @@ class _AssignmentGraderFormScreenState extends State<AssignmentGraderFormScreen>
                   onTap: () => controller.pickAndExtractPdfForAi(),
                   isLoading: controller.isExtractingPdf.value,
                   backgroundColor: isDark ? cardBg : Colors.grey.shade200,
-                  borderRadius: BorderRadius.circular(8),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                  builder: (_) => Icon(Remix.upload_cloud_line, color: textMain, size: 16),
+                  borderRadius: BorderRadius.circular(6),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  builder: (_) => Icon(Remix.upload_cloud_line, color: textMain, size: 14),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 12),
-
+          const SizedBox(height: 10),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Container(
-                height: 38,
+                height: 34,
                 decoration: BoxDecoration(
                   color: isDark ? cardBg : Colors.white,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(6),
                   border: Border.all(color: borderColor),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: Obx(
                   () => DropdownButton<String>(
                     value: controller.selectedAiLanguage.value,
                     underline: const SizedBox(),
-                    icon: Icon(Remix.arrow_down_s_line, size: 16, color: textSub),
+                    icon: Icon(Remix.arrow_down_s_line, size: 14, color: textSub),
                     dropdownColor: cardBg,
                     items: ['English', 'Indonesian']
                         .map(
                           (lang) => DropdownMenuItem(
                             value: lang,
-                            child: Text(lang, style: TextStyle(fontSize: 12, color: textMain)),
+                            child: Text(lang, style: TextStyle(fontSize: 11, color: textMain)),
                           ),
                         )
                         .toList(),
@@ -608,18 +627,18 @@ class _AssignmentGraderFormScreenState extends State<AssignmentGraderFormScreen>
                 ),
               ),
               SizedBox(
-                height: 38,
+                height: 34,
                 child: DynamicButton(
                   onTap: () => controller.generateAiContent(),
                   backgroundColor: primaryColor,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(6),
                   builder: (isHovered) => Row(
                     children: [
-                      const Icon(Remix.sparkling_line, color: Colors.white, size: 14),
-                      const SizedBox(width: 6),
+                      const Icon(Remix.sparkling_line, color: Colors.white, size: 12),
+                      const SizedBox(width: 4),
                       Text(
                         AppHelper.translate('generate'),
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500, fontSize: 11),
                       ),
                     ],
                   ),
@@ -632,7 +651,9 @@ class _AssignmentGraderFormScreenState extends State<AssignmentGraderFormScreen>
     );
   }
 
+  // --- PERBAIKAN: Menambahkan Rubric Items UI berdasarkan State Map pada Controller ---
   Widget _buildRubricItemsField(Color primaryColor, Color textSub, Color inputBg, Color borderColor) {
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -640,128 +661,114 @@ class _AssignmentGraderFormScreenState extends State<AssignmentGraderFormScreen>
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              '${AppHelper.translate('rubric_items').toTitleCase()}*',
+              '${AppHelper.translate('rubric').toTitleCase()}*',
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub),
             ),
             DynamicButton(
               onTap: controller.addRubricItem,
-              backgroundColor: Theme.of(context).brightness == Brightness.dark ? inputBg : Colors.white,
+              backgroundColor: isDark ? inputBg : Colors.white,
               borderRadius: BorderRadius.circular(30),
               builder: (isHovered) => Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Remix.add_line, color: textSub, size: 14),
-                  const SizedBox(width: 6),
+                  Icon(Remix.add_line, color: textSub, size: 12),
+                  const SizedBox(width: 4),
                   Text(
-                    AppHelper.translate('add_rubric_item').toTitleCase(),
-                    style: TextStyle(color: textSub, fontSize: 11, fontWeight: FontWeight.w600),
+                    AppHelper.translate('add_criterion').toTitleCase(),
+                    style: TextStyle(color: textSub, fontSize: 10, fontWeight: FontWeight.w500),
                   ),
                 ],
               ),
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         Obx(
           () => ListView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: controller.rubricItems.length,
-            itemBuilder: (context, index) => Container(
-              margin: const EdgeInsets.only(bottom: 16),
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: inputBg,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: borderColor),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        '${AppHelper.translate('rubric_item').toUpperCase()} ${index + 1}',
-                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: primaryColor, letterSpacing: 1.0),
-                      ),
-                      InkWell(
-                        onTap: () => controller.removeRubricItem(index),
-                        child: const Icon(Remix.delete_bin_6_line, color: Colors.redAccent, size: 16),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _futuristicFormBuilderField(
-                          'rubric_content_$index',
-                          AppHelper.translate('content'),
-                          controller.rubricContentControllers[index],
-                          hint: AppHelper.translate('enter_rubric_content').toSentenceCase(),
-                          textSub: textSub,
-                          inputBg: Theme.of(context).cardColor,
-                          validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-                          onChanged: (value) => controller.updateRubricItem(index, content: value),
+            itemBuilder: (context, index) {
+              final item = controller.rubricItems[index];
+              return Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: inputBg,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: borderColor),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          '${AppHelper.translate('criterion').toUpperCase()} ${index + 1}',
+                          style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: primaryColor, letterSpacing: 0.5),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      SizedBox(
-                        width: 100,
-                        child: _futuristicFormBuilderField(
-                          'rubric_score_$index',
-                          AppHelper.translate('score'),
-                          controller.rubricScoreControllers[index],
-                          hint: 'e.g. 10',
-                          textSub: textSub,
-                          inputBg: Theme.of(context).cardColor,
-                          type: TextInputType.number,
-                          validator: FormBuilderValidators.compose([FormBuilderValidators.required(errorText: AppHelper.translate('required')), FormBuilderValidators.numeric()]),
-                          onChanged: (value) => controller.updateRubricItem(index, score: value),
+                        InkWell(
+                          onTap: () => controller.removeRubricItem(item),
+                          child: const Icon(Remix.delete_bin_6_line, color: Colors.redAccent, size: 14),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  _futuristicFormBuilderField(
-                    'rubric_description_$index',
-                    AppHelper.translate('description'),
-                    controller.rubricDescriptionControllers[index],
-                    maxLines: 2,
-                    hint: AppHelper.translate('enter_rubric_description').toSentenceCase(),
-                    textSub: textSub,
-                    inputBg: Theme.of(context).cardColor,
-                    validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-                    onChanged: (value) => controller.updateRubricItem(index, description: value),
-                  ),
-                ],
-              ),
-            ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    _futuristicFormBuilderField(
+                      'content_$index',
+                      AppHelper.translate('content'),
+                      item['content']!,
+                      hint: AppHelper.translate('enter_criterion_content').toSentenceCase(),
+                      textSub: textSub,
+                      inputBg: Theme.of(context).cardColor,
+                      validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: _futuristicFormBuilderField(
+                            'description_$index',
+                            AppHelper.translate('description'),
+                            item['description']!,
+                            hint: AppHelper.translate('enter_description').toSentenceCase(),
+                            textSub: textSub,
+                            inputBg: Theme.of(context).cardColor,
+                            maxLines: 2,
+                            validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          flex: 1,
+                          child: _futuristicFormBuilderField(
+                            'score_$index',
+                            AppHelper.translate('score'),
+                            item['score']!,
+                            hint: 'e.g. 10',
+                            textSub: textSub,
+                            inputBg: Theme.of(context).cardColor,
+                            type: TextInputType.number,
+                            validator: FormBuilderValidators.compose([FormBuilderValidators.required(errorText: AppHelper.translate('required')), FormBuilderValidators.numeric()]),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
         ),
       ],
     );
   }
-
-  Widget _buildShimmerPlaceholder(bool isDark) => Shimmer.fromColors(
-    baseColor: isDark ? const Color(0xFF262837) : Colors.grey.shade100,
-    highlightColor: isDark ? const Color(0xFF35384B) : Colors.grey.shade200,
-    child: Wrap(
-      spacing: 10,
-      runSpacing: 10,
-      children: List.generate(
-        3,
-        (index) => Container(
-          width: 100,
-          height: 36,
-          decoration: BoxDecoration(color: isDark ? const Color(0xFF262837) : Colors.white, borderRadius: BorderRadius.circular(30)),
-        ),
-      ),
-    ),
-  );
 }
 
+// --- Tambahan: Overlay Modal untuk proses AI ---
 class _AiThinkingOverlay extends StatefulWidget {
   final String language;
 
@@ -775,13 +782,13 @@ class _AiThinkingOverlayState extends State<_AiThinkingOverlay> with SingleTicke
   late AnimationController _animController;
   late Animation<double> _scaleAnimation;
   int _textIndex = 0;
-  final List<String> _thinkingMessages = ["Analyzing requirements...", "Formulating assignment details...", "Drafting grading instructions...", "Designing rubric criteria...", "Finalizing configuration..."];
+  final List<String> _thinkingMessages = ["Analyzing task requirements...", "Generating instructions...", "Drafting assessment criteria...", "Designing rubrics...", "Finalizing task details..."];
 
   @override
   void initState() {
     super.initState();
     _animController = AnimationController(vsync: this, duration: const Duration(seconds: 1))..repeat(reverse: true);
-    _scaleAnimation = Tween<double>(begin: 1.0, end: 1.2).animate(CurvedAnimation(parent: _animController, curve: Curves.easeInOut));
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 1.1).animate(CurvedAnimation(parent: _animController, curve: Curves.easeInOut));
     _startTextRotation();
   }
 
@@ -802,21 +809,21 @@ class _AiThinkingOverlayState extends State<_AiThinkingOverlay> with SingleTicke
   Widget build(BuildContext context) {
     String currentMsg = _thinkingMessages[_textIndex];
     if (widget.language == 'Indonesian') {
-      currentMsg = ["Menganalisis persyaratan...", "Merumuskan detail tugas...", "Menyusun instruksi penilaian...", "Merancang kriteria rubrik...", "Menyelesaikan konfigurasi..."][_textIndex];
+      currentMsg = ["Menganalisis kebutuhan tugas...", "Membuat instruksi...", "Menyusun kriteria penilaian...", "Merancang rubrik...", "Menyelesaikan detail tugas..."][_textIndex];
     }
     return Container(
       width: double.infinity,
       height: double.infinity,
-      color: Colors.black.withOpacity(0.4),
+      color: Colors.black.withOpacity(0.3),
       child: Center(
         child: Container(
-          height: 250,
-          width: 250,
-          padding: const EdgeInsets.all(32),
+          height: 180,
+          width: 220,
+          padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
             color: Theme.of(context).cardColor,
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 20, spreadRadius: 5)],
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.15), blurRadius: 15, spreadRadius: 2)],
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -824,18 +831,18 @@ class _AiThinkingOverlayState extends State<_AiThinkingOverlay> with SingleTicke
               ScaleTransition(
                 scale: _scaleAnimation,
                 child: Container(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.1), shape: BoxShape.circle),
-                  child: Icon(Remix.openai_fill, size: 48, color: Theme.of(context).primaryColor),
+                  child: Icon(Remix.openai_fill, size: 36, color: Theme.of(context).primaryColor),
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 500),
                 child: Text(
                   currentMsg,
                   key: ValueKey<String>(currentMsg),
-                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                  style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 11),
                   textAlign: TextAlign.center,
                 ),
               ),

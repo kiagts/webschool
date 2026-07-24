@@ -1212,7 +1212,7 @@
   "no_students_found_status": "No students found for '{}' status.",
   "student_not_started": "Student hasn't started the exam yet.",
   "answered_count": "Answered: {} / {}",
-  "score": "Score: {}",
+  "score": "Score",
   "graded": "Graded",
   "ungraded": "Un-graded",
   "validated": "Validated",

@@ -15,7 +15,6 @@ import 'dynamic_qr_attendance_screen.dart';
 import '../controllers/attendance_records_controller.dart';
 import 'barcode_attendance_screen.dart';
 
-// ---> IMPORT USER CONTROLLER <---
 import 'package:skulhub/controller/user_controller.dart';
 
 class AttendanceRecordsScreen extends StatefulWidget {
@@ -76,7 +75,6 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
     }
   }
 
-  // --- FILTER & METHODS BOTTOM SHEETS ---
   void _showClassFilterBottomSheet() {
     showModalBottomSheet(
       context: context,
@@ -260,7 +258,6 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
     );
   }
 
-  // --- REUSABLE PILL WIDGETS ---
   Widget _buildPillFilter({required IconData icon, required String text, required VoidCallback onTap, bool isPrimary = false, Color? customColor}) {
     final color = customColor ?? _primarySoft;
     return Material(
@@ -370,7 +367,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1000), // COMPACT WIDTH
+          constraints: const BoxConstraints(maxWidth: 1000),
           child: Container(
             margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
             decoration: BoxDecoration(
@@ -399,7 +396,6 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // DATE PICKER & REKAP
                             SingleChildScrollView(
                               scrollDirection: Axis.horizontal,
                               physics: const BouncingScrollPhysics(),
@@ -433,7 +429,6 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                             ),
                             const SizedBox(height: 24),
 
-                            // SESSION TABS
                             if (controller.availableSessions.length > 1) ...[
                               Text(
                                 "Jadwal Sesi & Event",
@@ -472,7 +467,6 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                               const SizedBox(height: 24),
                             ],
 
-                            // HOLIDAY OR STATS
                             if (isCurrentSessionHoliday) ...[
                               Container(
                                 width: double.infinity,
@@ -503,17 +497,20 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                               LayoutBuilder(
                                 builder: (context, constraints) {
                                   final double spacing = 12.0;
-                                  final int crossAxisCount = ResponsiveBuilder.isMobile(context) ? 3 : 4;
+                                  final int crossAxisCount = isDesktop ? 6 : 3;
                                   final width = (constraints.maxWidth - (spacing * (crossAxisCount - 1))) / crossAxisCount;
 
                                   return Wrap(
                                     spacing: spacing,
                                     runSpacing: spacing,
                                     children: [
-                                      _buildCompactStatCard(width, "Hadir", controller.presentCount.value, Remix.check_line, _colorPresent),
-                                      _buildCompactStatCard(width, "Terlambat", controller.lateCount.value, Remix.time_line, _colorLate),
-                                      _buildCompactStatCard(width, "Alpa", controller.absentCount.value, Remix.close_line, _colorAbsent),
-                                      if (!ResponsiveBuilder.isMobile(context)) _buildCompactStatCard(width, "Total", controller.totalStudents.value, Remix.group_line, _primarySoft),
+                                      _buildCompactStatCard(width, "Check In", controller.inPresentCount.value, Remix.login_circle_line, _colorPresent, 'in_present'),
+                                      _buildCompactStatCard(width, "In Telat", controller.inLateCount.value, Remix.time_line, _colorLate, 'in_late'),
+                                      _buildCompactStatCard(width, "Alpa In", controller.inAbsentCount.value, Remix.close_circle_line, _colorAbsent, 'in_absent'),
+
+                                      _buildCompactStatCard(width, "Check Out", controller.outPresentCount.value, Remix.logout_circle_line, _primarySoft, 'out_present'),
+                                      _buildCompactStatCard(width, "Out Cepat", controller.outEarlyCount.value, Remix.history_line, _colorSick, 'out_early'),
+                                      _buildCompactStatCard(width, "Alpa Out", controller.outAbsentCount.value, Remix.close_circle_line, _colorAbsent, 'out_absent'),
                                     ],
                                   );
                                 },
@@ -529,9 +526,9 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                       SliverPersistentHeader(
                         pinned: true,
                         delegate: _StickyFilterDelegate(
-                          height: 120, // Ketinggian area sticky
+                          height: 120,
                           child: Container(
-                            color: _cardBg, // Solid background saat scroll
+                            color: _cardBg,
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
@@ -541,19 +538,48 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                                       "Daftar Siswa",
                                       style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: _textPrimary),
                                     ),
-                                    const Spacer(),
+                                    const SizedBox(width: 10),
                                     Container(
-                                      padding: const EdgeInsets.all(4),
-                                      decoration: BoxDecoration(color: _borderColor, borderRadius: BorderRadius.circular(10)),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          _buildSegmentFilter("Semua", "all"),
-                                          _buildSegmentFilter("Hadir", "attended"),
-                                          _buildSegmentFilter("Alpa", "absent"),
-                                        ],
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: _primarySoft.withOpacity(0.1),
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: Text(
+                                        "${controller.totalStudents.value} Total",
+                                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: _primarySoft),
                                       ),
                                     ),
+                                    const Spacer(),
+                                    // --- TOMBOL RESET FILTER ---
+                                    Obx(() {
+                                      if (controller.activeFilters.isNotEmpty) {
+                                        return InkWell(
+                                          onTap: () => controller.toggleFilter('all'),
+                                          borderRadius: BorderRadius.circular(20),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                            decoration: BoxDecoration(
+                                              color: _colorAbsent.withOpacity(0.1),
+                                              borderRadius: BorderRadius.circular(20),
+                                              border: Border.all(color: _colorAbsent.withOpacity(0.3)),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(Remix.close_circle_line, size: 12, color: _colorAbsent),
+                                                const SizedBox(width: 4),
+                                                Text(
+                                                  "Reset Filter",
+                                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: _colorAbsent),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                      return const SizedBox.shrink();
+                                    }),
                                   ],
                                 ),
                                 const SizedBox(height: 12),
@@ -653,55 +679,44 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
 
   // --- WIDGET BANTUAN ---
 
-  Widget _buildCompactStatCard(double width, String label, int value, IconData icon, Color color) {
-    return Container(
-      width: width,
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
-      decoration: BoxDecoration(
-        color: _isDark ? const Color(0xFF1E1E1E) : const Color(0xFFFAFAFA),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _borderColor),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(color: color.withOpacity(0.12), borderRadius: BorderRadius.circular(8)),
-            child: Icon(icon, color: color, size: 14),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            value.toString(),
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: _textPrimary),
-          ),
-          Text(
-            label,
-            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: _textSecondary),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildCompactStatCard(double width, String label, int value, IconData icon, Color color, String filterKey) {
+    final isSelected = controller.activeFilters.contains(filterKey);
 
-  Widget _buildSegmentFilter(String title, String mode) {
-    final isSelected = controller.filterMode.value == mode;
-    return InkWell(
-      onTap: () => controller.changeFilter(mode),
-      borderRadius: BorderRadius.circular(8),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: isSelected ? _cardBg : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-          boxShadow: isSelected ? [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 4, offset: const Offset(0, 2))] : [],
-        ),
-        child: Text(
-          title,
-          style: TextStyle(fontSize: 10, fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600, color: isSelected ? _primarySoft : _textSecondary),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => controller.toggleFilter(filterKey),
+        borderRadius: BorderRadius.circular(12),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          width: width,
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+          decoration: BoxDecoration(
+            color: isSelected ? color.withOpacity(0.08) : (_isDark ? const Color(0xFF1E1E1E) : const Color(0xFFFAFAFA)),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: isSelected ? color : _borderColor, width: isSelected ? 1.5 : 1),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(color: color.withOpacity(0.12), borderRadius: BorderRadius.circular(8)),
+                child: Icon(icon, color: color, size: 14),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                value.toString(),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: _textPrimary),
+              ),
+              Text(
+                label,
+                style: TextStyle(fontSize: 10, fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600, color: isSelected ? color : _textSecondary),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -723,7 +738,12 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
     }
 
     final inTimeStr = data['check_in_time'] != null ? DateFormat('HH:mm').format((data['check_in_time'] as Timestamp).toDate()) : '--:--';
-    final outTimeStr = data['check_out_time'] != null ? DateFormat('HH:mm').format((data['check_out_time'] as Timestamp).toDate()) : '--:--';
+
+    final hasCheckedIn = data['check_in_time'] != null;
+    final hasCheckedOut = data['check_out_time'] != null;
+    final isNoCheckout = hasCheckedIn && !hasCheckedOut;
+
+    final outTimeStr = hasCheckedOut ? DateFormat('HH:mm').format((data['check_out_time'] as Timestamp).toDate()) : (isNoCheckout ? 'Belum' : '--:--');
 
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -788,7 +808,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                   const SizedBox(width: 4),
                   Text(
                     outTimeStr,
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, color: _textPrimary),
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, color: isNoCheckout ? _colorAbsent : _textPrimary),
                   ),
                   const SizedBox(width: 6),
                   _buildStatusChip(data['check_out_status']),
@@ -811,13 +831,12 @@ class _StickyFilterDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
-    // Memberikan efek blur di belakang header yang lengket (Glassmorphism effect)
     return ClipRect(
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 12.0, sigmaY: 12.0),
         child: Container(
           height: height,
-          color: Theme.of(context).cardColor.withOpacity(0.9), // Warna solid dgn sedikit transparan
+          color: Theme.of(context).cardColor.withOpacity(0.9),
           padding: const EdgeInsets.symmetric(horizontal: 24),
           alignment: Alignment.center,
           child: child,

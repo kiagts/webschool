@@ -6,11 +6,10 @@ import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/institution_attendance/attendance_record_model.dart';
 import 'package:skulhub/models/institution_attendance/custom_attendance_session_model.dart';
 import 'package:skulhub/models/institution_attendance/attendance_special_case_model.dart';
-import 'package:skulhub/models/institution_attendance/institution_attendance_model.dart'; // Import ini untuk membaca aturan jadwal sekolah rutin
+import 'package:skulhub/models/institution_attendance/institution_attendance_model.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 
-// Import AcademyService untuk mengambil daftar kelas
 import 'package:skulhub/utils/services/academy_service.dart';
 
 class AttendanceSessionItem {
@@ -43,15 +42,22 @@ class AttendanceRecordsController extends GetxController {
   final holidayMessageState = ''.obs;
 
   // --- FITUR FILTER & SEARCH ---
-  final filterMode = 'all'.obs;
+  final activeFilters = <String>{}.obs;
   final searchQuery = ''.obs;
   final selectedClassFilter = 'Semua Kelas'.obs;
   final availableClasses = RxList<String>(['Semua Kelas']);
 
   final totalStudents = 0.obs;
-  final presentCount = 0.obs;
-  final lateCount = 0.obs;
-  final absentCount = 0.obs;
+
+  // -- STATISTIK CHECK IN --
+  final inPresentCount = 0.obs;
+  final inLateCount = 0.obs;
+  final inAbsentCount = 0.obs;
+
+  // -- STATISTIK CHECK OUT --
+  final outPresentCount = 0.obs;
+  final outEarlyCount = 0.obs;
+  final outAbsentCount = 0.obs;
 
   @override
   void onInit() {
@@ -60,7 +66,6 @@ class AttendanceRecordsController extends GetxController {
     _fetchSessionsAndRecords();
   }
 
-  // --- AMBIL MASTER DATA KELAS DARI ACADEMY SERVICE ---
   Future<void> _fetchClasses() async {
     try {
       final classModels = await AcademyService.getClassroom();
@@ -81,25 +86,56 @@ class AttendanceRecordsController extends GetxController {
   void changeSession(String? sessionId) {
     if (selectedSessionId.value == sessionId) return;
     selectedSessionId.value = sessionId;
-    filterMode.value = 'all';
+    activeFilters.clear();
     searchQuery.value = '';
     selectedClassFilter.value = 'Semua Kelas';
     _fetchRecordsOnly();
   }
 
-  void changeFilter(String mode) {
-    filterMode.value = mode;
+  void toggleFilter(String mode) {
+    if (mode == 'all') {
+      activeFilters.clear();
+    } else {
+      if (activeFilters.contains(mode)) {
+        activeFilters.remove(mode);
+      } else {
+        activeFilters.add(mode);
+      }
+    }
   }
 
   // --- GETTER UNTUK LIST YANG SUDAH DI-FILTER & DI-SEARCH ---
   List<Map<String, dynamic>> get filteredStudentRecords {
     var list = studentRecords.toList();
 
-    // 1. Filter by Status Kehadiran
-    if (filterMode.value == 'attended') {
-      list = list.where((r) => r['status'] != 'absent').toList();
-    } else if (filterMode.value == 'absent') {
-      list = list.where((r) => r['status'] == 'absent').toList();
+    // 1. Filter by 6 Kategori Card (Multiple Select)
+    if (activeFilters.isNotEmpty) {
+      // Pisahkan filter kategori masuk dan keluar
+      final inFilters = activeFilters.where((f) => f.startsWith('in_')).toList();
+      final outFilters = activeFilters.where((f) => f.startsWith('out_')).toList();
+
+      list = list.where((r) {
+        bool matchIn = inFilters.isEmpty; // Jika tidak ada filter 'in', otomatis true
+        if (!matchIn) {
+          for (var f in inFilters) {
+            if (f == 'in_present' && r['check_in_time'] != null && r['check_in_status'] != 'late' && r['check_in_status'] != 'late_and_early') matchIn = true;
+            if (f == 'in_late' && r['check_in_time'] != null && (r['check_in_status'] == 'late' || r['check_in_status'] == 'late_and_early')) matchIn = true;
+            if (f == 'in_absent' && r['check_in_time'] == null) matchIn = true;
+          }
+        }
+
+        bool matchOut = outFilters.isEmpty; // Jika tidak ada filter 'out', otomatis true
+        if (!matchOut) {
+          for (var f in outFilters) {
+            if (f == 'out_present' && r['check_out_time'] != null && r['check_out_status'] != 'early' && r['check_out_status'] != 'late_and_early') matchOut = true;
+            if (f == 'out_early' && r['check_out_time'] != null && (r['check_out_status'] == 'early' || r['check_out_status'] == 'late_and_early')) matchOut = true;
+            if (f == 'out_absent' && r['check_out_time'] == null) matchOut = true;
+          }
+        }
+
+        // Harus lolos kriteria grup In DAN grup Out
+        return matchIn && matchOut;
+      }).toList();
     }
 
     // 2. Filter by Kelas
@@ -118,7 +154,6 @@ class AttendanceRecordsController extends GetxController {
   Future<void> _fetchSessionsAndRecords() async {
     isLoading.value = true;
     try {
-      // Reset State Libur
       isHolidayState.value = false;
       holidayMessageState.value = '';
 
@@ -127,7 +162,6 @@ class AttendanceRecordsController extends GetxController {
 
       String dailyTitle = 'Absensi Harian Rutin';
 
-      // 1. CEK LIBUR NASIONAL / ACARA KHUSUS DARI SPECIAL CASES
       final specialSnap = await dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get();
 
       AttendanceSpecialCaseModel? validSpecialCase;
@@ -148,7 +182,6 @@ class AttendanceRecordsController extends GetxController {
           dailyTitle = 'Harian: ${validSpecialCase.title ?? 'Aturan Khusus'}';
         }
       } else {
-        // 2. JIKA TIDAK ADA SPECIAL CASE, CEK JADWAL RUTIN SEKOLAH (AKHIR PEKAN)
         final rulesSnap = await dbRefs.attendanceRuleRef.get();
         if (rulesSnap.exists) {
           final rules = InstitutionAttendanceModel.fromFirestore(rulesSnap);
@@ -177,7 +210,7 @@ class AttendanceRecordsController extends GetxController {
 
       availableSessions.assignAll(sessions);
       selectedSessionId.value = null;
-      filterMode.value = 'all';
+      activeFilters.clear();
       searchQuery.value = '';
       selectedClassFilter.value = 'Semua Kelas';
 
@@ -192,15 +225,17 @@ class AttendanceRecordsController extends GetxController {
   Future<void> _fetchRecordsOnly() async {
     isFetchingRecords.value = true;
     try {
-      // JIKA HARI LIBUR & Memilih Sesi Harian -> Langsung kosongkan statistik
       final currentSession = availableSessions.firstWhereOrNull((s) => s.id == selectedSessionId.value);
       if (isHolidayState.value && currentSession?.type == 'daily') {
         studentRecords.clear();
         totalStudents.value = 0;
-        presentCount.value = 0;
-        lateCount.value = 0;
-        absentCount.value = 0;
-        return; // Hentikan Fetch
+        inPresentCount.value = 0;
+        inLateCount.value = 0;
+        inAbsentCount.value = 0;
+        outPresentCount.value = 0;
+        outEarlyCount.value = 0;
+        outAbsentCount.value = 0;
+        return;
       }
 
       final runningYear = settingController.schoolSetting.value?.runningYear ?? '';
@@ -220,13 +255,12 @@ class AttendanceRecordsController extends GetxController {
       Map<String, AttendanceRecordModel> recordsMap = {};
       for (var doc in recordsSnap.docs) {
         final record = AttendanceRecordModel.fromFirestore(doc);
-        recordsMap[record.id] = record; // Tetap menggunakan record.id sesuai data awal Anda
+        recordsMap[record.id] = record;
       }
 
       List<Map<String, dynamic>> combinedList = [];
-      int tempPresent = 0;
-      int tempLate = 0;
-      int tempAbsent = 0;
+      int tempInPresent = 0, tempInLate = 0, tempInAbsent = 0;
+      int tempOutPresent = 0, tempOutEarly = 0, tempOutAbsent = 0;
 
       for (var student in activeStudents) {
         final record = recordsMap[student.userId];
@@ -245,16 +279,30 @@ class AttendanceRecordsController extends GetxController {
           checkOutStatus = record.checkOutStatus;
           scannedBy = record.scannedBy;
 
-          // Perhitungan statistik (Mengikuti global status)
-          if (status == 'present' || status == 'early' || status == 'late_checkout') {
-            tempPresent++;
-          } else if (status == 'late' || status == 'late_and_early') {
-            tempLate++;
-          } else if (status == 'absent') {
-            tempAbsent++;
+          // 1. Hitung Statistik CHECK IN
+          if (checkInTime != null) {
+            if (checkInStatus == 'late' || checkInStatus == 'late_and_early') {
+              tempInLate++;
+            } else {
+              tempInPresent++;
+            }
+          } else {
+            tempInAbsent++;
+          }
+
+          // 2. Hitung Statistik CHECK OUT
+          if (checkOutTime != null) {
+            if (checkOutStatus == 'early' || checkOutStatus == 'late_and_early') {
+              tempOutEarly++;
+            } else {
+              tempOutPresent++;
+            }
+          } else {
+            tempOutAbsent++;
           }
         } else {
-          tempAbsent++;
+          tempInAbsent++;
+          tempOutAbsent++;
         }
 
         combinedList.add({
@@ -274,9 +322,13 @@ class AttendanceRecordsController extends GetxController {
 
       studentRecords.assignAll(combinedList);
       totalStudents.value = activeStudents.length;
-      presentCount.value = tempPresent;
-      lateCount.value = tempLate;
-      absentCount.value = tempAbsent;
+
+      inPresentCount.value = tempInPresent;
+      inLateCount.value = tempInLate;
+      inAbsentCount.value = tempInAbsent;
+      outPresentCount.value = tempOutPresent;
+      outEarlyCount.value = tempOutEarly;
+      outAbsentCount.value = tempOutAbsent;
     } catch (e) {
       debugPrint("Error fetching records: $e");
     } finally {

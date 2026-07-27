@@ -119,6 +119,7 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
                       {'label': AppHelper.translate('present'), 'value': 'present', 'color': _colorPresent},
                       {'label': AppHelper.translate('late'), 'value': 'late', 'color': _colorLate},
                       {'label': AppHelper.translate('early'), 'value': 'early', 'color': Colors.blue},
+                      {'label': AppHelper.translate('late_and_early') ?? 'Telat & Cepat', 'value': 'late_and_early', 'color': Colors.deepOrange},
                       {'label': AppHelper.translate('permission'), 'value': 'permission', 'color': _colorPerm},
                       {'label': AppHelper.translate('sick'), 'value': 'sick', 'color': _colorSick},
                       {'label': AppHelper.translate('absent'), 'value': 'absent', 'color': _colorAbsent},
@@ -285,7 +286,6 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
     );
   }
 
-  // --- REUSABLE PILL WIDGETS ---
   Widget _buildPillFilter({required IconData icon, required String text, required VoidCallback onTap, bool isPrimary = false, Color? customColor}) {
     final color = customColor ?? _primarySoft;
     return Material(
@@ -316,85 +316,50 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
     );
   }
 
-  Widget _buildSegmentFilter(String title, String mode) {
-    final isSelected = controller.filterMode.value == mode;
-    return InkWell(
-      onTap: () => controller.changeFilter(mode),
-      borderRadius: BorderRadius.circular(8),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: isSelected ? _cardBg : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-          boxShadow: isSelected ? [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 4, offset: const Offset(0, 2))] : [],
+  Widget _buildCompactStatCard(double width, String label, int value, IconData icon, Color color, String filterKey) {
+    // BUNGKUS DENGAN OBX DI SINI AGAR SETIAP CARD REACTIVE SECARA INDIVIDU
+    return Obx(() {
+      final isSelected = controller.activeFilters.contains(filterKey);
+
+      return Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => controller.toggleFilter(filterKey),
+          borderRadius: BorderRadius.circular(12),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            width: width,
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+            decoration: BoxDecoration(
+              color: isSelected ? color.withOpacity(0.08) : (_isDark ? const Color(0xFF1E1E1E) : const Color(0xFFFAFAFA)),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: isSelected ? color : _borderColor, width: isSelected ? 1.5 : 1),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(color: color.withOpacity(0.12), borderRadius: BorderRadius.circular(8)),
+                  child: Icon(icon, color: color, size: 14),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  value.toString(),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: _textPrimary),
+                ),
+                Text(
+                  label,
+                  style: TextStyle(fontSize: 10, fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600, color: isSelected ? color : _textSecondary),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
         ),
-        child: Text(
-          title,
-          style: TextStyle(fontSize: 10, fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600, color: isSelected ? _primarySoft : _textSecondary),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCompactStatCard(double width, String label, int value, IconData icon, Color color) {
-    return Container(
-      width: width,
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
-      decoration: BoxDecoration(
-        color: _isDark ? const Color(0xFF1E1E1E) : const Color(0xFFFAFAFA),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _borderColor),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(color: color.withOpacity(0.12), borderRadius: BorderRadius.circular(8)),
-            child: Icon(icon, color: color, size: 14),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            value.toString(),
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: _textPrimary),
-          ),
-          Text(
-            label,
-            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: _textSecondary),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatusChip(String? rawStatus) {
-    if (rawStatus == null) return Text("-", style: TextStyle(fontSize: 10, color: _textSecondary));
-
-    String text = "Tepat";
-    Color color = _colorPresent;
-
-    if (rawStatus == 'late') {
-      text = "Telat";
-      color = _colorLate;
-    } else if (rawStatus == 'early') {
-      text = "Cepat";
-      color = _colorSick;
-    } else if (rawStatus == 'late_checkout') {
-      text = "Lembur";
-      color = _colorPerm;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
-      child: Text(
-        text,
-        style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: color),
-      ),
-    );
+      );
+    });
   }
 
   @override
@@ -714,19 +679,49 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
                                   builder: (context, constraints) {
                                     final r = controller.currentRecap.value;
                                     final double spacing = 12.0;
-                                    final int crossAxisCount = ResponsiveBuilder.isMobile(context) ? 3 : 6;
+
+                                    final lateAndEarlyCount = r?.attendanceData.values.where((d) => d.finalStatus == 'late_and_early').length ?? 0;
+
+                                    if (!ResponsiveBuilder.isDesktop(context)) {
+                                      // Tampilan Mobile: Scrollable Horizontal
+                                      return SingleChildScrollView(
+                                        scrollDirection: Axis.horizontal,
+                                        physics: const BouncingScrollPhysics(),
+                                        child: Row(
+                                          children: [
+                                            _buildCompactStatCard(110, AppHelper.translate('present'), r?.presentCount ?? 0, Remix.check_line, _colorPresent, 'present'),
+                                            const SizedBox(width: 12),
+                                            _buildCompactStatCard(110, AppHelper.translate('early'), r?.earlyCount ?? 0, Remix.skip_up_line, Colors.blue, 'early'),
+                                            const SizedBox(width: 12),
+                                            _buildCompactStatCard(110, AppHelper.translate('late'), r?.lateCount ?? 0, Remix.time_line, _colorLate, 'late'),
+                                            const SizedBox(width: 12),
+                                            _buildCompactStatCard(120, AppHelper.translate('late_and_early') ?? 'Telat & Cepat', lateAndEarlyCount, Remix.history_line, Colors.deepOrange, 'late_and_early'),
+                                            const SizedBox(width: 12),
+                                            _buildCompactStatCard(110, AppHelper.translate('permission'), r?.permitCount ?? 0, Remix.information_line, _colorPerm, 'permission'),
+                                            const SizedBox(width: 12),
+                                            _buildCompactStatCard(110, AppHelper.translate('sick'), r?.sickCount ?? 0, Remix.capsule_line, _colorSick, 'sick'),
+                                            const SizedBox(width: 12),
+                                            _buildCompactStatCard(110, AppHelper.translate('absent'), r?.absentCount ?? 0, Remix.close_line, _colorAbsent, 'absent'),
+                                          ],
+                                        ),
+                                      );
+                                    }
+
+                                    // Tampilan Desktop/Tablet: Wrap
+                                    final int crossAxisCount = 7;
                                     final width = (constraints.maxWidth - (spacing * (crossAxisCount - 1))) / crossAxisCount;
 
                                     return Wrap(
                                       spacing: spacing,
                                       runSpacing: spacing,
                                       children: [
-                                        _buildCompactStatCard(width, AppHelper.translate('present'), r?.presentCount ?? 0, Remix.check_line, _colorPresent),
-                                        _buildCompactStatCard(width, AppHelper.translate('early'), r?.earlyCount ?? 0, Remix.skip_up_line, Colors.blue),
-                                        _buildCompactStatCard(width, AppHelper.translate('late'), r?.lateCount ?? 0, Remix.time_line, _colorLate),
-                                        _buildCompactStatCard(width, AppHelper.translate('permission'), r?.permitCount ?? 0, Remix.information_line, _colorPerm),
-                                        _buildCompactStatCard(width, AppHelper.translate('sick'), r?.sickCount ?? 0, Remix.capsule_line, _colorSick),
-                                        _buildCompactStatCard(width, AppHelper.translate('absent'), r?.absentCount ?? 0, Remix.close_line, _colorAbsent),
+                                        _buildCompactStatCard(width, AppHelper.translate('present'), r?.presentCount ?? 0, Remix.check_line, _colorPresent, 'present'),
+                                        _buildCompactStatCard(width, AppHelper.translate('early'), r?.earlyCount ?? 0, Remix.skip_up_line, Colors.blue, 'early'),
+                                        _buildCompactStatCard(width, AppHelper.translate('late'), r?.lateCount ?? 0, Remix.time_line, _colorLate, 'late'),
+                                        _buildCompactStatCard(width, AppHelper.translate('late_and_early') ?? 'Telat & Cepat', lateAndEarlyCount, Remix.history_line, Colors.deepOrange, 'late_and_early'),
+                                        _buildCompactStatCard(width, AppHelper.translate('permission'), r?.permitCount ?? 0, Remix.information_line, _colorPerm, 'permission'),
+                                        _buildCompactStatCard(width, AppHelper.translate('sick'), r?.sickCount ?? 0, Remix.capsule_line, _colorSick, 'sick'),
+                                        _buildCompactStatCard(width, AppHelper.translate('absent'), r?.absentCount ?? 0, Remix.close_line, _colorAbsent, 'absent'),
                                       ],
                                     );
                                   },
@@ -758,18 +753,35 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
                                     children: [
                                       Text(AppHelper.translate('student_list'), style: TextStyle(fontWeight: FontWeight.w600)),
                                       const Spacer(),
-                                      Container(
-                                        padding: const EdgeInsets.all(4),
-                                        decoration: BoxDecoration(color: _borderColor, borderRadius: BorderRadius.circular(10)),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            _buildSegmentFilter(AppHelper.translate('all'), "all"),
-                                            _buildSegmentFilter(AppHelper.translate('present'), "present"),
-                                            _buildSegmentFilter(AppHelper.translate('absent'), "absent"),
-                                          ],
-                                        ),
-                                      ),
+                                      // --- TOMBOL RESET FILTER ---
+                                      Obx(() {
+                                        if (controller.activeFilters.isNotEmpty) {
+                                          return InkWell(
+                                            onTap: () => controller.toggleFilter('all'),
+                                            borderRadius: BorderRadius.circular(20),
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                              decoration: BoxDecoration(
+                                                color: _colorAbsent.withOpacity(0.1),
+                                                borderRadius: BorderRadius.circular(20),
+                                                border: Border.all(color: _colorAbsent.withOpacity(0.3)),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(Remix.close_circle_line, size: 12, color: _colorAbsent),
+                                                  const SizedBox(width: 4),
+                                                  Text(
+                                                    "Reset Filter",
+                                                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: _colorAbsent),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          );
+                                        }
+                                        return const SizedBox.shrink();
+                                      }),
                                     ],
                                   ),
                                   const SizedBox(height: 12),
@@ -926,12 +938,17 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
     } else if (detail.finalStatus == 'sick') {
       statusColor = _colorSick;
       statusIcon = Remix.capsule_line;
+    } else if (detail.finalStatus == 'late_and_early') {
+      statusColor = Colors.deepOrange;
+      statusIcon = Remix.history_line;
     }
 
     final inTime = detail.checkIn.time != null ? DateFormat('HH:mm').format(detail.checkIn.time!.toDate()) : '--:--';
     final outTime = detail.checkOut.time != null ? DateFormat('HH:mm').format(detail.checkOut.time!.toDate()) : '--:--';
     final isFinalized = controller.currentRecap.value?.isFinalized == true;
     final sortedSlots = detail.slots.values.toList()..sort((a, b) => a.slotNumber.compareTo(b.slotNumber));
+
+    String statusStr = detail.finalStatus == 'late_and_early' ? (AppHelper.translate('late_and_early') ?? 'TELAT & CEPAT') : AppHelper.translate(detail.finalStatus).toUpperCase();
 
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -966,7 +983,7 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(color: statusColor.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
                       child: Text(
-                        AppHelper.translate(detail.finalStatus).toUpperCase(),
+                        statusStr,
                         style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: statusColor),
                       ),
                     ),
@@ -1006,7 +1023,8 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
                       runSpacing: 6,
                       children: sortedSlots.map((slotDetail) {
                         Color slotColor = _textSecondary;
-                        IconData slotIcon = Remix.question_line;
+                        IconData slotIcon = Remix.subtract_line;
+                        bool isSet = true;
 
                         if (slotDetail.status == 'present') {
                           slotColor = _colorPresent;
@@ -1017,6 +1035,8 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
                         } else if (slotDetail.status == 'permission' || slotDetail.status == 'sick') {
                           slotColor = _colorSick;
                           slotIcon = Remix.information_line;
+                        } else {
+                          isSet = false;
                         }
 
                         final meta = controller.currentRecap.value?.slotMetadata[slotDetail.slotNumber.toString()];
@@ -1024,23 +1044,26 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
 
                         return GestureDetector(
                           onTap: () => _showSlotDetailDialog(detail.name, slotDetail, meta, slotColor, slotIcon),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: slotColor.withOpacity(0.08),
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: slotColor.withOpacity(0.3)),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(slotIcon, size: 10, color: slotColor),
-                                const SizedBox(width: 4),
-                                Text(
-                                  subjName,
-                                  style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: slotColor),
-                                ),
-                              ],
+                          child: Opacity(
+                            opacity: isSet ? 1.0 : 0.4,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: isSet ? slotColor.withOpacity(0.08) : Colors.transparent,
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: isSet ? slotColor.withOpacity(0.3) : _borderColor),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(slotIcon, size: 10, color: isSet ? slotColor : _textSecondary),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    subjName,
+                                    style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: isSet ? slotColor : _textSecondary),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         );
@@ -1083,13 +1106,13 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
           children: [
             Container(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(color: color.withOpacity(0.1), shape: BoxShape.circle),
-              child: Icon(icon, color: color, size: 32),
+              decoration: BoxDecoration(color: (slotDetail.status == 'none' || slotDetail.status == 'not_set') ? _textSecondary.withOpacity(0.1) : color.withOpacity(0.1), shape: BoxShape.circle),
+              child: Icon(icon, color: (slotDetail.status == 'none' || slotDetail.status == 'not_set') ? _textSecondary : color, size: 32),
             ),
             const SizedBox(height: 16),
             Text(
               statusText.toUpperCase(),
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: color),
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: (slotDetail.status == 'none' || slotDetail.status == 'not_set') ? _textSecondary : color),
             ),
             const SizedBox(height: 4),
             Text(

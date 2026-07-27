@@ -49,7 +49,8 @@ class InstitutionAttendanceRecapController extends GetxController {
   final isHolidayState = false.obs;
   final holidayMessageState = ''.obs;
 
-  final filterMode = 'all'.obs;
+  // --- FITUR FILTER & SEARCH ---
+  final activeFilters = <String>{}.obs;
   final searchQuery = ''.obs;
 
   final availableClasses = RxList<ClassroomModel>([]);
@@ -94,6 +95,7 @@ class InstitutionAttendanceRecapController extends GetxController {
       return;
     }
     selectedClass.value = newClass;
+    activeFilters.clear();
     isFetchingData.value = true;
     await _fetchRecapDataOnly();
     isFetchingData.value = false;
@@ -105,6 +107,7 @@ class InstitutionAttendanceRecapController extends GetxController {
       return;
     }
     selectedDate.value = date;
+    activeFilters.clear();
     isFetchingData.value = true;
     try {
       await _fetchSessions();
@@ -123,6 +126,7 @@ class InstitutionAttendanceRecapController extends GetxController {
       return;
     }
     selectedSessionId.value = sessionId;
+    activeFilters.clear();
     if (selectedClass.value != null) {
       isFetchingData.value = true;
       await _fetchRecapDataOnly();
@@ -130,8 +134,16 @@ class InstitutionAttendanceRecapController extends GetxController {
     }
   }
 
-  void changeFilter(String mode) {
-    filterMode.value = mode;
+  void toggleFilter(String mode) {
+    if (mode == 'all') {
+      activeFilters.clear();
+    } else {
+      if (activeFilters.contains(mode)) {
+        activeFilters.remove(mode);
+      } else {
+        activeFilters.add(mode);
+      }
+    }
     applyFilters();
   }
 
@@ -228,18 +240,16 @@ class InstitutionAttendanceRecapController extends GetxController {
     }
 
     final query = searchQuery.value.toLowerCase().trim();
-    final mode = filterMode.value;
 
     final results = currentRecap.value!.attendanceData.entries.where((entry) {
       final detail = entry.value;
       if (query.isNotEmpty && !detail.name.toLowerCase().contains(query)) return false;
 
-      if (mode == 'present' && detail.finalStatus != 'present') return false;
-      if (mode == 'late' && detail.finalStatus != 'late') return false;
-      if (mode == 'absent' && detail.finalStatus != 'absent') return false;
-      if (mode == 'sick' && detail.finalStatus != 'sick') return false;
-      if (mode == 'permission' && detail.finalStatus != 'permission') return false;
-      if (mode == 'early' && detail.finalStatus != 'early') return false;
+      // Jika ada filter yang aktif, cek apakah status akhir siswa masuk dalam filter
+      // (Bisa multi-select card)
+      if (activeFilters.isNotEmpty) {
+        if (!activeFilters.contains(detail.finalStatus)) return false;
+      }
 
       return true;
     }).toList();
@@ -281,6 +291,10 @@ class InstitutionAttendanceRecapController extends GetxController {
           absent++;
         else if (detail.finalStatus == 'early')
           early++;
+        else if (detail.finalStatus == 'late_and_early') {
+          late++;
+          early++;
+        }
       });
 
       currentRecap.value = currentRecap.value!.copyWith(
@@ -437,10 +451,6 @@ class InstitutionAttendanceRecapController extends GetxController {
           outStatus = rec['check_out_status'] ?? 'none';
         }
 
-        if (!isHardSync && existingDetail != null && existingDetail.finalStatus != 'absent') {
-          finalStatus = existingDetail.finalStatus;
-        }
-
         Map<String, SlotAttendanceDetail> compiledSlots = {};
         if (!isHardSync && existingDetail != null) {
           compiledSlots = Map<String, SlotAttendanceDetail>.from(existingDetail.slots);
@@ -463,21 +473,11 @@ class InstitutionAttendanceRecapController extends GetxController {
               if (studentAtt != null && studentAtt is Map) {
                 originalSlotStatus = studentAtt['status'] ?? 'none';
                 slotTime = matchingAtt.dateTime;
-                slotNotes = studentAtt['notes'];
+                slotNotes = studentAtt['note'];
               }
             }
 
             String computedSlotStatus = originalSlotStatus;
-
-            if (computedSlotStatus == 'none' || computedSlotStatus == 'not_set') {
-              if (inTime != null || finalStatus == 'present' || finalStatus == 'late' || finalStatus == 'early') {
-                computedSlotStatus = 'present';
-              } else if (finalStatus == 'sick' || finalStatus == 'permission') {
-                computedSlotStatus = finalStatus;
-              } else {
-                computedSlotStatus = 'absent';
-              }
-            }
 
             final newSlotDetail = SlotAttendanceDetail(
               slotNumber: sNum,
@@ -488,18 +488,21 @@ class InstitutionAttendanceRecapController extends GetxController {
               notes: slotNotes,
             );
 
-            if (isHardSync || compiledSlots[sNumStr] == null) {
-              compiledSlots[sNumStr] = newSlotDetail;
-            } else if (!isHardSync) {
-              if (matchingAtt != null && originalSlotStatus != 'none' && originalSlotStatus != 'not_set') {
-                compiledSlots[sNumStr] = newSlotDetail;
-              } else if (compiledSlots[sNumStr]!.status == 'none' || compiledSlots[sNumStr]!.status == 'not_set') {
-                compiledSlots[sNumStr] = newSlotDetail;
+            // Soft Sync maupun Hard Sync akan sama-sama memperbarui slot dari data absensi guru
+            compiledSlots[sNumStr] = newSlotDetail;
+          }
+
+          if (inTime != null && outTime == null) {
+            if (finalStatus != 'sick' && finalStatus != 'permission') {
+              if (inStatus == 'late' || finalStatus == 'late') {
+                finalStatus = 'late_and_early';
+              } else {
+                finalStatus = 'early';
               }
             }
           }
 
-          if (finalStatus == 'absent' || finalStatus == 'none') {
+          if ((finalStatus == 'absent' || finalStatus == 'none') && inTime == null && outTime == null) {
             bool isPresentInClass = compiledSlots.values.any((s) => s.status == 'present' || s.status == 'late' || s.status == 'early');
             bool isSickInClass = compiledSlots.values.any((s) => s.status == 'sick');
             bool isPermitInClass = compiledSlots.values.any((s) => s.status == 'permission');
@@ -514,6 +517,20 @@ class InstitutionAttendanceRecapController extends GetxController {
           }
         } else {
           compiledSlots.clear();
+        }
+
+        if (!isHardSync && existingDetail != null) {
+          if (inTime != null && outTime == null) {
+            if (existingDetail.finalStatus == 'sick' || existingDetail.finalStatus == 'permission') {
+              finalStatus = existingDetail.finalStatus;
+            } else if (inStatus == 'late') {
+              finalStatus = 'late_and_early';
+            } else {
+              finalStatus = 'early';
+            }
+          } else if (existingDetail.finalStatus != 'absent' && existingDetail.finalStatus != 'none') {
+            finalStatus = existingDetail.finalStatus;
+          }
         }
 
         compiledData[student.userId!] = AttendanceStudentDetail(
@@ -542,6 +559,10 @@ class InstitutionAttendanceRecapController extends GetxController {
           absent++;
         else if (detail.finalStatus == 'early')
           early++;
+        else if (detail.finalStatus == 'late_and_early') {
+          late++;
+          early++;
+        }
       });
 
       final recapModel = InstitutionAttendanceRecapModel(
@@ -568,10 +589,13 @@ class InstitutionAttendanceRecapController extends GetxController {
         ],
       );
 
-      await dbRefs.institutionAttendanceRecapRef.doc(docId).set(recapModel.toFirestore(exceptNull: true));
-      hasUnsavedChanges.value = false;
-      await _fetchRecapDataOnly();
-      AppSnackbar.success(context, isHardSync ? "Hard Sync ${targetClass.name} ${AppHelper.translate('success')}!" : "${AppHelper.translate('sync_success')} ${targetClass.name}!");
+      // Hanya update state lokal untuk di-review. Tidak menyimpan langsung.
+      currentRecap.value = recapModel;
+      hasUnsavedChanges.value = true;
+      applyFilters();
+
+      String message = isHardSync ? "Hard Sync ${targetClass.name} berhasil diterapkan ke Draft!" : "Soft Sync ${targetClass.name} berhasil diterapkan ke Draft!";
+      AppSnackbar.success(context, message);
     } catch (e) {
       debugPrint(e.toString());
       AppSnackbar.error(context, "${AppHelper.translate('failed_to_sync')}: $e");

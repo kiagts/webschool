@@ -43,6 +43,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
   final Color _dangerSoft = const Color(0xFFE56A63);
   final Color _warningSoft = const Color(0xFFF6C23E);
   final Color _infoSoft = const Color(0xFF8B5CF6);
+  final Color _lateEarlySoft = Colors.deepOrange;
   final Color _borderColor = const Color(0xFFE8EEF5);
 
   @override
@@ -53,7 +54,6 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
     _loadClassrooms();
   }
 
-  // SOLUSI FLICKER GETX: Gunakan pendekatan Future standar untuk TabBar dinamis
   Future<void> _loadClassrooms() async {
     try {
       List<ClassroomModel> classrooms = await AcademyService.getClassroom();
@@ -211,6 +211,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
                               if (stats['present'] > 0) _buildMicroBadge("Hadir", stats['present'], _successSoft),
                               if (stats['early'] > 0) _buildMicroBadge("Cepat", stats['early'], _primarySoft),
                               if (stats['late'] > 0) _buildMicroBadge("Telat", stats['late'], _warningSoft),
+                              if (stats['late_and_early'] > 0) _buildMicroBadge("T & C", stats['late_and_early'], _lateEarlySoft),
                               if (stats['permission'] > 0) _buildMicroBadge("Izin", stats['permission'], _infoSoft),
                               if (stats['sick'] > 0) _buildMicroBadge("Sakit", stats['sick'], Colors.amber),
                               if (stats['absent'] > 0) _buildMicroBadge("Alpa", stats['absent'], _dangerSoft),
@@ -236,7 +237,6 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      // FAB Export Khusus Tampilan Mobile
       floatingActionButton: (isMobile)
           ? ValueListenableBuilder<bool>(
               valueListenable: _isFabVisible,
@@ -291,7 +291,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
               child: CustomScrollView(
                 physics: const BouncingScrollPhysics(),
                 slivers: [
-                  // HEADER SECTION (Scrolls away)
+                  // HEADER SECTION
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: EdgeInsets.fromLTRB(isMobile ? 16 : 24, 16, isMobile ? 16 : 24, 16),
@@ -315,7 +315,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
                           child: BackdropFilter(
                             filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
                             child: Container(
-                              color: theme.cardColor.withOpacity(0.9), // Kaca Transparan Lembut
+                              color: theme.cardColor.withOpacity(0.9),
                               width: double.infinity,
                               child: _buildClassTabBar(),
                             ),
@@ -414,8 +414,6 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
               ),
             ],
           ),
-
-          // OVERLAY FLOATING SEARCH BAR UNTUK MOBILE
           Obx(() {
             final isExpanded = _isSearchExpanded.value;
             return AnimatedPositioned(
@@ -481,7 +479,6 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
     );
   }
 
-  // MODERN STICKY TABBAR
   Widget _buildClassTabBar() {
     final theme = Theme.of(context);
 
@@ -492,7 +489,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
       child: TabBar(
         controller: _tabController,
         isScrollable: true,
-        tabAlignment: TabAlignment.start, // ALIGNMENT KIRI
+        tabAlignment: TabAlignment.start,
         labelColor: theme.primaryColor,
         unselectedLabelColor: theme.disabledColor,
         indicatorColor: theme.primaryColor,
@@ -625,8 +622,34 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
   Widget _buildGlobalStatsGrid(bool isMobile) {
     return LayoutBuilder(
       builder: (context, constraints) {
+        if (isMobile) {
+          return Obx(
+            () => SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              child: Row(
+                children: [
+                  _buildStatBox(110, "Present", controller.totalPresent.value, _successSoft, Remix.check_line, 'present'),
+                  const SizedBox(width: 10),
+                  _buildStatBox(110, "Early", controller.totalEarly.value, _primarySoft, Remix.timer_flash_line, 'early'),
+                  const SizedBox(width: 10),
+                  _buildStatBox(110, "Late", controller.totalLate.value, _warningSoft, Remix.time_line, 'late'),
+                  const SizedBox(width: 10),
+                  _buildStatBox(110, "Late & Early", controller.totalLateAndEarly.value, _lateEarlySoft, Remix.history_line, 'late_and_early'),
+                  const SizedBox(width: 10),
+                  _buildStatBox(110, "Permit", controller.totalPermission.value, _infoSoft, Remix.file_paper_2_line, 'permission'),
+                  const SizedBox(width: 10),
+                  _buildStatBox(110, "Sick", controller.totalSick.value, Colors.amber, Remix.stethoscope_line, 'sick'),
+                  const SizedBox(width: 10),
+                  _buildStatBox(110, "Absent", controller.totalAbsent.value, _dangerSoft, Remix.close_line, 'absent'),
+                ],
+              ),
+            ),
+          );
+        }
+
         final double spacing = 10.0;
-        final int crossAxisCount = isMobile ? 3 : 6;
+        final int crossAxisCount = 7;
         final width = (constraints.maxWidth - (spacing * (crossAxisCount - 1))) / crossAxisCount;
 
         return Obx(
@@ -634,12 +657,13 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
             spacing: spacing,
             runSpacing: spacing,
             children: [
-              _buildStatBox(width, "Present", controller.totalPresent.value, _successSoft, Remix.check_line),
-              _buildStatBox(width, "Early", controller.totalEarly.value, _primarySoft, Remix.timer_flash_line),
-              _buildStatBox(width, "Late", controller.totalLate.value, _warningSoft, Remix.time_line),
-              _buildStatBox(width, "Permit", controller.totalPermission.value, _infoSoft, Remix.file_paper_2_line),
-              _buildStatBox(width, "Sick", controller.totalSick.value, Colors.amber, Remix.stethoscope_line),
-              _buildStatBox(width, "Absent", controller.totalAbsent.value, _dangerSoft, Remix.close_line),
+              _buildStatBox(width, "Present", controller.totalPresent.value, _successSoft, Remix.check_line, 'present'),
+              _buildStatBox(width, "Early", controller.totalEarly.value, _primarySoft, Remix.timer_flash_line, 'early'),
+              _buildStatBox(width, "Late", controller.totalLate.value, _warningSoft, Remix.time_line, 'late'),
+              _buildStatBox(width, "Telat & Cepat", controller.totalLateAndEarly.value, _lateEarlySoft, Remix.history_line, 'late_and_early'),
+              _buildStatBox(width, "Permit", controller.totalPermission.value, _infoSoft, Remix.file_paper_2_line, 'permission'),
+              _buildStatBox(width, "Sick", controller.totalSick.value, Colors.amber, Remix.stethoscope_line, 'sick'),
+              _buildStatBox(width, "Absent", controller.totalAbsent.value, _dangerSoft, Remix.close_line, 'absent'),
             ],
           ),
         );
@@ -647,40 +671,55 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
     );
   }
 
-  Widget _buildStatBox(double width, String label, int value, Color color, IconData icon) {
+  // Tampilan Card berubah jadi Toggle Filter Interaktif
+  Widget _buildStatBox(double width, String label, int value, Color color, IconData icon, String filterKey) {
     final theme = Theme.of(context);
-    return Container(
-      width: width,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.04),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color.withOpacity(0.08)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                value.toString(),
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: color),
-              ),
-              Icon(icon, size: 13, color: color.withOpacity(0.4)),
-            ],
+
+    // Obx Ditempatkan di dalam untuk reactivity individual tiap Card
+    return Obx(() {
+      final isSelected = controller.activeFilters.contains(filterKey);
+
+      return Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => controller.toggleFilter(filterKey),
+          borderRadius: BorderRadius.circular(14),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            width: width,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: isSelected ? color.withOpacity(0.08) : color.withOpacity(0.04),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: isSelected ? color : color.withOpacity(0.08), width: isSelected ? 1.5 : 1),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      value.toString(),
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: color),
+                    ),
+                    Icon(icon, size: 13, color: color.withOpacity(0.4)),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  style: TextStyle(fontSize: 10, fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600, color: isSelected ? color : theme.colorScheme.onSurface.withOpacity(0.5)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface.withOpacity(0.5)),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
-      ),
-    );
+        ),
+      );
+    });
   }
 
   Widget _buildStudentList(bool isMobile) {
@@ -727,6 +766,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
                 isMobile: isMobile,
                 borderColor: _borderColor,
                 primaryColor: _primarySoft,
+                lateEarlyColor: _lateEarlySoft,
               );
             },
             childCount: controller.filteredStudentDetails.length,
@@ -770,8 +810,16 @@ class _StudentCompactCard extends StatefulWidget {
   final bool isMobile;
   final Color borderColor;
   final Color primaryColor;
+  final Color lateEarlyColor;
 
-  const _StudentCompactCard({required this.student, required this.stats, required this.isMobile, required this.borderColor, required this.primaryColor});
+  const _StudentCompactCard({
+    required this.student,
+    required this.stats,
+    required this.isMobile,
+    required this.borderColor,
+    required this.primaryColor,
+    required this.lateEarlyColor,
+  });
 
   @override
   State<_StudentCompactCard> createState() => _StudentCompactCardState();
@@ -855,6 +903,7 @@ class _StudentCompactCardState extends State<_StudentCompactCard> {
                     if (widget.stats.present > 0) _buildCardMicroBadge("H", widget.stats.present, const Color(0xFF23C16B)),
                     if (widget.stats.early > 0) _buildCardMicroBadge("C", widget.stats.early, const Color(0xFF5B8DEF)),
                     if (widget.stats.late > 0) _buildCardMicroBadge("T", widget.stats.late, const Color(0xFFF6C23E)),
+                    if (widget.stats.lateAndEarly > 0) _buildCardMicroBadge("T&C", widget.stats.lateAndEarly, widget.lateEarlyColor),
                     if (widget.stats.permit > 0) _buildCardMicroBadge("I", widget.stats.permit, const Color(0xFF8B5CF6)),
                     if (widget.stats.sick > 0) _buildCardMicroBadge("S", widget.stats.sick, Colors.amber),
                     if (widget.stats.absent > 0) _buildCardMicroBadge("A", widget.stats.absent, const Color(0xFFE56A63)),
@@ -920,6 +969,9 @@ class _StudentCompactCardState extends State<_StudentCompactCard> {
     } else if (detail.finalStatus == 'early') {
       statusColor = const Color(0xFF5B8DEF);
       statusText = "Cepat";
+    } else if (detail.finalStatus == 'late_and_early') {
+      statusColor = widget.lateEarlyColor;
+      statusText = "T & C";
     } else if (detail.finalStatus == 'permission') {
       statusColor = const Color(0xFF8B5CF6);
       statusText = "Izin";
@@ -1026,6 +1078,7 @@ class _StudentCompactCardState extends State<_StudentCompactCard> {
                         if (widget.stats.present > 0) _buildMicroBadge("H", widget.stats.present, const Color(0xFF23C16B)),
                         if (widget.stats.early > 0) _buildMicroBadge("C", widget.stats.early, const Color(0xFF5B8DEF)),
                         if (widget.stats.late > 0) _buildMicroBadge("T", widget.stats.late, const Color(0xFFF6C23E)),
+                        if (widget.stats.lateAndEarly > 0) _buildMicroBadge("T&C", widget.stats.lateAndEarly, widget.lateEarlyColor),
                         if (widget.stats.permit > 0) _buildMicroBadge("I", widget.stats.permit, const Color(0xFF8B5CF6)),
                         if (widget.stats.sick > 0) _buildMicroBadge("S", widget.stats.sick, Colors.amber),
                         if (widget.stats.absent > 0) _buildMicroBadge("A", widget.stats.absent, const Color(0xFFE56A63)),

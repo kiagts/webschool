@@ -40,6 +40,7 @@ class StudentInstStats {
   int present = 0;
   int early = 0;
   int late = 0;
+  int lateAndEarly = 0;
   int sick = 0;
   int permit = 0;
   int absent = 0;
@@ -54,6 +55,8 @@ class StudentInstStats {
       early++;
     else if (finalStatus == 'late')
       late++;
+    else if (finalStatus == 'late_and_early')
+      lateAndEarly++;
     else if (finalStatus == 'sick')
       sick++;
     else if (finalStatus == 'permission')
@@ -66,7 +69,7 @@ class StudentInstStats {
     }
   }
 
-  double get percent => totalSessions == 0 ? 0.0 : ((present + early + late) / totalSessions) * 100;
+  double get percent => totalSessions == 0 ? 0.0 : ((present + early + late + lateAndEarly) / totalSessions) * 100;
 }
 
 class InstitutionAttendanceReportController extends GetxController {
@@ -86,6 +89,9 @@ class InstitutionAttendanceReportController extends GetxController {
   final selectedClassroom = 'Semua Kelas'.obs;
   final searchQuery = ''.obs;
 
+  // --- TAMBAHAN FILTER LOKAL (MULTIPLE SELECT) ---
+  final activeFilters = <String>{}.obs;
+
   // Data Mentah & Data Terfilter
   List<InstitutionAttendanceRecapModel> fetchedRecaps = [];
   List<StudentAdmissionModel> activeStudents = [];
@@ -100,6 +106,7 @@ class InstitutionAttendanceReportController extends GetxController {
   final totalPresent = 0.obs;
   final totalEarly = 0.obs;
   final totalLate = 0.obs;
+  final totalLateAndEarly = 0.obs;
   final totalPermission = 0.obs;
   final totalSick = 0.obs;
   final totalAbsent = 0.obs;
@@ -151,6 +158,17 @@ class InstitutionAttendanceReportController extends GetxController {
 
   void updateClassFilter(String className) {
     selectedClassroom.value = className;
+    activeFilters.clear(); // Reset toggle filter saat ganti kelas
+    applyFilters();
+  }
+
+  // --- TOGGLE FILTER CARD ---
+  void toggleFilter(String mode) {
+    if (activeFilters.contains(mode)) {
+      activeFilters.remove(mode); // Matikan filter
+    } else {
+      activeFilters.add(mode); // Hidupkan filter
+    }
     applyFilters();
   }
 
@@ -185,10 +203,10 @@ class InstitutionAttendanceReportController extends GetxController {
     var sessions = <Map<String, dynamic>>[];
 
     for (var recap in fetchedRecaps) {
-      int p = 0, e = 0, l = 0, s = 0, perm = 0, a = 0;
+      int p = 0, e = 0, l = 0, le = 0, s = 0, perm = 0, a = 0;
 
       recap.attendanceData.forEach((studentId, detail) {
-        final studentModel = activeStudents.firstWhereOrNull((s) => s.userId == studentId);
+        final studentModel = activeStudents.firstWhereOrNull((st) => st.userId == studentId);
         if (studentModel != null) {
           rawStudentStats[studentModel]?.increment(detail.finalStatus);
           rawStudentStats[studentModel]?.history.add(
@@ -204,13 +222,14 @@ class InstitutionAttendanceReportController extends GetxController {
           );
         }
 
-        // Kalkulasi statistik per sesi untuk BottomSheet
         if (detail.finalStatus == 'present')
           p++;
         else if (detail.finalStatus == 'early')
           e++;
         else if (detail.finalStatus == 'late')
           l++;
+        else if (detail.finalStatus == 'late_and_early')
+          le++;
         else if (detail.finalStatus == 'sick')
           s++;
         else if (detail.finalStatus == 'permission')
@@ -223,11 +242,12 @@ class InstitutionAttendanceReportController extends GetxController {
         'date': DateFormat('dd MMM yyyy').format(recap.date.toDate()),
         'title': recap.title,
         'type': recap.attendanceType,
-        'stats': {'present': p, 'early': e, 'late': l, 'sick': s, 'permission': perm, 'absent': a},
+        'stats': {'present': p, 'early': e, 'late': l, 'late_and_early': le, 'sick': s, 'permission': perm, 'absent': a},
       });
     }
 
     summarizedSessions.assignAll(sessions);
+    activeFilters.clear(); // Bersihkan filter saat data baru ditarik
     applyFilters();
   }
 
@@ -235,21 +255,22 @@ class InstitutionAttendanceReportController extends GetxController {
     final query = searchQuery.value.toLowerCase().trim();
     final classFilter = selectedClassroom.value;
 
-    final results = rawStudentStats.entries.where((entry) {
+    // 1. Dapatkan hasil dasar (base) dari Search Text dan Kelas saja
+    final baseResults = rawStudentStats.entries.where((entry) {
       final student = entry.key;
       if (query.isNotEmpty && !(student.name?.toLowerCase().contains(query) ?? false)) return false;
       if (classFilter != 'Semua Kelas' && student.className != classFilter) return false;
       return true;
     }).toList();
 
-    results.sort((a, b) => (a.key.name ?? '').compareTo(b.key.name ?? ''));
-    filteredStudentDetails.assignAll(results);
-
-    int p = 0, e = 0, l = 0, s = 0, perm = 0, a = 0;
-    for (var entry in results) {
+    // 2. Kalkulasi TOTAL CARD berdasarkan Base Results (Bukan yang difilter klik)
+    // Tujuannya agar angka pada Card tidak ikut mengecil saat diklik
+    int p = 0, e = 0, l = 0, le = 0, s = 0, perm = 0, a = 0;
+    for (var entry in baseResults) {
       p += entry.value.present;
       e += entry.value.early;
       l += entry.value.late;
+      le += entry.value.lateAndEarly;
       s += entry.value.sick;
       perm += entry.value.permit;
       a += entry.value.absent;
@@ -258,9 +279,30 @@ class InstitutionAttendanceReportController extends GetxController {
     totalPresent.value = p;
     totalEarly.value = e;
     totalLate.value = l;
+    totalLateAndEarly.value = le;
     totalSick.value = s;
     totalPermission.value = perm;
     totalAbsent.value = a;
+
+    // 3. Terapkan logika toggle klik Card (hanya jika ada yang aktif)
+    var finalResults = baseResults;
+    if (activeFilters.isNotEmpty) {
+      finalResults = baseResults.where((entry) {
+        bool match = false;
+        if (activeFilters.contains('present') && entry.value.present > 0) match = true;
+        if (activeFilters.contains('early') && entry.value.early > 0) match = true;
+        if (activeFilters.contains('late') && entry.value.late > 0) match = true;
+        if (activeFilters.contains('late_and_early') && entry.value.lateAndEarly > 0) match = true;
+        if (activeFilters.contains('permission') && entry.value.permit > 0) match = true;
+        if (activeFilters.contains('sick') && entry.value.sick > 0) match = true;
+        if (activeFilters.contains('absent') && entry.value.absent > 0) match = true;
+        return match;
+      }).toList();
+    }
+
+    // 4. Update UI Daftar Siswa
+    finalResults.sort((a, b) => (a.key.name ?? '').compareTo(b.key.name ?? ''));
+    filteredStudentDetails.assignAll(finalResults);
   }
 
   Future<void> exportToExcel() async {
@@ -285,7 +327,7 @@ class InstitutionAttendanceReportController extends GetxController {
       );
       excel_package.CellStyle dataStyle = excel_package.CellStyle(horizontalAlign: excel_package.HorizontalAlign.Center);
 
-      List<String> headers = ['No', 'Nama Siswa', 'Kelas', 'Hadir', 'Cepat', 'Telat', 'Izin', 'Sakit', 'Alpa', '% Kehadiran'];
+      List<String> headers = ['No', 'Nama Siswa', 'Kelas', 'Hadir', 'Cepat', 'Telat', 'Telat & Cepat', 'Izin', 'Sakit', 'Alpa', '% Kehadiran'];
       for (int i = 0; i < headers.length; i++) {
         var cell = sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: i, rowIndex: 0));
         cell.value = excel_package.TextCellValue(headers[i]);
@@ -297,7 +339,19 @@ class InstitutionAttendanceReportController extends GetxController {
         final student = entry.key;
         final stats = entry.value;
 
-        List<dynamic> rowData = [rowIndex.toString(), student.name ?? '-', student.className ?? '-', stats.present, stats.early, stats.late, stats.permit, stats.sick, stats.absent, "${stats.percent.toStringAsFixed(1)}%"];
+        List<dynamic> rowData = [
+          rowIndex.toString(),
+          student.name ?? '-',
+          student.className ?? '-',
+          stats.present,
+          stats.early,
+          stats.late,
+          stats.lateAndEarly,
+          stats.permit,
+          stats.sick,
+          stats.absent,
+          "${stats.percent.toStringAsFixed(1)}%"
+        ];
 
         for (int colIndex = 0; colIndex < rowData.length; colIndex++) {
           var cell = sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: colIndex, rowIndex: rowIndex));

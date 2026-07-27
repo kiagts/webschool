@@ -31,6 +31,7 @@ import 'package:skulhub/features/backend/learning_center/views/learning_center_d
 import 'package:skulhub/features/backend/learning_center/views/learning_center_screen.dart';
 import 'package:skulhub/features/backend/payment/xendit/xendit_payment_status_screen.dart';
 import 'package:skulhub/features/backend/question/views/question_list_screen.dart';
+import 'package:skulhub/features/backend/schedule/views/teacher_schedule_screen.dart';
 import 'package:skulhub/features/backend/setting/views/setting_management_screen.dart';
 import 'package:skulhub/features/backend/student_marks/views/student_marks_management_screen.dart';
 import 'package:skulhub/features/backend/student_marks/views/student_marks_report_screen.dart';
@@ -179,6 +180,14 @@ class AppRoutes {
                 ],
               ),
             ],
+          ),
+
+          GoRoute(
+            path: AppUrl.teacherSchedule,
+            pageBuilder: (context, state) => buildPageWithTransition(
+              const TeacherScheduleScreen(),
+              state,
+            ),
           ),
 
           // Community (Learning Center)

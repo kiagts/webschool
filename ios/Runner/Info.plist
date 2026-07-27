@@ -81,10 +81,7 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
-	<key>LSApplicationQueriesSchemes</key>
-    <array>
-      <string>sms</string>
-      <string>tel</string>
-    </array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+    <string>App requires location access to secure user sessions and verify the local timezone for academic schedules.</string>
 </dict>
 </plist>

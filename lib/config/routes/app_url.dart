@@ -19,6 +19,7 @@ class AppUrl {
   static const billing = '/billing';
   static const studyProgram = '/study-program';
   static const questionBank = '/question-bank';
+  static const teacherSchedule = '/teacher-schedule';
 
   // --- MASTER DASHBOARD ---
   static const masterManagement = '/master-management';

@@ -20,6 +20,7 @@ class AppUrl {
   static const studyProgram = '/study-program';
   static const questionBank = '/question-bank';
   static const teacherSchedule = '/teacher-schedule';
+  static const studentPermission = '/student-permission';
 
   // --- MASTER DASHBOARD ---
   static const masterManagement = '/master-management';

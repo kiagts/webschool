@@ -39,6 +39,7 @@ class _SidebarState extends State<Sidebar> {
 
   bool _isAdminExpanded = false;
   bool _isAttendanceExpanded = false;
+  bool _isManageLeaveExpanded = false; // ---> STATE BARU UNTUK MANAGE LEAVE
   bool _isStudentMarksExpanded = false;
   String _appVersion = '';
 
@@ -60,6 +61,10 @@ class _SidebarState extends State<Sidebar> {
   void _syncWithRoute(String location) {
     if (location.startsWith(AppUrl.teacherAttendance) || location.startsWith(AppUrl.subjectAttendanceTeacherReport) || location.startsWith(AppUrl.subjectAttendanceStudentReport) || location.startsWith(AppUrl.manageTeacherAttendance) || location.startsWith(AppUrl.institutionAttendanceReport)) {
       setState(() => _isAttendanceExpanded = true);
+    }
+    // ---> SYNC ROUTE UNTUK MANAGE LEAVE <---
+    if (location.startsWith(AppUrl.studentPermission)) {
+      setState(() => _isManageLeaveExpanded = true);
     }
     if (location.startsWith(AppUrl.studentMarksManagement)) {
       setState(() => _isStudentMarksExpanded = true);
@@ -157,9 +162,10 @@ class _SidebarState extends State<Sidebar> {
                     if (isStudent) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.pie_chart_line, label: "institution_attendance", route: AppUrl.institutionAttendanceReport), primaryColor, primarySoft, textInactive),
                     if (isStudent && setting.value?.allowStudentViewMark == true) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.award_line, label: "student_mark", route: AppUrl.studentMarksReport), primaryColor, primarySoft, textInactive),
 
-                    if (isAdmin || isTeacher) ...[
-                      _buildAttendanceDropdown(context, primaryColor, textInactive),
-                      _buildStudentMarksDropdown(context, primaryColor, textInactive),
+                    if (isAdmin || isTeacher || isStaff) ...[
+                      if (!isStaff) _buildAttendanceDropdown(context, primaryColor, textInactive),
+                      _buildManageLeaveDropdown(context, primaryColor, textInactive), // ---> DROPDOWN MANAGE LEAVE BARU
+                      if (!isStaff) _buildStudentMarksDropdown(context, primaryColor, textInactive),
                     ],
 
                     if (!isTeacher && !isStaff) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.bank_card_line, label: "billing_payment", route: AppUrl.billing), primaryColor, primarySoft, textInactive),
@@ -351,6 +357,33 @@ class _SidebarState extends State<Sidebar> {
                       if (userData?.role == 'admin') _buildSubMenuItem(context, "manage_teacher_attendance", AppUrl.manageTeacherAttendance, primaryColor, textInactive),
                       if (userData?.role == 'admin' || userData?.role == 'teacher') _buildSubMenuItem(context, "subject_attendance_teacher", AppUrl.subjectAttendanceTeacherReport, primaryColor, textInactive),
                       if (userData?.role == 'admin' || userData?.role == 'teacher') _buildSubMenuItem(context, "subject_attendance_student", AppUrl.subjectAttendanceStudentReport, primaryColor, textInactive),
+                    ],
+                  ),
+                )
+              : const SizedBox.shrink(),
+        ),
+      ],
+    );
+  }
+
+  // ---> WIDGET DROPDOWN BARU UNTUK MANAGE LEAVE <---
+  Widget _buildManageLeaveDropdown(BuildContext context, Color primaryColor, Color textInactive) {
+    final userData = user.value;
+    return Column(
+      children: [
+        _buildDropdownHeader(label: "manage_leave", icon: Remix.file_paper_2_line, isExpanded: _isManageLeaveExpanded, onTap: () => setState(() => _isManageLeaveExpanded = !_isManageLeaveExpanded), primaryColor: primaryColor, textInactive: textInactive),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          child: _isManageLeaveExpanded
+              ? Container(
+                  margin: const EdgeInsets.only(left: 20, bottom: 4),
+                  padding: const EdgeInsets.only(left: 8, top: 4, bottom: 2),
+                  decoration: BoxDecoration(
+                    border: Border(left: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1), width: 1.5)),
+                  ),
+                  child: Column(
+                    children: [
+                      if (userData?.role == 'admin' || userData?.role == 'teacher') _buildSubMenuItem(context, "student_permission", AppUrl.studentPermission, primaryColor, textInactive),
                     ],
                   ),
                 )

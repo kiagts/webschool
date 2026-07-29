@@ -22,6 +22,8 @@ import 'package:intl/intl.dart';
 import 'package:skulhub/models/institution_attendance/attendance_record_model.dart';
 import 'package:skulhub/models/institution_attendance/institution_attendance_recap_model.dart';
 
+import '../../../../models/permission/student_permission_model.dart';
+
 class SubjectAttendanceFormController extends GetxController {
   final ClassroomModel classroom;
   final SubjectModel subject;
@@ -184,16 +186,53 @@ class SubjectAttendanceFormController extends GetxController {
       final dateStr = DateFormat('dd-MM-yyyy').format(dateOnly);
       final recapDocId = "${dateStr}_${classroom.id}";
 
+      // 1. Ambil Data Recap
       final recapSnap = await firestoreRefs.institutionAttendanceRecapRef.doc(recapDocId).get();
       InstitutionAttendanceRecapModel? recapData;
       if (recapSnap.exists) {
         recapData = InstitutionAttendanceRecapModel.fromFirestore(recapSnap);
       }
 
+      // 2. Ambil Data Record Mesin Absen
       final recordsSnap = await firestoreRefs.dailyAttendanceRecordsRef(dateId: dateStr).get();
       final Map<String, AttendanceRecordModel> recordsMap = {for (var doc in recordsSnap.docs) doc.id: AttendanceRecordModel.fromFirestore(doc)};
-
       final bool isMachineWorking = recordsSnap.docs.isNotEmpty;
+
+      // 3. Ambil Data Student Permission (Surat Izin)
+      // 3. Ambil Data Student Permission (Surat Izin)
+      final attendanceDateOnly = DateTime(dateOnly.year, dateOnly.month, dateOnly.day);
+      final startOfDay = Timestamp.fromDate(attendanceDateOnly);
+
+      // ---> OPTIMASI QUERY FIRESTORE <---
+      // Filter out semua surat izin yang sudah kedaluwarsa sebelum hari ini.
+      // Ini akan menghemat banyak jumlah *reads* dokumen Firestore.
+      final permissionSnap = await firestoreRefs.studentPermissionRef.where('classroom_id', isEqualTo: classroom.id).where('end_date', isGreaterThanOrEqualTo: startOfDay).get();
+
+      Map<String, StudentPermissionModel> activePermissions = {};
+      for (var doc in permissionSnap.docs) {
+        final perm = StudentPermissionModel.fromFirestore(doc);
+        final permStart = perm.startDate.toDate();
+        final permEnd = perm.endDate.toDate();
+
+        // Normalisasi jam untuk akurasi komparasi
+        final start = DateTime(permStart.year, permStart.month, permStart.day);
+        final end = DateTime(permEnd.year, permEnd.month, permEnd.day, 23, 59, 59);
+
+        // ---> VALIDASI MEMORI <---
+        // Karena Firestore hanya memfilter end_date, kita pastikan secara memori
+        // bahwa perijinan ini juga "sudah dimulai" pada atau sebelum hari ini.
+        if (attendanceDateOnly.isAfter(start.subtract(const Duration(seconds: 1))) && attendanceDateOnly.isBefore(end.add(const Duration(seconds: 1)))) {
+          activePermissions[perm.studentId] = perm;
+        }
+      }
+
+      // 4. Kumpulkan daftar Slot yang relevan dengan form absensi guru saat ini
+      List<int> currentFormSlots = availableSlots.map((s) => s['slotNumber'] as int).toList();
+      if (attendance != null && attendance!.slotNumbers != null) {
+        for (var sn in attendance!.slotNumbers!) {
+          if (!currentFormSlots.contains(sn)) currentFormSlots.add(sn);
+        }
+      }
 
       for (var student in listStudent) {
         String computedStatus = 'present';
@@ -202,13 +241,47 @@ class SubjectAttendanceFormController extends GetxController {
         bool needsWarning = false;
         String warningReason = '';
 
-        if (recapData != null && recapData.attendanceData.containsKey(student.id)) {
-          final recapDetail = recapData.attendanceData[student.id]!;
-          systemStatus = recapDetail.finalStatus;
+        final recapDetail = recapData?.attendanceData[student.id];
+        final permDetail = activePermissions[student.id];
 
-          if (recapDetail.notes != null && recapDetail.notes!.isNotEmpty) {
-            computedNote = recapDetail.notes!;
+        // Cek apakah ada Slot yang di-override khusus untuk siswa ini
+        SlotAttendanceDetail? overriddenSlot;
+        if (recapDetail != null) {
+          for (var sn in currentFormSlots) {
+            final slotData = recapDetail.slots[sn.toString()];
+            if (slotData != null && slotData.isManualOverride) {
+              overriddenSlot = slotData;
+              break; // Mengambil slot pertama yang dimanipulasi
+            }
           }
+        }
+
+        // --- HIERARKI KEPUTUSAN STATUS (1 - 5) ---
+        if (overriddenSlot != null) {
+          // PRIORITAS 1: Manual Override per Slot Mapel di Layar Recap
+          systemStatus = overriddenSlot.status;
+          if (overriddenSlot.notes != null) computedNote = overriddenSlot.notes!;
+          computedStatus = systemStatus;
+          needsWarning = true;
+          warningReason = "Status Mapel (Slot ${overriddenSlot.slotNumber}) diedit khusus oleh ${overriddenSlot.editedByName ?? 'Admin/BK'}";
+        } else if (recapDetail != null && recapDetail.isManualOverride) {
+          // PRIORITAS 2: Manual Override Global (Harian) di Layar Recap
+          systemStatus = recapDetail.finalStatus;
+          if (recapDetail.notes != null) computedNote = recapDetail.notes!;
+          computedStatus = systemStatus;
+          needsWarning = true;
+          warningReason = "Status Harian Global di-set manual oleh ${recapDetail.editedByName ?? 'Admin/BK'}";
+        } else if (permDetail != null) {
+          // PRIORITAS 3: Data Surat Izin Resmi dari Database Perijinan
+          systemStatus = permDetail.attendanceStatus; // sick / permission / absent
+          computedNote = permDetail.reason;
+          computedStatus = systemStatus;
+          needsWarning = true;
+          warningReason = "Surat Izin diproses resmi oleh ${permDetail.issuerName}";
+        } else if (recapDetail != null) {
+          // PRIORITAS 4: Data Recap Otomatis (Hasil Sync Mesin)
+          systemStatus = recapDetail.finalStatus;
+          if (recapDetail.notes != null) computedNote = recapDetail.notes!;
 
           if (systemStatus == 'sick' || systemStatus == 'permission') {
             computedStatus = systemStatus;
@@ -220,6 +293,7 @@ class SubjectAttendanceFormController extends GetxController {
             warningReason = AppHelper.translate('recorded_absent_in_recap');
           }
         } else {
+          // PRIORITAS 5: Belum ada Recap, gunakan data raw Mesin Absen
           if (isMachineWorking) {
             final record = recordsMap[student.id];
             if (record != null) {
@@ -246,6 +320,9 @@ class SubjectAttendanceFormController extends GetxController {
           }
         }
 
+        // --- MENGHORMATI DATA LAMA (JIKA GURU SEDANG MODE EDIT) ---
+        // Status yang pernah di-save guru sebelumnya untuk sesi ini tetap diprioritaskan
+        // kecuali guru mau melakukan perubahan manual lagi.
         if (attendance != null && attendance!.attendanceData != null && attendance!.attendanceData![student.id] != null) {
           final oldData = attendance!.attendanceData![student.id];
           computedStatus = oldData['status'] ?? 'present';
@@ -256,6 +333,7 @@ class SubjectAttendanceFormController extends GetxController {
           }
         }
 
+        // Terapkan ke state UI
         studentAttendanceStatus[student.id!] = {
           'status': computedStatus,
           'note': computedNote,

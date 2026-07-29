@@ -26,11 +26,14 @@ class ClassSlotMetadata {
 
 class SlotAttendanceDetail {
   final int slotNumber;
-  final String status; // 'present', 'absent', 'permit', 'sick', 'none'
+  final String status;
   final Timestamp? time;
   final String? subjectId;
   final String? teacherId;
-  final String? notes; // ---> DITAMBAHKAN: Untuk menyimpan catatan khusus dari guru
+  final String? notes;
+  final bool isManualOverride; // Penanda edit manual per-slot
+  final String? editedById;
+  final String? editedByName;
 
   SlotAttendanceDetail({
     required this.slotNumber,
@@ -39,6 +42,9 @@ class SlotAttendanceDetail {
     this.subjectId,
     this.teacherId,
     this.notes,
+    this.isManualOverride = false,
+    this.editedById,
+    this.editedByName,
   });
 
   factory SlotAttendanceDetail.fromMap(Map<String, dynamic> map) => SlotAttendanceDetail(
@@ -48,6 +54,9 @@ class SlotAttendanceDetail {
     subjectId: map['subject_id'],
     teacherId: map['teacher_id'],
     notes: map['notes'],
+    isManualOverride: map['is_manual_override'] ?? false,
+    editedById: map['edited_by_id'],
+    editedByName: map['edited_by_name'],
   );
 
   Map<String, dynamic> toMap() {
@@ -58,6 +67,9 @@ class SlotAttendanceDetail {
       'subject_id': subjectId,
       'teacher_id': teacherId,
       'notes': notes,
+      'is_manual_override': isManualOverride,
+      'edited_by_id': editedById,
+      'edited_by_name': editedByName,
     };
     map.removeWhere((key, value) => value == null);
     return map;
@@ -92,6 +104,10 @@ class AttendanceStudentDetail {
   final String? notes;
   final Map<String, SlotAttendanceDetail> slots;
 
+  final bool isManualOverride; // Penanda edit manual Global
+  final String? editedById;
+  final String? editedByName;
+
   AttendanceStudentDetail({
     required this.name,
     this.nisn,
@@ -102,6 +118,9 @@ class AttendanceStudentDetail {
     required this.finalStatus,
     this.notes,
     this.slots = const {},
+    this.isManualOverride = false,
+    this.editedById,
+    this.editedByName,
   });
 
   factory AttendanceStudentDetail.fromMap(Map<String, dynamic> map) {
@@ -122,6 +141,9 @@ class AttendanceStudentDetail {
       finalStatus: map['final_status'] ?? 'absent',
       notes: map['notes'],
       slots: slotsData,
+      isManualOverride: map['is_manual_override'] ?? false,
+      editedById: map['edited_by_id'],
+      editedByName: map['edited_by_name'],
     );
   }
 
@@ -139,6 +161,9 @@ class AttendanceStudentDetail {
       'final_status': finalStatus,
       'notes': notes,
       'slots': slotsMap,
+      'is_manual_override': isManualOverride,
+      'edited_by_id': editedById,
+      'edited_by_name': editedByName,
     };
     map.removeWhere((key, value) => value == null);
     return map;
@@ -287,6 +312,7 @@ class InstitutionAttendanceRecapModel {
     int? permitCount,
     int? absentCount,
     int? earlyCount,
+    List<RecapLog>? recapLogs,
   }) {
     return InstitutionAttendanceRecapModel(
       id: id,
@@ -306,7 +332,7 @@ class InstitutionAttendanceRecapModel {
       slotMetadata: slotMetadata,
       attendanceData: attendanceData ?? this.attendanceData,
       listStudentId: listStudentId,
-      recapLogs: recapLogs,
+      recapLogs: recapLogs ?? this.recapLogs,
     );
   }
 }

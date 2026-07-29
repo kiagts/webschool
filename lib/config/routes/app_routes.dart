@@ -35,6 +35,7 @@ import 'package:skulhub/features/backend/schedule/views/teacher_schedule_screen.
 import 'package:skulhub/features/backend/setting/views/setting_management_screen.dart';
 import 'package:skulhub/features/backend/student_marks/views/student_marks_management_screen.dart';
 import 'package:skulhub/features/backend/student_marks/views/student_marks_report_screen.dart';
+import 'package:skulhub/features/backend/student_permission/views/student_permission_screen.dart';
 import 'package:skulhub/features/backend/study_program/views/study_program_detail_screen.dart';
 import 'package:skulhub/features/backend/study_program/views/study_program_list_screen.dart';
 import 'package:skulhub/features/backend/subject_attendance/views/subject_attendance_student_report_screen.dart';
@@ -186,6 +187,14 @@ class AppRoutes {
             path: AppUrl.teacherSchedule,
             pageBuilder: (context, state) => buildPageWithTransition(
               const TeacherScheduleScreen(),
+              state,
+            ),
+          ),
+
+          GoRoute(
+            path: AppUrl.studentPermission,
+            pageBuilder: (context, state) => buildPageWithTransition(
+              const StudentPermissionScreen(),
               state,
             ),
           ),

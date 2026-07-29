@@ -56,11 +56,16 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
   }
 
   Future<void> _pickDate(BuildContext context) async {
+    final now = DateTime.now();
     final DateTime? picked = await showDatePicker(
       context: context,
       initialDate: controller.selectedDate.value,
-      firstDate: DateTime(2020),
-      lastDate: DateTime.now(),
+
+      /// 1 tahun ke belakang
+      firstDate: DateTime(now.year - 1, now.month, now.day),
+
+      /// 1 minggu ke depan
+      lastDate: now.add(const Duration(days: 7)),
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(

@@ -261,15 +261,16 @@ class InstitutionAttendanceRecapController extends GetxController {
     String studentId,
     String newStatus,
     String? notes, {
-    required bool isGlobalChanged, // ---> WAJIB DIKIRIM OLEH SCREEN
+    required bool isGlobalChanged,
+    bool isGlobalManualOverride = true, // Flag baru
     Map<int, String>? slotStatusUpdates,
     Map<int, String>? slotNoteUpdates,
+    Map<int, bool>? slotManualOverrides, // Flag baru
   }) async {
     if (currentRecap.value == null) return;
 
-    bool anySlotChanged = (slotStatusUpdates != null && slotStatusUpdates.isNotEmpty) || (slotNoteUpdates != null && slotNoteUpdates.isNotEmpty);
+    bool anySlotChanged = (slotStatusUpdates != null && slotStatusUpdates.isNotEmpty) || (slotNoteUpdates != null && slotNoteUpdates.isNotEmpty) || (slotManualOverrides != null && slotManualOverrides.isNotEmpty);
 
-    // Mencegah proses jalan jika tidak ada yang diedit sama sekali
     if (!isGlobalChanged && !anySlotChanged) return;
 
     try {
@@ -280,8 +281,6 @@ class InstitutionAttendanceRecapController extends GetxController {
 
       if (currentData.containsKey(studentId)) {
         final oldDetail = currentData[studentId]!;
-
-        // --- LOGIKA OVERRIDE SLOT GURU INDEPENDEN ---
         var updatedSlots = Map<String, SlotAttendanceDetail>.from(oldDetail.slots);
 
         if (anySlotChanged) {
@@ -289,8 +288,12 @@ class InstitutionAttendanceRecapController extends GetxController {
             int sNum = oldSlot.slotNumber;
             bool slotStatusChanged = slotStatusUpdates?.containsKey(sNum) ?? false;
             bool slotNoteChanged = slotNoteUpdates?.containsKey(sNum) ?? false;
+            bool overrideChanged = slotManualOverrides?.containsKey(sNum) ?? false;
 
-            if (slotStatusChanged || slotNoteChanged) {
+            if (slotStatusChanged || slotNoteChanged || overrideChanged) {
+              // Jika status/catatan berubah, default ke TRUE. Jika reset, pakai nilai false dari UI.
+              bool newOverrideStatus = overrideChanged ? slotManualOverrides![sNum]! : true;
+
               updatedSlots[keyStr] = SlotAttendanceDetail(
                 slotNumber: oldSlot.slotNumber,
                 status: slotStatusChanged ? slotStatusUpdates![sNum]! : oldSlot.status,
@@ -298,13 +301,15 @@ class InstitutionAttendanceRecapController extends GetxController {
                 subjectId: oldSlot.subjectId,
                 teacherId: oldSlot.teacherId,
                 notes: slotNoteChanged ? slotNoteUpdates![sNum] : oldSlot.notes,
-                isManualOverride: true,
-                editedById: adminId,
-                editedByName: adminName,
+                isManualOverride: newOverrideStatus,
+                editedById: newOverrideStatus ? adminId : null,
+                editedByName: newOverrideStatus ? adminName : null,
               );
             }
           });
         }
+
+        bool finalOverrideStatus = isGlobalChanged ? isGlobalManualOverride : oldDetail.isManualOverride;
 
         currentData[studentId] = AttendanceStudentDetail(
           name: oldDetail.name,
@@ -316,10 +321,9 @@ class InstitutionAttendanceRecapController extends GetxController {
           finalStatus: newStatus,
           notes: notes?.trim().isEmpty == true ? null : notes,
           slots: updatedSlots,
-          // --- HANYA TIMPA GLOBAL OVERRIDE JIKA ADMIN MENGUBAHNYA ---
-          isManualOverride: isGlobalChanged ? true : oldDetail.isManualOverride,
-          editedById: isGlobalChanged ? adminId : oldDetail.editedById,
-          editedByName: isGlobalChanged ? adminName : oldDetail.editedByName,
+          isManualOverride: finalOverrideStatus,
+          editedById: finalOverrideStatus ? (isGlobalChanged ? adminId : oldDetail.editedById) : null,
+          editedByName: finalOverrideStatus ? (isGlobalChanged ? adminName : oldDetail.editedByName) : null,
         );
       }
 
@@ -344,8 +348,7 @@ class InstitutionAttendanceRecapController extends GetxController {
       });
 
       final newLog = RecapLog(action: 'manual_edit_${currentData[studentId]?.name ?? studentId}', userId: adminId, userName: adminName, timestamp: Timestamp.now());
-      List<RecapLog> currentLogs = List.from(currentRecap.value!.recapLogs);
-      currentLogs.add(newLog);
+      List<RecapLog> currentLogs = List.from(currentRecap.value!.recapLogs)..add(newLog);
 
       currentRecap.value = currentRecap.value!.copyWith(
         attendanceData: currentData,
@@ -363,6 +366,79 @@ class InstitutionAttendanceRecapController extends GetxController {
     } catch (e) {
       AppSnackbar.error(context, "${AppHelper.translate('failed_to_update_status')}: $e");
     }
+  }
+
+  Future<Map<String, dynamic>> fetchRawStudentStatus(String studentId, {bool isGlobal = false, int? slotNumber}) async {
+    final dateStr = DateFormat('dd-MM-yyyy').format(selectedDate.value);
+    final attendanceDateOnly = DateTime(selectedDate.value.year, selectedDate.value.month, selectedDate.value.day);
+    String rawStatus = 'absent';
+    String? rawNote;
+    final runningYear = settingController.schoolSetting.value?.runningYear ?? '';
+
+    final permSnap = await dbRefs.studentPermissionRef.where('student_id', isEqualTo: studentId).where('end_date', isGreaterThanOrEqualTo: Timestamp.fromDate(attendanceDateOnly)).get();
+
+    StudentPermissionModel? activePerm;
+    for (var doc in permSnap.docs) {
+      final perm = StudentPermissionModel.fromFirestore(doc);
+      final start = DateTime(perm.startDate.toDate().year, perm.startDate.toDate().month, perm.startDate.toDate().day);
+      final end = DateTime(perm.endDate.toDate().year, perm.endDate.toDate().month, perm.endDate.toDate().day, 23, 59, 59);
+
+      if (attendanceDateOnly.isAfter(start.subtract(const Duration(seconds: 1))) && attendanceDateOnly.isBefore(end.add(const Duration(seconds: 1)))) {
+        activePerm = perm;
+        break;
+      }
+    }
+
+    if (isGlobal) {
+      if (activePerm != null) {
+        rawStatus = activePerm.attendanceStatus;
+        rawNote = activePerm.reason;
+      } else {
+        final recSnap = await dbRefs.dailyAttendanceRecordsRef(dateId: dateStr).doc(studentId).get();
+        if (recSnap.exists) {
+          final rec = recSnap.data() as Map<String, dynamic>;
+          rawStatus = rec['status'] ?? 'absent';
+        }
+        final oldDetail = currentRecap.value?.attendanceData[studentId];
+        if (oldDetail != null && oldDetail.checkIn.time != null && oldDetail.checkOut.time == null) {
+          if (rawStatus != 'sick' && rawStatus != 'permission') {
+            if (oldDetail.checkIn.status == 'late' || rawStatus == 'late') {
+              rawStatus = 'late_and_early';
+            } else {
+              rawStatus = 'early';
+            }
+          }
+        }
+        if (oldDetail != null && oldDetail.checkIn.time == null && rawStatus != 'sick' && rawStatus != 'permission') {
+          rawStatus = 'absent';
+        }
+      }
+    } else if (slotNumber != null) {
+      if (activePerm != null) {
+        rawStatus = activePerm.attendanceStatus;
+        rawNote = activePerm.reason;
+      } else {
+        rawStatus = 'none';
+        final startOfDay = Timestamp.fromDate(attendanceDateOnly);
+        final endOfDay = Timestamp.fromDate(attendanceDateOnly.add(const Duration(days: 1)));
+        final subjectAttSnap = await dbRefs.subjectAttendanceRef.where('running_year', isEqualTo: runningYear).where('classroom_id', isEqualTo: selectedClass.value!.id).where('date_time', isGreaterThanOrEqualTo: startOfDay).where('date_time', isLessThan: endOfDay).get();
+
+        for (var doc in subjectAttSnap.docs) {
+          final att = SubjectAttendanceModel.fromFirestore(doc);
+          if (att.slotNumbers != null && att.slotNumbers!.contains(slotNumber)) {
+            if (att.attendanceData != null && att.attendanceData![studentId] != null) {
+              final sData = att.attendanceData![studentId];
+              if (sData is Map) {
+                rawStatus = sData['status'] ?? 'none';
+                rawNote = sData['note'];
+              }
+            }
+            break;
+          }
+        }
+      }
+    }
+    return {'status': rawStatus, 'note': rawNote};
   }
 
   Future<void> saveLocalChanges() async {
@@ -734,6 +810,185 @@ class InstitutionAttendanceRecapController extends GetxController {
       AppSnackbar.success(context, AppHelper.translate('recap_data_deleted'));
     } catch (e) {
       AppSnackbar.error(context, "${AppHelper.translate('failed_to_delete_data')}: $e");
+    } finally {
+      isProcessingRecap.value = false;
+    }
+  }
+
+  Future<void> resetStudentOverride(String studentId, {bool resetGlobal = false, int? resetSlot}) async {
+    if (currentRecap.value == null) return;
+
+    try {
+      isProcessingRecap.value = true;
+      var currentData = Map<String, AttendanceStudentDetail>.from(currentRecap.value!.attendanceData);
+
+      if (!currentData.containsKey(studentId)) return;
+
+      final oldDetail = currentData[studentId]!;
+      final dateStr = DateFormat('dd-MM-yyyy').format(selectedDate.value);
+      final attendanceDateOnly = DateTime(selectedDate.value.year, selectedDate.value.month, selectedDate.value.day);
+      final runningYear = settingController.schoolSetting.value?.runningYear ?? '';
+
+      // 1. Ambil khusus data perizinan SATU SISWA INI saja
+      final permSnap = await dbRefs.studentPermissionRef.where('student_id', isEqualTo: studentId).where('end_date', isGreaterThanOrEqualTo: Timestamp.fromDate(attendanceDateOnly)).get();
+
+      StudentPermissionModel? activePerm;
+      for (var doc in permSnap.docs) {
+        final perm = StudentPermissionModel.fromFirestore(doc);
+        final start = DateTime(perm.startDate.toDate().year, perm.startDate.toDate().month, perm.startDate.toDate().day);
+        final end = DateTime(perm.endDate.toDate().year, perm.endDate.toDate().month, perm.endDate.toDate().day, 23, 59, 59);
+
+        if (attendanceDateOnly.isAfter(start.subtract(const Duration(seconds: 1))) && attendanceDateOnly.isBefore(end.add(const Duration(seconds: 1)))) {
+          activePerm = perm;
+          break;
+        }
+      }
+
+      var updatedSlots = Map<String, SlotAttendanceDetail>.from(oldDetail.slots);
+
+      // 2. JIKA REKUES RESET PER-SLOT MAPEL
+      if (resetSlot != null) {
+        final keyStr = resetSlot.toString();
+        if (updatedSlots.containsKey(keyStr)) {
+          String rawSlotStatus = 'none';
+          Timestamp? rawTime;
+          String? rawNote;
+
+          if (activePerm != null) {
+            // Jika punya izin berjalan, reset akan mengembalikannya ke status izin
+            rawSlotStatus = activePerm.attendanceStatus;
+            rawNote = activePerm.reason;
+          } else {
+            // Jika tidak ada izin, cek data mesin absen mapel khusus slot ini
+            final startOfDay = Timestamp.fromDate(attendanceDateOnly);
+            final endOfDay = Timestamp.fromDate(attendanceDateOnly.add(const Duration(days: 1)));
+            final subjectAttSnap = await dbRefs.subjectAttendanceRef.where('running_year', isEqualTo: runningYear).where('classroom_id', isEqualTo: selectedClass.value!.id).where('date_time', isGreaterThanOrEqualTo: startOfDay).where('date_time', isLessThan: endOfDay).get();
+
+            for (var doc in subjectAttSnap.docs) {
+              final att = SubjectAttendanceModel.fromFirestore(doc);
+              if (att.slotNumbers != null && att.slotNumbers!.contains(resetSlot)) {
+                if (att.attendanceData != null && att.attendanceData![studentId] != null) {
+                  final sData = att.attendanceData![studentId];
+                  if (sData is Map) {
+                    rawSlotStatus = sData['status'] ?? 'none';
+                    rawTime = att.dateTime;
+                    rawNote = sData['note'];
+                  }
+                }
+                break; // Berhenti mencari jika slot cocok
+              }
+            }
+          }
+
+          final oldSlot = updatedSlots[keyStr]!;
+          updatedSlots[keyStr] = SlotAttendanceDetail(
+            slotNumber: oldSlot.slotNumber,
+            status: rawSlotStatus,
+            time: rawTime ?? oldSlot.time,
+            subjectId: oldSlot.subjectId,
+            teacherId: oldSlot.teacherId,
+            notes: rawNote,
+            isManualOverride: false, // Hapus status override
+            editedById: null,
+            editedByName: null,
+          );
+        }
+      }
+
+      // 3. JIKA REKUES RESET GLOBAL STATUS (HARIAN)
+      String finalStatus = oldDetail.finalStatus;
+      String? finalNotes = oldDetail.notes;
+      bool isGlobalManual = oldDetail.isManualOverride;
+
+      if (resetGlobal) {
+        isGlobalManual = false;
+
+        if (activePerm != null) {
+          // Jika punya izin berjalan, reset kembali ke Izin
+          finalStatus = activePerm.attendanceStatus;
+          finalNotes = activePerm.reason;
+        } else {
+          // Jika tidak ada izin, tarik data mesin absen mentah siswa ini dari Firestore
+          final recSnap = await dbRefs.dailyAttendanceRecordsRef(dateId: dateStr).doc(studentId).get();
+          if (recSnap.exists) {
+            final rec = recSnap.data() as Map<String, dynamic>;
+            finalStatus = rec['status'] ?? 'absent';
+            finalNotes = null;
+          } else {
+            finalStatus = 'absent';
+            finalNotes = null;
+          }
+
+          // Validasi ulang logika late/early murni
+          if (oldDetail.checkIn.time != null && oldDetail.checkOut.time == null) {
+            if (finalStatus != 'sick' && finalStatus != 'permission') {
+              if (oldDetail.checkIn.status == 'late' || finalStatus == 'late') {
+                finalStatus = 'late_and_early';
+              } else {
+                finalStatus = 'early';
+              }
+            }
+          }
+          if (oldDetail.checkIn.time == null && finalStatus != 'sick' && finalStatus != 'permission') {
+            finalStatus = 'absent';
+          }
+        }
+      }
+
+      currentData[studentId] = AttendanceStudentDetail(
+        name: oldDetail.name,
+        nisn: oldDetail.nisn,
+        className: oldDetail.className,
+        classroomId: oldDetail.classroomId,
+        checkIn: oldDetail.checkIn,
+        checkOut: oldDetail.checkOut,
+        finalStatus: finalStatus,
+        notes: finalNotes,
+        slots: updatedSlots,
+        isManualOverride: isGlobalManual,
+        editedById: resetGlobal ? null : oldDetail.editedById,
+        editedByName: resetGlobal ? null : oldDetail.editedByName,
+      );
+
+      // Hitung ulang metrik rekap kelas agar seimbang (present, late, sick, dsb)
+      int present = 0, late = 0, sick = 0, permit = 0, absent = 0, early = 0;
+      currentData.forEach((_, detail) {
+        if (detail.finalStatus == 'present')
+          present++;
+        else if (detail.finalStatus == 'late')
+          late++;
+        else if (detail.finalStatus == 'sick')
+          sick++;
+        else if (detail.finalStatus == 'permission')
+          permit++;
+        else if (detail.finalStatus == 'absent')
+          absent++;
+        else if (detail.finalStatus == 'early')
+          early++;
+        else if (detail.finalStatus == 'late_and_early') {
+          late++;
+          early++;
+        }
+      });
+
+      // 4. Update Memory & Panggil Tombol "Simpan"
+      currentRecap.value = currentRecap.value!.copyWith(
+        attendanceData: currentData,
+        presentCount: present,
+        lateCount: late,
+        sickCount: sick,
+        permitCount: permit,
+        absentCount: absent,
+        earlyCount: early,
+      );
+
+      hasUnsavedChanges.value = true;
+      applyFilters();
+
+      AppSnackbar.success(context, AppHelper.translate('override_reset_success') ?? "Override berhasil dihapus. Status kembali ke nilai aslinya.");
+    } catch (e) {
+      print(e);
+      AppSnackbar.error(context, "Gagal mereset override: $e");
     } finally {
       isProcessingRecap.value = false;
     }

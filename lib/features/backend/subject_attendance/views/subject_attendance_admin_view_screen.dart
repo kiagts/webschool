@@ -1397,73 +1397,70 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
   Widget _buildDesktopLayout(BuildContext context, BoxConstraints constraints) {
     return Align(
       alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1000), // Max Width 1200 Tetap Terjaga
-        child: ListView(
-          controller: _scrollController, // <--- Memberikan scroll controller
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.all(32),
-          children: [
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              child: Row(
-                children: [
-                  _buildPillFilter(
-                    icon: Remix.book_3_line,
-                    text: controller.selectedSubject.value?.name ?? AppHelper.translate('select_subject'),
-                    isPrimary: controller.selectedSubject.value != null,
-                    onTap: _openSubjectPicker,
-                  ),
-                  const SizedBox(width: 12),
-                  Obx(() {
-                    final range = controller.selectedDateRange.value;
-                    final dateText = range == null ? AppHelper.translate('all_dates') : "${AppHelper.dateFormat(timestamp: Timestamp.fromDate(range.start), format: 'd MMM')} - ${AppHelper.dateFormat(timestamp: Timestamp.fromDate(range.end), format: 'd MMM')}";
+      child: ListView(
+        controller: _scrollController, // <--- Memberikan scroll controller
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.all(24),
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            child: Row(
+              children: [
+                _buildPillFilter(
+                  icon: Remix.book_3_line,
+                  text: controller.selectedSubject.value?.name ?? AppHelper.translate('select_subject'),
+                  isPrimary: controller.selectedSubject.value != null,
+                  onTap: _openSubjectPicker,
+                ),
+                const SizedBox(width: 12),
+                Obx(() {
+                  final range = controller.selectedDateRange.value;
+                  final dateText = range == null ? AppHelper.translate('all_dates') : "${AppHelper.dateFormat(timestamp: Timestamp.fromDate(range.start), format: 'd MMM')} - ${AppHelper.dateFormat(timestamp: Timestamp.fromDate(range.end), format: 'd MMM')}";
 
-                    return _buildPillFilter(
-                      icon: Remix.calendar_event_line,
-                      text: dateText,
-                      isPrimary: range != null,
-                      onTap: () => _pickDateRange(context),
-                    );
-                  }),
-                  const SizedBox(width: 12),
-                  _buildPillFilter(
-                    icon: Remix.add_line,
-                    text: "Add Session",
-                    isPrimary: true,
-                    onTap: () {
-                      if (controller.selectedSubject.value == null) {
-                        AppSnackbar.error(context, AppHelper.translate('please_select_subject_first'));
-                        return;
-                      }
-                      controller.getToAdd(context);
-                    },
-                  ),
-                ],
-              ),
+                  return _buildPillFilter(
+                    icon: Remix.calendar_event_line,
+                    text: dateText,
+                    isPrimary: range != null,
+                    onTap: () => _pickDateRange(context),
+                  );
+                }),
+                const SizedBox(width: 12),
+                _buildPillFilter(
+                  icon: Remix.add_line,
+                  text: "Add Session",
+                  isPrimary: true,
+                  onTap: () {
+                    if (controller.selectedSubject.value == null) {
+                      AppSnackbar.error(context, AppHelper.translate('please_select_subject_first'));
+                      return;
+                    }
+                    controller.getToAdd(context);
+                  },
+                ),
+              ],
             ),
-            const SizedBox(height: 24),
+          ),
+          const SizedBox(height: 24),
 
-            if (controller.isLoading.value || controller.gettingStudent.value)
-              const Padding(
-                padding: EdgeInsets.only(top: 60),
-                child: Center(child: LoadingAnimationWidget()),
-              )
-            else if (controller.listData.isEmpty)
-              _buildEmptyState()
-            else
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildStatisticsGrid(context),
-                  const SizedBox(height: 24),
-                  _buildModernDataGrid(constraints),
-                  SizedBox(height: MediaQuery.of(context).padding.bottom + 80),
-                ],
-              ),
-          ],
-        ),
+          if (controller.isLoading.value || controller.gettingStudent.value)
+            const Padding(
+              padding: EdgeInsets.only(top: 60),
+              child: Center(child: LoadingAnimationWidget()),
+            )
+          else if (controller.listData.isEmpty)
+            _buildEmptyState()
+          else
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildStatisticsGrid(context),
+                const SizedBox(height: 24),
+                _buildModernDataGrid(constraints),
+                SizedBox(height: MediaQuery.of(context).padding.bottom + 80),
+              ],
+            ),
+        ],
       ),
     );
   }
@@ -1522,7 +1519,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
         body: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1200),
+            constraints: const BoxConstraints(maxWidth: 1000),
             child: Container(
               margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
               decoration: BoxDecoration(

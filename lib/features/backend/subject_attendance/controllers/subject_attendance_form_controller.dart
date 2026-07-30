@@ -199,13 +199,9 @@ class SubjectAttendanceFormController extends GetxController {
       final bool isMachineWorking = recordsSnap.docs.isNotEmpty;
 
       // 3. Ambil Data Student Permission (Surat Izin)
-      // 3. Ambil Data Student Permission (Surat Izin)
       final attendanceDateOnly = DateTime(dateOnly.year, dateOnly.month, dateOnly.day);
       final startOfDay = Timestamp.fromDate(attendanceDateOnly);
 
-      // ---> OPTIMASI QUERY FIRESTORE <---
-      // Filter out semua surat izin yang sudah kedaluwarsa sebelum hari ini.
-      // Ini akan menghemat banyak jumlah *reads* dokumen Firestore.
       final permissionSnap = await firestoreRefs.studentPermissionRef.where('classroom_id', isEqualTo: classroom.id).where('end_date', isGreaterThanOrEqualTo: startOfDay).get();
 
       Map<String, StudentPermissionModel> activePermissions = {};
@@ -214,13 +210,9 @@ class SubjectAttendanceFormController extends GetxController {
         final permStart = perm.startDate.toDate();
         final permEnd = perm.endDate.toDate();
 
-        // Normalisasi jam untuk akurasi komparasi
         final start = DateTime(permStart.year, permStart.month, permStart.day);
         final end = DateTime(permEnd.year, permEnd.month, permEnd.day, 23, 59, 59);
 
-        // ---> VALIDASI MEMORI <---
-        // Karena Firestore hanya memfilter end_date, kita pastikan secara memori
-        // bahwa perijinan ini juga "sudah dimulai" pada atau sebelum hari ini.
         if (attendanceDateOnly.isAfter(start.subtract(const Duration(seconds: 1))) && attendanceDateOnly.isBefore(end.add(const Duration(seconds: 1)))) {
           activePermissions[perm.studentId] = perm;
         }
@@ -245,25 +237,66 @@ class SubjectAttendanceFormController extends GetxController {
         final permDetail = activePermissions[student.id];
 
         // Cek apakah ada Slot yang di-override khusus untuk siswa ini
-        SlotAttendanceDetail? overriddenSlot;
+        List<SlotAttendanceDetail> overriddenSlots = [];
         if (recapDetail != null) {
           for (var sn in currentFormSlots) {
             final slotData = recapDetail.slots[sn.toString()];
             if (slotData != null && slotData.isManualOverride) {
-              overriddenSlot = slotData;
-              break; // Mengambil slot pertama yang dimanipulasi
+              overriddenSlots.add(slotData);
             }
           }
         }
 
-        // --- HIERARKI KEPUTUSAN STATUS (1 - 5) ---
-        if (overriddenSlot != null) {
-          // PRIORITAS 1: Manual Override per Slot Mapel di Layar Recap
-          systemStatus = overriddenSlot.status;
-          if (overriddenSlot.notes != null) computedNote = overriddenSlot.notes!;
+        bool hasSlotConflict = false;
+        SlotAttendanceDetail? primaryOverride;
+        String conflictDetails = "";
+        String majorityStatus = 'present';
+
+        if (overriddenSlots.isNotEmpty) {
+          primaryOverride = overriddenSlots.first;
+          List<String> slotDetails = [];
+          Map<String, int> statusCounts = {};
+
+          for (var slot in overriddenSlots) {
+            String translatedStatus = AppHelper.translate(slot.status).toUpperCase();
+
+            // Format: Slot 1 (SAKIT oleh Budi Santoso)
+            slotDetails.add("Slot ${slot.slotNumber} ($translatedStatus)");
+
+            // Hitung frekuensi status untuk mencari mayoritas
+            statusCounts[slot.status] = (statusCounts[slot.status] ?? 0) + 1;
+
+            if (slot.status != primaryOverride.status) {
+              hasSlotConflict = true;
+            }
+          }
+
+          conflictDetails = slotDetails.join(', ');
+
+          // Menentukan status terbanyak (mayoritas)
+          int maxCount = 0;
+          statusCounts.forEach((status, count) {
+            if (count > maxCount) {
+              maxCount = count;
+              majorityStatus = status;
+            }
+          });
+        }
+
+        // --- HIERARKI KEPUTUSAN STATUS (0 - 5) ---
+        if (hasSlotConflict) {
+          // PRIORITAS 0: Benturan multi-slot terdeteksi.
+          systemStatus = 'conflict';
+          computedStatus = majorityStatus; // Menerapkan status mayoritas terbanyak
+          needsWarning = true;
+          warningReason = "Perhatian: Terdapat perbedaan status izin oleh petugas pada tiap slot: [$conflictDetails]. Jika Anda mengubah status di sini, SEMUA slot tersebut akan ditimpa menjadi seragam";
+        } else if (primaryOverride != null) {
+          // PRIORITAS 1: Manual Override per Slot Mapel di Layar Recap (Seragam)
+          systemStatus = primaryOverride.status;
+          if (primaryOverride.notes != null) computedNote = primaryOverride.notes!;
           computedStatus = systemStatus;
           needsWarning = true;
-          warningReason = "Status Mapel (Slot ${overriddenSlot.slotNumber}) diedit khusus oleh ${overriddenSlot.editedByName ?? 'Admin/BK'}";
+          warningReason = "Status Mapel (Slot ${overriddenSlots.map((e) => e.slotNumber).join(', ')}) diedit khusus oleh ${primaryOverride.editedByName ?? 'Admin/BK'}";
         } else if (recapDetail != null && recapDetail.isManualOverride) {
           // PRIORITAS 2: Manual Override Global (Harian) di Layar Recap
           systemStatus = recapDetail.finalStatus;
@@ -321,8 +354,6 @@ class SubjectAttendanceFormController extends GetxController {
         }
 
         // --- MENGHORMATI DATA LAMA (JIKA GURU SEDANG MODE EDIT) ---
-        // Status yang pernah di-save guru sebelumnya untuk sesi ini tetap diprioritaskan
-        // kecuali guru mau melakukan perubahan manual lagi.
         if (attendance != null && attendance!.attendanceData != null && attendance!.attendanceData![student.id] != null) {
           final oldData = attendance!.attendanceData![student.id];
           computedStatus = oldData['status'] ?? 'present';
@@ -455,10 +486,17 @@ class SubjectAttendanceFormController extends GetxController {
             children: [
               const Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 28),
               const SizedBox(width: 8),
-              Text(AppHelper.translate('authority_warning'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              // Tambahkan Expanded agar judul tidak terpotong (overflow) pada layar sempit
+              Expanded(
+                child: Text(AppHelper.translate('authority_warning'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              ),
             ],
           ),
-          content: Text("${AppHelper.translate('bulk_override_warning_desc')} ${AppHelper.translate(status).toUpperCase()}?"),
+          // BUNGKUS DENGAN SIZED BOX WIDTH 500 UNTUK FULL WIDTH RESPONSIVE
+          content: SizedBox(
+            width: 500,
+            child: Text("${AppHelper.translate('bulk_override_warning_desc')} ${AppHelper.translate(status).toUpperCase()}?"),
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
@@ -510,10 +548,17 @@ class SubjectAttendanceFormController extends GetxController {
             children: [
               const Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 28),
               const SizedBox(width: 8),
-              Text(AppHelper.translate('teacher_authority_confirmation'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              // Tambahkan Expanded agar judul tidak terpotong (overflow) pada layar sempit
+              Expanded(
+                child: Text(AppHelper.translate('teacher_authority_confirmation'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              ),
             ],
           ),
-          content: Text("$reason.\n\n${AppHelper.translate('single_override_warning_desc')} ${AppHelper.translate(status).toUpperCase()}?"),
+          // BUNGKUS DENGAN SIZED BOX WIDTH 500 UNTUK FULL WIDTH RESPONSIVE
+          content: SizedBox(
+            width: 500,
+            child: Text("$reason.\n\n${AppHelper.translate('single_override_warning_desc')} ${AppHelper.translate(status).toUpperCase()}?"),
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
@@ -529,7 +574,7 @@ class SubjectAttendanceFormController extends GetxController {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               builder: (_) => Text(
                 AppHelper.translate('yes_change_status'),
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
               ),
             ),
           ],

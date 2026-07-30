@@ -17,6 +17,7 @@ import 'package:skulhub/utils/services/academy_service.dart';
 
 import '../controllers/institution_attendance_report_controller.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
+import 'package:skulhub/models/institution_attendance/institution_attendance_recap_model.dart';
 
 class InstitutionAttendanceReportScreen extends StatefulWidget {
   const InstitutionAttendanceReportScreen({super.key});
@@ -29,7 +30,6 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
   late final InstitutionAttendanceReportController controller;
   late TextEditingController _searchCtrl;
 
-  // Tab Bar State
   TabController? _tabController;
   List<String> _classTabs = [];
   bool _isTabsLoaded = false;
@@ -37,7 +37,9 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
   final RxBool _isSearchExpanded = false.obs;
   final ValueNotifier<bool> _isFabVisible = ValueNotifier(true);
 
-  // Modern Soft Color Palette
+  // TOGGLE UNTUK GLOBAL VS SLOT STATS DI GRID
+  final RxBool _isSlotMode = false.obs;
+
   final Color _primarySoft = const Color(0xFF5B8DEF);
   final Color _successSoft = const Color(0xFF23C16B);
   final Color _dangerSoft = const Color(0xFFE56A63);
@@ -171,6 +173,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
                   itemBuilder: (context, index) {
                     final s = controller.summarizedSessions[index];
                     final stats = s['stats'] as Map<String, dynamic>;
+                    final slotStats = s['slot_stats'] as Map<String, dynamic>;
                     final isEvent = s['type'] == 'event';
 
                     return Container(
@@ -204,19 +207,64 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
                             ],
                           ),
                           const SizedBox(height: 14),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
+
+                          // GLOBAL STATS
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              if (stats['present'] > 0) _buildMicroBadge("Hadir", stats['present'], _successSoft),
-                              if (stats['early'] > 0) _buildMicroBadge("Cepat", stats['early'], _primarySoft),
-                              if (stats['late'] > 0) _buildMicroBadge("Telat", stats['late'], _warningSoft),
-                              if (stats['late_and_early'] > 0) _buildMicroBadge("T & C", stats['late_and_early'], _lateEarlySoft),
-                              if (stats['permission'] > 0) _buildMicroBadge("Izin", stats['permission'], _infoSoft),
-                              if (stats['sick'] > 0) _buildMicroBadge("Sakit", stats['sick'], Colors.amber),
-                              if (stats['absent'] > 0) _buildMicroBadge("Alpa", stats['absent'], _dangerSoft),
+                              SizedBox(
+                                width: 50,
+                                child: Text(
+                                  "Global",
+                                  style: TextStyle(fontSize: 10, color: theme.disabledColor, fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                              Expanded(
+                                child: Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: [
+                                    if (stats['present'] > 0) _buildMicroBadge("Hadir", stats['present'], _successSoft),
+                                    if (stats['early'] > 0) _buildMicroBadge("Cepat", stats['early'], _primarySoft),
+                                    if (stats['late'] > 0) _buildMicroBadge("Telat", stats['late'], _warningSoft),
+                                    if (stats['late_and_early'] > 0) _buildMicroBadge("T&C", stats['late_and_early'], _lateEarlySoft),
+                                    if (stats['permission'] > 0) _buildMicroBadge("Izin", stats['permission'], _infoSoft),
+                                    if (stats['sick'] > 0) _buildMicroBadge("Sakit", stats['sick'], Colors.amber),
+                                    if (stats['absent'] > 0) _buildMicroBadge("Alpa", stats['absent'], _dangerSoft),
+                                  ],
+                                ),
+                              ),
                             ],
                           ),
+
+                          // SLOT STATS
+                          if (slotStats['present'] > 0 || slotStats['sick'] > 0 || slotStats['permission'] > 0 || slotStats['absent'] > 0) ...[
+                            const SizedBox(height: 8),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                SizedBox(
+                                  width: 50,
+                                  child: Text(
+                                    "Slot",
+                                    style: TextStyle(fontSize: 10, color: theme.disabledColor, fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: [
+                                      if (slotStats['present'] > 0) _buildMicroBadge("Slot Hadir", slotStats['present'], _successSoft),
+                                      if (slotStats['permission'] > 0) _buildMicroBadge("Slot Izin", slotStats['permission'], _infoSoft),
+                                      if (slotStats['sick'] > 0) _buildMicroBadge("Slot Sakit", slotStats['sick'], Colors.amber),
+                                      if (slotStats['absent'] > 0) _buildMicroBadge("Slot Alpa", slotStats['absent'], _dangerSoft),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                         ],
                       ),
                     );
@@ -291,7 +339,6 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
               child: CustomScrollView(
                 physics: const BouncingScrollPhysics(),
                 slivers: [
-                  // HEADER SECTION
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: EdgeInsets.fromLTRB(isMobile ? 16 : 24, 16, isMobile ? 16 : 24, 16),
@@ -299,13 +346,13 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
                         children: [
                           isMobile ? _buildMobileHeader() : _buildDesktopHeader(),
                           const SizedBox(height: 24),
+                          // --- PANEL STATISTIK (DENGAN TOGGLE MODE) ---
                           _buildGlobalStatsGrid(isMobile),
                         ],
                       ),
                     ),
                   ),
 
-                  // STICKY TAB BAR
                   if (_isTabsLoaded && _classTabs.isNotEmpty)
                     SliverPersistentHeader(
                       pinned: true,
@@ -324,7 +371,6 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
                       ),
                     ),
 
-                  // DATE INDICATOR
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: EdgeInsets.fromLTRB(isMobile ? 16 : 24, 16, isMobile ? 16 : 24, 16),
@@ -332,10 +378,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
                     ),
                   ),
 
-                  // STUDENT LIST
                   _buildStudentList(isMobile),
-
-                  // BOTTOM PADDING
                   SliverToBoxAdapter(child: SizedBox(height: isMobile ? 80 : 40)),
                 ],
               ),
@@ -617,65 +660,140 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
   }
 
   // ==========================================
-  // GRID PANEL STATISTIK
+  // GRID PANEL STATISTIK + TOGGLE TAB
   // ==========================================
   Widget _buildGlobalStatsGrid(bool isMobile) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (isMobile) {
-          return Obx(
-            () => SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              child: Row(
-                children: [
-                  _buildStatBox(110, "Present", controller.totalPresent.value, _successSoft, Remix.check_line, 'present'),
-                  const SizedBox(width: 10),
-                  _buildStatBox(110, "Early", controller.totalEarly.value, _primarySoft, Remix.timer_flash_line, 'early'),
-                  const SizedBox(width: 10),
-                  _buildStatBox(110, "Late", controller.totalLate.value, _warningSoft, Remix.time_line, 'late'),
-                  const SizedBox(width: 10),
-                  _buildStatBox(110, "Late & Early", controller.totalLateAndEarly.value, _lateEarlySoft, Remix.history_line, 'late_and_early'),
-                  const SizedBox(width: 10),
-                  _buildStatBox(110, "Permit", controller.totalPermission.value, _infoSoft, Remix.file_paper_2_line, 'permission'),
-                  const SizedBox(width: 10),
-                  _buildStatBox(110, "Sick", controller.totalSick.value, Colors.amber, Remix.stethoscope_line, 'sick'),
-                  const SizedBox(width: 10),
-                  _buildStatBox(110, "Absent", controller.totalAbsent.value, _dangerSoft, Remix.close_line, 'absent'),
-                ],
-              ),
-            ),
-          );
-        }
-
-        final double spacing = 10.0;
-        final int crossAxisCount = 7;
-        final width = (constraints.maxWidth - (spacing * (crossAxisCount - 1))) / crossAxisCount;
-
-        return Obx(
-          () => Wrap(
-            spacing: spacing,
-            runSpacing: spacing,
-            children: [
-              _buildStatBox(width, "Present", controller.totalPresent.value, _successSoft, Remix.check_line, 'present'),
-              _buildStatBox(width, "Early", controller.totalEarly.value, _primarySoft, Remix.timer_flash_line, 'early'),
-              _buildStatBox(width, "Late", controller.totalLate.value, _warningSoft, Remix.time_line, 'late'),
-              _buildStatBox(width, "Telat & Cepat", controller.totalLateAndEarly.value, _lateEarlySoft, Remix.history_line, 'late_and_early'),
-              _buildStatBox(width, "Permit", controller.totalPermission.value, _infoSoft, Remix.file_paper_2_line, 'permission'),
-              _buildStatBox(width, "Sick", controller.totalSick.value, Colors.amber, Remix.stethoscope_line, 'sick'),
-              _buildStatBox(width, "Absent", controller.totalAbsent.value, _dangerSoft, Remix.close_line, 'absent'),
-            ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // -> TOGGLE SWITCH
+        Container(
+          decoration: BoxDecoration(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: _borderColor),
           ),
-        );
-      },
+          child: Obx(
+            () => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildToggleTab("Global Daily", false),
+                _buildToggleTab("Per-Slot Mapel", true),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // -> GRID CONTENT
+        LayoutBuilder(
+          builder: (context, constraints) {
+            if (isMobile) {
+              return Obx(
+                () => SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  child: Row(
+                    children: _isSlotMode.value
+                        ? [
+                            _buildStatBox(110, "Slot Hadir", controller.totalSlotPresent.value, _successSoft, Remix.check_line, 'slot_present'),
+                            const SizedBox(width: 10),
+                            _buildStatBox(110, "Slot Izin", controller.totalSlotPermission.value, _infoSoft, Remix.file_paper_2_line, 'slot_permission'),
+                            const SizedBox(width: 10),
+                            _buildStatBox(110, "Slot Sakit", controller.totalSlotSick.value, Colors.amber, Remix.stethoscope_line, 'slot_sick'),
+                            const SizedBox(width: 10),
+                            _buildStatBox(110, "Slot Alpa", controller.totalSlotAbsent.value, _dangerSoft, Remix.close_line, 'slot_absent'),
+                          ]
+                        : [
+                            _buildStatBox(110, "Present", controller.totalPresent.value, _successSoft, Remix.check_line, 'present'),
+                            const SizedBox(width: 10),
+                            _buildStatBox(110, "Early", controller.totalEarly.value, _primarySoft, Remix.timer_flash_line, 'early'),
+                            const SizedBox(width: 10),
+                            _buildStatBox(110, "Late", controller.totalLate.value, _warningSoft, Remix.time_line, 'late'),
+                            const SizedBox(width: 10),
+                            _buildStatBox(110, "Late & Early", controller.totalLateAndEarly.value, _lateEarlySoft, Remix.history_line, 'late_and_early'),
+                            const SizedBox(width: 10),
+                            _buildStatBox(110, "Permit", controller.totalPermission.value, _infoSoft, Remix.file_paper_2_line, 'permission'),
+                            const SizedBox(width: 10),
+                            _buildStatBox(110, "Sick", controller.totalSick.value, Colors.amber, Remix.stethoscope_line, 'sick'),
+                            const SizedBox(width: 10),
+                            _buildStatBox(110, "Absent", controller.totalAbsent.value, _dangerSoft, Remix.close_line, 'absent'),
+                          ],
+                  ),
+                ),
+              );
+            }
+
+            final double spacing = 10.0;
+            return Obx(() {
+              if (_isSlotMode.value) {
+                final int crossAxisCount = 4;
+                final width = (constraints.maxWidth - (spacing * (crossAxisCount - 1))) / crossAxisCount;
+                return Wrap(
+                  spacing: spacing,
+                  runSpacing: spacing,
+                  children: [
+                    _buildStatBox(width, "Slot Hadir", controller.totalSlotPresent.value, _successSoft, Remix.check_line, 'slot_present'),
+                    _buildStatBox(width, "Slot Izin", controller.totalSlotPermission.value, _infoSoft, Remix.file_paper_2_line, 'slot_permission'),
+                    _buildStatBox(width, "Slot Sakit", controller.totalSlotSick.value, Colors.amber, Remix.stethoscope_line, 'slot_sick'),
+                    _buildStatBox(width, "Slot Alpa", controller.totalSlotAbsent.value, _dangerSoft, Remix.close_line, 'slot_absent'),
+                  ],
+                );
+              } else {
+                final int crossAxisCount = 7;
+                final width = (constraints.maxWidth - (spacing * (crossAxisCount - 1))) / crossAxisCount;
+                return Wrap(
+                  spacing: spacing,
+                  runSpacing: spacing,
+                  children: [
+                    _buildStatBox(width, "Present", controller.totalPresent.value, _successSoft, Remix.check_line, 'present'),
+                    _buildStatBox(width, "Early", controller.totalEarly.value, _primarySoft, Remix.timer_flash_line, 'early'),
+                    _buildStatBox(width, "Late", controller.totalLate.value, _warningSoft, Remix.time_line, 'late'),
+                    _buildStatBox(width, "Telat & Cepat", controller.totalLateAndEarly.value, _lateEarlySoft, Remix.history_line, 'late_and_early'),
+                    _buildStatBox(width, "Permit", controller.totalPermission.value, _infoSoft, Remix.file_paper_2_line, 'permission'),
+                    _buildStatBox(width, "Sick", controller.totalSick.value, Colors.amber, Remix.stethoscope_line, 'sick'),
+                    _buildStatBox(width, "Absent", controller.totalAbsent.value, _dangerSoft, Remix.close_line, 'absent'),
+                  ],
+                );
+              }
+            });
+          },
+        ),
+      ],
     );
   }
 
-  // Tampilan Card berubah jadi Toggle Filter Interaktif
+  Widget _buildToggleTab(String title, bool isSlotTab) {
+    final isActive = _isSlotMode.value == isSlotTab;
+    return GestureDetector(
+      onTap: () {
+        _isSlotMode.value = isSlotTab;
+        // Bersihkan filter ketika berpindah mode agar UX rapi
+        controller.activeFilters.clear();
+        controller.applyFilters();
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: isActive ? _primarySoft : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(
+          title,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: isActive ? FontWeight.bold : FontWeight.w600,
+            color: isActive ? Colors.white : Theme.of(context).disabledColor,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildStatBox(double width, String label, int value, Color color, IconData icon, String filterKey) {
     final theme = Theme.of(context);
 
-    // Obx Ditempatkan di dalam untuk reactivity individual tiap Card
     return Obx(() {
       final isSelected = controller.activeFilters.contains(filterKey);
 
@@ -894,22 +1012,71 @@ class _StudentCompactCardState extends State<_StudentCompactCard> {
                 ),
               ),
               const SizedBox(height: 16),
+
+              // GLOBAL STATS IN BOTTOM SHEET
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (widget.stats.present > 0) _buildCardMicroBadge("H", widget.stats.present, const Color(0xFF23C16B)),
-                    if (widget.stats.early > 0) _buildCardMicroBadge("C", widget.stats.early, const Color(0xFF5B8DEF)),
-                    if (widget.stats.late > 0) _buildCardMicroBadge("T", widget.stats.late, const Color(0xFFF6C23E)),
-                    if (widget.stats.lateAndEarly > 0) _buildCardMicroBadge("T&C", widget.stats.lateAndEarly, widget.lateEarlyColor),
-                    if (widget.stats.permit > 0) _buildCardMicroBadge("I", widget.stats.permit, const Color(0xFF8B5CF6)),
-                    if (widget.stats.sick > 0) _buildCardMicroBadge("S", widget.stats.sick, Colors.amber),
-                    if (widget.stats.absent > 0) _buildCardMicroBadge("A", widget.stats.absent, const Color(0xFFE56A63)),
+                    SizedBox(
+                      width: 50,
+                      child: Text(
+                        "Global",
+                        style: TextStyle(fontSize: 10, color: theme.disabledColor, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    Expanded(
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          if (widget.stats.present > 0) _buildCardMicroBadge("H", widget.stats.present, const Color(0xFF23C16B)),
+                          if (widget.stats.early > 0) _buildCardMicroBadge("C", widget.stats.early, const Color(0xFF5B8DEF)),
+                          if (widget.stats.late > 0) _buildCardMicroBadge("T", widget.stats.late, const Color(0xFFF6C23E)),
+                          if (widget.stats.lateAndEarly > 0) _buildCardMicroBadge("T&C", widget.stats.lateAndEarly, widget.lateEarlyColor),
+                          if (widget.stats.permit > 0) _buildCardMicroBadge("I", widget.stats.permit, const Color(0xFF8B5CF6)),
+                          if (widget.stats.sick > 0) _buildCardMicroBadge("S", widget.stats.sick, Colors.amber),
+                          if (widget.stats.absent > 0) _buildCardMicroBadge("A", widget.stats.absent, const Color(0xFFE56A63)),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
+
+              // SLOT STATS IN BOTTOM SHEET
+              if (widget.stats.slotPresent > 0 || widget.stats.slotSick > 0 || widget.stats.slotPermit > 0 || widget.stats.slotAbsent > 0) ...[
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: 50,
+                        child: Text(
+                          "Slot",
+                          style: TextStyle(fontSize: 10, color: theme.disabledColor, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      Expanded(
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            if (widget.stats.slotPresent > 0) _buildCardMicroBadge("Slot H", widget.stats.slotPresent, const Color(0xFF23C16B)),
+                            if (widget.stats.slotPermit > 0) _buildCardMicroBadge("Slot I", widget.stats.slotPermit, const Color(0xFF8B5CF6)),
+                            if (widget.stats.slotSick > 0) _buildCardMicroBadge("Slot S", widget.stats.slotSick, Colors.amber),
+                            if (widget.stats.slotAbsent > 0) _buildCardMicroBadge("Slot A", widget.stats.slotAbsent, const Color(0xFFE56A63)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+
               Divider(height: 32, color: theme.dividerColor.withOpacity(0.05)),
               Flexible(
                 child: widget.stats.history.isEmpty
@@ -984,6 +1151,11 @@ class _StudentCompactCardState extends State<_StudentCompactCard> {
     final inStr = detail.inTime != null ? DateFormat('HH:mm').format(detail.inTime!) : '--:--';
     final outStr = detail.outTime != null ? DateFormat('HH:mm').format(detail.outTime!) : '--:--';
 
+    List<SlotAttendanceDetail> sortedSlots = [];
+    if (detail.slots != null && detail.slots!.isNotEmpty) {
+      sortedSlots = detail.slots!.values.toList()..sort((a, b) => a.slotNumber.compareTo(b.slotNumber));
+    }
+
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -992,34 +1164,101 @@ class _StudentCompactCardState extends State<_StudentCompactCard> {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: widget.borderColor),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(detail.title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                const SizedBox(height: 2),
-                Text("$dateStr • In: $inStr - Out: $outStr", style: TextStyle(fontSize: 11, color: theme.disabledColor)),
-                if (detail.notes != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      "📝 ${detail.notes}",
-                      style: TextStyle(fontSize: 10, color: const Color(0xFF8B5CF6), fontWeight: FontWeight.w500),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(detail.title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                    const SizedBox(height: 2),
+                    Text("$dateStr • In: $inStr - Out: $outStr", style: TextStyle(fontSize: 11, color: theme.disabledColor)),
+                    if (detail.notes != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          "📝 ${detail.notes}",
+                          style: const TextStyle(fontSize: 10, color: Color(0xFF8B5CF6), fontWeight: FontWeight.w500),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(color: statusColor.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+                child: Text(
+                  statusText,
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: statusColor),
+                ),
+              ),
+            ],
+          ),
+
+          if (sortedSlots.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Divider(height: 1, color: theme.dividerColor.withOpacity(0.3)),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: sortedSlots.map((slotDetail) {
+                Color slotColor = theme.disabledColor;
+                IconData slotIcon = Remix.subtract_line;
+                bool isSet = true;
+
+                if (slotDetail.status == 'present') {
+                  slotColor = const Color(0xFF23C16B);
+                  slotIcon = Remix.check_line;
+                } else if (slotDetail.status == 'absent') {
+                  slotColor = const Color(0xFFE56A63);
+                  slotIcon = Remix.close_line;
+                } else if (slotDetail.status == 'permission') {
+                  slotColor = const Color(0xFF8B5CF6);
+                  slotIcon = Remix.information_line;
+                } else if (slotDetail.status == 'sick') {
+                  slotColor = Colors.amber;
+                  slotIcon = Remix.capsule_line;
+                } else {
+                  isSet = false;
+                }
+
+                final meta = detail.slotMetadata?[slotDetail.slotNumber.toString()];
+                final subjName = meta?.subjectName ?? '-';
+
+                return Opacity(
+                  opacity: isSet ? 1.0 : 0.5,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: isSet ? slotColor.withOpacity(0.08) : Colors.transparent,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: isSet ? slotColor.withOpacity(0.3) : widget.borderColor),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(slotIcon, size: 10, color: isSet ? slotColor : theme.disabledColor),
+                        const SizedBox(width: 4),
+                        Text(
+                          "$subjName (Slot ${slotDetail.slotNumber})",
+                          style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: isSet ? slotColor : theme.disabledColor),
+                        ),
+                        if (slotDetail.isManualOverride) ...[
+                          const SizedBox(width: 4),
+                          Icon(Remix.edit_2_fill, size: 8, color: slotColor.withOpacity(0.8)),
+                        ],
+                      ],
                     ),
                   ),
-              ],
+                );
+              }).toList(),
             ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(color: statusColor.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
-            child: Text(
-              statusText,
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: statusColor),
-            ),
-          ),
+          ],
         ],
       ),
     );
@@ -1071,6 +1310,8 @@ class _StudentCompactCardState extends State<_StudentCompactCard> {
                     const SizedBox(height: 2),
                     Text(widget.student.className ?? '-', style: TextStyle(fontSize: 11, color: theme.disabledColor)),
                     const SizedBox(height: 8),
+
+                    // DAFTAR BADGE GLOBAL
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
@@ -1084,6 +1325,21 @@ class _StudentCompactCardState extends State<_StudentCompactCard> {
                         if (widget.stats.absent > 0) _buildMicroBadge("A", widget.stats.absent, const Color(0xFFE56A63)),
                       ],
                     ),
+
+                    // DAFTAR BADGE SLOT (HANYA MUNCUL JIKA ADA)
+                    if (widget.stats.slotPresent > 0 || widget.stats.slotSick > 0 || widget.stats.slotPermit > 0 || widget.stats.slotAbsent > 0) ...[
+                      const SizedBox(height: 4),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          if (widget.stats.slotPresent > 0) _buildMicroBadge("Slot H", widget.stats.slotPresent, const Color(0xFF23C16B)),
+                          if (widget.stats.slotPermit > 0) _buildMicroBadge("Slot I", widget.stats.slotPermit, const Color(0xFF8B5CF6)),
+                          if (widget.stats.slotSick > 0) _buildMicroBadge("Slot S", widget.stats.slotSick, Colors.amber),
+                          if (widget.stats.slotAbsent > 0) _buildMicroBadge("Slot A", widget.stats.slotAbsent, const Color(0xFFE56A63)),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),

@@ -1179,14 +1179,20 @@ class _EditStatusBottomSheet extends StatefulWidget {
 }
 
 class _EditStatusBottomSheetState extends State<_EditStatusBottomSheet> {
-  int currentTab = 0; // 0 = Global, 1 = Per Slot
+  int currentTab = 0;
 
+  bool isFetchingRaw = false; // Penanda loading saat reset berjalan lokal
+
+  // STATE GLOBAL
   late String localGlobalStatus;
   late TextEditingController globalNoteController;
+  late bool localIsGlobalOverride;
 
+  // STATE PER SLOT
   List<SlotAttendanceDetail> sortedSlots = [];
   Map<int, String> slotStatusUpdates = {};
   Map<int, TextEditingController> slotNoteControllers = {};
+  Map<int, bool> localSlotOverrides = {};
 
   final Color _primarySoft = const Color(0xFF5B8DEF);
   final Color _colorPresent = const Color(0xFF2DD4BF);
@@ -1199,12 +1205,14 @@ class _EditStatusBottomSheetState extends State<_EditStatusBottomSheet> {
   void initState() {
     super.initState();
     localGlobalStatus = widget.detail.finalStatus;
+    localIsGlobalOverride = widget.detail.isManualOverride;
     globalNoteController = TextEditingController(text: widget.detail.notes ?? '');
 
     sortedSlots = widget.detail.slots.values.toList()..sort((a, b) => a.slotNumber.compareTo(b.slotNumber));
 
     for (var slot in sortedSlots) {
       slotStatusUpdates[slot.slotNumber] = slot.status;
+      localSlotOverrides[slot.slotNumber] = slot.isManualOverride;
       slotNoteControllers[slot.slotNumber] = TextEditingController(text: slot.notes ?? '');
     }
   }
@@ -1218,35 +1226,71 @@ class _EditStatusBottomSheetState extends State<_EditStatusBottomSheet> {
     super.dispose();
   }
 
+  // ---> FUNGSI RESET LOKAL <---
+  Future<void> _handleResetGlobal() async {
+    setState(() => isFetchingRaw = true);
+    final rawData = await widget.controller.fetchRawStudentStatus(widget.studentId, isGlobal: true);
+    if (!mounted) return;
+    setState(() {
+      localGlobalStatus = rawData['status'];
+      globalNoteController.text = rawData['note'] ?? '';
+      localIsGlobalOverride = false; // Override dihapus di UI lokal
+      isFetchingRaw = false;
+    });
+  }
+
+  Future<void> _handleResetSlot(int slotNumber) async {
+    setState(() => isFetchingRaw = true);
+    final rawData = await widget.controller.fetchRawStudentStatus(widget.studentId, slotNumber: slotNumber);
+    if (!mounted) return;
+    setState(() {
+      slotStatusUpdates[slotNumber] = rawData['status'];
+      slotNoteControllers[slotNumber]!.text = rawData['note'] ?? '';
+      localSlotOverrides[slotNumber] = false; // Override dihapus di UI lokal
+      isFetchingRaw = false;
+    });
+  }
+
   void _onApply() {
     Map<int, String> changedSlotStatus = {};
     Map<int, String> changedSlotNotes = {};
+    Map<int, bool> changedSlotOverrides = {};
 
-    // --- LOGIKA FILTER: HANYA CATAT SLOT YANG BENAR-BENAR BERUBAH ---
     for (var slot in sortedSlots) {
       final currentStatus = slotStatusUpdates[slot.slotNumber];
       final currentNote = slotNoteControllers[slot.slotNumber]!.text.trim();
       final originalNote = slot.notes ?? '';
 
+      bool slotChanged = false;
+
       if (currentStatus != slot.status) {
         changedSlotStatus[slot.slotNumber] = currentStatus!;
+        slotChanged = true;
       }
       if (currentNote != originalNote) {
         changedSlotNotes[slot.slotNumber] = currentNote;
+        slotChanged = true;
+      }
+
+      // Jika status/catatan berubah, ATAU status override-nya saja yang berubah (reset)
+      if (slotChanged || localSlotOverrides[slot.slotNumber] != slot.isManualOverride) {
+        changedSlotOverrides[slot.slotNumber] = localSlotOverrides[slot.slotNumber]!;
       }
     }
 
-    // --- CEK APAKAH GLOBAL STATUS BERUBAH ---
-    bool isGlobalChanged = (localGlobalStatus != widget.detail.finalStatus) || (globalNoteController.text.trim() != (widget.detail.notes ?? ''));
+    bool isGlobalChanged = (localGlobalStatus != widget.detail.finalStatus) || (globalNoteController.text.trim() != (widget.detail.notes ?? '')) || (localIsGlobalOverride != widget.detail.isManualOverride);
 
     widget.controller.updateStudentStatus(
       widget.studentId,
       localGlobalStatus,
       globalNoteController.text,
-      isGlobalChanged: isGlobalChanged, // TANDAI PERUBAHAN GLOBAL
+      isGlobalChanged: isGlobalChanged,
+      isGlobalManualOverride: localIsGlobalOverride,
       slotStatusUpdates: changedSlotStatus.isEmpty ? null : changedSlotStatus,
       slotNoteUpdates: changedSlotNotes.isEmpty ? null : changedSlotNotes,
+      slotManualOverrides: changedSlotOverrides.isEmpty ? null : changedSlotOverrides,
     );
+
     Navigator.pop(context);
   }
 
@@ -1269,300 +1313,379 @@ class _EditStatusBottomSheetState extends State<_EditStatusBottomSheet> {
       {'label': AppHelper.translate('absent'), 'value': 'absent', 'color': _colorAbsent},
     ];
 
-    return Container(
-      padding: EdgeInsets.fromLTRB(24, 16, 24, MediaQuery.of(context).viewInsets.bottom + 24),
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              margin: const EdgeInsets.only(bottom: 24),
-              decoration: BoxDecoration(color: theme.dividerColor.withOpacity(0.2), borderRadius: BorderRadius.circular(4)),
-            ),
+    return Stack(
+      children: [
+        Container(
+          padding: EdgeInsets.fromLTRB(24, 16, 24, MediaQuery.of(context).viewInsets.bottom + 24),
+          decoration: BoxDecoration(
+            color: cardBg,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           ),
-          Text(
-            widget.detail.name,
-            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: textPrimary),
-          ),
-          const SizedBox(height: 4),
-          Row(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text("${AppHelper.translate('class')}: ${widget.detail.className}", style: TextStyle(fontSize: 12, color: textSecondary)),
-              if (widget.detail.isManualOverride) ...[
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(color: _primarySoft.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
-                  child: Row(
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 24),
+                  decoration: BoxDecoration(color: theme.dividerColor.withOpacity(0.2), borderRadius: BorderRadius.circular(4)),
+                ),
+              ),
+              Text(
+                widget.detail.name,
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: textPrimary),
+              ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Text("${AppHelper.translate('class')}: ${widget.detail.className}", style: TextStyle(fontSize: 12, color: textSecondary)),
+                  if (localIsGlobalOverride) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(color: _primarySoft.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Remix.edit_2_fill, size: 8, color: _primarySoft),
+                          const SizedBox(width: 4),
+                          Text(
+                            "Manual Override", // Lebih generik, tidak membingungkan saat guru switch
+                            style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: _primarySoft),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 24),
+
+              // --- TAB SELECTOR ---
+              Container(
+                decoration: BoxDecoration(
+                  color: scaffoldBg,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: borderColor),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => setState(() => currentTab = 0),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
+                            color: currentTab == 0 ? _primarySoft : Colors.transparent,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            "Status Harian",
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: currentTab == 0 ? Colors.white : textSecondary),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => setState(() => currentTab = 1),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
+                            color: currentTab == 1 ? _primarySoft : Colors.transparent,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            "Per Slot Mapel",
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: currentTab == 1 ? Colors.white : textSecondary),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+
+              Flexible(
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Remix.edit_2_fill, size: 8, color: _primarySoft),
-                      const SizedBox(width: 4),
-                      Text(
-                        "By ${widget.detail.editedByName ?? 'Admin'}",
-                        style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: _primarySoft),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 24),
-
-          // --- TAB SELECTOR ---
-          Container(
-            decoration: BoxDecoration(
-              color: scaffoldBg,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: borderColor),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: GestureDetector(
-                    onTap: () => setState(() => currentTab = 0),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      decoration: BoxDecoration(
-                        color: currentTab == 0 ? _primarySoft : Colors.transparent,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        "Status Harian",
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: currentTab == 0 ? Colors.white : textSecondary),
-                      ),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: GestureDetector(
-                    onTap: () => setState(() => currentTab = 1),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      decoration: BoxDecoration(
-                        color: currentTab == 1 ? _primarySoft : Colors.transparent,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        "Per Slot Mapel",
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: currentTab == 1 ? Colors.white : textSecondary),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-
-          Flexible(
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // =================== TAB 0: GLOBAL ===================
-                  if (currentTab == 0) ...[
-                    Text(
-                      AppHelper.translate('change_attendance_status'),
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: textPrimary),
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: statusOptions.map<Widget>((item) {
-                        final isSelected = localGlobalStatus == item['value'];
-                        final activeColor = item['color'] as Color;
-                        return GestureDetector(
-                          onTap: () => setState(() => localGlobalStatus = item['value'] as String),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                            decoration: BoxDecoration(
-                              color: isSelected ? activeColor.withOpacity(0.12) : scaffoldBg,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: isSelected ? activeColor.withOpacity(0.5) : borderColor),
+                      // =================== TAB 0: GLOBAL ===================
+                      if (currentTab == 0) ...[
+                        Text(
+                          AppHelper.translate('change_attendance_status'),
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: textPrimary),
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: statusOptions.map<Widget>((item) {
+                            final isSelected = localGlobalStatus == item['value'];
+                            final activeColor = item['color'] as Color;
+                            return GestureDetector(
+                              onTap: () => setState(() {
+                                localGlobalStatus = item['value'] as String;
+                                localIsGlobalOverride = true; // Langsung mark sebagai override jika disentuh
+                              }),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                                decoration: BoxDecoration(
+                                  color: isSelected ? activeColor.withOpacity(0.12) : scaffoldBg,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: isSelected ? activeColor.withOpacity(0.5) : borderColor),
+                                ),
+                                child: Text(
+                                  item['label'] as String,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                                    color: isSelected ? activeColor : textSecondary,
+                                  ),
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                        const SizedBox(height: 24),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              AppHelper.translate('additional_notes'),
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: textSecondary),
                             ),
-                            child: Text(
-                              item['label'] as String,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                                color: isSelected ? activeColor : textSecondary,
+                            const SizedBox(height: 8),
+                            TextField(
+                              controller: globalNoteController,
+                              maxLines: 2,
+                              onChanged: (_) => setState(() => localIsGlobalOverride = true), // Mengetik berarti override
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                              decoration: InputDecoration(
+                                hintText: AppHelper.translate('enter_reason_for_leave'),
+                                hintStyle: TextStyle(fontSize: 12, color: textSecondary.withOpacity(0.5)),
+                                filled: true,
+                                fillColor: scaffoldBg,
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        // ---> TOMBOL RESET GLOBAL <---
+                        if (localIsGlobalOverride) ...[
+                          const SizedBox(height: 16),
+                          InkWell(
+                            onTap: _handleResetGlobal,
+                            borderRadius: BorderRadius.circular(10),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: _colorAbsent.withOpacity(0.1),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: _colorAbsent.withOpacity(0.3)),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Remix.refresh_line, size: 14, color: _colorAbsent),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    "Preview Reset ke Original",
+                                    style: TextStyle(color: _colorAbsent, fontSize: 11, fontWeight: FontWeight.bold),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 24),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          AppHelper.translate('additional_notes'),
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: textSecondary),
-                        ),
-                        const SizedBox(height: 8),
-                        TextField(
-                          controller: globalNoteController,
-                          maxLines: 2,
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-                          decoration: InputDecoration(
-                            hintText: AppHelper.translate('enter_reason_for_leave'),
-                            hintStyle: TextStyle(fontSize: 12, color: textSecondary.withOpacity(0.5)),
-                            filled: true,
-                            fillColor: scaffoldBg,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ]
-                  // =================== TAB 1: PER SLOT ===================
-                  else ...[
-                    sortedSlots.isEmpty
-                        ? Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 20),
-                            child: Center(
-                              child: Text("Tidak ada jadwal slot mapel hari ini.", style: TextStyle(color: textSecondary, fontSize: 12)),
-                            ),
-                          )
-                        : Column(
-                            children: sortedSlots.map<Widget>((slot) {
-                              final meta = widget.controller.currentRecap.value?.slotMetadata[slot.slotNumber.toString()];
-                              final subjName = meta?.subjectName ?? '-';
-                              final currentSlotStatus = slotStatusUpdates[slot.slotNumber];
-
-                              return Container(
-                                margin: const EdgeInsets.only(bottom: 12),
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: scaffoldBg,
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: borderColor),
+                        ],
+                      ]
+                      // =================== TAB 1: PER SLOT ===================
+                      else ...[
+                        sortedSlots.isEmpty
+                            ? Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 20),
+                                child: Center(
+                                  child: Text("Tidak ada jadwal slot mapel hari ini.", style: TextStyle(color: textSecondary, fontSize: 12)),
                                 ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
+                              )
+                            : Column(
+                                children: sortedSlots.map<Widget>((slot) {
+                                  final meta = widget.controller.currentRecap.value?.slotMetadata[slot.slotNumber.toString()];
+                                  final subjName = meta?.subjectName ?? '-';
+                                  final currentSlotStatus = slotStatusUpdates[slot.slotNumber];
+                                  final isSlotOverridden = localSlotOverrides[slot.slotNumber] ?? false;
+
+                                  return Container(
+                                    margin: const EdgeInsets.only(bottom: 12),
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: scaffoldBg,
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(color: borderColor),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Container(
-                                          padding: const EdgeInsets.all(6),
-                                          decoration: BoxDecoration(color: _primarySoft.withOpacity(0.1), shape: BoxShape.circle),
-                                          child: Text(
-                                            slot.slotNumber.toString(),
-                                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 10, color: _primarySoft),
-                                          ),
+                                        Row(
+                                          children: [
+                                            Container(
+                                              padding: const EdgeInsets.all(6),
+                                              decoration: BoxDecoration(color: _primarySoft.withOpacity(0.1), shape: BoxShape.circle),
+                                              child: Text(
+                                                slot.slotNumber.toString(),
+                                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 10, color: _primarySoft),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Text(
+                                                subjName,
+                                                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: textPrimary),
+                                              ),
+                                            ),
+                                            if (isSlotOverridden)
+                                              InkWell(
+                                                onTap: () => _handleResetSlot(slot.slotNumber),
+                                                borderRadius: BorderRadius.circular(6),
+                                                child: Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                                  decoration: BoxDecoration(
+                                                    color: _colorAbsent.withOpacity(0.1),
+                                                    borderRadius: BorderRadius.circular(6),
+                                                    border: Border.all(color: _colorAbsent.withOpacity(0.3)),
+                                                  ),
+                                                  child: Row(
+                                                    mainAxisSize: MainAxisSize.min,
+                                                    children: [
+                                                      Icon(Remix.refresh_line, size: 10, color: _colorAbsent),
+                                                      const SizedBox(width: 4),
+                                                      Text(
+                                                        "Preview Reset",
+                                                        style: TextStyle(color: _colorAbsent, fontSize: 9, fontWeight: FontWeight.bold),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
+                                          ],
                                         ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: Text(
-                                            subjName,
-                                            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: textPrimary),
+                                        const SizedBox(height: 10),
+                                        Wrap(
+                                          spacing: 6,
+                                          runSpacing: 6,
+                                          children:
+                                              [
+                                                {'label': 'Hadir', 'value': 'present', 'color': _colorPresent},
+                                                {'label': 'Izin', 'value': 'permission', 'color': _colorPerm},
+                                                {'label': 'Sakit', 'value': 'sick', 'color': _colorSick},
+                                                {'label': 'Alpa', 'value': 'absent', 'color': _colorAbsent},
+                                                {'label': 'Kosong', 'value': 'none', 'color': Colors.grey},
+                                              ].map<Widget>((item) {
+                                                final isSelected = currentSlotStatus == item['value'];
+                                                final activeColor = item['color'] as Color;
+                                                return GestureDetector(
+                                                  onTap: () => setState(() {
+                                                    slotStatusUpdates[slot.slotNumber] = item['value'] as String;
+                                                    localSlotOverrides[slot.slotNumber] = true; // Sentuh = override
+                                                  }),
+                                                  child: AnimatedContainer(
+                                                    duration: const Duration(milliseconds: 150),
+                                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                                    decoration: BoxDecoration(
+                                                      color: isSelected ? activeColor.withOpacity(0.15) : cardBg,
+                                                      borderRadius: BorderRadius.circular(8),
+                                                      border: Border.all(color: isSelected ? activeColor.withOpacity(0.5) : borderColor),
+                                                    ),
+                                                    child: Text(
+                                                      item['label'] as String,
+                                                      style: TextStyle(
+                                                        fontSize: 10,
+                                                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                                                        color: isSelected ? activeColor : textSecondary,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                );
+                                              }).toList(),
+                                        ),
+                                        const SizedBox(height: 10),
+                                        SizedBox(
+                                          height: 36,
+                                          child: TextField(
+                                            controller: slotNoteControllers[slot.slotNumber],
+                                            onChanged: (_) => setState(() => localSlotOverrides[slot.slotNumber] = true),
+                                            style: const TextStyle(fontSize: 11),
+                                            decoration: InputDecoration(
+                                              hintText: "Catatan slot ini (opsional)...",
+                                              hintStyle: TextStyle(fontSize: 10, color: textSecondary),
+                                              filled: true,
+                                              fillColor: cardBg,
+                                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                                              border: OutlineInputBorder(
+                                                borderRadius: BorderRadius.circular(8),
+                                                borderSide: BorderSide(color: borderColor),
+                                              ),
+                                              enabledBorder: OutlineInputBorder(
+                                                borderRadius: BorderRadius.circular(8),
+                                                borderSide: BorderSide(color: borderColor),
+                                              ),
+                                            ),
                                           ),
                                         ),
                                       ],
                                     ),
-                                    const SizedBox(height: 10),
-                                    Wrap(
-                                      spacing: 6,
-                                      runSpacing: 6,
-                                      children:
-                                          [
-                                            {'label': 'Hadir', 'value': 'present', 'color': _colorPresent},
-                                            {'label': 'Izin', 'value': 'permission', 'color': _colorPerm},
-                                            {'label': 'Sakit', 'value': 'sick', 'color': _colorSick},
-                                            {'label': 'Alpa', 'value': 'absent', 'color': _colorAbsent},
-                                            {'label': 'Kosong', 'value': 'none', 'color': Colors.grey},
-                                          ].map<Widget>((item) {
-                                            final isSelected = currentSlotStatus == item['value'];
-                                            final activeColor = item['color'] as Color;
-                                            return GestureDetector(
-                                              onTap: () => setState(() => slotStatusUpdates[slot.slotNumber] = item['value'] as String),
-                                              child: AnimatedContainer(
-                                                duration: const Duration(milliseconds: 150),
-                                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                                decoration: BoxDecoration(
-                                                  color: isSelected ? activeColor.withOpacity(0.15) : cardBg,
-                                                  borderRadius: BorderRadius.circular(8),
-                                                  border: Border.all(color: isSelected ? activeColor.withOpacity(0.5) : borderColor),
-                                                ),
-                                                child: Text(
-                                                  item['label'] as String,
-                                                  style: TextStyle(
-                                                    fontSize: 10,
-                                                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                                                    color: isSelected ? activeColor : textSecondary,
-                                                  ),
-                                                ),
-                                              ),
-                                            );
-                                          }).toList(),
-                                    ),
-                                    const SizedBox(height: 10),
-                                    SizedBox(
-                                      height: 36,
-                                      child: TextField(
-                                        controller: slotNoteControllers[slot.slotNumber],
-                                        style: const TextStyle(fontSize: 11),
-                                        decoration: InputDecoration(
-                                          hintText: "Catatan slot ini (opsional)...",
-                                          hintStyle: TextStyle(fontSize: 10, color: textSecondary),
-                                          filled: true,
-                                          fillColor: cardBg,
-                                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
-                                          border: OutlineInputBorder(
-                                            borderRadius: BorderRadius.circular(8),
-                                            borderSide: BorderSide(color: borderColor),
-                                          ),
-                                          enabledBorder: OutlineInputBorder(
-                                            borderRadius: BorderRadius.circular(8),
-                                            borderSide: BorderSide(color: borderColor),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                  ],
-                ],
+                                  );
+                                }).toList(),
+                              ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ),
-          const SizedBox(height: 20),
+              const SizedBox(height: 20),
 
-          Align(
-            alignment: Alignment.centerRight,
-            child: DynamicButton(
-              onTap: _onApply,
-              backgroundColor: theme.primaryColor,
-              borderRadius: BorderRadius.circular(12),
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              builder: (_) => Text(
-                AppHelper.translate('apply'),
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13),
+              Align(
+                alignment: Alignment.centerRight,
+                child: DynamicButton(
+                  onTap: isFetchingRaw ? null : _onApply, // Matikan tombol saat loading
+                  backgroundColor: theme.primaryColor,
+                  borderRadius: BorderRadius.circular(12),
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                  builder: (_) => Text(
+                    AppHelper.translate('apply'),
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        // ---> OVERLAY LOADING SAAT FETCH RAW DATA <---
+        if (isFetchingRaw)
+          Positioned.fill(
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.black.withOpacity(0.2),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+              ),
+              child: const Center(
+                child: LoadingAnimationWidget(),
               ),
             ),
           ),
-        ],
-      ),
+      ],
     );
   }
 }

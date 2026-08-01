@@ -1,6 +1,7 @@
-import 'dart:ui';
+import 'dart:io';
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -8,12 +9,18 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp;
+import 'package:signature/signature.dart';
+import 'package:image_picker/image_picker.dart';
 
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/models/permission/student_permission_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/shared_components/backend/widget/photo_viewer.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/services/storage_service.dart';
+import 'package:skulhub/utils/ui/app_modal.dart';
+import 'package:skulhub/shared_components/backend/widget/imaget_picker_sheet.dart';
 
 import '../controllers/student_permission_controller.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
@@ -73,11 +80,264 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
     });
   }
 
+  void _showImagePicker(BuildContext context) {
+    AppModal.show(
+      context: context,
+      alignment: Alignment.bottomCenter,
+      builder: (ctx) => ImagePickerSheet(
+        cameraTap: () async {
+          Navigator.pop(ctx);
+          var getImage = await StorageService.getImage(source: ImageSource.camera, context: context, disableCrop: true);
+          if (getImage != null) controller.attachmentFile.value = getImage;
+        },
+        galleryTap: () async {
+          Navigator.pop(ctx);
+          var getImage = await StorageService.getImage(source: ImageSource.gallery, context: context, disableCrop: true);
+          if (getImage != null) controller.attachmentFile.value = getImage;
+        },
+      ),
+    );
+  }
+
+  void _showDetailBottomSheet(StudentPermissionModel permission) {
+    Color catColor = _colorPerm;
+    String catText = 'Izin';
+    IconData catIcon = Remix.file_paper_2_line;
+    if (permission.permissionType == 'sick') {
+      catColor = _colorSick;
+      catText = 'Sakit';
+      catIcon = Remix.capsule_line;
+    } else if (permission.permissionType == 'dispensation') {
+      catColor = _colorDispens;
+      catText = 'Dispensasi';
+      catIcon = Remix.medal_line;
+    } else if (permission.permissionType == 'suspension') {
+      catColor = _dangerSoft;
+      catText = 'Skorsing';
+      catIcon = Remix.forbid_2_line;
+    } else if (permission.permissionType == 'other') {
+      catColor = Colors.grey;
+      catText = 'Lainnya';
+      catIcon = Remix.more_2_line;
+    }
+
+    Color statColor = _colorPerm;
+    String statText = 'Izin';
+    IconData statIcon = Remix.file_paper_2_line;
+    if (permission.attendanceStatus == 'present') {
+      statColor = _colorPresent;
+      statText = 'Hadir';
+      statIcon = Remix.check_line;
+    } else if (permission.attendanceStatus == 'sick') {
+      statColor = _colorSick;
+      statText = 'Sakit';
+      statIcon = Remix.capsule_line;
+    } else if (permission.attendanceStatus == 'absent') {
+      statColor = _dangerSoft;
+      statText = 'Alpa';
+      statIcon = Remix.close_line;
+    }
+
+    String dateText = DateFormat('dd MMM yyyy').format(permission.startDate.toDate());
+    if (permission.startDate.toDate().day != permission.endDate.toDate().day) {
+      dateText = "${DateFormat('dd MMM').format(permission.startDate.toDate())} - ${DateFormat('dd MMM yyyy').format(permission.endDate.toDate())}";
+    }
+
+    showModalBottomSheet(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        padding: EdgeInsets.fromLTRB(24, 16, 24, MediaQuery.of(context).padding.bottom + 24),
+        decoration: BoxDecoration(
+          color: _cardBg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+        ),
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.9),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Center(
+              child: Container(
+                width: 48,
+                height: 5,
+                margin: const EdgeInsets.only(bottom: 24),
+                decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.15), borderRadius: BorderRadius.circular(10)),
+              ),
+            ),
+
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  "Detail Perijinan",
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: _textPrimary),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(color: _scaffoldBg, borderRadius: BorderRadius.circular(10)),
+                  child: Row(
+                    children: [
+                      Icon(Remix.calendar_event_line, size: 14, color: _textSecondary),
+                      const SizedBox(width: 6),
+                      Text(
+                        dateText,
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+
+            Expanded(
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: _scaffoldBg,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: _borderColor),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 50,
+                            height: 50,
+                            decoration: BoxDecoration(
+                              color: _primarySoft.withOpacity(0.15),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Center(
+                              child: Text(
+                                permission.studentName[0].toUpperCase(),
+                                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 20, color: _primarySoft),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  permission.studentName,
+                                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: _textPrimary),
+                                ),
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    Icon(Remix.building_4_line, size: 12, color: _textSecondary),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      permission.className,
+                                      style: TextStyle(color: _textSecondary, fontSize: 12, fontWeight: FontWeight.w500),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        _buildMicroBadge(catText, catColor, catIcon),
+                        _buildMicroBadge("Status: $statText", statColor, statIcon),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+
+                    Text(
+                      "Alasan & Keterangan",
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: _textSecondary),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: _primarySoft.withOpacity(0.04),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Text(
+                        permission.reason.isNotEmpty ? permission.reason : "-",
+                        style: TextStyle(fontSize: 13, color: _textPrimary, height: 1.5, fontWeight: FontWeight.w500),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Icon(Remix.user_star_line, size: 14, color: _textSecondary),
+                        const SizedBox(width: 6),
+                        Text(
+                          "Penerbit: ${permission.issuerName}",
+                          style: TextStyle(color: _textSecondary, fontSize: 12, fontWeight: FontWeight.w500),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 32),
+
+                    if (permission.attachment != null && permission.attachment!.isNotEmpty) ...[
+                      Text(
+                        "Lampiran Surat",
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: _textSecondary),
+                      ),
+                      const SizedBox(height: 10),
+                      PhotoViewerImage(
+                        imageUrl: permission.attachment!,
+                        borderRadius: 16,
+                      ),
+                      const SizedBox(height: 24),
+                    ],
+
+                    if (permission.signature != null && permission.signature!.isNotEmpty) ...[
+                      Text(
+                        "Tanda Tangan",
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: _textSecondary),
+                      ),
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: _scaffoldBg,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: _borderColor),
+                        ),
+                        child: PhotoViewerImage(
+                          imageUrl: permission.signature!,
+                          borderRadius: 12,
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _showPermissionBottomSheet({StudentPermissionModel? permission}) async {
     controller.resetForm();
     final bool isDesktop = ResponsiveBuilder.isDesktop(context);
 
-    // --- JIKA MODE EDIT ---
     if (permission != null) {
       controller.editingId.value = permission.id;
       controller.selectedDateRange.value = drp.DateRange(permission.startDate.toDate(), permission.endDate.toDate());
@@ -85,7 +345,9 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
       controller.attendanceStatus.value = permission.attendanceStatus;
       controller.notesController.text = permission.reason;
 
-      // Auto Load Class & Student di Latar Belakang
+      controller.attachmentUrl.value = permission.attachment;
+      controller.signatureUrl.value = permission.signature;
+
       controller.selectedClass.value = controller.availableClasses.firstWhereOrNull((c) => c.id == permission.classroomId);
       if (controller.selectedClass.value != null) {
         await controller.onClassChanged(controller.selectedClass.value);
@@ -133,7 +395,6 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // --- 1. RENTANG TANGGAL PERIJINAN ---
                     Text(
                       "Rentang Tanggal Perijinan",
                       style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: _textPrimary),
@@ -170,7 +431,6 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // --- 2. PILIH KELAS & SISWA ---
                     Obx(() {
                       bool isEditing = controller.editingId.value != null;
                       return IgnorePointer(
@@ -276,7 +536,6 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                     }),
                     const SizedBox(height: 16),
 
-                    // --- 3. KATEGORI ---
                     Text(
                       "Kategori",
                       style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: _textPrimary),
@@ -297,7 +556,6 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // --- 4. STATUS ABSENSI ---
                     Text(
                       "Status Absensi",
                       style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: _textPrimary),
@@ -317,7 +575,6 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // --- 5. CATATAN / ALASAN ---
                     Text(
                       "Alasan & Keterangan",
                       style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: _textPrimary),
@@ -348,13 +605,161 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                         ),
                       ),
                     ),
+
+                    const SizedBox(height: 16),
+
+                    // --- ATTACHMENT UPLOAD/VIEW ---
+                    Obx(() {
+                      final attUrl = controller.attachmentUrl.value;
+                      final attFile = controller.attachmentFile.value;
+
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            "Lampiran / Foto Surat (Opsional)",
+                            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: _textPrimary),
+                          ),
+                          const SizedBox(height: 8),
+
+                          if (attFile != null) ...[
+                            Container(
+                              decoration: BoxDecoration(
+                                color: _scaffoldBg,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: _borderColor),
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: kIsWeb ? Image.network(attFile.path, height: 150, width: double.infinity, fit: BoxFit.cover) : Image.file(File(attFile.path), height: 150, width: double.infinity, fit: BoxFit.cover),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            InkWell(
+                              onTap: () {
+                                controller.attachmentFile.value = null;
+                              },
+                              child: Text(
+                                "Batal Pilih Lampiran",
+                                style: TextStyle(fontSize: 11, color: _dangerSoft, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          ] else if (attUrl != null && attUrl.isNotEmpty) ...[
+                            PhotoViewerImage(
+                              imageUrl: attUrl,
+                              borderRadius: 12,
+                            ),
+                            const SizedBox(height: 8),
+                            InkWell(
+                              onTap: () {
+                                controller.attachmentUrl.value = null;
+                                controller.attachmentFile.value = null;
+                              },
+                              child: Text(
+                                "Hapus/Ganti Lampiran",
+                                style: TextStyle(fontSize: 11, color: _dangerSoft, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          ] else ...[
+                            InkWell(
+                              onTap: () => _showImagePicker(context),
+                              child: Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: _scaffoldBg,
+                                  border: Border.all(color: _borderColor),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(Remix.image_add_line, size: 18, color: _textSecondary),
+                                    const SizedBox(width: 8),
+                                    Text("Pilih Foto", style: TextStyle(color: _textSecondary, fontSize: 12)),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      );
+                    }),
+
+                    const SizedBox(height: 16),
+
+                    // --- SIGNATURE CANVAS/VIEW ---
+                    Obx(() {
+                      final sigUrl = controller.signatureUrl.value;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                "Tanda Tangan (Opsional)",
+                                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: _textPrimary),
+                              ),
+                              if (sigUrl != null && sigUrl.isNotEmpty)
+                                InkWell(
+                                  onTap: () {
+                                    controller.signatureUrl.value = null;
+                                    controller.signatureController.clear();
+                                  },
+                                  child: Text(
+                                    "Buat Ulang Tanda Tangan",
+                                    style: TextStyle(fontSize: 11, color: _dangerSoft, fontWeight: FontWeight.w600),
+                                  ),
+                                )
+                              else
+                                InkWell(
+                                  onTap: () => controller.signatureController.clear(),
+                                  child: Text(
+                                    "Hapus Coretan",
+                                    style: TextStyle(fontSize: 11, color: _dangerSoft, fontWeight: FontWeight.w600),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+
+                          if (sigUrl != null && sigUrl.isNotEmpty)
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: _scaffoldBg,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: _borderColor),
+                              ),
+                              child: PhotoViewerImage(
+                                imageUrl: sigUrl,
+                                borderRadius: 8,
+                              ),
+                            )
+                          else
+                            Container(
+                              decoration: BoxDecoration(
+                                color: _scaffoldBg,
+                                border: Border.all(color: _borderColor),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: Signature(
+                                  controller: controller.signatureController,
+                                  height: 150,
+                                  backgroundColor: _scaffoldBg,
+                                ),
+                              ),
+                            ),
+                        ],
+                      );
+                    }),
                   ],
                 ),
               ),
             ),
             const SizedBox(height: 24),
 
-            // --- LOCAL ERROR MESSAGE DISPLAY ---
             Obx(() {
               if (controller.errorMessage.value.isNotEmpty) {
                 return Container(
@@ -382,7 +787,6 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
               return const SizedBox.shrink();
             }),
 
-            // --- 5. SUBMIT BUTTON ---
             Obx(() {
               if (controller.isSubmitting.value) {
                 return const Center(child: LoadingAnimationWidget());
@@ -454,7 +858,6 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
         controller.permissionType.value = value;
         controller.errorMessage.value = '';
 
-        // Auto-Mapping Logika
         if (value == 'sick')
           controller.attendanceStatus.value = 'sick';
         else if (value == 'permission')
@@ -531,7 +934,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      floatingActionButton: isMobile
+      floatingActionButton: isMobile && controller.canManagePermission
           ? ValueListenableBuilder<bool>(
               valueListenable: _isFabVisible,
               builder: (context, isVisible, child) {
@@ -561,7 +964,6 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
           decoration: BoxDecoration(
             color: theme.scaffoldBackgroundColor,
             borderRadius: isMobile ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(24)),
-            //border: isMobile ? null : Border.all(color: theme.dividerColor.withOpacity(0.06)),
             boxShadow: isMobile ? [] : [BoxShadow(color: theme.shadowColor.withOpacity(0.02), blurRadius: 15, offset: const Offset(0, -2))],
           ),
           child: ClipRRect(
@@ -824,22 +1226,24 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
             style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 12),
           ),
         ),
-        const SizedBox(width: 10),
-        DynamicButton(
-          onTap: () => _showPermissionBottomSheet(),
-          builder: (isHovered) => const Row(
-            spacing: 6,
-            children: [
-              Icon(EvaIcons.plus, size: 16),
-              Text("Tambah Perijinan", style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12)),
-            ],
+
+        if (controller.canManagePermission) ...[
+          const SizedBox(width: 10),
+          DynamicButton(
+            onTap: () => _showPermissionBottomSheet(),
+            builder: (isHovered) => const Row(
+              spacing: 6,
+              children: [
+                Icon(EvaIcons.plus, size: 16),
+                Text("Tambah Perijinan", style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12)),
+              ],
+            ),
           ),
-        ),
+        ],
       ],
     );
   }
 
-  // ---> PEMBARUAN: MEMISAHKAN KOLOM KATEGORI DAN STATUS <---
   Widget _buildTableHeader() {
     final theme = Theme.of(context);
     return ClipRect(
@@ -892,7 +1296,6 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
     final theme = Theme.of(context);
     final onSurface = theme.colorScheme.onSurface;
 
-    // Badge Kategori (Tipe Surat)
     Color catColor;
     String catText;
     IconData catIcon;
@@ -924,7 +1327,6 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
         break;
     }
 
-    // Badge Status Absensi Harian
     Color statColor;
     String statText;
     IconData statIcon;
@@ -964,7 +1366,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
         color: Colors.transparent,
         child: InkWell(
           hoverColor: theme.scaffoldBackgroundColor.withOpacity(0.4),
-          onTap: () {},
+          onTap: () => _showDetailBottomSheet(permission),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
             child: Row(
@@ -1010,7 +1412,6 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                     ),
                   ),
                 ),
-                // ---> KATEGORI <---
                 Expanded(
                   flex: 1,
                   child: Padding(
@@ -1021,7 +1422,6 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                     ),
                   ),
                 ),
-                // ---> STATUS <---
                 Expanded(
                   flex: 1,
                   child: Padding(
@@ -1032,7 +1432,6 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                     ),
                   ),
                 ),
-                // ---> KETERANGAN <---
                 Expanded(
                   flex: 3,
                   child: Padding(
@@ -1045,7 +1444,6 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                     ),
                   ),
                 ),
-                // ---> TANGGAL <---
                 Expanded(
                   flex: 2,
                   child: Padding(
@@ -1067,14 +1465,16 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      _buildActionButton(
-                        icon: EvaIcons.editOutline,
-                        color: Colors.orange,
-                        tooltip: "Edit",
-                        onTap: () => _showPermissionBottomSheet(permission: permission),
-                      ),
-                      const SizedBox(width: 6),
-                      _buildActionButton(icon: EvaIcons.trashOutline, color: Colors.redAccent, tooltip: "Hapus", onTap: () => _showDeleteDialog(permission)),
+                      if (controller.canManagePermission) ...[
+                        _buildActionButton(
+                          icon: EvaIcons.editOutline,
+                          color: Colors.orange,
+                          tooltip: "Edit",
+                          onTap: () => _showPermissionBottomSheet(permission: permission),
+                        ),
+                        const SizedBox(width: 6),
+                        _buildActionButton(icon: EvaIcons.trashOutline, color: Colors.redAccent, tooltip: "Hapus", onTap: () => _showDeleteDialog(permission)),
+                      ],
                     ],
                   ),
                 ),
@@ -1151,136 +1551,141 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
       dateText = "${DateFormat('dd MMM').format(permission.startDate.toDate())} - ${DateFormat('dd MMM yyyy').format(permission.endDate.toDate())}";
     }
 
-    return Container(
-      margin: EdgeInsets.only(left: 16, right: 16, bottom: isLastItem ? 0 : 12),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: theme.scaffoldBackgroundColor.withOpacity(0.5),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: theme.dividerColor.withOpacity(0.06)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(color: theme.primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
-                child: Center(
-                  child: Text(
-                    permission.studentName[0].toUpperCase(),
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: theme.primaryColor),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      permission.studentName,
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface.withOpacity(0.9)),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(permission.className, style: TextStyle(fontSize: 11, color: theme.disabledColor)),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              PopupMenuButton<String>(
-                icon: Icon(EvaIcons.moreVerticalOutline, size: 20, color: theme.disabledColor),
-                padding: EdgeInsets.zero,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                elevation: 4,
-                onSelected: (value) {
-                  if (value == 'edit') {
-                    _showPermissionBottomSheet(permission: permission);
-                  } else if (value == 'delete') {
-                    _showDeleteDialog(permission);
-                  }
-                },
-                itemBuilder: (BuildContext context) => [
-                  PopupMenuItem<String>(
-                    value: 'edit',
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(color: Colors.orange.withOpacity(0.08), borderRadius: BorderRadius.circular(8)),
-                          child: const Icon(EvaIcons.editOutline, size: 14, color: Colors.orange),
-                        ),
-                        const SizedBox(width: 10),
-                        const Text("Edit", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
-                      ],
-                    ),
-                  ),
-                  PopupMenuItem<String>(
-                    value: 'delete',
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(color: Colors.redAccent.withOpacity(0.08), borderRadius: BorderRadius.circular(8)),
-                          child: const Icon(EvaIcons.trashOutline, size: 14, color: Colors.redAccent),
-                        ),
-                        const SizedBox(width: 10),
-                        const Text("Hapus", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
-              color: theme.cardColor,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: theme.dividerColor.withOpacity(0.04)),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return InkWell(
+      onTap: () => _showDetailBottomSheet(permission),
+      child: Container(
+        margin: EdgeInsets.only(left: 16, right: 16, bottom: isLastItem ? 0 : 12),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: theme.scaffoldBackgroundColor.withOpacity(0.5),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: theme.dividerColor.withOpacity(0.06)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(color: theme.primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
+                  child: Center(
+                    child: Text(
+                      permission.studentName[0].toUpperCase(),
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: theme.primaryColor),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildMicroBadge(catText, catColor, catIcon),
-                      const SizedBox(height: 6),
-                      _buildMicroBadge("Status: $statText", statColor, statIcon),
+                      Text(
+                        permission.studentName,
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface.withOpacity(0.9)),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(permission.className, style: TextStyle(fontSize: 11, color: theme.disabledColor)),
                     ],
                   ),
                 ),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Remix.calendar_event_line, size: 12, color: theme.disabledColor),
-                    const SizedBox(width: 6),
-                    Text(
-                      dateText,
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: theme.disabledColor),
-                    ),
-                  ],
-                ),
+                const SizedBox(width: 8),
+
+                if (controller.canManagePermission)
+                  PopupMenuButton<String>(
+                    icon: Icon(EvaIcons.moreVerticalOutline, size: 20, color: theme.disabledColor),
+                    padding: EdgeInsets.zero,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    elevation: 4,
+                    onSelected: (value) {
+                      if (value == 'edit') {
+                        _showPermissionBottomSheet(permission: permission);
+                      } else if (value == 'delete') {
+                        _showDeleteDialog(permission);
+                      }
+                    },
+                    itemBuilder: (BuildContext context) => [
+                      PopupMenuItem<String>(
+                        value: 'edit',
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(color: Colors.orange.withOpacity(0.08), borderRadius: BorderRadius.circular(8)),
+                              child: const Icon(EvaIcons.editOutline, size: 14, color: Colors.orange),
+                            ),
+                            const SizedBox(width: 10),
+                            const Text("Edit", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                          ],
+                        ),
+                      ),
+                      PopupMenuItem<String>(
+                        value: 'delete',
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(color: Colors.redAccent.withOpacity(0.08), borderRadius: BorderRadius.circular(8)),
+                              child: const Icon(EvaIcons.trashOutline, size: 14, color: Colors.redAccent),
+                            ),
+                            const SizedBox(width: 10),
+                            const Text("Hapus", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
               ],
             ),
-          ),
-          if (permission.reason.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4.0),
-              child: Text("📝 ${permission.reason}", style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurface.withOpacity(0.7))),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: theme.cardColor,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: theme.dividerColor.withOpacity(0.04)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildMicroBadge(catText, catColor, catIcon),
+                        const SizedBox(height: 6),
+                        _buildMicroBadge("Status: $statText", statColor, statIcon),
+                      ],
+                    ),
+                  ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Remix.calendar_event_line, size: 12, color: theme.disabledColor),
+                      const SizedBox(width: 6),
+                      Text(
+                        dateText,
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: theme.disabledColor),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
+            if (permission.reason.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                child: Text("📝 ${permission.reason}", style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurface.withOpacity(0.7))),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

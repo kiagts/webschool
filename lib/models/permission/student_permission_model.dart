@@ -7,13 +7,17 @@ class StudentPermissionModel {
   final String classroomId;
   final String className;
   final String permissionType; // 'sick', 'permission', 'suspension', 'other'
-  final String attendanceStatus; // ---> BARU: 'present', 'sick', 'permission', 'absent'
+  final String attendanceStatus; // 'present', 'sick', 'permission', 'absent'
   final String reason;
   final Timestamp startDate;
   final Timestamp endDate;
   final String issuerId;
   final String issuerName;
   final Timestamp createdAt;
+
+  // 🔹 Field Baru: Attachment & Signature
+  final String? attachment;
+  final String? signature;
 
   StudentPermissionModel({
     this.id,
@@ -29,6 +33,8 @@ class StudentPermissionModel {
     required this.issuerId,
     required this.issuerName,
     required this.createdAt,
+    this.attachment,
+    this.signature,
   });
 
   factory StudentPermissionModel.fromFirestore(DocumentSnapshot doc) {
@@ -40,13 +46,15 @@ class StudentPermissionModel {
       classroomId: data['classroom_id'] ?? '',
       className: data['class_name'] ?? '-',
       permissionType: data['permission_type'] ?? 'permission',
-      attendanceStatus: data['attendance_status'] ?? 'permission', // Default fallback
+      attendanceStatus: data['attendance_status'] ?? 'permission',
       reason: data['reason'] ?? '',
       startDate: data['start_date'] ?? Timestamp.now(),
       endDate: data['end_date'] ?? Timestamp.now(),
       issuerId: data['issuer_id'] ?? '',
       issuerName: data['issuer_name'] ?? '',
       createdAt: data['created_at'] ?? Timestamp.now(),
+      attachment: data['attachment'],
+      signature: data['signature'],
     );
   }
 
@@ -64,6 +72,8 @@ class StudentPermissionModel {
       'issuer_id': issuerId,
       'issuer_name': issuerName,
       'created_at': createdAt,
+      'attachment': attachment,
+      'signature': signature,
     };
   }
 }

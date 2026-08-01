@@ -81,6 +81,7 @@ class UserModel {
   // New Permission Fields
   final bool canManageTeacherAttendance;
   final bool canShowTeacherAttendaceReport;
+  final bool isCounselor;
 
   UserModel({
     this.id,
@@ -111,6 +112,7 @@ class UserModel {
     this.subscriptionDetails,
     this.canManageTeacherAttendance = false,
     this.canShowTeacherAttendaceReport = false,
+    this.isCounselor = false, // 🔹 Default false
   });
 
   /// 🔹 Helper internal untuk cek status aktif secara real-time di aplikasi
@@ -156,6 +158,7 @@ class UserModel {
 
       canManageTeacherAttendance: data['can_manage_teacher_attendance'] ?? false,
       canShowTeacherAttendaceReport: data['can_show_teacher_attendance_report'] ?? false,
+      isCounselor: data['is_counselor'] ?? false,
     );
   }
 
@@ -193,6 +196,7 @@ class UserModel {
 
       'can_manage_teacher_attendance': canManageTeacherAttendance,
       'can_show_teacher_attendance_report': canShowTeacherAttendaceReport,
+      'is_counselor': isCounselor,
     }..removeWhere((_, v) => v == null);
   }
 
@@ -230,6 +234,7 @@ class UserModel {
 
       'can_manage_teacher_attendance': canManageTeacherAttendance,
       'can_show_teacher_attendance_report': canShowTeacherAttendaceReport,
+      'is_counselor': isCounselor,
     }..removeWhere((_, v) => v == null);
   }
 
@@ -267,6 +272,7 @@ class UserModel {
 
       canManageTeacherAttendance: data['can_manage_teacher_attendance'] ?? false,
       canShowTeacherAttendaceReport: data['can_show_teacher_attendance_report'] ?? false,
+      isCounselor: data['is_counselor'] ?? false,
     );
   }
 
@@ -300,6 +306,7 @@ class UserModel {
     UserSubscriptionDetails? subscriptionDetails,
     bool? canManageTeacherAttendance,
     bool? canShowTeacherAttendaceReport,
+    bool? isCounselor,
   }) {
     return UserModel(
       id: id ?? this.id,
@@ -333,6 +340,7 @@ class UserModel {
 
       canManageTeacherAttendance: canManageTeacherAttendance ?? this.canManageTeacherAttendance,
       canShowTeacherAttendaceReport: canShowTeacherAttendaceReport ?? this.canShowTeacherAttendaceReport,
+      isCounselor: isCounselor ?? this.isCounselor,
     );
   }
 

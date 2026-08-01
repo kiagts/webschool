@@ -1,8 +1,11 @@
+import 'dart:typed_data';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp;
+import 'package:signature/signature.dart';
 
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
@@ -11,6 +14,7 @@ import 'package:skulhub/models/permission/student_permission_model.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
+import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class StudentPermissionController extends GetxController {
@@ -45,9 +49,22 @@ class StudentPermissionController extends GetxController {
   final availableStudents = RxList<StudentAdmissionModel>([]);
   final selectedStudent = Rxn<StudentAdmissionModel>();
 
+  // 🔹 STATE FILE, GAMBAR, & SIGNATURE CONTROLLER
+  final attachmentUrl = RxnString();
+  final signatureUrl = RxnString();
+  final attachmentFile = Rxn<XFile>();
+  late SignatureController signatureController;
+
   @override
   void onInit() {
     super.onInit();
+    // 🔹 Inisialisasi Signature Controller
+    signatureController = SignatureController(
+      penStrokeWidth: 3,
+      penColor: Colors.black,
+      exportBackgroundColor: Colors.white,
+    );
+
     _fetchClasses();
     fetchPermissions();
   }
@@ -55,7 +72,19 @@ class StudentPermissionController extends GetxController {
   @override
   void onClose() {
     notesController.dispose();
+    signatureController.dispose();
     super.onClose();
+  }
+
+  // 🔹 CEK HAK AKSES
+  bool get canManagePermission {
+    final user = userController.userData.value;
+    if (user == null) return false;
+
+    final role = user.role?.toLowerCase() ?? '';
+    final isCounselor = user.isCounselor == true;
+
+    return role == 'admin' || role == 'admindepartment' || ((role == 'teacher' || role == 'staff') && isCounselor);
   }
 
   // ==========================================
@@ -66,7 +95,6 @@ class StudentPermissionController extends GetxController {
     isLoading.value = true;
     try {
       final snap = await dbRefs.studentPermissionRef.orderBy('created_at', descending: true).limit(100).get();
-
       final list = snap.docs.map((doc) => StudentPermissionModel.fromFirestore(doc)).toList();
       permissions.assignAll(list);
       updateDisplayItems();
@@ -116,6 +144,11 @@ class StudentPermissionController extends GetxController {
     attendanceStatus.value = 'permission';
     notesController.clear();
     errorMessage.value = '';
+
+    attachmentUrl.value = null;
+    signatureUrl.value = null;
+    attachmentFile.value = null;
+    signatureController.clear();
   }
 
   void changeDateRange(drp.DateRange range) {
@@ -179,8 +212,72 @@ class StudentPermissionController extends GetxController {
       final student = selectedStudent.value!;
       final admin = userController.userData.value;
 
+      // Ambil ID Sekolah saat ini dari FirestoreReferences
+      final String currentSchoolId = dbRefs.schoolId.value ?? 'unknown_school';
+
       DateTime startDate = selectedDateRange.value!.start;
       DateTime endDate = selectedDateRange.value!.end;
+
+      // 🔹 1. Handle Attachment Upload dengan flutter_image_compress
+      if (attachmentFile.value != null) {
+        // Baca raw bytes dari gambar asli
+        Uint8List originalBytes = await attachmentFile.value!.readAsBytes();
+
+        // Kompres gambar (Format default JPEG)
+        Uint8List? compressedAttachment = await FlutterImageCompress.compressWithList(
+          originalBytes,
+          minWidth: 1024, // Resize proporsional jika lebar > 1024
+          minHeight: 1024,
+          quality: 80, // Kualitas 80%
+          format: CompressFormat.jpeg,
+        );
+
+        // Fallback jika kompresi gagal, gunakan bytes asli
+        Uint8List finalAttachmentBytes = compressedAttachment ?? originalBytes;
+
+        String fileName = '${DateTime.now().millisecondsSinceEpoch}_attachment.jpg';
+        String attachmentPath = '$currentSchoolId/student_permissions/attachments/$fileName';
+
+        var uploadTask = await StorageService.uploadBytes(
+          path: attachmentPath,
+          bytes: finalAttachmentBytes,
+          contentType: 'image/jpeg',
+        );
+
+        if (uploadTask != null) {
+          attachmentUrl.value = await uploadTask.ref.getDownloadURL();
+        }
+      }
+
+      // 🔹 2. Handle Signature Upload dengan flutter_image_compress (Format JPG)
+      if (signatureController.isNotEmpty) {
+        // signatureController menghasilkan PNG bytes. Background sudah tersetting putih di onInit.
+        final signaturePngBytes = await signatureController.toPngBytes();
+
+        if (signaturePngBytes != null) {
+          // Kompres dan konversi secara on-the-fly dari PNG ke JPEG
+          Uint8List? compressedSignature = await FlutterImageCompress.compressWithList(
+            signaturePngBytes,
+            quality: 90,
+            format: CompressFormat.jpeg, // Otomatis mengubah format bytes menjadi JPG
+          );
+
+          if (compressedSignature != null) {
+            String signatureFileName = 'signature_${DateTime.now().millisecondsSinceEpoch}.jpg';
+            String signaturePath = 'school/$currentSchoolId/student_permissions/signatures/$signatureFileName';
+
+            var signatureTask = await StorageService.uploadBytes(
+              path: signaturePath,
+              bytes: compressedSignature,
+              contentType: 'image/jpeg',
+            );
+
+            if (signatureTask != null) {
+              signatureUrl.value = await signatureTask.ref.getDownloadURL();
+            }
+          }
+        }
+      }
 
       final permissionData = StudentPermissionModel(
         studentId: student.userId!,
@@ -195,18 +292,20 @@ class StudentPermissionController extends GetxController {
         issuerId: admin?.id ?? 'sys',
         issuerName: admin?.name ?? 'Admin / BK',
         createdAt: Timestamp.now(),
+        // Masukkan hasil URL dari proses Upload
+        attachment: attachmentUrl.value,
+        signature: signatureUrl.value,
       );
 
       // --- SIMPAN ATAU UPDATE KE FIRESTORE ---
       if (editingId.value != null) {
         final updateData = permissionData.toFirestore();
-        updateData.remove('created_at'); // Pertahankan waktu pembuatan asli
+        updateData.remove('created_at');
         await dbRefs.studentPermissionRef.doc(editingId.value).update(updateData);
       } else {
         await dbRefs.studentPermissionRef.add(permissionData.toFirestore());
       }
 
-      // Refresh list & Reset Form
       fetchPermissions();
       resetForm();
 

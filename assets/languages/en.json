@@ -1493,5 +1493,6 @@
   "first_access": "First Access",
   "last_access": "Last Access",
   "no_description_provided": "No description provided.",
-  "activity_locked": "This activity is locked."
+  "activity_locked": "This activity is locked.",
+  "is_counselor": "Counselor?"
 }

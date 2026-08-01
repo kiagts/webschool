@@ -90,6 +90,7 @@ class UserFormController extends GetxController {
   // final sectionsSecondary = RxList<SectionModel>([]);
   // final classroomsSecondary = RxList<ClassroomModel>([]);
   final existingAdmissions = RxList<StudentAdmissionModel>([]);
+  final isCounselor = RxBool(false);
 
   @override
   void onReady() {
@@ -137,6 +138,7 @@ class UserFormController extends GetxController {
       gender.value = userData!.gender;
       updateEmailController.text = userData!.email ?? '';
       userType.value = UserModel.userTypeEnum(userData!.role);
+      isCounselor.value = userData!.isCounselor;
       getParentAccount(type: ParentType.father, studentId: userId);
       getParentAccount(type: ParentType.mother, studentId: userId);
       getParentAccount(type: ParentType.guardian, studentId: userId);
@@ -478,6 +480,7 @@ class UserFormController extends GetxController {
         searchIndex: searchIndex,
         status: UserStatus.active,
         subscriptionTier: 'free',
+        isCounselor: isCounselor.value,
       );
 
       if (userType.value == UserType.student) {

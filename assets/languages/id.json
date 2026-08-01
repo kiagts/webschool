@@ -1492,5 +1492,6 @@
   "first_access": "Akses Pertama",
   "last_access": "Akses Terakhir",
   "no_description_provided": "Tidak ada deskripsi yang diberikan.",
-  "activity_locked": "Aktivitas ini terkunci."
+  "activity_locked": "Aktivitas ini terkunci.",
+  "is_counselor": "Konselor?"
 }

@@ -481,6 +481,20 @@ class _UserFormScreenState extends State<UserFormScreen> {
           style: AppDecoration.inputTextStyle(context),
         ),
 
+      if (controller.userType.value == UserType.teacher || controller.userType.value == UserType.staff)
+        Row(
+          children: [
+            Checkbox(
+              value: controller.isCounselor.value,
+              onChanged: (value) => controller.isCounselor.value = value ?? false,
+            ),
+            Text(
+              AppHelper.translate('is_counselor').toTitleCase(), // Pastikan key 'is_counselor' ada di file translasi Anda
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
+            ),
+          ],
+        ),
+
       if (controller.userType.value == UserType.student) ...[
         Row(
           children: [

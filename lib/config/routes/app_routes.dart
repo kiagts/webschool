@@ -8,6 +8,7 @@ import 'package:skulhub/features/backend/classroom/views/classroom_screen.dart';
 import 'package:skulhub/features/backend/dashboard/dashboard_wrapper.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/features/backend/event/views/event_screen.dart';
+import 'package:skulhub/features/backend/explore/views/explore_screen.dart';
 import 'package:skulhub/features/backend/institution_attendance/wrappper/attendance_report_wrapper.dart';
 import 'package:skulhub/features/backend/management/master_management_dashboard.dart';
 import 'package:skulhub/features/backend/online_exam/views/exam_monitor_screen.dart';
@@ -482,6 +483,14 @@ class AppRoutes {
                 },
               ),
             ],
+          ),
+
+          GoRoute(
+            path: AppUrl.explore,
+            pageBuilder: (context, state) => buildPageWithTransition(
+              ExploreScreen(),
+              state,
+            ),
           ),
         ],
       ),

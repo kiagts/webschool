@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:openai_dart/openai_dart.dart';
+import 'package:openai_dart/openai_dart.dart' hide Container;
 import 'package:markdown_quill/markdown_quill.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:skulhub/constans/app_constants.dart';
@@ -95,7 +95,17 @@ class AiQuestionCreationController extends GetxController {
     final apiKey = Get.find<InstitutionSettingController>().schoolSetting.value?.gptApiKey ?? '';
 
     if (apiKey.isNotEmpty) {
-      openAIClient = OpenAIClient(apiKey: apiKey);
+      // [UPDATE] Menggunakan .withApiKey
+      openAIClient = OpenAIClient.withApiKey(apiKey);
+
+      final response = await openAIClient!.models.list();
+
+      debugPrint('=== DAFTAR MODEL OPENAI YANG TERSEDIA ===');
+
+      // 3. Looping dan print ID dari setiap model
+      for (var model in response.data) {
+        debugPrint('- ${model.id}');
+      }
     } else {
       errorMessage.value = AppHelper.translate('openai_api_key_not_configured');
       debugPrint('Error: OpenAI API key not configured');
@@ -234,30 +244,29 @@ class AiQuestionCreationController extends GetxController {
     Make sure each outline is unique and covers a different aspect of the main topic.
     ''';
 
-    final completion = await openAIClient!.createChatCompletion(
-      request: CreateChatCompletionRequest(
-        model: ChatCompletionModel.modelId(gptModel),
+    // [UPDATE] Pemanggilan chat.completions.create dan ResponseFormat
+    final completion = await openAIClient!.chat.completions.create(
+      ChatCompletionCreateRequest(
+        model: gptModel,
         messages: [
-          ChatCompletionMessage.system(content: 'You are an expert curriculum designer and educator.'),
-          ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(outlinePrompt)),
+          ChatMessage.system('You are an expert curriculum designer and educator.'),
+          ChatMessage.user(outlinePrompt),
         ],
         responseFormat: ResponseFormat.jsonSchema(
-          jsonSchema: JsonSchemaObject(
-            name: 'OutlineList',
-            description: 'A list of question outlines',
-            strict: true,
-            schema: {
-              'type': 'object',
-              'properties': {
-                'outlines': {
-                  'type': 'array',
-                  'items': {'type': 'string'},
-                },
+          name: 'OutlineList',
+          description: 'A list of question outlines',
+          strict: true,
+          schema: {
+            'type': 'object',
+            'properties': {
+              'outlines': {
+                'type': 'array',
+                'items': {'type': 'string'},
               },
-              'required': ['outlines'],
-              'additionalProperties': false,
             },
-          ),
+            'required': ['outlines'],
+            'additionalProperties': false,
+          },
         ),
       ),
     );
@@ -297,53 +306,50 @@ class AiQuestionCreationController extends GetxController {
     - Include a brief, professional explanation of the correct answer in Markdown/LaTeX.
     ''';
 
-    final completion = await openAIClient!.createChatCompletion(
-      request: CreateChatCompletionRequest(
-        model: ChatCompletionModel.modelId(gptModel),
+    // [UPDATE] Pemanggilan chat.completions.create dan ResponseFormat
+    final completion = await openAIClient!.chat.completions.create(
+      ChatCompletionCreateRequest(
+        model: gptModel,
         messages: [
-          ChatCompletionMessage.system(
-            content: 'You are an AI assistant that generates professional educational quiz questions in a JSON object.',
-          ),
-          ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(batchPrompt)),
+          ChatMessage.system('You are an AI assistant that generates professional educational quiz questions in a JSON object.'),
+          ChatMessage.user(batchPrompt),
         ],
         responseFormat: ResponseFormat.jsonSchema(
-          jsonSchema: JsonSchemaObject(
-            name: 'QuestionBatch',
-            description: 'A batch of quiz questions',
-            strict: true,
-            schema: {
-              'type': 'object',
-              'properties': {
-                'count': {'type': 'integer', 'const': batchCount},
-                'questions': {
-                  'type': 'array',
-                  'items': {
-                    'type': 'object',
-                    'properties': {
-                      'type': {'type': 'string', 'enum': selectedQuestionTypes.map((type) => QuestionModel.questionTypeText(type)).toList()},
-                      'content': {'type': 'string'},
-                      'mark': {'type': 'integer', 'minimum': 1, 'maximum': 10},
-                      'options': {
-                        'type': 'array',
-                        'items': {'type': 'string'},
-                      },
-                      'correctAnswer': {
-                        'type': ['string', 'array'],
-                        'items': {'type': 'string'},
-                      },
-                      'explanation': {'type': 'string'},
+          name: 'QuestionBatch',
+          description: 'A batch of quiz questions',
+          strict: true,
+          schema: {
+            'type': 'object',
+            'properties': {
+              'count': {'type': 'integer', 'const': batchCount},
+              'questions': {
+                'type': 'array',
+                'items': {
+                  'type': 'object',
+                  'properties': {
+                    'type': {'type': 'string', 'enum': selectedQuestionTypes.map((type) => QuestionModel.questionTypeText(type)).toList()},
+                    'content': {'type': 'string'},
+                    'mark': {'type': 'integer', 'minimum': 1, 'maximum': 10},
+                    'options': {
+                      'type': 'array',
+                      'items': {'type': 'string'},
                     },
-                    'required': ['type', 'content', 'mark', 'options', 'correctAnswer', 'explanation'],
-                    'additionalProperties': false,
+                    'correctAnswer': {
+                      'type': ['string', 'array'],
+                      'items': {'type': 'string'},
+                    },
+                    'explanation': {'type': 'string'},
                   },
-                  'minItems': batchCount,
-                  'maxItems': batchCount,
+                  'required': ['type', 'content', 'mark', 'options', 'correctAnswer', 'explanation'],
+                  'additionalProperties': false,
                 },
+                'minItems': batchCount,
+                'maxItems': batchCount,
               },
-              'required': ['count', 'questions'],
-              'additionalProperties': false,
             },
-          ),
+            'required': ['count', 'questions'],
+            'additionalProperties': false,
+          },
         ),
       ),
     );

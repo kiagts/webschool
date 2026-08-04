@@ -1,0 +1,124 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+class PublicCompetitionModel {
+  final String? id;
+  final String? userId;
+  final String? title;
+  final String? description;
+  final String? bannerImage;
+  final String? registrationLink;
+  final double? fee;
+  final bool? isFree;
+  final bool? isPremium;
+  final double? prizePool;
+  final List<String>? targetAudience;
+  final bool? isRestrictedToSchools;
+  final List<String>? allowedSchoolIds;
+  final Timestamp? startDate;
+  final Timestamp? endDate;
+  final String? organizer;
+  final int? maxParticipants;
+  final int? totalRegistered;
+  final int? aliveParticipants;
+  final int? currentActiveStage;
+  final String? status;
+  final Timestamp? createdAt;
+  final Timestamp? updatedAt;
+  final List? searchIndex;
+
+  PublicCompetitionModel({
+    this.id,
+    this.userId,
+    this.title,
+    this.description,
+    this.bannerImage,
+    this.registrationLink,
+    this.fee,
+    this.isFree = false,
+    this.isPremium = false,
+    this.prizePool,
+    this.targetAudience,
+    this.isRestrictedToSchools = false,
+    this.allowedSchoolIds,
+    this.startDate,
+    this.endDate,
+    this.organizer,
+    this.maxParticipants,
+    this.totalRegistered = 0,
+    this.aliveParticipants = 0,
+    this.currentActiveStage = 0,
+    this.status = 'registration',
+    this.createdAt,
+    this.updatedAt,
+    this.searchIndex,
+  });
+
+  factory PublicCompetitionModel.fromFirestore(DocumentSnapshot document) {
+    Map<String, dynamic> data = document.exists ? document.data() as Map<String, dynamic> : {};
+
+    Timestamp? safeTimestamp(dynamic value) {
+      if (value is Timestamp) return value;
+      if (value is int) return Timestamp.fromMillisecondsSinceEpoch(value);
+      if (value is String) return Timestamp.fromMillisecondsSinceEpoch(int.parse(value));
+      return null;
+    }
+
+    return PublicCompetitionModel(
+      id: data['id'] as String? ?? document.id,
+      userId: data['user_id'] as String?,
+      title: data['title'] as String?,
+      description: data['description'] as String?,
+      bannerImage: data['banner_image'] as String?,
+      registrationLink: data['registration_link'] as String?,
+      fee: (data['fee'] as num?)?.toDouble(),
+      isFree: data['is_free'] as bool? ?? false,
+      isPremium: data['is_premium'] as bool? ?? false,
+      prizePool: (data['prize_pool'] as num?)?.toDouble(),
+      targetAudience: (data['target_audience'] as List?)?.map((e) => e.toString()).toList() ?? [],
+      isRestrictedToSchools: data['is_restricted_to_schools'] as bool? ?? false,
+      allowedSchoolIds: (data['allowed_school_ids'] as List?)?.map((e) => e.toString()).toList() ?? [],
+      startDate: safeTimestamp(data['start_date']),
+      endDate: safeTimestamp(data['end_date']),
+      organizer: data['organizer'] as String?,
+      maxParticipants: data['max_participants'] as int?,
+      totalRegistered: data['total_registered'] as int? ?? 0,
+      aliveParticipants: data['alive_participants'] as int? ?? 0,
+      currentActiveStage: data['current_active_stage'] as int? ?? 0,
+      status: data['status'] as String? ?? 'registration',
+      createdAt: safeTimestamp(data['created_at']),
+      updatedAt: safeTimestamp(data['updated_at']),
+      searchIndex: data['search_index'] as List?,
+    );
+  }
+
+  Map<String, dynamic> toFirestore({bool exceptNull = false}) {
+    final Map<String, dynamic> jsonMap = {
+      'id': id,
+      'user_id': userId,
+      'title': title,
+      'description': description,
+      'banner_image': bannerImage,
+      'registration_link': registrationLink,
+      'fee': fee,
+      'is_free': isFree,
+      'is_premium': isPremium,
+      'prize_pool': prizePool,
+      'target_audience': targetAudience,
+      'is_restricted_to_schools': isRestrictedToSchools,
+      'allowed_school_ids': allowedSchoolIds,
+      'start_date': startDate,
+      'end_date': endDate,
+      'organizer': organizer,
+      'max_participants': maxParticipants,
+      'total_registered': totalRegistered,
+      'alive_participants': aliveParticipants,
+      'current_active_stage': currentActiveStage,
+      'status': status,
+      'created_at': createdAt ?? FieldValue.serverTimestamp(),
+      'updated_at': updatedAt ?? FieldValue.serverTimestamp(),
+      'search_index': searchIndex,
+    };
+    if (exceptNull) jsonMap.removeWhere((key, value) => value == null);
+    return jsonMap;
+  }
+}

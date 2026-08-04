@@ -106,7 +106,8 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      // PERBAIKAN: Gunakan dialogContext di sini
+      builder: (BuildContext dialogContext) => AlertDialog(
         backgroundColor: _cardBg,
         surfaceTintColor: _cardBg,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -256,7 +257,9 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
                     height: 38,
                     child: DynamicButton(
                       onTap: () async {
-                        Navigator.pop(context);
+                        // PERBAIKAN: Tutup menggunakan dialogContext
+                        Navigator.pop(dialogContext);
+                        // PERBAIKAN: Fungsi controller menggunakan state context yang aman
                         final success = await controller.generateCurriculumWithAi(context);
                         if (success) _showPreviewDialog();
                       },
@@ -329,7 +332,8 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) => AlertDialog(
+      // PERBAIKAN: Gunakan dialogContext di sini
+      builder: (BuildContext dialogContext) => AlertDialog(
         backgroundColor: _cardBg,
         surfaceTintColor: _cardBg,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -411,15 +415,18 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
           TextButton(
             onPressed: () {
               controller.generatedPreview.clear();
-              Navigator.pop(context);
+              // PERBAIKAN: Tutup menggunakan dialogContext
+              Navigator.pop(dialogContext);
             },
             child: const Text('Buang (Discard)', style: TextStyle(color: Colors.redAccent, fontSize: 13)),
           ),
           Obx(
             () => DynamicButton(
               onTap: () async {
+                // PERBAIKAN: Fungsi ini tetap menggunakan screen `context` utama
                 await controller.saveGeneratedCurriculum(context);
-                if (mounted) Navigator.pop(context);
+                // PERBAIKAN: Tutup menggunakan dialogContext
+                if (mounted) Navigator.pop(dialogContext);
               },
               isLoading: controller.isLoading.value,
               backgroundColor: _primarySoft,

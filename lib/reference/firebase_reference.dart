@@ -383,6 +383,20 @@ class FirestoreReferences extends GetxController {
     return _firestore.collection('schools/${schoolId.value}/chat_room/$roomId/messages');
   }
 
+  //Public Questions
+  CollectionReference get publicQuestionRef => _firestore.collection('question');
+  CollectionReference get publicQuestionGroupRef => _firestore.collection('question_group');
+
+  // Public Content References
+  CollectionReference get publicCompetitionRef => _firestore.collection('competitions');
+  CollectionReference competitionStageRef(String competitionId) {
+    return _firestore.collection('competitions').doc(competitionId).collection('stages');
+  }
+
+  CollectionReference publicStageRoomRef(String competitionId, String stageId) {
+    return _firestore.collection('competitions').doc(competitionId).collection('stages').doc(stageId).collection('rooms');
+  }
+
   // Initialization Helper
   Future<void> waitForInitialization() async {
     if (isInitialized.value) return;

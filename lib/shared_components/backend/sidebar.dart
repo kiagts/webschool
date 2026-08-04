@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:remixicon_updated/remixicon_updated.dart'; // Updated Import
+import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/controller/global_controller.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
@@ -39,7 +39,7 @@ class _SidebarState extends State<Sidebar> {
 
   bool _isAdminExpanded = false;
   bool _isAttendanceExpanded = false;
-  bool _isManageLeaveExpanded = false; // ---> STATE BARU UNTUK MANAGE LEAVE
+  bool _isManageLeaveExpanded = false;
   bool _isStudentMarksExpanded = false;
   String _appVersion = '';
 
@@ -62,7 +62,6 @@ class _SidebarState extends State<Sidebar> {
     if (location.startsWith(AppUrl.teacherAttendance) || location.startsWith(AppUrl.subjectAttendanceTeacherReport) || location.startsWith(AppUrl.subjectAttendanceStudentReport) || location.startsWith(AppUrl.manageTeacherAttendance) || location.startsWith(AppUrl.institutionAttendanceReport)) {
       setState(() => _isAttendanceExpanded = true);
     }
-    // ---> SYNC ROUTE UNTUK MANAGE LEAVE <---
     if (location.startsWith(AppUrl.studentPermission)) {
       setState(() => _isManageLeaveExpanded = true);
     }
@@ -132,6 +131,11 @@ class _SidebarState extends State<Sidebar> {
                     _buildSectionLabel("OVERVIEW", textInactive),
                     _buildAnimatedNavItem(context, _NavItemData(icon: Remix.home_5_line, label: "dashboard", route: AppUrl.dashboard), primaryColor, primarySoft, textInactive),
 
+                    // 🔹 DITAMBAHKAN: Menu DISCOVER untuk Konten Publik / Market
+                    const SizedBox(height: 12),
+                    _buildSectionLabel("DISCOVER", textInactive),
+                    _buildAnimatedNavItem(context, _NavItemData(icon: Remix.compass_3_line, label: "explore", route: AppUrl.explore), primaryColor, primarySoft, textInactive),
+
                     if (!isParent && !isStaff) ...[
                       const SizedBox(height: 12),
                       _buildSectionLabel("ACADEMICS & LEARNING", textInactive),
@@ -164,7 +168,7 @@ class _SidebarState extends State<Sidebar> {
 
                     if (isAdmin || isTeacher || isStaff) ...[
                       if (!isStaff) _buildAttendanceDropdown(context, primaryColor, textInactive),
-                      _buildManageLeaveDropdown(context, primaryColor, textInactive), // ---> DROPDOWN MANAGE LEAVE BARU
+                      _buildManageLeaveDropdown(context, primaryColor, textInactive),
                       if (!isStaff) _buildStudentMarksDropdown(context, primaryColor, textInactive),
                     ],
 
@@ -366,7 +370,6 @@ class _SidebarState extends State<Sidebar> {
     );
   }
 
-  // ---> WIDGET DROPDOWN BARU UNTUK MANAGE LEAVE <---
   Widget _buildManageLeaveDropdown(BuildContext context, Color primaryColor, Color textInactive) {
     final userData = user.value;
     return Column(

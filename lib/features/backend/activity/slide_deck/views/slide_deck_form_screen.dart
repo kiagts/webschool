@@ -89,6 +89,40 @@ class _SlideDeckFormScreenState extends State<SlideDeckFormScreen> {
     super.dispose();
   }
 
+  void _showRegenerateConfirmation(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(
+          AppHelper.translate('regenerate_slide_deck'),
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+        content: Text(
+          AppHelper.translate('regenerate_slide_deck_confirm_desc') != 'regenerate_slide_deck_confirm_desc' ? AppHelper.translate('regenerate_slide_deck_confirm_desc') : 'Are you sure you want to regenerate the entire slide deck? This will overwrite all existing slides and content completely.',
+          style: TextStyle(fontSize: 13, color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.8)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(AppHelper.translate('cancel'), style: const TextStyle(color: Colors.grey)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFE56A63),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            onPressed: () {
+              Navigator.pop(context);
+              controller.createSlideDeck(context);
+            },
+            child: Text(AppHelper.translate('regenerate'), style: const TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _futuristicFormBuilderField(
     String name,
     String title,
@@ -438,31 +472,70 @@ class _SlideDeckFormScreenState extends State<SlideDeckFormScreen> {
               const SizedBox(height: 32),
             ],
 
-            SizedBox(
-              width: double.infinity,
-              height: 45,
-              child: Obx(
-                () => DynamicButton(
-                  onTap: () {
-                    if (_formKey.currentState!.validate()) {
-                      controller.localActivity.value == null ? controller.createSlideDeck(context) : controller.saveSlideDeck();
-                    }
-                  },
-                  backgroundColor: primaryColor,
-                  borderRadius: BorderRadius.circular(8),
-                  isLoading: controller.isLoading.value || controller.isGenerating.value || controller.isSavingSlideDeck.value,
-                  builder: (isHovered) => Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        AppHelper.translate(controller.localActivity.value == null ? 'generate_slide_deck' : 'save').toUpperCase(),
-                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.2),
+            Obx(
+              () => Row(
+                children: [
+                  // --- START NEW REGENERATE BUTTON ---
+                  if (controller.localActivity.value != null) ...[
+                    Expanded(
+                      flex: 1,
+                      child: SizedBox(
+                        height: 45,
+                        child: DynamicButton(
+                          onTap: () {
+                            if (_formKey.currentState!.validate()) {
+                              _showRegenerateConfirmation(context);
+                            }
+                          },
+                          backgroundColor: const Color(0xFFE56A63), // Soft Red minimalist UI
+                          borderRadius: BorderRadius.circular(8),
+                          isLoading: controller.isGenerating.value,
+                          builder: (isHovered) => Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                (AppHelper.translate('regenerate_all') != 'regenerate_all' ? AppHelper.translate('regenerate_all') : 'REGENERATE ALL').toUpperCase(),
+                                style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.2),
+                              ),
+                              const SizedBox(width: 8),
+                              const Icon(Remix.refresh_line, color: Colors.white, size: 16),
+                            ],
+                          ),
+                        ),
                       ),
-                      const SizedBox(width: 8),
-                      const Icon(Remix.arrow_right_up_line, color: Colors.white, size: 16),
-                    ],
+                    ),
+                    const SizedBox(width: 16),
+                  ],
+
+                  // --- END NEW REGENERATE BUTTON ---
+                  Expanded(
+                    flex: 1,
+                    child: SizedBox(
+                      height: 45,
+                      child: DynamicButton(
+                        onTap: () {
+                          if (_formKey.currentState!.validate()) {
+                            controller.localActivity.value == null ? controller.createSlideDeck(context) : controller.saveSlideDeck();
+                          }
+                        },
+                        backgroundColor: primaryColor,
+                        borderRadius: BorderRadius.circular(8),
+                        isLoading: controller.isLoading.value || controller.isGenerating.value || controller.isSavingSlideDeck.value,
+                        builder: (isHovered) => Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              AppHelper.translate(controller.localActivity.value == null ? 'generate_slide_deck' : 'save').toUpperCase(),
+                              style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.2),
+                            ),
+                            const SizedBox(width: 8),
+                            const Icon(Remix.arrow_right_up_line, color: Colors.white, size: 16),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
           ],

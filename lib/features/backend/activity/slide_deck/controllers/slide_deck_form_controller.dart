@@ -1,8 +1,7 @@
-// slide_deck_form_controller.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:openai_dart/openai_dart.dart';
+import 'package:openai_dart/openai_dart.dart' hide Container;
 import 'package:get/get.dart';
 import 'package:pexels_client/pexels_client.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
@@ -34,6 +33,7 @@ class SlideDeckFormController extends GetxController {
     this.activity,
     required this.context,
   });
+
   final titleController = TextEditingController();
   final briefDescriptionController = TextEditingController();
   final selectedModule = Rxn<Module>();
@@ -303,7 +303,7 @@ class SlideDeckFormController extends GetxController {
   Future<void> _initializeOpenAI() async {
     final apiKey = Get.find<InstitutionSettingController>().schoolSetting.value?.gptApiKey ?? '';
     if (apiKey.isNotEmpty) {
-      openAIClient = OpenAIClient(apiKey: apiKey);
+      openAIClient = OpenAIClient.withApiKey(apiKey);
     }
   }
 
@@ -432,8 +432,6 @@ class SlideDeckFormController extends GetxController {
     } else if (!moveUp && index < slides.length - 1) {
       final item = slides.removeAt(index);
       slides.insert(index + 1, item);
-    } else {
-      return;
     }
   }
 
@@ -565,13 +563,26 @@ class SlideDeckFormController extends GetxController {
     isGenerating.value = true;
     progress.value = 0;
     result.value = '';
+
+    // ==========================================
+    // CLEAR OLD DATA TO OVERWRITE PREVIOUS DECK
+    // ==========================================
+    slides.clear();
+    titleControllers.clear();
+    descriptionControllers.clear();
+    titleFocusNodes.clear();
+    descriptionFocusNodes.clear();
+    titleEditableTextKeys.clear();
+    descriptionEditableTextKeys.clear();
+    isEditingDescription.clear();
+
     localActivity.value = Activity(
       id: localActivity.value?.id ?? dbRefs.activityRef.doc().id,
       title: titleController.text.trim().isEmpty ? 'Untitled Slide Deck' : titleController.text.trim(),
       aiSearchIndex: AppHelper.searchIndexGenerator(titleController.text.trim().isEmpty ? 'Untitled Slide Deck' : titleController.text.trim()),
       slideDeckTopic: topicController.text.trim(),
       slideDeckInstructions: additionalInstructionsController.text.trim(),
-      aiSlides: [],
+      aiSlides: [], // Starting fresh
       slideCountRange: slideCountRange.value,
       slideDeckTheme: selectedTheme.value,
       userId: studyProgram.value?.userId ?? dbRefs.auth.currentUser!.uid,
@@ -613,14 +624,20 @@ Your task is to generate a comprehensive, high-quality educational slide deck JS
 - **Primary Topic:** "${topicController.text.trim()}" (Content must STRICTLY focus on this topic).
 $unitContextPrompt
 - **Style/Context Instructions:** "${additionalInstructionsController.text.trim()}" (Use these *only* to guide tone or specific inclusions. Do not let these instructions override the factual content of the Primary Topic).
-- **Language:** ${languages.firstWhere((lang) => lang['code'] == outputLanguage.value, orElse: () => {'name': 'English'})['name']!}
+- **Language:** ${languages.firstWhere((lang) => lang['code'] == outputLanguage.value, orElse: () => {'name': 'English'})['name']!} (IMPORTANT: If the "Primary Topic" or "Style/Context Instructions" explicitly request specific languages, mixed languages, or multiple languages (e.g., "bilingual", "2 bahasa"), you MUST IGNORE this default language setting and STRICTLY FOLLOW the user's requested language(s)).
 - **Target Slide Count:** Approximately $minSlides to $maxSlides slides.
+
+**CRITICAL FORMATTING INSTRUCTIONS FOR JSON & LATEX (MARKDOWN SUPPORT):**
+- Use `\\n` or `\\n\\n` strictly for newlines.
+- ALL mathematical formulas, equations, or matrix representations MUST be formatted in standard LaTeX.
+- IMPORTANT: You MUST use \$ for inline math and \$\$ for block math. Do not provide plain text math.
+- Because the output is JSON, you MUST properly escape all backslashes in your LaTeX code (e.g., use `\\\\begin{pmatrix}` instead of `\\begin{pmatrix}`).
+- Structure the slide descriptions using Markdown (bullet points, bold keywords).
 
 **CONTENT & QUALITY RULES:**
 1. **Professional Depth:** Content must be substantial and academic. Avoid superficial summaries. Use professional vocabulary.
 2. **Logical Flow:** Intro -> Core Concepts (breakdown) -> Practical Application/Examples -> Summary.
 3. **Structure:**
-   - Use **Markdown** (bullet points, bold keywords).
    - Each slide must have **3-5 detailed bullet points**.
    - **Length:** Ensure sufficient detail to explain concepts clearly (approx. 80-120 words per slide). **Do not be brief.**
 4. **Imagery:** The `imageQuery` must be a specific, concrete English noun relevant to the specific slide content (e.g., "Microscope" instead of "Science").
@@ -631,44 +648,41 @@ Return a strict JSON object.
 - `slides`: Array of objects (Titles, Descriptions, ImageQueries).
 ''';
 
-      final completion = await openAIClient!.createChatCompletion(
-        request: CreateChatCompletionRequest(
-          model: ChatCompletionModel.modelId(gptModel),
+      // [UPDATE] Menggunakan chat.completions.create dan ResponseFormat.jsonSchema terbaru
+      final completion = await openAIClient!.chat.completions.create(
+        ChatCompletionCreateRequest(
+          model: gptModel,
           messages: [
-            ChatCompletionMessage.system(
-              content: 'You are a strict JSON generator. Output valid JSON matching the schema. Create between $minSlides and $maxSlides slides.',
-            ),
-            ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(singlePrompt)),
+            ChatMessage.system('You are a strict JSON generator. Output valid JSON matching the schema. Create between $minSlides and $maxSlides slides.'),
+            ChatMessage.user(singlePrompt),
           ],
           responseFormat: ResponseFormat.jsonSchema(
-            jsonSchema: JsonSchemaObject(
-              name: 'SlideDeck',
-              description: 'A complete PowerPoint slide deck',
-              strict: true,
-              schema: {
-                'type': 'object',
-                'properties': {
-                  'count': {'type': 'integer'},
-                  'slides': {
-                    'type': 'array',
-                    'items': {
-                      'type': 'object',
-                      'properties': {
-                        'title': {'type': 'string'},
-                        'description': {'type': 'string'},
-                        'imageQuery': {'type': 'string'},
-                      },
-                      'required': ['title', 'description', 'imageQuery'],
-                      'additionalProperties': false,
+            name: 'SlideDeck',
+            description: 'A complete PowerPoint slide deck',
+            strict: true,
+            schema: {
+              'type': 'object',
+              'properties': {
+                'count': {'type': 'integer'},
+                'slides': {
+                  'type': 'array',
+                  'items': {
+                    'type': 'object',
+                    'properties': {
+                      'title': {'type': 'string'},
+                      'description': {'type': 'string'},
+                      'imageQuery': {'type': 'string'},
                     },
-                    'minItems': schemaMinSlides,
-                    'maxItems': maxSlides,
+                    'required': ['title', 'description', 'imageQuery'],
+                    'additionalProperties': false,
                   },
+                  'minItems': schemaMinSlides,
+                  'maxItems': maxSlides,
                 },
-                'required': ['count', 'slides'],
-                'additionalProperties': false,
               },
-            ),
+              'required': ['count', 'slides'],
+              'additionalProperties': false,
+            },
           ),
         ),
       );
@@ -773,7 +787,7 @@ Return a strict JSON object.
         slideDeckTheme: selectedTheme.value,
         aiSearchIndex: AppHelper.searchIndexGenerator(titleController.text.trim().toLowerCase()),
         aiLanguage: outputLanguage.value,
-        aiSlides: slides,
+        aiSlides: slides, // Saves overwritten populated slides
         lessonNote: noteController.text,
       );
 
@@ -861,7 +875,14 @@ Generate professional content for a PowerPoint slide.
 **General Topic:** "${topicController.text.trim()}"
 $unitContextPrompt
 **User Feedback/Refinement:** "${customInstruction ?? "Improve professional depth and clarity."}"
-**Language:** ${languages.firstWhere((lang) => lang['code'] == outputLanguage.value, orElse: () => {'name': 'English'})['name']!}
+**Language:** ${languages.firstWhere((lang) => lang['code'] == outputLanguage.value, orElse: () => {'name': 'English'})['name']!} (IMPORTANT: If the "User Feedback/Refinement" explicitly requests a specific language or multiple languages, IGNORE this default language and STRICTLY FOLLOW the user's request).
+
+**CRITICAL FORMATTING INSTRUCTIONS FOR JSON & LATEX:**
+- Use `\\n` or `\\n\\n` strictly for newlines.
+- ALL mathematical formulas, equations, or matrix representations MUST be formatted in standard LaTeX.
+- IMPORTANT: You MUST use \$ for inline math and \$\$ for block math. Do not provide plain text math.
+- Because the output is JSON, you MUST properly escape all backslashes in your LaTeX code.
+- Structure the slide descriptions using Markdown.
 
 **Instructions:**
 1. Content must be in Markdown (detailed bullet points/bold text).
@@ -870,29 +891,28 @@ $unitContextPrompt
 4. **Imagery:** Provide a unique English image search query.
 ''';
 
-      final completion = await openAIClient!.createChatCompletion(
-        request: CreateChatCompletionRequest(
-          model: ChatCompletionModel.modelId(gptModel),
+      // [UPDATE] Menggunakan chat.completions.create dan ResponseFormat.jsonSchema terbaru
+      final completion = await openAIClient!.chat.completions.create(
+        ChatCompletionCreateRequest(
+          model: gptModel,
           messages: [
-            ChatCompletionMessage.system(content: 'You are an AI assistant that generates valid JSON for a slide.'),
-            ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(prompt)),
+            ChatMessage.system('You are an AI assistant that generates valid JSON for a slide.'),
+            ChatMessage.user(prompt),
           ],
           responseFormat: ResponseFormat.jsonSchema(
-            jsonSchema: JsonSchemaObject(
-              name: 'Slide',
-              description: 'Slide content',
-              strict: true,
-              schema: {
-                'type': 'object',
-                'properties': {
-                  'title': {'type': 'string'},
-                  'description': {'type': 'string'},
-                  'imageQuery': {'type': 'string'},
-                },
-                'required': ['title', 'description', 'imageQuery'],
-                'additionalProperties': false,
+            name: 'Slide',
+            description: 'Slide content',
+            strict: true,
+            schema: {
+              'type': 'object',
+              'properties': {
+                'title': {'type': 'string'},
+                'description': {'type': 'string'},
+                'imageQuery': {'type': 'string'},
               },
-            ),
+              'required': ['title', 'description', 'imageQuery'],
+              'additionalProperties': false,
+            },
           ),
         ),
       );

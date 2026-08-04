@@ -4,7 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
-import 'package:openai_dart/openai_dart.dart';
+import 'package:openai_dart/openai_dart.dart' hide Container;
 import 'package:file_picker/file_picker.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 import 'package:skulhub/constans/app_constants.dart';
@@ -33,7 +33,6 @@ class AssignmentGraderFormController extends GetxController {
   final gradingInstructionsController = TextEditingController();
   final briefDescriptionController = TextEditingController();
 
-  // PERBAIKAN: Menggunakan struktur Map seperti TaskFormController
   final rubricItems = RxList<Map<String, TextEditingController>>();
 
   final selectedModule = Rxn<Module>();
@@ -82,13 +81,12 @@ class AssignmentGraderFormController extends GetxController {
   Future<void> _initializeOpenAI() async {
     final apiKey = Get.find<InstitutionSettingController>().schoolSetting.value?.gptApiKey ?? '';
     if (apiKey.isNotEmpty) {
-      openAIClient = OpenAIClient(apiKey: apiKey);
+      openAIClient = OpenAIClient.withApiKey(apiKey);
     } else {
       AppSnackbar.warning(context, 'OpenAI API key not configured. AI description generation will be skipped.');
     }
   }
 
-  // PERBAIKAN: Fungsi penambahan rubric
   void addRubricItem() {
     rubricItems.add({
       'content': TextEditingController(),
@@ -99,7 +97,6 @@ class AssignmentGraderFormController extends GetxController {
     updateFormState(); // Patch value to FormBuilder
   }
 
-  // PERBAIKAN: Fungsi penghapusan rubric
   void removeRubricItem(Map<String, TextEditingController> item) {
     if (rubricItems.length > 1) {
       rubricItems.remove(item);
@@ -110,7 +107,6 @@ class AssignmentGraderFormController extends GetxController {
     }
   }
 
-  // PERBAIKAN: Menambahkan updateFormState agar formBuilder tidak mendeteksi field kosong
   void updateFormState() {
     formKey.currentState?.patchValue({
       for (var i = 0; i < rubricItems.length; i++) 'content_$i': rubricItems[i]['content']?.text ?? '',
@@ -246,7 +242,6 @@ class AssignmentGraderFormController extends GetxController {
         briefDescriptionController.text = activity!.briefDescription ?? '';
         outputLanguage.value = activity!.aiLanguage ?? 'en';
 
-        // PERBAIKAN: Load existing rubric
         if (activity!.aiRubricItems != null && activity!.aiRubricItems!.isNotEmpty) {
           rubricItems.value = activity!.aiRubricItems!
               .map(
@@ -298,7 +293,6 @@ class AssignmentGraderFormController extends GetxController {
       return;
     }
 
-    // PERBAIKAN: Parsing rubric dari TextEditingController
     final parsedRubrics = rubricItems.map((item) {
       return RubricItem(
         content: item['content']?.text ?? '',
@@ -356,7 +350,7 @@ class AssignmentGraderFormController extends GetxController {
             : null,
         aiAssignmentGraderDetails: assignmentDetailsController.text.isNotEmpty ? assignmentDetailsController.text : null,
         aiAssignmentGraderInstructions: gradingInstructionsController.text.isNotEmpty ? gradingInstructionsController.text : null,
-        aiRubricItems: parsedRubrics.isNotEmpty ? parsedRubrics : null, // USE parsedRubrics
+        aiRubricItems: parsedRubrics.isNotEmpty ? parsedRubrics : null,
         aiLanguage: outputLanguage.value,
         aiAllowAssignmentGraderSubmission: true,
         briefDescription: briefDescriptionController.text,
@@ -479,44 +473,40 @@ class AssignmentGraderFormController extends GetxController {
          - For each item provide: 'content' (the criteria name), 'description' (details), and 'score' (integer max points).
       ''';
 
-      final completion = await openAIClient!.createChatCompletion(
-        request: CreateChatCompletionRequest(
-          model: ChatCompletionModel.modelId(gptModel),
+      final completion = await openAIClient!.chat.completions.create(
+        ChatCompletionCreateRequest(
+          model: gptModel,
           messages: [
-            ChatCompletionMessage.system(
-              content: 'You are an expert academic evaluator. $linguisticInstruction',
-            ),
-            ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(prompt)),
+            ChatMessage.system('You are an expert academic evaluator. $linguisticInstruction'),
+            ChatMessage.user(prompt),
           ],
           responseFormat: ResponseFormat.jsonSchema(
-            jsonSchema: JsonSchemaObject(
-              name: 'AssignmentGrader',
-              strict: true,
-              schema: {
-                'type': 'object',
-                'properties': {
-                  'title': {'type': 'string'},
-                  'briefDescription': {'type': 'string'},
-                  'assignmentDetails': {'type': 'string'},
-                  'gradingInstructions': {'type': 'string'},
-                  'rubricItems': {
-                    'type': 'array',
-                    'items': {
-                      'type': 'object',
-                      'properties': {
-                        'content': {'type': 'string'},
-                        'description': {'type': 'string'},
-                        'score': {'type': 'integer'},
-                      },
-                      'required': ['content', 'description', 'score'],
-                      'additionalProperties': false,
+            name: 'AssignmentGrader',
+            strict: true,
+            schema: {
+              'type': 'object',
+              'properties': {
+                'title': {'type': 'string'},
+                'briefDescription': {'type': 'string'},
+                'assignmentDetails': {'type': 'string'},
+                'gradingInstructions': {'type': 'string'},
+                'rubricItems': {
+                  'type': 'array',
+                  'items': {
+                    'type': 'object',
+                    'properties': {
+                      'content': {'type': 'string'},
+                      'description': {'type': 'string'},
+                      'score': {'type': 'integer'},
                     },
+                    'required': ['content', 'description', 'score'],
+                    'additionalProperties': false,
                   },
                 },
-                'required': ['title', 'briefDescription', 'assignmentDetails', 'gradingInstructions', 'rubricItems'],
-                'additionalProperties': false,
               },
-            ),
+              'required': ['title', 'briefDescription', 'assignmentDetails', 'gradingInstructions', 'rubricItems'],
+              'additionalProperties': false,
+            },
           ),
         ),
       );
@@ -543,7 +533,6 @@ class AssignmentGraderFormController extends GetxController {
     assignmentDetailsController.text = data['assignmentDetails'] ?? '';
     gradingInstructionsController.text = data['gradingInstructions'] ?? '';
 
-    // PERBAIKAN: Handle Rubric Items AI
     final List<dynamic> newRubrics = data['rubricItems'] ?? [];
     if (newRubrics.isNotEmpty) {
       rubricItems.clear();

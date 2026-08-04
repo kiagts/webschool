@@ -3,7 +3,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
-import 'package:openai_dart/openai_dart.dart';
+import 'package:openai_dart/openai_dart.dart' hide Container;
+import 'package:skulhub/constans/app_constants.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 import 'package:skulhub/models/curriculum/module.dart';
 import 'package:skulhub/models/curriculum/learning_unit.dart';
@@ -358,7 +359,8 @@ class StudyProgramCurriculumController extends GetxController {
       final settingsController = Get.find<InstitutionSettingController>();
       final apiKey = settingsController.schoolSetting.value?.gptApiKey ?? '';
       if (apiKey.isNotEmpty) {
-        openAIClient = OpenAIClient(apiKey: apiKey);
+        // [UPDATE] Menggunakan .withApiKey
+        openAIClient = OpenAIClient.withApiKey(apiKey);
       }
     } catch (e) {
       debugPrint('Error initializing OpenAI: $e');
@@ -383,7 +385,7 @@ class StudyProgramCurriculumController extends GetxController {
         final extractor = PdfTextExtractor(document);
         String extracted = extractor.extractText();
 
-        if (extracted.length > 15000) extracted = extracted.substring(0, 15000);
+        if (extracted.length > 30000) extracted = extracted.substring(0, 30000);
         aiPdfContextText.value = extracted;
         document.dispose();
         return true;
@@ -465,51 +467,48 @@ Hasilkan daftar Modul Pembelajaran beserta Unit Pembelajarannya. Pastikan respon
 
       aiLoadingMessage.value = "Menunggu respon dan kerangka dari AI...";
 
-      final completion = await openAIClient!.createChatCompletion(
-        request: CreateChatCompletionRequest(
-          model: ChatCompletionModel.modelId('gpt-4o'),
+      // [UPDATE] Pemanggilan Fungsi ke-1
+      final completion = await openAIClient!.chat.completions.create(
+        ChatCompletionCreateRequest(
+          model: gptModel,
           messages: [
-            ChatCompletionMessage.system(
-              content: 'Anda adalah seorang ahli perancang kurikulum. Kembalikan JSON valid yang mematuhi skema yang diberikan. Format JSON harus ketat.',
-            ),
-            ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(prompt)),
+            ChatMessage.system('Anda adalah seorang ahli perancang kurikulum. Kembalikan JSON valid yang mematuhi skema yang diberikan. Format JSON harus ketat.'),
+            ChatMessage.user(prompt),
           ],
           responseFormat: ResponseFormat.jsonSchema(
-            jsonSchema: JsonSchemaObject(
-              name: 'CurriculumHierarchy',
-              strict: true,
-              schema: {
-                'type': 'object',
-                'properties': {
-                  'modules': {
-                    'type': 'array',
-                    'items': {
-                      'type': 'object',
-                      'properties': {
-                        'title': {'type': 'string'},
-                        'brief_description': {'type': 'string'},
-                        'learning_units': {
-                          'type': 'array',
-                          'items': {
-                            'type': 'object',
-                            'properties': {
-                              'title': {'type': 'string'},
-                              'brief_description': {'type': 'string'},
-                            },
-                            'required': ['title', 'brief_description'],
-                            'additionalProperties': false,
+            name: 'CurriculumHierarchy',
+            strict: true,
+            schema: {
+              'type': 'object',
+              'properties': {
+                'modules': {
+                  'type': 'array',
+                  'items': {
+                    'type': 'object',
+                    'properties': {
+                      'title': {'type': 'string'},
+                      'brief_description': {'type': 'string'},
+                      'learning_units': {
+                        'type': 'array',
+                        'items': {
+                          'type': 'object',
+                          'properties': {
+                            'title': {'type': 'string'},
+                            'brief_description': {'type': 'string'},
                           },
+                          'required': ['title', 'brief_description'],
+                          'additionalProperties': false,
                         },
                       },
-                      'required': ['title', 'brief_description', 'learning_units'],
-                      'additionalProperties': false,
                     },
+                    'required': ['title', 'brief_description', 'learning_units'],
+                    'additionalProperties': false,
                   },
                 },
-                'required': ['modules'],
-                'additionalProperties': false,
               },
-            ),
+              'required': ['modules'],
+              'additionalProperties': false,
+            },
           ),
         ),
       );
@@ -647,44 +646,40 @@ Buatkan alur yang logis dan pedagogis (misalnya: diawali dengan Lesson Plan, lal
 Hasilkan response dalam format JSON yang valid.
 ''';
 
-      final completion = await openAIClient!.createChatCompletion(
-        request: CreateChatCompletionRequest(
-          model: ChatCompletionModel.modelId('gpt-4o'),
+      // [UPDATE] Pemanggilan Fungsi ke-2
+      final completion = await openAIClient!.chat.completions.create(
+        ChatCompletionCreateRequest(
+          model: gptModel,
           messages: [
-            ChatCompletionMessage.system(
-              content: 'Anda adalah ahli desain instruksional. Kembalikan JSON dengan struktur array "activities".',
-            ),
-            ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(prompt)),
+            ChatMessage.system('Anda adalah ahli desain instruksional. Kembalikan JSON dengan struktur array "activities".'),
+            ChatMessage.user(prompt),
           ],
           responseFormat: ResponseFormat.jsonSchema(
-            jsonSchema: JsonSchemaObject(
-              name: 'UnitActivities',
-              strict: true,
-              schema: {
-                'type': 'object',
-                'properties': {
-                  'activities': {
-                    'type': 'array',
-                    'items': {
-                      'type': 'object',
-                      'properties': {
-                        'type': {
-                          'type': 'string',
-                          // Menambahkan semua enum activity
-                          'enum': ['lessonPlan', 'textLesson', 'readingMaterial', 'youtubeVideo', 'quiz', 'task', 'slideDeck', 'assignmentGrader', 'whiteboard'],
-                        },
-                        'title': {'type': 'string'},
-                        'brief_description': {'type': 'string'},
+            name: 'UnitActivities',
+            strict: true,
+            schema: {
+              'type': 'object',
+              'properties': {
+                'activities': {
+                  'type': 'array',
+                  'items': {
+                    'type': 'object',
+                    'properties': {
+                      'type': {
+                        'type': 'string',
+                        'enum': ['lessonPlan', 'textLesson', 'readingMaterial', 'youtubeVideo', 'quiz', 'task', 'slideDeck', 'assignmentGrader', 'whiteboard'],
                       },
-                      'required': ['type', 'title', 'brief_description'],
-                      'additionalProperties': false,
+                      'title': {'type': 'string'},
+                      'brief_description': {'type': 'string'},
                     },
+                    'required': ['type', 'title', 'brief_description'],
+                    'additionalProperties': false,
                   },
                 },
-                'required': ['activities'],
-                'additionalProperties': false,
               },
-            ),
+              'required': ['activities'],
+              'additionalProperties': false,
+            },
           ),
         ),
       );

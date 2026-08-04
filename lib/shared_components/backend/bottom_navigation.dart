@@ -22,45 +22,48 @@ class BottomNavigation extends StatelessWidget {
     final backgroundColor = isDark ? Theme.of(context).cardColor : Colors.white;
     final shadowColor = isDark ? Colors.black.withOpacity(0.2) : Colors.black.withOpacity(0.04);
 
-    // Warna aktif diambil dari tema utama, warna inaktif menggunakan abu-abu
     final activeColor = Theme.of(context).primaryColor;
     final inactiveColor = isDark ? Colors.grey.shade500 : Colors.grey.shade400;
 
-    // 1. Get User Role
     String? role;
     if (Get.isRegistered<UserController>()) {
       role = Get.find<UserController>().userData.value?.role;
     }
 
-    // 2. Define All Navigation Items Data (Warna individual dihapus)
+    // 🔹 UPDATE: Mengubah urutan agar "Explore" berada tepat di tengah (Index ke-2 dari 5 menu)
     final List<Map<String, dynamic>> allNavItems = [
       {
         'label': 'dashboard',
         'route': AppUrl.dashboard,
-        'activeIcon': Remix.home_5_line,
+        'activeIcon': Remix.home_5_fill,
         'icon': Remix.home_5_line,
       },
       {
         'label': 'classroom',
         'route': AppUrl.classroom,
-        'activeIcon': Remix.inbox_2_line,
+        'activeIcon': Remix.inbox_2_fill,
         'icon': Remix.inbox_2_line,
+      },
+      {
+        'label': 'explore', // 🌟 TEPAT DI TENGAH
+        'route': AppUrl.explore,
+        'activeIcon': Remix.compass_3_fill,
+        'icon': Remix.compass_3_line,
       },
       {
         'label': 'community',
         'route': AppUrl.community,
-        'activeIcon': Remix.group_line,
+        'activeIcon': Remix.group_fill,
         'icon': Remix.group_line,
       },
       {
         'label': 'forum',
         'route': AppUrl.forum,
-        'activeIcon': Remix.stack_overflow_line,
+        'activeIcon': Remix.stack_overflow_fill,
         'icon': Remix.stack_overflow_line,
       },
     ];
 
-    // 3. Filter Items
     final displayItems = allNavItems.where((item) {
       if (item['label'] == 'community' && (role == 'parent' || role == 'staff')) {
         return false;
@@ -71,7 +74,6 @@ class BottomNavigation extends StatelessWidget {
       return true;
     }).toList();
 
-    // 4. Calculate Selected Index
     int selectedIndex = displayItems.indexWhere((item) => currentLocation.startsWith(item['route']));
     if (selectedIndex == -1) selectedIndex = 0;
 
@@ -79,18 +81,11 @@ class BottomNavigation extends StatelessWidget {
       decoration: BoxDecoration(
         color: backgroundColor,
         border: Border(top: BorderSide(color: shadowColor)),
-        // boxShadow: [
-        //   BoxShadow(
-        //     color: shadowColor,
-        //     blurRadius: 5,
-        //     offset: const Offset(0, -2),
-        //   ),
-        // ],
       ),
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.only(top: 6, bottom: 4), // Padding disesuaikan agar tidak terlalu padat
+          padding: const EdgeInsets.only(top: 6, bottom: 4),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: displayItems.asMap().entries.map((entry) {
@@ -99,7 +94,7 @@ class BottomNavigation extends StatelessWidget {
               final bool isSelected = index == selectedIndex;
 
               final Color currentColor = isSelected ? activeColor : inactiveColor;
-              const double iconSize = 20.0; // Ukuran ikon statis untuk kondisi aktif & inaktif
+              const double iconSize = 20.0;
 
               Widget iconWidget;
 
@@ -131,7 +126,7 @@ class BottomNavigation extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       iconWidget,
-                      const SizedBox(height: 4), // Spacing tambahan antara ikon dan label
+                      const SizedBox(height: 4),
                       AnimatedDefaultTextStyle(
                         duration: const Duration(milliseconds: 250),
                         curve: Curves.easeOut,
@@ -153,7 +148,6 @@ class BottomNavigation extends StatelessWidget {
     );
   }
 
-  /// Builds the icon with an optional notification badge
   Widget _buildBadgeIcon(BuildContext context, IconData icon, Color color, double size) {
     final iconWidget = Icon(icon, color: color, size: size);
 

@@ -3,8 +3,9 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:openai_dart/openai_dart.dart';
+import 'package:openai_dart/openai_dart.dart' hide Container;
 import 'package:file_picker/file_picker.dart';
+import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/activity/activity.dart';
@@ -81,7 +82,7 @@ class AssignmentGraderSubmissionController extends GetxController {
   Future<void> _initializeOpenAI() async {
     final apiKey = Get.find<InstitutionSettingController>().schoolSetting.value?.gptApiKey ?? '';
     if (apiKey.isNotEmpty) {
-      openAIClient = OpenAIClient(apiKey: apiKey);
+      openAIClient = OpenAIClient.withApiKey(apiKey);
     } else {
       errorMessage.value = 'OpenAI API key not configured';
     }
@@ -285,53 +286,51 @@ class AssignmentGraderSubmissionController extends GetxController {
       "$content"
       ''';
 
-      final completion = await openAIClient!.createChatCompletion(
-        request: CreateChatCompletionRequest(
-          model: ChatCompletionModel.modelId('gpt-4o'),
+      final completion = await openAIClient!.chat.completions.create(
+        ChatCompletionCreateRequest(
+          model: gptModel,
           messages: [
-            ChatCompletionMessage.system(content: systemPrompt),
-            ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(userPrompt)),
+            ChatMessage.system(systemPrompt),
+            ChatMessage.user(userPrompt),
           ],
           responseFormat: ResponseFormat.jsonSchema(
-            jsonSchema: JsonSchemaObject(
-              name: 'grading_report',
-              strict: true,
-              schema: {
-                'type': 'object',
-                'properties': {
-                  'overall_feedback': {'type': 'string'},
-                  'deep_dive_analysis': {'type': 'string'},
-                  'key_strengths': {
-                    'type': 'array',
-                    'items': {'type': 'string'},
-                  },
-                  'areas_for_improvement': {
-                    'type': 'array',
-                    'items': {'type': 'string'},
-                  },
-                  'study_plan': {
-                    'type': 'array',
-                    'items': {'type': 'string'},
-                  },
-                  'rubric_evaluations': {
-                    'type': 'array',
-                    'items': {
-                      'type': 'object',
-                      'properties': {
-                        'item_name': {'type': 'string'},
-                        'score_awarded': {'type': 'number'},
-                        'max_score_reference': {'type': 'number'},
-                        'feedback': {'type': 'string'},
-                      },
-                      'required': ['item_name', 'score_awarded', 'max_score_reference', 'feedback'],
-                      'additionalProperties': false,
+            name: 'grading_report',
+            strict: true,
+            schema: {
+              'type': 'object',
+              'properties': {
+                'overall_feedback': {'type': 'string'},
+                'deep_dive_analysis': {'type': 'string'},
+                'key_strengths': {
+                  'type': 'array',
+                  'items': {'type': 'string'},
+                },
+                'areas_for_improvement': {
+                  'type': 'array',
+                  'items': {'type': 'string'},
+                },
+                'study_plan': {
+                  'type': 'array',
+                  'items': {'type': 'string'},
+                },
+                'rubric_evaluations': {
+                  'type': 'array',
+                  'items': {
+                    'type': 'object',
+                    'properties': {
+                      'item_name': {'type': 'string'},
+                      'score_awarded': {'type': 'number'},
+                      'max_score_reference': {'type': 'number'},
+                      'feedback': {'type': 'string'},
                     },
+                    'required': ['item_name', 'score_awarded', 'max_score_reference', 'feedback'],
+                    'additionalProperties': false,
                   },
                 },
-                'required': ['overall_feedback', 'deep_dive_analysis', 'key_strengths', 'areas_for_improvement', 'study_plan', 'rubric_evaluations'],
-                'additionalProperties': false,
               },
-            ),
+              'required': ['overall_feedback', 'deep_dive_analysis', 'key_strengths', 'areas_for_improvement', 'study_plan', 'rubric_evaluations'],
+              'additionalProperties': false,
+            },
           ),
         ),
       );

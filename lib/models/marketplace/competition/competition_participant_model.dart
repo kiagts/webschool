@@ -1,0 +1,236 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+// ==========================================
+// Sub-Model: Log Historis Peserta (Per Stage)
+// ==========================================
+class ParticipantStageLogModel {
+  final String? stageId; // Relasi absolut ke dokumen stage
+  final int? stageOrder; // Urutan stage (pengganti stageIndex)
+
+  // 🔹 Relasi ke Arena (Jika Stage berupa Multiplayer/Battle Royale)
+  final String? roomId;
+
+  final double? score;
+  final int? completionTimeSeconds; // Waktu pengerjaan (untuk kuota berbasis waktu)
+  final String? submissionUrl;
+  final String? status; // 'pending', 'in_progress', 'passed', 'failed', 'eliminated', 'not_found'
+  final Timestamp? completedAt;
+
+  // 🔹 Kunci gembok sesi ujian (Anti-Cheat Multiple Devices)
+  final String? examSessionId;
+
+  ParticipantStageLogModel({
+    this.stageId,
+    this.stageOrder,
+    this.roomId,
+    this.score,
+    this.completionTimeSeconds,
+    this.submissionUrl,
+    this.status,
+    this.completedAt,
+    this.examSessionId,
+  });
+
+  factory ParticipantStageLogModel.fromMap(Map<String, dynamic> data) {
+    Timestamp? safeTimestamp(dynamic value) {
+      if (value is Timestamp) return value;
+      if (value is int) return Timestamp.fromMillisecondsSinceEpoch(value);
+      if (value is String) {
+        final parsed = int.tryParse(value);
+        if (parsed != null) return Timestamp.fromMillisecondsSinceEpoch(parsed);
+      }
+      return null;
+    }
+
+    return ParticipantStageLogModel(
+      stageId: data['stage_id'] as String?,
+      stageOrder: data['stage_order'] as int?,
+      roomId: data['room_id'] as String?,
+      score: (data['score'] as num?)?.toDouble(),
+      completionTimeSeconds: data['completion_time_seconds'] as int?,
+      submissionUrl: data['submission_url'] as String?,
+      status: data['status'] as String?,
+      completedAt: safeTimestamp(data['completed_at']),
+      examSessionId: data['exam_session_id'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toMap({bool exceptNull = false}) {
+    final Map<String, dynamic> map = {
+      'stage_id': stageId,
+      'stage_order': stageOrder,
+      'room_id': roomId,
+      'score': score,
+      'completion_time_seconds': completionTimeSeconds,
+      'submission_url': submissionUrl,
+      'status': status,
+      'completed_at': completedAt,
+      'exam_session_id': examSessionId,
+    };
+    if (exceptNull) map.removeWhere((key, value) => value == null);
+    return map;
+  }
+
+  ParticipantStageLogModel copyWith({
+    String? stageId,
+    int? stageOrder,
+    String? roomId,
+    double? score,
+    int? completionTimeSeconds,
+    String? submissionUrl,
+    String? status,
+    Timestamp? completedAt,
+    String? examSessionId,
+  }) {
+    return ParticipantStageLogModel(
+      stageId: stageId ?? this.stageId,
+      stageOrder: stageOrder ?? this.stageOrder,
+      roomId: roomId ?? this.roomId,
+      score: score ?? this.score,
+      completionTimeSeconds: completionTimeSeconds ?? this.completionTimeSeconds,
+      submissionUrl: submissionUrl ?? this.submissionUrl,
+      status: status ?? this.status,
+      completedAt: completedAt ?? this.completedAt,
+      examSessionId: examSessionId ?? this.examSessionId,
+    );
+  }
+}
+
+// ==========================================
+// Main Model: Peserta Lomba
+// ==========================================
+class CompetitionParticipantModel {
+  final String? id; // ID dari dokumen participant di sub-collection
+  final String? userId; // Referensi ke id di UserModel (Relasi Utama)
+
+  // ==========================================
+  // 🔹 DENORMALISASI DATA USER & INSTITUSI
+  // ==========================================
+  // Menghindari query bercabang ke koleksi users / schools saat memuat leaderboard
+  final String? participantNumber; // e.g., "067"
+  final String? name;
+  final String? email;
+  final String? avatarUrl;
+  final String? schoolId;
+  final String? schoolName;
+
+  // ==========================================
+  // 🔹 STATUS KOMPETISI
+  // ==========================================
+  final int? currentStage;
+  final String? survivalStatus; // "alive", "eliminated", "winner"
+  final double? accumulativeScore; // Total skor dari semua stage
+
+  // --- Log Historis Stage ---
+  final List<ParticipantStageLogModel>? stageLogs;
+
+  final Timestamp? joinedAt;
+  final Timestamp? eliminatedAt;
+
+  CompetitionParticipantModel({
+    this.id,
+    this.userId,
+    this.participantNumber,
+    this.name,
+    this.email,
+    this.avatarUrl,
+    this.schoolId,
+    this.schoolName,
+    this.currentStage = 1,
+    this.survivalStatus = 'alive',
+    this.accumulativeScore = 0.0,
+    this.stageLogs,
+    this.joinedAt,
+    this.eliminatedAt,
+  });
+
+  factory CompetitionParticipantModel.fromFirestore(DocumentSnapshot document) {
+    Map<String, dynamic> data = document.exists ? document.data() as Map<String, dynamic> : {};
+
+    Timestamp? safeTimestamp(dynamic value) {
+      if (value is Timestamp) return value;
+      if (value is int) return Timestamp.fromMillisecondsSinceEpoch(value);
+      if (value is String) {
+        final parsed = int.tryParse(value);
+        if (parsed != null) return Timestamp.fromMillisecondsSinceEpoch(parsed);
+      }
+      return null;
+    }
+
+    List<ParticipantStageLogModel> parsedLogs = [];
+    if (data['stage_logs'] != null && data['stage_logs'] is List) {
+      parsedLogs = (data['stage_logs'] as List).map((log) => ParticipantStageLogModel.fromMap(log as Map<String, dynamic>)).toList();
+    }
+
+    return CompetitionParticipantModel(
+      id: document.id,
+      userId: data['user_id'] as String?,
+      participantNumber: data['participant_number'] as String?,
+      name: data['name'] as String?,
+      email: data['email'] as String?,
+      avatarUrl: data['avatar_url'] as String?,
+      schoolId: data['school_id'] as String?,
+      schoolName: data['school_name'] as String?,
+      currentStage: data['current_stage'] as int? ?? 1,
+      survivalStatus: data['survival_status'] as String? ?? 'alive',
+      accumulativeScore: (data['accumulative_score'] as num?)?.toDouble() ?? 0.0,
+      stageLogs: parsedLogs,
+      joinedAt: safeTimestamp(data['joined_at']),
+      eliminatedAt: safeTimestamp(data['eliminated_at']),
+    );
+  }
+
+  Map<String, dynamic> toFirestore({bool exceptNull = false}) {
+    final Map<String, dynamic> jsonMap = {
+      'user_id': userId,
+      'participant_number': participantNumber,
+      'name': name,
+      'email': email,
+      'avatar_url': avatarUrl,
+      'school_id': schoolId,
+      'school_name': schoolName,
+      'current_stage': currentStage,
+      'survival_status': survivalStatus,
+      'accumulative_score': accumulativeScore,
+      'stage_logs': stageLogs?.map((log) => log.toMap(exceptNull: exceptNull)).toList(),
+      'joined_at': joinedAt ?? FieldValue.serverTimestamp(),
+      'eliminated_at': eliminatedAt,
+    };
+    if (exceptNull) jsonMap.removeWhere((key, value) => value == null);
+    return jsonMap;
+  }
+
+  CompetitionParticipantModel copyWith({
+    String? id,
+    String? userId,
+    String? participantNumber,
+    String? name,
+    String? email,
+    String? avatarUrl,
+    String? schoolId,
+    String? schoolName,
+    int? currentStage,
+    String? survivalStatus,
+    double? accumulativeScore,
+    List<ParticipantStageLogModel>? stageLogs,
+    Timestamp? joinedAt,
+    Timestamp? eliminatedAt,
+  }) {
+    return CompetitionParticipantModel(
+      id: id ?? this.id,
+      userId: userId ?? this.userId,
+      participantNumber: participantNumber ?? this.participantNumber,
+      name: name ?? this.name,
+      email: email ?? this.email,
+      avatarUrl: avatarUrl ?? this.avatarUrl,
+      schoolId: schoolId ?? this.schoolId,
+      schoolName: schoolName ?? this.schoolName,
+      currentStage: currentStage ?? this.currentStage,
+      survivalStatus: survivalStatus ?? this.survivalStatus,
+      accumulativeScore: accumulativeScore ?? this.accumulativeScore,
+      stageLogs: stageLogs ?? this.stageLogs,
+      joinedAt: joinedAt ?? this.joinedAt,
+      eliminatedAt: eliminatedAt ?? this.eliminatedAt,
+    );
+  }
+}

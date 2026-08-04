@@ -12,7 +12,7 @@ import 'package:skulhub/models/activity/assignment_grader_submission_model.dart'
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdf/pdf.dart';
 import 'package:file_saver/file_saver.dart';
-import 'package:openai_dart/openai_dart.dart';
+import 'package:openai_dart/openai_dart.dart' hide Container;
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
@@ -71,7 +71,8 @@ class SubmissionSheetController extends GetxController {
   Future<void> _initializeOpenAI() async {
     final apiKey = Get.find<InstitutionSettingController>().schoolSetting.value?.gptApiKey ?? '';
     if (apiKey.isNotEmpty) {
-      openAIClient = OpenAIClient(apiKey: apiKey);
+      // [UPDATE] Inisialisasi client sekarang menggunakan .withApiKey
+      openAIClient = OpenAIClient.withApiKey(apiKey);
     } else {
       errorMessage.value = 'OpenAI API key not configured';
     }
@@ -110,13 +111,12 @@ ${rubricItemsString != null ? '6. "## Rubric Evaluation" (a Markdown table listi
 
 Ensure feedback is comprehensive, engaging, and aligns primarily with the grading instructions. Include at least three specific examples (quotes) from the submission, clear strengths, actionable improvements, and a constructive, student-friendly tone. All content, including table comments and headings, must be in "${language}". Respond as a stream of text.
 ''';
-
-      final stream = openAIClient!.createChatCompletionStream(
-        request: CreateChatCompletionRequest(
-          model: ChatCompletionModel.modelId(gptModel),
+      final stream = openAIClient!.chat.completions.createStream(
+        ChatCompletionCreateRequest(
+          model: gptModel,
           messages: [
-            ChatCompletionMessage.system(content: 'You are an AI assistant that generates structured feedback in Markdown format for student assignments.'),
-            ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(prompt)),
+            ChatMessage.system('You are an AI assistant that generates structured feedback in Markdown format for student assignments.'),
+            ChatMessage.user(prompt),
           ],
           temperature: 1,
         ),
@@ -125,8 +125,9 @@ Ensure feedback is comprehensive, engaging, and aligns primarily with the gradin
       StringBuffer buffer = StringBuffer();
       _streamSubscription = stream.listen(
         (event) async {
-          final content = event.choices?.first.delta?.content;
-          if (content != null) {
+          // [UPDATE] Pengambilan data kini dipermudah dengan extension getter khusus .textDelta
+          final content = event.textDelta;
+          if (content != null && content.isNotEmpty) {
             buffer.write(content);
             feedbackStream.value = buffer.toString();
           }

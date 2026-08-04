@@ -2,7 +2,6 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:openai_dart/openai_dart.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
@@ -39,30 +38,15 @@ class ScheduleManagementController extends GetxController {
   String? runningYear;
   final RxMap<String, String> slotDocIds = <String, String>{}.obs;
   late List<List<ScheduleSlot>> originalSchedule;
-
-  OpenAIClient? openAIClient;
   final RxBool isGeneratingAi = false.obs;
 
   @override
   void onReady() {
     super.onReady();
-    _initializeOpenAI();
     dayConfigs.value = days.map((day) => DayConfig(day: day)).toList();
     runningYear = institutionSettingController.schoolSetting.value?.runningYear ?? '';
     schedule = RxList<RxList<Rx<ScheduleSlot>>>([]);
     fetchDataFromFirestore();
-  }
-
-  Future<void> _initializeOpenAI() async {
-    try {
-      // settingsController is already injected in your code
-      final apiKey = institutionSettingController.schoolSetting.value?.gptApiKey ?? '';
-      if (apiKey.isNotEmpty) {
-        openAIClient = OpenAIClient(apiKey: apiKey);
-      }
-    } catch (e) {
-      debugPrint('Error initializing OpenAI: $e');
-    }
   }
 
   int getSlotsForDay(String day) {
@@ -181,7 +165,7 @@ class ScheduleManagementController extends GetxController {
       for (var doc in assignmentSnapshot.docs) {
         TeachingAssignmentModel assignment = TeachingAssignmentModel.fromFirestore(doc);
         allAssignments.add(assignment);
-        String key = '${assignment.teacherId}:${assignment.classroomId}';
+        String key = '${assignment.teacherId}:${assignment.subjectId}:${assignment.classroomId}';
         teacherAssignmentCounts[key] = 0;
         _generateColor(assignment.teacherId!, assignment.subjectId!);
       }
@@ -237,7 +221,7 @@ class ScheduleManagementController extends GetxController {
           );
           slotDocIds['${rowIndex}_$colIndex'] = doc.id;
           if (!slot.isEmpty) {
-            String key = '${slot.teacherId}:${slot.classroomId}';
+            String key = '${slot.teacherId}:${slot.subjectId}:${slot.classroomId}';
             teacherAssignmentCounts[key] = (teacherAssignmentCounts[key] ?? 0) + 1;
           }
         }
@@ -271,7 +255,7 @@ class ScheduleManagementController extends GetxController {
 
       teacherAssignmentCounts.clear();
       for (var assignment in allAssignments) {
-        String key = '${assignment.teacherId}:${assignment.classroomId}';
+        String key = '${assignment.teacherId}:${assignment.subjectId}:${assignment.classroomId}';
         teacherAssignmentCounts[key] = 0;
       }
 
@@ -329,7 +313,7 @@ class ScheduleManagementController extends GetxController {
             }
 
             if (!slot.isEmpty) {
-              String key = '${slot.teacherId}:${slot.classroomId}';
+              String key = '${slot.teacherId}:${slot.subjectId}:${slot.classroomId}';
               teacherAssignmentCounts[key] = (teacherAssignmentCounts[key] ?? 0) + 1;
             }
           }
@@ -404,7 +388,7 @@ class ScheduleManagementController extends GetxController {
 
       teacherAssignmentCounts.clear();
       for (var assignment in allAssignments) {
-        String key = '${assignment.teacherId}:${assignment.classroomId}';
+        String key = '${assignment.teacherId}:${assignment.subjectId}:${assignment.classroomId}';
         teacherAssignmentCounts[key] = 0;
       }
 
@@ -421,12 +405,12 @@ class ScheduleManagementController extends GetxController {
     availableAssignments.addAll(allAssignments);
   }
 
-  int getRemainingHours(String teacherId, String classroomId) {
+  int getRemainingHours(String teacherId, String subjectId, String classroomId) {
     final assignment = allAssignments.firstWhereOrNull(
-      (a) => a.teacherId == teacherId && a.classroomId == classroomId,
+      (a) => a.teacherId == teacherId && a.subjectId == subjectId && a.classroomId == classroomId,
     );
     int maxMeetings = assignment?.weeklyMeetings ?? 0;
-    int currentCount = teacherAssignmentCounts['$teacherId:$classroomId'] ?? 0;
+    int currentCount = teacherAssignmentCounts['$teacherId:$subjectId:$classroomId'] ?? 0;
     return maxMeetings - currentCount;
   }
 
@@ -502,8 +486,7 @@ class ScheduleManagementController extends GetxController {
       return;
     }
 
-    // Recalculate maps logic omitted for brevity as it was standard,
-    // ensuring we update assignments
+    // Recalculate maps logic
     teacherAssignmentCounts.clear();
     int currentRow = 0;
     for (int dayIndex = 0; dayIndex < dayConfigs.length; dayIndex++) {
@@ -514,7 +497,7 @@ class ScheduleManagementController extends GetxController {
         for (int colIndex = 0; colIndex < classes.length; colIndex++) {
           final slot = schedule[rowIndex][colIndex].value;
           if (!slot.isEmpty) {
-            String key = '${slot.teacherId}:${slot.classroomId}';
+            String key = '${slot.teacherId}:${slot.subjectId}:${slot.classroomId}';
             teacherAssignmentCounts[key] = (teacherAssignmentCounts[key] ?? 0) + 1;
           }
         }
@@ -529,7 +512,7 @@ class ScheduleManagementController extends GetxController {
       final slot = schedule[rowIndex][colIndex].value;
       schedule[rowIndex][colIndex].value = ScheduleSlot();
 
-      String key = '${slot.teacherId}:${slot.classroomId}';
+      String key = '${slot.teacherId}:${slot.subjectId}:${slot.classroomId}';
       if (teacherAssignmentCounts.containsKey(key)) {
         teacherAssignmentCounts[key] = max(0, teacherAssignmentCounts[key]! - 1);
       }
@@ -552,7 +535,7 @@ class ScheduleManagementController extends GetxController {
       // 1. ANALYZE EXISTING GRID (Instead of Clearing it)
       teacherAssignmentCounts.clear();
       for (var assignment in allAssignments) {
-        String key = '${assignment.teacherId}:${assignment.classroomId}';
+        String key = '${assignment.teacherId}:${assignment.subjectId}:${assignment.classroomId}';
         teacherAssignmentCounts[key] = 0;
       }
 
@@ -571,8 +554,8 @@ class ScheduleManagementController extends GetxController {
               teacherOccupiedRows.putIfAbsent(slot.teacherId!, () => {});
               teacherOccupiedRows[slot.teacherId]!.add(r);
             }
-            if (slot.teacherId != null && slot.classroomId != null) {
-              String key = '${slot.teacherId}:${slot.classroomId}';
+            if (slot.teacherId != null && slot.classroomId != null && slot.subjectId != null) {
+              String key = '${slot.teacherId}:${slot.subjectId}:${slot.classroomId}';
               teacherAssignmentCounts[key] = (teacherAssignmentCounts[key] ?? 0) + 1;
             }
           }
@@ -610,7 +593,7 @@ class ScheduleManagementController extends GetxController {
       // 3. IDENTIFY REMAINING WORK
       List<TeachingAssignmentModel> queue = [];
       for (var assignment in allAssignments) {
-        String key = '${assignment.teacherId}:${assignment.classroomId}';
+        String key = '${assignment.teacherId}:${assignment.subjectId}:${assignment.classroomId}';
         int currentCount = teacherAssignmentCounts[key] ?? 0;
         int totalNeeded = assignment.weeklyMeetings ?? 0;
 
@@ -620,8 +603,8 @@ class ScheduleManagementController extends GetxController {
       }
 
       queue.sort((a, b) {
-        int remA = (a.weeklyMeetings ?? 0) - (teacherAssignmentCounts['${a.teacherId}:${a.classroomId}'] ?? 0);
-        int remB = (b.weeklyMeetings ?? 0) - (teacherAssignmentCounts['${b.teacherId}:${b.classroomId}'] ?? 0);
+        int remA = (a.weeklyMeetings ?? 0) - (teacherAssignmentCounts['${a.teacherId}:${a.subjectId}:${a.classroomId}'] ?? 0);
+        int remB = (b.weeklyMeetings ?? 0) - (teacherAssignmentCounts['${b.teacherId}:${b.subjectId}:${b.classroomId}'] ?? 0);
         return remB.compareTo(remA);
       });
 
@@ -640,7 +623,7 @@ class ScheduleManagementController extends GetxController {
 
         if (colIndex == -1) continue;
 
-        int currentCount = teacherAssignmentCounts['$teacherId:$classroomId'] ?? 0;
+        int currentCount = teacherAssignmentCounts['$teacherId:${assignment.subjectId}:$classroomId'] ?? 0;
         int remainingHours = (assignment.weeklyMeetings ?? 0) - currentCount;
 
         if (remainingHours <= 0) continue;
@@ -710,7 +693,7 @@ class ScheduleManagementController extends GetxController {
           for (int col = 0; col < classes.length; col++) {
             final slot = schedule[rowIndex][col].value;
             if (!slot.isEmpty) {
-              String key = '${slot.teacherId}:${slot.classroomId}';
+              String key = '${slot.teacherId}:${slot.subjectId}:${slot.classroomId}';
               teacherAssignmentCounts[key] = (teacherAssignmentCounts[key] ?? 0) + 1;
             }
           }
@@ -804,7 +787,7 @@ class ScheduleManagementController extends GetxController {
               );
               slotDocIds['${rowIndex}_$colIndex'] = slotEntry.key;
               if (!slot.isEmpty) {
-                String key = '${slot.teacherId}:${slot.classroomId}';
+                String key = '${slot.teacherId}:${slot.subjectId}:${slot.classroomId}';
                 teacherAssignmentCounts[key] = (teacherAssignmentCounts[key] ?? 0) + 1;
               }
             }
@@ -846,7 +829,7 @@ class ScheduleManagementController extends GetxController {
         final slot = schedule[r][c].value;
         if (!slot.isEmpty) {
           // Track counts
-          String key = '${slot.teacherId}:${slot.classroomId}';
+          String key = '${slot.teacherId}:${slot.subjectId}:${slot.classroomId}';
           currentCounts[key] = (currentCounts[key] ?? 0) + 1;
 
           // Track busy rows for conflict checks
@@ -860,7 +843,7 @@ class ScheduleManagementController extends GetxController {
 
     // Filter assignments that still need slots
     for (var assignment in allAssignments) {
-      String key = '${assignment.teacherId}:${assignment.classroomId}';
+      String key = '${assignment.teacherId}:${assignment.subjectId}:${assignment.classroomId}';
       int current = currentCounts[key] ?? 0;
       int needed = assignment.weeklyMeetings ?? 0;
       int remaining = needed - current;
@@ -932,7 +915,7 @@ class ScheduleManagementController extends GetxController {
     final teacherAssignments = allAssignments.where((a) => a.teacherId == teacherId);
     for (var a in teacherAssignments) {
       total += a.weeklyMeetings ?? 0;
-      remaining += getRemainingHours(teacherId, a.classroomId!);
+      remaining += getRemainingHours(teacherId, a.subjectId!, a.classroomId!);
     }
     return {'total': total, 'remaining': remaining};
   }

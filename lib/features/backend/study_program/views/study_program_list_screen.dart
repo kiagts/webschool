@@ -21,6 +21,7 @@ import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
+import '../components/share_study_program_bottom_sheet.dart';
 import '../controllers/study_program_list_controller.dart';
 import 'study_program_form_screen.dart';
 import 'study_program_curriculum_screen.dart';
@@ -651,7 +652,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
                 child: Padding(padding: const EdgeInsets.only(right: 16.0), child: _tableCellHeader(AppHelper.translate('author').toUpperCase())),
               ),
               SizedBox(
-                width: 100,
+                width: 140, // PERBAIKAN: Diperlebar menjadi 140 agar tidak overflow
                 child: Align(alignment: Alignment.centerRight, child: _tableCellHeader(AppHelper.translate('actions').toUpperCase())),
               ),
             ],
@@ -771,7 +772,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
                   ),
                 ),
                 SizedBox(
-                  width: 100,
+                  width: 140, // PERBAIKAN: Diperlebar menjadi 140 agar cukup untuk 4 tombol
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
@@ -780,6 +781,26 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
                         color: primary,
                         tooltip: AppHelper.translate('curriculum'),
                         onTap: () => AppRoutes.pushGlobalScreen(child: StudyProgramCurriculumScreen(studyProgramId: program.id)),
+                      ),
+                      const SizedBox(width: 6),
+                      // TOMBOL SHARE BARU
+                      _buildActionButton(
+                        icon: EvaIcons.shareOutline,
+                        color: Colors.green,
+                        tooltip: 'Share',
+                        onTap: () => ShareStudyProgramBottomSheet.show(
+                          context,
+                          studyProgram: program,
+                          onShare: (teacher, subject, classIds) {
+                            controller.shareStudyProgram(
+                              sourceProgram: program,
+                              targetTeacher: teacher,
+                              targetSubject: subject,
+                              selectedClassIds: classIds,
+                              context: context,
+                            );
+                          },
+                        ),
                       ),
                       const SizedBox(width: 6),
                       _buildActionButton(
@@ -873,6 +894,21 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
                 onSelected: (value) async {
                   if (value == 'curriculum') {
                     AppRoutes.pushGlobalScreen(child: StudyProgramCurriculumScreen(studyProgramId: program.id));
+                  } else if (value == 'share') {
+                    // TAMPILKAN BOTTOM SHEET SHARE
+                    ShareStudyProgramBottomSheet.show(
+                      context,
+                      studyProgram: program,
+                      onShare: (teacher, subject, classIds) {
+                        controller.shareStudyProgram(
+                          sourceProgram: program,
+                          targetTeacher: teacher,
+                          targetSubject: subject,
+                          selectedClassIds: classIds,
+                          context: context,
+                        );
+                      },
+                    );
                   } else if (value == 'edit') {
                     final result = await AppRoutes.pushGlobalScreen(child: StudyProgramFormScreen(studyProgramId: program.id));
                     if (result != null) await controller.refreshData();
@@ -892,6 +928,21 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
                         ),
                         const SizedBox(width: 10),
                         Text(AppHelper.translate('curriculum'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                      ],
+                    ),
+                  ),
+                  // MENU SHARE BARU
+                  PopupMenuItem<String>(
+                    value: 'share',
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(color: Colors.green.withOpacity(0.08), borderRadius: BorderRadius.circular(8)),
+                          child: const Icon(EvaIcons.shareOutline, size: 14, color: Colors.green),
+                        ),
+                        const SizedBox(width: 10),
+                        const Text('Share', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
                       ],
                     ),
                   ),

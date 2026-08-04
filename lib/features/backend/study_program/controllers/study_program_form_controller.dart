@@ -7,7 +7,8 @@ import 'package:get/get.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:openai_dart/openai_dart.dart';
+import 'package:openai_dart/openai_dart.dart' hide Container;
+import 'package:skulhub/constans/app_constants.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
@@ -309,7 +310,8 @@ class StudyProgramFormController extends GetxController {
 
   Future<void> _initializeOpenAI() async {
     final apiKey = settingController.schoolSetting.value?.gptApiKey ?? '';
-    if (apiKey.isNotEmpty) openAIClient = OpenAIClient(apiKey: apiKey);
+    // [UPDATE] Menggunakan .withApiKey
+    if (apiKey.isNotEmpty) openAIClient = OpenAIClient.withApiKey(apiKey);
   }
 
   // --- GENERATE AI CONTENT ---
@@ -348,33 +350,30 @@ class StudyProgramFormController extends GetxController {
       $pdfContextPrompt
       ''';
 
-      final completion = await openAIClient!.createChatCompletion(
-        request: CreateChatCompletionRequest(
-          model: ChatCompletionModel.modelId('gpt-4o-mini'),
+      // [UPDATE] Memanggil chat.completions.create dengan ResponseFormat terbaru
+      final completion = await openAIClient!.chat.completions.create(
+        ChatCompletionCreateRequest(
+          model: gptModel,
           messages: [
-            ChatCompletionMessage.system(
-              content: 'Anda adalah seorang ahli pengembang kurikulum. Prioritaskan konten dari silabus jika disediakan. Hasil akhir harus menggunakan bahasa $language yang baik dan benar.',
-            ),
-            ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(prompt)),
+            ChatMessage.system('Anda adalah seorang ahli pengembang kurikulum. Prioritaskan konten dari silabus jika disediakan. Hasil akhir harus menggunakan bahasa $language yang baik dan benar.'),
+            ChatMessage.user(prompt),
           ],
           responseFormat: ResponseFormat.jsonSchema(
-            jsonSchema: JsonSchemaObject(
-              name: 'StudyProgram',
-              strict: true,
-              schema: {
-                'type': 'object',
-                'properties': {
-                  'title': {'type': 'string'},
-                  'brief_description': {'type': 'string'},
-                  'objectives': {
-                    'type': 'array',
-                    'items': {'type': 'string'},
-                  },
+            name: 'StudyProgram',
+            strict: true,
+            schema: {
+              'type': 'object',
+              'properties': {
+                'title': {'type': 'string'},
+                'brief_description': {'type': 'string'},
+                'objectives': {
+                  'type': 'array',
+                  'items': {'type': 'string'},
                 },
-                'required': ['title', 'brief_description', 'objectives'],
-                'additionalProperties': false,
               },
-            ),
+              'required': ['title', 'brief_description', 'objectives'],
+              'additionalProperties': false,
+            },
           ),
         ),
       );

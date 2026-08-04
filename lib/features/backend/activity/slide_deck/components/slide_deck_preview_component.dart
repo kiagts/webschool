@@ -157,9 +157,6 @@ class SlideDeckPreviewComponent extends StatelessWidget {
         );
       },
     );
-    // final slide = controller.slides[index];
-    // print('add image');
-    // controller.regenerateSlideImage(index, slide.imageQuery ?? slide.title, context);
   }
 
   void _deleteImage(int index) {
@@ -209,17 +206,45 @@ class SlideDeckPreviewComponent extends StatelessWidget {
       onChanged: (values) {
         controller.updateBoundingBox(index, category: 'title', size: values['size'], position: values['position']);
       },
-      child: Obx(
-        () => CustomTextEditor(
-          key: GlobalKey<CustomTextEditorState>(),
-          textController: controller.titleControllers[slide.id]!,
-          focusNode: controller.titleFocusNodes[slide.id]!,
-          textStyle: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 28, fontWeight: FontWeight.w700, color: Colors.black87),
-          maxLength: 50,
-          maxNewLines: 2,
-          placeholder: 'Enter slide title',
-          editableTextKey: controller.titleEditableTextKeys[slide.id]!,
-        ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final fontSize = AppHelper.calculateFontSize(
+            text: controller.titleControllers[slide.id]?.text ?? '',
+            constraints: constraints,
+            baseFontSize: 28.0,
+            minFontSize: 12.0,
+            maxFontSize: 40.0,
+            textScaleFactor: MediaQuery.textScaleFactorOf(context).clamp(0.4, 1.2),
+            multiplier: 150,
+          );
+
+          return FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.topLeft,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minWidth: constraints.maxWidth,
+                maxWidth: constraints.maxWidth,
+              ),
+              child: Obx(
+                () => CustomTextEditor(
+                  key: ValueKey('title_${slide.id}'), // Fix memory & focus loss issue vs GlobalKey
+                  textController: controller.titleControllers[slide.id]!,
+                  focusNode: controller.titleFocusNodes[slide.id]!,
+                  textStyle: Theme.of(context).textTheme.bodySmall!.copyWith(
+                    fontSize: fontSize,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.black87,
+                  ),
+                  maxLength: 50,
+                  maxNewLines: 2,
+                  placeholder: 'Enter slide title',
+                  editableTextKey: controller.titleEditableTextKeys[slide.id]!,
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
 
@@ -451,7 +476,6 @@ class SlideDeckPreviewComponent extends StatelessWidget {
                                               _showSlideBackgroundDialog(context, index);
                                             } else if (value == 'regenerate') {
                                               controller.showRegenerateDialog(context, index);
-                                              controller.regenerateSlide(index, context);
                                             } else if (value == 'delete') {
                                               controller.deleteSlide(index);
                                             } else if (value == 'add_image') {

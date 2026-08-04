@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:markdown_quill/markdown_quill.dart';
-import 'package:openai_dart/openai_dart.dart';
+import 'package:openai_dart/openai_dart.dart' hide Container;
 import 'package:file_picker/file_picker.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 import 'package:skulhub/constans/app_constants.dart';
@@ -98,7 +98,8 @@ class TextLessonFormController extends GetxController {
       final apiKey = settingsController.schoolSetting.value?.gptApiKey ?? '';
 
       if (apiKey.isNotEmpty) {
-        openAIClient = OpenAIClient(apiKey: apiKey);
+        // [UPDATE] Menggunakan .withApiKey
+        openAIClient = OpenAIClient.withApiKey(apiKey);
       }
     } catch (e) {
       debugPrint('Error initializing OpenAI: $e');
@@ -181,7 +182,7 @@ class TextLessonFormController extends GetxController {
       final language = selectedAiLanguage.value;
       final topic = aiPromptController.text.trim();
 
-      // --- INJEKSI KONTEKS LEARNING UNIT ---[cite: 29]
+      // --- INJEKSI KONTEKS LEARNING UNIT ---
       String unitContextPrompt = "";
       if (hasLearningUnitContext) {
         unitContextPrompt =
@@ -225,14 +226,15 @@ class TextLessonFormController extends GetxController {
       5. Use bullet points (-) for lists.
       ''';
 
-      final completion = await openAIClient!.createChatCompletion(
-        request: CreateChatCompletionRequest(
-          model: ChatCompletionModel.modelId(gptModel),
+      // [UPDATE] Pemanggilan chat.completions.create dan penyederhanaan ChatMessage
+      final completion = await openAIClient!.chat.completions.create(
+        ChatCompletionCreateRequest(
+          model: gptModel,
           messages: [
-            ChatCompletionMessage.system(
-              content: 'You are an expert educational content creator. You output clean Markdown content only.',
+            ChatMessage.system(
+              'You are an expert educational content creator. You output clean Markdown content only.',
             ),
-            ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(prompt)),
+            ChatMessage.user(prompt),
           ],
           temperature: 1,
         ),

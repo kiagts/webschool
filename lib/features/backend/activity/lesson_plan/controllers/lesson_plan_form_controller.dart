@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:openai_dart/openai_dart.dart';
+import 'package:openai_dart/openai_dart.dart' hide Container;
 import 'package:file_picker/file_picker.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 import 'package:skulhub/constans/app_constants.dart';
@@ -96,7 +96,8 @@ class LessonPlanFormController extends GetxController {
       final apiKey = settingsController.schoolSetting.value?.gptApiKey ?? '';
 
       if (apiKey.isNotEmpty) {
-        openAIClient = OpenAIClient(apiKey: apiKey);
+        // [UPDATE] Menggunakan .withApiKey
+        openAIClient = OpenAIClient.withApiKey(apiKey);
       }
     } catch (e) {
       debugPrint('Error initializing OpenAI: $e');
@@ -168,7 +169,7 @@ class LessonPlanFormController extends GetxController {
       return;
     }
 
-    // Ubah validasi: sekarang boleh memproses jika Learning Unit memiliki deskripsi[cite: 26]
+    // Ubah validasi: sekarang boleh memproses jika Learning Unit memiliki deskripsi
     final hasLearningUnitContext = selectedLearningUnit.value?.briefDescription?.isNotEmpty == true;
 
     if (aiPromptController.text.trim().isEmpty && aiPdfContextText.value.isEmpty && !hasLearningUnitContext) {
@@ -192,7 +193,7 @@ class LessonPlanFormController extends GetxController {
         ''';
       }
 
-      // --- INJEKSI KONTEKS LEARNING UNIT ---[cite: 26]
+      // --- INJEKSI KONTEKS LEARNING UNIT ---
       String unitContextPrompt = "";
       if (hasLearningUnitContext) {
         unitContextPrompt =
@@ -236,44 +237,41 @@ class LessonPlanFormController extends GetxController {
       Ensure the tone is professional.
       ''';
 
-      final completion = await openAIClient!.createChatCompletion(
-        request: CreateChatCompletionRequest(
-          model: ChatCompletionModel.modelId(gptModel),
+      // [UPDATE] Menggunakan chat.completions.create, format parameter model, dan ResponseFormat JSON Schema flat
+      final completion = await openAIClient!.chat.completions.create(
+        ChatCompletionCreateRequest(
+          model: gptModel,
           messages: [
-            ChatCompletionMessage.system(
-              content: 'You are an expert curriculum developer. $linguisticInstruction',
-            ),
-            ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(prompt)),
+            ChatMessage.system('You are an expert curriculum developer. $linguisticInstruction'),
+            ChatMessage.user(prompt),
           ],
           responseFormat: ResponseFormat.jsonSchema(
-            jsonSchema: JsonSchemaObject(
-              name: 'LessonPlan',
-              strict: true,
-              schema: {
-                'type': 'object',
-                'properties': {
-                  'overview': {'type': 'string'},
-                  'objectives': {'type': 'string'},
-                  'materials': {'type': 'string'},
-                  'assessment': {'type': 'string'},
-                  'procedures': {
-                    'type': 'array',
-                    'items': {
-                      'type': 'object',
-                      'properties': {
-                        'title': {'type': 'string'},
-                        'description': {'type': 'string'},
-                        'duration': {'type': 'string'},
-                      },
-                      'required': ['title', 'description', 'duration'],
-                      'additionalProperties': false,
+            name: 'LessonPlan',
+            strict: true,
+            schema: {
+              'type': 'object',
+              'properties': {
+                'overview': {'type': 'string'},
+                'objectives': {'type': 'string'},
+                'materials': {'type': 'string'},
+                'assessment': {'type': 'string'},
+                'procedures': {
+                  'type': 'array',
+                  'items': {
+                    'type': 'object',
+                    'properties': {
+                      'title': {'type': 'string'},
+                      'description': {'type': 'string'},
+                      'duration': {'type': 'string'},
                     },
+                    'required': ['title', 'description', 'duration'],
+                    'additionalProperties': false,
                   },
                 },
-                'required': ['overview', 'objectives', 'materials', 'assessment', 'procedures'],
-                'additionalProperties': false,
               },
-            ),
+              'required': ['overview', 'objectives', 'materials', 'assessment', 'procedures'],
+              'additionalProperties': false,
+            },
           ),
         ),
       );

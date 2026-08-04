@@ -13,7 +13,6 @@ import 'package:skulhub/shared_components/responsive_builder.dart';
 
 import '../../../../models/schedule/academic_schedule_model.dart';
 import '../controllers/schedule_management_controller.dart';
-import 'schedule_management_screen_full.dart';
 
 class ScheduleManagementScreen extends StatefulWidget {
   const ScheduleManagementScreen({super.key});
@@ -27,7 +26,6 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
 
   // Design Constants — futuristic palette
   static const Color _accentCyan = Color(0xFF00D4FF);
-  static const Color _accentColor = Color(0xFFE56A63);
 
   // Cell sizing — calculated dynamically via LayoutBuilder
   final double _timeColWidth = 68.0;
@@ -112,7 +110,6 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
   }
 
   PreferredSizeWidget _buildAppBar(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return AppBar(
       title: Row(
         mainAxisSize: MainAxisSize.min,
@@ -291,7 +288,7 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
               scrollDirection: Axis.horizontal,
               physics: const NeverScrollableScrollPhysics(),
               child: Obx(
-                    () => Row(
+                () => Row(
                   children: controller.classes.map((className) {
                     return _buildHeaderCell(context, className);
                   }).toList(),
@@ -451,7 +448,7 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
             mainAxisSize: MainAxisSize.min,
             children: List.generate(
               controller.classes.length,
-                  (colIndex) => _buildSlot(controller, rowIndex, colIndex, context, dayConfig.day, slotIndex + 1),
+              (colIndex) => _buildSlot(controller, rowIndex, colIndex, context, dayConfig.day, slotIndex + 1),
             ),
           ),
         );
@@ -619,7 +616,7 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
             mainAxisAlignment: MainAxisAlignment.center,
             children: List.generate(
               3,
-                  (_) => Padding(
+              (_) => Padding(
                 padding: const EdgeInsets.symmetric(vertical: 1.5),
                 child: Container(width: 14, height: 1.5, color: Theme.of(context).hintColor.withOpacity(0.4)),
               ),
@@ -748,7 +745,7 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
           int teacherRemaining = 0;
           for (var a in assignments) {
             teacherTotal += a.weeklyMeetings ?? 0;
-            teacherRemaining += controller.getRemainingHours(teacherId, a.classroomId!);
+            teacherRemaining += controller.getRemainingHours(teacherId, a.subjectId!, a.classroomId!);
           }
           final bool isFullyAssigned = teacherRemaining <= 0;
 
@@ -875,64 +872,64 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
             child: Center(
               child: isEmpty
                   ? Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    '$shortDay-$slotNum',
-                    style: TextStyle(
-                      fontSize: 7.5,
-                      fontWeight: FontWeight.w500,
-                      color: Theme.of(context).disabledColor.withOpacity(0.25),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    className,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 6.5,
-                      color: Theme.of(context).disabledColor.withOpacity(0.20),
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              )
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          '$shortDay-$slotNum',
+                          style: TextStyle(
+                            fontSize: 7.5,
+                            fontWeight: FontWeight.w500,
+                            color: Theme.of(context).disabledColor.withOpacity(0.25),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          className,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 6.5,
+                            color: Theme.of(context).disabledColor.withOpacity(0.20),
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    )
                   : Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    teacherCode,
-                    style: TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.w700,
-                      color: isDark ? Colors.white.withOpacity(0.85) : Colors.black.withOpacity(0.8),
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          teacherCode,
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                            color: isDark ? Colors.white.withOpacity(0.85) : Colors.black.withOpacity(0.8),
+                          ),
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 3),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                          decoration: BoxDecoration(
+                            color: isDark ? Colors.black.withOpacity(0.25) : Colors.white.withOpacity(0.45),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            subjectCode,
+                            style: TextStyle(
+                              fontSize: 7,
+                              fontWeight: FontWeight.w600,
+                              color: isDark ? Colors.white.withOpacity(0.65) : Colors.black.withOpacity(0.7),
+                            ),
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
                     ),
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 3),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                    decoration: BoxDecoration(
-                      color: isDark ? Colors.black.withOpacity(0.25) : Colors.white.withOpacity(0.45),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      subjectCode,
-                      style: TextStyle(
-                        fontSize: 7,
-                        fontWeight: FontWeight.w600,
-                        color: isDark ? Colors.white.withOpacity(0.65) : Colors.black.withOpacity(0.7),
-                      ),
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
             ),
           ),
         );
@@ -957,29 +954,29 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
             child: isEmpty
                 ? null
                 : Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    teacherCode,
-                    style: TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.w700,
-                      color: isDark ? Colors.white.withOpacity(0.9) : Colors.black.withOpacity(0.85),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          teacherCode,
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                            color: isDark ? Colors.white.withOpacity(0.9) : Colors.black.withOpacity(0.85),
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          subjectCode,
+                          style: TextStyle(
+                            fontSize: 7,
+                            fontWeight: FontWeight.w600,
+                            color: isDark ? Colors.white.withOpacity(0.7) : Colors.black.withOpacity(0.7),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 3),
-                  Text(
-                    subjectCode,
-                    style: TextStyle(
-                      fontSize: 7,
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? Colors.white.withOpacity(0.7) : Colors.black.withOpacity(0.7),
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ),
         );
 
@@ -1031,7 +1028,7 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
     String targetClassroomId = controller.classrooms.entries.firstWhere((entry) => entry.value.name == controller.classes[colIndex]).key;
 
     TeachingAssignmentModel? assignment = controller.availableAssignments.firstWhereOrNull(
-          (a) => a.teacherId == data.teacherId && a.classroomId == data.classroomId,
+      (a) => a.teacherId == data.teacherId && a.subjectId == data.subjectId && a.classroomId == data.classroomId,
     );
 
     if (assignment == null) return;
@@ -1054,7 +1051,7 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
       return;
     }
 
-    String key = '${assignment.teacherId}:${assignment.classroomId}';
+    String key = '${assignment.teacherId}:${assignment.subjectId}:${assignment.classroomId}';
     int currentCount = controller.teacherAssignmentCounts[key] ?? 0;
     int maxMeetings = assignment.weeklyMeetings ?? 0;
 
@@ -1085,7 +1082,7 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
         for (int c = 0; c < controller.classes.length; c++) {
           final slot = controller.schedule[r][c].value;
           if (!slot.isEmpty) {
-            String k = '${slot.teacherId}:${slot.classroomId}';
+            String k = '${slot.teacherId}:${slot.subjectId}:${slot.classroomId}';
             controller.teacherAssignmentCounts[k] = (controller.teacherAssignmentCounts[k] ?? 0) + 1;
           }
         }
@@ -1103,7 +1100,7 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
     final subjectName = '${controller.subjects[assignment.subjectId!]?.name} ($subjectCode)';
     final classroomName = controller.classrooms[assignment.classroomId!]?.name ?? 'Unknown';
 
-    final remainingHours = controller.getRemainingHours(assignment.teacherId!, assignment.classroomId!);
+    final remainingHours = controller.getRemainingHours(assignment.teacherId!, assignment.subjectId!, assignment.classroomId!);
     final totalHours = assignment.weeklyMeetings ?? 0;
     final isExhausted = remainingHours <= 0;
 
@@ -1310,7 +1307,7 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
               boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 20, offset: const Offset(0, 6))],
             ),
             child: Obx(
-                  () => Text(
+              () => Text(
                 controller.operationStatus.value.isNotEmpty ? controller.operationStatus.value : "Processing...",
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w600,

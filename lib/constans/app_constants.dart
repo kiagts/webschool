@@ -4,7 +4,7 @@ const kBorderRadius = 15.0;
 const kSpacing = 12.0;
 const desktopContentPadding = 200.0;
 
-const gptModel = "gpt-4o-mini";
+const gptModel = "gpt-5.6-luna"; //"gpt-4o-mini";
 const gptModelAlt = "gpt-4o-mini";
 
 const maxReadingMaterialSize = 5 * 1024 * 1024;

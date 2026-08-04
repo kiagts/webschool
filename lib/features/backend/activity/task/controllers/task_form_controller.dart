@@ -5,7 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
-import 'package:openai_dart/openai_dart.dart';
+import 'package:openai_dart/openai_dart.dart' hide Container;
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/constans/app_constants.dart';
@@ -461,7 +461,8 @@ class TaskFormController extends GetxController {
       final apiKey = settingsController.schoolSetting.value?.gptApiKey ?? '';
 
       if (apiKey.isNotEmpty) {
-        openAIClient = OpenAIClient(apiKey: apiKey);
+        // [UPDATE] Menggunakan .withApiKey
+        openAIClient = OpenAIClient.withApiKey(apiKey);
       }
     } catch (e) {
       debugPrint('Error initializing OpenAI: $e');
@@ -600,41 +601,38 @@ class TaskFormController extends GetxController {
          - For each item provide: 'criterion' (the name/description) and 'points' (integer max score).
       ''';
 
-      final completion = await openAIClient!.createChatCompletion(
-        request: CreateChatCompletionRequest(
-          model: ChatCompletionModel.modelId(gptModel), // Pastikan gptModel didefinisikan di constantamu (misal: 'gpt-4o-mini' atau 'gpt-3.5-turbo')
+      // [UPDATE] Menggunakan chat.completions.create dan ResponseFormat.jsonSchema terbaru
+      final completion = await openAIClient!.chat.completions.create(
+        ChatCompletionCreateRequest(
+          model: gptModel,
           messages: [
-            ChatCompletionMessage.system(
-              content: 'You are an expert academic educator. $linguisticInstruction',
-            ),
-            ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(prompt)),
+            ChatMessage.system('You are an expert academic educator. $linguisticInstruction'),
+            ChatMessage.user(prompt),
           ],
           responseFormat: ResponseFormat.jsonSchema(
-            jsonSchema: JsonSchemaObject(
-              name: 'TaskAssignment',
-              strict: true,
-              schema: {
-                'type': 'object',
-                'properties': {
-                  'title': {'type': 'string'},
-                  'instructions': {'type': 'string'},
-                  'rubricItems': {
-                    'type': 'array',
-                    'items': {
-                      'type': 'object',
-                      'properties': {
-                        'criterion': {'type': 'string'},
-                        'points': {'type': 'integer'},
-                      },
-                      'required': ['criterion', 'points'],
-                      'additionalProperties': false,
+            name: 'TaskAssignment',
+            strict: true,
+            schema: {
+              'type': 'object',
+              'properties': {
+                'title': {'type': 'string'},
+                'instructions': {'type': 'string'},
+                'rubricItems': {
+                  'type': 'array',
+                  'items': {
+                    'type': 'object',
+                    'properties': {
+                      'criterion': {'type': 'string'},
+                      'points': {'type': 'integer'},
                     },
+                    'required': ['criterion', 'points'],
+                    'additionalProperties': false,
                   },
                 },
-                'required': ['title', 'instructions', 'rubricItems'],
-                'additionalProperties': false,
               },
-            ),
+              'required': ['title', 'instructions', 'rubricItems'],
+              'additionalProperties': false,
+            },
           ),
         ),
       );

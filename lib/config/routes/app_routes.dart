@@ -8,6 +8,8 @@ import 'package:skulhub/features/backend/classroom/views/classroom_screen.dart';
 import 'package:skulhub/features/backend/dashboard/dashboard_wrapper.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/features/backend/event/views/event_screen.dart';
+import 'package:skulhub/features/backend/explore/competition/views/competition_detail_screen.dart';
+import 'package:skulhub/features/backend/explore/competition/views/competition_stage_detail_screen.dart';
 import 'package:skulhub/features/backend/explore/views/explore_screen.dart';
 import 'package:skulhub/features/backend/institution_attendance/wrappper/attendance_report_wrapper.dart';
 import 'package:skulhub/features/backend/management/master_management_dashboard.dart';
@@ -488,9 +490,40 @@ class AppRoutes {
           GoRoute(
             path: AppUrl.explore,
             pageBuilder: (context, state) => buildPageWithTransition(
-              ExploreScreen(),
+              const ExploreScreen(),
               state,
             ),
+            routes: [
+              GoRoute(
+                path: 'competition',
+                parentNavigatorKey: rootNavigatorKey,
+                pageBuilder: (context, state) {
+                  final String? id = state.uri.queryParameters['id'];
+                  return buildPageWithTransition(
+                    CompetitionDetailScreen(competitionId: id ?? '', key: Key(id ?? '')),
+                    state,
+                    type: TransitionType.slideFromRight,
+                  );
+                },
+              ),
+              GoRoute(
+                path: 'competition-stage',
+                parentNavigatorKey: rootNavigatorKey,
+                pageBuilder: (context, state) {
+                  final String compId = state.uri.queryParameters['compId'] ?? '';
+                  final String stageId = state.uri.queryParameters['stageId'] ?? '';
+                  return buildPageWithTransition(
+                    CompetitionStageDetailScreen(
+                      competitionId: compId,
+                      stageId: stageId,
+                      key: Key('${compId}_$stageId'),
+                    ),
+                    state,
+                    type: TransitionType.slideFromRight,
+                  );
+                },
+              ),
+            ],
           ),
         ],
       ),

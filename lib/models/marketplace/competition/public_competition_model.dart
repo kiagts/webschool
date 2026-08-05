@@ -121,4 +121,59 @@ class PublicCompetitionModel {
     if (exceptNull) jsonMap.removeWhere((key, value) => value == null);
     return jsonMap;
   }
+
+  // 🔹 METODE COPYWITH DITAMBAHKAN DI SINI
+  PublicCompetitionModel copyWith({
+    String? id,
+    String? userId,
+    String? title,
+    String? description,
+    String? bannerImage,
+    String? registrationLink,
+    double? fee,
+    bool? isFree,
+    bool? isPremium,
+    double? prizePool,
+    List<String>? targetAudience,
+    bool? isRestrictedToSchools,
+    List<String>? allowedSchoolIds,
+    Timestamp? startDate,
+    Timestamp? endDate,
+    String? organizer,
+    int? maxParticipants,
+    int? totalRegistered,
+    int? aliveParticipants,
+    int? currentActiveStage,
+    String? status,
+    Timestamp? createdAt,
+    Timestamp? updatedAt,
+    List? searchIndex,
+  }) {
+    return PublicCompetitionModel(
+      id: id ?? this.id,
+      userId: userId ?? this.userId,
+      title: title ?? this.title,
+      description: description ?? this.description,
+      bannerImage: bannerImage ?? this.bannerImage,
+      registrationLink: registrationLink ?? this.registrationLink,
+      fee: fee ?? this.fee,
+      isFree: isFree ?? this.isFree,
+      isPremium: isPremium ?? this.isPremium,
+      prizePool: prizePool ?? this.prizePool,
+      targetAudience: targetAudience ?? this.targetAudience,
+      isRestrictedToSchools: isRestrictedToSchools ?? this.isRestrictedToSchools,
+      allowedSchoolIds: allowedSchoolIds ?? this.allowedSchoolIds,
+      startDate: startDate ?? this.startDate,
+      endDate: endDate ?? this.endDate,
+      organizer: organizer ?? this.organizer,
+      maxParticipants: maxParticipants ?? this.maxParticipants,
+      totalRegistered: totalRegistered ?? this.totalRegistered,
+      aliveParticipants: aliveParticipants ?? this.aliveParticipants,
+      currentActiveStage: currentActiveStage ?? this.currentActiveStage,
+      status: status ?? this.status,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      searchIndex: searchIndex ?? this.searchIndex,
+    );
+  }
 }

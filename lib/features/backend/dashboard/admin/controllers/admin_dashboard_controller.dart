@@ -109,9 +109,9 @@ class AdminDashboardController extends GetxController {
 
   Future<void> _fetchStudentDemographics() async {
     try {
-      final maleFuture = dbRefs.userRef.where('role', isEqualTo: 'student').where('gender', isEqualTo: 'male').count().get();
-      final femaleFuture = dbRefs.userRef.where('role', isEqualTo: 'student').where('gender', isEqualTo: 'female').count().get();
-      final totalFuture = dbRefs.userRef.where('role', isEqualTo: 'student').count().get();
+      final maleFuture = dbRefs.userRef.where('schoolId', isEqualTo: dbRefs.schoolId.value).where('role', isEqualTo: 'student').where('gender', isEqualTo: 'male').count().get();
+      final femaleFuture = dbRefs.userRef.where('schoolId', isEqualTo: dbRefs.schoolId.value).where('role', isEqualTo: 'student').where('gender', isEqualTo: 'female').count().get();
+      final totalFuture = dbRefs.userRef.where('schoolId', isEqualTo: dbRefs.schoolId.value).where('role', isEqualTo: 'student').count().get();
 
       final results = await Future.wait([maleFuture, femaleFuture, totalFuture]);
 

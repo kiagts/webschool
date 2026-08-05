@@ -3,8 +3,10 @@ import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
+import 'package:go_router/go_router.dart'; // 🔹 DIPASTIKAN IMPORT GO_ROUTER
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:shimmer/shimmer.dart';
+import 'package:skulhub/config/routes/app_url.dart'; // 🔹 IMPORT APP URL
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/models/marketplace/competition/public_competition_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
@@ -410,14 +412,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
         return _buildShimmerGrid();
       }
 
-      // TODO: Tampilkan list sesuai kategori
-      // Jika kategori adalah exam, ebook, atau course, tampilkan Coming Soon
       final cat = controller.selectedCategory.value;
       if (cat == 'exam' || cat == 'ebook' || cat == 'course') {
         return _buildComingSoonState(cat);
       }
 
-      // Jika kategori adalah 'competition' atau 'all' (dan sementara items adalah kompetisi)
       if (controller.competitionItems.isEmpty) {
         return _buildEmptyState();
       }
@@ -556,7 +555,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 padding: const EdgeInsets.only(bottom: 12),
                 child: InkWell(
                   onTap: () {
-                    // Action detail
+                    // 🔹 NAVIGASI DETAIL DARI SIDEBAR TRENDING
+                    context.push('${AppUrl.explore}/competition?id=${item.id}');
                   },
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -762,7 +762,8 @@ class _CompetitionExploreCard extends StatelessWidget {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
                       onPressed: () {
-                        // Navigasi ke detail
+                        // 🔹 NAVIGASI DETAIL DARI KARTU GRID
+                        context.push('${AppUrl.explore}/competition?id=${item.id}');
                       },
                       child: const Text('View Detail', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
                     ),

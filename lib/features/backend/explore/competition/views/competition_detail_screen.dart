@@ -1,0 +1,880 @@
+import 'dart:ui';
+import 'package:easy_localization/easy_localization.dart';
+import 'package:eva_icons_flutter/eva_icons_flutter.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:go_router/go_router.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:skulhub/config/routes/app_url.dart';
+import 'package:skulhub/models/marketplace/competition/competition_stage_model.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
+
+import '../controllers/competition_detail_controller.dart';
+
+class CompetitionDetailScreen extends StatefulWidget {
+  final String competitionId;
+  const CompetitionDetailScreen({super.key, required this.competitionId});
+
+  @override
+  State<CompetitionDetailScreen> createState() => _CompetitionDetailScreenState();
+}
+
+class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with SingleTickerProviderStateMixin {
+  late final CompetitionDetailController controller;
+  late TabController _tabController;
+
+  final ScrollController _scrollController = ScrollController();
+  final showAppBarTitle = RxBool(false);
+
+  final Color _primarySoft = const Color(0xFF5B8DEF);
+  final Color _emeraldSoft = const Color(0xFF10B981);
+  final Color _roseSoft = const Color(0xFFE56A63);
+  final Color _amberSoft = const Color(0xFFF59E0B);
+  final Color _neonPurple = const Color(0xFF9D4EDD);
+
+  bool get _isDark => Theme.of(context).brightness == Brightness.dark;
+  Color get _cardBg => Theme.of(context).cardColor;
+  Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.05) : Theme.of(context).dividerColor.withOpacity(0.08);
+  Color get _textMain => Theme.of(context).colorScheme.onSurface;
+  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+    _tabController.addListener(() {
+      if (mounted) setState(() {});
+    });
+
+    controller = Get.put(CompetitionDetailController(competitionId: widget.competitionId), tag: widget.competitionId);
+
+    _scrollController.addListener(() {
+      if (_scrollController.hasClients) {
+        bool shouldShow = _scrollController.offset > 200;
+        if (showAppBarTitle.value != shouldShow) {
+          showAppBarTitle.value = shouldShow;
+        }
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    _tabController.dispose();
+    Get.delete<CompetitionDetailController>(tag: widget.competitionId);
+    super.dispose();
+  }
+
+  String _formatNumber(num? value) {
+    if (value == null) return '0';
+    return value.toStringAsFixed(0).replaceAll(RegExp(r'\B(?=(\d{3})+(?!\d))'), '.');
+  }
+
+  Future<void> _shareEvent() async {
+    final comp = controller.competition.value;
+    if (comp == null) return;
+    final url = '${AppHelper.getFullDomainSchema()}/explore/competition?id=${widget.competitionId}';
+    final subject = comp.title ?? 'Join this competition!';
+    await Share.share('Check out this amazing event: $subject\n$url', subject: subject);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    final double hPadding = isDesktop ? 32.0 : 16.0;
+
+    return Scaffold(
+      backgroundColor: _scaffoldBg,
+      appBar: _buildCompactAppBar(),
+      body: CustomScrollView(
+        controller: _scrollController,
+        slivers: [
+          SliverToBoxAdapter(
+            child: Obx(() {
+              if (controller.isLoading.value) return const SizedBox(height: 300, child: LoadingAnimationWidget());
+              if (controller.competition.value == null)
+                return SizedBox(
+                  height: 300,
+                  child: Center(
+                    child: Text('Competition not found.', style: TextStyle(color: _textSub)),
+                  ),
+                );
+
+              return Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1000),
+                  child: Container(
+                    height: MediaQuery.of(context).size.height,
+                    margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
+                    decoration: BoxDecoration(
+                      color: _cardBg,
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                      boxShadow: [if (isDesktop && !_isDark) BoxShadow(color: _primarySoft.withOpacity(0.1), blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10))],
+                      border: Border.all(color: _borderColor, width: 1),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                      child: CustomScrollView(
+                        physics: const BouncingScrollPhysics(),
+                        shrinkWrap: true,
+                        slivers: [
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(horizontal: hPadding, vertical: 24),
+                              child: _buildHeaderInfo(),
+                            ),
+                          ),
+                          SliverPersistentHeader(
+                            pinned: true,
+                            delegate: _SliverAppBarDelegate(
+                              TabBar(
+                                controller: _tabController,
+                                labelColor: _primarySoft,
+                                unselectedLabelColor: _textSub,
+                                indicatorColor: _primarySoft,
+                                indicatorSize: TabBarIndicatorSize.label,
+                                dividerColor: _borderColor,
+                                labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                                unselectedLabelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                                tabs: [
+                                  Tab(text: AppHelper.translate('overview').toTitleCase()),
+                                  const Tab(text: 'Stages & Rules'),
+                                ],
+                              ),
+                              _cardBg,
+                            ),
+                          ),
+                          SliverPadding(
+                            padding: EdgeInsets.symmetric(horizontal: hPadding, vertical: 24),
+                            sliver: _buildCurrentTabSliver(isDesktop),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ],
+      ),
+    );
+  }
+
+  PreferredSizeWidget _buildCompactAppBar() {
+    return AppBar(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: true,
+      iconTheme: IconThemeData(color: _textMain),
+      leading: IconButton(
+        onPressed: () {
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go(AppUrl.explore);
+          }
+        },
+        icon: const Icon(Remix.arrow_left_s_line, size: 22),
+      ),
+      title: Obx(() {
+        if (controller.isLoading.value) return const SizedBox.shrink();
+        return AnimatedOpacity(
+          opacity: showAppBarTitle.value ? 1.0 : 0.0,
+          duration: const Duration(milliseconds: 200),
+          child: Text(
+            (controller.competition.value?.title ?? 'COMPETITION').toUpperCase(),
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: _textSub, letterSpacing: 1.2),
+          ),
+        );
+      }),
+      actions: [
+        IconButton(
+          onPressed: _shareEvent,
+          icon: Icon(Remix.share_line, size: 20, color: _textSub),
+        ),
+        const SizedBox(width: 8),
+      ],
+    );
+  }
+
+  Widget _buildHeaderInfo() {
+    final comp = controller.competition.value!;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: AspectRatio(
+            aspectRatio: 21 / 9,
+            child: (comp.bannerImage != null && comp.bannerImage!.isNotEmpty) ? Image.network(comp.bannerImage!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _buildPlaceholderBanner()) : _buildPlaceholderBanner(),
+          ),
+        ),
+        const SizedBox(height: 20),
+        Text(
+          comp.title ?? 'Untitled Event',
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: _textMain, height: 1.2, letterSpacing: -0.2),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Icon(Remix.ri_verified_badge_fill, size: 16, color: Colors.blue.shade400),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                'Organized by ${comp.organizer ?? 'Unknown'}',
+                style: TextStyle(fontSize: 12, color: _textSub, fontWeight: FontWeight.w500),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          child: Row(
+            children: [
+              if (comp.isPremium == true) _buildCompactBadge(EvaIcons.star, 'Premium Event', _amberSoft),
+              if (comp.isPremium == true) const SizedBox(width: 8),
+              if (comp.isRestrictedToSchools == true) _buildCompactBadge(Remix.building_line, 'Restricted Access', _primarySoft) else _buildCompactBadge(Remix.earth_line, 'Public Event', _emeraldSoft),
+              const SizedBox(width: 8),
+              _buildCompactBadge(Remix.ticket_line, comp.isFree == true ? 'FREE REGISTRATION' : 'Rp ${_formatNumber(comp.fee)}', _primarySoft),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPlaceholderBanner() {
+    return Container(
+      color: _primarySoft.withOpacity(0.05),
+      child: Center(child: Icon(Remix.trophy_line, color: _primarySoft.withOpacity(0.3), size: 48)),
+    );
+  }
+
+  Widget _buildCompactBadge(IconData icon, String text, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withOpacity(_isDark ? 0.15 : 0.08),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withOpacity(0.2)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: color),
+          const SizedBox(width: 6),
+          Text(
+            text.toTitleCase(),
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCurrentTabSliver(bool isDesktop) {
+    switch (_tabController.index) {
+      case 0:
+        return _buildOverviewSliver(isDesktop);
+      case 1:
+        return _buildStagesSliver();
+      default:
+        return const SliverToBoxAdapter(child: SizedBox());
+    }
+  }
+
+  // ===========================================================================
+  // 1. OVERVIEW TAB
+  // ===========================================================================
+  Widget _buildOverviewSliver(bool isDesktop) {
+    final comp = controller.competition.value!;
+    return SliverToBoxAdapter(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: _buildInfoCard(icon: Remix.calendar_event_line, iconColor: _primarySoft, title: 'Start Date', value: comp.startDate != null ? DateFormat('dd MMM yyyy').format(comp.startDate!.toDate()) : '-', desc: 'Kickoff'),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _buildInfoCard(icon: Remix.flag_line, iconColor: _roseSoft, title: 'End Date', value: comp.endDate != null ? DateFormat('dd MMM yyyy').format(comp.endDate!.toDate()) : '-', desc: 'Closing'),
+              ),
+              if (isDesktop) const SizedBox(width: 12),
+              if (isDesktop)
+                Expanded(
+                  child: _buildInfoCard(icon: Remix.trophy_line, iconColor: _amberSoft, title: 'Prize Pool', value: 'Rp ${_formatNumber(comp.prizePool)}', desc: 'Total Rewards'),
+                ),
+            ],
+          ),
+          if (!isDesktop) ...[
+            const SizedBox(height: 12),
+            _buildInfoCard(icon: Remix.trophy_line, iconColor: _amberSoft, title: 'Prize Pool', value: 'Rp ${_formatNumber(comp.prizePool)}', desc: 'Total Rewards'),
+          ],
+
+          const SizedBox(height: 32),
+          Text(
+            'About this Competition',
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: _textMain),
+          ),
+          const SizedBox(height: 12),
+          Text(comp.description ?? 'No description provided.', style: TextStyle(fontSize: 13, height: 1.6, color: _textSub)),
+
+          const SizedBox(height: 24),
+          if (comp.targetAudience != null && comp.targetAudience!.isNotEmpty) ...[
+            Text(
+              'Who can join?',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: _textMain),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: comp.targetAudience!.map((aud) => _buildCompactBadge(Remix.user_smile_line, aud, _textSub)).toList(),
+            ),
+            const SizedBox(height: 32),
+          ],
+
+          _buildRegistrationCard(),
+          const SizedBox(height: 60),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInfoCard({required IconData icon, required Color iconColor, required String title, required String value, required String desc}) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: _isDark ? const Color(0xFF1E1E1E) : _cardBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(color: iconColor.withOpacity(0.15), borderRadius: BorderRadius.circular(10)),
+            child: Icon(icon, color: iconColor, size: 16),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            value,
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, letterSpacing: -0.5, color: _textMain),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 2),
+          Text(
+            title.toTitleCase(),
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _textMain),
+          ),
+          Text(desc, style: TextStyle(fontSize: 10, color: _textSub)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRegistrationCard() {
+    final comp = controller.competition.value;
+    if (comp == null) return const SizedBox.shrink();
+
+    final maxParts = comp.maxParticipants ?? 0;
+
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: _isDark ? const Color(0xFF1E1E1E) : _cardBg,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _borderColor),
+        boxShadow: [if (!_isDark) BoxShadow(color: _primarySoft.withOpacity(0.05), blurRadius: 20, offset: const Offset(0, 10))],
+      ),
+      child: Obx(() {
+        final registered = comp.totalRegistered ?? 0;
+        final isFull = maxParts > 0 && registered >= maxParts;
+        final isReg = controller.isRegistering.value;
+        final hasReg = controller.hasRegistered.value;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Remix.pass_valid_line, color: _primarySoft, size: 20),
+                const SizedBox(width: 8),
+                Text(
+                  'Enrollment Status',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: -0.2, color: _textMain),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Entry Fee',
+                  style: TextStyle(color: _textSub, fontSize: 13, fontWeight: FontWeight.w500),
+                ),
+                Text(
+                  comp.isFree == true ? 'FREE' : 'Rp ${_formatNumber(comp.fee)}',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _primarySoft),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            if (maxParts > 0) ...[
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Participants Filled',
+                    style: TextStyle(color: _textSub, fontSize: 13, fontWeight: FontWeight.w500),
+                  ),
+                  Text(
+                    '$registered / $maxParts',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textMain),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: LinearProgressIndicator(
+                  value: registered / maxParts,
+                  minHeight: 8,
+                  backgroundColor: Theme.of(context).dividerColor.withOpacity(0.1),
+                  valueColor: AlwaysStoppedAnimation<Color>(isFull ? _roseSoft : _primarySoft),
+                ),
+              ),
+            ] else ...[
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Current Warriors',
+                    style: TextStyle(color: _textSub, fontSize: 13, fontWeight: FontWeight.w500),
+                  ),
+                  Text(
+                    '$registered (No Limit)',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textMain),
+                  ),
+                ],
+              ),
+            ],
+
+            const SizedBox(height: 32),
+
+            if (hasReg)
+              Container(
+                width: double.infinity,
+                height: 54,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: [_primarySoft, _neonPurple]),
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [BoxShadow(color: _primarySoft.withOpacity(0.4), blurRadius: 20, offset: const Offset(0, 8))],
+                ),
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () => controller.showArenaTerminalBottomSheet(context),
+                    borderRadius: BorderRadius.circular(16),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Remix.rocket_2_fill, color: Colors.white, size: 20),
+                        const SizedBox(width: 10),
+                        const Text(
+                          'ACCESS ARENA',
+                          style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: 1.5),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              )
+            else
+              SizedBox(
+                width: double.infinity,
+                height: 54,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: isFull ? Colors.grey.shade400 : _primarySoft,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  ),
+                  onPressed: (isFull || isReg) ? null : () => controller.registerToCompetition(context),
+                  child: isReg ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5)) : Text(isFull ? 'QUOTA FULL' : 'ENROLL NOW', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
+                ),
+              ),
+          ],
+        );
+      }),
+    );
+  }
+
+  // ===========================================================================
+  // 2. STAGES TAB (COMPACT TIMELINE)
+  // ===========================================================================
+  Widget _buildStagesSliver() {
+    return Obx(() {
+      if (controller.stages.isEmpty) {
+        return SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 40),
+            child: Center(
+              child: Text('No stages configured yet.', style: TextStyle(fontSize: 12, color: _textSub)),
+            ),
+          ),
+        );
+      }
+
+      return SliverToBoxAdapter(
+        child: ListView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: EdgeInsets.zero,
+          itemCount: controller.stages.length,
+          itemBuilder: (context, index) {
+            final stage = controller.stages[index];
+            final bool isLast = index == controller.stages.length - 1;
+
+            bool isLocked = stage.requirePreviousStage == true && index > 0;
+            if (controller.currentParticipant.value != null && isLocked) {
+              final prevStageId = controller.stages[index - 1].id;
+              final prevLog = controller.currentParticipant.value!.stageLogs?.firstWhereOrNull((log) => log.stageId == prevStageId);
+              if (prevLog != null && (prevLog.status == 'passed' || prevLog.status == 'finished')) {
+                isLocked = false;
+              }
+            }
+
+            return _TimelineStageCard(
+              stage: stage,
+              index: index,
+              isLast: isLast,
+              isLocked: isLocked,
+              primaryColor: _primarySoft,
+              neonPurple: _neonPurple,
+              textMain: _textMain,
+              textSub: _textSub,
+              borderColor: _borderColor,
+              isMobile: ResponsiveBuilder.isMobile(context),
+              // 🔹 NAVIGASI TANPA fromBottomSheet flag
+              onTap: () => controller.navigateToStageDetail(context, stage.id!),
+            );
+          },
+        ),
+      );
+    });
+  }
+}
+
+// -----------------------------------------------------------------------------
+// SLIVER DELEGATE UNTUK PINNED TABBAR
+// -----------------------------------------------------------------------------
+class _SliverAppBarDelegate extends SliverPersistentHeaderDelegate {
+  _SliverAppBarDelegate(this._tabBar, this.backgroundColor);
+  final TabBar _tabBar;
+  final Color backgroundColor;
+
+  @override
+  double get minExtent => _tabBar.preferredSize.height;
+  @override
+  double get maxExtent => _tabBar.preferredSize.height;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    return Container(color: backgroundColor, child: _tabBar);
+  }
+
+  @override
+  bool shouldRebuild(_SliverAppBarDelegate oldDelegate) => false;
+}
+
+// =====================================================================
+// COMPACT STAGE TIMELINE CARD (CLICKABLE)
+// =====================================================================
+class _TimelineStageCard extends StatelessWidget {
+  final CompetitionStageModel stage;
+  final int index;
+  final bool isLast;
+  final bool isLocked;
+  final Color primaryColor;
+  final Color neonPurple;
+  final Color textMain;
+  final Color textSub;
+  final Color borderColor;
+  final bool isMobile;
+  final VoidCallback onTap;
+
+  const _TimelineStageCard({
+    required this.stage,
+    required this.index,
+    required this.isLast,
+    required this.isLocked,
+    required this.primaryColor,
+    required this.neonPurple,
+    required this.textMain,
+    required this.textSub,
+    required this.borderColor,
+    required this.isMobile,
+    required this.onTap,
+  });
+
+  String _formatCriteria(CompetitionStageModel stage) {
+    final criteria = stage.passingCriteriaType ?? 'global_score';
+    if (criteria.contains('score')) return 'Score ${stage.minimumScore ?? 0}';
+    if (criteria.contains('quota')) return 'Top ${stage.passingQuota ?? 0}';
+    if (criteria == 'room_winner') return 'Winner Only';
+    if (criteria == 'final_winner') return 'Finalist';
+    return 'Must Pass';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final double stepWidth = isMobile ? 30.0 : 40.0;
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final Color treeLineColor = isDark ? const Color(0xFF374151) : Colors.grey.shade300;
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // 🔹 TRUE TIMELINE LINE
+          SizedBox(
+            width: stepWidth,
+            child: CustomPaint(
+              painter: _VerticalTimelinePainter(
+                isLast: isLast,
+                lineColor: treeLineColor,
+                nodeColor: isLocked ? Theme.of(context).disabledColor.withOpacity(0.5) : neonPurple,
+                isGlow: !isLocked,
+              ),
+            ),
+          ),
+
+          // 🔹 COMPACT CARD DENGAN CLICK LISTENER
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 24.0, right: 4.0),
+              child: Opacity(
+                opacity: isLocked ? 0.5 : 1.0,
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: onTap,
+                    borderRadius: BorderRadius.circular(16),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).cardColor,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: borderColor, width: 1),
+                        boxShadow: [if (!isDark && !isLocked) BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4))],
+                      ),
+                      child: Padding(
+                        padding: EdgeInsets.all(isMobile ? 12.0 : 16.0),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: SizedBox(
+                                width: isMobile ? 64 : 80,
+                                height: isMobile ? 64 : 80,
+                                child: (stage.imageUrl != null && stage.imageUrl!.isNotEmpty)
+                                    ? Image.network(stage.imageUrl!, fit: BoxFit.cover, color: isLocked ? Colors.grey : null, colorBlendMode: isLocked ? BlendMode.saturation : null)
+                                    : Container(
+                                        decoration: BoxDecoration(
+                                          gradient: LinearGradient(colors: [primaryColor.withOpacity(0.2), primaryColor.withOpacity(0.05)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                                        ),
+                                        child: Icon(Remix.sword_line, color: primaryColor.withOpacity(0.5), size: 24),
+                                      ),
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                        decoration: BoxDecoration(color: isLocked ? Theme.of(context).dividerColor.withOpacity(0.1) : primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
+                                        child: Text(
+                                          'STAGE 0${index + 1}',
+                                          style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: isLocked ? textSub : primaryColor),
+                                        ),
+                                      ),
+
+                                      if (isLocked)
+                                        Row(
+                                          children: [
+                                            Icon(Remix.lock_2_fill, size: 12, color: textSub),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              'LOCKED',
+                                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.5, color: textSub),
+                                            ),
+                                          ],
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+
+                                  Text(
+                                    stage.title ?? 'Stage ${index + 1}',
+                                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: textMain),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+
+                                  if (stage.startDate != null || stage.endDate != null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 6.0),
+                                      child: Row(
+                                        children: [
+                                          Icon(Remix.calendar_event_line, size: 12, color: textSub),
+                                          const SizedBox(width: 4),
+                                          Expanded(
+                                            child: Text(
+                                              '${stage.startDate != null ? DateFormat('dd MMM yyyy').format(stage.startDate!.toDate()) : 'TBA'} - ${stage.endDate != null ? DateFormat('dd MMM yyyy').format(stage.endDate!.toDate()) : 'TBA'}',
+                                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: textSub),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+
+                                  if (stage.description != null && stage.description!.isNotEmpty) ...[
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      stage.description!,
+                                      style: TextStyle(fontSize: 11, color: textSub, height: 1.4),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+
+                                  const SizedBox(height: 10),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: [
+                                      if (stage.isTeamBased == true) _buildCompactBadge('Team', Remix.team_line, Colors.blue),
+                                      if (stage.isMultiplayer == true) _buildCompactBadge('Arena', Remix.sword_line, Colors.red),
+                                      if (stage.numberOfQuestion != null) _buildCompactBadge('${stage.numberOfQuestion} Q', Remix.question_answer_line, Colors.purple),
+                                      _buildCompactBadge(_formatCriteria(stage), Remix.medal_line, Colors.orange),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCompactBadge(String text, IconData icon, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: color.withOpacity(0.1)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 10, color: color),
+          const SizedBox(width: 4),
+          Text(
+            text,
+            style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: color),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// PAINTER UNTUK TIMELINE VERTIKAL DENGAN NODE
+// -----------------------------------------------------------------------------
+class _VerticalTimelinePainter extends CustomPainter {
+  final bool isLast;
+  final Color lineColor;
+  final Color nodeColor;
+  final bool isGlow;
+
+  _VerticalTimelinePainter({required this.isLast, required this.lineColor, required this.nodeColor, required this.isGlow});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final linePaint = Paint()
+      ..color = lineColor
+      ..strokeWidth = 2.0
+      ..style = PaintingStyle.stroke;
+
+    final nodePaint = Paint()
+      ..color = nodeColor
+      ..style = PaintingStyle.fill;
+
+    final double nodeY = 32.0;
+    final double centerX = size.width / 2;
+
+    canvas.drawLine(Offset(centerX, 0), Offset(centerX, size.height), linePaint);
+
+    if (isLast) {
+      final clearPaint = Paint()..blendMode = BlendMode.clear;
+      canvas.drawLine(Offset(centerX, nodeY), Offset(centerX, size.height), linePaint..color = Colors.transparent);
+      canvas.drawLine(Offset(centerX, 0), Offset(centerX, nodeY), linePaint..color = lineColor);
+    }
+
+    if (isGlow) {
+      final glowPaint = Paint()
+        ..color = nodeColor.withOpacity(0.3)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
+      canvas.drawCircle(Offset(centerX, nodeY), 6.0, glowPaint);
+    }
+
+    canvas.drawCircle(Offset(centerX, nodeY), 4.0, nodePaint);
+    canvas.drawCircle(Offset(centerX, nodeY), 1.5, Paint()..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}

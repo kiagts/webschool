@@ -1,4 +1,36 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:skulhub/utils/helpers/enum_helper.dart';
+
+// 🔹 Enum Aturan Kriteria Kelulusan Stage
+enum PassingCriteriaType {
+  global_score,
+  global_quota,
+  global_quota_time_sorted,
+  room_winner,
+  room_quota,
+  final_winner,
+}
+
+// 🔹 Enum Metode Perhitungan Skor Tim
+enum TeamScoringMethod {
+  average,
+  sum,
+  highest,
+}
+
+// 🔹 Enum Pembagian Anggota Tim
+enum TeamAssignmentMethod {
+  auto,
+  self_select,
+  admin_assigned,
+}
+
+// 🔹 Enum Pembagian Peserta ke Ruangan (Room)
+enum RoomAssignmentMethod {
+  auto,
+  self_select,
+  admin_assigned,
+}
 
 class CompetitionStageModel {
   final String? id;
@@ -8,7 +40,10 @@ class CompetitionStageModel {
   final String? description;
   final String? imageUrl;
   final String? referenceId;
-  final String? passingCriteriaType;
+
+  // 🔹 Tipe Enum untuk Kriteria Kelulusan
+  final PassingCriteriaType? passingCriteriaType;
+
   final int? passingQuota;
   final double? minimumScore;
   final Timestamp? startDate;
@@ -34,8 +69,10 @@ class CompetitionStageModel {
   // ==========================================
   final bool? isTeamBased;
   final int? teamSize;
-  final String? teamScoringMethod; // 'sum', 'average', 'highest'
-  final String? teamAssignmentMethod; // 🔹 BARU: 'auto', 'self_select', 'admin_assigned'
+
+  // 🔹 Tipe Enum untuk Konfigurasi Tim
+  final TeamScoringMethod? teamScoringMethod;
+  final TeamAssignmentMethod? teamAssignmentMethod;
 
   // ==========================================
   // MATCHMAKING & ARENA TANDING (ROOM)
@@ -44,7 +81,9 @@ class CompetitionStageModel {
   final bool? isBattleRoyale;
   final int? roomCapacity;
   final int? numberOfRooms;
-  final String? roomAssignmentMethod; // 'auto', 'self_select', 'admin_assigned'
+
+  // 🔹 Tipe Enum untuk Matchmaking Room
+  final RoomAssignmentMethod? roomAssignmentMethod;
 
   CompetitionStageModel({
     this.id,
@@ -54,7 +93,7 @@ class CompetitionStageModel {
     this.description,
     this.imageUrl,
     this.referenceId,
-    this.passingCriteriaType = 'global_score',
+    this.passingCriteriaType = PassingCriteriaType.global_score,
     this.passingQuota,
     this.minimumScore,
     this.startDate,
@@ -71,12 +110,12 @@ class CompetitionStageModel {
     this.isTeamBased = false,
     this.teamSize,
     this.teamScoringMethod,
-    this.teamAssignmentMethod = 'auto', // 🔹 Default
+    this.teamAssignmentMethod = TeamAssignmentMethod.auto,
     this.isMultiplayer = false,
     this.isBattleRoyale = false,
     this.roomCapacity,
     this.numberOfRooms,
-    this.roomAssignmentMethod = 'auto',
+    this.roomAssignmentMethod = RoomAssignmentMethod.auto,
   });
 
   factory CompetitionStageModel.fromFirestore(DocumentSnapshot document) {
@@ -100,7 +139,10 @@ class CompetitionStageModel {
       description: data['description'] as String?,
       imageUrl: data['image_url'] as String?,
       referenceId: data['reference_id'] as String?,
-      passingCriteriaType: data['passing_criteria_type'] as String? ?? 'global_score',
+
+      // 🔹 Parsing Enum via Static Helper
+      passingCriteriaType: passingCriteriaTypeEnum(data['passing_criteria_type'] as String?) ?? PassingCriteriaType.global_score,
+
       passingQuota: data['passing_quota'] as int?,
       minimumScore: (data['minimum_score'] as num?)?.toDouble(),
       startDate: safeTimestamp(data['start_date']),
@@ -116,17 +158,22 @@ class CompetitionStageModel {
       aiObjectTolerance: data['ai_object_tolerance'] as int?,
       isTeamBased: data['is_team_based'] as bool? ?? false,
       teamSize: data['team_size'] as int?,
-      teamScoringMethod: data['team_scoring_method'] as String?,
-      teamAssignmentMethod: data['team_assignment_method'] as String? ?? 'auto', // 🔹 Ambil dari DB
+
+      // 🔹 Parsing Enum via Static Helper
+      teamScoringMethod: teamScoringMethodEnum(data['team_scoring_method'] as String?),
+      teamAssignmentMethod: teamAssignmentMethodEnum(data['team_assignment_method'] as String?) ?? TeamAssignmentMethod.auto,
+
       isMultiplayer: data['is_multiplayer'] as bool? ?? false,
       isBattleRoyale: data['is_battle_royale'] as bool? ?? false,
       roomCapacity: data['room_capacity'] as int?,
       numberOfRooms: data['number_of_rooms'] as int?,
-      roomAssignmentMethod: data['room_assignment_method'] as String? ?? 'auto',
+
+      // 🔹 Parsing Enum via Static Helper
+      roomAssignmentMethod: roomAssignmentMethodEnum(data['room_assignment_method'] as String?) ?? RoomAssignmentMethod.auto,
     );
   }
 
-  Map<String, dynamic> toFirestore({bool exceptNull = false}) {
+  Map<String, dynamic> toFirestore() {
     final Map<String, dynamic> map = {
       'competition_id': competitionId,
       'stage_order': stageOrder,
@@ -134,7 +181,10 @@ class CompetitionStageModel {
       'description': description,
       'image_url': imageUrl,
       'reference_id': referenceId,
-      'passing_criteria_type': passingCriteriaType,
+
+      // 🔹 Convert Enum ke String sebelum disimpan ke DB
+      'passing_criteria_type': passingCriteriaTypeString(passingCriteriaType),
+
       'passing_quota': passingQuota,
       'minimum_score': minimumScore,
       'start_date': startDate,
@@ -150,15 +200,20 @@ class CompetitionStageModel {
       'ai_object_tolerance': aiObjectTolerance,
       'is_team_based': isTeamBased,
       'team_size': teamSize,
-      'team_scoring_method': teamScoringMethod,
-      'team_assignment_method': teamAssignmentMethod, // 🔹 Kirim ke DB
+
+      // 🔹 Convert Enum ke String
+      'team_scoring_method': teamScoringMethodString(teamScoringMethod),
+      'team_assignment_method': teamAssignmentMethodString(teamAssignmentMethod),
+
       'is_multiplayer': isMultiplayer,
       'is_battle_royale': isBattleRoyale,
       'room_capacity': roomCapacity,
       'number_of_rooms': numberOfRooms,
-      'room_assignment_method': roomAssignmentMethod,
+
+      // 🔹 Convert Enum ke String
+      'room_assignment_method': roomAssignmentMethodString(roomAssignmentMethod),
     };
-    if (exceptNull) map.removeWhere((key, value) => value == null);
+    map.removeWhere((key, value) => value == null);
     return map;
   }
 
@@ -170,7 +225,7 @@ class CompetitionStageModel {
     String? description,
     String? imageUrl,
     String? referenceId,
-    String? passingCriteriaType,
+    PassingCriteriaType? passingCriteriaType,
     int? passingQuota,
     double? minimumScore,
     Timestamp? startDate,
@@ -186,13 +241,13 @@ class CompetitionStageModel {
     int? aiObjectTolerance,
     bool? isTeamBased,
     int? teamSize,
-    String? teamScoringMethod,
-    String? teamAssignmentMethod,
+    TeamScoringMethod? teamScoringMethod,
+    TeamAssignmentMethod? teamAssignmentMethod,
     bool? isMultiplayer,
     bool? isBattleRoyale,
     int? roomCapacity,
     int? numberOfRooms,
-    String? roomAssignmentMethod,
+    RoomAssignmentMethod? roomAssignmentMethod,
   }) {
     return CompetitionStageModel(
       id: id ?? this.id,
@@ -219,7 +274,7 @@ class CompetitionStageModel {
       isTeamBased: isTeamBased ?? this.isTeamBased,
       teamSize: teamSize ?? this.teamSize,
       teamScoringMethod: teamScoringMethod ?? this.teamScoringMethod,
-      teamAssignmentMethod: teamAssignmentMethod ?? this.teamAssignmentMethod, // 🔹 Update Object
+      teamAssignmentMethod: teamAssignmentMethod ?? this.teamAssignmentMethod,
       isMultiplayer: isMultiplayer ?? this.isMultiplayer,
       isBattleRoyale: isBattleRoyale ?? this.isBattleRoyale,
       roomCapacity: roomCapacity ?? this.roomCapacity,
@@ -227,4 +282,26 @@ class CompetitionStageModel {
       roomAssignmentMethod: roomAssignmentMethod ?? this.roomAssignmentMethod,
     );
   }
+
+  // 🔹 Static Helper Functions yang terhubung ke EnumHelper
+  static PassingCriteriaType? passingCriteriaTypeEnum(String? value) {
+    // Penanganan backward compatibility jika ada data lama 'score' atau 'quota'
+    if (value == 'score') return PassingCriteriaType.global_score;
+    if (value == 'quota') return PassingCriteriaType.global_quota;
+    return EnumHelper.mapStringKey(PassingCriteriaType.values)[value];
+  }
+
+  static String? passingCriteriaTypeString(PassingCriteriaType? value) => EnumHelper.mapEnumKey(PassingCriteriaType.values)[value];
+
+  static TeamScoringMethod? teamScoringMethodEnum(String? value) => EnumHelper.mapStringKey(TeamScoringMethod.values)[value];
+
+  static String? teamScoringMethodString(TeamScoringMethod? value) => EnumHelper.mapEnumKey(TeamScoringMethod.values)[value];
+
+  static TeamAssignmentMethod? teamAssignmentMethodEnum(String? value) => EnumHelper.mapStringKey(TeamAssignmentMethod.values)[value];
+
+  static String? teamAssignmentMethodString(TeamAssignmentMethod? value) => EnumHelper.mapEnumKey(TeamAssignmentMethod.values)[value];
+
+  static RoomAssignmentMethod? roomAssignmentMethodEnum(String? value) => EnumHelper.mapStringKey(RoomAssignmentMethod.values)[value];
+
+  static String? roomAssignmentMethodString(RoomAssignmentMethod? value) => EnumHelper.mapEnumKey(RoomAssignmentMethod.values)[value];
 }

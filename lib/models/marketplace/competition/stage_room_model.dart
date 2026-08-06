@@ -1,21 +1,29 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:skulhub/utils/helpers/enum_helper.dart';
 
 // ==========================================
-// Sub-Model: Snapshot Peserta di dalam Room (Denormalisasi)
+// 🔹 Definisi Enum
+// ==========================================
+enum RoomParticipantStatus { ready, playing, finished, eliminated }
+
+enum RoomStatus { waiting, playing, finished }
+
+// ==========================================
+// Sub-Model: Snapshot Peserta di dalam Room
 // ==========================================
 class RoomParticipantSnapshot {
-  final String? participantId; // ID dokumen dari koleksi 'participants'
-  final String? userId; // ID asli user
+  final String? participantId;
+  final String? userId;
 
-  // 🔹 Denormalisasi Data Profil (Untuk UI Lobby & Leaderboard)
   final String? name;
   final String? avatarUrl;
   final String? schoolName;
 
-  // 🔹 Denormalisasi Data Live/Progres
   final double? score;
   final int? completionTimeSeconds;
-  final String? status; // 'ready', 'playing', 'finished', 'eliminated'
+
+  // 🔹 Tipe Enum untuk Status Peserta
+  final RoomParticipantStatus? status;
 
   RoomParticipantSnapshot({
     this.participantId,
@@ -25,7 +33,7 @@ class RoomParticipantSnapshot {
     this.schoolName,
     this.score = 0.0,
     this.completionTimeSeconds = 0,
-    this.status = 'ready',
+    this.status = RoomParticipantStatus.ready,
   });
 
   factory RoomParticipantSnapshot.fromMap(Map<String, dynamic> data) {
@@ -37,11 +45,13 @@ class RoomParticipantSnapshot {
       schoolName: data['school_name'] as String?,
       score: (data['score'] as num?)?.toDouble() ?? 0.0,
       completionTimeSeconds: data['completion_time_seconds'] as int? ?? 0,
-      status: data['status'] as String? ?? 'ready',
+
+      // 🔹 Parsing Enum via Static Helper
+      status: roomParticipantStatusEnum(data['status'] as String?) ?? RoomParticipantStatus.ready,
     );
   }
 
-  Map<String, dynamic> toMap({bool exceptNull = false}) {
+  Map<String, dynamic> toMap() {
     final Map<String, dynamic> map = {
       'participant_id': participantId,
       'user_id': userId,
@@ -50,9 +60,11 @@ class RoomParticipantSnapshot {
       'school_name': schoolName,
       'score': score,
       'completion_time_seconds': completionTimeSeconds,
-      'status': status,
+
+      // 🔹 Convert Enum ke String sebelum disimpan ke DB
+      'status': roomParticipantStatusString(status),
     };
-    if (exceptNull) map.removeWhere((key, value) => value == null);
+    map.removeWhere((key, value) => value == null);
     return map;
   }
 
@@ -64,7 +76,7 @@ class RoomParticipantSnapshot {
     String? schoolName,
     double? score,
     int? completionTimeSeconds,
-    String? status,
+    RoomParticipantStatus? status,
   }) {
     return RoomParticipantSnapshot(
       participantId: participantId ?? this.participantId,
@@ -77,6 +89,10 @@ class RoomParticipantSnapshot {
       status: status ?? this.status,
     );
   }
+
+  // 🔹 Static Helper Functions yang terhubung ke EnumHelper
+  static RoomParticipantStatus? roomParticipantStatusEnum(String? value) => EnumHelper.mapStringKey(RoomParticipantStatus.values)[value];
+  static String? roomParticipantStatusString(RoomParticipantStatus? value) => EnumHelper.mapEnumKey(RoomParticipantStatus.values)[value];
 }
 
 // ==========================================
@@ -86,18 +102,16 @@ class StageRoomModel {
   final String? id;
   final String? competitionId;
   final String? stageId;
-  final String? roomName; // Contoh: "Room Alpha", "Arena 01"
+  final String? roomName;
 
-  final int? roomCapacity; // Kapasitas maksimal ruangan ini
-
-  // 🔹 REVISI: Mengganti List<String> menjadi List dari Object Ter-denormalisasi
+  final int? roomCapacity;
   final List<RoomParticipantSnapshot>? participants;
 
-  // Status Live Pertandingan
-  final String? status; // 'waiting', 'playing', 'finished'
+  // 🔹 Tipe Enum untuk Status Live Pertandingan
+  final RoomStatus? status;
 
   final Timestamp? createdAt;
-  final Timestamp? startedAt; // Waktu ketika pertandingan di room ini dimulai
+  final Timestamp? startedAt;
   final Timestamp? endedAt;
 
   StageRoomModel({
@@ -107,7 +121,7 @@ class StageRoomModel {
     this.roomName,
     this.roomCapacity,
     this.participants,
-    this.status = 'waiting',
+    this.status = RoomStatus.waiting,
     this.createdAt,
     this.startedAt,
     this.endedAt,
@@ -126,7 +140,6 @@ class StageRoomModel {
       return null;
     }
 
-    // Parse list objek denormalisasi
     List<RoomParticipantSnapshot> parsedParticipants = [];
     if (data['participants'] != null && data['participants'] is List) {
       parsedParticipants = (data['participants'] as List).map((item) => RoomParticipantSnapshot.fromMap(item as Map<String, dynamic>)).toList();
@@ -139,26 +152,32 @@ class StageRoomModel {
       roomName: data['room_name'] as String?,
       roomCapacity: data['room_capacity'] as int?,
       participants: parsedParticipants,
-      status: data['status'] as String? ?? 'waiting',
+
+      // 🔹 Parsing Enum via Static Helper
+      status: roomStatusEnum(data['status'] as String?) ?? RoomStatus.waiting,
+
       createdAt: safeTimestamp(data['created_at']),
       startedAt: safeTimestamp(data['started_at']),
       endedAt: safeTimestamp(data['ended_at']),
     );
   }
 
-  Map<String, dynamic> toFirestore({bool exceptNull = false}) {
+  Map<String, dynamic> toFirestore() {
     final Map<String, dynamic> map = {
       'competition_id': competitionId,
       'stage_id': stageId,
       'room_name': roomName,
       'room_capacity': roomCapacity,
-      'participants': participants?.map((p) => p.toMap(exceptNull: exceptNull)).toList(),
-      'status': status,
+      'participants': participants?.map((p) => p.toMap()).toList(),
+
+      // 🔹 Convert Enum ke String sebelum disimpan ke DB
+      'status': roomStatusString(status),
+
       'created_at': createdAt ?? FieldValue.serverTimestamp(),
       'started_at': startedAt,
       'ended_at': endedAt,
     };
-    if (exceptNull) map.removeWhere((key, value) => value == null);
+    map.removeWhere((key, value) => value == null);
     return map;
   }
 
@@ -169,7 +188,7 @@ class StageRoomModel {
     String? roomName,
     int? roomCapacity,
     List<RoomParticipantSnapshot>? participants,
-    String? status,
+    RoomStatus? status,
     Timestamp? createdAt,
     Timestamp? startedAt,
     Timestamp? endedAt,
@@ -187,4 +206,8 @@ class StageRoomModel {
       endedAt: endedAt ?? this.endedAt,
     );
   }
+
+  // 🔹 Static Helper Functions yang terhubung ke EnumHelper
+  static RoomStatus? roomStatusEnum(String? value) => EnumHelper.mapStringKey(RoomStatus.values)[value];
+  static String? roomStatusString(RoomStatus? value) => EnumHelper.mapEnumKey(RoomStatus.values)[value];
 }

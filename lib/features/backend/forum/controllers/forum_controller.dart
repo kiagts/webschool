@@ -83,10 +83,8 @@ class ForumController extends GetxController {
       debugPrint('Berhasil menambahkan ${newTopics.length} topik baru!');
 
       // Opsional: tampilkan snackbar sukses jika diperlukan
-      // Get.snackbar('Sukses', 'Berhasil menambahkan topik forum');
     } catch (e) {
       debugPrint('Error inserting multiple topics: $e');
-      // Get.snackbar('Error', 'Gagal menambahkan topik: $e');
     } finally {
       isLoading.value = false;
     }

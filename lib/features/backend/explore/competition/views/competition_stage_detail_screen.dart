@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
+import 'package:skulhub/models/marketplace/competition/competition_stage_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
@@ -28,9 +30,10 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
   final Color _successColor = const Color(0xFF38ef7d);
   final Color _warningColor = const Color(0xFFFF9966);
 
-  final Color _rank1Color = const Color(0xFFFFD700);
-  final Color _rank2Color = const Color(0xFFC0C0C0);
-  final Color _rank3Color = const Color(0xFFCD7F32);
+  // Modern Podium Colors
+  final Color _rank1Color = const Color(0xFFFFD700); // Gold Neon
+  final Color _rank2Color = const Color(0xFFC0C0C0); // Silver Neon
+  final Color _rank3Color = const Color(0xFFCD7F32); // Bronze Neon
 
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
 
@@ -175,6 +178,9 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
     );
   }
 
+  // ===========================================================================
+  // 隼 OVERVIEW TAB
+  // ===========================================================================
   Widget _buildBriefingTab(bool isDesktop) {
     final stage = controller.stage.value!;
     return SingleChildScrollView(
@@ -213,14 +219,12 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
               _buildParameterCard(Remix.team_line, 'Mode', stage.isTeamBased == true ? 'Squad Deployment' : 'Solo Operative', isDesktop),
               _buildParameterCard(Remix.sword_line, 'Combat Type', stage.isMultiplayer == true ? 'Live Arena Matchmaking' : 'Standard Assessment', isDesktop),
               _buildParameterCard(Remix.shield_check_line, 'Proctoring', (stage.enableAiObjectDetection == true) ? 'AI Overwatch Active' : 'Standard Security', isDesktop),
-              _buildParameterCard(Remix.medal_line, 'Passing Rule', stage.passingCriteriaType?.replaceAll('_', ' ').toTitleCase() ?? 'Score Based', isDesktop),
+              _buildParameterCard(Remix.medal_line, 'Passing Rule', CompetitionStageModel.passingCriteriaTypeString(stage.passingCriteriaType)?.replaceAll('_', ' ').toTitleCase() ?? 'Score Based', isDesktop),
             ],
           ),
 
           const SizedBox(height: 48),
-
           Center(child: _buildDeploymentButton()),
-
           const SizedBox(height: 40),
         ],
       ),
@@ -260,6 +264,9 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
     );
   }
 
+  // ===========================================================================
+  // 隼 MODERN PODIUM & LEADERBOARD
+  // ===========================================================================
   Widget _buildLeaderboardTab() {
     return Obx(() {
       if (controller.leaderboard.isEmpty) {
@@ -275,194 +282,365 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
         );
       }
 
-      return ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      final isTeamBased = controller.stage.value?.isTeamBased ?? false;
+      final topParticipants = controller.leaderboard.take(3).toList();
+      final restParticipants = controller.leaderboard.skip(3).toList();
+
+      return CustomScrollView(
         physics: const BouncingScrollPhysics(),
-        itemCount: controller.leaderboard.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 10),
-        itemBuilder: (context, index) {
-          final p = controller.leaderboard[index];
-          final isMe = p.userId == controller.userId;
-
-          Color rankColor;
-          if (index == 0)
-            rankColor = _rank1Color;
-          else if (index == 1)
-            rankColor = _rank2Color;
-          else if (index == 2)
-            rankColor = _rank3Color;
-          else
-            rankColor = Theme.of(context).disabledColor;
-
-          return Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: isMe ? _primaryColor.withOpacity(0.08) : _cardBg,
-              borderRadius: BorderRadius.circular(12),
-              border: Border(
-                left: BorderSide(color: isMe ? _primaryColor : rankColor.withOpacity(0.5), width: 4),
-                top: BorderSide(color: _borderColor),
-                right: BorderSide(color: _borderColor),
-                bottom: BorderSide(color: _borderColor),
+        slivers: [
+          // 隼 PODIUM SECTION
+          if (topParticipants.isNotEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 32, 16, 24),
+                child: _buildModernPodium(topParticipants, isTeamBased),
               ),
-              boxShadow: [if (isMe) BoxShadow(color: _primaryColor.withOpacity(0.1), blurRadius: 10)],
             ),
-            child: Row(
-              children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: index < 3 ? _warningColor.withOpacity(0.1) : Theme.of(context).dividerColor.withOpacity(0.05),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: index < 3 ? _warningColor.withOpacity(0.5) : _borderColor),
-                  ),
-                  child: Text(
-                    '${index + 1}'.padLeft(2, '0'),
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: index < 3 ? _warningColor : Theme.of(context).disabledColor),
-                  ),
-                ),
-                const SizedBox(width: 14),
 
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: _borderColor,
-                    border: Border.all(color: isMe ? _primaryColor : Colors.transparent, width: 1.5),
-                    image: (p.avatarUrl != null && p.avatarUrl!.isNotEmpty) ? DecorationImage(image: NetworkImage(p.avatarUrl!), fit: BoxFit.cover) : null,
-                  ),
-                  child: (p.avatarUrl == null || p.avatarUrl!.isEmpty) ? Icon(Remix.user_smile_line, size: 18, color: Theme.of(context).disabledColor) : null,
-                ),
-                const SizedBox(width: 14),
+          // 隼 STANDARD LIST SECTION (RANK 4+)
+          if (restParticipants.isNotEmpty)
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              sliver: SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) {
+                    final p = restParticipants[index];
+                    final isMe = !isTeamBased && p.userId == controller.userId;
+                    final actualRank = index + 4;
 
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              (p.name != null && p.name!.isNotEmpty) ? p.name! : 'Unknown Operative',
-                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: isMe ? _primaryColor : _textMain),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          if (isMe) ...[
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                              decoration: BoxDecoration(color: _primaryColor, borderRadius: BorderRadius.circular(4)),
-                              child: const Text(
-                                'YOU',
-                                style: TextStyle(fontSize: 8, fontWeight: FontWeight.w700, color: Colors.white, letterSpacing: 0.5),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        (p.schoolName != null && p.schoolName!.isNotEmpty) ? p.schoolName! : 'Unknown Affiliation',
-                        style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 12.0),
+                      child: _buildLeaderboardRow(p, actualRank, isMe, isTeamBased),
+                    );
+                  },
+                  childCount: restParticipants.length,
                 ),
-
-                const SizedBox(width: 8),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      '${p.accumulativeScore?.toInt() ?? 0}',
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: isMe ? _primaryColor : _textMain),
-                    ),
-                    const Text(
-                      'PTS',
-                      style: TextStyle(fontSize: 8, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: Colors.grey),
-                    ),
-                  ],
-                ),
-              ],
+              ),
             ),
-          );
-        },
+
+          const SliverToBoxAdapter(child: SizedBox(height: 40)),
+        ],
       );
     });
   }
 
+  Widget _buildModernPodium(List<CompetitionParticipantModel> topParticipants, bool isTeamBased) {
+    CompetitionParticipantModel? rank1 = topParticipants.isNotEmpty ? topParticipants[0] : null;
+    CompetitionParticipantModel? rank2 = topParticipants.length > 1 ? topParticipants[1] : null;
+    CompetitionParticipantModel? rank3 = topParticipants.length > 2 ? topParticipants[2] : null;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (rank2 != null) Expanded(child: _buildPodiumPillar(rank2, 2, _rank2Color, 150, isTeamBased)),
+        if (rank2 != null) const SizedBox(width: 10),
+
+        if (rank1 != null) Expanded(child: _buildPodiumPillar(rank1, 1, _rank1Color, 190, isTeamBased)),
+
+        if (rank3 != null) const SizedBox(width: 10),
+        if (rank3 != null) Expanded(child: _buildPodiumPillar(rank3, 3, _rank3Color, 130, isTeamBased)),
+      ],
+    );
+  }
+
+  Widget _buildPodiumPillar(CompetitionParticipantModel p, int rank, Color color, double height, bool isTeamBased) {
+    final isMe = !isTeamBased && p.userId == controller.userId;
+
+    final primaryName = isTeamBased ? (p.schoolName ?? 'Squad Unknown') : (p.name ?? 'Operative');
+    final subName = isTeamBased ? 'Score Aggregated' : (p.schoolName ?? 'No Affiliation');
+
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        if (rank == 1)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8.0),
+            child: Icon(Remix.vip_crown_fill, color: color, size: 28),
+          ),
+
+        Container(
+          width: rank == 1 ? 64 : 48,
+          height: rank == 1 ? 64 : 48,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: _cardBg,
+            border: Border.all(color: color, width: rank == 1 ? 3 : 2),
+            boxShadow: [BoxShadow(color: color.withOpacity(0.4), blurRadius: 15, spreadRadius: 1)],
+            image: (p.avatarUrl != null && p.avatarUrl!.isNotEmpty) ? DecorationImage(image: NetworkImage(p.avatarUrl!), fit: BoxFit.cover) : null,
+          ),
+          child: (p.avatarUrl == null || p.avatarUrl!.isEmpty) ? Icon(isTeamBased ? Remix.shield_star_line : Remix.user_smile_line, size: rank == 1 ? 28 : 20, color: color) : null,
+        ),
+        const SizedBox(height: 12),
+
+        Container(
+          width: double.infinity,
+          height: height,
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+          decoration: BoxDecoration(
+            color: color.withOpacity(0.05),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+            border: Border.all(color: color.withOpacity(0.5), width: 1.5),
+            boxShadow: [
+              BoxShadow(
+                color: color.withOpacity(0.15),
+                blurRadius: 20,
+                offset: const Offset(0, -5),
+              ),
+            ],
+          ),
+          child: Column(
+            children: [
+              Text(
+                '#$rank',
+                style: TextStyle(fontSize: rank == 1 ? 24 : 18, fontWeight: FontWeight.w900, color: color, letterSpacing: -0.5),
+              ),
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                child: Text(
+                  primaryName,
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _textMain),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subName,
+                style: TextStyle(fontSize: 9, color: Theme.of(context).disabledColor),
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const Spacer(),
+
+              if (isMe)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(color: _primaryColor, borderRadius: BorderRadius.circular(4)),
+                  child: const Text(
+                    'YOU',
+                    style: TextStyle(fontSize: 8, fontWeight: FontWeight.w700, color: Colors.white, letterSpacing: 0.5),
+                  ),
+                ),
+
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(color: color.withOpacity(0.15), borderRadius: BorderRadius.circular(8)),
+                child: Text(
+                  '${p.accumulativeScore?.toInt() ?? 0} PTS',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: color),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLeaderboardRow(CompetitionParticipantModel p, int rank, bool isMe, bool isTeamBased) {
+    final primaryName = isTeamBased ? (p.schoolName ?? 'Squad Unknown') : (p.name ?? 'Operative');
+    final subName = isTeamBased ? 'Score Aggregated' : (p.schoolName ?? 'No Affiliation');
+
+    return Container(
+      padding: const EdgeInsets.only(right: 12, top: 10, bottom: 10),
+      decoration: BoxDecoration(
+        color: isMe ? _primaryColor.withOpacity(0.08) : _cardBg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: isMe ? _primaryColor.withOpacity(0.4) : _borderColor),
+        boxShadow: [if (isMe) BoxShadow(color: _primaryColor.withOpacity(0.1), blurRadius: 10)],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 4,
+            height: 40,
+            decoration: BoxDecoration(
+              color: isMe ? _primaryColor : Theme.of(context).disabledColor.withOpacity(0.2),
+              borderRadius: const BorderRadius.horizontal(right: Radius.circular(4)),
+            ),
+          ),
+          const SizedBox(width: 10),
+
+          SizedBox(
+            width: 32,
+            child: Text(
+              '$rank'.padLeft(2, '0'),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Theme.of(context).disabledColor),
+              textAlign: TextAlign.center,
+            ),
+          ),
+          const SizedBox(width: 8),
+
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: _borderColor,
+              border: Border.all(color: isMe ? _primaryColor : Colors.transparent, width: 1.5),
+              image: (p.avatarUrl != null && p.avatarUrl!.isNotEmpty) ? DecorationImage(image: NetworkImage(p.avatarUrl!), fit: BoxFit.cover) : null,
+            ),
+            child: (p.avatarUrl == null || p.avatarUrl!.isEmpty) ? Icon(isTeamBased ? Remix.shield_star_line : Remix.user_smile_line, size: 18, color: Theme.of(context).disabledColor) : null,
+          ),
+          const SizedBox(width: 14),
+
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        primaryName,
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: isMe ? _primaryColor : _textMain),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (isMe) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                        decoration: BoxDecoration(color: _primaryColor, borderRadius: BorderRadius.circular(4)),
+                        child: const Text(
+                          'YOU',
+                          style: TextStyle(fontSize: 8, fontWeight: FontWeight.w700, color: Colors.white, letterSpacing: 0.5),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subName,
+                  style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '${p.accumulativeScore?.toInt() ?? 0}',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: isMe ? _primaryColor : _textMain),
+              ),
+              const Text(
+                'PTS',
+                style: TextStyle(fontSize: 8, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: Colors.grey),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   // ===========================================================================
-  // 🔹 DEPLOYMENT BUTTON DENGAN INDIKATOR LOADING
+  // 隼 DEPLOYMENT BUTTON DENGAN INDIKATOR LOADING & LOCK STATUS
   // ===========================================================================
   Widget _buildDeploymentButton() {
     return Obx(() {
       final status = controller.currentParticipant.value?.survivalStatus ?? 'unknown';
       final logStatus = controller.userStageLog?.status;
 
+      final isLocked = controller.isLockedByPrerequisite;
+
       List<Color> btnGradient = [_primaryColor, _secondaryColor];
       String btnText = 'EXECUTE DEPLOYMENT';
       IconData btnIcon = Remix.terminal_box_fill;
       bool isDisabled = false;
+      String? noteMessage;
 
       if (status == 'eliminated') {
         btnGradient = [Theme.of(context).disabledColor, Colors.grey];
         btnText = 'ELIMINATED';
         btnIcon = Remix.prohibited_line;
         isDisabled = true;
-      } else if (logStatus == 'passed' || logStatus == 'failed' || logStatus == 'submitted') {
+      } else if (isLocked) {
+        btnGradient = [Colors.grey.shade600, Colors.grey.shade400];
+        btnText = 'MISSION LOCKED';
+        btnIcon = Remix.lock_2_fill;
+        isDisabled = true;
+        noteMessage = 'You must pass the previous stage to unlock this mission.';
+      } else if (logStatus == 'passed' || logStatus == 'failed' || logStatus == 'submitted' || logStatus == 'auto_submitted') {
         btnGradient = [_successColor, const Color(0xFF11998e)];
         btnText = 'MISSION COMPLETED';
         btnIcon = Remix.check_double_fill;
         isDisabled = true;
       }
 
-      // Jika controller sedang memproses navigasi
       if (controller.isStarting.value) {
         btnText = 'INITIALIZING...';
         isDisabled = true;
       }
 
-      return ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 320),
-        child: Container(
-          width: double.infinity,
-          height: 48,
-          decoration: BoxDecoration(
-            gradient: LinearGradient(colors: btnGradient, begin: Alignment.topLeft, end: Alignment.bottomRight),
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: [
-              if (!isDisabled && !controller.isStarting.value) BoxShadow(color: btnGradient.first.withOpacity(0.3), blurRadius: 15, offset: const Offset(0, 6)),
-            ],
-          ),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: isDisabled ? null : () => controller.startExecution(context),
-              borderRadius: BorderRadius.circular(12),
-              child: Center(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (controller.isStarting.value) const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) else Icon(btnIcon, color: Colors.white, size: 16),
-
-                    const SizedBox(width: 10),
-                    Text(
-                      btnText,
-                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.0),
+      return Column(
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: Container(
+              width: double.infinity,
+              height: 48,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: btnGradient, begin: Alignment.topLeft, end: Alignment.bottomRight),
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: [
+                  if (!isDisabled && !controller.isStarting.value) BoxShadow(color: btnGradient.first.withOpacity(0.3), blurRadius: 15, offset: const Offset(0, 6)),
+                ],
+              ),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: isDisabled ? null : () => controller.startExecution(context),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Center(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (controller.isStarting.value) const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) else Icon(btnIcon, color: Colors.white, size: 16),
+                        const SizedBox(width: 10),
+                        Text(
+                          btnText,
+                          style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.0),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
           ),
-        ),
+
+          if (noteMessage != null) ...[
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Remix.information_line, size: 14, color: _warningColor),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    noteMessage,
+                    style: TextStyle(fontSize: 11, color: _warningColor, fontWeight: FontWeight.w600),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
       );
     });
   }

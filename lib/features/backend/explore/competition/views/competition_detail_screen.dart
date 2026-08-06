@@ -642,11 +642,11 @@ class _TimelineStageCard extends StatelessWidget {
   });
 
   String _formatCriteria(CompetitionStageModel stage) {
-    final criteria = stage.passingCriteriaType ?? 'global_score';
-    if (criteria.contains('score')) return 'Score ${stage.minimumScore ?? 0}';
-    if (criteria.contains('quota')) return 'Top ${stage.passingQuota ?? 0}';
-    if (criteria == 'room_winner') return 'Winner Only';
-    if (criteria == 'final_winner') return 'Finalist';
+    final criteria = stage.passingCriteriaType ?? PassingCriteriaType.global_score;
+    if (CompetitionStageModel.passingCriteriaTypeString(criteria)!.contains('score')) return 'Score ${stage.minimumScore ?? 0}';
+    if (CompetitionStageModel.passingCriteriaTypeString(criteria)!.contains('quota')) return 'Top ${stage.passingQuota ?? 0}';
+    if (criteria == PassingCriteriaType.room_winner) return 'Winner Only';
+    if (criteria == PassingCriteriaType.final_winner) return 'Finalist';
     return 'Must Pass';
   }
 

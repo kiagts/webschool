@@ -1,4 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:skulhub/utils/helpers/enum_helper.dart';
+
+// 🔹 Definisikan Enum untuk status kompetisi
+enum CompetitionStatus { registration, draft, published, completed, cancelled }
 
 class PublicCompetitionModel {
   final String? id;
@@ -21,7 +25,10 @@ class PublicCompetitionModel {
   final int? totalRegistered;
   final int? aliveParticipants;
   final int? currentActiveStage;
-  final String? status;
+
+  // 🔹 Ubah tipe data menjadi CompetitionStatus
+  final CompetitionStatus? status;
+
   final Timestamp? createdAt;
   final Timestamp? updatedAt;
   final List? searchIndex;
@@ -47,7 +54,8 @@ class PublicCompetitionModel {
     this.totalRegistered = 0,
     this.aliveParticipants = 0,
     this.currentActiveStage = 0,
-    this.status = 'registration',
+    // 🔹 Default value menggunakan Enum
+    this.status = CompetitionStatus.registration,
     this.createdAt,
     this.updatedAt,
     this.searchIndex,
@@ -84,14 +92,17 @@ class PublicCompetitionModel {
       totalRegistered: data['total_registered'] as int? ?? 0,
       aliveParticipants: data['alive_participants'] as int? ?? 0,
       currentActiveStage: data['current_active_stage'] as int? ?? 0,
-      status: data['status'] as String? ?? 'registration',
+
+      // 🔹 Gunakan static helper untuk parsing dari Firestore
+      status: competitionStatusEnum(data['status'] as String?) ?? CompetitionStatus.registration,
+
       createdAt: safeTimestamp(data['created_at']),
       updatedAt: safeTimestamp(data['updated_at']),
       searchIndex: data['search_index'] as List?,
     );
   }
 
-  Map<String, dynamic> toFirestore({bool exceptNull = false}) {
+  Map<String, dynamic> toFirestore() {
     final Map<String, dynamic> jsonMap = {
       'id': id,
       'user_id': userId,
@@ -113,16 +124,18 @@ class PublicCompetitionModel {
       'total_registered': totalRegistered,
       'alive_participants': aliveParticipants,
       'current_active_stage': currentActiveStage,
-      'status': status,
+
+      // 🔹 Gunakan static helper untuk convert ke String sebelum disimpan
+      'status': competitionStatusString(status),
+
       'created_at': createdAt ?? FieldValue.serverTimestamp(),
       'updated_at': updatedAt ?? FieldValue.serverTimestamp(),
       'search_index': searchIndex,
     };
-    if (exceptNull) jsonMap.removeWhere((key, value) => value == null);
+    jsonMap.removeWhere((key, value) => value == null);
     return jsonMap;
   }
 
-  // 🔹 METODE COPYWITH DITAMBAHKAN DI SINI
   PublicCompetitionModel copyWith({
     String? id,
     String? userId,
@@ -144,7 +157,7 @@ class PublicCompetitionModel {
     int? totalRegistered,
     int? aliveParticipants,
     int? currentActiveStage,
-    String? status,
+    CompetitionStatus? status, // 🔹 Sesuaikan tipe parameter copyWith
     Timestamp? createdAt,
     Timestamp? updatedAt,
     List? searchIndex,
@@ -170,10 +183,14 @@ class PublicCompetitionModel {
       totalRegistered: totalRegistered ?? this.totalRegistered,
       aliveParticipants: aliveParticipants ?? this.aliveParticipants,
       currentActiveStage: currentActiveStage ?? this.currentActiveStage,
-      status: status ?? this.status,
+      status: status ?? this.status, // 🔹 Terapkan update status
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       searchIndex: searchIndex ?? this.searchIndex,
     );
   }
+
+  // 🔹 Static helper functions yang terhubung ke EnumHelper
+  static CompetitionStatus? competitionStatusEnum(String? value) => EnumHelper.mapStringKey(CompetitionStatus.values)[value];
+  static String? competitionStatusString(CompetitionStatus? value) => EnumHelper.mapEnumKey(CompetitionStatus.values)[value];
 }

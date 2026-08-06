@@ -1,4 +1,23 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:skulhub/utils/helpers/enum_helper.dart';
+
+// ==========================================
+// 🔹 Definisi Enum
+// ==========================================
+enum ParticipantStageStatus {
+  pending,
+  in_progress,
+  passed,
+  failed,
+  eliminated,
+  not_found,
+}
+
+enum SurvivalStatus {
+  alive,
+  eliminated,
+  winner,
+}
 
 // ==========================================
 // Sub-Model: Log Historis Peserta (Per Stage)
@@ -13,7 +32,10 @@ class ParticipantStageLogModel {
   final double? score;
   final int? completionTimeSeconds; // Waktu pengerjaan (untuk kuota berbasis waktu)
   final String? submissionUrl;
-  final String? status; // 'pending', 'in_progress', 'passed', 'failed', 'eliminated', 'not_found'
+
+  // 🔹 Tipe Enum untuk Status
+  final ParticipantStageStatus? status;
+
   final Timestamp? completedAt;
 
   // 🔹 Kunci gembok sesi ujian (Anti-Cheat Multiple Devices)
@@ -26,7 +48,7 @@ class ParticipantStageLogModel {
     this.score,
     this.completionTimeSeconds,
     this.submissionUrl,
-    this.status,
+    this.status = ParticipantStageStatus.pending,
     this.completedAt,
     this.examSessionId,
   });
@@ -49,13 +71,16 @@ class ParticipantStageLogModel {
       score: (data['score'] as num?)?.toDouble(),
       completionTimeSeconds: data['completion_time_seconds'] as int?,
       submissionUrl: data['submission_url'] as String?,
-      status: data['status'] as String?,
+
+      // 🔹 Parsing Enum via Static Helper
+      status: participantStageStatusEnum(data['status'] as String?) ?? ParticipantStageStatus.pending,
+
       completedAt: safeTimestamp(data['completed_at']),
       examSessionId: data['exam_session_id'] as String?,
     );
   }
 
-  Map<String, dynamic> toMap({bool exceptNull = false}) {
+  Map<String, dynamic> toMap() {
     final Map<String, dynamic> map = {
       'stage_id': stageId,
       'stage_order': stageOrder,
@@ -63,11 +88,14 @@ class ParticipantStageLogModel {
       'score': score,
       'completion_time_seconds': completionTimeSeconds,
       'submission_url': submissionUrl,
-      'status': status,
+
+      // 🔹 Convert Enum ke String sebelum disimpan ke DB
+      'status': participantStageStatusString(status),
+
       'completed_at': completedAt,
       'exam_session_id': examSessionId,
     };
-    if (exceptNull) map.removeWhere((key, value) => value == null);
+    map.removeWhere((key, value) => value == null);
     return map;
   }
 
@@ -78,7 +106,7 @@ class ParticipantStageLogModel {
     double? score,
     int? completionTimeSeconds,
     String? submissionUrl,
-    String? status,
+    ParticipantStageStatus? status,
     Timestamp? completedAt,
     String? examSessionId,
   }) {
@@ -94,6 +122,10 @@ class ParticipantStageLogModel {
       examSessionId: examSessionId ?? this.examSessionId,
     );
   }
+
+  // 🔹 Static Helper Functions yang terhubung ke EnumHelper
+  static ParticipantStageStatus? participantStageStatusEnum(String? value) => EnumHelper.mapStringKey(ParticipantStageStatus.values)[value];
+  static String? participantStageStatusString(ParticipantStageStatus? value) => EnumHelper.mapEnumKey(ParticipantStageStatus.values)[value];
 }
 
 // ==========================================
@@ -106,7 +138,6 @@ class CompetitionParticipantModel {
   // ==========================================
   // 🔹 DENORMALISASI DATA USER & INSTITUSI
   // ==========================================
-  // Menghindari query bercabang ke koleksi users / schools saat memuat leaderboard
   final String? participantNumber; // e.g., "067"
   final String? name;
   final String? email;
@@ -118,7 +149,10 @@ class CompetitionParticipantModel {
   // 🔹 STATUS KOMPETISI
   // ==========================================
   final int? currentStage;
-  final String? survivalStatus; // "alive", "eliminated", "winner"
+
+  // 🔹 Tipe Enum untuk Status Survival
+  final SurvivalStatus? survivalStatus;
+
   final double? accumulativeScore; // Total skor dari semua stage
 
   // --- Log Historis Stage ---
@@ -137,7 +171,7 @@ class CompetitionParticipantModel {
     this.schoolId,
     this.schoolName,
     this.currentStage = 1,
-    this.survivalStatus = 'alive',
+    this.survivalStatus = SurvivalStatus.alive,
     this.accumulativeScore = 0.0,
     this.stageLogs,
     this.joinedAt,
@@ -172,7 +206,10 @@ class CompetitionParticipantModel {
       schoolId: data['school_id'] as String?,
       schoolName: data['school_name'] as String?,
       currentStage: data['current_stage'] as int? ?? 1,
-      survivalStatus: data['survival_status'] as String? ?? 'alive',
+
+      // 🔹 Parsing Enum via Static Helper
+      survivalStatus: survivalStatusEnum(data['survival_status'] as String?) ?? SurvivalStatus.alive,
+
       accumulativeScore: (data['accumulative_score'] as num?)?.toDouble() ?? 0.0,
       stageLogs: parsedLogs,
       joinedAt: safeTimestamp(data['joined_at']),
@@ -180,7 +217,7 @@ class CompetitionParticipantModel {
     );
   }
 
-  Map<String, dynamic> toFirestore({bool exceptNull = false}) {
+  Map<String, dynamic> toFirestore() {
     final Map<String, dynamic> jsonMap = {
       'user_id': userId,
       'participant_number': participantNumber,
@@ -190,13 +227,16 @@ class CompetitionParticipantModel {
       'school_id': schoolId,
       'school_name': schoolName,
       'current_stage': currentStage,
-      'survival_status': survivalStatus,
+
+      // 🔹 Convert Enum ke String sebelum disimpan ke DB
+      'survival_status': survivalStatusString(survivalStatus),
+
       'accumulative_score': accumulativeScore,
-      'stage_logs': stageLogs?.map((log) => log.toMap(exceptNull: exceptNull)).toList(),
+      'stage_logs': stageLogs?.map((log) => log.toMap()).toList(),
       'joined_at': joinedAt ?? FieldValue.serverTimestamp(),
       'eliminated_at': eliminatedAt,
     };
-    if (exceptNull) jsonMap.removeWhere((key, value) => value == null);
+    jsonMap.removeWhere((key, value) => value == null);
     return jsonMap;
   }
 
@@ -210,7 +250,7 @@ class CompetitionParticipantModel {
     String? schoolId,
     String? schoolName,
     int? currentStage,
-    String? survivalStatus,
+    SurvivalStatus? survivalStatus,
     double? accumulativeScore,
     List<ParticipantStageLogModel>? stageLogs,
     Timestamp? joinedAt,
@@ -233,4 +273,8 @@ class CompetitionParticipantModel {
       eliminatedAt: eliminatedAt ?? this.eliminatedAt,
     );
   }
+
+  // 🔹 Static Helper Functions yang terhubung ke EnumHelper
+  static SurvivalStatus? survivalStatusEnum(String? value) => EnumHelper.mapStringKey(SurvivalStatus.values)[value];
+  static String? survivalStatusString(SurvivalStatus? value) => EnumHelper.mapEnumKey(SurvivalStatus.values)[value];
 }

@@ -405,14 +405,14 @@ class CompetitionDetailController extends GetxController {
 
     if (comp == null) return;
 
-    final userRole = user.role ?? 'student';
-    if (comp.targetAudience != null && comp.targetAudience!.isNotEmpty) {
-      final isAllowed = comp.targetAudience!.any((audience) => audience.toLowerCase() == userRole.toLowerCase());
-      if (!isAllowed) {
-        showFuturisticDialog(context: context, title: 'Registration Failed', message: 'This competition is exclusively tailored and not available for your role ($userRole).', isSuccess: false);
-        return;
-      }
-    }
+    // final userRole = user.role ?? 'student';
+    // if (comp.targetAudience != null && comp.targetAudience!.isNotEmpty) {
+    //   final isAllowed = comp.targetAudience!.any((audience) => audience.toLowerCase() == userRole.toLowerCase());
+    //   if (!isAllowed) {
+    //     showFuturisticDialog(context: context, title: 'Registration Failed', message: 'This competition is exclusively tailored and not available for your role ($userRole).', isSuccess: false);
+    //     return;
+    //   }
+    // }
 
     if (comp.isRestrictedToSchools == true) {
       final userSchoolId = user.schoolId;
@@ -441,7 +441,7 @@ class CompetitionDetailController extends GetxController {
         avatarUrl: user.image,
         schoolId: user.schoolId,
         currentStage: 1,
-        survivalStatus: 'alive',
+        survivalStatus: SurvivalStatus.alive,
         accumulativeScore: 0.0,
         joinedAt: Timestamp.now(),
       );

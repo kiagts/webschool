@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:skulhub/utils/helpers/enum_helper.dart';
 
-enum StageResultStatus { pending, playing, paused, disconnected, submitted, auto_submitted, suspended }
+enum StageResultStatus { pending, playing, paused, submitted, auto_submitted, suspended }
 
 StageResultStatus? stageResultStatusResponse(dynamic value) {
   Map data = EnumHelper.mapStringKey(StageResultStatus.values);
@@ -16,25 +16,40 @@ String? stageResultStatusRequest(StageResultStatus? value) {
 class StageResultAnswerModel {
   String questionId;
   List<dynamic> mcqAnswer;
+  List<dynamic> crosswordAnswer;
+  String? crosswordGrid;
   String subjectiveAnswer;
+  String answerFile;
   bool isCorrect;
+  bool inReview;
   double mark;
+  double maxMark;
 
   StageResultAnswerModel({
     required this.questionId,
     this.mcqAnswer = const [],
+    this.crosswordAnswer = const [],
+    this.crosswordGrid,
     this.subjectiveAnswer = '',
+    this.answerFile = '',
     this.isCorrect = false,
+    this.inReview = false,
     this.mark = 0.0,
+    this.maxMark = 0.0,
   });
 
   factory StageResultAnswerModel.fromMap(Map<String, dynamic> data) {
     return StageResultAnswerModel(
       questionId: data['questionId'] as String? ?? '',
       mcqAnswer: data['mcqAnswer'] is List ? List<dynamic>.from(data['mcqAnswer']) : [],
+      crosswordAnswer: data['crosswordAnswer'] is List ? List<dynamic>.from(data['crosswordAnswer']) : [],
+      crosswordGrid: data['crosswordGrid'] as String?,
       subjectiveAnswer: data['subjectiveAnswer'] as String? ?? '',
+      answerFile: data['answerFile'] as String? ?? '',
       isCorrect: data['isCorrect'] is bool ? data['isCorrect'] as bool : false,
+      inReview: data['inReview'] is bool ? data['inReview'] as bool : false,
       mark: double.tryParse('${data['mark']}') ?? 0.0,
+      maxMark: double.tryParse('${data['maxMark']}') ?? 0.0,
     );
   }
 
@@ -42,9 +57,14 @@ class StageResultAnswerModel {
     return {
       'questionId': questionId,
       'mcqAnswer': mcqAnswer,
+      'crosswordAnswer': crosswordAnswer,
+      'crosswordGrid': crosswordGrid,
       'subjectiveAnswer': subjectiveAnswer,
+      'answerFile': answerFile,
       'isCorrect': isCorrect,
+      'inReview': inReview,
       'mark': mark,
+      'maxMark': maxMark,
     };
   }
 }
@@ -53,7 +73,7 @@ class CompetitionStageResultModel {
   final String id;
   final String competitionId;
   final String stageId;
-  final String participantId; // Referensi ke ID CompetitionParticipantModel
+  final String participantId;
   final String userId;
 
   Timestamp? startAt;
@@ -66,8 +86,9 @@ class CompetitionStageResultModel {
   StageResultStatus status;
   bool isPaused;
   int suspiciousAttempts;
+  String proctorMessage;
 
-  List<String> questionIds;
+  List<dynamic> questionIds;
   List<StageResultAnswerModel> answers;
   String currentQuestionId;
 
@@ -88,6 +109,7 @@ class CompetitionStageResultModel {
     this.status = StageResultStatus.pending,
     this.isPaused = false,
     this.suspiciousAttempts = 0,
+    this.proctorMessage = '',
     this.questionIds = const [],
     this.answers = const [],
     this.currentQuestionId = '',
@@ -117,7 +139,8 @@ class CompetitionStageResultModel {
       status: stageResultStatusResponse(data['status']) ?? StageResultStatus.pending,
       isPaused: data['isPaused'] is bool ? data['isPaused'] as bool : false,
       suspiciousAttempts: int.tryParse('${data['suspiciousAttempts']}') ?? 0,
-      questionIds: data['questionIds'] is List ? List<String>.from(data['questionIds']) : [],
+      proctorMessage: data['proctorMessage'] as String? ?? '',
+      questionIds: data['questionIds'] is List ? List<dynamic>.from(data['questionIds']) : [],
       answers: parsedAnswers,
       currentQuestionId: data['currentQuestionId'] as String? ?? '',
       totalMark: double.tryParse('${data['totalMark']}') ?? 0.0,
@@ -139,6 +162,7 @@ class CompetitionStageResultModel {
       'status': stageResultStatusRequest(status),
       'isPaused': isPaused,
       'suspiciousAttempts': suspiciousAttempts,
+      'proctorMessage': proctorMessage,
       'questionIds': questionIds,
       'answers': answers.map((a) => a.toMap()).toList(),
       'currentQuestionId': currentQuestionId,

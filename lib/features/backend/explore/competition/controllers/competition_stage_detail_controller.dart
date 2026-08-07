@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -7,7 +8,6 @@ import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_stage_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
-
 import 'package:skulhub/features/backend/explore/competition/views/competition_player_screen.dart';
 import 'package:skulhub/utils/services/app_service.dart';
 
@@ -24,15 +24,14 @@ class CompetitionStageDetailController extends GetxController {
 
   final stage = Rxn<CompetitionStageModel>();
   final currentParticipant = Rxn<CompetitionParticipantModel>();
-  final leaderboard = RxList<CompetitionParticipantModel>([]);
 
+  final leaderboard = RxList<CompetitionParticipantModel>([]);
   final myTeamMembers = RxList<CompetitionParticipantModel>([]);
   final myRoomOpponents = RxList<CompetitionParticipantModel>([]);
 
   final isLoading = true.obs;
   final isStarting = false.obs;
 
-  // 🔹 Waktu Internet Sinkronisasi
   final currentTime = Rxn<DateTime>();
 
   bool get isLockedByPrerequisite {
@@ -49,6 +48,19 @@ class CompetitionStageDetailController extends GetxController {
     return false;
   }
 
+  // 🔹 VALIDASI UTAMA UNTUK UI INTERAKSI
+  bool get canInteractWithStage {
+    final participant = currentParticipant.value;
+    if (participant == null) return false;
+    if (participant.survivalStatus == SurvivalStatus.eliminated) return false;
+    if (isLockedByPrerequisite) return false;
+    return true;
+  }
+
+  ParticipantTeamModel? get currentStageTeam {
+    return currentParticipant.value?.assignedTeams?.firstWhereOrNull((t) => t.stageId == stageId);
+  }
+
   @override
   void onInit() {
     super.onInit();
@@ -60,21 +72,18 @@ class CompetitionStageDetailController extends GetxController {
     await Future.wait([
       fetchStageDetail(),
       fetchCurrentParticipant(),
-      _syncInternetTime(), // 🔹 Panggil sinkronisasi waktu
+      _syncInternetTime(),
     ]);
     await fetchLeaderboard();
     isLoading.value = false;
   }
 
-  // 🔹 FUNGSI SINKRONISASI WAKTU INTERNET
   Future<void> _syncInternetTime() async {
     try {
       final time = await AppService.getInternetTime();
       if (time != null) {
         currentTime.value = time;
       } else {
-        // Fallback ke local time jika internet service gagal,
-        // namun sebaiknya log peringatan
         currentTime.value = DateTime.now();
         debugPrint("Warning: AppService.getInternetTime() failed. Falling back to device time.");
       }
@@ -108,63 +117,83 @@ class CompetitionStageDetailController extends GetxController {
   }
 
   Future<void> fetchLeaderboard() async {
+    // ... [Tetap Sama Persis Seperti Implementasi Tim Leaderboard Terakhir Anda]
     try {
-      final snapshot = await dbRefs.competitionParticipantRef(competitionId).get();
-      List<CompetitionParticipantModel> validParticipants = [];
-
-      for (var doc in snapshot.docs) {
-        var p = CompetitionParticipantModel.fromFirestore(doc);
-        final stageLog = p.stageLogs?.firstWhereOrNull((log) => log.stageId == stageId);
-
-        if (stageLog != null) {
-          p = p.copyWith(accumulativeScore: stageLog.score ?? 0.0);
-          validParticipants.add(p);
-        }
-      }
+      final isTeamBased = stage.value?.isTeamBased ?? false;
+      final isMultiplayer = stage.value?.isMultiplayer ?? false;
 
       final currentUser = currentParticipant.value;
       final userLog = currentUser?.stageLogs?.firstWhereOrNull((log) => log.stageId == stageId);
-
-      if (stage.value?.isTeamBased == true && currentUser?.schoolId != null) {
-        myTeamMembers.value = validParticipants.where((p) => p.schoolId == currentUser!.schoolId).toList()..sort((a, b) => (b.accumulativeScore ?? 0.0).compareTo(a.accumulativeScore ?? 0.0));
-      }
-
-      if (stage.value?.isMultiplayer == true && userLog?.roomId != null) {
-        myRoomOpponents.value = validParticipants.where((p) {
-          final pLog = p.stageLogs?.firstWhereOrNull((l) => l.stageId == stageId);
-          return pLog?.roomId == userLog!.roomId;
-        }).toList()..sort((a, b) => (b.accumulativeScore ?? 0.0).compareTo(a.accumulativeScore ?? 0.0));
-      }
-
-      final isTeamBased = stage.value?.isTeamBased ?? false;
+      final userTeam = currentStageTeam;
 
       if (isTeamBased) {
-        Map<String, CompetitionParticipantModel> teamMap = {};
+        final teamSnap = await dbRefs.competitionTeamRef(competitionId, stageId).orderBy('accumulative_score', descending: true).limit(50).get();
 
-        for (var p in validParticipants) {
-          String teamKey = p.schoolId ?? p.schoolName ?? 'unknown_squad';
-          if (teamKey == 'unknown_squad' && p.schoolName == null) {
-            teamKey = p.id ?? 'unknown_participant';
-          }
+        List<CompetitionParticipantModel> mappedTeams = [];
+        for (var doc in teamSnap.docs) {
+          final data = doc.data() as Map<String, dynamic>;
+          mappedTeams.add(
+            CompetitionParticipantModel(
+              id: doc.id,
+              name: data['name'] as String? ?? 'Unknown Squad',
+              schoolName: data['name'] as String? ?? 'Unknown Squad',
+              accumulativeScore: (data['accumulative_score'] as num?)?.toDouble() ?? 0.0,
+            ),
+          );
+        }
+        leaderboard.value = mappedTeams;
+      } else {
+        final snapshot = await dbRefs.competitionParticipantRef(competitionId).get();
+        List<CompetitionParticipantModel> validSoloParticipants = [];
 
-          if (teamMap.containsKey(teamKey)) {
-            final existingTeam = teamMap[teamKey]!;
-            teamMap[teamKey] = existingTeam.copyWith(
-              accumulativeScore: (existingTeam.accumulativeScore ?? 0.0) + (p.accumulativeScore ?? 0.0),
-            );
-          } else {
-            teamMap[teamKey] = p;
+        for (var doc in snapshot.docs) {
+          var p = CompetitionParticipantModel.fromFirestore(doc);
+          final stageLog = p.stageLogs?.firstWhereOrNull((log) => log.stageId == stageId);
+          if (stageLog != null) {
+            p = p.copyWith(accumulativeScore: stageLog.score ?? 0.0);
+            validSoloParticipants.add(p);
           }
         }
+        validSoloParticipants.sort((a, b) => (b.accumulativeScore ?? 0.0).compareTo(a.accumulativeScore ?? 0.0));
+        leaderboard.value = validSoloParticipants.take(50).toList();
+      }
 
-        final sortedTeams = teamMap.values.toList()..sort((a, b) => (b.accumulativeScore ?? 0.0).compareTo(a.accumulativeScore ?? 0.0));
-        leaderboard.value = sortedTeams.take(50).toList();
-      } else {
-        validParticipants.sort((a, b) => (b.accumulativeScore ?? 0.0).compareTo(a.accumulativeScore ?? 0.0));
-        leaderboard.value = validParticipants.take(50).toList();
+      if (isTeamBased && userTeam?.teamId != null) {
+        final membersSnap = await dbRefs.competitionParticipantRef(competitionId).get();
+        List<CompetitionParticipantModel> myMembers = [];
+        for (var doc in membersSnap.docs) {
+          var p = CompetitionParticipantModel.fromFirestore(doc);
+          final pTeam = p.assignedTeams?.firstWhereOrNull((t) => t.stageId == stageId);
+          if (pTeam?.teamId == userTeam!.teamId) {
+            final stageLog = p.stageLogs?.firstWhereOrNull((log) => log.stageId == stageId);
+            p = p.copyWith(accumulativeScore: stageLog?.score ?? 0.0);
+            myMembers.add(p);
+          }
+        }
+        myTeamMembers.value = myMembers..sort((a, b) => (b.accumulativeScore ?? 0.0).compareTo(a.accumulativeScore ?? 0.0));
+      }
+
+      if (isMultiplayer && userLog?.roomId != null) {
+        final roomDoc = await dbRefs.publicStageRoomRef(competitionId, stageId).doc(userLog!.roomId).get();
+        if (roomDoc.exists) {
+          final data = roomDoc.data() as Map<String, dynamic>;
+          final participantsList = data['participants'] as List<dynamic>? ?? [];
+
+          myRoomOpponents.value = participantsList.map((pData) {
+            final pMap = pData as Map<String, dynamic>;
+            return CompetitionParticipantModel(
+              id: pMap['participant_id'] as String?,
+              userId: pMap['user_id'] as String?,
+              name: pMap['name'] as String?,
+              avatarUrl: pMap['avatar_url'] as String?,
+              schoolName: pMap['school_name'] as String?,
+              accumulativeScore: (pMap['score'] as num?)?.toDouble() ?? 0.0,
+            );
+          }).toList()..sort((a, b) => (b.accumulativeScore ?? 0.0).compareTo(a.accumulativeScore ?? 0.0));
+        }
       }
     } catch (e) {
-      debugPrint('Error fetching stage leaderboard: $e');
+      debugPrint('Error fetching stage leaderboard & panels: $e');
     }
   }
 
@@ -173,107 +202,152 @@ class CompetitionStageDetailController extends GetxController {
     return currentParticipant.value!.stageLogs!.firstWhereOrNull((log) => log.stageId == stageId);
   }
 
+  // ===========================================================================
+  // 🔹 START EXECUTION (PENGAMANAN TRANSACTION PENUH)
+  // ===========================================================================
   Future<void> startExecution(BuildContext context) async {
     if (isStarting.value) return;
 
-    final participant = currentParticipant.value;
-    final currentStage = stage.value;
-
-    if (participant == null || currentStage == null || userId == null) {
-      _showWarning(context, 'System Error', 'Cannot verify your operative status.');
+    if (!canInteractWithStage) {
+      _showWarning(context, 'Access Denied', 'Otorisasi ditolak. Anda tidak berhak melakukan deployment di operasi ini.');
       return;
     }
 
-    if (participant.survivalStatus == SurvivalStatus.eliminated) {
-      _showWarning(context, 'Access Denied', 'You have been eliminated from this competition.');
-      return;
-    }
+    final participant = currentParticipant.value!;
+    final currentStage = stage.value!;
 
-    // ==========================================
-    // 🔹 VALIDASI WAKTU UJIAN
-    // ==========================================
+    // 🔹 1. VALIDASI WAKTU LOKAL (Mencegah request sia-sia ke server jika jelas sudah expired)
+    await _syncInternetTime();
+    final now = currentTime.value ?? DateTime.now();
     final start = currentStage.startDate?.toDate();
     final end = currentStage.endDate?.toDate();
 
-    // Perbarui waktu internet sekali lagi tepat sebelum klik eksekusi agar sangat akurat
-    await _syncInternetTime();
-    final now = currentTime.value ?? DateTime.now();
-
     if (start != null && now.isBefore(start)) {
-      _showWarning(context, 'Mission Restricted', 'Terminal misi ini belum diotorisasi untuk dibuka. Silakan kembali sesuai jadwal yang telah ditentukan.');
+      _showWarning(context, 'Mission Restricted', 'Terminal misi ini belum diotorisasi untuk dibuka.');
       return;
     }
-
     if (end != null && now.isAfter(end)) {
-      _showWarning(context, 'Mission Expired', 'Jendela waktu pengerjaan untuk operasi ini telah ditutup. Terminal tidak lagi menerima sinyal.');
-      return;
-    }
-
-    if (currentStage.isTeamBased == true && currentStage.teamAssignmentMethod == TeamAssignmentMethod.self_select) {
-      if (participant.schoolId == null || participant.schoolId!.isEmpty) {
-        _showWarning(context, 'Deployment Blocked', 'Misi ini mewajibkan formasi regu. Silakan bergabung atau buat tim terlebih dahulu melalui panel SQUAD STATUS.');
-        return;
-      }
-    }
-
-    if (currentStage.requirePreviousStage == true && currentStage.prerequisiteStageId != null) {
-      final previousStageLog = participant.stageLogs?.firstWhereOrNull((log) => log.stageId == currentStage.prerequisiteStageId);
-
-      if (previousStageLog == null || previousStageLog.status != ParticipantStageStatus.passed) {
-        _showWarning(context, 'Access Denied', 'You must pass the previous stage to unlock this mission.');
-        return;
-      }
-    }
-
-    final ParticipantStageStatus? oldLogStatus = userStageLog?.status;
-    if (oldLogStatus != null && (oldLogStatus == ParticipantStageStatus.passed || oldLogStatus == ParticipantStageStatus.failed || oldLogStatus == ParticipantStageStatus.eliminated)) {
-      _showWarning(context, 'Action Prohibited', 'You have already completed this mission sector.');
+      _showWarning(context, 'Mission Expired', 'Jendela waktu pengerjaan untuk operasi ini telah ditutup.');
       return;
     }
 
     isStarting.value = true;
 
     try {
-      final resultRef = dbRefs.competitionStageResultRef(competitionId, stageId);
-      final existingResultQuery = await resultRef.where('userId', isEqualTo: userId).limit(1).get();
+      // Kita gunakan `userId` sebagai ID dokumen *Result* agar bisa di-Lock di dalam Transaction
+      final resultDocRef = dbRefs.competitionStageResultRef(competitionId, stageId).doc(userId);
+      final participantDocRef = dbRefs.competitionParticipantRef(competitionId).doc(participant.id);
 
-      if (existingResultQuery.docs.isEmpty) {
-        final newResultDoc = resultRef.doc();
-        int calcTime = 120 * (currentStage.questionIds?.length ?? 10);
+      DocumentReference? newTeamDocRef;
+      String? autoTeamId;
+      String? autoTeamName;
+      List<Map<String, dynamic>> updatedTeamsMap = [];
 
-        await newResultDoc.set({
-          'competitionId': competitionId,
-          'stageId': stageId,
-          'participantId': participant.id,
-          'userId': userId,
-          'startAt': FieldValue.serverTimestamp(),
-          'totalTimeSeconds': calcTime,
-          'remainingSeconds': calcTime,
-          'status': 'pending',
-          'questionIds': currentStage.questionIds ?? [],
-          'answers': [],
-          'suspiciousAttempts': 0,
-          'isPaused': false,
-          'totalMark': 0.0,
-          'isPassed': false,
-        });
+      // 🔹 PRE-CALCULATE AUTO TEAM SEBELUM TRANSACTION (Jika Perlu Dibuatkan Tim Baru)
+      if (currentStage.isTeamBased == true) {
+        final currentTeam = currentStageTeam;
+
+        if (currentStage.teamAssignmentMethod == TeamAssignmentMethod.self_select) {
+          if (currentTeam == null || currentTeam.teamId == null || currentTeam.teamId!.isEmpty) {
+            _showWarning(context, 'Deployment Blocked', 'Misi ini mewajibkan formasi regu. Silakan bergabung atau buat tim terlebih dahulu melalui panel SQUAD STATUS.');
+            isStarting.value = false;
+            return;
+          }
+        } else {
+          // Auto Assign (Buatkan draft team baru)
+          if (currentTeam == null || currentTeam.teamId == null || currentTeam.teamId!.isEmpty) {
+            newTeamDocRef = dbRefs.competitionTeamRef(competitionId, stageId).doc();
+            autoTeamId = newTeamDocRef.id;
+            autoTeamName = 'Squad ${participant.name?.split(' ').first ?? 'Alpha'}';
+
+            final newTeamPointer = ParticipantTeamModel(stageId: stageId, teamId: autoTeamId, teamName: autoTeamName);
+            List<ParticipantTeamModel> updatedTeams = List.from(participant.assignedTeams ?? []);
+            updatedTeams.add(newTeamPointer);
+            updatedTeamsMap = updatedTeams.map((e) => e.toMap()).toList();
+          }
+        }
       }
 
+      // 🔹 2. EKSEKUSI TRANSACTION (Mengunci Database agar bebas Cheat)
+      await FirebaseFirestore.instance.runTransaction((transaction) async {
+        // 1. Baca Dokumen (Rules Firestore: Read harus sebelum Write)
+        final resultSnap = await transaction.get(resultDocRef);
+        final partSnap = await transaction.get(participantDocRef);
+
+        if (!partSnap.exists) throw Exception('Sistem gagal memverifikasi identitas profil peserta Anda.');
+
+        final pData = CompetitionParticipantModel.fromFirestore(partSnap);
+
+        // 2. Validasi Keras di Level Server
+        if (pData.survivalStatus == SurvivalStatus.eliminated) {
+          throw Exception('Akses ditolak. Anda telah tereliminasi secara global.');
+        }
+
+        if (currentStage.requirePreviousStage == true && currentStage.prerequisiteStageId != null) {
+          final prevLog = pData.stageLogs?.firstWhereOrNull((log) => log.stageId == currentStage.prerequisiteStageId);
+          if (prevLog == null || prevLog.status != ParticipantStageStatus.passed) {
+            throw Exception('Anda belum menyelesaikan atau tidak lulus pada tahapan prasyarat sebelumnya.');
+          }
+        }
+
+        final currentLog = pData.stageLogs?.firstWhereOrNull((log) => log.stageId == stageId);
+        if (currentLog != null && (currentLog.status == ParticipantStageStatus.passed || currentLog.status == ParticipantStageStatus.failed || currentLog.status == ParticipantStageStatus.eliminated)) {
+          throw Exception('Operasi diblokir. Anda sudah pernah menyelesaikan pengerjaan pada terminal misi ini.');
+        }
+
+        // 3. Tulis Dokumen Result
+        if (!resultSnap.exists) {
+          int calcTime = 120 * (currentStage.questionIds?.length ?? 10);
+          transaction.set(resultDocRef, {
+            'competitionId': competitionId,
+            'stageId': stageId,
+            'participantId': participant.id,
+            'userId': userId,
+            'startAt': FieldValue.serverTimestamp(),
+            'totalTimeSeconds': calcTime,
+            'remainingSeconds': calcTime,
+            'status': 'pending',
+            'questionIds': currentStage.questionIds ?? [],
+            'answers': [],
+            'suspiciousAttempts': 0,
+            'isPaused': false,
+            'totalMark': 0.0,
+            'isPassed': false,
+          });
+        } else {
+          // Jika dokumen sudah ada, berarti status Resume (Lanjutkan Ujian)
+          transaction.update(resultDocRef, {'status': 'playing', 'isPaused': false});
+        }
+
+        // 4. Tulis Dokumen Tim Baru (Hanya jika Auto-Assign ter-trigger)
+        if (newTeamDocRef != null && autoTeamId != null && autoTeamName != null) {
+          transaction.set(newTeamDocRef, {
+            'stage_id': stageId,
+            'name': autoTeamName,
+            'leader_id': participant.id,
+            'member_ids': [participant.id],
+            'accumulative_score': 0.0,
+            'max_members': currentStage.teamSize ?? 5,
+            'created_at': FieldValue.serverTimestamp(),
+          });
+          transaction.update(participantDocRef, {'assigned_teams': updatedTeamsMap});
+        }
+      });
+
+      // 🔹 3. SUKSES TRANSACTION -> NAVIGASI KE DALAM GAME
       if (context.mounted) {
+        // Segarkan data lokal agar mendeteksi tim baru jika tadi di auto-create
+        await fetchCurrentParticipant();
+        final oldLogStatus = userStageLog?.status;
+
         if (currentStage.isMultiplayer == true && currentStage.roomAssignmentMethod == RoomAssignmentMethod.auto) {
           await AppRoutes.pushScreen(
             context: context,
-            // child: MatchmakingScreen( ... ),
-            child: const SizedBox(), // Placeholder
+            child: const SizedBox(), // TODO: Ganti dengan MatchmakingScreen
             type: TransitionType.slideFromBottom,
           );
-
           await _evaluatePostExecution(context, oldLogStatus);
         } else {
-          if (existingResultQuery.docs.isNotEmpty) {
-            await existingResultQuery.docs.first.reference.update({'status': 'playing', 'isPaused': false});
-          }
-
           await AppRoutes.pushScreen(
             context: context,
             child: CompetitionPlayerScreen(
@@ -282,14 +356,14 @@ class CompetitionStageDetailController extends GetxController {
             ),
             type: TransitionType.slideFromBottom,
           );
-
           await _evaluatePostExecution(context, oldLogStatus);
         }
       }
     } catch (e) {
       debugPrint('Start execution error: $e');
       if (context.mounted) {
-        _showWarning(context, 'Deployment Failed', 'Unable to establish secure connection to the arena.');
+        // Membersihkan teks Exception dari Firestore agar enak dibaca user
+        _showWarning(context, 'Deployment Failed', e.toString().replaceAll('Exception: ', ''));
       }
     } finally {
       isStarting.value = false;
@@ -303,11 +377,9 @@ class CompetitionStageDetailController extends GetxController {
     final newLog = userStageLog;
     if (newLog != null && newLog.status != oldLogStatus) {
       final status = newLog.status;
-
       if (status == ParticipantStageStatus.passed || status == ParticipantStageStatus.failed) {
         final isPassed = (status == ParticipantStageStatus.passed);
         final score = newLog.score ?? 0.0;
-
         if (context.mounted) {
           _showPostExecutionFeedback(context, isPassed, score);
         }

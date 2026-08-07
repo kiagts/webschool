@@ -405,6 +405,10 @@ class FirestoreReferences extends GetxController {
     return _firestore.collection('competitions').doc(competitionId).collection('stages').doc(stageId).collection('results');
   }
 
+  CollectionReference competitionTeamRef(String competitionId, String stageId) {
+    return _firestore.collection('competitions').doc(competitionId).collection('stages').doc(stageId).collection('teams');
+  }
+
   // Initialization Helper
   Future<void> waitForInitialization() async {
     if (isInitialized.value) return;

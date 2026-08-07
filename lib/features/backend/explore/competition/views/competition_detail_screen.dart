@@ -469,11 +469,6 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
   }
 
   Widget _buildRegistrationCard() {
-    final comp = controller.competition.value;
-    if (comp == null) return const SizedBox.shrink();
-
-    final maxParts = comp.maxParticipants ?? 0;
-
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
@@ -482,7 +477,12 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
         border: Border.all(color: _borderColor),
         boxShadow: [if (!_isDark) BoxShadow(color: _primaryColor.withOpacity(0.05), blurRadius: 20, offset: const Offset(0, 10))],
       ),
+      // 🔹 Obx HARUS membungkus seluruh pengambilan data agar reaktif
       child: Obx(() {
+        final comp = controller.competition.value;
+        if (comp == null) return const SizedBox.shrink();
+
+        final maxParts = comp.maxParticipants ?? 0;
         final registered = comp.totalRegistered ?? 0;
         final isFull = maxParts > 0 && registered >= maxParts;
         final isReg = controller.isRegistering.value;

@@ -21,25 +21,51 @@ enum SurvivalStatus {
 }
 
 // ==========================================
+// Sub-Model: Referensi Tim Peserta (Per Stage)
+// Bertindak sebagai "Foreign Key" ke collection 'teams'
+// ==========================================
+class ParticipantTeamModel {
+  final String? stageId;
+  final String? teamId; // 🔹 Merujuk langsung ke Document ID di collection 'teams'
+  final String? teamName; // 🔹 Denormalisasi ringan agar UI tidak perlu fetch data tim terus-menerus
+
+  ParticipantTeamModel({
+    this.stageId,
+    this.teamId,
+    this.teamName,
+  });
+
+  factory ParticipantTeamModel.fromMap(Map<String, dynamic> data) {
+    return ParticipantTeamModel(
+      stageId: data['stage_id'] as String?,
+      teamId: data['team_id'] as String?,
+      teamName: data['team_name'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    final Map<String, dynamic> map = {
+      'stage_id': stageId,
+      'team_id': teamId,
+      'team_name': teamName,
+    };
+    map.removeWhere((key, value) => value == null);
+    return map;
+  }
+}
+
+// ==========================================
 // Sub-Model: Log Historis Peserta (Per Stage)
 // ==========================================
 class ParticipantStageLogModel {
-  final String? stageId; // Relasi absolut ke dokumen stage
-  final int? stageOrder; // Urutan stage (pengganti stageIndex)
-
-  // 🔹 Relasi ke Arena (Jika Stage berupa Multiplayer/Battle Royale)
+  final String? stageId;
+  final int? stageOrder;
   final String? roomId;
-
   final double? score;
-  final int? completionTimeSeconds; // Waktu pengerjaan (untuk kuota berbasis waktu)
+  final int? completionTimeSeconds;
   final String? submissionUrl;
-
-  // 🔹 Tipe Enum untuk Status
   final ParticipantStageStatus? status;
-
   final Timestamp? completedAt;
-
-  // 🔹 Kunci gembok sesi ujian (Anti-Cheat Multiple Devices)
   final String? examSessionId;
 
   ParticipantStageLogModel({
@@ -72,10 +98,7 @@ class ParticipantStageLogModel {
       score: (data['score'] as num?)?.toDouble(),
       completionTimeSeconds: data['completion_time_seconds'] as int?,
       submissionUrl: data['submission_url'] as String?,
-
-      // 🔹 Parsing Enum via Static Helper
       status: participantStageStatusEnum(data['status'] as String?) ?? ParticipantStageStatus.pending,
-
       completedAt: safeTimestamp(data['completed_at']),
       examSessionId: data['exam_session_id'] as String?,
     );
@@ -89,10 +112,7 @@ class ParticipantStageLogModel {
       'score': score,
       'completion_time_seconds': completionTimeSeconds,
       'submission_url': submissionUrl,
-
-      // 🔹 Convert Enum ke String sebelum disimpan ke DB
       'status': participantStageStatusString(status),
-
       'completed_at': completedAt,
       'exam_session_id': examSessionId,
     };
@@ -124,7 +144,6 @@ class ParticipantStageLogModel {
     );
   }
 
-  // 🔹 Static Helper Functions yang terhubung ke EnumHelper
   static ParticipantStageStatus? participantStageStatusEnum(String? value) => EnumHelper.mapStringKey(ParticipantStageStatus.values)[value];
   static String? participantStageStatusString(ParticipantStageStatus? value) => EnumHelper.mapEnumKey(ParticipantStageStatus.values)[value];
 }
@@ -133,30 +152,22 @@ class ParticipantStageLogModel {
 // Main Model: Peserta Lomba
 // ==========================================
 class CompetitionParticipantModel {
-  final String? id; // ID dari dokumen participant di sub-collection
-  final String? userId; // Referensi ke id di UserModel (Relasi Utama)
+  final String? id;
+  final String? userId;
 
-  // ==========================================
-  // 🔹 DENORMALISASI DATA USER & INSTITUSI
-  // ==========================================
-  final String? participantNumber; // e.g., "067"
+  final String? participantNumber;
   final String? name;
   final String? email;
   final String? avatarUrl;
   final String? schoolId;
   final String? schoolName;
 
-  // ==========================================
-  // 🔹 STATUS KOMPETISI
-  // ==========================================
+  // 🔹 PENGELOMPOKAN TIM PER STAGE (Menyimpan daftar tim yang pernah diikuti di berbagai stage)
+  final List<ParticipantTeamModel>? assignedTeams;
+
   final int? currentStage;
-
-  // 🔹 Tipe Enum untuk Status Survival
   final SurvivalStatus? survivalStatus;
-
-  final double? accumulativeScore; // Total skor dari semua stage
-
-  // --- Log Historis Stage ---
+  final double? accumulativeScore;
   final List<ParticipantStageLogModel>? stageLogs;
 
   final Timestamp? joinedAt;
@@ -171,6 +182,7 @@ class CompetitionParticipantModel {
     this.avatarUrl,
     this.schoolId,
     this.schoolName,
+    this.assignedTeams,
     this.currentStage = 1,
     this.survivalStatus = SurvivalStatus.alive,
     this.accumulativeScore = 0.0,
@@ -197,6 +209,11 @@ class CompetitionParticipantModel {
       parsedLogs = (data['stage_logs'] as List).map((log) => ParticipantStageLogModel.fromMap(log as Map<String, dynamic>)).toList();
     }
 
+    List<ParticipantTeamModel> parsedTeams = [];
+    if (data['assigned_teams'] != null && data['assigned_teams'] is List) {
+      parsedTeams = (data['assigned_teams'] as List).map((t) => ParticipantTeamModel.fromMap(t as Map<String, dynamic>)).toList();
+    }
+
     return CompetitionParticipantModel(
       id: document.id,
       userId: data['user_id'] as String?,
@@ -206,11 +223,9 @@ class CompetitionParticipantModel {
       avatarUrl: data['avatar_url'] as String?,
       schoolId: data['school_id'] as String?,
       schoolName: data['school_name'] as String?,
+      assignedTeams: parsedTeams,
       currentStage: data['current_stage'] as int? ?? 1,
-
-      // 🔹 Parsing Enum via Static Helper
       survivalStatus: survivalStatusEnum(data['survival_status'] as String?) ?? SurvivalStatus.alive,
-
       accumulativeScore: (data['accumulative_score'] as num?)?.toDouble() ?? 0.0,
       stageLogs: parsedLogs,
       joinedAt: safeTimestamp(data['joined_at']),
@@ -227,11 +242,9 @@ class CompetitionParticipantModel {
       'avatar_url': avatarUrl,
       'school_id': schoolId,
       'school_name': schoolName,
+      'assigned_teams': assignedTeams?.map((t) => t.toMap()).toList(),
       'current_stage': currentStage,
-
-      // 🔹 Convert Enum ke String sebelum disimpan ke DB
       'survival_status': survivalStatusString(survivalStatus),
-
       'accumulative_score': accumulativeScore,
       'stage_logs': stageLogs?.map((log) => log.toMap()).toList(),
       'joined_at': joinedAt ?? FieldValue.serverTimestamp(),
@@ -250,6 +263,7 @@ class CompetitionParticipantModel {
     String? avatarUrl,
     String? schoolId,
     String? schoolName,
+    List<ParticipantTeamModel>? assignedTeams,
     int? currentStage,
     SurvivalStatus? survivalStatus,
     double? accumulativeScore,
@@ -266,6 +280,7 @@ class CompetitionParticipantModel {
       avatarUrl: avatarUrl ?? this.avatarUrl,
       schoolId: schoolId ?? this.schoolId,
       schoolName: schoolName ?? this.schoolName,
+      assignedTeams: assignedTeams ?? this.assignedTeams,
       currentStage: currentStage ?? this.currentStage,
       survivalStatus: survivalStatus ?? this.survivalStatus,
       accumulativeScore: accumulativeScore ?? this.accumulativeScore,
@@ -275,7 +290,6 @@ class CompetitionParticipantModel {
     );
   }
 
-  // 🔹 Static Helper Functions yang terhubung ke EnumHelper
   static SurvivalStatus? survivalStatusEnum(String? value) => EnumHelper.mapStringKey(SurvivalStatus.values)[value];
   static String? survivalStatusString(SurvivalStatus? value) => EnumHelper.mapEnumKey(SurvivalStatus.values)[value];
 }

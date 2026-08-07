@@ -398,6 +398,16 @@ class CompetitionDetailController extends GetxController {
 
     if (comp == null) return;
 
+    // 🔹 VALIDASI AUDIENS: Hanya role yang diizinkan (siswa, guru, dsb.) yang bisa mendaftar
+    final userRole = user.role ?? 'student';
+    if (comp.targetAudience != null && comp.targetAudience!.isNotEmpty) {
+      final isAllowed = comp.targetAudience!.any((audience) => audience.toLowerCase() == userRole.toLowerCase());
+      if (!isAllowed) {
+        showFuturisticDialog(context: context, title: 'Registration Failed', message: 'This competition is exclusively tailored and not available for your role (${userRole.capitalizeFirst}).', isSuccess: false);
+        return;
+      }
+    }
+
     if (comp.isRestrictedToSchools == true) {
       final userSchoolId = user.schoolId;
       final allowedSchools = comp.allowedSchoolIds ?? [];

@@ -5,17 +5,13 @@ import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:intl/intl.dart';
-import 'package:share_plus/share_plus.dart';
-import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_stage_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
-import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
 import '../controllers/competition_stage_detail_controller.dart';
-// import 'team_lobby_bottom_sheet.dart';
 
 class CompetitionStageDetailScreen extends StatefulWidget {
   final String competitionId;
@@ -32,17 +28,15 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
   late TabController _tabController;
   Timer? _countdownTimer;
 
-  // 🔹 Palet Warna Harmoni (Soft & Pastel)
   final Color _primaryColor = const Color(0xFF6A82FB);
   final Color _secondaryColor = const Color(0xFFFC5C7D);
   final Color _tealColor = const Color(0xFF11998e);
   final Color _cyanColor = const Color(0xFF00B4DB);
   final Color _purpleColor = const Color(0xFFA17AF2);
 
-  // 🔹 Warna Podium 3D (Solid)
-  final Color _rank1Color = const Color(0xFFF9AC53); // Soft Gold
-  final Color _rank2Color = const Color(0xFF9E9E9E); // Soft Silver
-  final Color _rank3Color = const Color(0xFFD28F5A); // Soft Bronze
+  final Color _rank1Color = const Color(0xFFF9AC53);
+  final Color _rank2Color = const Color(0xFF9E9E9E);
+  final Color _rank3Color = const Color(0xFFD28F5A);
 
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
   Color get _cardBg => _isDark ? const Color(0xFF262837) : Colors.white;
@@ -72,9 +66,6 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
     super.dispose();
   }
 
-  // ===========================================================================
-  // 🔹 FUTURISTIC DIALOG & LABELS
-  // ===========================================================================
   void _showFuturisticInfoDialog(String title, String content, IconData icon, Color neonColor) {
     showGeneralDialog(
       context: context,
@@ -174,9 +165,6 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
     );
   }
 
-  // ===========================================================================
-  // 🔹 MAIN BUILD & CUSTOM SCROLL VIEW (Sticky TabBar)
-  // ===========================================================================
   @override
   Widget build(BuildContext context) {
     final isDesktop = ResponsiveBuilder.isDesktop(context);
@@ -297,9 +285,6 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
     );
   }
 
-  // ===========================================================================
-  // 🔹 BRIEFING TAB
-  // ===========================================================================
   Widget _buildBriefingTab() {
     final stage = controller.stage.value!;
     return SingleChildScrollView(
@@ -362,8 +347,12 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
         const SizedBox(height: 12),
         Obx(() {
           final participant = controller.currentParticipant.value;
-          final hasSquad = participant != null && participant.schoolId != null && participant.schoolId!.isNotEmpty;
-          final squadName = participant?.schoolName ?? 'No Affiliation';
+          final currentTeam = controller.currentStageTeam;
+
+          final hasSquad = participant != null && currentTeam != null && currentTeam.teamId != null;
+          final squadName = currentTeam?.teamName ?? 'No Affiliation';
+
+          final canInteract = controller.canInteractWithStage;
 
           return Container(
             width: double.infinity,
@@ -405,7 +394,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                     ],
                   ),
                 ),
-                if (!hasSquad)
+                if (!hasSquad && canInteract)
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _primaryColor,
@@ -414,11 +403,16 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),
-                    onPressed: () {},
+                    onPressed: () {
+                      if (!controller.canInteractWithStage) return;
+                      // Implement logic bottom sheet di sini
+                    },
                     child: const Text('JOIN / CREATE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
                   )
-                else
-                  Icon(Remix.check_double_line, color: _primaryColor, size: 20),
+                else if (hasSquad)
+                  Icon(Remix.check_double_line, color: _primaryColor, size: 20)
+                else if (!canInteract)
+                  Icon(Remix.lock_2_fill, color: Theme.of(context).disabledColor, size: 20),
               ],
             ),
           );
@@ -428,7 +422,6 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
     );
   }
 
-  // 🔹 QUICK PARAMETER MENU
   Widget _buildQuickParameterMenu() {
     final stage = controller.stage.value!;
 
@@ -526,7 +519,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
         const SizedBox(height: 12),
         LayoutBuilder(
           builder: (context, constraints) {
-            final double itemWidth = (constraints.maxWidth - 12) / 2; // Membagi 2 kolom dengan jarak 12px
+            final double itemWidth = (constraints.maxWidth - 12) / 2;
             return Wrap(
               spacing: 12,
               runSpacing: 12,
@@ -587,9 +580,6 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
     );
   }
 
-  // ===========================================================================
-  // 🔹 MISSION STATUS PANEL
-  // ===========================================================================
   Widget _buildMissionStatusPanel() {
     return Obx(() {
       final participant = controller.currentParticipant.value;
@@ -597,6 +587,8 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
       final stageLog = controller.userStageLog;
       final logStatus = stageLog?.status;
       final isLocked = controller.isLockedByPrerequisite;
+      final currentStage = controller.stage.value;
+      final currentTeam = controller.currentStageTeam;
 
       if (controller.isStarting.value) {
         return const Center(child: CircularProgressIndicator(color: Color(0xFF6A82FB), strokeWidth: 3));
@@ -604,6 +596,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
 
       List<Widget> panelItems = [];
 
+      // 🔹 1. Cek Eliminasi & Prasyarat (Lock)
       if (survivalStatus == SurvivalStatus.eliminated) {
         panelItems.add(
           Padding(
@@ -619,8 +612,10 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
       }
 
       if (stageLog != null && logStatus != ParticipantStageStatus.not_found) {
+        // Jika sudah mengerjakan, tampilkan kartu hasil
         panelItems.add(_buildResultCard(stageLog));
       } else if (isLocked) {
+        // Jika terkunci oleh stage sebelumnya
         panelItems.add(
           _buildWarningCard(
             title: 'MISSION LOCKED',
@@ -630,17 +625,38 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
           ),
         );
       } else if (survivalStatus != SurvivalStatus.eliminated) {
-        final currentStage = controller.stage.value;
+        // 🔹 2. Cek Waktu Misi
         final now = controller.currentTime.value ?? DateTime.now();
         final start = currentStage?.startDate?.toDate();
         final end = currentStage?.endDate?.toDate();
 
+        bool isTimeValid = true;
         if (end != null && now.isAfter(end)) {
+          isTimeValid = false;
           panelItems.add(_buildWarningCard(title: 'MISSION EXPIRED', message: 'Jendela waktu pengerjaan telah ditutup.', color: Colors.grey.shade600, icon: Remix.time_line));
         } else if (start != null && now.isBefore(start)) {
+          isTimeValid = false;
           panelItems.add(_buildWarningCard(title: 'MISSION RESTRICTED', message: 'Terminal misi ini belum diotorisasi untuk dibuka.', color: const Color(0xFFF59E0B), icon: Remix.calendar_check_line));
-        } else {
-          panelItems.add(_buildActionDeploymentButton());
+        }
+
+        // 🔹 3. Cek Tim (Hanya jika belum expired/terkunci)
+        if (isTimeValid) {
+          bool needsSquad = currentStage?.isTeamBased == true && currentStage?.teamAssignmentMethod == TeamAssignmentMethod.self_select;
+          bool hasNoSquad = currentTeam == null || currentTeam.teamId == null || currentTeam.teamId!.isEmpty;
+
+          if (needsSquad && hasNoSquad) {
+            panelItems.add(
+              _buildWarningCard(
+                title: 'DEPLOYMENT BLOCKED: SQUAD REQUIRED',
+                message: 'Operasi ini diwajibkan dalam bentuk regu. Silakan bergabung atau buat tim melalui panel SQUAD STATUS di atas.',
+                color: const Color(0xFFE56A63),
+                icon: Remix.team_fill,
+              ),
+            );
+          } else {
+            // Semua lolos, tampilkan tombol START
+            panelItems.add(_buildActionDeploymentButton());
+          }
         }
       }
 
@@ -648,11 +664,10 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
     });
   }
 
-  // 🔹 WIDGET: RESULT CARD DENGAN CUSTOM PAINTER SCI-FI / GAME STYLE
   Widget _buildResultCard(ParticipantStageLogModel log) {
+    // ... [dipertahankan sesuai kode UI ResultCard terakhir Anda, tidak ada perubahan]
     final status = log.status;
     final score = log.score ?? 0.0;
-
     final timeSeconds = log.completionTimeSeconds ?? 0;
     final String timeStr = '${(timeSeconds ~/ 60).toString().padLeft(2, '0')}:${(timeSeconds % 60).toString().padLeft(2, '0')}';
 
@@ -684,10 +699,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
     }
 
     return CustomPaint(
-      painter: _ResultCardBackgroundPainter(
-        color: cardColor,
-        isDark: _isDark,
-      ),
+      painter: _ResultCardBackgroundPainter(color: cardColor, isDark: _isDark),
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.all(28),
@@ -710,9 +722,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor),
             ),
-
             const SizedBox(height: 32),
-
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
@@ -740,7 +750,6 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                     ),
                   ],
                 ),
-
                 Column(
                   children: [
                     Text(
@@ -763,7 +772,6 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                 ),
               ],
             ),
-
             if (controller.stage.value?.isTeamBased == true && controller.myTeamMembers.isNotEmpty) ...[
               const SizedBox(height: 24),
               Align(
@@ -776,7 +784,6 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
               const SizedBox(height: 12),
               ...controller.myTeamMembers.map((member) => _buildMiniParticipantRow(member)),
             ],
-
             if (controller.stage.value?.isMultiplayer == true && controller.myRoomOpponents.isNotEmpty) ...[
               const SizedBox(height: 24),
               Align(
@@ -796,6 +803,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
   }
 
   Widget _buildMiniParticipantRow(CompetitionParticipantModel p) {
+    // ... [dipertahankan sesuai kode asli]
     final isMe = p.userId == controller.userId;
     final score = p.accumulativeScore ?? 0.0;
 
@@ -887,16 +895,13 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
     );
   }
 
-  // 🔹 WIDGET: TOMBOL START MISSION ALA GAME
   Widget _buildActionDeploymentButton() {
     return Container(
       width: double.infinity,
-      height: 56, // Tombol sedikit lebih besar untuk kesan "Play"
+      height: 56,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(color: _primaryColor.withOpacity(0.4), blurRadius: 20, offset: const Offset(0, 8)),
-        ],
+        boxShadow: [BoxShadow(color: _primaryColor.withOpacity(0.4), blurRadius: 20, offset: const Offset(0, 8))],
       ),
       child: ElevatedButton(
         style: ElevatedButton.styleFrom(
@@ -911,10 +916,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
           children: [
             const Icon(Remix.play_fill, color: Colors.white, size: 24),
             const SizedBox(width: 10),
-            const Text(
-              'START',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 2.0),
-            ),
+            const Text('START', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 2.0)),
           ],
         ),
       ),
@@ -926,7 +928,6 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
   // ===========================================================================
   Widget _buildLeaderboardTab() {
     return Obx(() {
-      // Kita menampilkan SELURUH peserta di list, bukan cuma yang sisa
       final allParticipants = controller.leaderboard.toList();
 
       if (allParticipants.isEmpty) {
@@ -968,7 +969,6 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                   ),
                   child: Column(
                     children: [
-                      // 🔹 Indikator Tab / Drag Handle (seperti di gambar)
                       Center(
                         child: Container(
                           width: 40,
@@ -1001,14 +1001,12 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                 ),
               ),
             ),
-
           const SliverToBoxAdapter(child: SizedBox(height: 40)),
         ],
       );
     });
   }
 
-  // 🔹 MENGGUNAKAN FIXED LAYOUT & BLOK 3D SOLID (Gaya Gamifikasi)
   Widget _buildModernPodium(List<CompetitionParticipantModel> topParticipants, bool isTeamBased) {
     CompetitionParticipantModel? rank1 = topParticipants.isNotEmpty ? topParticipants[0] : null;
     CompetitionParticipantModel? rank2 = topParticipants.length > 1 ? topParticipants[1] : null;
@@ -1020,9 +1018,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
       children: [
         if (rank2 != null) _build3DPodiumPillar(rank2, 2, _rank2Color, 100, isTeamBased),
         if (rank2 != null) const SizedBox(width: 8),
-
         if (rank1 != null) _build3DPodiumPillar(rank1, 1, _rank1Color, 130, isTeamBased),
-
         if (rank3 != null) const SizedBox(width: 8),
         if (rank3 != null) _build3DPodiumPillar(rank3, 3, _rank3Color, 80, isTeamBased),
       ],
@@ -1035,9 +1031,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
 
     final double fixedWidth = rank == 1 ? 100.0 : 85.0;
 
-    // Warna dasar untuk blok (menyesuaikan tema gelap/terang)
     final Color baseBlockColor = color.withOpacity(_isDark ? 0.8 : 1.0);
-    // Warna bayangan solid untuk memberi efek ketebalan/ekstrusi 3D
     final Color depthColor = Color.lerp(color, Colors.black, _isDark ? 0.4 : 0.2)!;
 
     return Column(
@@ -1048,8 +1042,6 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
             padding: const EdgeInsets.only(bottom: 8.0),
             child: Icon(Remix.vip_crown_fill, color: color, size: 28),
           ),
-
-        // 🔹 Avatar section (Lebih tipis, menumpuk, seperti di gambar)
         Stack(
           clipBehavior: Clip.none,
           alignment: Alignment.bottomCenter,
@@ -1060,22 +1052,17 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: _cardBg,
-                border: Border.all(color: color, width: 1.5), // Border tipis sesuai request
+                border: Border.all(color: color, width: 1.5),
                 boxShadow: [BoxShadow(color: color.withOpacity(0.3), blurRadius: 12)],
                 image: (p.avatarUrl != null && p.avatarUrl!.isNotEmpty) ? DecorationImage(image: NetworkImage(p.avatarUrl!), fit: BoxFit.cover) : null,
               ),
               child: (p.avatarUrl == null || p.avatarUrl!.isEmpty) ? Icon(isTeamBased ? Remix.shield_star_line : Remix.user_smile_line, size: 24, color: color) : null,
             ),
-
-            // Badge Ranking (Nempel di bawah Avatar)
             Positioned(
               bottom: -6,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(10),
-                ),
+                decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(10)),
                 child: Text(
                   '$rank',
                   style: const TextStyle(fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold),
@@ -1084,13 +1071,11 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
             ),
           ],
         ),
-
         const SizedBox(height: 12),
-        // 🔹 Nama (di bawah avatar, di atas podium)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4.0),
           child: Text(
-            primaryName.split(' ').first, // Ambil nama depan agar rapi
+            primaryName.split(' ').first,
             style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _textMain),
             textAlign: TextAlign.center,
             maxLines: 1,
@@ -1098,26 +1083,18 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
           ),
         ),
         const SizedBox(height: 8),
-
-        // 🔹 Solid 3D Extrusion Block (Menggunakan trick BoxShadow tanpa blur)
         Container(
           height: height,
           width: fixedWidth,
           decoration: BoxDecoration(
             color: baseBlockColor,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(20), bottom: Radius.circular(8)),
-            border: Border(
-              bottom: BorderSide(color: depthColor, width: 10), // Ketebalan ilusi 3D
-            ),
+            border: Border(bottom: BorderSide(color: depthColor, width: 10)),
           ),
           child: Center(
             child: Text(
               '$rank',
-              style: TextStyle(
-                fontSize: rank == 1 ? 56 : 42,
-                fontWeight: FontWeight.w900,
-                color: Colors.white.withOpacity(0.4),
-              ),
+              style: TextStyle(fontSize: rank == 1 ? 56 : 42, fontWeight: FontWeight.w900, color: Colors.white.withOpacity(0.4)),
             ),
           ),
         ),
@@ -1125,7 +1102,6 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
     );
   }
 
-  // 🔹 Modifikasi agar mendukung Medali untuk Rank 1, 2, 3 di dalam daftar
   Widget _buildLeaderboardRow(CompetitionParticipantModel p, int rank, bool isMe, bool isTeamBased) {
     final primaryName = isTeamBased ? (p.schoolName ?? 'Squad Unknown') : (p.name ?? 'Operative');
     final score = p.accumulativeScore ?? 0.0;
@@ -1153,10 +1129,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
       ),
       child: Row(
         children: [
-          SizedBox(
-            width: 32,
-            child: Center(child: rankWidget),
-          ),
+          SizedBox(width: 32, child: Center(child: rankWidget)),
           const SizedBox(width: 8),
           Container(
             width: 36,
@@ -1206,9 +1179,6 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
   }
 }
 
-// ===========================================================================
-// 🔹 DELEGATE & CLASSES
-// ===========================================================================
 class _SliverAppBarDelegate extends SliverPersistentHeaderDelegate {
   _SliverAppBarDelegate(this._tabBar, this.backgroundColor);
   final TabBar _tabBar;
@@ -1234,17 +1204,12 @@ class _QuickMenuData {
   final Color color;
   final String infoTitle;
   final String infoDesc;
-
   _QuickMenuData({required this.title, required this.icon, required this.color, required this.infoTitle, required this.infoDesc});
 }
 
-// ===========================================================================
-// 🔹 CUSTOM RESULT CARD PAINTER (SCI-FI / GAME STYLE)
-// ===========================================================================
 class _ResultCardBackgroundPainter extends CustomPainter {
   final Color color;
   final bool isDark;
-
   _ResultCardBackgroundPainter({required this.color, required this.isDark});
 
   @override
@@ -1252,53 +1217,40 @@ class _ResultCardBackgroundPainter extends CustomPainter {
     final Paint basePaint = Paint()
       ..color = isDark ? const Color(0xFF1E1E1E) : Colors.white
       ..style = PaintingStyle.fill;
-
     final RRect rrect = RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, size.width, size.height), const Radius.circular(24));
     canvas.drawRRect(rrect, basePaint);
-
     final Paint fillPaint = Paint()
       ..color = color.withOpacity(0.05)
       ..style = PaintingStyle.fill;
     canvas.drawRRect(rrect, fillPaint);
-
     canvas.save();
     canvas.clipRRect(rrect);
     final linePaint = Paint()
       ..color = color.withOpacity(0.06)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.0;
-
     for (double i = -size.height; i < size.width; i += 24) {
-      canvas.drawLine(
-        Offset(i, 0),
-        Offset(i + size.height, size.height),
-        linePaint,
-      );
+      canvas.drawLine(Offset(i, 0), Offset(i + size.height, size.height), linePaint);
     }
     canvas.restore();
-
     final borderPaint = Paint()
       ..color = color.withOpacity(0.3)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5;
     canvas.drawRRect(rrect, borderPaint);
-
     final bracketPaint = Paint()
       ..color = color.withOpacity(0.7)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 4.0
       ..strokeCap = StrokeCap.round;
-
     final double cornerOffset = 24.0;
     final double lineLength = 32.0;
-
     final Path topLeft = Path()
       ..moveTo(0, cornerOffset + lineLength)
       ..lineTo(0, cornerOffset)
       ..quadraticBezierTo(0, 0, cornerOffset, 0)
       ..lineTo(cornerOffset + lineLength, 0);
     canvas.drawPath(topLeft, bracketPaint);
-
     final Path bottomRight = Path()
       ..moveTo(size.width, size.height - cornerOffset - lineLength)
       ..lineTo(size.width, size.height - cornerOffset)

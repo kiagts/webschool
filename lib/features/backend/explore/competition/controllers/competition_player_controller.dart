@@ -99,7 +99,6 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
       final pSnap = await dbRefs.competitionParticipantRef(competitionId).where('user_id', isEqualTo: user.value!.id).limit(1).get();
       currentParticipant.value = CompetitionParticipantModel.fromFirestore(pSnap.docs.first);
 
-      // 🔹 MENGGUNAKAN SUB-COLLECTION METHOD
       final resQuery = await dbRefs.competitionStageResultRef(competitionId, stageId).where('userId', isEqualTo: user.value!.id).limit(1).get();
 
       if (resQuery.docs.isNotEmpty) {
@@ -140,6 +139,12 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
       if (loading.value || activeResult.value?.isPaused == true) return;
 
       duration.value--;
+
+      // Auto-sync sisa waktu ke Firestore setiap 10 detik
+      if (duration.value % 10 == 0) {
+        dbRefs.competitionStageResultRef(competitionId, stageId).doc(activeResult.value!.id).update({'remainingSeconds': duration.value});
+      }
+
       if (duration.value < 1) {
         timer?.cancel();
         submitExam(force: true);
@@ -148,7 +153,6 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
   }
 
   void _listenToUpdates() {
-    // 🔹 MENGGUNAKAN SUB-COLLECTION METHOD
     resultSubscription = dbRefs.competitionStageResultRef(competitionId, stageId).doc(activeResult.value!.id).snapshots().listen((snapshot) {
       if (snapshot.exists) {
         final updated = CompetitionStageResultModel.fromFirestore(snapshot);
@@ -214,7 +218,6 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
 
   void saveAnswer() async {
     try {
-      // 🔹 MENGGUNAKAN SUB-COLLECTION METHOD
       await dbRefs.competitionStageResultRef(competitionId, stageId).doc(activeResult.value!.id).set({
         'answers': listAnswer.map((a) => a.toMap()).toList(),
         'currentQuestionId': activeResult.value!.questionIds[activePage.value],
@@ -275,7 +278,6 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
 
   Future<void> _logViolation(String type, String message, {String? photoUrl}) async {
     try {
-      // 🔹 MENGGUNAKAN SUB-COLLECTION METHOD
       await dbRefs.competitionStageResultRef(competitionId, stageId).doc(activeResult.value!.id).update({
         'violationLogs': firestore.FieldValue.arrayUnion([
           {
@@ -300,7 +302,6 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
     if (tolerance < 1) return;
 
     activeResult.value?.suspiciousAttempts = userAttempted + 1;
-    // 🔹 MENGGUNAKAN SUB-COLLECTION METHOD
     await dbRefs.competitionStageResultRef(competitionId, stageId).doc(activeResult.value!.id).update({
       'suspiciousAttempts': activeResult.value!.suspiciousAttempts,
     });
@@ -317,7 +318,6 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
     await _logViolation(type, message, photoUrl: photoUrl);
 
     activeResult.value?.suspiciousAttempts = userAiAttempted + 1;
-    // 🔹 MENGGUNAKAN SUB-COLLECTION METHOD
     await dbRefs.competitionStageResultRef(competitionId, stageId).doc(activeResult.value!.id).update({
       'suspiciousAttempts': activeResult.value!.suspiciousAttempts,
     });
@@ -416,50 +416,82 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
     isSubmitting.value = true;
     timer?.cancel();
 
-    double totalScore = 0.0;
+    double obtainedScore = 0.0;
+    double maxPossibleScore = 0.0;
 
     for (var qId in activeResult.value!.questionIds) {
-      final answer = listAnswer.firstWhereOrNull((e) => e.questionId == qId);
       final q = questionMap[qId];
-      if (answer == null || q == null) continue;
+      if (q == null) continue;
+
+      final double questionMark = q.mark ?? 10.0;
+      maxPossibleScore += questionMark;
+
+      final answer = listAnswer.firstWhereOrNull((e) => e.questionId == qId);
+      if (answer == null) continue;
 
       if (q.questionType == QuestionType.mcqSingleAnswer) {
         if (q.mcqAnswers != null && answer.mcqAnswer.isNotEmpty && q.mcqAnswers!.contains(answer.mcqAnswer.first)) {
-          totalScore += q.mark ?? 10.0;
+          obtainedScore += questionMark;
         }
       } else if (q.questionType == QuestionType.mcqMultipleAnswer) {
         if (q.mcqAnswers != null && answer.mcqAnswer.length == q.mcqAnswers!.length) {
           if (answer.mcqAnswer.every((e) => q.mcqAnswers!.contains(e))) {
-            totalScore += q.mark ?? 10.0;
+            obtainedScore += questionMark;
           }
         }
       } else if (q.questionType == QuestionType.crossWord) {
         if (q.crosswordAnswers != null && answer.crosswordAnswer.isNotEmpty) {
           int correctCount = answer.crosswordAnswer.where((a) => q.crosswordAnswers!.contains(a)).length;
           if (correctCount == q.crosswordAnswers!.length) {
-            totalScore += q.mark ?? 10.0;
+            obtainedScore += questionMark;
           }
         }
       }
     }
 
-    final isPassed = totalScore >= (stage.value?.minimumScore ?? 0.0);
-    final status = isPassed ? ParticipantStageStatus.passed : ParticipantStageStatus.failed;
+    double rawPercentage = maxPossibleScore > 0 ? (obtainedScore / maxPossibleScore) * 100 : 0.0;
+    double finalScorePercentage = double.parse(rawPercentage.toStringAsFixed(2));
+
+    // ==========================================
+    // 🔹 PENENTUAN STATUS & DISKUALIFIKASI BERDASARKAN KRITERIA
+    // ==========================================
+    final criteriaType = stage.value?.passingCriteriaType ?? PassingCriteriaType.global_score;
+    final bool isAbsoluteScore = (criteriaType == PassingCriteriaType.global_score);
+    final bool isSoloGlobalScore = (stage.value?.isTeamBased == false || stage.value?.isTeamBased == null) && isAbsoluteScore;
+
+    ParticipantStageStatus status;
+    bool isPassed = false;
+    SurvivalStatus updatedSurvivalStatus = currentParticipant.value?.survivalStatus ?? SurvivalStatus.alive;
+
+    if (isAbsoluteScore) {
+      // Jika kriteria berdasarkan Nilai Mutlak (Min. Score)
+      isPassed = finalScorePercentage >= (stage.value?.minimumScore ?? 0.0);
+      status = isPassed ? ParticipantStageStatus.passed : ParticipantStageStatus.failed;
+
+      // Jika operasi ini individu dan gagal memenuhi nilai, eliminasi mutlak
+      if (isSoloGlobalScore && !isPassed) {
+        updatedSurvivalStatus = SurvivalStatus.eliminated;
+      }
+    } else {
+      // Jika kriteria berdasarkan Kuota (Global/Room) atau Ranking
+      isPassed = false; // Belum bisa dipastikan hingga admin/cloud function menutup arena
+      status = ParticipantStageStatus.waiting;
+    }
 
     try {
-      // 🔹 MENGGUNAKAN SUB-COLLECTION METHOD
       await dbRefs.competitionStageResultRef(competitionId, stageId).doc(activeResult.value!.id).update({
         'status': force ? 'auto_submitted' : 'submitted',
-        'totalMark': totalScore,
+        'totalMark': finalScorePercentage,
         'isPassed': isPassed,
         'answers': listAnswer.map((a) => a.toMap()).toList(),
       });
 
       final participantRef = dbRefs.competitionParticipantRef(competitionId).doc(currentParticipant.value!.id);
+
       final newLog = ParticipantStageLogModel(
         stageId: stageId,
         stageOrder: stage.value?.stageOrder,
-        score: totalScore,
+        score: finalScorePercentage,
         completionTimeSeconds: activeResult.value!.totalTimeSeconds - duration.value,
         status: status,
         completedAt: firestore.Timestamp.now(),
@@ -469,12 +501,18 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
       existingLogs.removeWhere((log) => log.stageId == stageId);
       existingLogs.add(newLog);
 
-      await participantRef.update({
+      final Map<String, dynamic> updatePayload = {
         'stage_logs': existingLogs.map((e) => e.toMap()).toList(),
-        'accumulative_score': firestore.FieldValue.increment(totalScore),
-      });
+        'accumulative_score': firestore.FieldValue.increment(finalScorePercentage),
+      };
 
-      _showExecutionResultDialog(isPassed, totalScore);
+      if (isSoloGlobalScore) {
+        updatePayload['survival_status'] = CompetitionParticipantModel.survivalStatusString(updatedSurvivalStatus);
+      }
+
+      await participantRef.update(updatePayload);
+
+      _showExecutionResultDialog(status, finalScorePercentage);
     } catch (e) {
       debugPrint('Error submit: $e');
       isSubmitting.value = false;
@@ -482,11 +520,36 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
     }
   }
 
-  void _showExecutionResultDialog(bool isPassed, double score) {
+  // 🔹 Modifikasi UI Dialog untuk Meng-handle Status 'waiting'
+  void _showExecutionResultDialog(ParticipantStageStatus status, double scorePercentage) {
     if (_globalContext == null) return;
 
     final isDark = Theme.of(_globalContext!).brightness == Brightness.dark;
-    final color = isPassed ? const Color(0xFF10B981) : const Color(0xFFE56A63);
+
+    Color color;
+    IconData icon;
+    String title;
+    String message;
+
+    final String displayScore = scorePercentage.truncateToDouble() == scorePercentage ? scorePercentage.toStringAsFixed(0) : scorePercentage.toStringAsFixed(2);
+
+    if (status == ParticipantStageStatus.passed) {
+      color = const Color(0xFF10B981);
+      icon = EvaIcons.checkmarkCircle2;
+      title = 'MISSION ACCOMPLISHED';
+      message = 'You secured a score of $displayScore%.';
+    } else if (status == ParticipantStageStatus.failed) {
+      color = const Color(0xFFE56A63);
+      icon = EvaIcons.closeCircle;
+      title = 'MISSION FAILED';
+      message = 'You secured a score of $displayScore%.';
+    } else {
+      // Menangani status 'waiting' (Untuk mode kuota/arena)
+      color = const Color(0xFFF59E0B); // Amber / Orange
+      icon = EvaIcons.clockOutline;
+      title = 'AWAITING EVALUATION';
+      message = 'You secured a score of $displayScore%. The final ranking evaluation is in progress.';
+    }
 
     showDialog(
       context: _globalContext!,
@@ -513,17 +576,19 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(color: color.withOpacity(0.1), shape: BoxShape.circle),
-                      child: Icon(isPassed ? EvaIcons.checkmarkCircle2 : EvaIcons.closeCircle, color: color, size: 48),
+                      child: Icon(icon, color: color, size: 48),
                     ),
                     const SizedBox(height: 24),
                     Text(
-                      isPassed ? 'MISSION ACCOMPLISHED' : 'MISSION FAILED',
+                      title,
                       style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: isDark ? Colors.white : Colors.black87, letterSpacing: -0.3),
+                      textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'You secured a total of $score points.',
+                      message,
                       style: TextStyle(fontSize: 13, color: Theme.of(_globalContext!).disabledColor),
+                      textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 32),
                     SizedBox(

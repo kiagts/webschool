@@ -7,7 +7,9 @@ import 'package:go_router/go_router.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:skulhub/config/routes/app_url.dart';
+import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_stage_model.dart';
+import 'package:skulhub/models/marketplace/competition/public_competition_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -30,11 +32,14 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
   final ScrollController _scrollController = ScrollController();
   final showAppBarTitle = RxBool(false);
 
-  final Color _primarySoft = const Color(0xFF5B8DEF);
-  final Color _emeraldSoft = const Color(0xFF10B981);
-  final Color _roseSoft = const Color(0xFFE56A63);
-  final Color _amberSoft = const Color(0xFFF59E0B);
-  final Color _neonPurple = const Color(0xFF9D4EDD);
+  // 🔹 MENGGUNAKAN HARMONY PALETTE DARI APP THEME
+  final Color _primaryColor = const Color(0xFF6A82FB); // Soft Royal Blue
+  final Color _secondaryColor = const Color(0xFFFC5C7D); // Soft Pink/Red
+  final Color _successColor = const Color(0xFF38ef7d); // Green
+  final Color _dangerColor = const Color(0xFFFF5E62); // Red
+  final Color _warningColor = const Color(0xFFFF9966); // Orange
+  final Color _cyanColor = const Color(0xFF00B4DB); // Cyan
+  final Color _purpleColor = const Color(0xFF8E2DE2); // Purple
 
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
   Color get _cardBg => Theme.of(context).cardColor;
@@ -98,13 +103,14 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
           SliverToBoxAdapter(
             child: Obx(() {
               if (controller.isLoading.value) return const SizedBox(height: 300, child: LoadingAnimationWidget());
-              if (controller.competition.value == null)
+              if (controller.competition.value == null) {
                 return SizedBox(
                   height: 300,
                   child: Center(
                     child: Text('Competition not found.', style: TextStyle(color: _textSub)),
                   ),
                 );
+              }
 
               return Align(
                 alignment: Alignment.topCenter,
@@ -116,7 +122,7 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
                     decoration: BoxDecoration(
                       color: _cardBg,
                       borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                      boxShadow: [if (isDesktop && !_isDark) BoxShadow(color: _primarySoft.withOpacity(0.1), blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10))],
+                      boxShadow: [if (isDesktop && !_isDark) BoxShadow(color: _primaryColor.withOpacity(0.05), blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10))],
                       border: Border.all(color: _borderColor, width: 1),
                     ),
                     child: ClipRRect(
@@ -136,9 +142,9 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
                             delegate: _SliverAppBarDelegate(
                               TabBar(
                                 controller: _tabController,
-                                labelColor: _primarySoft,
+                                labelColor: _primaryColor,
                                 unselectedLabelColor: _textSub,
-                                indicatorColor: _primarySoft,
+                                indicatorColor: _primaryColor,
                                 indicatorSize: TabBarIndicatorSize.label,
                                 dividerColor: _borderColor,
                                 labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
@@ -228,7 +234,7 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
         const SizedBox(height: 8),
         Row(
           children: [
-            Icon(Remix.ri_verified_badge_fill, size: 16, color: Colors.blue.shade400),
+            Icon(Remix.ri_verified_badge_fill, size: 16, color: _cyanColor),
             const SizedBox(width: 6),
             Flexible(
               child: Text(
@@ -246,11 +252,11 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
           physics: const BouncingScrollPhysics(),
           child: Row(
             children: [
-              if (comp.isPremium == true) _buildCompactBadge(EvaIcons.star, 'Premium Event', _amberSoft),
+              if (comp.isPremium == true) _buildCompactBadge(EvaIcons.star, 'Premium Event', _warningColor),
               if (comp.isPremium == true) const SizedBox(width: 8),
-              if (comp.isRestrictedToSchools == true) _buildCompactBadge(Remix.building_line, 'Restricted Access', _primarySoft) else _buildCompactBadge(Remix.earth_line, 'Public Event', _emeraldSoft),
+              if (comp.isRestrictedToSchools == true) _buildCompactBadge(Remix.building_line, 'Restricted Access', _secondaryColor) else _buildCompactBadge(Remix.earth_line, 'Public Event', _successColor),
               const SizedBox(width: 8),
-              _buildCompactBadge(Remix.ticket_line, comp.isFree == true ? 'FREE REGISTRATION' : 'Rp ${_formatNumber(comp.fee)}', _primarySoft),
+              _buildCompactBadge(Remix.ticket_line, comp.isFree == true ? 'FREE REGISTRATION' : 'Rp ${_formatNumber(comp.fee)}', _primaryColor),
             ],
           ),
         ),
@@ -260,8 +266,8 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
 
   Widget _buildPlaceholderBanner() {
     return Container(
-      color: _primarySoft.withOpacity(0.05),
-      child: Center(child: Icon(Remix.trophy_line, color: _primarySoft.withOpacity(0.3), size: 48)),
+      color: _primaryColor.withOpacity(0.05),
+      child: Center(child: Icon(Remix.trophy_line, color: _primaryColor.withOpacity(0.3), size: 48)),
     );
   }
 
@@ -307,26 +313,39 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: _buildInfoCard(icon: Remix.calendar_event_line, iconColor: _primarySoft, title: 'Start Date', value: comp.startDate != null ? DateFormat('dd MMM yyyy').format(comp.startDate!.toDate()) : '-', desc: 'Kickoff'),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _buildInfoCard(icon: Remix.flag_line, iconColor: _roseSoft, title: 'End Date', value: comp.endDate != null ? DateFormat('dd MMM yyyy').format(comp.endDate!.toDate()) : '-', desc: 'Closing'),
-              ),
-              if (isDesktop) const SizedBox(width: 12),
-              if (isDesktop)
+          // 🔹 Layout responsif & seimbang untuk info card
+          if (isDesktop)
+            Row(
+              children: [
                 Expanded(
-                  child: _buildInfoCard(icon: Remix.trophy_line, iconColor: _amberSoft, title: 'Prize Pool', value: 'Rp ${_formatNumber(comp.prizePool)}', desc: 'Total Rewards'),
+                  child: _buildInfoCard(icon: Remix.calendar_event_line, iconColor: _primaryColor, title: 'Start Date', value: comp.startDate != null ? DateFormat('dd MMM yyyy').format(comp.startDate!.toDate()) : '-'),
                 ),
-            ],
-          ),
-          if (!isDesktop) ...[
-            const SizedBox(height: 12),
-            _buildInfoCard(icon: Remix.trophy_line, iconColor: _amberSoft, title: 'Prize Pool', value: 'Rp ${_formatNumber(comp.prizePool)}', desc: 'Total Rewards'),
-          ],
+                const SizedBox(width: 16),
+                Expanded(
+                  child: _buildInfoCard(icon: Remix.flag_line, iconColor: _dangerColor, title: 'End Date', value: comp.endDate != null ? DateFormat('dd MMM yyyy').format(comp.endDate!.toDate()) : '-'),
+                ),
+                const SizedBox(width: 16),
+                Expanded(child: _buildCustomPrizePoolCard(comp)),
+              ],
+            )
+          else
+            Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildInfoCard(icon: Remix.calendar_event_line, iconColor: _primaryColor, title: 'Start Date', value: comp.startDate != null ? DateFormat('dd MMM yyyy').format(comp.startDate!.toDate()) : '-'),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _buildInfoCard(icon: Remix.flag_line, iconColor: _dangerColor, title: 'End Date', value: comp.endDate != null ? DateFormat('dd MMM yyyy').format(comp.endDate!.toDate()) : '-'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                _buildCustomPrizePoolCard(comp),
+              ],
+            ),
 
           const SizedBox(height: 32),
           Text(
@@ -358,13 +377,15 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
     );
   }
 
-  Widget _buildInfoCard({required IconData icon, required Color iconColor, required String title, required String value, required String desc}) {
+  // 🔹 INFO CARD (Diperbarui agar lebih rapi)
+  Widget _buildInfoCard({required IconData icon, required Color iconColor, required String title, required String value}) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       decoration: BoxDecoration(
-        color: _isDark ? const Color(0xFF1E1E1E) : _cardBg,
+        color: _cardBg,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: _borderColor),
+        boxShadow: [if (!_isDark) BoxShadow(color: Colors.black.withOpacity(0.01), blurRadius: 10, offset: const Offset(0, 4))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -374,20 +395,75 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
             decoration: BoxDecoration(color: iconColor.withOpacity(0.15), borderRadius: BorderRadius.circular(10)),
             child: Icon(icon, color: iconColor, size: 16),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Text(
             value,
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, letterSpacing: -0.5, color: _textMain),
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: _textMain),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 4),
           Text(
             title.toTitleCase(),
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _textMain),
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: _textSub),
           ),
-          Text(desc, style: TextStyle(fontSize: 10, color: _textSub)),
         ],
+      ),
+    );
+  }
+
+  // 🔹 KARTU CUSTOM PAINTER UNTUK PRIZE POOL
+  Widget _buildCustomPrizePoolCard(PublicCompetitionModel comp) {
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        gradient: LinearGradient(
+          colors: [_warningColor, _secondaryColor], // Orange ke Pink
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        boxShadow: [if (!_isDark) BoxShadow(color: _warningColor.withOpacity(0.3), blurRadius: 15, offset: const Offset(0, 8))],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: CustomPaint(
+          painter: _PrizePoolBackgroundPainter(),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.2),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Remix.trophy_fill, color: Colors.white, size: 26),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'PRIZE POOL',
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.white.withOpacity(0.85), letterSpacing: 1.0),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Rp ${_formatNumber(comp.prizePool)}',
+                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: -0.5),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -401,10 +477,10 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: _isDark ? const Color(0xFF1E1E1E) : _cardBg,
+        color: _cardBg,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: _borderColor),
-        boxShadow: [if (!_isDark) BoxShadow(color: _primarySoft.withOpacity(0.05), blurRadius: 20, offset: const Offset(0, 10))],
+        boxShadow: [if (!_isDark) BoxShadow(color: _primaryColor.withOpacity(0.05), blurRadius: 20, offset: const Offset(0, 10))],
       ),
       child: Obx(() {
         final registered = comp.totalRegistered ?? 0;
@@ -417,7 +493,7 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
           children: [
             Row(
               children: [
-                Icon(Remix.pass_valid_line, color: _primarySoft, size: 20),
+                Icon(Remix.pass_valid_line, color: _primaryColor, size: 20),
                 const SizedBox(width: 8),
                 Text(
                   'Enrollment Status',
@@ -436,7 +512,7 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
                 ),
                 Text(
                   comp.isFree == true ? 'FREE' : 'Rp ${_formatNumber(comp.fee)}',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _primarySoft),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _primaryColor),
                 ),
               ],
             ),
@@ -463,7 +539,7 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
                   value: registered / maxParts,
                   minHeight: 8,
                   backgroundColor: Theme.of(context).dividerColor.withOpacity(0.1),
-                  valueColor: AlwaysStoppedAnimation<Color>(isFull ? _roseSoft : _primarySoft),
+                  valueColor: AlwaysStoppedAnimation<Color>(isFull ? _dangerColor : _primaryColor),
                 ),
               ),
             ] else ...[
@@ -489,9 +565,13 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
                 width: double.infinity,
                 height: 54,
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: [_primarySoft, _neonPurple]),
+                  gradient: LinearGradient(
+                    colors: [_primaryColor, _secondaryColor],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
                   borderRadius: BorderRadius.circular(16),
-                  boxShadow: [BoxShadow(color: _primarySoft.withOpacity(0.4), blurRadius: 20, offset: const Offset(0, 8))],
+                  boxShadow: [BoxShadow(color: _primaryColor.withOpacity(0.4), blurRadius: 20, offset: const Offset(0, 8))],
                 ),
                 child: Material(
                   color: Colors.transparent,
@@ -518,7 +598,7 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
                 height: 54,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: isFull ? Colors.grey.shade400 : _primarySoft,
+                    backgroundColor: isFull ? Colors.grey.shade400 : _primaryColor,
                     foregroundColor: Colors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -563,7 +643,7 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
             if (controller.currentParticipant.value != null && isLocked) {
               final prevStageId = controller.stages[index - 1].id;
               final prevLog = controller.currentParticipant.value!.stageLogs?.firstWhereOrNull((log) => log.stageId == prevStageId);
-              if (prevLog != null && (prevLog.status == 'passed' || prevLog.status == 'finished')) {
+              if (prevLog != null && prevLog.status == ParticipantStageStatus.passed) {
                 isLocked = false;
               }
             }
@@ -573,13 +653,12 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
               index: index,
               isLast: isLast,
               isLocked: isLocked,
-              primaryColor: _primarySoft,
-              neonPurple: _neonPurple,
+              primaryColor: _primaryColor,
+              highlightColor: _cyanColor,
               textMain: _textMain,
               textSub: _textSub,
               borderColor: _borderColor,
               isMobile: ResponsiveBuilder.isMobile(context),
-              // 🔹 NAVIGASI TANPA fromBottomSheet flag
               onTap: () => controller.navigateToStageDetail(context, stage.id!),
             );
           },
@@ -587,6 +666,37 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
       );
     });
   }
+}
+
+// -----------------------------------------------------------------------------
+// CUSTOM PAINTER UNTUK BACKGROUND KARTU PRIZE POOL
+// -----------------------------------------------------------------------------
+class _PrizePoolBackgroundPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.white.withOpacity(0.1)
+      ..style = PaintingStyle.fill;
+
+    // Ornamen Lingkaran Sudut Kanan Atas
+    canvas.drawCircle(Offset(size.width, 0), size.height * 0.8, paint);
+
+    // Ornamen Lingkaran Sudut Kiri Bawah
+    canvas.drawCircle(Offset(0, size.height), size.height * 0.5, paint);
+
+    // Efek Sorotan Cahaya Diagonal
+    final path = Path()
+      ..moveTo(size.width * 0.4, 0)
+      ..lineTo(size.width * 0.6, 0)
+      ..lineTo(size.width * 0.3, size.height)
+      ..lineTo(size.width * 0.1, size.height)
+      ..close();
+
+    canvas.drawPath(path, paint..color = Colors.white.withOpacity(0.05));
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 // -----------------------------------------------------------------------------
@@ -620,7 +730,7 @@ class _TimelineStageCard extends StatelessWidget {
   final bool isLast;
   final bool isLocked;
   final Color primaryColor;
-  final Color neonPurple;
+  final Color highlightColor;
   final Color textMain;
   final Color textSub;
   final Color borderColor;
@@ -633,7 +743,7 @@ class _TimelineStageCard extends StatelessWidget {
     required this.isLast,
     required this.isLocked,
     required this.primaryColor,
-    required this.neonPurple,
+    required this.highlightColor,
     required this.textMain,
     required this.textSub,
     required this.borderColor,
@@ -660,20 +770,17 @@ class _TimelineStageCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 🔹 TRUE TIMELINE LINE
           SizedBox(
             width: stepWidth,
             child: CustomPaint(
               painter: _VerticalTimelinePainter(
                 isLast: isLast,
                 lineColor: treeLineColor,
-                nodeColor: isLocked ? Theme.of(context).disabledColor.withOpacity(0.5) : neonPurple,
+                nodeColor: isLocked ? Theme.of(context).disabledColor.withOpacity(0.5) : highlightColor,
                 isGlow: !isLocked,
               ),
             ),
           ),
-
-          // 🔹 COMPACT CARD DENGAN CLICK LISTENER
           Expanded(
             child: Padding(
               padding: const EdgeInsets.only(bottom: 24.0, right: 4.0),
@@ -785,10 +892,10 @@ class _TimelineStageCard extends StatelessWidget {
                                     spacing: 6,
                                     runSpacing: 6,
                                     children: [
-                                      if (stage.isTeamBased == true) _buildCompactBadge('Team', Remix.team_line, Colors.blue),
-                                      if (stage.isMultiplayer == true) _buildCompactBadge('Arena', Remix.sword_line, Colors.red),
-                                      if (stage.numberOfQuestion != null) _buildCompactBadge('${stage.numberOfQuestion} Q', Remix.question_answer_line, Colors.purple),
-                                      _buildCompactBadge(_formatCriteria(stage), Remix.medal_line, Colors.orange),
+                                      if (stage.isTeamBased == true) _buildCompactBadge('Team', Remix.team_line, const Color(0xFF00B4DB)),
+                                      if (stage.isMultiplayer == true) _buildCompactBadge('Arena', Remix.sword_line, const Color(0xFFFF5E62)),
+                                      if (stage.numberOfQuestion != null) _buildCompactBadge('${stage.numberOfQuestion} Q', Remix.question_answer_line, highlightColor),
+                                      _buildCompactBadge(_formatCriteria(stage), Remix.medal_line, const Color(0xFFFF9966)),
                                     ],
                                   ),
                                 ],

@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
-import 'package:skulhub/config/routes/app_url.dart'; // 🔹 Import AppUrl
+import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_stage_model.dart';
@@ -99,23 +99,23 @@ class CompetitionDetailController extends GetxController {
   // 🔹 NAVIGASI AMAN KE STAGE DETAIL MENGGUNAKAN GO ROUTER
   // ===========================================================================
   void navigateToStageDetail(BuildContext context, String stageId, {bool fromBottomSheet = false}) {
-    // Jika dipanggil dari BottomSheet, kita tutup BottomSheet-nya dulu
     if (fromBottomSheet && context.canPop()) {
       context.pop();
     }
 
-    // Pindah ke halaman Stage Detail dengan query parameters yang sesuai di app_routes
     context.push('${AppUrl.explore}/competition-stage?compId=$competitionId&stageId=$stageId');
   }
 
   // ===========================================================================
-  // 🔹 FUTURISTIC ARENA TERMINAL
+  // 🔹 FUTURISTIC ARENA TERMINAL (CLEAN BLUE THEME)
   // ===========================================================================
   void showArenaTerminalBottomSheet(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    const neonPurple = Color(0xFF9D4EDD);
-    const emeraldSoft = Color(0xFF10B981);
-    const softRed = Color(0xFFE56A63);
+
+    // 🔹 MENGGUNAKAN HARMONY COLORS
+    const primarySoft = Color(0xFF6A82FB); // Soft Royal Blue
+    const successSoft = Color(0xFF38ef7d); // Green
+    const dangerSoft = Color(0xFFFF5E62); // Red
 
     showModalBottomSheet(
       context: context,
@@ -131,8 +131,8 @@ class CompetitionDetailController extends GetxController {
               child: Container(
                 decoration: BoxDecoration(
                   color: isDark ? const Color(0xFF1E1E1E).withOpacity(0.85) : Colors.white.withOpacity(0.95),
-                  border: Border(top: BorderSide(color: neonPurple.withOpacity(0.4), width: 1.5)),
-                  boxShadow: [BoxShadow(color: neonPurple.withOpacity(0.15), blurRadius: 50, spreadRadius: 10)],
+                  border: Border(top: BorderSide(color: primarySoft.withOpacity(0.4), width: 1.5)),
+                  boxShadow: [BoxShadow(color: primarySoft.withOpacity(0.15), blurRadius: 50, spreadRadius: 10)],
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -154,8 +154,8 @@ class CompetitionDetailController extends GetxController {
                         children: [
                           Container(
                             padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(color: neonPurple.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
-                            child: const Icon(Remix.radar_line, color: neonPurple, size: 24),
+                            decoration: BoxDecoration(color: primarySoft.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
+                            child: const Icon(Remix.radar_line, color: primarySoft, size: 24),
                           ),
                           const SizedBox(width: 16),
                           Expanded(
@@ -195,7 +195,7 @@ class CompetitionDetailController extends GetxController {
                           if (currentParticipant.value != null && isLocked) {
                             final prevStageId = stages[i - 1].id;
                             final prevLog = currentParticipant.value!.stageLogs?.firstWhereOrNull((log) => log.stageId == prevStageId);
-                            if (prevLog != null && (prevLog.status == 'passed' || prevLog.status == 'finished')) {
+                            if (prevLog != null && prevLog.status == ParticipantStageStatus.passed) {
                               isLocked = false;
                             }
                           }
@@ -203,9 +203,9 @@ class CompetitionDetailController extends GetxController {
                           return Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: isLocked ? Theme.of(ctx).dividerColor.withOpacity(0.03) : neonPurple.withOpacity(0.04),
+                              color: isLocked ? Theme.of(ctx).dividerColor.withOpacity(0.03) : primarySoft.withOpacity(0.04),
                               borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: isLocked ? Theme.of(ctx).dividerColor.withOpacity(0.08) : neonPurple.withOpacity(0.3)),
+                              border: Border.all(color: isLocked ? Theme.of(ctx).dividerColor.withOpacity(0.08) : primarySoft.withOpacity(0.3)),
                             ),
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -223,8 +223,8 @@ class CompetitionDetailController extends GetxController {
                                             colorBlendMode: isLocked ? BlendMode.saturation : null,
                                           )
                                         : Container(
-                                            color: isLocked ? Theme.of(ctx).dividerColor.withOpacity(0.1) : neonPurple.withOpacity(0.1),
-                                            child: Icon(Remix.sword_line, color: isLocked ? Theme.of(ctx).disabledColor : neonPurple, size: 24),
+                                            color: isLocked ? Theme.of(ctx).dividerColor.withOpacity(0.1) : primarySoft.withOpacity(0.1),
+                                            child: Icon(Remix.sword_line, color: isLocked ? Theme.of(ctx).disabledColor : primarySoft, size: 24),
                                           ),
                                   ),
                                 ),
@@ -238,20 +238,13 @@ class CompetitionDetailController extends GetxController {
                                           Container(
                                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                             decoration: BoxDecoration(
-                                              color: isLocked ? Theme.of(ctx).dividerColor.withOpacity(0.1) : neonPurple.withOpacity(0.1),
+                                              color: isLocked ? Theme.of(ctx).dividerColor.withOpacity(0.1) : primarySoft.withOpacity(0.1),
                                               borderRadius: BorderRadius.circular(4),
                                             ),
                                             child: Text(
                                               'STAGE 0${i + 1}',
-                                              style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: isLocked ? Theme.of(ctx).disabledColor : neonPurple),
+                                              style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: isLocked ? Theme.of(ctx).disabledColor : primarySoft),
                                             ),
-                                          ),
-                                          const Spacer(),
-                                          Icon(isLocked ? Remix.lock_fill : Remix.check_double_fill, size: 12, color: isLocked ? softRed : emeraldSoft),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            isLocked ? 'LOCKED' : 'UNLOCKED',
-                                            style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: isLocked ? softRed : emeraldSoft),
                                           ),
                                         ],
                                       ),
@@ -296,14 +289,13 @@ class CompetitionDetailController extends GetxController {
                                   padding: const EdgeInsets.only(left: 8.0, top: 12.0),
                                   child: ElevatedButton(
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: isLocked ? Theme.of(ctx).dividerColor.withOpacity(0.1) : neonPurple,
+                                      backgroundColor: isLocked ? Theme.of(ctx).dividerColor.withOpacity(0.1) : primarySoft,
                                       foregroundColor: isLocked ? Theme.of(ctx).disabledColor : Colors.white,
                                       elevation: 0,
                                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
                                       minimumSize: const Size(0, 36),
                                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                                     ),
-                                    // 🔹 MEMANGGIL DENGAN FLAG fromBottomSheet: true
                                     onPressed: () => navigateToStageDetail(ctx, stage.id!, fromBottomSheet: true),
                                     child: Text(isLocked ? 'VIEW' : 'ENTER', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 10, letterSpacing: 1.0)),
                                   ),
@@ -326,7 +318,8 @@ class CompetitionDetailController extends GetxController {
 
   void showFuturisticDialog({required BuildContext context, required String title, required String message, required bool isSuccess}) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    const softRed = Color(0xFFE56A63);
+    const dangerSoft = Color(0xFFFF5E62);
+    const successSoft = Color(0xFF38ef7d);
 
     showDialog(
       context: context,
@@ -343,11 +336,11 @@ class CompetitionDetailController extends GetxController {
                 color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
                 borderRadius: BorderRadius.circular(24),
                 border: Border.all(
-                  color: isSuccess ? const Color(0xFF10B981).withOpacity(0.5) : softRed.withOpacity(0.5),
+                  color: isSuccess ? successSoft.withOpacity(0.5) : dangerSoft.withOpacity(0.5),
                   width: 2,
                 ),
                 boxShadow: [
-                  BoxShadow(color: isSuccess ? const Color(0xFF10B981).withOpacity(0.15) : softRed.withOpacity(0.15), blurRadius: 40, spreadRadius: 5, offset: const Offset(0, 10)),
+                  BoxShadow(color: isSuccess ? successSoft.withOpacity(0.15) : dangerSoft.withOpacity(0.15), blurRadius: 40, spreadRadius: 5, offset: const Offset(0, 10)),
                 ],
               ),
               child: Column(
@@ -355,8 +348,8 @@ class CompetitionDetailController extends GetxController {
                 children: [
                   Container(
                     padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(color: isSuccess ? const Color(0xFF10B981).withOpacity(0.1) : softRed.withOpacity(0.1), shape: BoxShape.circle),
-                    child: Icon(isSuccess ? Remix.checkbox_circle_fill : Remix.error_warning_fill, color: isSuccess ? const Color(0xFF10B981) : softRed, size: 48),
+                    decoration: BoxDecoration(color: isSuccess ? successSoft.withOpacity(0.1) : dangerSoft.withOpacity(0.1), shape: BoxShape.circle),
+                    child: Icon(isSuccess ? Remix.checkbox_circle_fill : Remix.error_warning_fill, color: isSuccess ? successSoft : dangerSoft, size: 48),
                   ),
                   const SizedBox(height: 24),
                   Text(
@@ -376,7 +369,7 @@ class CompetitionDetailController extends GetxController {
                     height: 48,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: isSuccess ? const Color(0xFF10B981) : softRed,
+                        backgroundColor: isSuccess ? successSoft : dangerSoft,
                         foregroundColor: Colors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -404,15 +397,6 @@ class CompetitionDetailController extends GetxController {
     }
 
     if (comp == null) return;
-
-    // final userRole = user.role ?? 'student';
-    // if (comp.targetAudience != null && comp.targetAudience!.isNotEmpty) {
-    //   final isAllowed = comp.targetAudience!.any((audience) => audience.toLowerCase() == userRole.toLowerCase());
-    //   if (!isAllowed) {
-    //     showFuturisticDialog(context: context, title: 'Registration Failed', message: 'This competition is exclusively tailored and not available for your role ($userRole).', isSuccess: false);
-    //     return;
-    //   }
-    // }
 
     if (comp.isRestrictedToSchools == true) {
       final userSchoolId = user.schoolId;

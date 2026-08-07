@@ -9,6 +9,7 @@ import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/models/public_question/public_question_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/view_public_question_content.dart';
+import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:word_search_safety/word_search_safety.dart';
 import '../controllers/competition_player_controller.dart';
@@ -310,10 +311,10 @@ class _CrosswordQuestionCompetitionPlayerState extends State<CrosswordQuestionCo
         } else {
           return Column(
             children: [
-              Padding(padding: const EdgeInsets.all(24), child: _buildGridSection()),
+              Padding(padding: EdgeInsets.all(ResponsiveBuilder.isMobile(context) ? 16 : 24), child: _buildGridSection()),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  padding: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isMobile(context) ? 16 : 24),
                   children: [
                     _buildAnswerListSection(),
                     const SizedBox(height: 24),

@@ -139,6 +139,17 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
       foregroundColor: Theme.of(context).colorScheme.onSurface,
       centerTitle: true,
       actions: [
+        Obx(
+          () => IconButton(
+            tooltip: controller.isConflictCheckEnabled.value ? 'Security ON: Cegah guru bentrok' : 'Security OFF: Guru bisa mengajar kelas gabungan',
+            icon: Icon(
+              controller.isConflictCheckEnabled.value ? EvaIcons.shieldOutline : EvaIcons.shieldOffOutline,
+              size: 20,
+              color: controller.isConflictCheckEnabled.value ? _accentCyan : Colors.redAccent,
+            ),
+            onPressed: controller.toggleConflictCheck,
+          ),
+        ),
         // Toggle teacher pool button
         ValueListenableBuilder<bool>(
           valueListenable: _isSidebarOpen,

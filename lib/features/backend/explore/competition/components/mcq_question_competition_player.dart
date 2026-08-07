@@ -5,6 +5,7 @@ import 'package:flutter_markdown_plus_latex/flutter_markdown_plus_latex.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:skulhub/models/public_question/public_question_model.dart';
 import 'package:skulhub/shared_components/backend/widget/view_public_question_content.dart';
+import 'package:skulhub/shared_components/responsive_builder.dart';
 
 import '../controllers/competition_player_controller.dart';
 
@@ -24,7 +25,7 @@ class McqQuestionCompetitionPlayer extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(32),
+      padding: EdgeInsets.all(ResponsiveBuilder.isMobile(context) ? 16 :24),
       physics: const BouncingScrollPhysics(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -49,9 +50,7 @@ class McqQuestionCompetitionPlayer extends StatelessWidget {
           const SizedBox(height: 10),
           ViewPublicQuestionContent(question: question),
           const SizedBox(height: 24),
-          Divider(height: 1, color: Theme.of(context).dividerColor),
-          const SizedBox(height: 24),
-          Divider(height: 1, color: Theme.of(context).dividerColor.withOpacity(0.5)),
+          Divider(height: 1, color: Theme.of(context).dividerColor.withOpacity(0.1)),
           const SizedBox(height: 24),
           Text(
             isSingleAnswer ? "Select one target:" : "Select all matching targets:",

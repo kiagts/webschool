@@ -40,6 +40,12 @@ class ScheduleManagementController extends GetxController {
   late List<List<ScheduleSlot>> originalSchedule;
   final RxBool isGeneratingAi = false.obs;
 
+  final RxBool isConflictCheckEnabled = true.obs;
+
+  void toggleConflictCheck() {
+    isConflictCheckEnabled.value = !isConflictCheckEnabled.value;
+  }
+
   @override
   void onReady() {
     super.onReady();
@@ -415,7 +421,10 @@ class ScheduleManagementController extends GetxController {
   }
 
   bool hasTeacherConflict(String teacherId, int rowIndex, int colIndex) {
-    // Determine which day this rowIndex belongs to
+    // Jika fitur security dimatikan, bypass pengecekan bentrok
+    if (!isConflictCheckEnabled.value) return false;
+
+    // Determine which day this rowIndex belongs to[cite: 1]
     int currentOffset = 0;
     int dayStartRow = 0;
     int dayEndRow = 0;
@@ -430,9 +439,9 @@ class ScheduleManagementController extends GetxController {
       currentOffset += config.slots;
     }
 
-    // Check conflict in the same time slot across all classes
+    // Check conflict in the same time slot across all classes[cite: 1]
     for (int c = 0; c < classes.length; c++) {
-      if (c == colIndex) continue; // Don't check self
+      if (c == colIndex) continue; // Don't check self[cite: 1]
       final slot = schedule[rowIndex][c].value;
       if (!slot.isEmpty && slot.teacherId == teacherId) {
         return true;

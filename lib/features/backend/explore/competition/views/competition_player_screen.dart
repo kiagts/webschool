@@ -396,7 +396,7 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 900),
                 child: Padding(
-                  padding: EdgeInsets.all(isDesktop ? 24 : 16),
+                  padding: EdgeInsets.all(isDesktop ? 24 : 10),
                   child: Container(
                     decoration: BoxDecoration(
                       color: _cardBg,

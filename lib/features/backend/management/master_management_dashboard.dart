@@ -37,6 +37,9 @@ import 'package:skulhub/features/backend/event/views/event_management_screen.dar
 import 'package:skulhub/features/backend/noticeboard/views/noticeboard_management_screen.dart';
 import 'package:skulhub/features/backend/article/views/article_management_screen.dart';
 
+// --- BARU: Import Polling Management ---
+import 'package:skulhub/features/backend/polling/views/polling_management_screen.dart';
+
 import 'package:skulhub/features/backend/fronted_management/views/home_setting_screen.dart';
 import 'package:skulhub/features/backend/fronted_management/views/feature_setting_screen.dart';
 import 'package:skulhub/features/backend/fronted_management/views/about_setting_screen.dart';
@@ -361,6 +364,8 @@ final List<MenuCategory> _managementCategories = [
       MenuItem(key: 'event', icon: EvaIcons.calendarOutline, color: _pinkSoft, targetScreen: const EventManagementScreen()),
       MenuItem(key: 'noticeboard', icon: EvaIcons.clipboardOutline, color: _blueSoft, targetScreen: const NoticeboardManagementScreen()),
       MenuItem(key: 'article', icon: EvaIcons.bookOutline, color: _greenSoft, targetScreen: const ArticleManagementScreen()),
+      // --- BARU: Menu Polling & Election ditambahkan ke Content Management ---
+      MenuItem(key: 'polling', icon: EvaIcons.barChart2Outline, color: _redSoft, targetScreen: const PollingManagementScreen()),
     ],
   ),
   MenuCategory(

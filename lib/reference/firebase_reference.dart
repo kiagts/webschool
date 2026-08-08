@@ -409,6 +409,14 @@ class FirestoreReferences extends GetxController {
     return _firestore.collection('competitions').doc(competitionId).collection('stages').doc(stageId).collection('teams');
   }
 
+  // Referensi utama untuk koleksi Polling
+  CollectionReference get pollingRef => _getSubcollectionRef('polling');
+
+  // Dynamic reference untuk subcollection voters pada polling tertentu
+  CollectionReference pollingVotersRef({required String pollingId}) {
+    return pollingRef.doc(pollingId).collection('voters');
+  }
+
   // Initialization Helper
   Future<void> waitForInitialization() async {
     if (isInitialized.value) return;

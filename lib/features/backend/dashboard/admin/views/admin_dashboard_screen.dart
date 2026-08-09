@@ -17,6 +17,7 @@ import 'package:skulhub/utils/helpers/capitalize.dart';
 import '../../../../../utils/services/app_service.dart';
 import '../../../institution_attendance/components/scanner_launcher_bottom_sheet.dart';
 import '../../announcement_tile_component.dart';
+import '../../polling_tile_component.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import '../components/today_attendance_overview_card.dart';
 import '../controllers/admin_dashboard_controller.dart';
@@ -163,8 +164,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // _buildSectionTitle(context),
-                  // const SizedBox(height: 20),
                   AspectRatio(aspectRatio: 2 / 1, child: _buildOperationalHeader(context)),
                   const SizedBox(height: 16),
                   const TodayAttendanceOverviewCard(),
@@ -172,7 +171,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
                   _buildSummaryGrid(crossAxisCount: 2),
                   const SizedBox(height: 24),
-                  AnnouncementTilePage(),
+
+                  // Announcements & Pollings
+                  const AnnouncementTilePage(),
+                  const SizedBox(height: 12),
+                  const PollingTileComponent(),
+
                   const SizedBox(height: 24),
                   _buildAdminMenuGrid(context),
                   const SizedBox(height: 24),
@@ -204,8 +208,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // _buildSectionTitle(context),
-          // const SizedBox(height: 20),
           IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -219,7 +221,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           const SizedBox(height: 20),
           _buildSummaryGrid(crossAxisCount: 4),
           const SizedBox(height: 24),
-          AnnouncementTilePage(),
+
+          // Announcements & Pollings
+          const AnnouncementTilePage(),
+          const SizedBox(height: 12),
+          const PollingTileComponent(),
+
           const SizedBox(height: 24),
           _buildAdminMenuGrid(context),
           const SizedBox(height: 20),
@@ -285,7 +292,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
           _buildSummaryGrid(crossAxisCount: 4),
           const SizedBox(height: 24),
-          AnnouncementTilePage(),
+
+          // Announcements & Pollings
+          const AnnouncementTilePage(),
+          const SizedBox(height: 12),
+          const PollingTileComponent(),
+
           const SizedBox(height: 24),
           _buildAdminMenuGrid(context),
           const SizedBox(height: 24),
@@ -326,7 +338,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   // --- OPERATIONAL HEADER ---
   Widget _buildOperationalHeader(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     final timeNow = _trueSchoolTime;
     final dayString = DateFormat('EEEE', 'en_US').format(timeNow);
@@ -646,12 +657,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                             centerSpaceRadius: 40,
                             sections: data.entries.map((e) {
                               Color color;
-                              if (e.key == 'male')
+                              if (e.key == 'male') {
                                 color = const Color(0xFF6C91F2);
-                              else if (e.key == 'female')
+                              } else if (e.key == 'female') {
                                 color = const Color(0xFFFF7E84);
-                              else
-                                color = const Color(0xFF90A4AE); // unspecified
+                              } else {
+                                color = const Color(0xFF90A4AE);
+                              }
                               return PieChartSectionData(color: color, value: e.value, radius: 20, showTitle: false);
                             }).toList(),
                           ),
@@ -826,13 +838,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   Widget _buildDailyChartContent(DateTime selectedDate) {
     final data = controller.dailyAttendanceClassroomData;
-    if (data.isEmpty)
+    if (data.isEmpty) {
       return Center(
         child: Text(
           "No Data",
           style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 11, fontWeight: FontWeight.w300),
         ),
       );
+    }
 
     return BarChart(
       BarChartData(
@@ -1026,7 +1039,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  // --- CHART 5: DAILY ATTENDANCE STACK (MENGGUNAKAN HARI 1-31) ---
+  // --- CHART 5: DAILY ATTENDANCE STACK ---
   Widget _buildMonthlyGrowthChart() {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1157,7 +1170,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         reservedSize: 24,
                         getTitlesWidget: (value, meta) {
                           int day = value.toInt();
-                          // Tampilkan label tanggal setiap kelipatan 5 atau awal/akhir bulan
                           if (day == 1 || day == daysInMonth || day % 5 == 0) {
                             return SideTitleWidget(
                               meta: meta,

@@ -5,7 +5,6 @@ import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/setting/id_card_template_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
@@ -14,9 +13,6 @@ import 'package:skulhub/utils/ui/app_snackbar.dart';
 import '../../../../utils/services/storage_service.dart';
 import '../controllers/student_id_card_print_controller.dart';
 
-// ==============================================================
-// CUSTOM WIDGET: SLIDER DENGAN INPUT TEXT (COMPACT & SOFT)
-// ==============================================================
 class ValueInputSlider extends StatefulWidget {
   final String label;
   final double value;
@@ -63,7 +59,7 @@ class _ValueInputSliderState extends State<ValueInputSlider> {
         children: [
           SizedBox(
             width: 75,
-            child: Text(widget.label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w500)), // Diubah ke w500 agar lebih soft
+            child: Text(widget.label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w500)),
           ),
           Expanded(
             child: SliderTheme(
@@ -72,7 +68,7 @@ class _ValueInputSliderState extends State<ValueInputSlider> {
                 value: widget.value.clamp(0.0, widget.max),
                 max: widget.max,
                 min: 0,
-                activeColor: Theme.of(context).primaryColor.withOpacity(0.8), // Warna sedikit di-soft-kan
+                activeColor: Theme.of(context).primaryColor.withOpacity(0.8),
                 onChanged: widget.onChanged,
               ),
             ),
@@ -106,9 +102,6 @@ class _ValueInputSliderState extends State<ValueInputSlider> {
   }
 }
 
-// ==============================================================
-// MAIN SCREEN
-// ==============================================================
 class StudentIdCardPrintScreen extends StatefulWidget {
   const StudentIdCardPrintScreen({super.key});
   @override
@@ -132,10 +125,9 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
     Get.delete<StudentIdCardPrintController>();
   }
 
-  // --- STUDENT SELECTION DIALOG (SOFT DESIGN) ---
+  // --- DIALOG PILIH SPESIFIK SISWA ---
   void _showStudentSelectionDialog() {
     controller.searchStudentQuery.value = '';
-
     showDialog(
       context: context,
       builder: (ctx) {
@@ -143,7 +135,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
           backgroundColor: Theme.of(context).cardColor,
           elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16), // Radius dikurangi agar compact namun tetap membulat
+            borderRadius: BorderRadius.circular(16),
             side: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.05)),
           ),
           titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
@@ -162,7 +154,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
             ],
           ),
           content: SizedBox(
-            width: 450, // Dibuat sedikit lebih compact
+            width: 450,
             height: 550,
             child: Obx(() {
               if (controller.isFetchingStudents.value) {
@@ -198,10 +190,9 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                         ),
                   ),
                   const SizedBox(height: 12),
-
                   Container(
                     decoration: BoxDecoration(
-                      color: isAllFilteredSelected ? Theme.of(context).primaryColor.withOpacity(0.05) : Colors.transparent, // Opacity lebih soft
+                      color: isAllFilteredSelected ? Theme.of(context).primaryColor.withOpacity(0.05) : Colors.transparent,
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: CheckboxListTile(
@@ -226,7 +217,6 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                     ),
                   ),
                   const SizedBox(height: 4),
-
                   Expanded(
                     child: filteredStudents.isEmpty
                         ? Center(
@@ -245,7 +235,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                               return Container(
                                 margin: const EdgeInsets.only(bottom: 4),
                                 decoration: BoxDecoration(
-                                  color: isSelected ? Theme.of(context).primaryColor.withOpacity(0.04) : Colors.transparent, // Soft selection
+                                  color: isSelected ? Theme.of(context).primaryColor.withOpacity(0.04) : Colors.transparent,
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: CheckboxListTile(
@@ -263,6 +253,166 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                                       controller.selectedStudentIdsToPrint.add(student.id!);
                                     } else {
                                       controller.selectedStudentIdsToPrint.remove(student.id);
+                                    }
+                                  },
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              );
+            }),
+          ),
+          actions: [
+            DynamicButton(
+              onTap: () => Navigator.pop(ctx),
+              backgroundColor: Theme.of(context).primaryColor,
+              hoverColor: Theme.of(context).primaryColor,
+              borderRadius: BorderRadius.circular(10),
+              minimumSize: const Size(90, 40),
+              builder: (isHovered) => const Center(
+                child: Text(
+                  "Selesai",
+                  style: TextStyle(fontWeight: FontWeight.w600, color: Colors.white, fontSize: 13),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  // --- DIALOG PILIH SPESIFIK GURU & STAFF ---
+  void _showStaffSelectionDialog(String roleLabel) {
+    controller.searchStaffQuery.value = '';
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          backgroundColor: Theme.of(context).cardColor,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.05)),
+          ),
+          titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+          actionsPadding: const EdgeInsets.all(20),
+          title: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text("Pilih Spesifik $roleLabel", style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              Obx(
+                () => Text(
+                  "${controller.selectedStaffIdsToPrint.length} / ${controller.availableStaffForPrint.length}",
+                  style: TextStyle(fontSize: 12, color: Theme.of(context).primaryColor, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          content: SizedBox(
+            width: 450,
+            height: 550,
+            child: Obx(() {
+              if (controller.isFetchingStaff.value) {
+                return const Center(child: LoadingAnimationWidget());
+              }
+              if (controller.availableStaffForPrint.isEmpty) {
+                return Center(
+                  child: Text(
+                    "Tidak ada data $roleLabel ditemukan.",
+                    style: TextStyle(color: Theme.of(context).disabledColor),
+                  ),
+                );
+              }
+
+              final filteredStaff = controller.filteredStaffForPrint;
+              bool isAllFilteredSelected = filteredStaff.isNotEmpty && filteredStaff.every((u) => controller.selectedStaffIdsToPrint.contains(u.id));
+
+              return Column(
+                children: [
+                  TextField(
+                    onChanged: (val) => controller.searchStaffQuery.value = val,
+                    style: AppDecoration.inputTextStyle(context),
+                    decoration:
+                        AppDecoration.customInputDecoration(
+                          context,
+                          hintText: "Cari nama atau NIP / ID...",
+                          prefixIcon: Icon(EvaIcons.searchOutline, color: Theme.of(context).disabledColor, size: 18),
+                          bgColor: Theme.of(context).scaffoldBackgroundColor,
+                          borderRadius: 12,
+                        ).copyWith(
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
+                        ),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: isAllFilteredSelected ? Theme.of(context).primaryColor.withOpacity(0.05) : Colors.transparent,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: CheckboxListTile(
+                      title: const Text("Pilih Semua (Hasil Pencarian)", style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13)),
+                      value: isAllFilteredSelected,
+                      activeColor: Theme.of(context).primaryColor,
+                      side: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.3)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                      onChanged: (val) {
+                        if (val == true) {
+                          for (var u in filteredStaff) {
+                            if (!controller.selectedStaffIdsToPrint.contains(u.id)) {
+                              controller.selectedStaffIdsToPrint.add(u.id!);
+                            }
+                          }
+                        } else {
+                          for (var u in filteredStaff) {
+                            controller.selectedStaffIdsToPrint.remove(u.id);
+                          }
+                        }
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Expanded(
+                    child: filteredStaff.isEmpty
+                        ? Center(
+                            child: Text(
+                              "Tidak ada $roleLabel yang cocok.",
+                              style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13),
+                            ),
+                          )
+                        : ListView.builder(
+                            physics: const BouncingScrollPhysics(),
+                            itemCount: filteredStaff.length,
+                            itemBuilder: (context, index) {
+                              final user = filteredStaff[index];
+                              final isSelected = controller.selectedStaffIdsToPrint.contains(user.id);
+                              final idCode = user.teacherCode ?? user.regId ?? '-';
+
+                              return Container(
+                                margin: const EdgeInsets.only(bottom: 4),
+                                decoration: BoxDecoration(
+                                  color: isSelected ? Theme.of(context).primaryColor.withOpacity(0.04) : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: CheckboxListTile(
+                                  title: Text(user.name ?? 'Unknown', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                                  subtitle: Text(
+                                    "NIP/ID: $idCode • ${user.occupation ?? (user.role?.toUpperCase() ?? '-')}",
+                                    style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+                                  ),
+                                  value: isSelected,
+                                  activeColor: Theme.of(context).primaryColor,
+                                  side: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.2)),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                                  onChanged: (val) {
+                                    if (val == true) {
+                                      controller.selectedStaffIdsToPrint.add(user.id!);
+                                    } else {
+                                      controller.selectedStaffIdsToPrint.remove(user.id);
                                     }
                                   },
                                 ),
@@ -539,20 +689,20 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
           return Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: 1200, minHeight: constraints.maxHeight), // Disesuaikan untuk compact look
+              constraints: BoxConstraints(maxWidth: 1200, minHeight: constraints.maxHeight),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
                 child: Container(
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
                     color: Theme.of(context).cardColor,
-                    borderRadius: BorderRadius.circular(16), // Radius diperhalus
+                    borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.04)),
                     boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.015), blurRadius: 20, offset: const Offset(0, 4))],
                   ),
                   child: Obx(() {
                     if (controller.template.value == null) {
-                      return Center(child: LoadingAnimationWidget());
+                      return const Center(child: LoadingAnimationWidget());
                     }
 
                     bool isVert = controller.template.value!.activeOrientation == 'vertical';
@@ -577,12 +727,15 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                         case 'QR Code':
                           currentElement = layout.qrCode;
                           break;
+                        case 'Nama':
                         case 'Nama Siswa':
                           currentElement = layout.name;
                           break;
+                        case 'NISN / NIP':
                         case 'NISN':
                           currentElement = layout.nisn;
                           break;
+                        case 'Kelas / Jabatan':
                         case 'Kelas':
                           currentElement = layout.className;
                           break;
@@ -595,7 +748,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                       }
                     }
 
-                    List<String> elementOptions = ['Pilih Elemen...', 'Foto', 'QR Code', 'Nama Siswa', 'NISN', 'Kelas', 'Logo Sekolah', 'Nama Sekolah'];
+                    List<String> elementOptions = ['Pilih Elemen...', 'Foto', 'QR Code', 'Nama', 'NISN / NIP', 'Kelas / Jabatan', 'Logo Sekolah', 'Nama Sekolah'];
                     for (int i = 0; i < layout.customLabels.length; i++) elementOptions.add('Label Kustom ${i + 1}');
                     for (int i = 0; i < layout.customImages.length; i++) elementOptions.add('Gambar Kustom ${i + 1}');
 
@@ -727,6 +880,100 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
     );
   }
 
+  // --- TOOLBAR POSISIKAN CEPAT (CENTER HORIZONTAL & VERTICAL) ---
+  Widget _buildQuickAlignToolbar(IdCardElement el, double realWidth, double realHeight) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text("Posisikan Cepat:", style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500)),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: _buildAlignActionButton(
+                  icon: Remix.align_center,
+                  label: "Tengah X",
+                  tooltip: "Rata Tengah Horisontal",
+                  onTap: () {
+                    el.x = math.max(0.0, (realWidth - el.w) / 2);
+                    controller.refreshTemplate();
+                  },
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: _buildAlignActionButton(
+                  icon: Remix.align_vertically,
+                  label: "Tengah Y",
+                  tooltip: "Rata Tengah Vertikal",
+                  onTap: () {
+                    double elemH = el.h > 0 ? el.h : (el.fontSize > 0 ? el.fontSize * 1.3 : 16.0);
+                    el.y = math.max(0.0, (realHeight - elemH) / 2);
+                    controller.refreshTemplate();
+                  },
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: _buildAlignActionButton(
+                  icon: Remix.focus_2_line,
+                  label: "Pusat (X&Y)",
+                  tooltip: "Pusatkan Tepat di Tengah Kartu",
+                  onTap: () {
+                    el.x = math.max(0.0, (realWidth - el.w) / 2);
+                    double elemH = el.h > 0 ? el.h : (el.fontSize > 0 ? el.fontSize * 1.3 : 16.0);
+                    el.y = math.max(0.0, (realHeight - elemH) / 2);
+                    controller.refreshTemplate();
+                  },
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAlignActionButton({
+    required IconData icon,
+    required String label,
+    required String tooltip,
+    required VoidCallback onTap,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+          decoration: BoxDecoration(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.06)),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 13, color: Theme.of(context).primaryColor),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  color: Theme.of(context).primaryColor,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   // --- EDITOR PANEL ---
   Widget _editorPanel(IdCardElement? currentElement, List<String> elementOptions, double realWidth, double realHeight) {
     bool isImage = ['Foto', 'Logo Sekolah'].contains(controller.selectedElement.value) || controller.selectedElement.value.startsWith('Gambar Kustom');
@@ -749,6 +996,28 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                     "Pengaturan Data & Desain",
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600, color: Theme.of(context).primaryColor, fontSize: 14),
                   ),
+                  const SizedBox(height: 16),
+
+                  // --- TARGET KATEGORI CETAK (SISWA / GURU / STAFF) ---
+                  const Text("Kategori Kartu:", style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
+                  const SizedBox(height: 6),
+                  Obx(() {
+                    final currentCat = controller.targetCategory.value;
+                    return Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).scaffoldBackgroundColor,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        children: [
+                          _buildCategoryTabItem("Siswa", 'student', currentCat),
+                          _buildCategoryTabItem("Guru", 'teacher', currentCat),
+                          _buildCategoryTabItem("Staff / TU", 'staff', currentCat),
+                        ],
+                      ),
+                    );
+                  }),
                   const SizedBox(height: 16),
 
                   const Text("Opsi Cetak Sisi:", style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
@@ -792,87 +1061,140 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                   ),
                   const SizedBox(height: 16),
 
-                  const Text("Kelas (Sumber Data):", style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
-                  const SizedBox(height: 6),
-                  if (controller.availableClassroomsForPrint.isEmpty)
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor, borderRadius: BorderRadius.circular(8)),
-                      child: const Text("Tidak ada kelas aktif.", style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic)),
-                    )
-                  else
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor, borderRadius: BorderRadius.circular(8)),
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: controller.availableClassroomsForPrint.map((c) {
-                          final isSelected = controller.selectedClassIdsToPrint.contains(c.id);
-                          return FilterChip(
-                            showCheckmark: false,
-                            label: Text(
-                              c.name ?? 'Unknown',
-                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface),
-                            ),
-                            selected: isSelected,
-                            selectedColor: Theme.of(context).primaryColor,
-                            backgroundColor: Theme.of(context).cardColor,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                              side: BorderSide(color: isSelected ? Theme.of(context).primaryColor : Theme.of(context).dividerColor.withOpacity(0.05)),
-                            ),
-                            onSelected: (bool selected) {
-                              controller.toggleClassroomSelection(c.id!, selected);
-                            },
-                          );
-                        }).toList(),
-                      ),
-                    ),
-
+                  // --- SECTION SUMBER DATA SESUAI KATEGORI AKTIF ---
                   Obx(() {
-                    if (controller.selectedClassIdsToPrint.isEmpty) return const SizedBox.shrink();
-
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SizedBox(height: 12),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              "Siswa Terpilih: ${controller.selectedStudentIdsToPrint.length}/${controller.availableStudentsForPrint.length}",
-                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+                    if (controller.targetCategory.value == 'student') {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text("Kelas (Sumber Data):", style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
+                          const SizedBox(height: 6),
+                          if (controller.availableClassroomsForPrint.isEmpty)
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor, borderRadius: BorderRadius.circular(8)),
+                              child: const Text("Tidak ada kelas aktif.", style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic)),
+                            )
+                          else
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor, borderRadius: BorderRadius.circular(8)),
+                              child: Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: controller.availableClassroomsForPrint.map((c) {
+                                  final isSelected = controller.selectedClassIdsToPrint.contains(c.id);
+                                  return FilterChip(
+                                    showCheckmark: false,
+                                    label: Text(
+                                      c.name ?? 'Unknown',
+                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface),
+                                    ),
+                                    selected: isSelected,
+                                    selectedColor: Theme.of(context).primaryColor,
+                                    backgroundColor: Theme.of(context).cardColor,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(6),
+                                      side: BorderSide(color: isSelected ? Theme.of(context).primaryColor : Theme.of(context).dividerColor.withOpacity(0.05)),
+                                    ),
+                                    onSelected: (bool selected) {
+                                      controller.toggleClassroomSelection(c.id!, selected);
+                                    },
+                                  );
+                                }).toList(),
+                              ),
                             ),
+                          if (controller.selectedClassIdsToPrint.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  "Siswa Terpilih: ${controller.selectedStudentIdsToPrint.length}/${controller.availableStudentsForPrint.length}",
+                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+                                ),
+                                DynamicButton(
+                                  onTap: () => _showStudentSelectionDialog(),
+                                  backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                                  hoverColor: Theme.of(context).scaffoldBackgroundColor,
+                                  borderRadius: BorderRadius.circular(8),
+                                  minimumSize: const Size(38, 35),
+                                  builder: (isHovered) => Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(EvaIcons.peopleOutline, size: 14, color: Theme.of(context).primaryColor),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        "Pilih Spesifik",
+                                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).primaryColor),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (controller.isFetchingStudents.value) ...[
+                              const SizedBox(height: 6),
+                              LinearProgressIndicator(color: Theme.of(context).primaryColor, backgroundColor: Theme.of(context).primaryColor.withOpacity(0.05)),
+                            ],
+                          ],
+                        ],
+                      );
+                    } else {
+                      String label = controller.targetCategory.value == 'teacher' ? 'Guru' : 'Staff / TU';
+                      return Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).scaffoldBackgroundColor,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  "$label Terpilih:",
+                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+                                ),
+                                Text(
+                                  "${controller.selectedStaffIdsToPrint.length} / ${controller.availableStaffForPrint.length}",
+                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).primaryColor),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
                             DynamicButton(
-                              onTap: () => _showStudentSelectionDialog(),
-                              backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-                              hoverColor: Theme.of(context).scaffoldBackgroundColor,
+                              onTap: () => _showStaffSelectionDialog(label),
+                              backgroundColor: Theme.of(context).cardColor,
+                              hoverColor: Theme.of(context).cardColor,
                               borderRadius: BorderRadius.circular(8),
-                              minimumSize: const Size(38, 35),
+                              minimumSize: const Size(double.infinity, 38),
                               builder: (isHovered) => Row(
-                                mainAxisSize: MainAxisSize.min,
+                                mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Icon(EvaIcons.peopleOutline, size: 14, color: Theme.of(context).primaryColor),
-                                  const SizedBox(width: 4),
+                                  Icon(EvaIcons.personOutline, size: 16, color: Theme.of(context).primaryColor),
+                                  const SizedBox(width: 6),
                                   Text(
-                                    "Pilih Spesifik",
+                                    "Pilih Spesifik $label",
                                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).primaryColor),
                                   ),
                                 ],
                               ),
                             ),
+                            if (controller.isFetchingStaff.value) ...[
+                              const SizedBox(height: 8),
+                              LinearProgressIndicator(color: Theme.of(context).primaryColor, backgroundColor: Theme.of(context).primaryColor.withOpacity(0.05)),
+                            ],
                           ],
                         ),
-                        if (controller.isFetchingStudents.value) ...[
-                          const SizedBox(height: 6),
-                          LinearProgressIndicator(color: Theme.of(context).primaryColor, backgroundColor: Theme.of(context).primaryColor.withOpacity(0.05)),
-                        ],
-                      ],
-                    );
+                      );
+                    }
                   }),
-                  const SizedBox(height: 20),
 
+                  const SizedBox(height: 20),
                   Row(
                     children: [
                       Expanded(
@@ -904,7 +1226,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                         borderRadius: BorderRadius.circular(8),
                         minimumSize: const Size(38, 38),
                         builder: (isHovered) => controller.isUploadingBg.value
-                            ? SizedBox(width: 14, height: 14, child: LoadingAnimationWidget())
+                            ? const SizedBox(width: 14, height: 14, child: LoadingAnimationWidget())
                             : Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
@@ -1002,8 +1324,10 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                       ],
                     ),
                     const SizedBox(height: 8),
-
                     if (currentElement.isVisible) ...[
+                      // --- TOMBOL POSISIKAN CEPAT (CENTERING) ---
+                      _buildQuickAlignToolbar(currentElement, realWidth, realHeight),
+
                       if (controller.selectedElement.value.startsWith('Label Kustom')) ...[
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1173,7 +1497,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
             ),
           ),
 
-          // --- BOTTOM BUTTONS (APPLY & PRINT) ---
+          // --- BOTTOM ACTION BUTTONS ---
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             color: Theme.of(context).cardColor,
@@ -1204,10 +1528,10 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                     minimumSize: const Size(38, 42),
                     builder: (isHovered) => Row(
                       mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(EvaIcons.printerOutline, size: 16, color: Colors.white),
-                        const SizedBox(width: 6),
-                        const Text(
+                      children: const [
+                        Icon(EvaIcons.printerOutline, size: 16, color: Colors.white),
+                        SizedBox(width: 6),
+                        Text(
                           "Save & Print",
                           style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Colors.white),
                         ),
@@ -1219,6 +1543,32 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildCategoryTabItem(String title, String categoryKey, String currentCat) {
+    bool isSelected = currentCat == categoryKey;
+    return Expanded(
+      child: InkWell(
+        onTap: () => controller.setTargetCategory(categoryKey),
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(
+            color: isSelected ? Theme.of(context).primaryColor : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            title,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1251,7 +1601,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
               ? BoxDecoration(
                   border: Border.all(color: Theme.of(context).primaryColor, width: 1.0),
                   borderRadius: BorderRadius.circular(isText ? 0.0 : el.borderRadius),
-                  color: Theme.of(context).primaryColor.withOpacity(0.04), // Highlight box transparan halus
+                  color: Theme.of(context).primaryColor.withOpacity(0.04),
                 )
               : BoxDecoration(
                   border: Border.all(color: Colors.transparent, width: 1.0),
@@ -1338,7 +1688,6 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
               ],
             ),
           ),
-
           Expanded(
             child: Padding(
               padding: const EdgeInsets.all(24),
@@ -1356,9 +1705,9 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                       clipBehavior: Clip.antiAlias,
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(8), // ID card standard curve
-                        border: Border.all(color: Colors.grey.shade300, width: 0.5), // Lighter border
-                        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 25, offset: const Offset(0, 10))], // Softer drop shadow
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.grey.shade300, width: 0.5),
+                        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 25, offset: const Offset(0, 10))],
                       ),
                       child: PageView(
                         physics: const NeverScrollableScrollPhysics(),
@@ -1390,7 +1739,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
         'Foto',
         Container(
           decoration: BoxDecoration(
-            color: Colors.grey.shade200, // Warna fill soft
+            color: Colors.grey.shade200,
             borderRadius: BorderRadius.circular(layout.photo.borderRadius),
             border: layout.photo.borderWidth > 0 ? Border.all(color: _parseColor(layout.photo.borderColorHex), width: layout.photo.borderWidth) : null,
           ),
@@ -1422,7 +1771,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
         layout.qrCode,
         'QR Code',
         Container(
-          decoration: BoxDecoration(border: Border.all(color: Colors.black45, width: 0.5)), // Outline Qr yang halus
+          decoration: BoxDecoration(border: Border.all(color: Colors.black45, width: 0.5)),
           child: FittedBox(
             fit: BoxFit.fill,
             child: Icon(Icons.qr_code_2, color: _parseColor(layout.qrCode.colorHex)),
@@ -1431,11 +1780,25 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
       ),
     });
 
+    String sampleName = "JOHN DOE";
+    String sampleId = "123456789";
+    String sampleSub = "Grade 10 - A";
+
+    if (controller.targetCategory.value == 'teacher') {
+      sampleName = "DRA. SITI AMINAH, M.PD";
+      sampleId = "19750812 200003 2 001";
+      sampleSub = "Guru Matematika";
+    } else if (controller.targetCategory.value == 'staff') {
+      sampleName = "BUDI SANTOSO";
+      sampleId = "19880415 201201 1 002";
+      sampleSub = "Staff Administrasi & TU";
+    }
+
     var textItems = [
       {'el': layout.schoolName, 'name': 'Nama Sekolah', 'text': instName.toUpperCase()},
-      {'el': layout.name, 'name': 'Nama Siswa', 'text': "JOHN DOE"},
-      {'el': layout.nisn, 'name': 'NISN', 'text': "123456789"},
-      {'el': layout.className, 'name': 'Kelas', 'text': "Grade 10 - A"},
+      {'el': layout.name, 'name': 'Nama', 'text': sampleName},
+      {'el': layout.nisn, 'name': 'NISN / NIP', 'text': sampleId},
+      {'el': layout.className, 'name': 'Kelas / Jabatan', 'text': sampleSub},
     ];
 
     for (var item in textItems) {
@@ -1448,7 +1811,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
           Text(
             item['text'].toString(),
             textAlign: el.textAlign == 'center' ? TextAlign.center : (el.textAlign == 'right' ? TextAlign.right : TextAlign.left),
-            style: TextStyle(fontWeight: el.isBold ? FontWeight.w600 : FontWeight.normal, fontStyle: el.isItalic ? FontStyle.italic : FontStyle.normal, fontSize: el.fontSize, color: _parseColor(el.colorHex)), // Menggunakan w600 dibanding .bold penuh
+            style: TextStyle(fontWeight: el.isBold ? FontWeight.w600 : FontWeight.normal, fontStyle: el.isItalic ? FontStyle.italic : FontStyle.normal, fontSize: el.fontSize, color: _parseColor(el.colorHex)),
           ),
           isText: true,
         ),
@@ -1465,7 +1828,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
           Text(
             el.label,
             textAlign: el.textAlign == 'center' ? TextAlign.center : (el.textAlign == 'right' ? TextAlign.right : TextAlign.left),
-            style: TextStyle(fontWeight: el.isBold ? FontWeight.w600 : FontWeight.normal, fontStyle: el.isItalic ? FontStyle.italic : FontStyle.normal, fontSize: el.fontSize, color: _parseColor(el.colorHex)), // Sama, diturunkan ke w600
+            style: TextStyle(fontWeight: el.isBold ? FontWeight.w600 : FontWeight.normal, fontStyle: el.isItalic ? FontStyle.italic : FontStyle.normal, fontSize: el.fontSize, color: _parseColor(el.colorHex)),
           ),
           isText: true,
         ),

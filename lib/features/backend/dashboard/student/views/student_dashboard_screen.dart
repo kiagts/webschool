@@ -22,6 +22,7 @@ import 'package:fl_chart/fl_chart.dart';
 import '../../../institution_attendance/views/student_qr_scanner_screen.dart';
 
 // --- IMPORT KOMPONEN CARD BARU ---
+import '../../polling_tile_component.dart';
 import '../components/student_today_attendance_card.dart';
 
 import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp;
@@ -171,6 +172,8 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           _buildSummaryGrid(crossAxisCount: 2),
           const SizedBox(height: 24),
           AnnouncementTilePage(),
+          const SizedBox(height: 12),
+          const PollingTileComponent(),
           const SizedBox(height: 24),
           _buildQuickMenuGrid(context),
           const SizedBox(height: 24),
@@ -209,6 +212,8 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           _buildSummaryGrid(crossAxisCount: 4),
           const SizedBox(height: 24),
           AnnouncementTilePage(),
+          const SizedBox(height: 12),
+          const PollingTileComponent(),
           const SizedBox(height: 24),
           _buildQuickMenuGrid(context),
           const SizedBox(height: 20),
@@ -261,6 +266,8 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           _buildSummaryGrid(crossAxisCount: 4),
           const SizedBox(height: 24),
           AnnouncementTilePage(),
+          const SizedBox(height: 12),
+          const PollingTileComponent(),
           const SizedBox(height: 24),
           _buildQuickMenuGrid(context),
           const SizedBox(height: 24),

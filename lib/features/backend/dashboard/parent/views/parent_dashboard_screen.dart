@@ -16,6 +16,7 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
 import '../../announcement_tile_component.dart';
+import '../../polling_tile_component.dart';
 import '../controllers/parent_dashboard_controller.dart';
 
 class ParentDashboardScreen extends StatefulWidget {
@@ -117,6 +118,8 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
                   _buildSummaryGrid(crossAxisCount: 2),
                   const SizedBox(height: 24),
                   AnnouncementTilePage(),
+                  const SizedBox(height: 12),
+                  const PollingTileComponent(),
                   const SizedBox(height: 24),
                   _buildQuickMenuGrid(context),
                   const SizedBox(height: 24),
@@ -163,6 +166,8 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
                   _buildSummaryGrid(crossAxisCount: 4),
                   const SizedBox(height: 24),
                   AnnouncementTilePage(),
+                  const SizedBox(height: 12),
+                  const PollingTileComponent(),
                   const SizedBox(height: 24),
                   _buildQuickMenuGrid(context),
                   const SizedBox(height: 20),
@@ -228,6 +233,8 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
                   _buildSummaryGrid(crossAxisCount: 4),
                   const SizedBox(height: 24),
                   AnnouncementTilePage(),
+                  const SizedBox(height: 12),
+                  const PollingTileComponent(),
                   const SizedBox(height: 24),
                   _buildQuickMenuGrid(context),
                   const SizedBox(height: 24),

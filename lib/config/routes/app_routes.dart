@@ -33,6 +33,7 @@ import 'package:skulhub/features/backend/forum/views/tag_post_screen.dart';
 import 'package:skulhub/features/backend/learning_center/views/learning_center_detail_screen.dart';
 import 'package:skulhub/features/backend/learning_center/views/learning_center_screen.dart';
 import 'package:skulhub/features/backend/payment/xendit/xendit_payment_status_screen.dart';
+import 'package:skulhub/features/backend/polling/views/polling_detail_screen.dart';
 import 'package:skulhub/features/backend/question/views/question_list_screen.dart';
 import 'package:skulhub/features/backend/schedule/views/teacher_schedule_screen.dart';
 import 'package:skulhub/features/backend/setting/views/setting_management_screen.dart';
@@ -611,6 +612,17 @@ class AppRoutes {
           state,
           type: TransitionType.fade,
         ),
+      ),
+      GoRoute(
+        path: '/polling/:id',
+        pageBuilder: (context, state) {
+          final String pollingId = state.pathParameters['id'] ?? '';
+          return buildPageWithTransition(
+            GlobalWrapper(child: PollingDetailScreen(pollingId: pollingId)),
+            state,
+            type: TransitionType.slideFromRight,
+          );
+        },
       ),
       GoRoute(
         path: '/payment-status/stripe',

@@ -14,6 +14,8 @@ import '../../../../../utils/services/app_service.dart';
 import '../../../institution_attendance/components/scanner_launcher_bottom_sheet.dart';
 
 // Import controller yang baru saja dibuat
+import '../../announcement_tile_component.dart';
+import '../../polling_tile_component.dart';
 import '../components/staff_today_attendance_overview_cards.dart';
 import '../controllers/staff_dashboard_controller.dart';
 
@@ -137,6 +139,10 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
           _buildOperationalHeader(context),
           const SizedBox(height: 16),
           const StaffTodayAttendanceOverviewCard(),
+          const SizedBox(height: 24),
+          AnnouncementTilePage(),
+          const SizedBox(height: 12),
+          const PollingTileComponent(),
           const SizedBox(height: 40),
         ],
       ),
@@ -161,6 +167,10 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
               ],
             ),
           ),
+          const SizedBox(height: 24),
+          AnnouncementTilePage(),
+          const SizedBox(height: 12),
+          const PollingTileComponent(),
           const SizedBox(height: 40),
         ],
       ),
@@ -185,6 +195,10 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
               ],
             ),
           ),
+          const SizedBox(height: 24),
+          AnnouncementTilePage(),
+          const SizedBox(height: 12),
+          const PollingTileComponent(),
           const SizedBox(height: 40),
         ],
       ),

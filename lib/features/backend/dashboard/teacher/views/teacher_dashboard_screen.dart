@@ -19,6 +19,7 @@ import '../../announcement_tile_component.dart';
 import 'package:intl/intl.dart';
 
 import '../../../institution_attendance/components/scanner_launcher_bottom_sheet.dart';
+import '../../polling_tile_component.dart';
 import '../components/teacher_today_attendance_overview_card.dart';
 
 import '../controllers/teacher_dashboard_controller.dart';
@@ -167,6 +168,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
           _buildSummaryGrid(crossAxisCount: 2),
           const SizedBox(height: 24),
           AnnouncementTilePage(),
+          const SizedBox(height: 12),
+          const PollingTileComponent(),
           const SizedBox(height: 24),
           _buildQuickMenuGrid(context),
           const SizedBox(height: 24),
@@ -201,6 +204,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
           _buildSummaryGrid(crossAxisCount: 4),
           const SizedBox(height: 24),
           AnnouncementTilePage(),
+          const SizedBox(height: 12),
+          const PollingTileComponent(),
           const SizedBox(height: 24),
           _buildQuickMenuGrid(context),
           const SizedBox(height: 20),
@@ -241,6 +246,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
           _buildSummaryGrid(crossAxisCount: 4),
           const SizedBox(height: 24),
           AnnouncementTilePage(),
+          const SizedBox(height: 12),
+          const PollingTileComponent(),
           const SizedBox(height: 24),
           _buildQuickMenuGrid(context),
           const SizedBox(height: 24),

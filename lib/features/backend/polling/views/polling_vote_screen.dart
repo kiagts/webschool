@@ -1,4 +1,3 @@
-import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -60,17 +59,18 @@ class _PollingVoteScreenState extends State<PollingVoteScreen> {
         if (controller.isLoading.value) return const Center(child: LoadingAnimationWidget());
 
         final polling = controller.pollingData.value;
-        if (polling == null)
+        if (polling == null) {
           return Center(
             child: Text("Data tidak ditemukan.", style: TextStyle(color: _textSub, fontSize: 12)),
           );
+        }
 
         final options = polling.options ?? [];
 
         return Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1000), // Max Width for Desktop
+            constraints: const BoxConstraints(maxWidth: 1000),
             child: SingleChildScrollView(
               padding: EdgeInsets.symmetric(
                 horizontal: isDesktop ? 32 : kSpacing,
@@ -101,9 +101,6 @@ class _PollingVoteScreenState extends State<PollingVoteScreen> {
     );
   }
 
-  // ==========================================
-  // BAGIAN SCANNER (KIRI / ATAS)
-  // ==========================================
   Widget _buildScannerSection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -132,7 +129,6 @@ class _PollingVoteScreenState extends State<PollingVoteScreen> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              // Kamera
               MobileScanner(
                 controller: controller.cameraController,
                 onDetect: (capture) {
@@ -143,7 +139,6 @@ class _PollingVoteScreenState extends State<PollingVoteScreen> {
                 },
               ),
 
-              // Reticle Modern (Bersih)
               Center(
                 child: Container(
                   width: 220,
@@ -156,9 +151,26 @@ class _PollingVoteScreenState extends State<PollingVoteScreen> {
                 ),
               ),
 
-              // Overlay Indikator Proses
+              // OVERLAY HANDLING CACHING & PROCESSING
               Obx(() {
-                if (controller.isProcessing.value) {
+                if (controller.isCachingVoters.value) {
+                  return Container(
+                    color: Colors.black.withOpacity(0.6),
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: const [
+                          LoadingAnimationWidget(),
+                          SizedBox(height: 16),
+                          Text(
+                            "Menyiapkan data pemilih...",
+                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12, letterSpacing: 1.0),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                } else if (controller.isProcessing.value) {
                   return Container(
                     color: Colors.black.withOpacity(0.5),
                     child: Center(
@@ -179,7 +191,6 @@ class _PollingVoteScreenState extends State<PollingVoteScreen> {
                 return const SizedBox.shrink();
               }),
 
-              // Tombol Putar Kamera
               Positioned(
                 top: 16,
                 right: 16,
@@ -204,9 +215,6 @@ class _PollingVoteScreenState extends State<PollingVoteScreen> {
     );
   }
 
-  // ==========================================
-  // BAGIAN DAFTAR KANDIDAT (KANAN / BAWAH)
-  // ==========================================
   Widget _buildPaslonSection(List<PollingOption> options) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -217,7 +225,7 @@ class _PollingVoteScreenState extends State<PollingVoteScreen> {
         ),
         const SizedBox(height: 6),
         Text(
-          "Daftar kandidat yang tersedia sebagai referensi sebelum Anda menentukan pilihan.",
+          "Daftar kandidat yang tersedia sebagai referensi. Proses voting akan dilakukan setelah ID Pemilih dipindai.",
           style: TextStyle(fontSize: 12, color: _textSub, height: 1.5),
         ),
         const SizedBox(height: 20),
@@ -247,14 +255,25 @@ class _PollingVoteScreenState extends State<PollingVoteScreen> {
                     ),
                   ),
                   const SizedBox(width: 16),
-                  ImageWidget(
-                    imageUrl: opt.image,
+                  Container(
                     width: 48,
                     height: 48,
-                    borderRadius: 48,
-                    bgColor: _primarySoft.withOpacity(0.05),
-                    initialFontSize: 16,
-                    initial: AppHelper.getInitials(opt.name),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: _borderColor),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(11),
+                      child: ImageWidget(
+                        imageUrl: opt.image,
+                        width: 48,
+                        height: 48,
+                        borderRadius: 0,
+                        bgColor: _primarySoft.withOpacity(0.05),
+                        initialFontSize: 14,
+                        initial: AppHelper.getInitials(opt.name),
+                      ),
+                    ),
                   ),
                   const SizedBox(width: 16),
                   Expanded(

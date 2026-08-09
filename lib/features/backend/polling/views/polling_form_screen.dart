@@ -6,9 +6,7 @@ import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
-import 'package:skulhub/features/backend/polling/controllers/polling_form_controller.dart';
 import 'package:skulhub/models/polling/polling_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_field_widget.dart';
@@ -16,6 +14,9 @@ import 'package:skulhub/shared_components/backend/widget/imaget_picker_sheet.dar
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../controllers/polling_form_controller.dart';
 
 class PollingFormScreen extends StatefulWidget {
   final PollingModel? polling;
@@ -42,7 +43,6 @@ class _PollingFormScreenState extends State<PollingFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // === THEME ADAPTATION VARIABLES ===
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final bool isDesktop = ResponsiveBuilder.isDesktop(context);
     final bool isMobile = !isDesktop;
@@ -50,7 +50,6 @@ class _PollingFormScreenState extends State<PollingFormScreen> {
     final Color scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
     final Color cardBg = Theme.of(context).cardColor;
 
-    // Adaptive colors based on theme
     final Color textMain = isDark ? Colors.white : Colors.black87;
     final Color textSub = isDark ? Colors.white70 : Colors.grey.shade600;
     final Color borderColor = isDark ? const Color(0xFF35384B) : Colors.grey.shade200;
@@ -77,7 +76,7 @@ class _PollingFormScreenState extends State<PollingFormScreen> {
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1000), // Max Width Wrapper 1000
+          constraints: const BoxConstraints(maxWidth: 1000),
           child: Container(
             height: double.infinity,
             margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
@@ -240,46 +239,6 @@ class _PollingFormScreenState extends State<PollingFormScreen> {
                 label: 'Selesai',
                 initialValue: controller.endDate.value?.toDate(),
                 onChanged: (val) => controller.endDate.value = val != null ? Timestamp.fromDate(val) : null,
-                textSub: textSub,
-                inputBg: inputBg,
-                borderColor: borderColor,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-
-        // --- PERBAIKAN: Menambahkan Field Counted At ---
-        _buildResponsiveRow(
-          isMobile: isMobile,
-          children: [
-            Expanded(
-              child: _buildDropdownWrapper(
-                label: 'Status',
-                textSub: textSub,
-                child: FormBuilderDropdown<PollingStatus>(
-                  name: 'status',
-                  initialValue: controller.status.value,
-                  decoration: _cleanInputDecoration(hint: 'Status', inputBg: inputBg, borderColor: borderColor),
-                  items: PollingStatus.values
-                      .map(
-                        (status) => DropdownMenuItem(
-                          value: status,
-                          child: Text(status.name.toUpperCase(), style: AppDecoration.inputTextStyle(context)),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (val) => controller.status.value = val ?? PollingStatus.draft,
-                ),
-              ),
-            ),
-            const SizedBox(width: 16, height: 16),
-            Expanded(
-              child: _buildDatePicker(
-                name: 'counted_at',
-                label: 'Mulai Tabulasi (Counted At)',
-                initialValue: controller.countedAt.value?.toDate(),
-                onChanged: (val) => controller.countedAt.value = val != null ? Timestamp.fromDate(val) : null,
                 textSub: textSub,
                 inputBg: inputBg,
                 borderColor: borderColor,
@@ -592,17 +551,6 @@ class _PollingFormScreenState extends State<PollingFormScreen> {
             validator: FormBuilderValidators.compose(validators ?? []),
           ),
         ),
-      ],
-    );
-  }
-
-  Widget _buildDropdownWrapper({required String label, required Widget child, required Color textSub}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _labelWidget(label, textSub),
-        const SizedBox(height: 6),
-        SizedBox(height: 45, child: child),
       ],
     );
   }

@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/models/polling/polling_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
@@ -19,6 +20,7 @@ import 'package:skulhub/utils/services/app_service.dart';
 
 import '../controllers/polling_detail_controller.dart';
 import 'polling_vote_screen.dart';
+import '../../../../controller/user_controller.dart';
 
 class PollingDetailScreen extends StatefulWidget {
   final String pollingId;
@@ -30,6 +32,7 @@ class PollingDetailScreen extends StatefulWidget {
 
 class _PollingDetailScreenState extends State<PollingDetailScreen> {
   late PollingDetailController controller;
+  final userController = Get.find<UserController>();
 
   final Color _primarySoft = const Color(0xFF5B8DEF);
   final Color _emeraldSoft = const Color(0xFF10B981);
@@ -121,6 +124,11 @@ class _PollingDetailScreenState extends State<PollingDetailScreen> {
                     child: Center(
                       child: DynamicButton(
                         onTap: () {
+                          if (userController.userData.value == null) {
+                            _showAuthGuardDialog(context);
+                            return;
+                          }
+
                           if (polling.token != null && polling.token!.trim().isNotEmpty) {
                             controller.showTokenValidationDialog(context, polling);
                           } else {
@@ -160,7 +168,7 @@ class _PollingDetailScreenState extends State<PollingDetailScreen> {
       centerTitle: true,
       iconTheme: IconThemeData(color: _textMain),
       leading: IconButton(
-        onPressed: () => context.pop(),
+        onPressed: () => AppRoutes.goBack(context: context),
         icon: const Icon(Remix.arrow_left_s_line, size: 22),
       ),
       title: Obx(() {
@@ -170,6 +178,91 @@ class _PollingDetailScreenState extends State<PollingDetailScreen> {
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textSub, letterSpacing: 1.2),
         );
       }),
+    );
+  }
+
+  void _showAuthGuardDialog(BuildContext context) {
+    showGeneralDialog(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Dismiss',
+      barrierColor: Colors.black.withOpacity(0.6),
+      transitionDuration: const Duration(milliseconds: 300),
+      pageBuilder: (ctx, anim1, anim2) {
+        return Center(
+          child: Material(
+            color: Colors.transparent,
+            child: Container(
+              width: 320,
+              padding: const EdgeInsets.all(32),
+              decoration: BoxDecoration(
+                color: _cardBg,
+                borderRadius: BorderRadius.circular(32),
+                border: Border.all(color: _borderColor),
+                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 40, spreadRadius: 5)],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(color: _primarySoft.withOpacity(0.1), shape: BoxShape.circle),
+                    child: Icon(EvaIcons.shieldOutline, color: _primarySoft, size: 40),
+                  ),
+                  const SizedBox(height: 24),
+                  Text(
+                    "Akses Terbatas",
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: _textMain, letterSpacing: -0.5),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    "Otorisasi kredensial diperlukan. Silakan masuk ke akun Anda untuk berpartisipasi dalam pemilihan ini.",
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 13, color: _textSub, height: 1.5),
+                  ),
+                  const SizedBox(height: 32),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                            side: BorderSide(color: _borderColor),
+                          ),
+                          child: Text(
+                            "Batal",
+                            style: TextStyle(color: _textSub, fontWeight: FontWeight.w700, fontSize: 13),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: DynamicButton(
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            context.push(AppUrl.login);
+                          },
+                          backgroundColor: _primarySoft,
+                          borderRadius: BorderRadius.circular(16),
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          builder: (isHovered) => const Center(
+                            child: Text(
+                              "Masuk",
+                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -347,11 +440,16 @@ class _PollingDetailScreenState extends State<PollingDetailScreen> {
               ),
 
               DynamicButton(
-                onTap: () => _showFullScreenResultDialog(context),
+                onTap: () {
+                  if (userController.userData.value == null) {
+                    _showAuthGuardDialog(context);
+                    return;
+                  }
+                  _showFullScreenResultDialog(context);
+                },
                 backgroundColor: isCompleted ? _emeraldSoft : Colors.blueAccent,
                 borderRadius: BorderRadius.circular(12),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-
                 builder: (isHovered) => Row(
                   children: const [
                     Icon(Remix.tv_2_line, color: Colors.white, size: 16),
@@ -517,7 +615,7 @@ class _PollingDetailScreenState extends State<PollingDetailScreen> {
 }
 
 // ============================================================================
-// 1. ACTIVE BLIND VIEWER: ANIMASI KOTAK PULSE KETIKA ADA SUARA MASUK
+// 1. ACTIVE BLIND VIEWER
 // ============================================================================
 class _LiveActiveBlindViewer extends StatefulWidget {
   final PollingModel polling;
@@ -672,7 +770,6 @@ class _LiveActiveBlindViewerState extends State<_LiveActiveBlindViewer> with Tic
                             child: InkWell(
                               onTap: () => widget.onShowDetail(context, opt, index + 1),
                               borderRadius: BorderRadius.circular(16),
-                              // PERBAIKAN: Memastikan foto ukuran 60x60 (Aspect Ratio 1:1)
                               child: Container(
                                 width: 60,
                                 height: 60,
@@ -718,7 +815,7 @@ class _LiveActiveBlindViewerState extends State<_LiveActiveBlindViewer> with Tic
 }
 
 // ============================================================================
-// 2. COMPLETED VIEWER: RACING BAR CHART TABULATION DENGAN INTERNET TIME
+// 2. COMPLETED VIEWER: TABULATION (SMOOTH RACING OR DIRECT FINAL WITH CURVE)
 // ============================================================================
 class _LiveTabulationViewer extends StatefulWidget {
   final PollingModel polling;
@@ -740,7 +837,7 @@ class _LiveTabulationViewerState extends State<_LiveTabulationViewer> {
   int _currentCountedVotes = 0;
 
   final Map<String, int> _currentVotesMap = {};
-  final List<String> _votePool = [];
+  final Map<String, int> _remainingVotes = {};
   bool _isFinished = false;
 
   final List<Color> _chartColors = [
@@ -774,16 +871,18 @@ class _LiveTabulationViewerState extends State<_LiveTabulationViewer> {
   }
 
   Future<void> _prepareSimulation() async {
-    if (mounted)
+    if (mounted) {
       setState(() {
         _isPreparing = true;
         _isWaitingCountdown = false;
       });
+    }
 
     DateTime? netTime = await AppService.getInternetTime();
     DateTime now = netTime ?? DateTime.now();
     DateTime countedAtDate = widget.polling.countedAt?.toDate() ?? now;
 
+    // 1. Kondisi: Belum masuk waktu tabulasi
     if (now.isBefore(countedAtDate)) {
       if (mounted) {
         setState(() {
@@ -812,49 +911,86 @@ class _LiveTabulationViewerState extends State<_LiveTabulationViewer> {
     }
 
     DateTime targetFinishTime = countedAtDate.add(const Duration(minutes: 10));
-    Duration calcTime;
 
+    // 2. Kondisi: Sudah lewat 10 menit -> Langsung tampilkan hasil akhir dengan transisi halus
     if (now.isAfter(targetFinishTime)) {
-      calcTime = const Duration(seconds: 30);
-    } else {
-      calcTime = targetFinishTime.difference(now);
+      _initDirectFinalResult();
+      return;
     }
 
+    // 3. Kondisi: Masih di dalam jendela 10 menit -> Jalankan Racing Simulation
+    Duration calcTime = targetFinishTime.difference(now);
     _initSimulation(calcTime);
+  }
+
+  void _initDirectFinalResult() {
+    _currentVotesMap.clear();
+    _remainingVotes.clear();
+    _totalFinalVotes = 0;
+
+    for (var opt in widget.polling.options ?? []) {
+      String strId = opt.id.toString();
+      _currentVotesMap[strId] = 0; // Beri nilai 0 sesaat agar AnimatedContainer memanjang dengan kurva
+      _remainingVotes[strId] = 0;
+      _totalFinalVotes += int.tryParse('${opt.voteCount}') ?? 0;
+    }
+
+    if (mounted) {
+      setState(() {
+        _isPreparing = false;
+        _isFinished = true;
+        _currentCountedVotes = _totalFinalVotes;
+      });
+
+      // Menembakkan nilai akhir di frame berikutnya untuk memicu animasi pertumbuhan bar chart
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(() {
+          for (var opt in widget.polling.options ?? []) {
+            _currentVotesMap[opt.id.toString()] = opt.voteCount;
+          }
+        });
+      });
+    }
   }
 
   void _initSimulation(Duration calcTime) {
     _currentVotesMap.clear();
-    _votePool.clear();
+    _remainingVotes.clear();
     _totalFinalVotes = 0;
     _currentCountedVotes = 0;
     _isFinished = false;
 
+    String ultimateWinnerId = '';
+    int maxFinalVote = -1;
+
     for (var opt in widget.polling.options ?? []) {
       String strId = opt.id.toString();
       _currentVotesMap[strId] = 0;
+      _remainingVotes[strId] = opt.voteCount;
       _totalFinalVotes += int.tryParse('${opt.voteCount}') ?? 0;
-      for (int i = 0; i < opt.voteCount; i++) {
-        _votePool.add(strId);
+
+      if (opt.voteCount > maxFinalVote) {
+        maxFinalVote = opt.voteCount;
+        ultimateWinnerId = strId;
       }
     }
 
     if (_totalFinalVotes == 0) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _isFinished = true;
           _isPreparing = false;
         });
+      }
       return;
     }
 
-    _votePool.shuffle();
-
     int timerIntervalMs = 200;
-    double ticksTotal = calcTime.inMilliseconds / timerIntervalMs;
-    if (ticksTotal < 1) ticksTotal = 1;
+    double totalTicks = (calcTime.inMilliseconds / timerIntervalMs);
+    if (totalTicks < 1) totalTicks = 1;
 
-    double votesPerTick = _totalFinalVotes / ticksTotal;
+    double votesPerTick = _totalFinalVotes / totalTicks;
     double accumulator = 0;
 
     if (mounted) setState(() => _isPreparing = false);
@@ -864,24 +1000,85 @@ class _LiveTabulationViewerState extends State<_LiveTabulationViewer> {
         timer.cancel();
         return;
       }
-      if (_votePool.isEmpty) {
+
+      if (_currentCountedVotes >= _totalFinalVotes) {
         timer.cancel();
         setState(() => _isFinished = true);
-      } else {
-        accumulator += votesPerTick;
-        int popCount = accumulator.floor();
-        accumulator -= popCount;
+        return;
+      }
 
-        if (popCount > 0) {
-          setState(() {
-            popCount = math.min(popCount, _votePool.length);
-            for (int i = 0; i < popCount; i++) {
-              String votedId = _votePool.removeLast();
-              _currentVotesMap[votedId] = (_currentVotesMap[votedId] ?? 0) + 1;
-              _currentCountedVotes++;
+      accumulator += votesPerTick;
+      int popCount = accumulator.floor();
+      accumulator -= popCount;
+
+      if (popCount > 0) {
+        setState(() {
+          int remainingTotal = _totalFinalVotes - _currentCountedVotes;
+          popCount = math.min(popCount, remainingTotal);
+
+          for (int i = 0; i < popCount; i++) {
+            double t = _totalFinalVotes > 0 ? (_currentCountedVotes / _totalFinalVotes) : 0.0;
+            t = t.clamp(0.0, 1.0);
+
+            Map<String, double> weights = {};
+            double totalWeight = 0.0;
+
+            final optionsList = widget.polling.options ?? [];
+
+            for (var opt in optionsList) {
+              String id = opt.id.toString();
+              int remain = _remainingVotes[id] ?? 0;
+              if (remain <= 0) continue;
+
+              int finalVotes = opt.voteCount;
+              int currentVotes = _currentVotesMap[id] ?? 0;
+              int idx = optionsList.indexOf(opt);
+
+              double idealProgress;
+              if (id == ultimateWinnerId && optionsList.length > 1) {
+                idealProgress = math.pow(t, 1.45).toDouble();
+              } else {
+                double phaseOffset = idx * (math.pi / (optionsList.length > 1 ? optionsList.length : 1));
+                double wave = 0.04 * math.sin(t * math.pi * 4 + phaseOffset);
+                idealProgress = (math.pow(t, 0.75) + wave).clamp(0.0, 1.0);
+              }
+
+              double targetVotes = finalVotes * idealProgress;
+              double deficit = (targetVotes - currentVotes).clamp(-5.0, 50.0);
+              double remainingRatio = (remain / (finalVotes > 0 ? finalVotes : 1)).clamp(0.01, 1.0);
+              double jitter = 0.8 + (math.Random().nextDouble() * 0.4);
+
+              double w = (math.max(0.1, remain * 0.15) + math.max(0.0, deficit * 2.0)) * remainingRatio * jitter;
+
+              weights[id] = math.max(w, 0.001);
+              totalWeight += weights[id]!;
             }
-          });
-        }
+
+            if (weights.isEmpty || totalWeight <= 0) {
+              for (var entry in _remainingVotes.entries) {
+                if (entry.value > 0) {
+                  weights[entry.key] = entry.value.toDouble();
+                  totalWeight += entry.value;
+                }
+              }
+            }
+
+            String selectedId = weights.keys.first;
+            double rand = math.Random().nextDouble() * totalWeight;
+            double cumulative = 0.0;
+            for (var entry in weights.entries) {
+              cumulative += entry.value;
+              if (rand <= cumulative) {
+                selectedId = entry.key;
+                break;
+              }
+            }
+
+            _currentVotesMap[selectedId] = (_currentVotesMap[selectedId] ?? 0) + 1;
+            _remainingVotes[selectedId] = (_remainingVotes[selectedId] ?? 0) - 1;
+            _currentCountedVotes++;
+          }
+        });
       }
     });
   }
@@ -1006,7 +1203,6 @@ class _LiveTabulationViewerState extends State<_LiveTabulationViewer> {
                               child: InkWell(
                                 onTap: () => widget.onShowDetail(context, opt, index + 1),
                                 borderRadius: BorderRadius.circular(16),
-                                // PERBAIKAN: Memastikan foto ukuran 60x60 (Aspect Ratio 1:1)
                                 child: Container(
                                   width: 60,
                                   height: 60,
@@ -1078,9 +1274,14 @@ class _LiveTabulationViewerState extends State<_LiveTabulationViewer> {
                 Text(
                   _isFinished ? "HASIL AKHIR PEMILIHAN" : "LIVE: MENGHITUNG SUARA...",
                   style: TextStyle(color: _isFinished ? Colors.amberAccent : Colors.white, fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 2.0),
+                  textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
-                Text(widget.polling.title ?? '', style: const TextStyle(color: Colors.white70, fontSize: 16)),
+                Text(
+                  widget.polling.title ?? '',
+                  style: const TextStyle(color: Colors.white70, fontSize: 16),
+                  textAlign: TextAlign.center,
+                ),
                 const SizedBox(height: 16),
 
                 if (_isFinished && widget.polling.countedAt != null)
@@ -1125,7 +1326,7 @@ class _LiveTabulationViewerState extends State<_LiveTabulationViewer> {
                       double percentage = _totalFinalVotes == 0 ? 0 : (myCurrentVotes / _totalFinalVotes) * 100;
 
                       double fillRatio = myCurrentVotes / finalMaxVote;
-                      double targetHeight = (maxBarHeight * fillRatio).clamp(60.0, maxBarHeight);
+                      double targetHeight = (maxBarHeight * fillRatio).clamp(64.0, maxBarHeight);
 
                       bool isWinner = _isFinished && opt.id.toString() == currentLeaderId && myCurrentVotes > 0;
 
@@ -1133,6 +1334,7 @@ class _LiveTabulationViewerState extends State<_LiveTabulationViewer> {
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                         child: _SimulatedBarChartItem(
                           opt: opt,
+                          currentVotes: myCurrentVotes,
                           percentage: percentage,
                           targetHeight: targetHeight,
                           maxBarHeight: maxBarHeight,
@@ -1325,11 +1527,12 @@ class _LiveTabulationViewerState extends State<_LiveTabulationViewer> {
   }
 }
 
-// ==========================================
-// ANIMATED BAR CHART ITEM WIDGET
-// ==========================================
+// ============================================================================
+// ANIMATED BAR CHART ITEM WIDGET (DENGAN PERSENTASE + JUMLAH SUARA)
+// ============================================================================
 class _SimulatedBarChartItem extends StatefulWidget {
   final PollingOption opt;
+  final int currentVotes;
   final double percentage;
   final double targetHeight;
   final double maxBarHeight;
@@ -1343,6 +1546,7 @@ class _SimulatedBarChartItem extends StatefulWidget {
   const _SimulatedBarChartItem({
     Key? key,
     required this.opt,
+    required this.currentVotes,
     required this.percentage,
     required this.targetHeight,
     required this.maxBarHeight,
@@ -1362,12 +1566,24 @@ class _SimulatedBarChartItemState extends State<_SimulatedBarChartItem> with Tic
   late AnimationController _sparkController;
   late AnimationController _wiggleController;
 
+  late AnimationController _plusOneController;
+  late Animation<double> _plusOneOpacity;
+  late Animation<double> _plusOneDy;
+
   @override
   void initState() {
     super.initState();
     _sparkController = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500));
     _wiggleController = AnimationController(vsync: this, duration: const Duration(milliseconds: 3000));
     _wiggleController.repeat(reverse: true);
+
+    _plusOneController = AnimationController(vsync: this, duration: const Duration(milliseconds: 600));
+    _plusOneOpacity = TweenSequence([
+      TweenSequenceItem(tween: Tween(begin: 0.0, end: 1.0), weight: 20),
+      TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.0), weight: 30),
+      TweenSequenceItem(tween: Tween(begin: 1.0, end: 0.0), weight: 50),
+    ]).animate(_plusOneController);
+    _plusOneDy = Tween(begin: 0.0, end: -40.0).animate(CurvedAnimation(parent: _plusOneController, curve: Curves.easeOut));
   }
 
   @override
@@ -1378,12 +1594,17 @@ class _SimulatedBarChartItemState extends State<_SimulatedBarChartItem> with Tic
     } else if (!widget.isWinner) {
       _sparkController.stop();
     }
+
+    if (widget.currentVotes > oldWidget.currentVotes && !widget.isFinished) {
+      _plusOneController.forward(from: 0.0);
+    }
   }
 
   @override
   void dispose() {
     _sparkController.dispose();
     _wiggleController.dispose();
+    _plusOneController.dispose();
     super.dispose();
   }
 
@@ -1404,13 +1625,14 @@ class _SimulatedBarChartItemState extends State<_SimulatedBarChartItem> with Tic
                 alignment: Alignment.bottomCenter,
                 clipBehavior: Clip.none,
                 children: [
+                  // Bayangan Belakang (Accent Background Bar)
                   Positioned(
                     bottom: 12,
                     child: Transform.translate(
                       offset: const Offset(8, 0),
                       child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 600),
-                        curve: Curves.easeOutCubic,
+                        duration: const Duration(milliseconds: 800),
+                        curve: Curves.fastOutSlowIn,
                         width: widget.barWidth,
                         height: widget.targetHeight,
                         decoration: BoxDecoration(color: widget.barColor.withOpacity(0.2), borderRadius: BorderRadius.circular(16)),
@@ -1418,25 +1640,72 @@ class _SimulatedBarChartItemState extends State<_SimulatedBarChartItem> with Tic
                     ),
                   ),
 
+                  // Batang Utama (Front Colored Bar)
                   Positioned(
                     bottom: 0,
                     child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 400),
-                      curve: Curves.easeOutQuad,
+                      duration: const Duration(milliseconds: 700),
+                      curve: Curves.easeOutCubic,
                       width: widget.barWidth,
                       height: widget.targetHeight,
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
                       decoration: BoxDecoration(
                         color: widget.barColor,
                         borderRadius: BorderRadius.circular(16),
-                        boxShadow: [BoxShadow(color: widget.barColor.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4))],
+                        boxShadow: [BoxShadow(color: widget.barColor.withOpacity(0.35), blurRadius: 12, offset: const Offset(0, 4))],
                       ),
                       alignment: Alignment.center,
-                      child: widget.percentage > 0
-                          ? Text(
-                              "${widget.percentage.toStringAsFixed(1)}%",
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                      child: widget.currentVotes > 0
+                          ? Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  "${widget.percentage.toStringAsFixed(1)}%",
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 13,
+                                    letterSpacing: -0.2,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  "${NumberFormat.compact(locale: 'id').format(widget.currentVotes)} Suara",
+                                  style: TextStyle(
+                                    color: Colors.white.withOpacity(0.85),
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 10,
+                                  ),
+                                ),
+                              ],
                             )
                           : const SizedBox.shrink(),
+                    ),
+                  ),
+
+                  // Teks Animasi Melayang +1
+                  Positioned(
+                    bottom: widget.targetHeight + 20,
+                    child: AnimatedBuilder(
+                      animation: _plusOneController,
+                      builder: (context, child) {
+                        if (_plusOneController.isDismissed) return const SizedBox.shrink();
+                        return Transform.translate(
+                          offset: Offset(0, _plusOneDy.value),
+                          child: Opacity(
+                            opacity: _plusOneOpacity.value,
+                            child: Text(
+                              "+1",
+                              style: TextStyle(
+                                color: widget.barColor,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 20,
+                                shadows: [Shadow(color: widget.barColor.withOpacity(0.8), blurRadius: 10)],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ),
 
@@ -1469,7 +1738,6 @@ class _SimulatedBarChartItemState extends State<_SimulatedBarChartItem> with Tic
                 borderRadius: BorderRadius.circular(16),
                 child: Transform.rotate(
                   angle: wiggleAngle,
-                  // PERBAIKAN: Memastikan foto berukuran 60x60 (Aspect Ratio 1:1)
                   child: Container(
                     width: 60,
                     height: 60,

@@ -7,6 +7,7 @@ import 'package:file_saver/file_saver.dart';
 import 'package:skulhub/models/polling/polling_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/services/app_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class PollingManagementController extends GetxController {
@@ -90,6 +91,44 @@ class PollingManagementController extends GetxController {
       if (context.mounted) AppSnackbar.error(context, 'Gagal mengambil data polling');
     } finally {
       firstLoading.value = false;
+      isLoading.value = false;
+    }
+  }
+
+  // --- LOGIKA UPDATE STATUS DARI DIALOG ---
+  Future<void> changeStatus(PollingModel polling, PollingStatus newStatus, DateTime? newCountedAt, BuildContext context) async {
+    try {
+      isLoading.value = true;
+      Timestamp? countedAtTs;
+
+      if (newStatus == PollingStatus.completed) {
+        if (newCountedAt != null) {
+          countedAtTs = Timestamp.fromDate(newCountedAt);
+        } else {
+          DateTime? netTime = await AppService.getInternetTime();
+          countedAtTs = Timestamp.fromDate(netTime ?? DateTime.now());
+        }
+      }
+
+      Map<String, dynamic> updates = {
+        'status': PollingModel.pollingStatusString(newStatus),
+      };
+
+      // Jika bukan completed, hapus property counted_at dari database
+      if (newStatus != PollingStatus.completed) {
+        updates['counted_at'] = FieldValue.delete();
+      } else {
+        updates['counted_at'] = countedAtTs;
+      }
+
+      await dbRefs.pollingRef.doc(polling.id).update(updates);
+
+      if (context.mounted) AppSnackbar.success(context, 'Status berhasil diperbarui');
+      refreshData();
+    } catch (e) {
+      debugPrint('Error updating status: $e');
+      if (context.mounted) AppSnackbar.error(context, 'Gagal memperbarui status');
+    } finally {
       isLoading.value = false;
     }
   }

@@ -18,6 +18,25 @@ import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
 
+// Model Universal untuk Data Siap Cetak
+class IdCardPrintItem {
+  final String id;
+  final String userId;
+  final String name;
+  final String idNumber; // NISN / NIP / NUPTK / RegID
+  final String subLabel; // Kelas / Jabatan / Role
+  final String? imageUrl;
+
+  IdCardPrintItem({
+    required this.id,
+    required this.userId,
+    required this.name,
+    required this.idNumber,
+    required this.subLabel,
+    this.imageUrl,
+  });
+}
+
 class StudentIdCardPrintController extends GetxController {
   final dbRefs = Get.find<FirestoreReferences>();
   final InstitutionSettingController setting = Get.find();
@@ -25,22 +44,40 @@ class StudentIdCardPrintController extends GetxController {
   final template = Rxn<IdCardTemplateModel>();
   final activeSide = 'front'.obs;
   final selectedElement = 'Pilih Elemen...'.obs;
-  final selectedClassIdsToPrint = <String>[].obs;
 
-  // --- NEW VARIABLES FOR SPECIFIC STUDENT SELECTION ---
+  // --- TARGET KATEGORI (student / teacher / staff) ---
+  final targetCategory = 'student'.obs; // 'student' | 'teacher' | 'staff'
+
+  // --- STATE SELEKSI SISWA ---
+  final selectedClassIdsToPrint = <String>[].obs;
   final availableStudentsForPrint = <StudentAdmissionModel>[].obs;
   final selectedStudentIdsToPrint = <String>[].obs;
   final isFetchingStudents = false.obs;
-  // TAMBAHKAN INI: State untuk fitur pencarian
   final searchStudentQuery = ''.obs;
 
-  // TAMBAHKAN INI: Getter untuk memfilter siswa berdasarkan pencarian
+  // --- STATE SELEKSI GURU & STAFF ---
+  final availableStaffForPrint = <UserModel>[].obs;
+  final selectedStaffIdsToPrint = <String>[].obs;
+  final isFetchingStaff = false.obs;
+  final searchStaffQuery = ''.obs;
+
   List<StudentAdmissionModel> get filteredStudentsForPrint {
     if (searchStudentQuery.value.isEmpty) {
       return availableStudentsForPrint;
     }
     return availableStudentsForPrint.where((student) {
       return (student.name ?? '').toLowerCase().contains(searchStudentQuery.value.toLowerCase());
+    }).toList();
+  }
+
+  List<UserModel> get filteredStaffForPrint {
+    if (searchStaffQuery.value.isEmpty) {
+      return availableStaffForPrint;
+    }
+    return availableStaffForPrint.where((u) {
+      final matchName = (u.name ?? '').toLowerCase().contains(searchStaffQuery.value.toLowerCase());
+      final matchId = (u.regId ?? '').toLowerCase().contains(searchStaffQuery.value.toLowerCase());
+      return matchName || matchId;
     }).toList();
   }
 
@@ -81,6 +118,14 @@ class StudentIdCardPrintController extends GetxController {
 
   void refreshTemplate() => template.refresh();
 
+  void setTargetCategory(String category) {
+    if (targetCategory.value == category) return;
+    targetCategory.value = category;
+    if (category == 'teacher' || category == 'staff') {
+      fetchStaffForPrint(category);
+    }
+  }
+
   void switchOrientation(String newOrientation) {
     if (template.value != null && template.value!.activeOrientation != newOrientation) {
       template.value!.activeOrientation = newOrientation;
@@ -112,10 +157,7 @@ class StudentIdCardPrintController extends GetxController {
     try {
       if (availableClassroomsForPrint.isEmpty) {
         List<ClassroomModel> classrooms = await AcademyService.getClassroom();
-
-        // Mengurutkan berdasarkan nama (case-insensitive)
         classrooms.sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
-
         availableClassroomsForPrint.value = classrooms;
       }
     } catch (e) {
@@ -123,7 +165,27 @@ class StudentIdCardPrintController extends GetxController {
     }
   }
 
-  // --- NEW METHODS FOR STUDENT SELECTION ---
+  // --- LOGIKA FETCH & FILTER GURU / STAFF ---
+  Future<void> fetchStaffForPrint(String roleType) async {
+    isFetchingStaff.value = true;
+    searchStaffQuery.value = '';
+    availableStaffForPrint.clear();
+    selectedStaffIdsToPrint.clear();
+
+    try {
+      List<UserModel> users = await UserService.getUserByType(roleType);
+      users.sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
+
+      availableStaffForPrint.value = users;
+      selectedStaffIdsToPrint.value = users.map((u) => u.id ?? '').where((id) => id.isNotEmpty).toList();
+    } catch (e) {
+      debugPrint("Error fetching staff/teacher: $e");
+    } finally {
+      isFetchingStaff.value = false;
+    }
+  }
+
+  // --- LOGIKA FETCH & FILTER SISWA ---
   void toggleClassroomSelection(String classId, bool isSelected) {
     if (isSelected) {
       selectedClassIdsToPrint.add(classId);
@@ -149,19 +211,14 @@ class StudentIdCardPrintController extends GetxController {
       Query query = dbRefs.studentAdmissionRef.where('admission_status', isEqualTo: 'active');
       if (activeYear != null) query = query.where('running_year', isEqualTo: activeYear);
 
-      // Fetch students in chunks of 10 to satisfy Firestore 'whereIn' limits
       for (var i = 0; i < selectedClassIdsToPrint.length; i += 10) {
         final chunk = selectedClassIdsToPrint.skip(i).take(10).toList();
         final snap = await query.where('classroom_id', whereIn: chunk).get();
         targetAdmissions.addAll(snap.docs.map((doc) => StudentAdmissionModel.fromFirestore(doc)).toList());
       }
 
-      // Sort by student name
       targetAdmissions.sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
-
       availableStudentsForPrint.value = targetAdmissions;
-
-      // By default, select all students in the selected classes
       selectedStudentIdsToPrint.value = targetAdmissions.map((e) => e.id!).where((id) => id.isNotEmpty).toList();
     } catch (e) {
       debugPrint("Error fetching students: $e");
@@ -202,24 +259,68 @@ class StudentIdCardPrintController extends GetxController {
     }
 
     try {
-      if (selectedClassIdsToPrint.isEmpty) {
-        if (context.mounted) AppSnackbar.error(context, "Pilih minimal satu kelas untuk dicetak.");
-        return;
+      List<IdCardPrintItem> printItems = [];
+
+      if (targetCategory.value == 'student') {
+        if (selectedClassIdsToPrint.isEmpty) {
+          if (context.mounted) AppSnackbar.error(context, "Pilih minimal satu kelas untuk dicetak.");
+          return;
+        }
+
+        List<StudentAdmissionModel> targetAdmissions = availableStudentsForPrint.where((s) => s.id != null && selectedStudentIdsToPrint.contains(s.id)).toList();
+
+        if (targetAdmissions.isEmpty) {
+          if (context.mounted) AppSnackbar.error(context, "Tidak ada siswa yang dipilih untuk dicetak.");
+          return;
+        }
+
+        List<String> userIds = targetAdmissions.map((e) => e.userId ?? '').where((id) => id.isNotEmpty).toSet().toList();
+        List<UserModel> users = await UserService.getUserByListId(userIds);
+        Map<String, UserModel> userMap = {for (var u in users) u.id!: u};
+
+        for (var admission in targetAdmissions) {
+          final u = userMap[admission.userId];
+          printItems.add(
+            IdCardPrintItem(
+              id: admission.id ?? '',
+              userId: admission.userId ?? admission.id ?? 'NO_ID',
+              name: admission.name ?? u?.name ?? '-',
+              idNumber: u?.regId ?? '-',
+              subLabel: admission.className ?? '-',
+              imageUrl: u?.image,
+            ),
+          );
+        }
+      } else {
+        // Mode Guru & Staff
+        List<UserModel> targetStaff = availableStaffForPrint.where((u) => u.id != null && selectedStaffIdsToPrint.contains(u.id)).toList();
+
+        if (targetStaff.isEmpty) {
+          String roleLabel = targetCategory.value == 'teacher' ? 'guru' : 'staff';
+          if (context.mounted) AppSnackbar.error(context, "Tidak ada $roleLabel yang dipilih untuk dicetak.");
+          return;
+        }
+
+        for (var u in targetStaff) {
+          String fallbackRole = targetCategory.value == 'teacher' ? 'GURU' : 'STAFF';
+          printItems.add(
+            IdCardPrintItem(
+              id: u.id ?? '',
+              userId: u.id ?? 'NO_ID',
+              name: u.name ?? '-',
+              idNumber: (u.regId ?? '-'),
+              subLabel: (u.occupation != null && u.occupation!.isNotEmpty) ? u.occupation! : fallbackRole,
+              imageUrl: u.image,
+            ),
+          );
+        }
       }
 
       await dbRefs.settingRef.collection('settings').doc('id_card_template').set(template.value!.toMap());
 
-      // --- UPDATED LOGIC: Use the specifically selected students ---
-      List<StudentAdmissionModel> targetAdmissions = availableStudentsForPrint.where((s) => s.id != null && selectedStudentIdsToPrint.contains(s.id)).toList();
-
-      if (targetAdmissions.isEmpty) {
-        if (context.mounted) AppSnackbar.error(context, "Tidak ada siswa yang dipilih untuk dicetak.");
-        return;
-      }
-
       isPrinting.value = true;
       printProgress.value = 0;
-      printTotal.value = targetAdmissions.length;
+      printTotal.value = printItems.length;
 
       showDialog(
         context: context,
@@ -233,7 +334,7 @@ class StudentIdCardPrintController extends GetxController {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  LoadingAnimationWidget(),
+                  const LoadingAnimationWidget(),
                   const SizedBox(height: 24),
                   const Text("Menyiapkan Dokumen PDF", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                   const SizedBox(height: 8),
@@ -245,11 +346,7 @@ class StudentIdCardPrintController extends GetxController {
         ),
       );
 
-      List<String> userIds = targetAdmissions.map((e) => e.userId ?? '').where((id) => id.isNotEmpty).toSet().toList();
-      List<UserModel> users = await UserService.getUserByListId(userIds);
-      Map<String, UserModel> userMap = {for (var u in users) u.id!: u};
-
-      await _generateIdCardPdf(context, targetAdmissions, userMap, template.value!);
+      await _generateIdCardPdf(context, printItems, template.value!);
 
       if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
     } catch (e) {
@@ -262,7 +359,6 @@ class StudentIdCardPrintController extends GetxController {
     }
   }
 
-  // --- PDF GENERATOR HELPER ---
   PdfColor _safePdfColor(String hexStr) {
     try {
       if (!hexStr.startsWith('#')) hexStr = '#$hexStr';
@@ -284,7 +380,6 @@ class StudentIdCardPrintController extends GetxController {
     return pw.TextAlign.left;
   }
 
-  // --- KERTAS HELPER ---
   PdfPageFormat _getPaperFormat(String sizeName) {
     switch (sizeName) {
       case 'F4':
@@ -297,7 +392,7 @@ class StudentIdCardPrintController extends GetxController {
     }
   }
 
-  Future<void> _generateIdCardPdf(BuildContext context, List<StudentAdmissionModel> admissions, Map<String, UserModel> userMap, IdCardTemplateModel templateData) async {
+  Future<void> _generateIdCardPdf(BuildContext context, List<IdCardPrintItem> items, IdCardTemplateModel templateData) async {
     final myFont = await PdfGoogleFonts.poppinsRegular();
     final myFontBold = await PdfGoogleFonts.poppinsBold();
 
@@ -343,38 +438,31 @@ class StudentIdCardPrintController extends GetxController {
       }
     }
 
-    // --- LOGIKA JUMLAH KARTU PER HALAMAN DINAMIS ---
     int cardsPerPage = 8;
     if (templateData.activeOrientation == 'horizontal') {
-      // Horizontal: 2 Kolom.
-      // F4 & Legal muat 5 baris ke bawah (10 kartu)
-      // A4 muat 4 baris ke bawah (8 kartu)
       cardsPerPage = (templateData.paperSize == 'F4' || templateData.paperSize == 'Legal') ? 10 : 8;
     } else {
-      // Vertical: 3 Kolom.
-      // Kertas A4/F4/Legal aman untuk 3 baris ke bawah (9 kartu)
       cardsPerPage = 9;
     }
 
-    for (var i = 0; i < admissions.length; i += cardsPerPage) {
-      final chunk = admissions.skip(i).take(cardsPerPage).toList();
+    for (var i = 0; i < items.length; i += cardsPerPage) {
+      final chunk = items.skip(i).take(cardsPerPage).toList();
       List<pw.Widget> fCards = [];
       List<pw.Widget> bCards = [];
 
-      for (var admission in chunk) {
+      for (var item in chunk) {
         printProgress.value += 1;
         if (printProgress.value % 5 == 0) await Future.delayed(const Duration(milliseconds: 5));
 
-        final user = userMap[admission.userId];
         pw.ImageProvider? avatar;
-        if (user?.image != null && user!.image!.isNotEmpty) {
+        if (item.imageUrl != null && item.imageUrl!.isNotEmpty) {
           try {
-            avatar = await networkImage(user.image!);
+            avatar = await networkImage(item.imageUrl!);
           } catch (_) {}
         }
 
-        if (printFront.value) fCards.add(_buildDynamicIdCardPdf(admission, user, avatar, frontLayout, templateData.activeOrientation, fBg, schoolName, sLogo, customImgs));
-        if (printBack.value) bCards.add(_buildDynamicIdCardPdf(admission, user, avatar, backLayout, templateData.activeOrientation, bBg, schoolName, sLogo, customImgs));
+        if (printFront.value) fCards.add(_buildDynamicIdCardPdf(item, avatar, frontLayout, templateData.activeOrientation, fBg, schoolName, sLogo, customImgs));
+        if (printBack.value) bCards.add(_buildDynamicIdCardPdf(item, avatar, backLayout, templateData.activeOrientation, bBg, schoolName, sLogo, customImgs));
       }
 
       if (printFront.value) {
@@ -397,10 +485,10 @@ class StudentIdCardPrintController extends GetxController {
       }
     }
 
-    await Printing.layoutPdf(format: selectedPaperFormat, onLayout: (PdfPageFormat format) async => doc.save(), name: 'ID_Cards');
+    await Printing.layoutPdf(format: selectedPaperFormat, onLayout: (PdfPageFormat format) async => doc.save(), name: 'ID_Cards_${targetCategory.value.toUpperCase()}');
   }
 
-  pw.Widget _buildDynamicIdCardPdf(StudentAdmissionModel admission, UserModel? user, pw.ImageProvider? avatar, IdCardLayoutModel layout, String orientation, pw.ImageProvider? bg, String instName, pw.ImageProvider? instLogo, Map<String, pw.ImageProvider> cImgs) {
+  pw.Widget _buildDynamicIdCardPdf(IdCardPrintItem item, pw.ImageProvider? avatar, IdCardLayoutModel layout, String orientation, pw.ImageProvider? bg, String instName, pw.ImageProvider? instLogo, Map<String, pw.ImageProvider> cImgs) {
     bool isVert = orientation == 'vertical';
     double cW = isVert ? 153 : 244;
     double cH = isVert ? 244 : 153;
@@ -457,16 +545,16 @@ class StudentIdCardPrintController extends GetxController {
       pw.Widget q = pw.Container(
         width: layout.qrCode.w,
         height: layout.qrCode.h,
-        child: pw.BarcodeWidget(barcode: pw.Barcode.qrCode(), data: admission.userId ?? admission.id ?? 'NO_ID', drawText: false, color: _safePdfColor(layout.qrCode.colorHex)),
+        child: pw.BarcodeWidget(barcode: pw.Barcode.qrCode(), data: item.userId, drawText: false, color: _safePdfColor(layout.qrCode.colorHex)),
       );
       if (layout.qrCode.rotation != 0) q = pw.Transform.rotateBox(angle: layout.qrCode.rotation * math.pi / 180, child: q);
       layers.add({'z': layout.qrCode.zIndex, 'w': pw.Positioned(left: layout.qrCode.x, top: layout.qrCode.y, child: q)});
     }
 
     addT(layout.schoolName, instName.toUpperCase());
-    addT(layout.name, admission.name?.toUpperCase() ?? '-');
-    addT(layout.nisn, user?.regId ?? '-');
-    addT(layout.className, admission.className ?? '-');
+    addT(layout.name, item.name.toUpperCase());
+    addT(layout.nisn, item.idNumber);
+    addT(layout.className, item.subLabel);
     for (var l in layout.customLabels) addT(l, l.label);
 
     for (var img in layout.customImages) {

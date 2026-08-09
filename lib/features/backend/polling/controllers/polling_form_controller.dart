@@ -9,7 +9,6 @@ import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
-import 'package:skulhub/utils/services/app_service.dart';
 import 'package:uuid/uuid.dart';
 
 class CandidateInputData {
@@ -39,8 +38,6 @@ class PollingFormController extends GetxController {
 
   final startDate = Rxn<Timestamp>();
   final endDate = Rxn<Timestamp>();
-  final countedAt = Rxn<Timestamp>();
-  final status = Rx<PollingStatus>(PollingStatus.draft);
 
   final candidates = <CandidateInputData>[].obs;
 
@@ -62,8 +59,6 @@ class PollingFormController extends GetxController {
       bannerImageUrl.value = pollingData!.bannerImage ?? '';
       startDate.value = pollingData!.startDate;
       endDate.value = pollingData!.endDate;
-      countedAt.value = pollingData!.countedAt;
-      status.value = pollingData!.status ?? PollingStatus.draft;
 
       if (pollingData!.options != null) {
         for (var opt in pollingData!.options!) {
@@ -126,7 +121,7 @@ class PollingFormController extends GetxController {
         }
       }
 
-      List<PollingOption> finalOptions = [];
+      List<Map<String, dynamic>> preparedCandidates = [];
       for (var cand in candidates) {
         String finalImageUrl = cand.imageUrl.value;
         if (cand.imageFile.value != null) {
@@ -137,63 +132,76 @@ class PollingFormController extends GetxController {
             finalImageUrl = await uploadTask.ref.getDownloadURL();
           }
         }
+        preparedCandidates.add({
+          'id': cand.id,
+          'name': cand.nameCtrl.text.trim(),
+          'description': cand.descCtrl.text.trim(),
+          'image': finalImageUrl.isNotEmpty ? finalImageUrl : null,
+        });
+      }
 
-        finalOptions.add(
-          PollingOption(
-            id: cand.id,
-            name: cand.nameCtrl.text.trim(),
-            description: cand.descCtrl.text.trim(),
-            image: finalImageUrl.isNotEmpty ? finalImageUrl : null,
-            voteCount: cand.voteCount,
-          ),
+      await FirebaseFirestore.instance.runTransaction((transaction) async {
+        DocumentSnapshot snapshot = await transaction.get(ref);
+
+        Map<String, int> latestVoteCounts = {};
+        Timestamp? finalCreatedAt = pollingData?.createdAt ?? Timestamp.now();
+        String? finalCreatedBy = pollingData?.createdBy;
+        // Pertahankan status dan countedAt yang sudah ada
+        PollingStatus? existingStatus = pollingData?.status ?? PollingStatus.draft;
+        Timestamp? existingCountedAt = pollingData?.countedAt;
+
+        if (snapshot.exists) {
+          final latestData = PollingModel.fromFirestore(snapshot);
+          finalCreatedAt = latestData.createdAt ?? finalCreatedAt;
+          finalCreatedBy = latestData.createdBy ?? finalCreatedBy;
+          existingStatus = latestData.status ?? existingStatus;
+          existingCountedAt = latestData.countedAt;
+
+          if (latestData.options != null) {
+            for (var opt in latestData.options!) {
+              latestVoteCounts[opt.id] = opt.voteCount;
+            }
+          }
+        }
+
+        List<PollingOption> finalOptions = [];
+        for (var candMap in preparedCandidates) {
+          int currentRealVote = latestVoteCounts[candMap['id']] ?? 0;
+          finalOptions.add(
+            PollingOption(
+              id: candMap['id'],
+              name: candMap['name'],
+              description: candMap['description'],
+              image: candMap['image'],
+              voteCount: currentRealVote,
+            ),
+          );
+        }
+
+        PollingModel dataToSave = PollingModel(
+          id: ref.id,
+          title: titleController.text.trim(),
+          description: descriptionController.text.trim(),
+          bannerImage: finalBannerUrl.isNotEmpty ? finalBannerUrl : null,
+          token: tokenController.text.trim(),
+          startDate: startDate.value,
+          endDate: endDate.value,
+          status: existingStatus, // Ambil dari database real-time
+          countedAt: existingCountedAt, // Ambil dari database real-time
+          options: finalOptions,
+          createdAt: finalCreatedAt,
+          createdBy: finalCreatedBy,
         );
-      }
 
-      // --- LOGIKA RESET COUNTED AT ---
-      Timestamp? finalCountedAt = countedAt.value;
+        transaction.set(ref, dataToSave.toFirestore(), SetOptions(merge: true));
+      });
 
-      // Jika statusnya bukan Completed, kita paksa countedAt menjadi null
-      if (status.value != PollingStatus.completed) {
-        finalCountedAt = null;
-      } else {
-        // Jika Completed dan belum disetel, setel ke waktu internet sekarang
-        if (finalCountedAt == null) {
-          DateTime? netTime = await AppService.getInternetTime();
-          finalCountedAt = Timestamp.fromDate(netTime ?? DateTime.now());
-        }
-      }
-
-      PollingModel dataToSave = PollingModel(
-        id: ref.id,
-        title: titleController.text.trim(),
-        description: descriptionController.text.trim(),
-        bannerImage: finalBannerUrl.isNotEmpty ? finalBannerUrl : null,
-        token: tokenController.text.trim(),
-        startDate: startDate.value,
-        endDate: endDate.value,
-        status: status.value,
-        countedAt: finalCountedAt,
-        options: finalOptions,
-        createdAt: pollingData == null ? Timestamp.now() : pollingData!.createdAt,
-        createdBy: pollingData?.createdBy,
-      );
-
-      if (pollingData == null) {
-        await ref.set(dataToSave.toFirestore());
-        if (context.mounted) {
-          AppSnackbar.success(context, 'Polling berhasil dibuat.');
-          Navigator.pop(context, true);
-        }
-      } else {
-        // Menimpa nilai termasuk yang null agar countedAt terhapus sempurna dari db
-        await ref.set(dataToSave.toFirestore(), SetOptions(merge: false));
-        if (context.mounted) {
-          AppSnackbar.success(context, 'Polling berhasil diperbarui.');
-          Navigator.pop(context, true);
-        }
+      if (context.mounted) {
+        AppSnackbar.success(context, 'Polling berhasil ${pollingData == null ? 'dibuat' : 'diperbarui'}.');
+        Navigator.pop(context, true);
       }
     } catch (e) {
-      debugPrint('Error saving polling: $e');
+      debugPrint('Error saving polling transaction: $e');
       if (context.mounted) AppSnackbar.error(context, 'Gagal menyimpan polling.');
     } finally {
       isLoading.value = false;

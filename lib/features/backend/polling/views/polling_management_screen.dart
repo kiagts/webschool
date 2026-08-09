@@ -3,6 +3,8 @@ import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:get/get.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/constans/app_constants.dart';
@@ -16,7 +18,6 @@ import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 import '../../../../models/polling/polling_model.dart';
 import '../controllers/polling_management_controller.dart';
-import 'polling_detail_screen.dart';
 import 'polling_form_screen.dart';
 
 class PollingManagementScreen extends StatefulWidget {
@@ -85,7 +86,7 @@ class _PollingManagementScreenState extends State<PollingManagementScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).cardColor,
       appBar: AppBar(
-        title: const Text("Polling & Elections", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: const Text("Polling & Elections", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
         elevation: 0,
         backgroundColor: Theme.of(context).cardColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
@@ -116,7 +117,7 @@ class _PollingManagementScreenState extends State<PollingManagementScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text("Polling & Elections", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: const Text("Polling & Elections", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
         elevation: 0,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       ),
@@ -145,7 +146,7 @@ class _PollingManagementScreenState extends State<PollingManagementScreen> {
                           children: [
                             Text(
                               "Manage Elections",
-                              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, fontSize: 20),
+                              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600, fontSize: 18),
                             ),
                             const SizedBox(height: 4),
                             Obx(
@@ -166,7 +167,7 @@ class _PollingManagementScreenState extends State<PollingManagementScreen> {
                       ],
                     ),
                   ),
-                  Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor.withOpacity(0.3)),
+                  Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor.withOpacity(0.1)),
                   Expanded(child: _buildMainContent(isDesktop: true)),
                 ],
               ),
@@ -223,13 +224,218 @@ class _PollingManagementScreenState extends State<PollingManagementScreen> {
                 const SizedBox(width: 6),
                 const Text(
                   "Create Poll",
-                  style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
+                  style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
                 ),
               ],
             ],
           ),
         ),
       ],
+    );
+  }
+
+  // --- DIALOG UBAH STATUS & TABULASI ---
+  void _showStatusDialog(PollingModel poll) {
+    PollingStatus selectedStatus = poll.status ?? PollingStatus.draft;
+    DateTime? selectedCountedAt = poll.countedAt?.toDate();
+
+    showGeneralDialog(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Dismiss',
+      barrierColor: Colors.black.withOpacity(0.5),
+      transitionDuration: const Duration(milliseconds: 300),
+      pageBuilder: (ctx, anim1, anim2) {
+        return Center(
+          child: Material(
+            color: Colors.transparent,
+            child: StatefulBuilder(
+              builder: (context, setState) {
+                final isDark = Theme.of(context).brightness == Brightness.dark;
+                final textMain = Theme.of(context).colorScheme.onSurface;
+                final textSub = Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
+                final borderColor = isDark ? Colors.white.withOpacity(0.05) : Theme.of(context).dividerColor.withOpacity(0.08);
+
+                return Container(
+                  width: 400,
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).cardColor,
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: borderColor),
+                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 40, spreadRadius: 5)],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(color: Colors.blueAccent.withOpacity(0.1), shape: BoxShape.circle),
+                            child: const Icon(EvaIcons.swapOutline, color: Colors.blueAccent, size: 24),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  "Ubah Status",
+                                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: textMain),
+                                ),
+                                Text("Kelola status polling & tabulasi", style: TextStyle(fontSize: 12, color: textSub)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+
+                      Text(
+                        "PILIH STATUS BARU",
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.0),
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).scaffoldBackgroundColor,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: borderColor),
+                        ),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<PollingStatus>(
+                            value: selectedStatus,
+                            isExpanded: true,
+                            icon: Icon(Remix.arrow_down_s_line, color: textSub),
+                            items: PollingStatus.values.map((s) {
+                              return DropdownMenuItem(
+                                value: s,
+                                child: Text(
+                                  s.name.toUpperCase(),
+                                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: textMain),
+                                ),
+                              );
+                            }).toList(),
+                            onChanged: (val) {
+                              if (val != null) {
+                                setState(() => selectedStatus = val);
+                              }
+                            },
+                          ),
+                        ),
+                      ),
+
+                      AnimatedSize(
+                        duration: const Duration(milliseconds: 300),
+                        child: selectedStatus == PollingStatus.completed
+                            ? Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const SizedBox(height: 16),
+                                  Text(
+                                    "MULAI TABULASI (COUNTED AT)",
+                                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.0),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  InkWell(
+                                    onTap: () async {
+                                      DateTime? date = await showDatePicker(
+                                        context: context,
+                                        initialDate: selectedCountedAt ?? DateTime.now(),
+                                        firstDate: DateTime(2000),
+                                        lastDate: DateTime(2100),
+                                      );
+                                      if (date != null) {
+                                        if (!context.mounted) return;
+                                        TimeOfDay? time = await showTimePicker(
+                                          context: context,
+                                          initialTime: TimeOfDay.fromDateTime(selectedCountedAt ?? DateTime.now()),
+                                        );
+                                        if (time != null) {
+                                          setState(() {
+                                            selectedCountedAt = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+                                          });
+                                        }
+                                      }
+                                    },
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                                      decoration: BoxDecoration(
+                                        color: Theme.of(context).scaffoldBackgroundColor,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(color: borderColor),
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            selectedCountedAt != null ? DateFormat("dd MMM yyyy HH:mm").format(selectedCountedAt!) : "Otomatis (Sekarang)",
+                                            style: TextStyle(fontSize: 13, color: textMain, fontWeight: FontWeight.w500),
+                                          ),
+                                          if (selectedCountedAt != null)
+                                            InkWell(
+                                              onTap: () => setState(() => selectedCountedAt = null),
+                                              child: const Icon(Remix.close_circle_fill, color: Colors.redAccent, size: 18),
+                                            )
+                                          else
+                                            Icon(Remix.calendar_event_line, color: textSub, size: 18),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text("Kosongkan untuk memulai perhitungan otomatis saat ini juga.", style: TextStyle(fontSize: 10, color: textSub)),
+                                ],
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+
+                      const SizedBox(height: 32),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextButton(
+                              onPressed: () => Navigator.pop(ctx),
+                              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
+                              child: Text(
+                                "Batal",
+                                style: TextStyle(color: textSub, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: ElevatedButton(
+                              onPressed: () {
+                                Navigator.pop(ctx);
+                                controller.changeStatus(poll, selectedStatus, selectedCountedAt, context);
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Theme.of(context).primaryColor,
+                                elevation: 0,
+                                padding: const EdgeInsets.symmetric(vertical: 16),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              ),
+                              child: const Text(
+                                "Simpan",
+                                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -257,7 +463,6 @@ class _PollingManagementScreenState extends State<PollingManagementScreen> {
                 ),
                 child: Row(
                   children: [
-                    // --- Menggunakan ImageWidget untuk Polling Banner ---
                     ImageWidget(
                       imageUrl: poll.bannerImage,
                       initial: AppHelper.getInitials(poll.title ?? 'PL'),
@@ -271,7 +476,7 @@ class _PollingManagementScreenState extends State<PollingManagementScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(poll.title ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                          Text(poll.title ?? '', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                           const SizedBox(height: 4),
                           Text(
                             "${poll.options?.length ?? 0} Candidates",
@@ -290,17 +495,16 @@ class _PollingManagementScreenState extends State<PollingManagementScreen> {
                     ),
                     const SizedBox(width: 16),
 
-                    // --- Popup Menu Button yang sudah diperbarui ---
+                    // --- Popup Menu Button ---
                     PopupMenuButton<String>(
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       onSelected: (val) async {
                         if (val == 'view') {
                           if (poll.id != null) {
-                            await AppRoutes.pushGlobalScreen(
-                              child: PollingDetailScreen(pollingId: poll.id!),
-                            );
-                            await controller.refreshData();
+                            context.push('/polling/${poll.id}');
                           }
+                        } else if (val == 'status') {
+                          _showStatusDialog(poll);
                         } else if (val == 'edit') {
                           final result = await AppRoutes.pushGlobalScreen(child: PollingFormScreen(polling: poll));
                           if (result != null) await controller.refreshData();
@@ -326,32 +530,52 @@ class _PollingManagementScreenState extends State<PollingManagementScreen> {
                           value: 'view',
                           child: Row(
                             children: [
-                              Icon(EvaIcons.eyeOutline, size: 18, color: Theme.of(context).primaryColor),
+                              Icon(EvaIcons.eyeOutline, size: 18, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
                               const SizedBox(width: 10),
-                              const Text('View Detail', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                              const Text('View Detail', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13)),
+                            ],
+                          ),
+                        ),
+                        // Soft Divider Custom
+                        PopupMenuItem(
+                          height: 8,
+                          enabled: false,
+                          child: Divider(color: Theme.of(context).dividerColor.withOpacity(0.1), height: 1),
+                        ),
+                        const PopupMenuItem(
+                          value: 'status',
+                          child: Row(
+                            children: [
+                              Icon(EvaIcons.swapOutline, size: 18, color: Colors.blueAccent),
+                              SizedBox(width: 10),
+                              Text('Ubah Status', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13)),
                             ],
                           ),
                         ),
                         const PopupMenuItem(
                           value: 'edit',
                           child: Row(
-                            children: const [
+                            children: [
                               Icon(EvaIcons.edit2Outline, size: 18, color: Colors.orange),
                               SizedBox(width: 10),
-                              Text('Edit Polling', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                              Text('Edit Polling', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13)),
                             ],
                           ),
                         ),
-                        const PopupMenuDivider(),
+                        PopupMenuItem(
+                          height: 8,
+                          enabled: false,
+                          child: Divider(color: Theme.of(context).dividerColor.withOpacity(0.1), height: 1),
+                        ),
                         const PopupMenuItem(
                           value: 'delete',
                           child: Row(
-                            children: const [
+                            children: [
                               Icon(EvaIcons.trash2Outline, size: 18, color: Colors.redAccent),
                               SizedBox(width: 10),
                               Text(
                                 'Delete',
-                                style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w600, fontSize: 13),
+                                style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w500, fontSize: 13),
                               ),
                             ],
                           ),
@@ -364,7 +588,6 @@ class _PollingManagementScreenState extends State<PollingManagementScreen> {
               );
             }).toList(),
 
-            // --- Tombol Load More untuk Paginasi ---
             if (controller.hasMorePages.value)
               DynamicButton(
                 onTap: () => SchedulerBinding.instance.addPostFrameCallback((_) => controller.loadMore()),

@@ -36,6 +36,7 @@ import 'package:skulhub/features/backend/institution_attendance/views/institutio
 import 'package:skulhub/features/backend/event/views/event_management_screen.dart';
 import 'package:skulhub/features/backend/noticeboard/views/noticeboard_management_screen.dart';
 import 'package:skulhub/features/backend/article/views/article_management_screen.dart';
+import 'package:skulhub/features/backend/co_curriculum/views/co_curriculum_management_screen.dart';
 
 // --- BARU: Import Polling Management ---
 import 'package:skulhub/features/backend/polling/views/polling_management_screen.dart';
@@ -354,6 +355,7 @@ final List<MenuCategory> _managementCategories = [
     items: [
       MenuItem(key: 'timetable', icon: EvaIcons.clockOutline, color: _tealSoft, targetScreen: const ScheduleManagementScreen()),
       MenuItem(key: 'community', icon: EvaIcons.peopleOutline, color: _purpleSoft, targetScreen: const LearningCenterManagementScreen()),
+      MenuItem(key: 'co_curriculum', icon: EvaIcons.awardOutline, color: _pinkSoft, targetScreen: const CoCurriculumManagementScreen()),
       MenuItem(key: 'institution_attendance', icon: EvaIcons.checkmarkSquare2Outline, color: _orangeSoft, targetScreen: InstitutionAttendanceManagementScreen()),
     ],
   ),

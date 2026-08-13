@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart'; // 🔹 Ditambahkan untuk fungsi Copy
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
@@ -12,6 +13,7 @@ import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
 import '../controllers/competition_stage_detail_controller.dart';
+import 'team_lobby_bottom_sheet.dart';
 
 class CompetitionStageDetailScreen extends StatefulWidget {
   final String competitionId;
@@ -33,6 +35,8 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
   final Color _tealColor = const Color(0xFF11998e);
   final Color _cyanColor = const Color(0xFF00B4DB);
   final Color _purpleColor = const Color(0xFFA17AF2);
+  final Color _accentColor = const Color(0xFFE56A63); // 🔹 Soft modern accent
+  final Color _warningColor = const Color(0xFFFF9966);
 
   final Color _rank1Color = const Color(0xFFF9AC53);
   final Color _rank2Color = const Color(0xFF9E9E9E);
@@ -306,6 +310,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
             decoration: BoxDecoration(
               color: _isDark ? const Color(0xFF1E1E1E) : Colors.white,
               borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: _borderColor),
               boxShadow: [if (!_isDark) BoxShadow(color: _primaryColor.withOpacity(0.03), blurRadius: 20, offset: const Offset(0, 8))],
             ),
             child: Text(
@@ -348,71 +353,256 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
         Obx(() {
           final participant = controller.currentParticipant.value;
           final currentTeam = controller.currentStageTeam;
+          final fullTeam = controller.fullCurrentTeam.value;
+          final members = controller.myTeamMembers.toList();
 
           final hasSquad = participant != null && currentTeam != null && currentTeam.teamId != null;
-          final squadName = currentTeam?.teamName ?? 'No Affiliation';
-
           final canInteract = controller.canInteractWithStage;
 
-          return Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: hasSquad
-                  ? _primaryColor.withOpacity(0.05)
-                  : _isDark
-                  ? const Color(0xFF1E1E1E)
-                  : Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: hasSquad ? _primaryColor.withOpacity(0.2) : _borderColor),
-              boxShadow: [if (!_isDark && !hasSquad) BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4))],
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: hasSquad ? _primaryColor.withOpacity(0.15) : Theme.of(context).disabledColor.withOpacity(0.1),
-                    shape: BoxShape.circle,
+          final bool isLeader = fullTeam?.leaderId == participant?.id;
+
+          // 🔹 Jika user belum punya skuad, tampilkan versi mini / default
+          if (!hasSquad) {
+            return Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: _isDark ? const Color(0xFF1E1E1E) : Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: _borderColor),
+                boxShadow: [if (!_isDark) BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4))],
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).disabledColor.withOpacity(0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(Remix.shield_star_fill, color: Theme.of(context).disabledColor, size: 18),
                   ),
-                  child: Icon(Remix.shield_star_fill, color: hasSquad ? _primaryColor : Theme.of(context).disabledColor, size: 18),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'LONE WOLF',
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Theme.of(context).disabledColor, letterSpacing: 0.5),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Awaiting Squad Assignment',
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (canInteract)
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _primaryColor,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                      onPressed: () async {
+                        final currentParticipantId = participant?.id;
+                        if (currentParticipantId == null) return;
+
+                        await showModalBottomSheet(
+                          context: context,
+                          isScrollControlled: true,
+                          backgroundColor: Colors.transparent,
+                          builder: (ctx) => TeamLobbyBottomSheet(
+                            competitionId: widget.competitionId,
+                            stageId: widget.stageId,
+                            participantId: currentParticipantId,
+                          ),
+                        );
+
+                        await controller.fetchCurrentParticipant();
+                        await controller.fetchFullTeamData();
+                        await controller.fetchLeaderboard();
+                      },
+                      child: const Text('JOIN / CREATE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
+                    )
+                  else
+                    Icon(Remix.lock_2_fill, color: Theme.of(context).disabledColor, size: 20),
+                ],
+              ),
+            );
+          }
+
+          // 🔹 Jika user SUDAH punya Skuad, tampilkan versi Full Detail Card
+          return Container(
+            decoration: BoxDecoration(
+              color: _cardBg,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: _borderColor),
+              boxShadow: [if (!_isDark) BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4))],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Header Skuad
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        hasSquad ? 'ACTIVE SQUAD' : 'LONE WOLF',
-                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Theme.of(context).disabledColor, letterSpacing: 0.5),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: _accentColor.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Icon(Remix.team_fill, color: _accentColor, size: 24),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        hasSquad ? squadName : 'Awaiting Squad Assignment',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: hasSquad ? _primaryColor : _textMain),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              fullTeam?.name ?? currentTeam.teamName ?? 'Unnamed Squad',
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _textMain, letterSpacing: -0.2),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Active for this operation',
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _primaryColor),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
                 ),
-                if (!hasSquad && canInteract)
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _primaryColor,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+
+                // Join Code (Khusus Leader)
+                if (isLeader && fullTeam?.joinCode != null && fullTeam!.joinCode!.isNotEmpty)
+                  Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 20),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: _primaryColor.withOpacity(0.05),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: _primaryColor.withOpacity(0.2)),
                     ),
-                    onPressed: () {
-                      if (!controller.canInteractWithStage) return;
-                      // Implement logic bottom sheet di sini
-                    },
-                    child: const Text('JOIN / CREATE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
-                  )
-                else if (hasSquad)
-                  Icon(Remix.check_double_line, color: _primaryColor, size: 20)
-                else if (!canInteract)
-                  Icon(Remix.lock_2_fill, color: Theme.of(context).disabledColor, size: 20),
+                    child: Row(
+                      children: [
+                        Icon(Remix.vip_crown_fill, color: _warningColor, size: 16),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Squad Join Code (Leader Access)',
+                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: _primaryColor),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                fullTeam.joinCode!,
+                                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, letterSpacing: 4.0, color: _textMain),
+                              ),
+                            ],
+                          ),
+                        ),
+                        InkWell(
+                          onTap: () {
+                            Clipboard.setData(ClipboardData(text: fullTeam.joinCode!));
+                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Join Code Copied!'), behavior: SnackBarBehavior.floating));
+                          },
+                          borderRadius: BorderRadius.circular(8),
+                          child: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(color: _primaryColor, borderRadius: BorderRadius.circular(8)),
+                            child: const Icon(Remix.file_copy_line, color: Colors.white, size: 16),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                if (isLeader && fullTeam?.joinCode != null) const SizedBox(height: 16),
+
+                Divider(height: 1, color: _borderColor),
+
+                // Daftar Member
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Members',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Theme.of(context).disabledColor),
+                          ),
+                          Text(
+                            '${members.length}/${fullTeam?.maxMembers ?? stage.teamSize ?? 5}',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textMain),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+
+                      ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: members.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 12),
+                        itemBuilder: (ctx, i) {
+                          final member = members[i];
+                          final isMemberLeader = member.id == fullTeam?.leaderId;
+
+                          return Row(
+                            children: [
+                              CircleAvatar(
+                                radius: 16,
+                                backgroundColor: _borderColor,
+                                backgroundImage: (member.avatarUrl != null && member.avatarUrl!.isNotEmpty) ? NetworkImage(member.avatarUrl!) : null,
+                                child: (member.avatarUrl == null || member.avatarUrl!.isEmpty) ? Icon(Remix.user_line, size: 16, color: Theme.of(context).disabledColor) : null,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  member.name ?? 'Unknown Warrior',
+                                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              if (isMemberLeader)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                  decoration: BoxDecoration(color: _warningColor.withOpacity(0.15), borderRadius: BorderRadius.circular(4)),
+                                  child: Row(
+                                    children: [
+                                      Icon(Remix.vip_crown_fill, size: 10, color: _warningColor),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        'LEADER',
+                                        style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: _warningColor),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           );
@@ -596,7 +786,6 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
 
       List<Widget> panelItems = [];
 
-      // 🔹 1. Cek Eliminasi & Prasyarat (Lock)
       if (survivalStatus == SurvivalStatus.eliminated) {
         panelItems.add(
           Padding(
@@ -612,10 +801,8 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
       }
 
       if (stageLog != null && logStatus != ParticipantStageStatus.not_found) {
-        // Jika sudah mengerjakan, tampilkan kartu hasil
         panelItems.add(_buildResultCard(stageLog));
       } else if (isLocked) {
-        // Jika terkunci oleh stage sebelumnya
         panelItems.add(
           _buildWarningCard(
             title: 'MISSION LOCKED',
@@ -625,7 +812,6 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
           ),
         );
       } else if (survivalStatus != SurvivalStatus.eliminated) {
-        // 🔹 2. Cek Waktu Misi
         final now = controller.currentTime.value ?? DateTime.now();
         final start = currentStage?.startDate?.toDate();
         final end = currentStage?.endDate?.toDate();
@@ -639,7 +825,6 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
           panelItems.add(_buildWarningCard(title: 'MISSION RESTRICTED', message: 'Terminal misi ini belum diotorisasi untuk dibuka.', color: const Color(0xFFF59E0B), icon: Remix.calendar_check_line));
         }
 
-        // 🔹 3. Cek Tim (Hanya jika belum expired/terkunci)
         if (isTimeValid) {
           bool needsSquad = currentStage?.isTeamBased == true && currentStage?.teamAssignmentMethod == TeamAssignmentMethod.self_select;
           bool hasNoSquad = currentTeam == null || currentTeam.teamId == null || currentTeam.teamId!.isEmpty;
@@ -654,7 +839,6 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
               ),
             );
           } else {
-            // Semua lolos, tampilkan tombol START
             panelItems.add(_buildActionDeploymentButton());
           }
         }
@@ -665,7 +849,6 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
   }
 
   Widget _buildResultCard(ParticipantStageLogModel log) {
-    // ... [dipertahankan sesuai kode UI ResultCard terakhir Anda, tidak ada perubahan]
     final status = log.status;
     final score = log.score ?? 0.0;
     final timeSeconds = log.completionTimeSeconds ?? 0;
@@ -803,7 +986,6 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
   }
 
   Widget _buildMiniParticipantRow(CompetitionParticipantModel p) {
-    // ... [dipertahankan sesuai kode asli]
     final isMe = p.userId == controller.userId;
     final score = p.accumulativeScore ?? 0.0;
 
@@ -923,9 +1105,6 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
     );
   }
 
-  // ===========================================================================
-  // 🔹 LEADERBOARD TAB (PODIUM SOLID EXTRUSION / 3D DARI GAMBAR)
-  // ===========================================================================
   Widget _buildLeaderboardTab() {
     return Obx(() {
       final allParticipants = controller.leaderboard.toList();
@@ -1026,9 +1205,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
   }
 
   Widget _build3DPodiumPillar(CompetitionParticipantModel p, int rank, Color color, double height, bool isTeamBased) {
-    final isMe = !isTeamBased && p.userId == controller.userId;
     final primaryName = isTeamBased ? (p.schoolName ?? 'Squad Unknown') : (p.name ?? 'Operative');
-
     final double fixedWidth = rank == 1 ? 100.0 : 85.0;
 
     final Color baseBlockColor = color.withOpacity(_isDark ? 0.8 : 1.0);

@@ -305,6 +305,12 @@ class FirestoreReferences extends GetxController {
   CollectionReference get teacherProfilesRef => _getSubcollectionRef('teacher_profiles');
   CollectionReference get userProfilesRef => _getSubcollectionRef('user_profiles');
 
+  // --- CO-CURRICULUM REFERENCES ---
+  CollectionReference get coCurriculumRef => _getSubcollectionRef('co_curriculum');
+  CollectionReference get coCurriculumMembersRef => _getSubcollectionRef('co_curriculum_members');
+  CollectionReference get coCurriculumAttendanceRef => _getSubcollectionRef('co_curriculum_attendance');
+  CollectionReference get coCurriculumAchievementsRef => _getSubcollectionRef('co_curriculum_achievements');
+
   // --- FORUM GLOBAL ---
   CollectionReference get forumTopicRef => _firestore.collection('forum_topics');
   CollectionReference get forumPostsRef => _firestore.collection('forum_posts');

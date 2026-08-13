@@ -441,10 +441,6 @@ class _PollingDetailScreenState extends State<PollingDetailScreen> {
 
               DynamicButton(
                 onTap: () {
-                  if (userController.userData.value == null) {
-                    _showAuthGuardDialog(context);
-                    return;
-                  }
                   _showFullScreenResultDialog(context);
                 },
                 backgroundColor: isCompleted ? _emeraldSoft : Colors.blueAccent,

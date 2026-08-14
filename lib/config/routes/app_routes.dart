@@ -5,6 +5,7 @@ import 'package:skulhub/features/backend/activity/activity_detail_wrapper.dart';
 import 'package:skulhub/features/backend/billing_payments/views/billing_payment_detail_screen.dart';
 import 'package:skulhub/features/backend/billing_payments/views/billing_payment_screen.dart';
 import 'package:skulhub/features/backend/classroom/views/classroom_screen.dart';
+import 'package:skulhub/features/backend/co_curriculum/views/co_curriculum_dashboard_screen.dart';
 import 'package:skulhub/features/backend/dashboard/dashboard_wrapper.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/features/backend/event/views/event_screen.dart';
@@ -55,7 +56,6 @@ import 'package:skulhub/features/frontend/screens/contact/contact.dart';
 import 'package:skulhub/features/frontend/screens/feature/feature.dart';
 import 'package:skulhub/features/frontend/screens/home/home.dart';
 import 'package:skulhub/features/futuristic_splash_screen.dart';
-import 'package:skulhub/models/support_ticket/support_ticket_model.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/wrapper/frontend/fronted_wrapper.dart';
 import 'package:skulhub/wrapper/global_wrapper.dart';
@@ -76,6 +76,7 @@ class AppRoutes {
   static final GlobalKey<NavigatorState> backendNavigatorKey = GlobalKey<NavigatorState>();
   static final GlobalKey<NavigatorState> communityNavigatorKey = GlobalKey<NavigatorState>();
   static final GlobalKey<NavigatorState> classroomNavigatorKey = GlobalKey<NavigatorState>();
+  static final GlobalKey<NavigatorState> coCurriculumNavigatorKey = GlobalKey<NavigatorState>();
 
   static final GoRouter router = GoRouter(
     routerNeglect: true,
@@ -185,6 +186,14 @@ class AppRoutes {
                 ],
               ),
             ],
+          ),
+
+          GoRoute(
+            path: AppUrl.coCurriculum,
+            pageBuilder: (context, state) => buildPageWithTransition(
+              const CoCurriculumDashboardScreen(),
+              state,
+            ),
           ),
 
           GoRoute(

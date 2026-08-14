@@ -143,6 +143,9 @@ class _SidebarState extends State<Sidebar> {
 
                     if (isAdmin || isTeacher || isStudent || isParent) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.inbox_2_line, label: "classroom", route: AppUrl.classroom), primaryColor, primarySoft, textInactive),
 
+                    // 🔹 DITAMBAHKAN: Menu Co-Curriculum
+                    if (isAdmin || isTeacher || isStudent || isStaff) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.medal_line, label: "co_curriculum", route: AppUrl.coCurriculum), primaryColor, primarySoft, textInactive),
+
                     if (isTeacher) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.calendar_event_line, label: "my_schedule", route: AppUrl.teacherSchedule), primaryColor, primarySoft, textInactive),
 
                     if (isAdmin || isTeacher) ...[

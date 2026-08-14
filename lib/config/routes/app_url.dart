@@ -22,6 +22,8 @@ class AppUrl {
   static const teacherSchedule = '/teacher-schedule';
   static const studentPermission = '/student-permission';
 
+  static const coCurriculum = '/co-curriculum';
+
   static const explore = '/explore';
 
   // --- MASTER DASHBOARD ---

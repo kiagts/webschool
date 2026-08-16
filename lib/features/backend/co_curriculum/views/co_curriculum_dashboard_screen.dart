@@ -1,3 +1,4 @@
+import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -6,6 +7,8 @@ import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/features/backend/co_curriculum/views/co_curriculum_detail_screen.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
 import '../controllers/co_curriculum_dashboard_controller.dart';
 
 class CoCurriculumDashboardScreen extends StatefulWidget {
@@ -349,6 +352,7 @@ class _CoCurriculumDashboardScreenState extends State<CoCurriculumDashboardScree
 
   Widget _buildActiveActivitiesList({String title = "Active Activities"}) {
     final theme = Theme.of(context);
+    bool isDesktop = ResponsiveBuilder.isDesktop(context);
 
     return Container(
       decoration: _cardDecoration(),
@@ -365,67 +369,71 @@ class _CoCurriculumDashboardScreenState extends State<CoCurriculumDashboardScree
                 ),
               );
             }
-            return Expanded(
-              child: ListView.separated(
-                shrinkWrap: true,
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                itemCount: controller.activeActivitiesList.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 8),
-                itemBuilder: (context, index) {
-                  final item = controller.activeActivitiesList[index];
-                  return Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: () {
-                        AppRoutes.pushGlobalScreen(
-                          child: CoCurriculumDetailScreen(coCurriculumId: item.id!),
-                        );
-                      },
-                      borderRadius: BorderRadius.circular(12),
-                      hoverColor: theme.dividerColor.withOpacity(0.04),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 4.0),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(color: const Color(0xFF6C91F2).withOpacity(0.12), borderRadius: BorderRadius.circular(8)),
-                              child: const Icon(Remix.basketball_line, color: Color(0xFF6C91F2), size: 20),
+
+            // Build the List View
+            Widget listView = ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              itemCount: controller.activeActivitiesList.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              itemBuilder: (context, index) {
+                final item = controller.activeActivitiesList[index];
+                return Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () {
+                      AppRoutes.pushGlobalScreen(
+                        child: CoCurriculumDetailScreen(coCurriculumId: item.id!),
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(12),
+                    hoverColor: theme.dividerColor.withOpacity(0.04),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 4.0),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(color: const Color(0xFF6C91F2).withOpacity(0.12), borderRadius: BorderRadius.circular(8)),
+                            child: const Icon(Remix.basketball_line, color: Color(0xFF6C91F2), size: 20),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.name,
+                                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: theme.colorScheme.onSurface),
+                                ),
+                                const SizedBox(height: 2),
+                                Text('${item.category} • ${item.participantsCount} Students', style: TextStyle(color: theme.disabledColor, fontSize: 11)),
+                              ],
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    item.name,
-                                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: theme.colorScheme.onSurface),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text('${item.category} • ${item.participantsCount} Students', style: TextStyle(color: theme.disabledColor, fontSize: 11)),
-                                ],
-                              ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: item.isActive ? const Color(0xFF51C790).withOpacity(0.12) : theme.dividerColor.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(20),
                             ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: item.isActive ? const Color(0xFF51C790).withOpacity(0.12) : theme.dividerColor.withOpacity(0.1),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                item.isActive ? 'ACTIVE' : 'INACTIVE',
-                                style: TextStyle(color: item.isActive ? const Color(0xFF51C790) : theme.disabledColor, fontSize: 9, fontWeight: FontWeight.bold),
-                              ),
+                            child: Text(
+                              item.isActive ? 'ACTIVE' : 'INACTIVE',
+                              style: TextStyle(color: item.isActive ? const Color(0xFF51C790) : theme.disabledColor, fontSize: 9, fontWeight: FontWeight.bold),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
-                  );
-                },
-              ),
+                  ),
+                );
+              },
             );
+
+            // Wrap in Expanded ONLY for Desktop where there's a strict height boundary (SizedBox)
+            return isDesktop ? Expanded(child: listView) : listView;
           }),
         ],
       ),
@@ -434,71 +442,78 @@ class _CoCurriculumDashboardScreenState extends State<CoCurriculumDashboardScree
 
   Widget _buildUpcomingEventsList() {
     final theme = Theme.of(context);
+    bool isDesktop = ResponsiveBuilder.isDesktop(context);
+
     return Container(
       decoration: _cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildSectionHeader("Upcoming Events", actionText: "Calendar"),
-          Expanded(
-            child: Obx(() {
-              if (controller.upcomingEvents.isEmpty) {
-                return Center(
+          Obx(() {
+            if (controller.upcomingEvents.isEmpty) {
+              return Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: Center(
                   child: Text("No upcoming events.", style: TextStyle(color: theme.disabledColor)),
-                );
-              }
-              return ListView.separated(
-                shrinkWrap: true,
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                itemCount: controller.upcomingEvents.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 16),
-                itemBuilder: (context, index) {
-                  final item = controller.upcomingEvents[index];
-                  bool isEvent = item['type'] == 'Event';
-                  return Row(
-                    children: [
-                      Container(
-                        width: 45,
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        decoration: BoxDecoration(
-                          color: theme.scaffoldBackgroundColor,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: theme.dividerColor.withOpacity(0.08)),
-                        ),
-                        child: Column(
-                          children: [
-                            Text(
-                              item['date'].split(' ')[0],
-                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: theme.colorScheme.onSurface),
-                            ),
-                            Text(item['date'].split(' ')[1], style: TextStyle(color: theme.disabledColor, fontSize: 10)),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          item['title'],
-                          style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12, color: theme.colorScheme.onSurface),
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: isEvent ? const Color(0xFF6C91F2).withOpacity(0.12) : const Color(0xFFFF7E84).withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          item['type'],
-                          style: TextStyle(color: isEvent ? const Color(0xFF6C91F2) : const Color(0xFFFF7E84), fontSize: 9, fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                    ],
-                  );
-                },
+                ),
               );
-            }),
-          ),
+            }
+
+            Widget listView = ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              itemCount: controller.upcomingEvents.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 16),
+              itemBuilder: (context, index) {
+                final item = controller.upcomingEvents[index];
+                bool isEvent = item['type'] == 'Event';
+                return Row(
+                  children: [
+                    Container(
+                      width: 45,
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      decoration: BoxDecoration(
+                        color: theme.scaffoldBackgroundColor,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: theme.dividerColor.withOpacity(0.08)),
+                      ),
+                      child: Column(
+                        children: [
+                          Text(
+                            item['date'].split(' ')[0],
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: theme.colorScheme.onSurface),
+                          ),
+                          Text(item['date'].split(' ')[1], style: TextStyle(color: theme.disabledColor, fontSize: 10)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        item['title'],
+                        style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12, color: theme.colorScheme.onSurface),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: isEvent ? const Color(0xFF6C91F2).withOpacity(0.12) : const Color(0xFFFF7E84).withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        item['type'],
+                        style: TextStyle(color: isEvent ? const Color(0xFF6C91F2) : const Color(0xFFFF7E84), fontSize: 9, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            );
+
+            return isDesktop ? Expanded(child: listView) : listView;
+          }),
         ],
       ),
     );
@@ -506,55 +521,62 @@ class _CoCurriculumDashboardScreenState extends State<CoCurriculumDashboardScree
 
   Widget _buildRecentAchievementsList() {
     final theme = Theme.of(context);
+    bool isDesktop = ResponsiveBuilder.isDesktop(context);
+
     return Container(
       decoration: _cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildSectionHeader("Recent Achievements"),
-          Expanded(
-            child: Obx(() {
-              if (controller.recentAchievements.isEmpty) {
-                return Center(
+          Obx(() {
+            if (controller.recentAchievements.isEmpty) {
+              return Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: Center(
                   child: Text("No achievements yet.", style: TextStyle(color: theme.disabledColor)),
-                );
-              }
-              return ListView.separated(
-                shrinkWrap: true,
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                itemCount: controller.recentAchievements.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 16),
-                itemBuilder: (context, index) {
-                  final item = controller.recentAchievements[index];
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(color: const Color(0xFFF9AC53).withOpacity(0.15), shape: BoxShape.circle),
-                        child: const Icon(Remix.medal_line, color: Color(0xFFF9AC53), size: 16),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              item['title'],
-                              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: theme.colorScheme.onSurface),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(item['subtitle'], style: TextStyle(color: theme.disabledColor, fontSize: 11)),
-                          ],
-                        ),
-                      ),
-                      Text(item['date'], style: TextStyle(color: theme.disabledColor, fontSize: 10)),
-                    ],
-                  );
-                },
+                ),
               );
-            }),
-          ),
+            }
+
+            Widget listView = ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              itemCount: controller.recentAchievements.length,
+              separatorBuilder: (_, __) => const Divider(height: 24, thickness: 0.5),
+              itemBuilder: (context, index) {
+                final item = controller.recentAchievements[index];
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(color: const Color(0xFFF9AC53).withOpacity(0.15), shape: BoxShape.circle),
+                      child: const Icon(Remix.medal_line, color: Color(0xFFF9AC53), size: 16),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item['title'],
+                            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: theme.colorScheme.onSurface),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(item['subtitle'], style: TextStyle(color: theme.disabledColor, fontSize: 11)),
+                        ],
+                      ),
+                    ),
+                    Text(item['date'], style: TextStyle(color: theme.disabledColor, fontSize: 10)),
+                  ],
+                );
+              },
+            );
+
+            return isDesktop ? Expanded(child: listView) : listView;
+          }),
         ],
       ),
     );
@@ -562,53 +584,60 @@ class _CoCurriculumDashboardScreenState extends State<CoCurriculumDashboardScree
 
   Widget _buildScheduleList({String title = "Today's Schedule"}) {
     final theme = Theme.of(context);
+    bool isDesktop = ResponsiveBuilder.isDesktop(context);
+
     return Container(
       decoration: _cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildSectionHeader(title),
-          Expanded(
-            child: Obx(() {
-              if (controller.scheduleData.isEmpty) {
-                return Center(
+          Obx(() {
+            if (controller.scheduleData.isEmpty) {
+              return Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: Center(
                   child: Text("No schedule today.", style: TextStyle(color: theme.disabledColor)),
-                );
-              }
-              return ListView.separated(
-                shrinkWrap: true,
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                itemCount: controller.scheduleData.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 16),
-                itemBuilder: (context, index) {
-                  final item = controller.scheduleData[index];
-                  return Row(
-                    children: [
-                      Text(
-                        item['time'],
-                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: theme.colorScheme.onSurface),
-                      ),
-                      const SizedBox(width: 16),
-                      Container(width: 2, height: 30, color: const Color(0xFF6C91F2).withOpacity(0.5)),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              item['title'],
-                              style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13, color: theme.colorScheme.onSurface),
-                            ),
-                            Text(item['location'], style: TextStyle(color: theme.disabledColor, fontSize: 11)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  );
-                },
+                ),
               );
-            }),
-          ),
+            }
+
+            Widget listView = ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              itemCount: controller.scheduleData.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 16),
+              itemBuilder: (context, index) {
+                final item = controller.scheduleData[index];
+                return Row(
+                  children: [
+                    Text(
+                      item['time'],
+                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: theme.colorScheme.onSurface),
+                    ),
+                    const SizedBox(width: 16),
+                    Container(width: 2, height: 30, color: const Color(0xFF6C91F2).withOpacity(0.5)),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item['title'],
+                            style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13, color: theme.colorScheme.onSurface),
+                          ),
+                          Text(item['location'], style: TextStyle(color: theme.disabledColor, fontSize: 11)),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
+            );
+
+            return isDesktop ? Expanded(child: listView) : listView;
+          }),
         ],
       ),
     );
@@ -616,56 +645,63 @@ class _CoCurriculumDashboardScreenState extends State<CoCurriculumDashboardScree
 
   Widget _buildRecentTasksList() {
     final theme = Theme.of(context);
+    bool isDesktop = ResponsiveBuilder.isDesktop(context);
+
     return Container(
       decoration: _cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildSectionHeader("Recent Tasks", actionText: "View All"),
-          Expanded(
-            child: Obx(() {
-              if (controller.quickTasks.isEmpty) {
-                return Center(
+          Obx(() {
+            if (controller.quickTasks.isEmpty) {
+              return Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: Center(
                   child: Text("No recent tasks.", style: TextStyle(color: theme.disabledColor)),
-                );
-              }
-              return ListView.separated(
-                shrinkWrap: true,
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                itemCount: controller.quickTasks.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 12),
-                itemBuilder: (context, index) {
-                  final item = controller.quickTasks[index];
-                  return Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: theme.dividerColor.withOpacity(0.08)),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Remix.checkbox_circle_line, color: Color(0xFF51C790), size: 18),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                item['title'],
-                                style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12, color: theme.colorScheme.onSurface),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(item['subtitle'], style: TextStyle(color: theme.disabledColor, fontSize: 10)),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
+                ),
               );
-            }),
-          ),
+            }
+
+            Widget listView = ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              itemCount: controller.quickTasks.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              itemBuilder: (context, index) {
+                final item = controller.quickTasks[index];
+                return Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: theme.dividerColor.withOpacity(0.08)),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Remix.checkbox_circle_line, color: Color(0xFF51C790), size: 18),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item['title'],
+                              style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12, color: theme.colorScheme.onSurface),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(item['subtitle'], style: TextStyle(color: theme.disabledColor, fontSize: 10)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            );
+
+            return isDesktop ? Expanded(child: listView) : listView;
+          }),
         ],
       ),
     );
@@ -673,176 +709,191 @@ class _CoCurriculumDashboardScreenState extends State<CoCurriculumDashboardScree
 
   Widget _buildDonutChartCard(String title, List<Map<String, dynamic>> data, int total) {
     final theme = Theme.of(context);
+    bool isDesktop = ResponsiveBuilder.isDesktop(context);
+
+    Widget content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
+        ),
+        const SizedBox(height: 24),
+        Obx(() {
+          if (data.isEmpty) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 40),
+                child: Text("No Data", style: TextStyle(color: theme.disabledColor)),
+              ),
+            );
+          }
+          return Expanded(
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                PieChart(
+                  PieChartData(
+                    sectionsSpace: 4,
+                    centerSpaceRadius: 50,
+                    sections: data.map((e) {
+                      return PieChartSectionData(color: Color(e['color']), value: e['value'], radius: 25, showTitle: false);
+                    }).toList(),
+                  ),
+                ),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      total.toString(),
+                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
+                    ),
+                    Text("Total", style: TextStyle(fontSize: 11, color: theme.disabledColor)),
+                  ],
+                ),
+              ],
+            ),
+          );
+        }),
+        const SizedBox(height: 16),
+        Obx(
+          () => Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            alignment: WrapAlignment.center,
+            children: data
+                .map(
+                  (e) => Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.circle, size: 8, color: Color(e['color'])),
+                      const SizedBox(width: 4),
+                      Text('${e['category']} (${e['count']})', style: TextStyle(fontSize: 10, color: theme.disabledColor)),
+                    ],
+                  ),
+                )
+                .toList(),
+          ),
+        ),
+      ],
+    );
+
     return Container(
       decoration: _cardDecoration(),
       padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
-          ),
-          const SizedBox(height: 24),
-          Expanded(
-            child: Obx(() {
-              if (data.isEmpty)
-                return Center(
-                  child: Text("No Data", style: TextStyle(color: theme.disabledColor)),
-                );
-              return Stack(
-                alignment: Alignment.center,
-                children: [
-                  PieChart(
-                    PieChartData(
-                      sectionsSpace: 4,
-                      centerSpaceRadius: 50,
-                      sections: data.map((e) {
-                        return PieChartSectionData(color: Color(e['color']), value: e['value'], radius: 25, showTitle: false);
-                      }).toList(),
-                    ),
-                  ),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        total.toString(),
-                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
-                      ),
-                      Text("Total", style: TextStyle(fontSize: 11, color: theme.disabledColor)),
-                    ],
-                  ),
-                ],
-              );
-            }),
-          ),
-          const SizedBox(height: 16),
-          Obx(
-            () => Wrap(
-              spacing: 12,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              children: data
-                  .map(
-                    (e) => Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.circle, size: 8, color: Color(e['color'])),
-                        const SizedBox(width: 4),
-                        Text('${e['category']} (${e['count']})', style: TextStyle(fontSize: 10, color: theme.disabledColor)),
-                      ],
-                    ),
-                  )
-                  .toList(),
-            ),
-          ),
-        ],
-      ),
+      child: isDesktop ? content : SizedBox(height: 320, child: content),
     );
   }
 
   Widget _buildAttendanceGaugeCard({String title = "Attendance Overview", double? value}) {
     final theme = Theme.of(context);
+    bool isDesktop = ResponsiveBuilder.isDesktop(context);
     double displayValue = value ?? controller.teacherAttendanceRate.value;
+
+    Widget content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
+        ),
+        const SizedBox(height: 24),
+        Expanded(
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              PieChart(
+                PieChartData(
+                  startDegreeOffset: 270,
+                  sectionsSpace: 0,
+                  centerSpaceRadius: 50,
+                  sections: [
+                    PieChartSectionData(color: const Color(0xFF51C790), value: displayValue, radius: 15, showTitle: false),
+                    PieChartSectionData(color: theme.dividerColor.withOpacity(0.08), value: 100 - displayValue, radius: 15, showTitle: false),
+                  ],
+                ),
+              ),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    "$displayValue%",
+                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF51C790)),
+                  ),
+                  Text("Present", style: TextStyle(fontSize: 11, color: theme.disabledColor)),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+
     return Container(
       decoration: _cardDecoration(),
       padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
-          ),
-          const SizedBox(height: 24),
-          Expanded(
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                PieChart(
-                  PieChartData(
-                    startDegreeOffset: 270,
-                    sectionsSpace: 0,
-                    centerSpaceRadius: 50,
-                    sections: [
-                      PieChartSectionData(color: const Color(0xFF51C790), value: displayValue, radius: 15, showTitle: false),
-                      PieChartSectionData(color: theme.dividerColor.withOpacity(0.08), value: 100 - displayValue, radius: 15, showTitle: false),
-                    ],
-                  ),
-                ),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      "$displayValue%",
-                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF51C790)),
-                    ),
-                    Text("Present", style: TextStyle(fontSize: 11, color: theme.disabledColor)),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+      child: isDesktop ? content : SizedBox(height: 260, child: content),
     );
   }
 
   Widget _buildPajskSummaryCard({bool isStudent = false}) {
     final theme = Theme.of(context);
+    bool isDesktop = ResponsiveBuilder.isDesktop(context);
     double score = controller.pajskScore.value;
+
+    Widget content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          isStudent ? "My PAJSK Overview" : "PAJSK Summary",
+          style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
+        ),
+        const SizedBox(height: 24),
+        Expanded(
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              PieChart(
+                PieChartData(
+                  startDegreeOffset: 180,
+                  sectionsSpace: 0,
+                  centerSpaceRadius: 50,
+                  sections: [
+                    PieChartSectionData(color: const Color(0xFF6C91F2), value: 75, radius: 20, showTitle: false),
+                    PieChartSectionData(color: theme.dividerColor.withOpacity(0.08), value: 25, radius: 20, showTitle: false),
+                  ],
+                ),
+              ),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    score.toStringAsFixed(2),
+                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFF6C91F2)),
+                  ),
+                  Text("Avg Score", style: TextStyle(fontSize: 11, color: theme.disabledColor)),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        Center(
+          child: TextButton(
+            onPressed: () {},
+            child: const Text(
+              "View PAJSK Calculator",
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF6C91F2)),
+            ),
+          ),
+        ),
+      ],
+    );
 
     return Container(
       decoration: _cardDecoration(),
       padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            isStudent ? "My PAJSK Overview" : "PAJSK Summary",
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
-          ),
-          const SizedBox(height: 24),
-          Expanded(
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                PieChart(
-                  PieChartData(
-                    startDegreeOffset: 180,
-                    sectionsSpace: 0,
-                    centerSpaceRadius: 50,
-                    sections: [
-                      PieChartSectionData(color: const Color(0xFF6C91F2), value: 75, radius: 20, showTitle: false),
-                      PieChartSectionData(color: theme.dividerColor.withOpacity(0.08), value: 25, radius: 20, showTitle: false),
-                    ],
-                  ),
-                ),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      score.toStringAsFixed(2),
-                      style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFF6C91F2)),
-                    ),
-                    Text("Avg Score", style: TextStyle(fontSize: 11, color: theme.disabledColor)),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          Center(
-            child: TextButton(
-              onPressed: () {},
-              child: const Text(
-                "View PAJSK Calculator",
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF6C91F2)),
-              ),
-            ),
-          ),
-        ],
-      ),
+      child: isDesktop ? content : SizedBox(height: 300, child: content),
     );
   }
 

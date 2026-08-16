@@ -6,6 +6,7 @@ import 'package:skulhub/utils/helpers/enum_helper.dart';
 // ==========================================
 enum ParticipantStageStatus {
   pending,
+  ready,
   in_progress,
   waiting,
   passed,

@@ -13,6 +13,41 @@ String? stageResultStatusRequest(StageResultStatus? value) {
   return data[value];
 }
 
+// ==========================================
+// 🔹 SUB-MODEL BARU: LOG PELANGGARAN STAGE
+// ==========================================
+class StageViolationLogModel {
+  final String type;
+  final String message;
+  final Timestamp timestamp;
+  final String? photoUrl;
+
+  StageViolationLogModel({
+    required this.type,
+    required this.message,
+    required this.timestamp,
+    this.photoUrl,
+  });
+
+  factory StageViolationLogModel.fromMap(Map<String, dynamic> data) {
+    return StageViolationLogModel(
+      type: data['type'] as String? ?? 'UNKNOWN',
+      message: data['message'] as String? ?? '',
+      timestamp: data['timestamp'] is Timestamp ? data['timestamp'] as Timestamp : Timestamp.now(),
+      photoUrl: data['photoUrl'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'type': type,
+      'message': message,
+      'timestamp': timestamp,
+      if (photoUrl != null) 'photoUrl': photoUrl,
+    };
+  }
+}
+
 class StageResultAnswerModel {
   String questionId;
   List<dynamic> mcqAnswer;
@@ -86,6 +121,10 @@ class CompetitionStageResultModel {
   StageResultStatus status;
   bool isPaused;
   int suspiciousAttempts;
+
+  // 🔹 PENYIMPANAN LOG PELANGGARAN
+  List<StageViolationLogModel> violationLogs;
+
   String proctorMessage;
 
   List<dynamic> questionIds;
@@ -109,6 +148,7 @@ class CompetitionStageResultModel {
     this.status = StageResultStatus.pending,
     this.isPaused = false,
     this.suspiciousAttempts = 0,
+    this.violationLogs = const [], // Default kosong
     this.proctorMessage = '',
     this.questionIds = const [],
     this.answers = const [],
@@ -125,6 +165,12 @@ class CompetitionStageResultModel {
       parsedAnswers = (data['answers'] as List).map((e) => StageResultAnswerModel.fromMap(e as Map<String, dynamic>)).toList();
     }
 
+    // 🔹 Parsing log pelanggaran dari array di Firestore
+    List<StageViolationLogModel> parsedLogs = [];
+    if (data['violationLogs'] is List) {
+      parsedLogs = (data['violationLogs'] as List).map((e) => StageViolationLogModel.fromMap(e as Map<String, dynamic>)).toList();
+    }
+
     return CompetitionStageResultModel(
       id: document.id,
       competitionId: data['competitionId'] as String? ?? '',
@@ -139,6 +185,7 @@ class CompetitionStageResultModel {
       status: stageResultStatusResponse(data['status']) ?? StageResultStatus.pending,
       isPaused: data['isPaused'] is bool ? data['isPaused'] as bool : false,
       suspiciousAttempts: int.tryParse('${data['suspiciousAttempts']}') ?? 0,
+      violationLogs: parsedLogs, // Diinisialisasi
       proctorMessage: data['proctorMessage'] as String? ?? '',
       questionIds: data['questionIds'] is List ? List<dynamic>.from(data['questionIds']) : [],
       answers: parsedAnswers,
@@ -162,6 +209,7 @@ class CompetitionStageResultModel {
       'status': stageResultStatusRequest(status),
       'isPaused': isPaused,
       'suspiciousAttempts': suspiciousAttempts,
+      'violationLogs': violationLogs.map((l) => l.toMap()).toList(), // Dikonversi ke Map
       'proctorMessage': proctorMessage,
       'questionIds': questionIds,
       'answers': answers.map((a) => a.toMap()).toList(),

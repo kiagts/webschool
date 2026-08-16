@@ -1,28 +1,21 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:skulhub/utils/helpers/enum_helper.dart';
 
-// ==========================================
-// 🔹 Definisi Enum
-// ==========================================
 enum RoomParticipantStatus { ready, playing, finished, eliminated }
 
 enum RoomStatus { waiting, playing, finished }
 
-// ==========================================
-// Sub-Model: Snapshot Peserta di dalam Room
-// ==========================================
+// 🔹 [UPDATE] Tambahkan Approved
+enum RoomRegistrationStatus { open, locked, approved }
+
 class RoomParticipantSnapshot {
   final String? participantId;
   final String? userId;
-
   final String? name;
   final String? avatarUrl;
   final String? schoolName;
-
   final double? score;
   final int? completionTimeSeconds;
-
-  // 🔹 Tipe Enum untuk Status Peserta
   final RoomParticipantStatus? status;
 
   RoomParticipantSnapshot({
@@ -45,8 +38,6 @@ class RoomParticipantSnapshot {
       schoolName: data['school_name'] as String?,
       score: (data['score'] as num?)?.toDouble() ?? 0.0,
       completionTimeSeconds: data['completion_time_seconds'] as int? ?? 0,
-
-      // 🔹 Parsing Enum via Static Helper
       status: roomParticipantStatusEnum(data['status'] as String?) ?? RoomParticipantStatus.ready,
     );
   }
@@ -60,8 +51,6 @@ class RoomParticipantSnapshot {
       'school_name': schoolName,
       'score': score,
       'completion_time_seconds': completionTimeSeconds,
-
-      // 🔹 Convert Enum ke String sebelum disimpan ke DB
       'status': roomParticipantStatusString(status),
     };
     map.removeWhere((key, value) => value == null);
@@ -90,14 +79,10 @@ class RoomParticipantSnapshot {
     );
   }
 
-  // 🔹 Static Helper Functions yang terhubung ke EnumHelper
   static RoomParticipantStatus? roomParticipantStatusEnum(String? value) => EnumHelper.mapStringKey(RoomParticipantStatus.values)[value];
   static String? roomParticipantStatusString(RoomParticipantStatus? value) => EnumHelper.mapEnumKey(RoomParticipantStatus.values)[value];
 }
 
-// ==========================================
-// Main Model: Stage Room
-// ==========================================
 class StageRoomModel {
   final String? id;
   final String? competitionId;
@@ -107,8 +92,8 @@ class StageRoomModel {
   final int? roomCapacity;
   final List<RoomParticipantSnapshot>? participants;
 
-  // 🔹 Tipe Enum untuk Status Live Pertandingan
   final RoomStatus? status;
+  final RoomRegistrationStatus? registrationStatus;
 
   final Timestamp? createdAt;
   final Timestamp? startedAt;
@@ -122,6 +107,7 @@ class StageRoomModel {
     this.roomCapacity,
     this.participants,
     this.status = RoomStatus.waiting,
+    this.registrationStatus = RoomRegistrationStatus.open,
     this.createdAt,
     this.startedAt,
     this.endedAt,
@@ -152,10 +138,8 @@ class StageRoomModel {
       roomName: data['room_name'] as String?,
       roomCapacity: data['room_capacity'] as int?,
       participants: parsedParticipants,
-
-      // 🔹 Parsing Enum via Static Helper
       status: roomStatusEnum(data['status'] as String?) ?? RoomStatus.waiting,
-
+      registrationStatus: roomRegistrationStatusEnum(data['registration_status'] as String?) ?? RoomRegistrationStatus.open,
       createdAt: safeTimestamp(data['created_at']),
       startedAt: safeTimestamp(data['started_at']),
       endedAt: safeTimestamp(data['ended_at']),
@@ -169,10 +153,8 @@ class StageRoomModel {
       'room_name': roomName,
       'room_capacity': roomCapacity,
       'participants': participants?.map((p) => p.toMap()).toList(),
-
-      // 🔹 Convert Enum ke String sebelum disimpan ke DB
       'status': roomStatusString(status),
-
+      'registration_status': roomRegistrationStatusString(registrationStatus),
       'created_at': createdAt ?? FieldValue.serverTimestamp(),
       'started_at': startedAt,
       'ended_at': endedAt,
@@ -189,6 +171,7 @@ class StageRoomModel {
     int? roomCapacity,
     List<RoomParticipantSnapshot>? participants,
     RoomStatus? status,
+    RoomRegistrationStatus? registrationStatus,
     Timestamp? createdAt,
     Timestamp? startedAt,
     Timestamp? endedAt,
@@ -201,13 +184,16 @@ class StageRoomModel {
       roomCapacity: roomCapacity ?? this.roomCapacity,
       participants: participants ?? this.participants,
       status: status ?? this.status,
+      registrationStatus: registrationStatus ?? this.registrationStatus,
       createdAt: createdAt ?? this.createdAt,
       startedAt: startedAt ?? this.startedAt,
       endedAt: endedAt ?? this.endedAt,
     );
   }
 
-  // 🔹 Static Helper Functions yang terhubung ke EnumHelper
   static RoomStatus? roomStatusEnum(String? value) => EnumHelper.mapStringKey(RoomStatus.values)[value];
   static String? roomStatusString(RoomStatus? value) => EnumHelper.mapEnumKey(RoomStatus.values)[value];
+
+  static RoomRegistrationStatus? roomRegistrationStatusEnum(String? value) => EnumHelper.mapStringKey(RoomRegistrationStatus.values)[value];
+  static String? roomRegistrationStatusString(RoomRegistrationStatus? value) => EnumHelper.mapEnumKey(RoomRegistrationStatus.values)[value];
 }

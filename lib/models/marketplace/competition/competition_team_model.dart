@@ -1,16 +1,23 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:skulhub/utils/helpers/enum_helper.dart';
+
+// 🔹 [TAMBAHAN] Status Registrasi Regu/Tim
+enum TeamRegistrationStatus { open, locked, approved }
 
 class CompetitionTeamModel {
   final String? id;
   final String? stageId;
   final String? name;
-  final String? joinCode; // 🔹 PIN rahasia jika metodenya self-select
+  final String? joinCode;
 
-  final String? leaderId; // 🔹 ID peserta yang membuat/ketua tim
-  final List<String>? memberIds; // 🔹 Daftar ID peserta di dalam regu ini
+  final String? leaderId;
+  final List<String>? memberIds;
 
   final int? maxMembers;
-  final double? accumulativeScore; // 🔹 Total skor yang sudah dijumlahkan/dirata-rata
+  final double? accumulativeScore;
+
+  // 🔹 Properti Baru
+  final TeamRegistrationStatus? registrationStatus;
 
   final Timestamp? createdAt;
 
@@ -23,6 +30,7 @@ class CompetitionTeamModel {
     this.memberIds = const [],
     this.maxMembers,
     this.accumulativeScore = 0.0,
+    this.registrationStatus = TeamRegistrationStatus.open, // 🔹 Default Open
     this.createdAt,
   });
 
@@ -44,6 +52,8 @@ class CompetitionTeamModel {
       memberIds: (data['member_ids'] as List?)?.map((e) => e.toString()).toList() ?? [],
       maxMembers: data['max_members'] as int?,
       accumulativeScore: (data['accumulative_score'] as num?)?.toDouble() ?? 0.0,
+      // 🔹 Parsing Enum
+      registrationStatus: teamRegistrationStatusEnum(data['registration_status'] as String?) ?? TeamRegistrationStatus.open,
       createdAt: safeTimestamp(data['created_at']),
     );
   }
@@ -57,6 +67,8 @@ class CompetitionTeamModel {
       'member_ids': memberIds,
       'max_members': maxMembers,
       'accumulative_score': accumulativeScore,
+      // 🔹 Simpan Enum
+      'registration_status': teamRegistrationStatusString(registrationStatus),
       'created_at': createdAt ?? FieldValue.serverTimestamp(),
     };
     map.removeWhere((key, value) => value == null);
@@ -72,6 +84,7 @@ class CompetitionTeamModel {
     List<String>? memberIds,
     int? maxMembers,
     double? accumulativeScore,
+    TeamRegistrationStatus? registrationStatus,
     Timestamp? createdAt,
   }) {
     return CompetitionTeamModel(
@@ -83,7 +96,11 @@ class CompetitionTeamModel {
       memberIds: memberIds ?? this.memberIds,
       maxMembers: maxMembers ?? this.maxMembers,
       accumulativeScore: accumulativeScore ?? this.accumulativeScore,
+      registrationStatus: registrationStatus ?? this.registrationStatus,
       createdAt: createdAt ?? this.createdAt,
     );
   }
+
+  static TeamRegistrationStatus? teamRegistrationStatusEnum(String? value) => EnumHelper.mapStringKey(TeamRegistrationStatus.values)[value];
+  static String? teamRegistrationStatusString(TeamRegistrationStatus? value) => EnumHelper.mapEnumKey(TeamRegistrationStatus.values)[value];
 }

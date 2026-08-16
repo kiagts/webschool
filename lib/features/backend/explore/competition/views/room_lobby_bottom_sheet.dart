@@ -47,104 +47,157 @@ class _RoomLobbyBottomSheetState extends State<RoomLobbyBottomSheet> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primaryColor = const Color(0xFFE56A63); // Soft Red untuk Arena
+
+    // Warna tema soft modern untuk Arena (Coral/Red)
+    final accentColor = const Color(0xFFE56A63);
+    final backgroundColor = isDark ? const Color(0xFF18181B) : Colors.white;
+    final cardColor = isDark ? const Color(0xFF27272A) : const Color(0xFFF9FAFB);
 
     return Container(
       padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 32,
         top: 24,
         left: 24,
         right: 24,
       ),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(color: primaryColor.withOpacity(0.1), shape: BoxShape.circle),
-                child: Icon(Remix.sword_line, color: primaryColor, size: 20),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                'ARENA DEPLOYMENT',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: isDark ? Colors.white : Colors.black87),
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-
-          Text(
-            'JOIN EXISTING ARENA',
-            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Theme.of(context).disabledColor, letterSpacing: 1.0),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: controller.joinCodeController,
-                  textCapitalization: TextCapitalization.characters,
-                  maxLength: 6,
-                  decoration: InputDecoration(
-                    counterText: "",
-                    hintText: "Enter 6-Digit Code",
-                    hintStyle: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor),
-                    filled: true,
-                    fillColor: isDark ? Colors.black.withOpacity(0.2) : Colors.grey.shade100,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Obx(
-                () => ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: primaryColor,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  onPressed: controller.isLoading.value ? null : () => controller.joinRoom(context),
-                  child: controller.isLoading.value ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : const Text('JOIN', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
-                ),
-              ),
-            ],
-          ),
-
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: Divider(height: 1),
-          ),
-
-          Text(
-            'CREATE NEW ARENA',
-            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Theme.of(context).disabledColor, letterSpacing: 1.0),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: primaryColor,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                side: BorderSide(color: primaryColor.withOpacity(0.5)),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              icon: const Icon(Remix.add_circle_line, size: 18),
-              label: const Text('GENERATE ARENA CODE', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
-              onPressed: () => controller.createRoom(context),
-            ),
+        color: backgroundColor,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(isDark ? 0.3 : 0.05),
+            blurRadius: 20,
+            offset: const Offset(0, -5),
           ),
         ],
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Handle Indicator
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: isDark ? Colors.white24 : Colors.black12,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+            const SizedBox(height: 32),
+
+            // Header
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: accentColor.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(Remix.sword_line, color: accentColor, size: 22),
+                ),
+                const SizedBox(width: 16),
+                Text(
+                  'Arena Deployment',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                    color: isDark ? Colors.white : Colors.black87,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 32),
+
+            // --- JOIN ARENA AREA ---
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Join Existing Arena',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Theme.of(context).disabledColor,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: controller.joinCodeController,
+                          textCapitalization: TextCapitalization.characters,
+                          maxLength: 6,
+                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+                          decoration: InputDecoration(
+                            counterText: "",
+                            hintText: "6-Digit Code",
+                            hintStyle: TextStyle(fontSize: 14, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w500),
+                            filled: true,
+                            fillColor: isDark ? Colors.black.withOpacity(0.2) : Colors.white,
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide.none,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Obx(
+                        () => ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: isDark ? Colors.white : Colors.black,
+                            foregroundColor: isDark ? Colors.black : Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          ),
+                          onPressed: controller.isLoading.value ? null : () => controller.joinRoom(context),
+                          child: controller.isLoading.value ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : const Text('Join', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 24),
+
+            // --- CREATE ARENA AREA ---
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: accentColor,
+                  backgroundColor: accentColor.withOpacity(0.05),
+                  padding: const EdgeInsets.symmetric(vertical: 18),
+                  side: BorderSide(color: accentColor.withOpacity(0.3), width: 1.5),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                ),
+                icon: Icon(Remix.add_line, size: 20, color: accentColor),
+                label: Text(
+                  'Generate New Arena',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: accentColor),
+                ),
+                onPressed: () => controller.isLoading.value ? null : controller.createRoom(context),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

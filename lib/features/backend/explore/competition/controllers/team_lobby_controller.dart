@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
+import 'package:skulhub/models/marketplace/competition/competition_team_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 
 class TeamLobbyController extends GetxController {
@@ -20,9 +21,8 @@ class TeamLobbyController extends GetxController {
   final dbRefs = Get.find<FirestoreReferences>();
   final isLoading = false.obs;
 
-  // Controller untuk input
   final joinCodeController = TextEditingController();
-  final teamNameController = TextEditingController(); // Ditambahkan untuk nama regu kustom
+  final teamNameController = TextEditingController();
 
   String _generateTeamCode() {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -31,7 +31,7 @@ class TeamLobbyController extends GetxController {
     );
   }
 
-  // 🔹 BUAT TIM BARU DENGAN NAMA KUSTOM
+  // 🔹 BUAT TIM BARU MENGGUNAKAN .toFirestore() DARI MODEL
   Future<void> createTeam(BuildContext context) async {
     final inputName = teamNameController.text.trim();
     if (inputName.isEmpty) {
@@ -55,14 +55,12 @@ class TeamLobbyController extends GetxController {
       if (!partSnap.exists) throw Exception('Profil peserta tidak ditemukan.');
       final participant = CompetitionParticipantModel.fromFirestore(partSnap);
 
-      // SECURITY 1: Cek apakah user sudah punya tim di stage ini
       final hasTeamInStage = participant.assignedTeams?.any((t) => t.stageId == stageId) ?? false;
       if (hasTeamInStage) {
         if (context.mounted) _showCustomDialog(context, 'Access Denied', 'Anda sudah bergabung dalam regu untuk stage ini.');
         return;
       }
 
-      // SECURITY 2: Ambil kapasitas maksimal dari referensi Stage
       int maxMembers = 5;
       if (stageSnap.exists) {
         final stageData = stageSnap.data() as Map<String, dynamic>;
@@ -71,19 +69,27 @@ class TeamLobbyController extends GetxController {
 
       final teamCode = _generateTeamCode();
       final newTeamDocRef = dbRefs.competitionTeamRef(competitionId, stageId).doc();
-      final teamName = inputName; // Menggunakan nama dari input user
+      final teamName = inputName;
+
+      final isFull = 1 >= maxMembers;
+
+      // 🔹 MEMBUAT INSTANCE DARI MODEL SECARA LANGSUNG
+      final newTeam = CompetitionTeamModel(
+        id: newTeamDocRef.id,
+        stageId: stageId,
+        name: teamName,
+        joinCode: teamCode,
+        leaderId: participantId,
+        memberIds: [participantId],
+        maxMembers: maxMembers,
+        accumulativeScore: 0.0,
+        registrationStatus: isFull ? TeamRegistrationStatus.locked : TeamRegistrationStatus.open,
+        createdAt: Timestamp.now(),
+      );
 
       await FirebaseFirestore.instance.runTransaction((transaction) async {
-        transaction.set(newTeamDocRef, {
-          'stage_id': stageId,
-          'team_code': teamCode,
-          'name': teamName,
-          'leader_id': participantId,
-          'member_ids': [participantId],
-          'max_members': maxMembers,
-          'accumulative_score': 0.0,
-          'created_at': FieldValue.serverTimestamp(),
-        });
+        // 🔹 Menyimpan secara aman menggunakan toFirestore()
+        transaction.set(newTeamDocRef, newTeam.toFirestore());
 
         List<ParticipantTeamModel> updatedTeams = List.from(participant.assignedTeams ?? []);
         updatedTeams.add(ParticipantTeamModel(stageId: stageId, teamId: newTeamDocRef.id, teamName: teamName));
@@ -104,7 +110,7 @@ class TeamLobbyController extends GetxController {
     }
   }
 
-  // 🔹 BERGABUNG KE TIM (Tetap sama)
+  // 🔹 BERGABUNG KE TIM (Memperbaiki Query Pencarian)
   Future<void> joinTeam(BuildContext context) async {
     final code = joinCodeController.text.trim().toUpperCase();
     if (code.isEmpty || code.length < 6) {
@@ -125,7 +131,8 @@ class TeamLobbyController extends GetxController {
         return;
       }
 
-      final teamQuery = await dbRefs.competitionTeamRef(competitionId, stageId).where('team_code', isEqualTo: code).limit(1).get();
+      // 🔹 FIX: Mencari menggunakan key yang benar sesuai model ('join_code')
+      final teamQuery = await dbRefs.competitionTeamRef(competitionId, stageId).where('join_code', isEqualTo: code).limit(1).get();
 
       if (teamQuery.docs.isEmpty) {
         if (context.mounted) _showCustomDialog(context, 'Not Found', 'Regu tidak ditemukan.');
@@ -133,20 +140,30 @@ class TeamLobbyController extends GetxController {
       }
 
       final teamDoc = teamQuery.docs.first;
-      final teamData = teamDoc.data() as Map<String, dynamic>;
-      final members = List<String>.from(teamData['member_ids'] ?? []);
-      final maxMembers = (teamData['max_members'] as num?)?.toInt() ?? 5;
+      final team = CompetitionTeamModel.fromFirestore(teamDoc);
+
+      final regStatus = team.registrationStatus ?? TeamRegistrationStatus.open;
+      if (regStatus == TeamRegistrationStatus.locked || regStatus == TeamRegistrationStatus.approved) {
+        if (context.mounted) _showCustomDialog(context, 'Access Denied', 'Pendaftaran untuk regu ini telah ditutup oleh ketua atau admin.');
+        return;
+      }
+
+      final members = team.memberIds ?? [];
+      final maxMembers = team.maxMembers ?? 5;
 
       if (members.length >= maxMembers) {
         if (context.mounted) _showCustomDialog(context, 'Squad Full', 'Regu ini telah mencapai kapasitas maksimum ($maxMembers anggota).');
         return;
       }
 
-      final teamName = teamData['name'] as String? ?? 'Squad $code';
+      final teamName = team.name ?? 'Squad $code';
+      final isFull = (members.length + 1) >= maxMembers;
 
       await FirebaseFirestore.instance.runTransaction((transaction) async {
+        // Menggunakan FieldValue untuk manipulasi array secara aman, dikombinasikan key murni model
         transaction.update(teamDoc.reference, {
           'member_ids': FieldValue.arrayUnion([participantId]),
+          'registration_status': CompetitionTeamModel.teamRegistrationStatusString(isFull ? TeamRegistrationStatus.locked : TeamRegistrationStatus.open),
         });
 
         List<ParticipantTeamModel> updatedTeams = List.from(participant.assignedTeams ?? []);

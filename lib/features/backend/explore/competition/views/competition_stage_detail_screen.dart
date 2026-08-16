@@ -1,19 +1,27 @@
 import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart'; // 🔹 Ditambahkan untuk fungsi Copy
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:intl/intl.dart';
+import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_stage_model.dart';
+import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
 import '../controllers/competition_stage_detail_controller.dart';
+import 'competition_monitoring_screen.dart';
 import 'team_lobby_bottom_sheet.dart';
+import 'room_lobby_bottom_sheet.dart';
+
+// 🔹 IMPORT KEDUA SCREEN MANAGEMENT BARU
+import 'competition_team_management_screen.dart';
+import 'competition_room_management_screen.dart';
 
 class CompetitionStageDetailScreen extends StatefulWidget {
   final String competitionId;
@@ -35,7 +43,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
   final Color _tealColor = const Color(0xFF11998e);
   final Color _cyanColor = const Color(0xFF00B4DB);
   final Color _purpleColor = const Color(0xFFA17AF2);
-  final Color _accentColor = const Color(0xFFE56A63); // 🔹 Soft modern accent
+  final Color _accentColor = const Color(0xFFE56A63);
   final Color _warningColor = const Color(0xFFFF9966);
 
   final Color _rank1Color = const Color(0xFFF9AC53);
@@ -70,7 +78,230 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
     super.dispose();
   }
 
+  void _showLeaderboardDetailDialog(CompetitionParticipantModel p, int rank, bool isTeamBased) {
+    final primaryName = isTeamBased ? (p.schoolName ?? 'Squad Unknown') : (p.name ?? 'Operative');
+    final score = p.accumulativeScore ?? 0.0;
+    final stage = controller.stage.value!;
+    final isMobile = MediaQuery.of(context).size.width < 600;
+
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return Center(
+          child: Material(
+            color: Colors.transparent,
+            child: Container(
+              width: 340,
+              padding: EdgeInsets.all(isMobile ? 16 : 24),
+              decoration: BoxDecoration(
+                color: _cardBg,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: _primaryColor.withOpacity(0.3)),
+                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 20)],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: _primaryColor.withOpacity(0.1)),
+                        child: Center(
+                          child: Text(
+                            '#$rank',
+                            style: TextStyle(fontWeight: FontWeight.w900, color: _primaryColor, fontSize: 16),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              primaryName,
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _textMain),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            Text(isTeamBased ? 'Squad Performance' : 'Solo Operative', style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  Divider(height: 32, color: _borderColor),
+
+                  if (!isTeamBased) ...[
+                    _buildDetailRow('Combat Score', '${score.toStringAsFixed(score.truncateToDouble() == score ? 0 : 1)} %'),
+                    _buildDetailRow('Time Log', _formatTimeLog(p)),
+                  ] else ...[
+                    _buildTeamDetailContent(p, score, stage),
+                  ],
+
+                  const SizedBox(height: 24),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 44,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _primaryColor,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('DISMISS', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, letterSpacing: 1.0)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  String _formatTimeLog(CompetitionParticipantModel p) {
+    final log = p.stageLogs?.firstWhereOrNull((l) => l.stageId == widget.stageId);
+    final secs = log?.completionTimeSeconds ?? 0;
+    if (secs == 0) return '00:00';
+    return '${(secs ~/ 60).toString().padLeft(2, '0')}:${(secs % 60).toString().padLeft(2, '0')}';
+  }
+
+  Widget _buildTeamDetailContent(CompetitionParticipantModel teamData, double finalScore, CompetitionStageModel stage) {
+    final members = controller.allStageParticipants.where((p) {
+      final t = p.assignedTeams?.firstWhereOrNull((at) => at.stageId == widget.stageId);
+      return t?.teamId == teamData.id;
+    }).toList();
+
+    final scoringMethod = stage.teamScoringMethod ?? TeamScoringMethod.average;
+    String methodStr = 'AVERAGE';
+    if (scoringMethod == TeamScoringMethod.sum) methodStr = 'SUM (TOTAL)';
+    if (scoringMethod == TeamScoringMethod.highest) methodStr = 'HIGHEST (TOP MARK)';
+
+    final teamLog = teamData.stageLogs?.firstWhereOrNull((l) => l.stageId == widget.stageId);
+    final totalTimeSecs = teamLog?.completionTimeSeconds ?? 0;
+    final totalTimeStr = '${(totalTimeSecs ~/ 60).toString().padLeft(2, '0')}:${(totalTimeSecs % 60).toString().padLeft(2, '0')}';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text('Calculation Formula', style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor)),
+            Text(
+              methodStr,
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: _primaryColor),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text('Final Squad Score', style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor)),
+            Text(
+              '${finalScore.toStringAsFixed(finalScore.truncateToDouble() == finalScore ? 0 : 1)} %',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _textMain),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text('Total Squad Time', style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor)),
+            Text(
+              totalTimeStr,
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: _textMain),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: _borderColor.withOpacity(0.5), borderRadius: BorderRadius.circular(12)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Operative Contributions:',
+                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Theme.of(context).disabledColor, letterSpacing: 0.5),
+              ),
+              const SizedBox(height: 12),
+              if (members.isEmpty)
+                Text(
+                  'Menunggu data dari anggota...',
+                  style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: Theme.of(context).disabledColor),
+                ),
+              ...members.map((m) {
+                final log = m.stageLogs?.firstWhereOrNull((l) => l.stageId == widget.stageId);
+                final mScore = log?.score ?? 0.0;
+                final mSecs = log?.completionTimeSeconds ?? 0;
+                final mTimeStr = '${(mSecs ~/ 60).toString().padLeft(2, '0')}:${(mSecs % 60).toString().padLeft(2, '0')}';
+
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8.0),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '- ${m.name}',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _textMain),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            '${mScore.toStringAsFixed(mScore.truncateToDouble() == mScore ? 0 : 1)} %',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _primaryColor),
+                          ),
+                          Text(
+                            '⏱ $mTimeStr',
+                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Theme.of(context).disabledColor),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDetailRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12.0),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor)),
+          Text(
+            value,
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _textMain),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _showFuturisticInfoDialog(String title, String content, IconData icon, Color neonColor) {
+    final isMobile = MediaQuery.of(context).size.width < 600;
+
     showGeneralDialog(
       context: context,
       barrierDismissible: true,
@@ -84,7 +315,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
               filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
               child: Container(
                 width: 340,
-                padding: const EdgeInsets.all(28),
+                padding: EdgeInsets.all(isMobile ? 20 : 28),
                 decoration: BoxDecoration(
                   color: _isDark ? const Color(0xFF1A1C28).withOpacity(0.75) : Colors.white.withOpacity(0.85),
                   borderRadius: BorderRadius.circular(28),
@@ -291,13 +522,17 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
 
   Widget _buildBriefingTab() {
     final stage = controller.stage.value!;
+    final isMobile = MediaQuery.of(context).size.width < 600;
+
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+      padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 24, vertical: isMobile ? 24 : 32),
       physics: const BouncingScrollPhysics(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildSquadCardWrapper(),
+          _buildArenaCardWrapper(),
+          _buildArenaVSPanel(),
 
           const Text(
             'MISSION OBJECTIVE',
@@ -306,7 +541,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
           const SizedBox(height: 12),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(20),
+            padding: EdgeInsets.all(isMobile ? 16 : 20),
             decoration: BoxDecoration(
               color: _isDark ? const Color(0xFF1E1E1E) : Colors.white,
               borderRadius: BorderRadius.circular(20),
@@ -324,16 +559,364 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
 
           const SizedBox(height: 48),
           Center(child: _buildMissionStatusPanel()),
+
+          // 🔹 PANEL ADMINISTRASI & MONITORING DITAMBAHKAN DI SINI
+          const SizedBox(height: 48),
+          Text(
+            'ADMINISTRATION & MONITORING',
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 1.0, color: Theme.of(context).disabledColor),
+          ),
+          const SizedBox(height: 16),
+
+          Column(
+            children: [
+              DynamicButton(
+                onTap: () => AppRoutes.pushScreen(
+                  context: context,
+                  child: CompetitionMonitoringScreen(
+                    stageId: widget.stageId,
+                    competitionId: widget.competitionId,
+                  ),
+                ),
+                builder: (isHovered) {
+                  return const Text('Monitor Stage', style: TextStyle(fontSize: 13, color: Colors.white));
+                },
+              ),
+
+              // 🔹 DIBUKA SEMENTARA UNTUK TESTING (BISA DI-UNCOMMENT NANTINYA: if (stage.isTeamBased == true))
+              const SizedBox(height: 12),
+              DynamicButton(
+                onTap: () => AppRoutes.pushScreen(
+                  context: context,
+                  child: CompetitionTeamManagementScreen(
+                    stageId: widget.stageId,
+                    competitionId: widget.competitionId,
+                  ),
+                ),
+                builder: (isHovered) {
+                  return const Text('Manage Team', style: TextStyle(fontSize: 13, color: Colors.white));
+                },
+              ),
+
+              // 🔹 DIBUKA SEMENTARA UNTUK TESTING (BISA DI-UNCOMMENT NANTINYA: if (stage.isMultiplayer == true))
+              const SizedBox(height: 12),
+              DynamicButton(
+                onTap: () => AppRoutes.pushScreen(
+                  context: context,
+                  child: CompetitionRoomManagementScreen(
+                    stageId: widget.stageId,
+                    competitionId: widget.competitionId,
+                  ),
+                ),
+                builder: (isHovered) {
+                  return const Text('Manage Arena', style: TextStyle(fontSize: 13, color: Colors.white));
+                },
+              ),
+            ],
+          ),
           const SizedBox(height: 40),
         ],
       ),
     );
   }
 
+  Widget _buildArenaCardWrapper() {
+    final stage = controller.stage.value!;
+    final isMultiplayer = stage.isMultiplayer ?? false;
+    final roomAssignment = stage.roomAssignmentMethod;
+    final isMobile = MediaQuery.of(context).size.width < 600;
+
+    if (!isMultiplayer || roomAssignment != RoomAssignmentMethod.self_select) {
+      return const SizedBox.shrink();
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildLabelWithFuturisticInfo(
+          'ARENA STATUS',
+          'Arena Deployment Protocol',
+          'Tahapan operasi ini mewajibkan Anda untuk memasuki ruang pertempuran (Arena). Anda dapat membuat arena baru atau bergabung ke arena yang sudah ada menggunakan kode.',
+          Remix.sword_line,
+          _accentColor,
+        ),
+        const SizedBox(height: 12),
+        Obx(() {
+          final participant = controller.currentParticipant.value;
+          final log = controller.userStageLog;
+
+          final hasRoom = log != null && log.roomId != null && log.roomId!.isNotEmpty;
+          final canInteract = controller.canInteractWithStage;
+
+          if (!hasRoom) {
+            return Container(
+              width: double.infinity,
+              padding: EdgeInsets.all(isMobile ? 12 : 16),
+              decoration: BoxDecoration(
+                color: _isDark ? const Color(0xFF1E1E1E) : Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: _borderColor),
+                boxShadow: [if (!_isDark) BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4))],
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).disabledColor.withOpacity(0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(Remix.radar_line, color: Theme.of(context).disabledColor, size: 18),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'STANDBY',
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Theme.of(context).disabledColor, letterSpacing: 0.5),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Awaiting Arena Assignment',
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (canInteract)
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _accentColor,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                      onPressed: () async {
+                        final currentParticipantId = participant?.id;
+                        if (currentParticipantId == null) return;
+
+                        await showModalBottomSheet(
+                          context: context,
+                          isScrollControlled: true,
+                          backgroundColor: Colors.transparent,
+                          builder: (ctx) => RoomLobbyBottomSheet(
+                            competitionId: widget.competitionId,
+                            stageId: widget.stageId,
+                            participantId: currentParticipantId,
+                          ),
+                        );
+
+                        await controller.fetchCurrentParticipant();
+                        await controller.fetchLeaderboard();
+                      },
+                      child: const Text('DEPLOY', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
+                    )
+                  else
+                    Icon(Remix.lock_2_fill, color: Theme.of(context).disabledColor, size: 20),
+                ],
+              ),
+            );
+          }
+
+          return Container(
+            padding: EdgeInsets.all(isMobile ? 12 : 16),
+            decoration: BoxDecoration(
+              color: _accentColor.withOpacity(0.05),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: _accentColor.withOpacity(0.3)),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: _accentColor.withOpacity(0.2),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(Remix.sword_fill, color: _accentColor, size: 18),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'ARENA DEPLOYED',
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: _accentColor, letterSpacing: 0.5),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Room Code: ${log.roomId}',
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _textMain),
+                      ),
+                    ],
+                  ),
+                ),
+                InkWell(
+                  onTap: () {
+                    Clipboard.setData(ClipboardData(text: log.roomId!));
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Room Code Copied!'), behavior: SnackBarBehavior.floating));
+                  },
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(color: _accentColor, borderRadius: BorderRadius.circular(8)),
+                    child: const Icon(Remix.file_copy_line, color: Colors.white, size: 16),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }),
+        const SizedBox(height: 32),
+      ],
+    );
+  }
+
+  Widget _buildArenaVSPanel() {
+    final stage = controller.stage.value!;
+    if (stage.isMultiplayer != true) return const SizedBox.shrink();
+    final isMobile = MediaQuery.of(context).size.width < 600;
+
+    return Obx(() {
+      final isTeamBased = stage.isTeamBased ?? false;
+      final myTeamId = controller.currentStageTeam?.teamId;
+      final myUserId = controller.userId;
+
+      double myScore = 0.0;
+      String myName = isTeamBased ? (controller.fullCurrentTeam.value?.name ?? 'MY SQUAD') : (controller.currentParticipant.value?.name ?? 'ME');
+
+      double oppScore = 0.0;
+      String oppName = 'SCANNING...';
+
+      final lbMe = controller.leaderboard.firstWhereOrNull((p) => isTeamBased ? p.id == myTeamId : p.userId == myUserId);
+      if (lbMe != null) myScore = lbMe.accumulativeScore ?? 0.0;
+
+      final opps = controller.leaderboard.where((p) => isTeamBased ? p.id != myTeamId : p.userId != myUserId).toList();
+      if (opps.isNotEmpty) {
+        final topOpp = opps.first;
+        oppScore = topOpp.accumulativeScore ?? 0.0;
+        oppName = topOpp.name ?? (isTeamBased ? 'ENEMY SQUAD' : 'ENEMY OP');
+      }
+
+      Color statusColor = const Color(0xFFF59E0B);
+      String statusText = "STANDBY / TIE";
+
+      if (myScore > oppScore) {
+        statusColor = const Color(0xFF10B981);
+        statusText = "DOMINATING";
+      } else if (myScore < oppScore) {
+        statusColor = const Color(0xFFE56A63);
+        statusText = "CRITICAL";
+      }
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildLabelWithFuturisticInfo(
+            'LIVE COMBAT TELEMETRY',
+            'Arena Heads-Up Display',
+            'Menampilkan perbandingan langsung antara akumulasi skor Anda/Regu Anda dengan lawan terkuat di arena. Indikator Hijau (Unggul), Merah (Tertinggal), Kuning (Seri/Standby).',
+            Remix.radar_line,
+            statusColor,
+          ),
+          const SizedBox(height: 12),
+          CustomPaint(
+            painter: _ArenaVSPainter(color: statusColor, isDark: _isDark),
+            child: Container(
+              width: double.infinity,
+              padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 20, vertical: isMobile ? 20 : 24),
+              child: Column(
+                children: [
+                  Text(
+                    'ARENA STATUS: $statusText',
+                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: statusColor, letterSpacing: 2.0),
+                  ),
+                  const SizedBox(height: 24),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Text(
+                              myName.toUpperCase(),
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: _textMain),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              myScore.toStringAsFixed(myScore.truncateToDouble() == myScore ? 0 : 1),
+                              style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: _isDark ? Colors.white : Colors.black87),
+                            ),
+                            Text(
+                              'PTS',
+                              style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: Theme.of(context).disabledColor),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: _cardBg,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: statusColor.withOpacity(0.5), width: 2),
+                          boxShadow: [BoxShadow(color: statusColor.withOpacity(0.3), blurRadius: 12)],
+                        ),
+                        child: Center(
+                          child: Text(
+                            'VS',
+                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: statusColor, fontStyle: FontStyle.italic),
+                          ),
+                        ),
+                      ),
+
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Text(
+                              oppName.toUpperCase(),
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: _textMain),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              oppScore.toStringAsFixed(oppScore.truncateToDouble() == oppScore ? 0 : 1),
+                              style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: _isDark ? Colors.white : Colors.black87),
+                            ),
+                            Text(
+                              'PTS',
+                              style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: Theme.of(context).disabledColor),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 32),
+        ],
+      );
+    });
+  }
+
   Widget _buildSquadCardWrapper() {
     final stage = controller.stage.value!;
     final isTeamBased = stage.isTeamBased ?? false;
     final teamAssignment = stage.teamAssignmentMethod;
+    final isMobile = MediaQuery.of(context).size.width < 600;
 
     if (!isTeamBased || teamAssignment != TeamAssignmentMethod.self_select) {
       return const SizedBox.shrink();
@@ -358,14 +941,12 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
 
           final hasSquad = participant != null && currentTeam != null && currentTeam.teamId != null;
           final canInteract = controller.canInteractWithStage;
-
           final bool isLeader = fullTeam?.leaderId == participant?.id;
 
-          // 🔹 Jika user belum punya skuad, tampilkan versi mini / default
           if (!hasSquad) {
             return Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(16),
+              padding: EdgeInsets.all(isMobile ? 12 : 16),
               decoration: BoxDecoration(
                 color: _isDark ? const Color(0xFF1E1E1E) : Colors.white,
                 borderRadius: BorderRadius.circular(16),
@@ -436,7 +1017,6 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
             );
           }
 
-          // 🔹 Jika user SUDAH punya Skuad, tampilkan versi Full Detail Card
           return Container(
             decoration: BoxDecoration(
               color: _cardBg,
@@ -447,9 +1027,8 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Header Skuad
                 Padding(
-                  padding: const EdgeInsets.all(20),
+                  padding: EdgeInsets.all(isMobile ? 16 : 20),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -484,10 +1063,9 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                   ),
                 ),
 
-                // Join Code (Khusus Leader)
                 if (isLeader && fullTeam?.joinCode != null && fullTeam!.joinCode!.isNotEmpty)
                   Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 20),
+                    margin: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 20),
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     decoration: BoxDecoration(
                       color: _primaryColor.withOpacity(0.05),
@@ -534,9 +1112,8 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
 
                 Divider(height: 1, color: _borderColor),
 
-                // Daftar Member
                 Padding(
-                  padding: const EdgeInsets.all(20),
+                  padding: EdgeInsets.all(isMobile ? 16 : 20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -800,7 +1377,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
         );
       }
 
-      if (stageLog != null && logStatus != ParticipantStageStatus.not_found) {
+      if (stageLog != null && (logStatus == ParticipantStageStatus.passed || logStatus == ParticipantStageStatus.failed || logStatus == ParticipantStageStatus.eliminated || logStatus == ParticipantStageStatus.waiting)) {
         panelItems.add(_buildResultCard(stageLog));
       } else if (isLocked) {
         panelItems.add(
@@ -829,6 +1406,9 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
           bool needsSquad = currentStage?.isTeamBased == true && currentStage?.teamAssignmentMethod == TeamAssignmentMethod.self_select;
           bool hasNoSquad = currentTeam == null || currentTeam.teamId == null || currentTeam.teamId!.isEmpty;
 
+          bool needsRoom = currentStage?.isMultiplayer == true && currentStage?.roomAssignmentMethod == RoomAssignmentMethod.self_select;
+          bool hasNoRoom = stageLog == null || stageLog.roomId == null || stageLog.roomId!.isEmpty;
+
           if (needsSquad && hasNoSquad) {
             panelItems.add(
               _buildWarningCard(
@@ -838,8 +1418,30 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                 icon: Remix.team_fill,
               ),
             );
+          } else if (needsRoom && hasNoRoom) {
+            panelItems.add(
+              _buildWarningCard(
+                title: 'DEPLOYMENT BLOCKED: ARENA REQUIRED',
+                message: 'Operasi ini mewajibkan Anda untuk memasuki Arena pertempuran. Silakan bergabung atau buat arena melalui panel ARENA STATUS di atas.',
+                color: const Color(0xFFE56A63),
+                icon: Remix.sword_fill,
+              ),
+            );
+          } else if (logStatus == ParticipantStageStatus.ready) {
+            panelItems.add(
+              InkWell(
+                onTap: () => controller.startExecution(context),
+                borderRadius: BorderRadius.circular(16),
+                child: _buildWarningCard(
+                  title: 'DEPLOYMENT PENDING',
+                  message: 'Anda sudah bersiap. Menunggu kesiapan regu atau ketersediaan lawan di arena. Tap untuk kembali ke Waiting Room.',
+                  color: const Color(0xFFF59E0B),
+                  icon: Remix.loader_4_line,
+                ),
+              ),
+            );
           } else {
-            panelItems.add(_buildActionDeploymentButton());
+            panelItems.add(_buildActionDeploymentButton(logStatus));
           }
         }
       }
@@ -853,6 +1455,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
     final score = log.score ?? 0.0;
     final timeSeconds = log.completionTimeSeconds ?? 0;
     final String timeStr = '${(timeSeconds ~/ 60).toString().padLeft(2, '0')}:${(timeSeconds % 60).toString().padLeft(2, '0')}';
+    final isMobile = MediaQuery.of(context).size.width < 600;
 
     Color cardColor;
     IconData cardIcon;
@@ -885,7 +1488,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
       painter: _ResultCardBackgroundPainter(color: cardColor, isDark: _isDark),
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(28),
+        padding: EdgeInsets.all(isMobile ? 20 : 28),
         child: Column(
           children: [
             Row(
@@ -1077,7 +1680,9 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
     );
   }
 
-  Widget _buildActionDeploymentButton() {
+  Widget _buildActionDeploymentButton(ParticipantStageStatus? logStatus) {
+    final bool isResume = logStatus == ParticipantStageStatus.in_progress;
+
     return Container(
       width: double.infinity,
       height: 56,
@@ -1096,9 +1701,9 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Remix.play_fill, color: Colors.white, size: 24),
+            Icon(isResume ? Remix.play_circle_fill : Remix.play_fill, color: Colors.white, size: 24),
             const SizedBox(width: 10),
-            const Text('START', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 2.0)),
+            Text(isResume ? 'RESUME MISSION' : 'START DEPLOYMENT', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 2.0)),
           ],
         ),
       ),
@@ -1211,77 +1816,83 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
     final Color baseBlockColor = color.withOpacity(_isDark ? 0.8 : 1.0);
     final Color depthColor = Color.lerp(color, Colors.black, _isDark ? 0.4 : 0.2)!;
 
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.end,
-      children: [
-        if (rank == 1)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8.0),
-            child: Icon(Remix.vip_crown_fill, color: color, size: 28),
-          ),
-        Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.bottomCenter,
-          children: [
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: _cardBg,
-                border: Border.all(color: color, width: 1.5),
-                boxShadow: [BoxShadow(color: color.withOpacity(0.3), blurRadius: 12)],
-                image: (p.avatarUrl != null && p.avatarUrl!.isNotEmpty) ? DecorationImage(image: NetworkImage(p.avatarUrl!), fit: BoxFit.cover) : null,
-              ),
-              child: (p.avatarUrl == null || p.avatarUrl!.isEmpty) ? Icon(isTeamBased ? Remix.shield_star_line : Remix.user_smile_line, size: 24, color: color) : null,
+    return GestureDetector(
+      onTap: () => _showLeaderboardDetailDialog(p, rank, isTeamBased),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          if (rank == 1)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8.0),
+              child: Icon(Remix.vip_crown_fill, color: color, size: 28),
             ),
-            Positioned(
-              bottom: -6,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(10)),
-                child: Text(
-                  '$rank',
-                  style: const TextStyle(fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold),
+          Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.bottomCenter,
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: _cardBg,
+                  border: Border.all(color: color, width: 1.5),
+                  boxShadow: [BoxShadow(color: color.withOpacity(0.3), blurRadius: 12)],
+                  image: (p.avatarUrl != null && p.avatarUrl!.isNotEmpty) ? DecorationImage(image: NetworkImage(p.avatarUrl!), fit: BoxFit.cover) : null,
+                ),
+                child: (p.avatarUrl == null || p.avatarUrl!.isEmpty) ? Icon(isTeamBased ? Remix.shield_star_line : Remix.user_smile_line, size: 24, color: color) : null,
+              ),
+              Positioned(
+                bottom: -6,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(10)),
+                  child: Text(
+                    '$rank',
+                    style: const TextStyle(fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold),
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4.0),
-          child: Text(
-            primaryName.split(' ').first,
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _textMain),
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+            ],
           ),
-        ),
-        const SizedBox(height: 8),
-        Container(
-          height: height,
-          width: fixedWidth,
-          decoration: BoxDecoration(
-            color: baseBlockColor,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20), bottom: Radius.circular(8)),
-            border: Border(bottom: BorderSide(color: depthColor, width: 10)),
-          ),
-          child: Center(
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4.0),
             child: Text(
-              '$rank',
-              style: TextStyle(fontSize: rank == 1 ? 56 : 42, fontWeight: FontWeight.w900, color: Colors.white.withOpacity(0.4)),
+              primaryName.split(' ').first,
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _textMain),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
-        ),
-      ],
+          const SizedBox(height: 8),
+          Container(
+            height: height,
+            width: fixedWidth,
+            decoration: BoxDecoration(
+              color: baseBlockColor,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(20), bottom: Radius.circular(8)),
+              border: Border(bottom: BorderSide(color: depthColor, width: 10)),
+            ),
+            child: Center(
+              child: Text(
+                '$rank',
+                style: TextStyle(fontSize: rank == 1 ? 56 : 42, fontWeight: FontWeight.w900, color: Colors.white.withOpacity(0.4)),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildLeaderboardRow(CompetitionParticipantModel p, int rank, bool isMe, bool isTeamBased) {
     final primaryName = isTeamBased ? (p.schoolName ?? 'Squad Unknown') : (p.name ?? 'Operative');
     final score = p.accumulativeScore ?? 0.0;
+
+    final int timeSecs = p.stageLogs?.firstWhereOrNull((l) => l.stageId == widget.stageId)?.completionTimeSeconds ?? 0;
+    final String timeStr = '${(timeSecs ~/ 60).toString().padLeft(2, '0')}:${(timeSecs % 60).toString().padLeft(2, '0')}';
 
     Widget rankWidget;
     if (rank == 1) {
@@ -1297,60 +1908,84 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
       );
     }
 
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: isMe ? _primaryColor.withOpacity(0.05) : _cardBg,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => _showLeaderboardDetailDialog(p, rank, isTeamBased),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isMe ? _primaryColor.withOpacity(0.3) : _borderColor),
-      ),
-      child: Row(
-        children: [
-          SizedBox(width: 32, child: Center(child: rankWidget)),
-          const SizedBox(width: 8),
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: _borderColor,
-              border: Border.all(color: isMe ? _primaryColor : Colors.transparent, width: 1.5),
-              image: (p.avatarUrl != null && p.avatarUrl!.isNotEmpty) ? DecorationImage(image: NetworkImage(p.avatarUrl!), fit: BoxFit.cover) : null,
-            ),
-            child: (p.avatarUrl == null || p.avatarUrl!.isEmpty) ? Icon(isTeamBased ? Remix.shield_star_line : Remix.user_smile_line, size: 16, color: Theme.of(context).disabledColor) : null,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: isMe ? _primaryColor.withOpacity(0.05) : _cardBg,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: isMe ? _primaryColor.withOpacity(0.3) : _borderColor),
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    primaryName,
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: isMe ? _primaryColor : _textMain),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+          child: Row(
+            children: [
+              SizedBox(width: 32, child: Center(child: rankWidget)),
+              const SizedBox(width: 8),
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: _borderColor,
+                  border: Border.all(color: isMe ? _primaryColor : Colors.transparent, width: 1.5),
+                  image: (p.avatarUrl != null && p.avatarUrl!.isNotEmpty) ? DecorationImage(image: NetworkImage(p.avatarUrl!), fit: BoxFit.cover) : null,
                 ),
-                if (isMe) ...[
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(color: _primaryColor, borderRadius: BorderRadius.circular(4)),
-                    child: const Text(
-                      'YOU',
-                      style: TextStyle(fontSize: 8, fontWeight: FontWeight.w600, color: Colors.white, letterSpacing: 0.5),
+                child: (p.avatarUrl == null || p.avatarUrl!.isEmpty) ? Icon(isTeamBased ? Remix.shield_star_line : Remix.user_smile_line, size: 16, color: Theme.of(context).disabledColor) : null,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        primaryName,
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: isMe ? _primaryColor : _textMain),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
+                    if (isMe) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(color: _primaryColor, borderRadius: BorderRadius.circular(4)),
+                        child: const Text(
+                          'YOU',
+                          style: TextStyle(fontSize: 8, fontWeight: FontWeight.w600, color: Colors.white, letterSpacing: 0.5),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    '${score.toStringAsFixed(score.truncateToDouble() == score ? 0 : 1)} pts',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: isMe ? _primaryColor : _textMain),
+                  ),
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      Icon(Remix.timer_line, size: 10, color: Theme.of(context).disabledColor),
+                      const SizedBox(width: 2),
+                      Text(
+                        timeStr,
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Theme.of(context).disabledColor),
+                      ),
+                    ],
                   ),
                 ],
-              ],
-            ),
+              ),
+            ],
           ),
-          const SizedBox(width: 8),
-          Text(
-            '${score.toStringAsFixed(score.truncateToDouble() == score ? 0 : 1)} pts',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: isMe ? _primaryColor : _textMain),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -1382,6 +2017,62 @@ class _QuickMenuData {
   final String infoTitle;
   final String infoDesc;
   _QuickMenuData({required this.title, required this.icon, required this.color, required this.infoTitle, required this.infoDesc});
+}
+
+class _ArenaVSPainter extends CustomPainter {
+  final Color color;
+  final bool isDark;
+
+  _ArenaVSPainter({required this.color, required this.isDark});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color.withOpacity(0.05)
+      ..style = PaintingStyle.fill;
+
+    final path = Path();
+    final double cut = 20.0;
+
+    path.moveTo(cut, 0);
+    path.lineTo(size.width, 0);
+    path.lineTo(size.width, size.height - cut);
+    path.lineTo(size.width - cut, size.height);
+    path.lineTo(0, size.height);
+    path.lineTo(0, cut);
+    path.close();
+
+    canvas.drawPath(path, paint);
+
+    final borderPaint = Paint()
+      ..color = color.withOpacity(0.4)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+
+    canvas.drawPath(path, borderPaint);
+
+    final accentPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.0;
+
+    canvas.drawLine(Offset(cut, 0), Offset(cut + 40, 0), accentPaint);
+    canvas.drawLine(Offset(size.width - cut, size.height), Offset(size.width - cut - 40, size.height), accentPaint);
+
+    canvas.save();
+    canvas.clipPath(path);
+    final linePaint = Paint()
+      ..color = color.withOpacity(0.05)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+    for (double i = -size.height; i < size.width; i += 15) {
+      canvas.drawLine(Offset(i, 0), Offset(i + size.height, size.height), linePaint);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _ResultCardBackgroundPainter extends CustomPainter {

@@ -6,6 +6,7 @@ import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_stage_model.dart';
+import 'package:skulhub/models/marketplace/competition/competition_team_model.dart';
 import 'package:skulhub/models/marketplace/competition/stage_room_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 
@@ -30,41 +31,79 @@ class RoomLobbyController extends GetxController {
     try {
       final roomCode = _generateRoomCode();
 
-      // Ambil kapasitas maksimal dari konfigurasi stage
       final stageDoc = await dbRefs.competitionStageRef(competitionId).doc(stageId).get();
       final stage = CompetitionStageModel.fromFirestore(stageDoc);
 
       final participantDoc = await dbRefs.competitionParticipantRef(competitionId).doc(participantId).get();
       final p = CompetitionParticipantModel.fromFirestore(participantDoc);
 
-      // Buat instance room baru
+      final isTeamBased = stage.isTeamBased ?? false;
+      String entityId = p.id ?? '';
+      String entityName = p.name ?? 'Unknown Operative';
+      String? entityAvatar = p.avatarUrl;
+      String? entitySchool = p.schoolName;
+
+      if (isTeamBased) {
+        final currentTeam = p.assignedTeams?.firstWhereOrNull((t) => t.stageId == stageId);
+        if (currentTeam == null || currentTeam.teamId == null) {
+          throw Exception('Anda belum memiliki regu/tim untuk tahapan ini.');
+        }
+
+        final teamDoc = await dbRefs.competitionTeamRef(competitionId, stageId).doc(currentTeam.teamId!).get();
+        if (!teamDoc.exists) throw Exception('Data regu tidak ditemukan.');
+
+        final teamData = CompetitionTeamModel.fromFirestore(teamDoc);
+
+        entityId = teamData.id!;
+        entityName = teamData.name ?? 'Unknown Squad';
+        entityAvatar = null;
+        entitySchool = teamData.name;
+      }
+
+      final capacityLimit = stage.roomCapacity ?? (isTeamBased ? 2 : 10);
+      final isFull = 1 >= capacityLimit;
+
+      // 🔹 MEMBUAT INSTANCE DARI MODEL SECARA LANGSUNG
       final newRoom = StageRoomModel(
         id: roomCode,
         competitionId: competitionId,
         stageId: stageId,
         roomName: 'Arena $roomCode',
-        roomCapacity: stage.roomCapacity ?? 10,
+        roomCapacity: capacityLimit,
         status: RoomStatus.waiting,
+        registrationStatus: isFull ? RoomRegistrationStatus.locked : RoomRegistrationStatus.open,
         participants: [
           RoomParticipantSnapshot(
-            participantId: p.id,
-            userId: p.userId,
-            name: p.name,
-            avatarUrl: p.avatarUrl,
-            schoolName: p.schoolName,
+            participantId: entityId,
+            userId: isTeamBased ? null : p.userId,
+            name: entityName,
+            avatarUrl: entityAvatar,
+            schoolName: entitySchool,
             score: 0.0,
             status: RoomParticipantStatus.ready,
           ),
         ],
         createdAt: Timestamp.now(),
+        startedAt: null,
       );
 
-      // Simpan room ke Firestore
-      await dbRefs.publicStageRoomRef(competitionId, stageId).doc(roomCode).set(newRoom.toFirestore());
+      await FirebaseFirestore.instance.runTransaction((transaction) async {
+        final roomRef = dbRefs.publicStageRoomRef(competitionId, stageId).doc(roomCode);
+        final participantRef = dbRefs.competitionParticipantRef(competitionId).doc(participantId);
 
-      // Tandai participant sedang berada di room ini (untuk referensi deployment)
-      await dbRefs.competitionParticipantRef(competitionId).doc(participantId).update({
-        'current_room_id': roomCode,
+        // 🔹 Menyimpan secara aman menggunakan toFirestore()
+        transaction.set(roomRef, newRoom.toFirestore());
+
+        List<ParticipantStageLogModel> updatedLogs = List.from(p.stageLogs ?? []);
+        final idx = updatedLogs.indexWhere((log) => log.stageId == stageId);
+
+        if (idx != -1) {
+          updatedLogs[idx] = updatedLogs[idx].copyWith(roomId: roomCode, status: ParticipantStageStatus.pending);
+        } else {
+          updatedLogs.add(ParticipantStageLogModel(stageId: stageId, roomId: roomCode, status: ParticipantStageStatus.pending));
+        }
+
+        transaction.update(participantRef, {'stage_logs': updatedLogs.map((e) => e.toMap()).toList()});
       });
 
       if (context.mounted) {
@@ -72,7 +111,7 @@ class RoomLobbyController extends GetxController {
         _showCustomDialog(context, 'ARENA CREATED', 'Kode Arena Anda: $roomCode. Silakan bagikan ke lawan Anda.', isSuccess: true);
       }
     } catch (e) {
-      if (context.mounted) _showCustomDialog(context, 'System Error', 'Gagal membuat arena: $e');
+      if (context.mounted) _showCustomDialog(context, 'System Error', 'Gagal membuat arena: ${e.toString().replaceAll('Exception: ', '')}');
     } finally {
       isLoading.value = false;
     }
@@ -88,9 +127,14 @@ class RoomLobbyController extends GetxController {
     isLoading.value = true;
     try {
       final roomRef = dbRefs.publicStageRoomRef(competitionId, stageId).doc(code);
+      final participantRef = dbRefs.competitionParticipantRef(competitionId).doc(participantId);
+      final stageDocRef = dbRefs.competitionStageRef(competitionId).doc(stageId);
 
-      // 🔹 Menggunakan Transaction agar kapasitas room terkunci aman
       await FirebaseFirestore.instance.runTransaction((transaction) async {
+        final stageDoc = await transaction.get(stageDocRef);
+        final stage = CompetitionStageModel.fromFirestore(stageDoc);
+        final isTeamBased = stage.isTeamBased ?? false;
+
         final roomDoc = await transaction.get(roomRef);
 
         if (!roomDoc.exists) {
@@ -98,45 +142,80 @@ class RoomLobbyController extends GetxController {
         }
 
         final room = StageRoomModel.fromFirestore(roomDoc);
+
+        if (room.registrationStatus == RoomRegistrationStatus.locked || room.registrationStatus == RoomRegistrationStatus.approved) {
+          throw Exception('Pintu masuk Arena ini sudah ditutup (Locked).');
+        }
         if (room.status != RoomStatus.waiting) {
           throw Exception('Pertempuran di Arena ini sudah dimulai atau telah selesai.');
         }
 
         final currentParticipants = room.participants ?? [];
-        if (currentParticipants.length >= (room.roomCapacity ?? 10)) {
+        final capacityLimit = room.roomCapacity ?? (isTeamBased ? 2 : 10);
+
+        if (currentParticipants.length >= capacityLimit) {
           throw Exception('Kapasitas Arena sudah penuh.');
         }
 
-        if (currentParticipants.any((p) => p.participantId == participantId)) {
-          throw Exception('Anda sudah berada di dalam Arena ini.');
+        final participantDoc = await transaction.get(participantRef);
+        final p = CompetitionParticipantModel.fromFirestore(participantDoc);
+
+        String entityId = p.id ?? '';
+        String entityName = p.name ?? 'Unknown Operative';
+        String? entityAvatar = p.avatarUrl;
+        String? entitySchool = p.schoolName;
+
+        if (isTeamBased) {
+          final currentTeam = p.assignedTeams?.firstWhereOrNull((t) => t.stageId == stageId);
+          if (currentTeam == null || currentTeam.teamId == null) {
+            throw Exception('Anda belum memiliki regu/tim untuk tahapan ini.');
+          }
+
+          final teamDoc = await transaction.get(dbRefs.competitionTeamRef(competitionId, stageId).doc(currentTeam.teamId!));
+          if (!teamDoc.exists) throw Exception('Data regu tidak ditemukan.');
+
+          final teamData = CompetitionTeamModel.fromFirestore(teamDoc);
+
+          entityId = teamData.id!;
+          entityName = teamData.name ?? 'Unknown Squad';
+          entityAvatar = null;
+          entitySchool = teamData.name;
         }
 
-        final participantDoc = await transaction.get(dbRefs.competitionParticipantRef(competitionId).doc(participantId));
-        final p = CompetitionParticipantModel.fromFirestore(participantDoc);
+        if (currentParticipants.any((cp) => cp.participantId == entityId)) {
+          throw Exception(isTeamBased ? 'Regu Anda sudah berada di dalam Arena ini.' : 'Anda sudah berada di dalam Arena ini.');
+        }
 
         currentParticipants.add(
           RoomParticipantSnapshot(
-            participantId: p.id,
-            userId: p.userId,
-            name: p.name,
-            avatarUrl: p.avatarUrl,
-            schoolName: p.schoolName,
+            participantId: entityId,
+            userId: isTeamBased ? null : p.userId,
+            name: entityName,
+            avatarUrl: entityAvatar,
+            schoolName: entitySchool,
             score: 0.0,
             status: RoomParticipantStatus.ready,
           ),
         );
 
-        final isFull = currentParticipants.length >= (room.roomCapacity ?? 10);
+        final isFull = currentParticipants.length >= capacityLimit;
 
+        // 🔹 Menggunakan string enum converter bawaan model untuk keamanan type
         transaction.update(roomRef, {
           'participants': currentParticipants.map((e) => e.toMap()).toList(),
-          'status': isFull ? StageRoomModel.roomStatusString(RoomStatus.playing) : StageRoomModel.roomStatusString(RoomStatus.waiting),
-          'started_at': isFull ? FieldValue.serverTimestamp() : null,
+          'registration_status': StageRoomModel.roomRegistrationStatusString(isFull ? RoomRegistrationStatus.locked : RoomRegistrationStatus.open),
         });
 
-        transaction.update(dbRefs.competitionParticipantRef(competitionId).doc(participantId), {
-          'current_room_id': code,
-        });
+        List<ParticipantStageLogModel> updatedLogs = List.from(p.stageLogs ?? []);
+        final idx = updatedLogs.indexWhere((log) => log.stageId == stageId);
+
+        if (idx != -1) {
+          updatedLogs[idx] = updatedLogs[idx].copyWith(roomId: code, status: ParticipantStageStatus.pending);
+        } else {
+          updatedLogs.add(ParticipantStageLogModel(stageId: stageId, roomId: code, status: ParticipantStageStatus.pending));
+        }
+
+        transaction.update(participantRef, {'stage_logs': updatedLogs.map((e) => e.toMap()).toList()});
       });
 
       if (context.mounted) {

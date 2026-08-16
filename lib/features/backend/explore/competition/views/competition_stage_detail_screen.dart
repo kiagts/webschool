@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:intl/intl.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/features/backend/explore/competition/views/competition_participant_management_screen.dart';
 import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_stage_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
@@ -580,6 +581,19 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                 ),
                 builder: (isHovered) {
                   return const Text('Monitor Stage', style: TextStyle(fontSize: 13, color: Colors.white));
+                },
+              ),
+              const SizedBox(height: 12),
+              DynamicButton(
+                onTap: () => AppRoutes.pushScreen(
+                  context: context,
+                  child: CompetitionParticipantManagementScreen(
+                    stageId: widget.stageId,
+                    competitionId: widget.competitionId,
+                  ),
+                ),
+                builder: (isHovered) {
+                  return const Text('Manage Participant', style: TextStyle(fontSize: 13, color: Colors.white));
                 },
               ),
 

@@ -22,7 +22,7 @@ class CompetitionTeamManagementController extends GetxController {
 
   final stage = Rxn<CompetitionStageModel>();
 
-  // 🔹 State UI
+  // State UI
   final searchQuery = ''.obs;
   final selectedFilter = 'ALL'.obs;
   final isAutoAssign = false.obs;
@@ -97,7 +97,6 @@ class CompetitionTeamManagementController extends GetxController {
     });
   }
 
-  // 🔹 Mendapatkan daftar peserta yang belum memiliki tim
   List<CompetitionParticipantModel> get unassignedParticipants {
     return participantsMap.values.where((p) {
       final existingTeam = p.assignedTeams?.firstWhereOrNull((t) => t.stageId == stageId);
@@ -127,19 +126,39 @@ class CompetitionTeamManagementController extends GetxController {
   Future<void> deleteTeam(BuildContext context, CompetitionTeamModel team) async {
     isLoading.value = true;
     try {
+      final roomsQuery = await dbRefs.publicStageRoomRef(competitionId, stageId).get();
+      bool isAssignedToRoom = false;
+
+      for (var roomDoc in roomsQuery.docs) {
+        final roomData = roomDoc.data() as Map<String, dynamic>;
+        final participants = roomData['participants'] as List<dynamic>? ?? [];
+
+        if (participants.any((p) => (p as Map<String, dynamic>)['participant_id'] == team.id)) {
+          isAssignedToRoom = true;
+          break;
+        }
+      }
+
+      if (isAssignedToRoom) {
+        throw Exception('Regu ini sudah ditugaskan ke dalam Arena. Harap keluarkan regu dari Arena terlebih dahulu sebelum membongkarnya.');
+      }
+
       final members = team.memberIds ?? [];
-
       await FirebaseFirestore.instance.runTransaction((transaction) async {
-        for (String memberId in members) {
-          final participantRef = dbRefs.competitionParticipantRef(competitionId).doc(memberId);
-          final partSnap = await transaction.get(participantRef);
+        final partRefs = members.map((id) => dbRefs.competitionParticipantRef(competitionId).doc(id)).toList();
+        final partSnaps = await Future.wait(partRefs.map((ref) => transaction.get(ref)));
 
-          if (partSnap.exists) {
-            final pData = CompetitionParticipantModel.fromFirestore(partSnap);
+        for (int i = 0; i < partSnaps.length; i++) {
+          final snap = partSnaps[i];
+          final ref = partRefs[i];
+
+          if (snap.exists) {
+            final pData = CompetitionParticipantModel.fromFirestore(snap);
             List<ParticipantTeamModel> updatedTeams = List.from(pData.assignedTeams ?? []);
+
             updatedTeams.removeWhere((t) => t.stageId == stageId && t.teamId == team.id);
 
-            transaction.update(participantRef, {
+            transaction.update(ref, {
               'assigned_teams': updatedTeams.map((e) => e.toMap()).toList(),
             });
           }
@@ -150,35 +169,27 @@ class CompetitionTeamManagementController extends GetxController {
       });
 
       if (context.mounted) {
-        AppSnackbar.success(context, 'Regu berhasil dihapus.');
+        AppSnackbar.success(context, 'Regu berhasil dibongkar.');
       }
     } catch (e) {
       debugPrint('Error deleting team: $e');
       if (context.mounted) {
-        AppSnackbar.error(context, 'Gagal menghapus regu.');
+        AppSnackbar.error(context, e.toString().replaceAll('Exception: ', ''));
       }
     } finally {
       isLoading.value = false;
     }
   }
 
-  Future<void> updateTeamName(BuildContext context, String teamId, String newName) async {
-    isLoading.value = true;
-    try {
-      await dbRefs.competitionTeamRef(competitionId, stageId).doc(teamId).update({
-        'name': newName,
-      });
+  String _generateRandomTeamName() {
+    const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    const numbers = '0123456789';
+    final rnd = Random();
 
-      if (context.mounted) {
-        AppSnackbar.success(context, 'Nama regu diperbarui.');
-      }
-    } catch (e) {
-      if (context.mounted) {
-        AppSnackbar.error(context, 'Gagal mengubah nama.');
-      }
-    } finally {
-      isLoading.value = false;
-    }
+    final strLetters = String.fromCharCodes(Iterable.generate(3, (_) => letters.codeUnitAt(rnd.nextInt(letters.length))));
+    final strNumbers = String.fromCharCodes(Iterable.generate(3, (_) => numbers.codeUnitAt(rnd.nextInt(numbers.length))));
+
+    return '$strLetters$strNumbers';
   }
 
   String _generateTeamCode() {
@@ -188,7 +199,7 @@ class CompetitionTeamManagementController extends GetxController {
     );
   }
 
-  Future<void> batchGenerateTeams(BuildContext context, String baseName, int teamCount, int capacity, bool autoAssign) async {
+  Future<void> batchGenerateTeams(BuildContext context, int teamCount, int capacity, bool autoAssign) async {
     isLoading.value = true;
     try {
       final firestore = FirebaseFirestore.instance;
@@ -213,13 +224,13 @@ class CompetitionTeamManagementController extends GetxController {
 
       for (int i = 0; i < teamCount; i++) {
         final teamCode = _generateTeamCode();
+        final teamName = _generateRandomTeamName();
         final teamRef = dbRefs.competitionTeamRef(competitionId, stageId).doc();
-
-        final teamName = teamCount == 1 ? baseName : '$baseName ${i + 1}';
 
         List<String> assignedIds = [];
         String? leaderId;
 
+        // Proses Auto Assign
         if (autoAssign) {
           while (assignedIds.length < capacity && partIndex < availableParts.length) {
             final p = availableParts[partIndex];
@@ -263,11 +274,15 @@ class CompetitionTeamManagementController extends GetxController {
       await commitBatch();
 
       if (context.mounted) {
-        AppSnackbar.success(context, 'Regu berhasil di-generate.');
+        if (teamCount == 1) {
+          AppSnackbar.success(context, '1 Regu berhasil dibentuk.');
+        } else {
+          AppSnackbar.success(context, '$teamCount regu berhasil di-generate.');
+        }
       }
     } catch (e) {
       if (context.mounted) {
-        AppSnackbar.error(context, 'Gagal memproses regu.');
+        AppSnackbar.error(context, 'Gagal memproses regu: $e');
       }
     } finally {
       isLoading.value = false;
@@ -314,7 +329,7 @@ class CompetitionTeamManagementController extends GetxController {
       });
 
       if (context.mounted) {
-        AppSnackbar.success(context, 'Peserta dikeluarkan.');
+        AppSnackbar.success(context, 'Peserta dikeluarkan dari regu.');
       }
     } catch (e) {
       debugPrint('Error removing member: $e');

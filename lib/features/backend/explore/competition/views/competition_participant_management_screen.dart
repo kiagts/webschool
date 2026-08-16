@@ -1,0 +1,996 @@
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
+import 'package:skulhub/shared_components/responsive_builder.dart';
+
+import '../controllers/competition_participant_management_controller.dart';
+
+class CompetitionParticipantManagementScreen extends StatefulWidget {
+  final String competitionId;
+  final String? stageId;
+
+  const CompetitionParticipantManagementScreen({
+    super.key,
+    required this.competitionId,
+    this.stageId,
+  });
+
+  @override
+  State<CompetitionParticipantManagementScreen> createState() => _CompetitionParticipantManagementScreenState();
+}
+
+class _CompetitionParticipantManagementScreenState extends State<CompetitionParticipantManagementScreen> with SingleTickerProviderStateMixin {
+  late final CompetitionParticipantManagementController controller;
+  late TabController _tabController;
+
+  final Color _primaryColor = const Color(0xFF6A82FB);
+  final Color _secondaryColor = const Color(0xFFFC5C7D);
+  final Color _successColor = const Color(0xFF38ef7d);
+  final Color _warningColor = const Color(0xFFFF9966);
+  final Color _purpleColor = const Color(0xFF8E2DE2);
+
+  bool get _isDark => Theme.of(context).brightness == Brightness.dark;
+  Color get _cardBg => Theme.of(context).cardColor;
+  Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.05) : Theme.of(context).dividerColor.withOpacity(0.08);
+  Color get _textMain => Theme.of(context).colorScheme.onSurface;
+  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.6);
+
+  @override
+  void initState() {
+    super.initState();
+    final tag = widget.stageId != null ? 'part_mgmt_${widget.stageId}' : 'part_mgmt_all';
+
+    controller = Get.put(
+      CompetitionParticipantManagementController(competitionId: widget.competitionId, stageId: widget.stageId),
+      tag: tag,
+    );
+
+    _tabController = TabController(length: 4, vsync: this);
+    _tabController.addListener(() {
+      final filters = ['ALL', 'ALIVE', 'ELIMINATED', 'WINNER'];
+      controller.selectedFilter.value = filters[_tabController.index];
+    });
+  }
+
+  @override
+  void dispose() {
+    final tag = widget.stageId != null ? 'part_mgmt_${widget.stageId}' : 'part_mgmt_all';
+    _tabController.dispose();
+    Get.delete<CompetitionParticipantManagementController>(tag: tag);
+    super.dispose();
+  }
+
+  Color _getStageStatusColor(ParticipantStageStatus status) {
+    switch (status) {
+      case ParticipantStageStatus.passed:
+        return _successColor;
+      case ParticipantStageStatus.failed:
+      case ParticipantStageStatus.eliminated:
+        return _secondaryColor;
+      case ParticipantStageStatus.in_progress:
+        return _primaryColor;
+      case ParticipantStageStatus.ready:
+        return _cyanColor();
+      case ParticipantStageStatus.waiting:
+      case ParticipantStageStatus.pending:
+        return _warningColor;
+      default:
+        return Colors.grey;
+    }
+  }
+
+  Color _cyanColor() => const Color(0xFF00B4DB);
+
+  @override
+  Widget build(BuildContext context) {
+    final isDesktop = ResponsiveBuilder.isDesktop(context);
+    final scaffoldBgColor = isDesktop ? _scaffoldBg : _cardBg;
+
+    return Scaffold(
+      backgroundColor: scaffoldBgColor,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        centerTitle: true,
+        iconTheme: IconThemeData(color: _textMain),
+        leading: IconButton(
+          icon: const Icon(Remix.arrow_left_s_line, size: 22),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: Text(
+          widget.stageId == null ? 'ALL PARTICIPANTS' : 'STAGE PARTICIPANTS',
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.0, color: _textMain),
+        ),
+      ),
+      body: Obx(() {
+        final query = controller.searchQuery.value.toLowerCase();
+        final filter = controller.selectedFilter.value;
+        final allParticipants = controller.participants;
+
+        Widget contentSliver;
+
+        if (allParticipants.isEmpty) {
+          contentSliver = SliverFillRemaining(
+            child: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Remix.group_line, size: 48, color: _textSub.withOpacity(0.3)),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Belum ada data peserta yang tersedia.',
+                    style: TextStyle(fontSize: 12, color: _textSub, fontWeight: FontWeight.w500),
+                  ),
+                ],
+              ),
+            ),
+          );
+        } else {
+          final filteredParticipants = allParticipants.where((p) {
+            bool matchesQuery = (p.name?.toLowerCase().contains(query) ?? false) || (p.schoolName?.toLowerCase().contains(query) ?? false) || (p.participantNumber?.toLowerCase().contains(query) ?? false);
+
+            final statusStr = (p.survivalStatus ?? SurvivalStatus.alive).name.toUpperCase();
+            final matchesFilter = filter == 'ALL' || statusStr == filter;
+
+            return matchesQuery && matchesFilter;
+          }).toList();
+
+          if (filteredParticipants.isEmpty) {
+            contentSliver = SliverFillRemaining(
+              child: Center(
+                child: Text('Tidak ada peserta yang cocok dengan pencarian.', style: TextStyle(fontSize: 12, color: _textSub)),
+              ),
+            );
+          } else {
+            contentSliver = SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              sliver: SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) => _buildParticipantCard(filteredParticipants[index]),
+                  childCount: filteredParticipants.length,
+                ),
+              ),
+            );
+          }
+        }
+
+        return Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1000),
+            child: Container(
+              height: isDesktop ? MediaQuery.of(context).size.height : null,
+              margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
+              decoration: isDesktop
+                  ? BoxDecoration(
+                      color: _cardBg,
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+                      boxShadow: [if (!_isDark) BoxShadow(color: _primaryColor.withOpacity(0.03), blurRadius: 20, offset: const Offset(0, 5))],
+                      border: Border.all(color: _borderColor, width: 1),
+                    )
+                  : null,
+              child: ClipRRect(
+                borderRadius: isDesktop ? const BorderRadius.vertical(top: Radius.circular(20)) : BorderRadius.zero,
+                child: CustomScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 16, bottom: 8),
+                        child: _buildMetricsDashboard(allParticipants),
+                      ),
+                    ),
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                        child: _buildSearchBar(),
+                      ),
+                    ),
+                    SliverPersistentHeader(
+                      pinned: true,
+                      delegate: _SliverAppBarDelegate(
+                        TabBar(
+                          controller: _tabController,
+                          isScrollable: true,
+                          tabAlignment: TabAlignment.start,
+                          labelColor: _primaryColor,
+                          unselectedLabelColor: _textSub,
+                          indicatorColor: _primaryColor,
+                          dividerColor: _borderColor,
+                          indicatorSize: TabBarIndicatorSize.label,
+                          labelPadding: const EdgeInsets.symmetric(horizontal: 16),
+                          labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                          unselectedLabelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+                          tabs: const [
+                            Tab(text: 'All'),
+                            Tab(text: 'Alive'),
+                            Tab(text: 'Eliminated'),
+                            Tab(text: 'Winner'),
+                          ],
+                        ),
+                        _cardBg,
+                      ),
+                    ),
+                    contentSliver,
+                    const SliverToBoxAdapter(child: SizedBox(height: 40)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      }),
+    );
+  }
+
+  Widget _buildMetricsDashboard(List<CompetitionParticipantModel> participants) {
+    final total = participants.length;
+    final alive = participants.where((p) => p.survivalStatus == SurvivalStatus.alive).length;
+    final eliminated = participants.where((p) => p.survivalStatus == SurvivalStatus.eliminated).length;
+    final winners = participants.where((p) => p.survivalStatus == SurvivalStatus.winner).length;
+
+    final cards = [
+      _buildMetricCard('Total Entities', total.toString(), Remix.group_line, _primaryColor),
+      _buildMetricCard('Alive', alive.toString(), Remix.heart_pulse_line, _successColor),
+      _buildMetricCard('Eliminated', eliminated.toString(), Remix.skull_2_line, _secondaryColor),
+      _buildMetricCard('Winners', winners.toString(), Remix.trophy_line, _warningColor),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= 660) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                Expanded(child: cards[0]),
+                const SizedBox(width: 8),
+                Expanded(child: cards[1]),
+                const SizedBox(width: 8),
+                Expanded(child: cards[2]),
+                const SizedBox(width: 8),
+                Expanded(child: cards[3]),
+              ],
+            ),
+          );
+        } else {
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            physics: const BouncingScrollPhysics(),
+            child: Row(
+              children: [
+                SizedBox(width: 150, child: cards[0]),
+                const SizedBox(width: 8),
+                SizedBox(width: 150, child: cards[1]),
+                const SizedBox(width: 8),
+                SizedBox(width: 150, child: cards[2]),
+                const SizedBox(width: 8),
+                SizedBox(width: 150, child: cards[3]),
+              ],
+            ),
+          );
+        }
+      },
+    );
+  }
+
+  Widget _buildMetricCard(String title, String value, IconData icon, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: _isDark ? const Color(0xFF27272A) : const Color(0xFFF9FAFB),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _borderColor),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+            child: Icon(icon, color: color, size: 14),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: _textSub),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _textMain),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSearchBar() {
+    return SizedBox(
+      height: 40,
+      child: TextField(
+        onChanged: (val) => controller.searchQuery.value = val,
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: _textMain),
+        decoration: InputDecoration(
+          hintText: 'Cari nama, instansi, atau ID...',
+          hintStyle: TextStyle(fontSize: 12, color: _textSub, fontWeight: FontWeight.w400),
+          prefixIcon: Icon(Remix.search_2_line, size: 16, color: _textSub),
+          filled: true,
+          fillColor: _isDark ? const Color(0xFF27272A) : _scaffoldBg,
+          contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 16),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: BorderSide(color: _borderColor),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: BorderSide(color: _borderColor),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: BorderSide(color: _primaryColor.withOpacity(0.5)),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildParticipantCard(CompetitionParticipantModel p) {
+    final status = p.survivalStatus ?? SurvivalStatus.alive;
+
+    Color statusColor;
+    switch (status) {
+      case SurvivalStatus.alive:
+        statusColor = _successColor;
+        break;
+      case SurvivalStatus.eliminated:
+        statusColor = _secondaryColor;
+        break;
+      case SurvivalStatus.winner:
+        statusColor = _warningColor;
+        break;
+    }
+
+    final isDesktop = ResponsiveBuilder.isDesktop(context);
+    final Color itemCardBg = isDesktop ? _scaffoldBg : (_isDark ? const Color(0xFF27272A) : const Color(0xFFF9FAFB));
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: itemCardBg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 🔹 HEADER KARTU
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CircleAvatar(
+                  radius: 20,
+                  backgroundColor: _borderColor,
+                  backgroundImage: (p.avatarUrl != null && p.avatarUrl!.isNotEmpty) ? NetworkImage(p.avatarUrl!) : null,
+                  child: (p.avatarUrl == null || p.avatarUrl!.isEmpty) ? Icon(Remix.user_smile_fill, size: 20, color: _textSub) : null,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              p.name ?? 'Unknown',
+                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textMain, letterSpacing: -0.2),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(color: statusColor.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
+                            child: Text(
+                              status.name.toUpperCase(),
+                              style: TextStyle(fontSize: 8, fontWeight: FontWeight.w700, color: statusColor, letterSpacing: 0.5),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Icon(Remix.building_line, size: 12, color: _textSub),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              p.schoolName ?? 'No Institution',
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: _textSub),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (p.statusNote != null && p.statusNote!.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(Remix.pushpin_line, size: 12, color: _warningColor),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                p.statusNote!,
+                                style: TextStyle(fontSize: 10, fontStyle: FontStyle.italic, color: _warningColor.withOpacity(0.8)),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      '${p.accumulativeScore?.toStringAsFixed(1) ?? '0.0'} PTS',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _primaryColor),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'ID: ${p.participantNumber ?? '-'}',
+                      style: TextStyle(fontSize: 10, fontFamily: 'monospace', color: _textSub),
+                    ),
+                    const SizedBox(height: 4),
+                    PopupMenuButton<String>(
+                      icon: Icon(Remix.more_2_fill, color: _textSub, size: 16),
+                      padding: EdgeInsets.zero,
+                      color: _cardBg,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        side: BorderSide(color: _borderColor),
+                      ),
+                      onSelected: (val) {
+                        if (val == 'global_status') {
+                          _showUpdateGlobalStatusDialog(p);
+                        } else if (val == 'stage_status') {
+                          _showUpdateStageStatusDialog(p);
+                        } else if (val == 'delete') {
+                          _confirmDelete(p);
+                        }
+                      },
+                      itemBuilder: (context) => [
+                        const PopupMenuItem(
+                          value: 'global_status',
+                          child: Row(
+                            children: [
+                              Icon(Remix.heart_pulse_line, size: 14),
+                              SizedBox(width: 10),
+                              Text('Update Global Status', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                            ],
+                          ),
+                        ),
+                        if (widget.stageId != null)
+                          const PopupMenuItem(
+                            value: 'stage_status',
+                            child: Row(
+                              children: [
+                                Icon(Remix.flag_line, size: 14),
+                                SizedBox(width: 10),
+                                Text('Update Stage Log', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                              ],
+                            ),
+                          ),
+                        const PopupMenuItem(
+                          value: 'delete',
+                          child: Row(
+                            children: [
+                              Icon(Remix.delete_bin_line, size: 14, color: Colors.red),
+                              SizedBox(width: 10),
+                              Text(
+                                'Hapus Permanen',
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Colors.red),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+
+          Divider(height: 1, color: _borderColor),
+
+          // 🔹 BAGIAN LOGS
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: widget.stageId == null ? _buildAllStageLogs(p) : _buildSpecificStageLog(p),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // 🔹 TAMPILAN JIKA STAGE ID NULL (Melihat semua status logs secara compact)
+  Widget _buildAllStageLogs(CompetitionParticipantModel p) {
+    if (p.stageLogs == null || p.stageLogs!.isEmpty) {
+      return Text(
+        'Belum ada histori panggung (stage).',
+        style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: _textSub),
+      );
+    }
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: p.stageLogs!.map((log) {
+        final st = log.status ?? ParticipantStageStatus.pending;
+        final c = _getStageStatusColor(st);
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          decoration: BoxDecoration(
+            color: c.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: c.withOpacity(0.2)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Remix.flag_fill, size: 10, color: c),
+              const SizedBox(width: 4),
+              Text(
+                st.name.toUpperCase(),
+                style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: c),
+              ),
+            ],
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  // 🔹 TAMPILAN JIKA STAGE ID ADA (Melihat spesifik log untuk stage tersebut beserta note-nya)
+  Widget _buildSpecificStageLog(CompetitionParticipantModel p) {
+    final log = p.stageLogs?.firstWhereOrNull((l) => l.stageId == widget.stageId);
+    if (log == null) {
+      return Text(
+        'Belum ada interaksi pada panggung ini.',
+        style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: _textSub),
+      );
+    }
+
+    final st = log.status ?? ParticipantStageStatus.pending;
+    final c = _getStageStatusColor(st);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              decoration: BoxDecoration(
+                color: c.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: c.withOpacity(0.3)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Remix.pulse_line, size: 10, color: c),
+                  const SizedBox(width: 4),
+                  Text(
+                    'STAGE STATUS: ${st.name.toUpperCase()}',
+                    style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: c, letterSpacing: 0.5),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Icon(Remix.copper_coin_line, size: 12, color: _textSub),
+            const SizedBox(width: 4),
+            Text(
+              'Score: ${log.score?.toStringAsFixed(1) ?? '0'}',
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _textMain),
+            ),
+          ],
+        ),
+        if (log.note != null && log.note!.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(color: _isDark ? Colors.white.withOpacity(0.02) : Colors.black.withOpacity(0.02), borderRadius: BorderRadius.circular(8)),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Remix.chat_quote_line, size: 12, color: _textSub),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    log.note!,
+                    style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: _textSub, height: 1.4),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  // 🔹 DIALOG: UPDATE GLOBAL SURVIVAL STATUS & NOTE
+  void _showUpdateGlobalStatusDialog(CompetitionParticipantModel p) {
+    SurvivalStatus selectedStatus = p.survivalStatus ?? SurvivalStatus.alive;
+    final noteCtrl = TextEditingController(text: p.statusNote);
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setState) {
+          return Dialog(
+            backgroundColor: _cardBg,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: _borderColor),
+            ),
+            insetPadding: const EdgeInsets.all(16),
+            child: Container(
+              width: 500,
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Update Global Status',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _textMain),
+                  ),
+                  const SizedBox(height: 16),
+
+                  DropdownButtonFormField<SurvivalStatus>(
+                    value: selectedStatus,
+                    decoration: InputDecoration(
+                      labelText: 'Survival Status',
+                      labelStyle: TextStyle(fontSize: 12, color: _textSub),
+                      filled: true,
+                      fillColor: _isDark ? const Color(0xFF27272A) : _scaffoldBg,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(color: _borderColor),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(color: _borderColor),
+                      ),
+                    ),
+                    dropdownColor: _cardBg,
+                    isExpanded: true,
+                    items: SurvivalStatus.values.map((s) {
+                      return DropdownMenuItem(
+                        value: s,
+                        child: Text(
+                          s.name.toUpperCase(),
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: (val) {
+                      if (val != null) setState(() => selectedStatus = val);
+                    },
+                  ),
+                  const SizedBox(height: 16),
+
+                  TextField(
+                    controller: noteCtrl,
+                    maxLines: 3,
+                    style: TextStyle(fontSize: 13, color: _textMain, fontWeight: FontWeight.w500),
+                    decoration: InputDecoration(
+                      labelText: 'Administrative Note (Opsional)',
+                      hintText: 'Misal: Diskualifikasi akibat pelanggaran integritas.',
+                      alignLabelWithHint: true,
+                      labelStyle: TextStyle(fontSize: 12, color: _textSub),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(color: _borderColor),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(color: _borderColor),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(color: _primaryColor),
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 24),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: Text(
+                          'Batal',
+                          style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, fontSize: 12),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Obx(
+                        () => ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: _primaryColor,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          ),
+                          onPressed: controller.isLoading.value
+                              ? null
+                              : () {
+                                  Navigator.pop(ctx);
+                                  controller.updateSurvivalStatus(context, p.id!, selectedStatus, noteCtrl.text.trim());
+                                },
+                          child: controller.isLoading.value
+                              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                              : const Text(
+                                  'Simpan',
+                                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
+                                ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  // 🔹 DIALOG: UPDATE SPECIFIC STAGE STATUS & NOTE
+  void _showUpdateStageStatusDialog(CompetitionParticipantModel p) {
+    if (widget.stageId == null) return;
+
+    final log = p.stageLogs?.firstWhereOrNull((l) => l.stageId == widget.stageId);
+    ParticipantStageStatus selectedStatus = log?.status ?? ParticipantStageStatus.pending;
+    final noteCtrl = TextEditingController(text: log?.note);
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setState) {
+          return Dialog(
+            backgroundColor: _cardBg,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: _borderColor),
+            ),
+            insetPadding: const EdgeInsets.all(16),
+            child: Container(
+              width: 500,
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Update Stage Log',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _textMain),
+                  ),
+                  const SizedBox(height: 16),
+
+                  DropdownButtonFormField<ParticipantStageStatus>(
+                    value: selectedStatus,
+                    decoration: InputDecoration(
+                      labelText: 'Stage Status',
+                      labelStyle: TextStyle(fontSize: 12, color: _textSub),
+                      filled: true,
+                      fillColor: _isDark ? const Color(0xFF27272A) : _scaffoldBg,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(color: _borderColor),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(color: _borderColor),
+                      ),
+                    ),
+                    dropdownColor: _cardBg,
+                    isExpanded: true,
+                    items: ParticipantStageStatus.values.map((s) {
+                      return DropdownMenuItem(
+                        value: s,
+                        child: Text(
+                          s.name.toUpperCase(),
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: (val) {
+                      if (val != null) setState(() => selectedStatus = val);
+                    },
+                  ),
+                  const SizedBox(height: 16),
+
+                  TextField(
+                    controller: noteCtrl,
+                    maxLines: 3,
+                    style: TextStyle(fontSize: 13, color: _textMain, fontWeight: FontWeight.w500),
+                    decoration: InputDecoration(
+                      labelText: 'Stage Note (Opsional)',
+                      hintText: 'Misal: Lolos jalur wildcard oleh Admin.',
+                      alignLabelWithHint: true,
+                      labelStyle: TextStyle(fontSize: 12, color: _textSub),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(color: _borderColor),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(color: _borderColor),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(color: _primaryColor),
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 24),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: Text(
+                          'Batal',
+                          style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, fontSize: 12),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Obx(
+                        () => ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: _primaryColor,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          ),
+                          onPressed: controller.isLoading.value
+                              ? null
+                              : () {
+                                  Navigator.pop(ctx);
+                                  controller.updateStageStatus(context, p.id!, widget.stageId!, selectedStatus, noteCtrl.text.trim());
+                                },
+                          child: controller.isLoading.value
+                              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                              : const Text(
+                                  'Simpan',
+                                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
+                                ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  void _confirmDelete(CompetitionParticipantModel p) {
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: _cardBg,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: _borderColor),
+        ),
+        insetPadding: const EdgeInsets.all(16),
+        child: Container(
+          width: 500,
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Remix.delete_bin_fill, color: _secondaryColor),
+                  const SizedBox(width: 10),
+                  Text(
+                    'Hapus Permanen',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _textMain),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text('Data peserta "${p.name}" akan dihapus sepenuhnya dari kompetisi ini. Tindakan ini tidak dapat dibatalkan. Lanjutkan?', style: TextStyle(fontSize: 12, color: _textSub, height: 1.5)),
+              const SizedBox(height: 24),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: Text(
+                      'Batal',
+                      style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, fontSize: 12),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _secondaryColor,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      controller.deleteParticipant(context, p.id!);
+                    },
+                    child: const Text(
+                      'Hapus Permanen',
+                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SliverAppBarDelegate extends SliverPersistentHeaderDelegate {
+  _SliverAppBarDelegate(this._tabBar, this.backgroundColor);
+  final TabBar _tabBar;
+  final Color backgroundColor;
+
+  @override
+  double get minExtent => _tabBar.preferredSize.height;
+  @override
+  double get maxExtent => _tabBar.preferredSize.height;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    return Container(color: backgroundColor, padding: const EdgeInsets.symmetric(horizontal: 16), child: _tabBar);
+  }
+
+  @override
+  bool shouldRebuild(_SliverAppBarDelegate oldDelegate) => false;
+}

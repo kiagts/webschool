@@ -1,9 +1,10 @@
 import 'dart:ui';
+import 'dart:math'; // 🔹 Ditambahkan untuk Random string generator
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/controller/user_controller.dart';
@@ -11,6 +12,9 @@ import 'package:skulhub/models/marketplace/competition/competition_participant_m
 import 'package:skulhub/models/marketplace/competition/competition_stage_model.dart';
 import 'package:skulhub/models/marketplace/competition/public_competition_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+
+// 🔹 Import InstitutionSettingController (Sesuaikan path jika berbeda)
+import 'package:skulhub/controller/institution_setting_controller.dart';
 
 class CompetitionDetailController extends GetxController {
   final String competitionId;
@@ -95,27 +99,19 @@ class CompetitionDetailController extends GetxController {
     }
   }
 
-  // ===========================================================================
-  // 🔹 NAVIGASI AMAN KE STAGE DETAIL MENGGUNAKAN GO ROUTER
-  // ===========================================================================
   void navigateToStageDetail(BuildContext context, String stageId, {bool fromBottomSheet = false}) {
     if (fromBottomSheet && context.canPop()) {
       context.pop();
     }
-
     context.push('${AppUrl.explore}/competition-stage?compId=$competitionId&stageId=$stageId');
   }
 
-  // ===========================================================================
-  // 🔹 FUTURISTIC ARENA TERMINAL (CLEAN BLUE THEME)
-  // ===========================================================================
   void showArenaTerminalBottomSheet(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // 🔹 MENGGUNAKAN HARMONY COLORS
-    const primarySoft = Color(0xFF6A82FB); // Soft Royal Blue
-    const successSoft = Color(0xFF38ef7d); // Green
-    const dangerSoft = Color(0xFFFF5E62); // Red
+    const primarySoft = Color(0xFF6A82FB);
+    const successSoft = Color(0xFF38ef7d);
+    const dangerSoft = Color(0xFFFF5E62);
 
     showModalBottomSheet(
       context: context,
@@ -387,6 +383,13 @@ class CompetitionDetailController extends GetxController {
     );
   }
 
+  // 🔹 HELPER: Generate 6 length random string
+  String _generateParticipantNumber() {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    final rnd = Random();
+    return String.fromCharCodes(Iterable.generate(6, (_) => chars.codeUnitAt(rnd.nextInt(chars.length))));
+  }
+
   Future<void> registerToCompetition(BuildContext context) async {
     final user = userController.userData.value;
     final comp = competition.value;
@@ -398,7 +401,6 @@ class CompetitionDetailController extends GetxController {
 
     if (comp == null) return;
 
-    // 🔹 VALIDASI AUDIENS: Hanya role yang diizinkan (siswa, guru, dsb.) yang bisa mendaftar
     final userRole = user.role ?? 'student';
     if (comp.targetAudience != null && comp.targetAudience!.isNotEmpty) {
       final isAllowed = comp.targetAudience!.any((audience) => audience.toLowerCase() == userRole.toLowerCase());
@@ -427,13 +429,20 @@ class CompetitionDetailController extends GetxController {
       final compRef = dbRefs.publicCompetitionRef.doc(competitionId);
       final participantRef = dbRefs.competitionParticipantRef(competitionId).doc();
 
+      // 🔹 MENGAMBIL NAMA SEKOLAH DARI SETTING & GENERATE PARTICIPANT NUMBER
+      final instController = Get.find<InstitutionSettingController>();
+      final schoolName = instController.schoolSetting.value?.name ?? 'Unknown Institution';
+      final participantNum = _generateParticipantNumber();
+
       final participant = CompetitionParticipantModel(
         id: participantRef.id,
         userId: user.id,
+        participantNumber: participantNum, // 🔹 Set Participant Number
         name: user.name,
         email: user.email,
         avatarUrl: user.image,
         schoolId: user.schoolId,
+        schoolName: schoolName, // 🔹 Set School Name
         currentStage: 1,
         survivalStatus: SurvivalStatus.alive,
         accumulativeScore: 0.0,

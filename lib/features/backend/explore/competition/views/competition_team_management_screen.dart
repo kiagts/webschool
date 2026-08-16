@@ -85,7 +85,7 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
         backgroundColor: _primaryColor,
         foregroundColor: Colors.white,
         icon: const Icon(Remix.add_line, size: 18),
-        label: const Text('Add Team', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+        label: const Text('Generate Team', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
         onPressed: () => _showAddTeamDialog(),
       ),
       body: StreamBuilder<List<CompetitionTeamModel>>(
@@ -250,7 +250,6 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
     );
   }
 
-  // 🔹 METRICS DASHBOARD MENGGUNAKAN LAYOUT BUILDER & EXPANDED
   Widget _buildMetricsDashboard(List<CompetitionTeamModel> teams) {
     return Obx(() {
       final totalEligible = controller.participantsMap.length;
@@ -267,9 +266,7 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
 
       return LayoutBuilder(
         builder: (context, constraints) {
-          // Asumsi min lebar kartu adalah 150. (4 * 150) + (3 * 8 jarak) + (2 * 16 padding) = 656px
           if (constraints.maxWidth >= 660) {
-            // 🔹 JIKA CUKUP RUANG, REGANGKAN FULL WIDTH
             return Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
@@ -285,7 +282,6 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
               ),
             );
           } else {
-            // 🔹 JIKA TIDAK CUKUP, JADIKAN HORIZONTAL SCROLL
             return SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -432,7 +428,6 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
   }
 
   void _showAddTeamDialog() {
-    final nameCtrl = TextEditingController(text: 'Squad');
     final defaultCapacity = controller.stage.value?.teamSize ?? 5;
     int capacity = defaultCapacity;
     int teamCount = 1;
@@ -460,32 +455,12 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Create & Generate Squads',
+                  'Generate Squads',
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _textMain),
                 ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: nameCtrl,
-                  style: TextStyle(fontSize: 13, color: _textMain, fontWeight: FontWeight.w500),
-                  decoration: InputDecoration(
-                    labelText: 'Nama Dasar Regu',
-                    hintText: 'Contoh: Squad',
-                    labelStyle: TextStyle(fontSize: 12, color: _textSub),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide(color: _borderColor),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide(color: _borderColor),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide(color: _primaryColor),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
+                Text('Sistem akan secara otomatis men-generate nama regu menggunakan kombinasi kode alfanumerik yang unik.', style: TextStyle(fontSize: 11, color: _textSub)),
+                const SizedBox(height: 24),
                 Row(
                   children: [
                     Expanded(
@@ -539,7 +514,7 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 Obx(
                   () => Container(
                     decoration: BoxDecoration(
@@ -579,12 +554,16 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
                       onPressed: () {
-                        if (nameCtrl.text.trim().isEmpty || teamCount < 1 || capacity < 1) return;
+                        // 🔹 PERBAIKAN LOGIKA TOMBOL GENERATE
+                        if (teamCount < 1 || capacity < 1) return;
                         Navigator.pop(ctx);
-                        controller.batchGenerateTeams(context, nameCtrl.text.trim(), teamCount, capacity, controller.isAutoAssign.value);
+
+                        // Cukup panggil batchGenerateTeams saja, untuk 1 regu sekalipun.
+                        // Karena batchGenerateTeams sekarang punya fitur autoAssign!
+                        controller.batchGenerateTeams(context, teamCount, capacity, controller.isAutoAssign.value);
                       },
                       child: const Text(
-                        'Buat Regu',
+                        'Generate',
                         style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
                       ),
                     ),
@@ -725,23 +704,11 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
                             side: BorderSide(color: widget.borderColor),
                           ),
                           onSelected: (val) {
-                            if (val == 'edit') {
-                              _showEditTeamNameDialog(team);
-                            } else if (val == 'delete') {
+                            if (val == 'delete') {
                               _confirmDeleteTeam(team);
                             }
                           },
                           itemBuilder: (context) => [
-                            const PopupMenuItem(
-                              value: 'edit',
-                              child: Row(
-                                children: [
-                                  Icon(Remix.edit_box_line, size: 14),
-                                  SizedBox(width: 10),
-                                  Text('Edit Name', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
-                                ],
-                              ),
-                            ),
                             const PopupMenuItem(
                               value: 'delete',
                               child: Row(
@@ -942,87 +909,6 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
             ],
           ),
         ],
-      ),
-    );
-  }
-
-  void _showEditTeamNameDialog(CompetitionTeamModel team) {
-    final nameCtrl = TextEditingController(text: team.name);
-
-    showDialog(
-      context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: widget.cardBg,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: widget.borderColor),
-        ),
-        insetPadding: const EdgeInsets.all(16),
-        child: Container(
-          width: 500,
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Edit Squad Name',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: widget.textMain),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: nameCtrl,
-                style: TextStyle(fontSize: 13, color: widget.textMain, fontWeight: FontWeight.w500),
-                decoration: InputDecoration(
-                  labelText: 'Nama Regu Baru',
-                  labelStyle: TextStyle(fontSize: 12, color: widget.textSub),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: widget.borderColor),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: widget.borderColor),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: widget.primaryColor),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: Text(
-                      'Batal',
-                      style: TextStyle(color: widget.textSub, fontWeight: FontWeight.w600, fontSize: 12),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: widget.primaryColor,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    ),
-                    onPressed: () {
-                      if (nameCtrl.text.trim().isEmpty) return;
-                      Navigator.pop(ctx);
-                      widget.controller.updateTeamName(context, team.id!, nameCtrl.text.trim());
-                    },
-                    child: const Text(
-                      'Simpan',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

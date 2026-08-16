@@ -7,6 +7,12 @@ import 'package:go_router/go_router.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:skulhub/config/routes/app_url.dart';
+
+// 🔹 Import AppRoutes (Sesuaikan path jika berbeda)
+import 'package:skulhub/config/routes/app_routes.dart';
+// 🔹 Import UI Manajemen Peserta (Sesuaikan path jika berbeda)
+import 'competition_participant_management_screen.dart';
+
 import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_stage_model.dart';
 import 'package:skulhub/models/marketplace/competition/public_competition_model.dart';
@@ -32,14 +38,13 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
   final ScrollController _scrollController = ScrollController();
   final showAppBarTitle = RxBool(false);
 
-  // 🔹 MENGGUNAKAN HARMONY PALETTE DARI APP THEME
-  final Color _primaryColor = const Color(0xFF6A82FB); // Soft Royal Blue
-  final Color _secondaryColor = const Color(0xFFFC5C7D); // Soft Pink/Red
-  final Color _successColor = const Color(0xFF38ef7d); // Green
-  final Color _dangerColor = const Color(0xFFFF5E62); // Red
-  final Color _warningColor = const Color(0xFFFF9966); // Orange
-  final Color _cyanColor = const Color(0xFF00B4DB); // Cyan
-  final Color _purpleColor = const Color(0xFF8E2DE2); // Purple
+  final Color _primaryColor = const Color(0xFF6A82FB);
+  final Color _secondaryColor = const Color(0xFFFC5C7D);
+  final Color _successColor = const Color(0xFF38ef7d);
+  final Color _dangerColor = const Color(0xFFFF5E62);
+  final Color _warningColor = const Color(0xFFFF9966);
+  final Color _cyanColor = const Color(0xFF00B4DB);
+  final Color _purpleColor = const Color(0xFF8E2DE2);
 
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
   Color get _cardBg => Theme.of(context).cardColor;
@@ -203,6 +208,16 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
         );
       }),
       actions: [
+        // 🔹 ICON BUTTON MENUJU PARTICIPANT MANAGEMENT
+        IconButton(
+          onPressed: () => AppRoutes.pushScreen(
+            context: context,
+            child: CompetitionParticipantManagementScreen(
+              competitionId: widget.competitionId,
+            ),
+          ),
+          icon: Icon(Remix.group_line, size: 20, color: _textSub),
+        ),
         IconButton(
           onPressed: _shareEvent,
           icon: Icon(Remix.share_line, size: 20, color: _textSub),
@@ -304,16 +319,12 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
     }
   }
 
-  // ===========================================================================
-  // 1. OVERVIEW TAB
-  // ===========================================================================
   Widget _buildOverviewSliver(bool isDesktop) {
     final comp = controller.competition.value!;
     return SliverToBoxAdapter(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 🔹 Layout responsif & seimbang untuk info card
           if (isDesktop)
             Row(
               children: [
@@ -377,7 +388,6 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
     );
   }
 
-  // 🔹 INFO CARD (Diperbarui agar lebih rapi)
   Widget _buildInfoCard({required IconData icon, required Color iconColor, required String title, required String value}) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
@@ -412,14 +422,13 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
     );
   }
 
-  // 🔹 KARTU CUSTOM PAINTER UNTUK PRIZE POOL
   Widget _buildCustomPrizePoolCard(PublicCompetitionModel comp) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
         gradient: LinearGradient(
-          colors: [_warningColor, _secondaryColor], // Orange ke Pink
+          colors: [_warningColor, _secondaryColor],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -477,7 +486,6 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
         border: Border.all(color: _borderColor),
         boxShadow: [if (!_isDark) BoxShadow(color: _primaryColor.withOpacity(0.05), blurRadius: 20, offset: const Offset(0, 10))],
       ),
-      // 🔹 Obx HARUS membungkus seluruh pengambilan data agar reaktif
       child: Obx(() {
         final comp = controller.competition.value;
         if (comp == null) return const SizedBox.shrink();
@@ -613,9 +621,6 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
     );
   }
 
-  // ===========================================================================
-  // 2. STAGES TAB (COMPACT TIMELINE)
-  // ===========================================================================
   Widget _buildStagesSliver() {
     return Obx(() {
       if (controller.stages.isEmpty) {
@@ -668,9 +673,6 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
   }
 }
 
-// -----------------------------------------------------------------------------
-// CUSTOM PAINTER UNTUK BACKGROUND KARTU PRIZE POOL
-// -----------------------------------------------------------------------------
 class _PrizePoolBackgroundPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
@@ -678,13 +680,9 @@ class _PrizePoolBackgroundPainter extends CustomPainter {
       ..color = Colors.white.withOpacity(0.1)
       ..style = PaintingStyle.fill;
 
-    // Ornamen Lingkaran Sudut Kanan Atas
     canvas.drawCircle(Offset(size.width, 0), size.height * 0.8, paint);
-
-    // Ornamen Lingkaran Sudut Kiri Bawah
     canvas.drawCircle(Offset(0, size.height), size.height * 0.5, paint);
 
-    // Efek Sorotan Cahaya Diagonal
     final path = Path()
       ..moveTo(size.width * 0.4, 0)
       ..lineTo(size.width * 0.6, 0)
@@ -699,9 +697,6 @@ class _PrizePoolBackgroundPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-// -----------------------------------------------------------------------------
-// SLIVER DELEGATE UNTUK PINNED TABBAR
-// -----------------------------------------------------------------------------
 class _SliverAppBarDelegate extends SliverPersistentHeaderDelegate {
   _SliverAppBarDelegate(this._tabBar, this.backgroundColor);
   final TabBar _tabBar;
@@ -721,9 +716,6 @@ class _SliverAppBarDelegate extends SliverPersistentHeaderDelegate {
   bool shouldRebuild(_SliverAppBarDelegate oldDelegate) => false;
 }
 
-// =====================================================================
-// COMPACT STAGE TIMELINE CARD (CLICKABLE)
-// =====================================================================
 class _TimelineStageCard extends StatelessWidget {
   final CompetitionStageModel stage;
   final int index;
@@ -938,9 +930,6 @@ class _TimelineStageCard extends StatelessWidget {
   }
 }
 
-// -----------------------------------------------------------------------------
-// PAINTER UNTUK TIMELINE VERTIKAL DENGAN NODE
-// -----------------------------------------------------------------------------
 class _VerticalTimelinePainter extends CustomPainter {
   final bool isLast;
   final Color lineColor;

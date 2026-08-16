@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/models/marketplace/competition/competition_team_model.dart';
 import 'package:skulhub/models/marketplace/competition/stage_room_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
@@ -81,12 +82,20 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
           'ARENA MANAGEMENT',
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.0, color: _textMain),
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Approve All Arenas',
+            icon: Icon(Remix.check_double_line, color: _primaryColor, size: 22),
+            onPressed: () => _confirmBatchApprove(),
+          ),
+          const SizedBox(width: 8),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: _dangerColor,
         foregroundColor: Colors.white,
         icon: const Icon(Remix.add_line, size: 18),
-        label: const Text('Add Arena', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+        label: const Text('Generate Arena', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
         onPressed: () => _showAddRoomDialog(),
       ),
       body: StreamBuilder<List<StageRoomModel>>(
@@ -263,15 +272,19 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
 
   Widget _buildMetricsDashboard(List<StageRoomModel> rooms) {
     return Obx(() {
-      final totalEligible = controller.participantsMap.length;
-      final unassignedCount = controller.unassignedParticipants.length;
+      final isTeamBased = controller.stage.value?.isTeamBased ?? false;
+
+      final totalEligible = isTeamBased ? controller.teamsMap.values.where((t) => t.registrationStatus == TeamRegistrationStatus.approved).length : controller.participantsMap.length;
+
+      final unassignedCount = isTeamBased ? controller.teamsMap.values.where((t) => t.registrationStatus == TeamRegistrationStatus.approved && !rooms.any((r) => r.participants?.any((p) => p.participantId == t.id) ?? false)).length : controller.unassignedParticipants.length;
+
       final assignedCount = totalEligible - unassignedCount;
       final totalRooms = rooms.length;
 
       final cards = [
         _buildMetricCard('Total Arenas', totalRooms.toString(), Remix.radar_line, _dangerColor),
-        _buildMetricCard('Eligible Users', totalEligible.toString(), Remix.group_line, Colors.blueGrey),
-        _buildMetricCard('Assigned', assignedCount.toString(), Remix.sword_fill, _successColor),
+        _buildMetricCard('Eligible Entities', totalEligible.toString(), Remix.group_line, Colors.blueGrey),
+        _buildMetricCard('Deployed', assignedCount.toString(), Remix.sword_fill, _successColor),
         _buildMetricCard('Standby', unassignedCount.toString(), Remix.loader_4_line, _warningColor),
       ];
 
@@ -388,6 +401,9 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
   }
 
   Widget _buildOrphanedItem(CompetitionParticipantModel p) {
+    final isTeamBased = controller.stage.value?.isTeamBased ?? false;
+    final teamLog = p.assignedTeams?.firstWhereOrNull((t) => t.stageId == widget.stageId);
+
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
@@ -410,14 +426,14 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  p.name ?? 'Unknown',
+                  isTeamBased ? (teamLog?.teamName ?? 'Lone Wolf') : (p.name ?? 'Unknown'),
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  p.schoolName ?? 'No Institution',
+                  isTeamBased ? 'Leader: ${p.name}' : (p.schoolName ?? 'No Institution'),
                   style: TextStyle(fontSize: 11, color: _textSub),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -429,7 +445,7 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(color: _warningColor.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
             child: Text(
-              'Awaiting Arena',
+              'Standby',
               style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: _warningColor),
             ),
           ),
@@ -438,8 +454,72 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
     );
   }
 
+  void _confirmBatchApprove() {
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: _cardBg,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: _borderColor),
+        ),
+        insetPadding: const EdgeInsets.all(16),
+        child: Container(
+          width: 500,
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Remix.check_double_line, color: _primaryColor),
+                  const SizedBox(width: 10),
+                  Text(
+                    'Batch Approve',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _textMain),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text('Apakah Anda yakin ingin menyetujui (APPROVE) semua arena sekaligus? Tindakan ini akan mengizinkan peserta mengakses arena-arena tersebut.', style: TextStyle(fontSize: 12, color: _textSub, height: 1.5)),
+              const SizedBox(height: 24),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: Text(
+                      'Batal',
+                      style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, fontSize: 12),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _primaryColor,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      controller.batchApproveRooms(context);
+                    },
+                    child: const Text(
+                      'Approve Semua',
+                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _showAddRoomDialog() {
-    final nameCtrl = TextEditingController(text: 'Arena');
     final defaultCapacity = controller.stage.value?.roomCapacity ?? 2;
     int capacity = defaultCapacity;
     int count = 1;
@@ -467,32 +547,12 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Create & Generate Arenas',
+                  'Generate Arenas',
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _textMain),
                 ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: nameCtrl,
-                  style: TextStyle(fontSize: 13, color: _textMain, fontWeight: FontWeight.w500),
-                  decoration: InputDecoration(
-                    labelText: 'Nama Dasar Arena',
-                    hintText: 'Contoh: Arena',
-                    labelStyle: TextStyle(fontSize: 12, color: _textSub),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide(color: _borderColor),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide(color: _borderColor),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide(color: _dangerColor),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
+                Text('Sistem akan secara otomatis men-generate nama arena menggunakan kombinasi kode alfanumerik yang unik.', style: TextStyle(fontSize: 11, color: _textSub)),
+                const SizedBox(height: 24),
                 Row(
                   children: [
                     Expanded(
@@ -562,7 +622,7 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
                         'Auto-Deploy Entities',
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _textMain),
                       ),
-                      subtitle: Text('Otomatis distribusikan entitas (Regu/Individu) yang menunggu ke dalam arena.', style: TextStyle(fontSize: 11, color: _textSub)),
+                      subtitle: Text('Otomatis distribusikan entitas yang menunggu ke dalam arena.', style: TextStyle(fontSize: 11, color: _textSub)),
                       onChanged: (val) => controller.isAutoAssign.value = val ?? false,
                     ),
                   ),
@@ -586,12 +646,16 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
                       onPressed: () {
-                        if (nameCtrl.text.trim().isEmpty || count < 1 || capacity < 1) return;
+                        if (count < 1 || capacity < 1) return;
                         Navigator.pop(ctx);
-                        controller.batchGenerateRooms(context, nameCtrl.text.trim(), count, capacity, controller.isAutoAssign.value);
+                        if (count == 1) {
+                          controller.addRoom(context, capacity);
+                        } else {
+                          controller.batchGenerateRooms(context, count, capacity, controller.isAutoAssign.value);
+                        }
                       },
                       child: const Text(
-                        'Buat Arena',
+                        'Generate',
                         style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
                       ),
                     ),
@@ -752,23 +816,11 @@ class _RoomCardWidgetState extends State<_RoomCardWidget> {
                             side: BorderSide(color: widget.borderColor),
                           ),
                           onSelected: (val) {
-                            if (val == 'edit') {
-                              _showEditRoomNameDialog(room);
-                            } else if (val == 'delete') {
+                            if (val == 'delete') {
                               _confirmDeleteRoom(room);
                             }
                           },
                           itemBuilder: (context) => [
-                            const PopupMenuItem(
-                              value: 'edit',
-                              child: Row(
-                                children: [
-                                  Icon(Remix.edit_box_line, size: 14),
-                                  SizedBox(width: 10),
-                                  Text('Edit Name', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
-                                ],
-                              ),
-                            ),
                             const PopupMenuItem(
                               value: 'delete',
                               child: Row(
@@ -946,87 +998,6 @@ class _RoomCardWidgetState extends State<_RoomCardWidget> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  void _showEditRoomNameDialog(StageRoomModel room) {
-    final nameCtrl = TextEditingController(text: room.roomName);
-
-    showDialog(
-      context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: widget.cardBg,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: widget.borderColor),
-        ),
-        insetPadding: const EdgeInsets.all(16),
-        child: Container(
-          width: 500,
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Edit Arena Name',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: widget.textMain),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: nameCtrl,
-                style: TextStyle(fontSize: 13, color: widget.textMain, fontWeight: FontWeight.w500),
-                decoration: InputDecoration(
-                  labelText: 'Nama Arena Baru',
-                  labelStyle: TextStyle(fontSize: 12, color: widget.textSub),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: widget.borderColor),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: widget.borderColor),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: widget.dangerColor),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: Text(
-                      'Batal',
-                      style: TextStyle(color: widget.textSub, fontWeight: FontWeight.w600, fontSize: 12),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: widget.dangerColor,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    ),
-                    onPressed: () {
-                      if (nameCtrl.text.trim().isEmpty) return;
-                      Navigator.pop(ctx);
-                      widget.controller.updateRoomName(context, room.id!, nameCtrl.text.trim());
-                    },
-                    child: const Text(
-                      'Simpan',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -1384,14 +1355,7 @@ class _AddRoomMemberBottomSheetState extends State<_AddRoomMemberBottomSheet> {
   }
 
   void _loadAvailableParticipants() {
-    final allParticipants = widget.controller.getAllAvailableParticipants();
-
-    // Peserta yang belum punya arena
-    _availableParticipants = allParticipants.where((p) {
-      final log = p.stageLogs?.firstWhereOrNull((l) => l.stageId == widget.stageId);
-      return log?.roomId == null || log!.roomId!.isEmpty;
-    }).toList();
-
+    _availableParticipants = widget.controller.unassignedParticipants;
     _filteredParticipants = List.from(_availableParticipants);
   }
 

@@ -1,9 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:skulhub/utils/helpers/enum_helper.dart';
 
-// ==========================================
-// 🔹 Definisi Enum
-// ==========================================
 enum ParticipantStageStatus {
   pending,
   ready,
@@ -21,20 +18,12 @@ enum SurvivalStatus {
   winner,
 }
 
-// ==========================================
-// Sub-Model: Referensi Tim Peserta (Per Stage)
-// Bertindak sebagai "Foreign Key" ke collection 'teams'
-// ==========================================
 class ParticipantTeamModel {
   final String? stageId;
-  final String? teamId; // 🔹 Merujuk langsung ke Document ID di collection 'teams'
-  final String? teamName; // 🔹 Denormalisasi ringan agar UI tidak perlu fetch data tim terus-menerus
+  final String? teamId;
+  final String? teamName;
 
-  ParticipantTeamModel({
-    this.stageId,
-    this.teamId,
-    this.teamName,
-  });
+  ParticipantTeamModel({this.stageId, this.teamId, this.teamName});
 
   factory ParticipantTeamModel.fromMap(Map<String, dynamic> data) {
     return ParticipantTeamModel(
@@ -45,19 +34,12 @@ class ParticipantTeamModel {
   }
 
   Map<String, dynamic> toMap() {
-    final Map<String, dynamic> map = {
-      'stage_id': stageId,
-      'team_id': teamId,
-      'team_name': teamName,
-    };
+    final Map<String, dynamic> map = {'stage_id': stageId, 'team_id': teamId, 'team_name': teamName};
     map.removeWhere((key, value) => value == null);
     return map;
   }
 }
 
-// ==========================================
-// Sub-Model: Log Historis Peserta (Per Stage)
-// ==========================================
 class ParticipantStageLogModel {
   final String? stageId;
   final int? stageOrder;
@@ -66,6 +48,7 @@ class ParticipantStageLogModel {
   final int? completionTimeSeconds;
   final String? submissionUrl;
   final ParticipantStageStatus? status;
+  final String? note; // 🔹 DITAMBAHKAN: Catatan khusus untuk stage ini
   final Timestamp? completedAt;
   final String? examSessionId;
 
@@ -77,6 +60,7 @@ class ParticipantStageLogModel {
     this.completionTimeSeconds,
     this.submissionUrl,
     this.status = ParticipantStageStatus.pending,
+    this.note,
     this.completedAt,
     this.examSessionId,
   });
@@ -100,6 +84,7 @@ class ParticipantStageLogModel {
       completionTimeSeconds: data['completion_time_seconds'] as int?,
       submissionUrl: data['submission_url'] as String?,
       status: participantStageStatusEnum(data['status'] as String?) ?? ParticipantStageStatus.pending,
+      note: data['note'] as String?, // 🔹 DITAMBAHKAN
       completedAt: safeTimestamp(data['completed_at']),
       examSessionId: data['exam_session_id'] as String?,
     );
@@ -114,6 +99,7 @@ class ParticipantStageLogModel {
       'completion_time_seconds': completionTimeSeconds,
       'submission_url': submissionUrl,
       'status': participantStageStatusString(status),
+      'note': note, // 🔹 DITAMBAHKAN
       'completed_at': completedAt,
       'exam_session_id': examSessionId,
     };
@@ -129,6 +115,7 @@ class ParticipantStageLogModel {
     int? completionTimeSeconds,
     String? submissionUrl,
     ParticipantStageStatus? status,
+    String? note,
     Timestamp? completedAt,
     String? examSessionId,
   }) {
@@ -140,6 +127,7 @@ class ParticipantStageLogModel {
       completionTimeSeconds: completionTimeSeconds ?? this.completionTimeSeconds,
       submissionUrl: submissionUrl ?? this.submissionUrl,
       status: status ?? this.status,
+      note: note ?? this.note, // 🔹 DITAMBAHKAN
       completedAt: completedAt ?? this.completedAt,
       examSessionId: examSessionId ?? this.examSessionId,
     );
@@ -149,28 +137,23 @@ class ParticipantStageLogModel {
   static String? participantStageStatusString(ParticipantStageStatus? value) => EnumHelper.mapEnumKey(ParticipantStageStatus.values)[value];
 }
 
-// ==========================================
-// Main Model: Peserta Lomba
-// ==========================================
 class CompetitionParticipantModel {
   final String? id;
   final String? userId;
-
   final String? participantNumber;
   final String? name;
   final String? email;
   final String? avatarUrl;
   final String? schoolId;
   final String? schoolName;
-
-  // 🔹 PENGELOMPOKAN TIM PER STAGE (Menyimpan daftar tim yang pernah diikuti di berbagai stage)
   final List<ParticipantTeamModel>? assignedTeams;
-
   final int? currentStage;
+
   final SurvivalStatus? survivalStatus;
+  final String? statusNote; // 🔹 DITAMBAHKAN: Catatan status global (Misal: Didiskualifikasi karena kecurangan)
+
   final double? accumulativeScore;
   final List<ParticipantStageLogModel>? stageLogs;
-
   final Timestamp? joinedAt;
   final Timestamp? eliminatedAt;
 
@@ -186,6 +169,7 @@ class CompetitionParticipantModel {
     this.assignedTeams,
     this.currentStage = 1,
     this.survivalStatus = SurvivalStatus.alive,
+    this.statusNote,
     this.accumulativeScore = 0.0,
     this.stageLogs,
     this.joinedAt,
@@ -227,6 +211,7 @@ class CompetitionParticipantModel {
       assignedTeams: parsedTeams,
       currentStage: data['current_stage'] as int? ?? 1,
       survivalStatus: survivalStatusEnum(data['survival_status'] as String?) ?? SurvivalStatus.alive,
+      statusNote: data['status_note'] as String?, // 🔹 DITAMBAHKAN
       accumulativeScore: (data['accumulative_score'] as num?)?.toDouble() ?? 0.0,
       stageLogs: parsedLogs,
       joinedAt: safeTimestamp(data['joined_at']),
@@ -246,6 +231,7 @@ class CompetitionParticipantModel {
       'assigned_teams': assignedTeams?.map((t) => t.toMap()).toList(),
       'current_stage': currentStage,
       'survival_status': survivalStatusString(survivalStatus),
+      'status_note': statusNote, // 🔹 DITAMBAHKAN
       'accumulative_score': accumulativeScore,
       'stage_logs': stageLogs?.map((log) => log.toMap()).toList(),
       'joined_at': joinedAt ?? FieldValue.serverTimestamp(),
@@ -267,6 +253,7 @@ class CompetitionParticipantModel {
     List<ParticipantTeamModel>? assignedTeams,
     int? currentStage,
     SurvivalStatus? survivalStatus,
+    String? statusNote,
     double? accumulativeScore,
     List<ParticipantStageLogModel>? stageLogs,
     Timestamp? joinedAt,
@@ -284,6 +271,7 @@ class CompetitionParticipantModel {
       assignedTeams: assignedTeams ?? this.assignedTeams,
       currentStage: currentStage ?? this.currentStage,
       survivalStatus: survivalStatus ?? this.survivalStatus,
+      statusNote: statusNote ?? this.statusNote, // 🔹 DITAMBAHKAN
       accumulativeScore: accumulativeScore ?? this.accumulativeScore,
       stageLogs: stageLogs ?? this.stageLogs,
       joinedAt: joinedAt ?? this.joinedAt,

@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:skulhub/models/marketplace/competition/competition_team_model.dart';
+import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
+import 'package:skulhub/models/marketplace/competition/competition_stage_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
+import 'dart:math';
 
 class CompetitionTeamManagementController extends GetxController {
   final String competitionId;
@@ -16,6 +19,69 @@ class CompetitionTeamManagementController extends GetxController {
 
   final dbRefs = Get.find<FirestoreReferences>();
   final isLoading = false.obs;
+
+  final stage = Rxn<CompetitionStageModel>();
+
+  // 🔹 State UI
+  final searchQuery = ''.obs;
+  final selectedFilter = 'ALL'.obs;
+  final isAutoAssign = false.obs;
+
+  final participantsMap = <String, CompetitionParticipantModel>{}.obs;
+
+  @override
+  void onInit() {
+    super.onInit();
+    _fetchStage();
+    _listenToParticipants();
+  }
+
+  Future<void> _fetchStage() async {
+    try {
+      final doc = await dbRefs.competitionStageRef(competitionId).doc(stageId).get();
+      if (doc.exists) {
+        stage.value = CompetitionStageModel.fromFirestore(doc);
+      }
+    } catch (e) {
+      debugPrint('Error fetching stage: $e');
+    }
+  }
+
+  Future<void> _listenToParticipants() async {
+    try {
+      final stageDoc = await dbRefs.competitionStageRef(competitionId).doc(stageId).get();
+      if (!stageDoc.exists) return;
+
+      final currentStage = CompetitionStageModel.fromFirestore(stageDoc);
+      final bool requirePrev = currentStage.requirePreviousStage ?? false;
+      final String? prevStageId = currentStage.prerequisiteStageId;
+
+      dbRefs.competitionParticipantRef(competitionId).snapshots().listen((snapshot) {
+        final map = <String, CompetitionParticipantModel>{};
+
+        for (var doc in snapshot.docs) {
+          final p = CompetitionParticipantModel.fromFirestore(doc);
+
+          if (p.survivalStatus != SurvivalStatus.alive) continue;
+
+          if (requirePrev && prevStageId != null && prevStageId.isNotEmpty) {
+            final prevLog = p.stageLogs?.firstWhereOrNull((log) => log.stageId == prevStageId);
+
+            if (prevLog == null || prevLog.status != ParticipantStageStatus.passed) {
+              continue;
+            }
+          }
+
+          if (p.id != null) {
+            map[p.id!] = p;
+          }
+        }
+        participantsMap.value = map;
+      });
+    } catch (e) {
+      debugPrint('Error listening to participants: $e');
+    }
+  }
 
   Stream<List<CompetitionTeamModel>> getTeamsStream() {
     return dbRefs.competitionTeamRef(competitionId, stageId).snapshots().map((snapshot) {
@@ -31,7 +97,14 @@ class CompetitionTeamManagementController extends GetxController {
     });
   }
 
-  // 🔹 Menambahkan parameter BuildContext untuk AppSnackbar
+  // 🔹 Mendapatkan daftar peserta yang belum memiliki tim
+  List<CompetitionParticipantModel> get unassignedParticipants {
+    return participantsMap.values.where((p) {
+      final existingTeam = p.assignedTeams?.firstWhereOrNull((t) => t.stageId == stageId);
+      return existingTeam == null;
+    }).toList();
+  }
+
   Future<void> updateTeamRegistrationStatus(BuildContext context, String teamId, TeamRegistrationStatus newStatus) async {
     isLoading.value = true;
     try {
@@ -40,7 +113,7 @@ class CompetitionTeamManagementController extends GetxController {
       });
 
       if (context.mounted) {
-        AppSnackbar.success(context, 'Status regu berhasil diubah menjadi ${newStatus.name.toUpperCase()}');
+        AppSnackbar.success(context, 'Status regu berhasil diubah.');
       }
     } catch (e) {
       if (context.mounted) {
@@ -51,16 +124,293 @@ class CompetitionTeamManagementController extends GetxController {
     }
   }
 
-  Future<void> removeTeamMember(BuildContext context, String teamId, String memberId) async {
+  Future<void> deleteTeam(BuildContext context, CompetitionTeamModel team) async {
+    isLoading.value = true;
+    try {
+      final members = team.memberIds ?? [];
+
+      await FirebaseFirestore.instance.runTransaction((transaction) async {
+        for (String memberId in members) {
+          final participantRef = dbRefs.competitionParticipantRef(competitionId).doc(memberId);
+          final partSnap = await transaction.get(participantRef);
+
+          if (partSnap.exists) {
+            final pData = CompetitionParticipantModel.fromFirestore(partSnap);
+            List<ParticipantTeamModel> updatedTeams = List.from(pData.assignedTeams ?? []);
+            updatedTeams.removeWhere((t) => t.stageId == stageId && t.teamId == team.id);
+
+            transaction.update(participantRef, {
+              'assigned_teams': updatedTeams.map((e) => e.toMap()).toList(),
+            });
+          }
+        }
+
+        final teamRef = dbRefs.competitionTeamRef(competitionId, stageId).doc(team.id);
+        transaction.delete(teamRef);
+      });
+
+      if (context.mounted) {
+        AppSnackbar.success(context, 'Regu berhasil dihapus.');
+      }
+    } catch (e) {
+      debugPrint('Error deleting team: $e');
+      if (context.mounted) {
+        AppSnackbar.error(context, 'Gagal menghapus regu.');
+      }
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  Future<void> updateTeamName(BuildContext context, String teamId, String newName) async {
+    isLoading.value = true;
     try {
       await dbRefs.competitionTeamRef(competitionId, stageId).doc(teamId).update({
-        'member_ids': FieldValue.arrayRemove([memberId]),
+        'name': newName,
       });
+
+      if (context.mounted) {
+        AppSnackbar.success(context, 'Nama regu diperbarui.');
+      }
+    } catch (e) {
+      if (context.mounted) {
+        AppSnackbar.error(context, 'Gagal mengubah nama.');
+      }
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  String _generateTeamCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    return String.fromCharCodes(
+      Iterable.generate(6, (_) => chars.codeUnitAt(Random().nextInt(chars.length))),
+    );
+  }
+
+  Future<void> batchGenerateTeams(BuildContext context, String baseName, int teamCount, int capacity, bool autoAssign) async {
+    isLoading.value = true;
+    try {
+      final firestore = FirebaseFirestore.instance;
+      WriteBatch batch = firestore.batch();
+      int operationCount = 0;
+
+      Future<void> commitBatch() async {
+        if (operationCount > 0) {
+          await batch.commit();
+          batch = firestore.batch();
+          operationCount = 0;
+        }
+      }
+
+      List<CompetitionParticipantModel> availableParts = [];
+      if (autoAssign) {
+        availableParts = unassignedParticipants;
+        availableParts.shuffle();
+      }
+
+      int partIndex = 0;
+
+      for (int i = 0; i < teamCount; i++) {
+        final teamCode = _generateTeamCode();
+        final teamRef = dbRefs.competitionTeamRef(competitionId, stageId).doc();
+
+        final teamName = teamCount == 1 ? baseName : '$baseName ${i + 1}';
+
+        List<String> assignedIds = [];
+        String? leaderId;
+
+        if (autoAssign) {
+          while (assignedIds.length < capacity && partIndex < availableParts.length) {
+            final p = availableParts[partIndex];
+            assignedIds.add(p.id!);
+            if (leaderId == null) leaderId = p.id;
+
+            final pRef = dbRefs.competitionParticipantRef(competitionId).doc(p.id!);
+            List<ParticipantTeamModel> pTeams = List.from(p.assignedTeams ?? []);
+            pTeams.add(ParticipantTeamModel(stageId: stageId, teamId: teamRef.id, teamName: teamName));
+
+            batch.update(pRef, {
+              'assigned_teams': pTeams.map((e) => e.toMap()).toList(),
+            });
+            operationCount++;
+            if (operationCount >= 490) await commitBatch();
+
+            partIndex++;
+          }
+        }
+
+        final isFull = assignedIds.length >= capacity;
+
+        final newTeam = CompetitionTeamModel(
+          id: teamRef.id,
+          stageId: stageId,
+          name: teamName,
+          joinCode: teamCode,
+          leaderId: leaderId,
+          memberIds: assignedIds,
+          maxMembers: capacity,
+          accumulativeScore: 0.0,
+          registrationStatus: isFull ? TeamRegistrationStatus.locked : TeamRegistrationStatus.open,
+          createdAt: Timestamp.now(),
+        );
+
+        batch.set(teamRef, newTeam.toFirestore());
+        operationCount++;
+        if (operationCount >= 490) await commitBatch();
+      }
+
+      await commitBatch();
+
+      if (context.mounted) {
+        AppSnackbar.success(context, 'Regu berhasil di-generate.');
+      }
+    } catch (e) {
+      if (context.mounted) {
+        AppSnackbar.error(context, 'Gagal memproses regu.');
+      }
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  Future<void> removeTeamMember(BuildContext context, String teamId, String memberId) async {
+    isLoading.value = true;
+    try {
+      await FirebaseFirestore.instance.runTransaction((transaction) async {
+        final teamRef = dbRefs.competitionTeamRef(competitionId, stageId).doc(teamId);
+        final participantRef = dbRefs.competitionParticipantRef(competitionId).doc(memberId);
+
+        final partSnap = await transaction.get(participantRef);
+        final teamSnap = await transaction.get(teamRef);
+
+        if (!teamSnap.exists) throw Exception('Regu tidak ditemukan');
+        final currentTeamData = CompetitionTeamModel.fromFirestore(teamSnap);
+
+        List<String> currentMembers = List.from(currentTeamData.memberIds ?? []);
+        currentMembers.remove(memberId);
+
+        String? newLeaderId = currentTeamData.leaderId;
+        if (currentTeamData.leaderId == memberId) {
+          newLeaderId = currentMembers.isNotEmpty ? currentMembers.first : null;
+        }
+
+        transaction.update(teamRef, {
+          'member_ids': currentMembers,
+          'leader_id': newLeaderId,
+          'registration_status': currentTeamData.registrationStatus == TeamRegistrationStatus.locked ? CompetitionTeamModel.teamRegistrationStatusString(TeamRegistrationStatus.open) : CompetitionTeamModel.teamRegistrationStatusString(currentTeamData.registrationStatus),
+        });
+
+        if (partSnap.exists) {
+          final pData = CompetitionParticipantModel.fromFirestore(partSnap);
+          List<ParticipantTeamModel> updatedTeams = List.from(pData.assignedTeams ?? []);
+
+          updatedTeams.removeWhere((t) => t.stageId == stageId && t.teamId == teamId);
+
+          transaction.update(participantRef, {
+            'assigned_teams': updatedTeams.map((e) => e.toMap()).toList(),
+          });
+        }
+      });
+
+      if (context.mounted) {
+        AppSnackbar.success(context, 'Peserta dikeluarkan.');
+      }
     } catch (e) {
       debugPrint('Error removing member: $e');
       if (context.mounted) {
-        AppSnackbar.error(context, 'Gagal mengeluarkan anggota dari regu.');
+        AppSnackbar.error(context, 'Gagal mengeluarkan peserta.');
       }
+    } finally {
+      isLoading.value = false;
     }
+  }
+
+  Future<void> changeTeamLeader(BuildContext context, String teamId, String newLeaderId) async {
+    isLoading.value = true;
+    try {
+      await dbRefs.competitionTeamRef(competitionId, stageId).doc(teamId).update({
+        'leader_id': newLeaderId,
+      });
+
+      if (context.mounted) {
+        AppSnackbar.success(context, 'Ketua regu diubah.');
+      }
+    } catch (e) {
+      if (context.mounted) {
+        AppSnackbar.error(context, 'Gagal mengubah ketua.');
+      }
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  Future<void> addOrMoveParticipantToTeam(BuildContext context, String targetTeamId, String participantId) async {
+    isLoading.value = true;
+    try {
+      await FirebaseFirestore.instance.runTransaction((transaction) async {
+        final targetTeamRef = dbRefs.competitionTeamRef(competitionId, stageId).doc(targetTeamId);
+        final targetTeamSnap = await transaction.get(targetTeamRef);
+
+        if (!targetTeamSnap.exists) throw Exception('Regu tujuan tidak ditemukan.');
+        final targetTeam = CompetitionTeamModel.fromFirestore(targetTeamSnap);
+
+        final currentCount = targetTeam.memberIds?.length ?? 0;
+        final maxCapacity = targetTeam.maxMembers ?? 5;
+        if (currentCount >= maxCapacity) {
+          throw Exception('Regu penuh.');
+        }
+
+        final participantRef = dbRefs.competitionParticipantRef(competitionId).doc(participantId);
+        final partSnap = await transaction.get(participantRef);
+        if (!partSnap.exists) throw Exception('Peserta tidak ditemukan.');
+
+        final pData = CompetitionParticipantModel.fromFirestore(partSnap);
+        List<ParticipantTeamModel> pTeams = List.from(pData.assignedTeams ?? []);
+
+        final existingTeamRef = pTeams.firstWhereOrNull((t) => t.stageId == stageId);
+
+        if (existingTeamRef != null) {
+          throw Exception('Akses ditolak. Peserta ini sudah bergabung di regu lain.');
+        }
+
+        List<String> newMembers = List.from(targetTeam.memberIds ?? []);
+        newMembers.add(participantId);
+
+        String? newLeaderId = targetTeam.leaderId;
+        if (newLeaderId == null || newLeaderId.isEmpty) {
+          newLeaderId = participantId;
+        }
+
+        final isNowFull = newMembers.length >= maxCapacity;
+        final newRegStatus = isNowFull && targetTeam.registrationStatus == TeamRegistrationStatus.open ? TeamRegistrationStatus.locked : targetTeam.registrationStatus;
+
+        transaction.update(targetTeamRef, {
+          'member_ids': newMembers,
+          'leader_id': newLeaderId,
+          'registration_status': CompetitionTeamModel.teamRegistrationStatusString(newRegStatus),
+        });
+
+        pTeams.add(ParticipantTeamModel(stageId: stageId, teamId: targetTeamId, teamName: targetTeam.name));
+        transaction.update(participantRef, {
+          'assigned_teams': pTeams.map((e) => e.toMap()).toList(),
+        });
+      });
+
+      if (context.mounted) {
+        AppSnackbar.success(context, 'Peserta ditugaskan.');
+      }
+    } catch (e) {
+      debugPrint('Error assigning member: $e');
+      if (context.mounted) {
+        AppSnackbar.error(context, e.toString().replaceAll('Exception: ', ''));
+      }
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  List<CompetitionParticipantModel> getAllAvailableParticipants() {
+    return participantsMap.values.toList();
   }
 }

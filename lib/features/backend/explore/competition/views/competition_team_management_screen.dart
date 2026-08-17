@@ -28,7 +28,7 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
 
   final Color _primaryColor = const Color(0xFF6A82FB);
   final Color _secondaryColor = const Color(0xFFFC5C7D);
-  final Color _successColor = const Color(0xFF38ef7d);
+  final Color _successColor = const Color(0xff0bce5a);
   final Color _warningColor = const Color(0xFFFF9966);
 
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;

@@ -26,7 +26,8 @@ class CompetitionTeamLobbyController extends GetxController {
   Stream<List<CompetitionTeamModel>> getAvailableTeamsStream() {
     return dbRefs.competitionTeamRef(competitionId, stageId).where('registration_status', isEqualTo: CompetitionTeamModel.teamRegistrationStatusString(TeamRegistrationStatus.open)).snapshots().map((snapshot) {
       final teams = snapshot.docs.map((doc) => CompetitionTeamModel.fromFirestore(doc)).toList();
-      // Urutkan berdasarkan waktu pembuatan terbaru
+
+      // 🔹 PERBAIKAN: Mengubah rooms.sort menjadi teams.sort
       teams.sort((a, b) {
         final timeA = a.createdAt?.millisecondsSinceEpoch ?? 0;
         final timeB = b.createdAt?.millisecondsSinceEpoch ?? 0;
@@ -118,13 +119,19 @@ class CompetitionTeamLobbyController extends GetxController {
         List<String> updatedMembers = List.from(members);
         updatedMembers.add(participantId);
 
+        // Jika regu kosong atau belum ada leader, tunjuk orang pertama ini sebagai leader otomatis
+        String? currentLeaderId = team.leaderId;
+        if (currentLeaderId == null || currentLeaderId.isEmpty || members.isEmpty) {
+          currentLeaderId = participantId;
+        }
+
         transaction.update(teamDocRef, {
           'member_ids': updatedMembers,
+          'leader_id': currentLeaderId,
           'registration_status': CompetitionTeamModel.teamRegistrationStatusString(isFull ? TeamRegistrationStatus.locked : TeamRegistrationStatus.open),
         });
 
         List<ParticipantTeamModel> updatedTeams = List.from(participant.assignedTeams ?? []);
-        // Menyematkan kode registrasi ke data personal participant
         updatedTeams.add(ParticipantTeamModel(stageId: stageId, teamId: teamDocRef.id, teamName: teamName, teamRegistrationCode: code));
 
         transaction.update(participantDocRef, {
@@ -132,13 +139,12 @@ class CompetitionTeamLobbyController extends GetxController {
         });
       });
 
-      // 🔹 Melempar Exception dari transaksi dengan rapi
       if (transactionError != null) {
         throw Exception(transactionError);
       }
 
       if (context.mounted) {
-        context.pop(); // Menutup halaman
+        context.pop();
         _showCustomDialog(context, 'SQUAD JOINED', 'Berhasil bergabung dengan regu.', isSuccess: true);
       }
     } catch (e) {
@@ -152,7 +158,6 @@ class CompetitionTeamLobbyController extends GetxController {
 
   void _showCustomDialog(BuildContext context, String title, String message, {bool isSuccess = false}) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    // Menggunakan warna biru/primary untuk team (konsisten dengan UI Team)
     final color = isSuccess ? const Color(0xFF6A82FB) : const Color(0xFFE56A63);
     final icon = isSuccess ? Remix.shield_check_line : Remix.error_warning_line;
 

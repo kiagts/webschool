@@ -67,7 +67,6 @@ class CompetitionMonitoringController extends GetxController {
   final participants = <String, CompetitionParticipantModel>{}.obs;
   final liveResults = <String, CompetitionStageResultModel>{}.obs;
 
-  // 🔹 FIX: Getter ini ditambahkan agar UI Screen bisa membaca seluruh partisipan
   List<CompetitionParticipantModel> get allStageParticipants => participants.values.toList();
 
   final sortBy = 'start_time'.obs;
@@ -182,7 +181,8 @@ class CompetitionMonitoringController extends GetxController {
       if (viewMode.value == 'team') {
         groupId = d.participant.assignedTeams?.firstWhereOrNull((t) => t.stageId == stageId)?.teamId ?? 'unassigned';
       } else if (viewMode.value == 'room') {
-        groupId = d.participant.stageLogs?.firstWhereOrNull((l) => l.stageId == stageId)?.roomId ?? 'unassigned';
+        // 🔹 FIX: Mengambil referensi dari assignedRooms, bukan dari stageLogs lagi.
+        groupId = d.participant.assignedRooms?.firstWhereOrNull((r) => r.stageId == stageId)?.roomId ?? 'unassigned';
       }
       tempMap.putIfAbsent(groupId, () => []).add(d);
     }
@@ -194,7 +194,9 @@ class CompetitionMonitoringController extends GetxController {
         if (viewMode.value == 'team') {
           title = teams[key]?.name ?? 'Squad $key';
         } else {
-          title = 'Arena / Room $key';
+          // 🔹 Jika ada roomName di participant model, kita gunakan, jika tidak pakai ID (atau logic dinamis lain)
+          final roomData = members.first.participant.assignedRooms?.firstWhereOrNull((r) => r.roomId == key);
+          title = roomData?.roomName ?? 'Arena / Room $key';
         }
       }
 
@@ -325,10 +327,12 @@ class CompetitionMonitoringController extends GetxController {
           List<ParticipantStageLogModel> updatedLogs = List.from(pData.stageLogs ?? []);
           final idx = updatedLogs.indexWhere((log) => log.stageId == stageId);
 
+          // 🔹 FIX: Menambahkan parameter note saat tindakan administratif dilakukan
+          final note = 'Suspended in Live Monitoring by Admin.';
           if (idx != -1) {
-            updatedLogs[idx] = updatedLogs[idx].copyWith(status: ParticipantStageStatus.eliminated);
+            updatedLogs[idx] = updatedLogs[idx].copyWith(status: ParticipantStageStatus.eliminated, note: note);
           } else {
-            updatedLogs.add(ParticipantStageLogModel(stageId: stageId, status: ParticipantStageStatus.eliminated));
+            updatedLogs.add(ParticipantStageLogModel(stageId: stageId, status: ParticipantStageStatus.eliminated, note: note));
           }
 
           transaction.update(partDocRef, {'stage_logs': updatedLogs.map((e) => e.toMap()).toList()});
@@ -361,10 +365,12 @@ class CompetitionMonitoringController extends GetxController {
           List<ParticipantStageLogModel> updatedLogs = List.from(pData.stageLogs ?? []);
           final idx = updatedLogs.indexWhere((log) => log.stageId == stageId);
 
+          // 🔹 FIX: Menambahkan parameter note
+          final note = 'Marked as Done in Live Monitoring by Admin.';
           if (idx != -1) {
-            updatedLogs[idx] = updatedLogs[idx].copyWith(status: ParticipantStageStatus.waiting);
+            updatedLogs[idx] = updatedLogs[idx].copyWith(status: ParticipantStageStatus.waiting, note: note);
           } else {
-            updatedLogs.add(ParticipantStageLogModel(stageId: stageId, status: ParticipantStageStatus.waiting));
+            updatedLogs.add(ParticipantStageLogModel(stageId: stageId, status: ParticipantStageStatus.waiting, note: note));
           }
 
           transaction.update(partDocRef, {'stage_logs': updatedLogs.map((e) => e.toMap()).toList()});
@@ -398,10 +404,12 @@ class CompetitionMonitoringController extends GetxController {
           List<ParticipantStageLogModel> updatedLogs = List.from(pData.stageLogs ?? []);
           final idx = updatedLogs.indexWhere((log) => log.stageId == stageId);
 
+          // 🔹 FIX: Menambahkan parameter note
+          final note = 'Reactivated in Live Monitoring by Admin.';
           if (idx != -1) {
-            updatedLogs[idx] = updatedLogs[idx].copyWith(status: ParticipantStageStatus.in_progress);
+            updatedLogs[idx] = updatedLogs[idx].copyWith(status: ParticipantStageStatus.in_progress, note: note);
           } else {
-            updatedLogs.add(ParticipantStageLogModel(stageId: stageId, status: ParticipantStageStatus.in_progress));
+            updatedLogs.add(ParticipantStageLogModel(stageId: stageId, status: ParticipantStageStatus.in_progress, note: note));
           }
 
           transaction.update(partDocRef, {'stage_logs': updatedLogs.map((e) => e.toMap()).toList()});

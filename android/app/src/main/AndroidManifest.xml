@@ -107,7 +107,7 @@
 
                 <data
                     android:scheme="https"
-                    android:host="link-mediasekolah.web.app"/>
+                    android:host="*.eduos.id"/>
             </intent-filter>
 
         </activity>

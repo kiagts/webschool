@@ -1,0 +1,255 @@
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:go_router/go_router.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
+import 'package:skulhub/models/marketplace/competition/competition_stage_model.dart';
+import 'package:skulhub/models/marketplace/competition/competition_team_model.dart';
+import 'package:skulhub/models/marketplace/competition/stage_room_model.dart';
+import 'package:skulhub/reference/firebase_reference.dart';
+
+class CompetitionRoomLobbyController extends GetxController {
+  final String competitionId;
+  final String stageId;
+  final String participantId;
+
+  CompetitionRoomLobbyController({
+    required this.competitionId,
+    required this.stageId,
+    required this.participantId,
+  });
+
+  final dbRefs = Get.find<FirestoreReferences>();
+  final isLoading = false.obs;
+  final joinCodeController = TextEditingController();
+
+  Stream<List<StageRoomModel>> getAvailableRoomsStream() {
+    return dbRefs.publicStageRoomRef(competitionId, stageId).where('status', isEqualTo: StageRoomModel.roomStatusString(RoomStatus.waiting)).where('registration_status', isEqualTo: StageRoomModel.roomRegistrationStatusString(RoomRegistrationStatus.open)).snapshots().map((snapshot) {
+      final rooms = snapshot.docs.map((doc) => StageRoomModel.fromFirestore(doc)).toList();
+      rooms.sort((a, b) {
+        final timeA = a.createdAt?.millisecondsSinceEpoch ?? 0;
+        final timeB = b.createdAt?.millisecondsSinceEpoch ?? 0;
+        return timeB.compareTo(timeA);
+      });
+      return rooms;
+    });
+  }
+
+  Future<void> joinRoom(BuildContext context, {String? targetRoomId}) async {
+    final code = targetRoomId ?? joinCodeController.text.trim().toUpperCase();
+
+    if (code.isEmpty || code.length < 6) {
+      _showCustomDialog(context, 'Invalid Code', 'Masukkan 6 digit kode arena yang valid.');
+      return;
+    }
+
+    isLoading.value = true;
+    try {
+      final roomRef = dbRefs.publicStageRoomRef(competitionId, stageId).doc(code);
+      final participantRef = dbRefs.competitionParticipantRef(competitionId).doc(participantId);
+      final stageDocRef = dbRefs.competitionStageRef(competitionId).doc(stageId);
+
+      // Variabel penampung error agar tidak menggunakan throw di dalam transaksi
+      String? transactionError;
+
+      await FirebaseFirestore.instance.runTransaction((transaction) async {
+        // ==========================================
+        // FASE 1: READ (Tarik semua data di awal)
+        // ==========================================
+        final stageDoc = await transaction.get(stageDocRef);
+        final roomDoc = await transaction.get(roomRef);
+        final participantDoc = await transaction.get(participantRef);
+
+        final stage = CompetitionStageModel.fromFirestore(stageDoc);
+        final isTeamBased = stage.isTeamBased ?? false;
+        final p = CompetitionParticipantModel.fromFirestore(participantDoc);
+
+        DocumentSnapshot? teamDoc;
+        CompetitionTeamModel? teamData;
+
+        if (isTeamBased) {
+          final currentTeam = p.assignedTeams?.firstWhereOrNull((t) => t.stageId == stageId);
+          if (currentTeam != null && currentTeam.teamId != null) {
+            teamDoc = await transaction.get(dbRefs.competitionTeamRef(competitionId, stageId).doc(currentTeam.teamId!));
+            if (teamDoc.exists) {
+              teamData = CompetitionTeamModel.fromFirestore(teamDoc);
+            }
+          }
+        }
+
+        // ==========================================
+        // FASE 2: VALIDASI (Tidak ada async/await/get di sini)
+        // ==========================================
+        if (!roomDoc.exists) {
+          transactionError = 'Arena dengan kode $code tidak ditemukan.';
+          return; // Langsung return (keluar closure) jika error
+        }
+
+        final room = StageRoomModel.fromFirestore(roomDoc);
+
+        if (room.registrationStatus == RoomRegistrationStatus.locked || room.registrationStatus == RoomRegistrationStatus.approved) {
+          transactionError = 'Pintu masuk Arena ini sudah ditutup (Locked/Approved).';
+          return;
+        }
+        if (room.status != RoomStatus.waiting) {
+          transactionError = 'Pertempuran di Arena ini sudah dimulai atau telah selesai.';
+          return;
+        }
+
+        final currentParticipants = room.participants ?? [];
+        final capacityLimit = room.roomCapacity ?? (isTeamBased ? 2 : 10);
+
+        if (currentParticipants.length >= capacityLimit) {
+          transactionError = 'Kapasitas Arena sudah penuh.';
+          return;
+        }
+
+        String entityId = p.id ?? '';
+        String entityName = p.name ?? 'Unknown Operative';
+        String? entityAvatar = p.avatarUrl;
+        String? entitySchool = p.schoolName;
+
+        if (isTeamBased) {
+          if (teamData == null) {
+            transactionError = 'Anda belum memiliki regu/tim untuk tahapan ini, atau data regu tidak ditemukan.';
+            return;
+          }
+
+          if (teamData.registrationStatus != TeamRegistrationStatus.approved) {
+            transactionError = 'Regu Anda belum di-Approve oleh Admin. Anda belum diizinkan masuk ke Arena.';
+            return;
+          }
+
+          entityId = teamData.id!;
+          entityName = teamData.name ?? 'Unknown Squad';
+          entityAvatar = null;
+          entitySchool = teamData.name;
+        }
+
+        if (currentParticipants.any((cp) => cp.participantId == entityId)) {
+          transactionError = isTeamBased ? 'Regu Anda sudah berada di dalam Arena ini.' : 'Anda sudah berada di dalam Arena ini.';
+          return;
+        }
+
+        // Siapkan data yang akan di-update
+        currentParticipants.add(
+          RoomParticipantSnapshot(
+            participantId: entityId,
+            userId: isTeamBased ? null : p.userId,
+            name: entityName,
+            avatarUrl: entityAvatar,
+            schoolName: entitySchool,
+            score: 0.0,
+            status: RoomParticipantStatus.ready,
+          ),
+        );
+
+        final isFull = currentParticipants.length >= capacityLimit;
+
+        List<ParticipantRoomModel> updatedRooms = List.from(p.assignedRooms ?? []);
+        final rIdx = updatedRooms.indexWhere((r) => r.stageId == stageId);
+        final newRoomRef = ParticipantRoomModel(
+          stageId: stageId,
+          roomId: code,
+          roomName: room.roomName,
+          roomRegistrationCode: code,
+        );
+
+        if (rIdx != -1) {
+          updatedRooms[rIdx] = newRoomRef;
+        } else {
+          updatedRooms.add(newRoomRef);
+        }
+
+        List<ParticipantStageLogModel> updatedLogs = List.from(p.stageLogs ?? []);
+        final idx = updatedLogs.indexWhere((log) => log.stageId == stageId);
+
+        if (idx != -1) {
+          updatedLogs[idx] = updatedLogs[idx].copyWith(status: ParticipantStageStatus.pending);
+        } else {
+          updatedLogs.add(ParticipantStageLogModel(stageId: stageId, status: ParticipantStageStatus.pending));
+        }
+
+        // ==========================================
+        // FASE 3: WRITE (Update seluruh data di akhir)
+        // ==========================================
+        transaction.update(roomRef, {
+          'participants': currentParticipants.map((e) => e.toMap()).toList(),
+          'registration_status': StageRoomModel.roomRegistrationStatusString(isFull ? RoomRegistrationStatus.locked : RoomRegistrationStatus.open),
+        });
+
+        transaction.update(participantRef, {'assigned_rooms': updatedRooms.map((e) => e.toMap()).toList(), 'stage_logs': updatedLogs.map((e) => e.toMap()).toList()});
+      });
+
+      // 🔹 Lempar error di luar transaksi agar tertangkap blok catch dengan rapi
+      if (transactionError != null) {
+        throw Exception(transactionError);
+      }
+
+      if (context.mounted) {
+        context.pop();
+        _showCustomDialog(context, 'DEPLOYMENT SUCCESS', 'Berhasil menyusup ke Arena $code.', isSuccess: true);
+      }
+    } catch (e) {
+      if (context.mounted) {
+        _showCustomDialog(context, 'Access Denied', e.toString().replaceAll('Exception: ', ''));
+      }
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  void _showCustomDialog(BuildContext context, String title, String message, {bool isSuccess = false}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final color = isSuccess ? const Color(0xFF10B981) : const Color(0xFFE56A63);
+    final icon = isSuccess ? Remix.shield_check_line : Remix.error_warning_line;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => Center(
+        child: Material(
+          color: Colors.transparent,
+          child: Container(
+            width: 320,
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: color.withOpacity(0.5)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, color: color, size: 40),
+                const SizedBox(height: 16),
+                Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor),
+                ),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  height: 40,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: color,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('DISMISS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

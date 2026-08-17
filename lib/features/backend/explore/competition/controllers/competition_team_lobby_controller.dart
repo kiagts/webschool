@@ -1,0 +1,206 @@
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:go_router/go_router.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
+import 'package:skulhub/models/marketplace/competition/competition_team_model.dart';
+import 'package:skulhub/reference/firebase_reference.dart';
+
+class CompetitionTeamLobbyController extends GetxController {
+  final String competitionId;
+  final String stageId;
+  final String participantId;
+
+  CompetitionTeamLobbyController({
+    required this.competitionId,
+    required this.stageId,
+    required this.participantId,
+  });
+
+  final dbRefs = Get.find<FirestoreReferences>();
+  final isLoading = false.obs;
+  final joinCodeController = TextEditingController();
+
+  // 🔹 Stream untuk mengambil daftar Regu yang tersedia (Hanya yang berstatus Open)
+  Stream<List<CompetitionTeamModel>> getAvailableTeamsStream() {
+    return dbRefs.competitionTeamRef(competitionId, stageId).where('registration_status', isEqualTo: CompetitionTeamModel.teamRegistrationStatusString(TeamRegistrationStatus.open)).snapshots().map((snapshot) {
+      final teams = snapshot.docs.map((doc) => CompetitionTeamModel.fromFirestore(doc)).toList();
+      // Urutkan berdasarkan waktu pembuatan terbaru
+      teams.sort((a, b) {
+        final timeA = a.createdAt?.millisecondsSinceEpoch ?? 0;
+        final timeB = b.createdAt?.millisecondsSinceEpoch ?? 0;
+        return timeB.compareTo(timeA);
+      });
+      return teams;
+    });
+  }
+
+  // 🔹 Fungsi Join Regu (Bisa lewat input kode ATAU klik dari list)
+  Future<void> joinTeam(BuildContext context, {String? targetTeamCode}) async {
+    final code = targetTeamCode ?? joinCodeController.text.trim().toUpperCase();
+
+    if (code.isEmpty || code.length < 6) {
+      _showCustomDialog(context, 'Invalid Code', 'Masukkan 6 digit kode regu yang valid.');
+      return;
+    }
+
+    isLoading.value = true;
+    try {
+      final participantDocRef = dbRefs.competitionParticipantRef(competitionId).doc(participantId);
+
+      // 🔹 Lakukan query untuk mencari regu berdasarkan kode (Dilakukan DI LUAR transaksi)
+      final teamQuery = await dbRefs.competitionTeamRef(competitionId, stageId).where('join_code', isEqualTo: code).limit(1).get();
+
+      if (teamQuery.docs.isEmpty) {
+        _showCustomDialog(context, 'Not Found', 'Regu tidak ditemukan.');
+        isLoading.value = false;
+        return;
+      }
+
+      final teamDocRef = teamQuery.docs.first.reference;
+
+      // Penampung error transaksi
+      String? transactionError;
+
+      await FirebaseFirestore.instance.runTransaction((transaction) async {
+        // ==========================================
+        // FASE 1: READ
+        // ==========================================
+        final partSnap = await transaction.get(participantDocRef);
+        final teamSnap = await transaction.get(teamDocRef);
+
+        // ==========================================
+        // FASE 2: VALIDASI
+        // ==========================================
+        if (!partSnap.exists) {
+          transactionError = 'Profil peserta tidak ditemukan.';
+          return;
+        }
+        final participant = CompetitionParticipantModel.fromFirestore(partSnap);
+
+        if (!teamSnap.exists) {
+          transactionError = 'Data regu tidak ditemukan.';
+          return;
+        }
+        final team = CompetitionTeamModel.fromFirestore(teamSnap);
+
+        final hasTeamInStage = participant.assignedTeams?.any((t) => t.stageId == stageId) ?? false;
+        if (hasTeamInStage) {
+          transactionError = 'Anda sudah bergabung dalam regu untuk operasi ini.';
+          return;
+        }
+
+        final regStatus = team.registrationStatus ?? TeamRegistrationStatus.open;
+        if (regStatus == TeamRegistrationStatus.locked || regStatus == TeamRegistrationStatus.approved) {
+          transactionError = 'Pendaftaran untuk regu ini telah ditutup oleh admin atau karena kapasitas penuh.';
+          return;
+        }
+
+        final members = team.memberIds ?? [];
+        final maxMembers = team.maxMembers ?? 5;
+
+        if (members.length >= maxMembers) {
+          transactionError = 'Regu ini telah mencapai kapasitas maksimum ($maxMembers anggota).';
+          return;
+        }
+        if (members.contains(participantId)) {
+          transactionError = 'Anda sudah berada di dalam regu ini.';
+          return;
+        }
+
+        // ==========================================
+        // FASE 3: WRITE
+        // ==========================================
+        final teamName = team.name ?? 'Squad $code';
+        final isFull = (members.length + 1) >= maxMembers;
+
+        List<String> updatedMembers = List.from(members);
+        updatedMembers.add(participantId);
+
+        transaction.update(teamDocRef, {
+          'member_ids': updatedMembers,
+          'registration_status': CompetitionTeamModel.teamRegistrationStatusString(isFull ? TeamRegistrationStatus.locked : TeamRegistrationStatus.open),
+        });
+
+        List<ParticipantTeamModel> updatedTeams = List.from(participant.assignedTeams ?? []);
+        // Menyematkan kode registrasi ke data personal participant
+        updatedTeams.add(ParticipantTeamModel(stageId: stageId, teamId: teamDocRef.id, teamName: teamName, teamRegistrationCode: code));
+
+        transaction.update(participantDocRef, {
+          'assigned_teams': updatedTeams.map((e) => e.toMap()).toList(),
+        });
+      });
+
+      // 🔹 Melempar Exception dari transaksi dengan rapi
+      if (transactionError != null) {
+        throw Exception(transactionError);
+      }
+
+      if (context.mounted) {
+        context.pop(); // Menutup halaman
+        _showCustomDialog(context, 'SQUAD JOINED', 'Berhasil bergabung dengan regu.', isSuccess: true);
+      }
+    } catch (e) {
+      if (context.mounted) {
+        _showCustomDialog(context, 'Access Denied', e.toString().replaceAll('Exception: ', ''));
+      }
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  void _showCustomDialog(BuildContext context, String title, String message, {bool isSuccess = false}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    // Menggunakan warna biru/primary untuk team (konsisten dengan UI Team)
+    final color = isSuccess ? const Color(0xFF6A82FB) : const Color(0xFFE56A63);
+    final icon = isSuccess ? Remix.shield_check_line : Remix.error_warning_line;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => Center(
+        child: Material(
+          color: Colors.transparent,
+          child: Container(
+            width: 320,
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: color.withOpacity(0.5)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, color: color, size: 40),
+                const SizedBox(height: 16),
+                Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor),
+                ),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  height: 40,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: color,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('DISMISS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

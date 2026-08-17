@@ -239,7 +239,16 @@ class CompetitionTeamManagementController extends GetxController {
 
             final pRef = dbRefs.competitionParticipantRef(competitionId).doc(p.id!);
             List<ParticipantTeamModel> pTeams = List.from(p.assignedTeams ?? []);
-            pTeams.add(ParticipantTeamModel(stageId: stageId, teamId: teamRef.id, teamName: teamName));
+
+            // 🔹 DITAMBAHKAN: teamRegistrationCode disematkan ke dalam model
+            pTeams.add(
+              ParticipantTeamModel(
+                stageId: stageId,
+                teamId: teamRef.id,
+                teamName: teamName,
+                teamRegistrationCode: teamCode,
+              ),
+            );
 
             batch.update(pRef, {
               'assigned_teams': pTeams.map((e) => e.toMap()).toList(),
@@ -406,7 +415,16 @@ class CompetitionTeamManagementController extends GetxController {
           'registration_status': CompetitionTeamModel.teamRegistrationStatusString(newRegStatus),
         });
 
-        pTeams.add(ParticipantTeamModel(stageId: stageId, teamId: targetTeamId, teamName: targetTeam.name));
+        // 🔹 DITAMBAHKAN: teamRegistrationCode disematkan ke dalam model
+        pTeams.add(
+          ParticipantTeamModel(
+            stageId: stageId,
+            teamId: targetTeamId,
+            teamName: targetTeam.name,
+            teamRegistrationCode: targetTeam.joinCode,
+          ),
+        );
+
         transaction.update(participantRef, {
           'assigned_teams': pTeams.map((e) => e.toMap()).toList(),
         });

@@ -28,11 +28,12 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
   final currentParticipant = Rxn<CompetitionParticipantModel>();
 
   final fullCurrentTeam = Rxn<CompetitionTeamModel>();
-  final allStageParticipants = RxList<CompetitionParticipantModel>([]);
+  final fullCurrentRoom = Rxn<StageRoomModel>(); // 🔹 VAR BARU UNTUK VALIDASI ARENA
 
-  final leaderboard = RxList<CompetitionParticipantModel>([]);
+  final allStageParticipants = RxList<CompetitionParticipantModel>([]);
   final myTeamMembers = RxList<CompetitionParticipantModel>([]);
   final myRoomOpponents = RxList<CompetitionParticipantModel>([]);
+  final myCurrentScore = 0.0.obs;
 
   final isLoading = true.obs;
   final isStarting = false.obs;
@@ -40,15 +41,19 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
 
   final currentTime = Rxn<DateTime>();
 
+  // --- STREAMING & SYNC VARIABLES ---
+  final syncingParticipants = <String, CompetitionParticipantModel>{}.obs;
+  final List<StreamSubscription> _syncSubscriptions = [];
+
+  StreamSubscription? _teamStatusSub; // 🔹 STREAM UNTUK REAL-TIME APPROVAL SQUAD
+  StreamSubscription? _roomStatusSub; // 🔹 STREAM UNTUK REAL-TIME APPROVAL ARENA
+
   bool get isLockedByPrerequisite {
     final currentStage = stage.value;
     final participant = currentParticipant.value;
-
     if (currentStage?.requirePreviousStage == true && currentStage?.prerequisiteStageId != null) {
       final previousStageLog = participant?.stageLogs?.firstWhereOrNull((log) => log.stageId == currentStage!.prerequisiteStageId);
-      if (previousStageLog == null || previousStageLog.status != ParticipantStageStatus.passed) {
-        return true;
-      }
+      if (previousStageLog == null || previousStageLog.status != ParticipantStageStatus.passed) return true;
     }
     return false;
   }
@@ -61,9 +66,9 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
     return true;
   }
 
-  ParticipantTeamModel? get currentStageTeam {
-    return currentParticipant.value?.assignedTeams?.firstWhereOrNull((t) => t.stageId == stageId);
-  }
+  ParticipantTeamModel? get currentStageTeam => currentParticipant.value?.assignedTeams?.firstWhereOrNull((t) => t.stageId == stageId);
+  ParticipantRoomModel? get currentStageRoom => currentParticipant.value?.assignedRooms?.firstWhereOrNull((r) => r.stageId == stageId);
+  ParticipantStageLogModel? get userStageLog => currentParticipant.value?.stageLogs?.firstWhereOrNull((log) => log.stageId == stageId);
 
   @override
   void onInit() {
@@ -75,24 +80,86 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
   @override
   void onClose() {
     WidgetsBinding.instance.removeObserver(this);
-    if (isSyncing.value) {
-      _forceCancelSync();
-    }
+    _teamStatusSub?.cancel(); // 🔹 BERSIHKAN STREAM
+    _roomStatusSub?.cancel(); // 🔹 BERSIHKAN STREAM
+    stopParticipantSync();
+    forceCancelSync();
     super.onClose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
-      if (isSyncing.value) {
-        _forceCancelSync();
-      }
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.detached || state == AppLifecycleState.inactive) {
+      forceCancelSync();
     }
   }
 
-  Future<void> _forceCancelSync() async {
+  void startParticipantSync(List<String> memberIds) {
+    stopParticipantSync();
+    if (memberIds.isEmpty) return;
+
+    final chunks = <List<String>>[];
+    for (var i = 0; i < memberIds.length; i += 10) {
+      chunks.add(memberIds.sublist(i, i + 10 > memberIds.length ? memberIds.length : i + 10));
+    }
+
+    for (final chunk in chunks) {
+      final sub = dbRefs.competitionParticipantRef(competitionId).where(FieldPath.documentId, whereIn: chunk).snapshots().listen((snapshot) {
+        final updatedMap = Map<String, CompetitionParticipantModel>.from(syncingParticipants);
+        for (var doc in snapshot.docs) {
+          updatedMap[doc.id] = CompetitionParticipantModel.fromFirestore(doc);
+        }
+        syncingParticipants.value = updatedMap;
+      });
+      _syncSubscriptions.add(sub);
+    }
+  }
+
+  void stopParticipantSync() {
+    for (var sub in _syncSubscriptions) {
+      sub.cancel();
+    }
+    _syncSubscriptions.clear();
+    syncingParticipants.clear();
+  }
+
+  Future<void> restartReadyStatus() async {
+    if (currentParticipant.value == null || currentParticipant.value!.id == null) return;
+
+    isSyncing.value = true;
+
     try {
       final participantDocRef = dbRefs.competitionParticipantRef(competitionId).doc(currentParticipant.value!.id);
+
+      await FirebaseFirestore.instance.runTransaction((transaction) async {
+        final snap = await transaction.get(participantDocRef);
+        if (snap.exists) {
+          final pData = CompetitionParticipantModel.fromFirestore(snap);
+          List<ParticipantStageLogModel> updatedLogs = List.from(pData.stageLogs ?? []);
+          final idx = updatedLogs.indexWhere((log) => log.stageId == stageId);
+
+          if (idx != -1 && updatedLogs[idx].status == ParticipantStageStatus.pending) {
+            updatedLogs[idx] = updatedLogs[idx].copyWith(status: ParticipantStageStatus.ready);
+            transaction.update(participantDocRef, {'stage_logs': updatedLogs.map((e) => e.toMap()).toList()});
+          }
+        }
+      });
+      await fetchCurrentParticipant();
+    } catch (e) {
+      debugPrint('Restart ready status error: $e');
+    }
+  }
+
+  Future<void> forceCancelSync() async {
+    if (!isSyncing.value) return;
+
+    isSyncing.value = false;
+
+    if (currentParticipant.value == null || currentParticipant.value!.id == null) return;
+
+    try {
+      final participantDocRef = dbRefs.competitionParticipantRef(competitionId).doc(currentParticipant.value!.id);
+
       await FirebaseFirestore.instance.runTransaction((transaction) async {
         final snap = await transaction.get(participantDocRef);
         if (snap.exists) {
@@ -106,7 +173,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
           }
         }
       });
-      fetchCurrentParticipant();
+      await fetchCurrentParticipant();
     } catch (e) {
       debugPrint('Force cancel sync error: $e');
     }
@@ -121,7 +188,9 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
     ]);
 
     await fetchFullTeamData();
-    await fetchLeaderboard();
+    await fetchFullRoomData();
+    await fetchCombatantsData();
+    _listenToApprovalStatus(); // 🔹 AKTIFKAN DETEKSI REAL-TIME APPROVAL
 
     isLoading.value = false;
   }
@@ -129,11 +198,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
   Future<void> _syncInternetTime() async {
     try {
       final time = await AppService.getInternetTime();
-      if (time != null) {
-        currentTime.value = time;
-      } else {
-        currentTime.value = DateTime.now();
-      }
+      currentTime.value = time ?? DateTime.now();
     } catch (e) {
       currentTime.value = DateTime.now();
     }
@@ -142,9 +207,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
   Future<void> fetchStageDetail() async {
     try {
       final doc = await dbRefs.competitionStageRef(competitionId).doc(stageId).get();
-      if (doc.exists) {
-        stage.value = CompetitionStageModel.fromFirestore(doc);
-      }
+      if (doc.exists) stage.value = CompetitionStageModel.fromFirestore(doc);
     } catch (e) {
       debugPrint('Error fetching stage detail: $e');
     }
@@ -154,7 +217,6 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
     if (userId == null) return;
     try {
       final snapshot = await dbRefs.competitionParticipantRef(competitionId).where('user_id', isEqualTo: userId).limit(1).get();
-
       if (snapshot.docs.isNotEmpty) {
         currentParticipant.value = CompetitionParticipantModel.fromFirestore(snapshot.docs.first);
       }
@@ -169,109 +231,69 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
       fullCurrentTeam.value = null;
       return;
     }
-
     try {
       final doc = await dbRefs.competitionTeamRef(competitionId, stageId).doc(teamPointer.teamId!).get();
       if (doc.exists) {
         var team = CompetitionTeamModel.fromFirestore(doc);
-        final code = team.joinCode;
-        fullCurrentTeam.value = team.copyWith(joinCode: code);
+        fullCurrentTeam.value = team.copyWith(joinCode: team.joinCode);
       }
     } catch (e) {
       debugPrint('Error fetching full team data: $e');
     }
   }
 
-  Future<void> fetchLeaderboard() async {
+  Future<void> fetchFullRoomData() async {
+    final roomPointer = currentStageRoom;
+    if (roomPointer == null || roomPointer.roomId == null || roomPointer.roomId!.isEmpty) {
+      fullCurrentRoom.value = null;
+      return;
+    }
+    try {
+      final doc = await dbRefs.publicStageRoomRef(competitionId, stageId).doc(roomPointer.roomId!).get();
+      if (doc.exists) {
+        fullCurrentRoom.value = StageRoomModel.fromFirestore(doc);
+      }
+    } catch (e) {
+      debugPrint('Error fetching full room data: $e');
+    }
+  }
+
+  // 🔹 FUNGSI STREAM UNTUK MEMANTAU APPROVAL ADMIN SECARA REAL-TIME
+  void _listenToApprovalStatus() {
+    _teamStatusSub?.cancel();
+    _roomStatusSub?.cancel();
+
+    final teamId = currentStageTeam?.teamId;
+    if (teamId != null && teamId.isNotEmpty) {
+      _teamStatusSub = dbRefs.competitionTeamRef(competitionId, stageId).doc(teamId).snapshots().listen((doc) {
+        if (doc.exists) {
+          fullCurrentTeam.value = CompetitionTeamModel.fromFirestore(doc);
+        }
+      });
+    }
+
+    final roomId = currentStageRoom?.roomId;
+    if (roomId != null && roomId.isNotEmpty) {
+      _roomStatusSub = dbRefs.publicStageRoomRef(competitionId, stageId).doc(roomId).snapshots().listen((doc) {
+        if (doc.exists) {
+          fullCurrentRoom.value = StageRoomModel.fromFirestore(doc);
+        }
+      });
+    }
+  }
+
+  Future<void> fetchCombatantsData() async {
     try {
       final isTeamBased = stage.value?.isTeamBased ?? false;
       final isMultiplayer = stage.value?.isMultiplayer ?? false;
-      final scoringMethod = stage.value?.teamScoringMethod ?? TeamScoringMethod.average;
 
       final currentUser = currentParticipant.value;
-      final userLog = currentUser?.stageLogs?.firstWhereOrNull((log) => log.stageId == stageId);
       final userTeam = currentStageTeam;
+      final currentRoom = currentStageRoom;
 
       final participantsSnap = await dbRefs.competitionParticipantRef(competitionId).get();
       List<CompetitionParticipantModel> allParticipants = participantsSnap.docs.map((doc) => CompetitionParticipantModel.fromFirestore(doc)).toList();
       allStageParticipants.value = allParticipants;
-
-      if (isTeamBased) {
-        final teamSnap = await dbRefs.competitionTeamRef(competitionId, stageId).get();
-        List<CompetitionParticipantModel> mappedTeams = [];
-
-        for (var doc in teamSnap.docs) {
-          final team = CompetitionTeamModel.fromFirestore(doc);
-          final teamId = doc.id;
-          final teamName = team.name ?? 'Unknown Squad';
-
-          List<double> memberScores = [];
-          int totalTeamTime = 0;
-
-          for (var p in allParticipants) {
-            final pTeam = p.assignedTeams?.firstWhereOrNull((t) => t.stageId == stageId);
-            if (pTeam != null && pTeam.teamId == teamId) {
-              final log = p.stageLogs?.firstWhereOrNull((l) => l.stageId == stageId);
-              memberScores.add(log?.score ?? 0.0);
-              totalTeamTime += log?.completionTimeSeconds ?? 0;
-            }
-          }
-
-          double finalTeamScore = 0.0;
-
-          if (memberScores.isNotEmpty) {
-            if (scoringMethod == TeamScoringMethod.highest) {
-              finalTeamScore = memberScores.reduce((a, b) => a > b ? a : b);
-            } else if (scoringMethod == TeamScoringMethod.sum) {
-              finalTeamScore = memberScores.fold(0.0, (a, b) => a + b);
-            } else {
-              finalTeamScore = memberScores.fold(0.0, (a, b) => a + b) / memberScores.length;
-            }
-          } else {
-            finalTeamScore = team.accumulativeScore ?? 0.0;
-          }
-
-          mappedTeams.add(
-            CompetitionParticipantModel(
-              id: teamId,
-              name: teamName,
-              schoolName: teamName,
-              accumulativeScore: finalTeamScore,
-              stageLogs: [ParticipantStageLogModel(stageId: stageId, completionTimeSeconds: totalTeamTime)],
-            ),
-          );
-        }
-
-        mappedTeams.sort((a, b) {
-          int scoreComp = (b.accumulativeScore ?? 0.0).compareTo(a.accumulativeScore ?? 0.0);
-          if (scoreComp != 0) return scoreComp;
-
-          int timeA = a.stageLogs?.firstWhereOrNull((l) => l.stageId == stageId)?.completionTimeSeconds ?? 0;
-          int timeB = b.stageLogs?.firstWhereOrNull((l) => l.stageId == stageId)?.completionTimeSeconds ?? 0;
-          return timeA.compareTo(timeB);
-        });
-
-        leaderboard.value = mappedTeams.take(50).toList();
-      } else {
-        List<CompetitionParticipantModel> validSoloParticipants = [];
-        for (var p in allParticipants) {
-          final stageLog = p.stageLogs?.firstWhereOrNull((log) => log.stageId == stageId);
-          if (stageLog != null) {
-            validSoloParticipants.add(p.copyWith(accumulativeScore: stageLog.score ?? 0.0));
-          }
-        }
-
-        validSoloParticipants.sort((a, b) {
-          int scoreComp = (b.accumulativeScore ?? 0.0).compareTo(a.accumulativeScore ?? 0.0);
-          if (scoreComp != 0) return scoreComp;
-
-          int timeA = a.stageLogs?.firstWhereOrNull((l) => l.stageId == stageId)?.completionTimeSeconds ?? 0;
-          int timeB = b.stageLogs?.firstWhereOrNull((l) => l.stageId == stageId)?.completionTimeSeconds ?? 0;
-          return timeA.compareTo(timeB);
-        });
-
-        leaderboard.value = validSoloParticipants.take(50).toList();
-      }
 
       if (isTeamBased && userTeam?.teamId != null) {
         List<CompetitionParticipantModel> myMembers = [];
@@ -283,15 +305,36 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
           }
         }
         myTeamMembers.value = myMembers..sort((a, b) => (b.accumulativeScore ?? 0.0).compareTo(a.accumulativeScore ?? 0.0));
+
+        final teamDoc = await dbRefs.competitionTeamRef(competitionId, stageId).doc(userTeam!.teamId!).get();
+        if (teamDoc.exists) {
+          final team = CompetitionTeamModel.fromFirestore(teamDoc);
+          final scoringMethod = stage.value?.teamScoringMethod ?? TeamScoringMethod.average;
+          List<double> memberScores = myMembers.map((m) => m.accumulativeScore ?? 0.0).toList();
+
+          if (memberScores.isNotEmpty) {
+            if (scoringMethod == TeamScoringMethod.highest) {
+              myCurrentScore.value = memberScores.reduce((a, b) => a > b ? a : b);
+            } else if (scoringMethod == TeamScoringMethod.sum) {
+              myCurrentScore.value = memberScores.fold(0.0, (a, b) => a + b);
+            } else {
+              myCurrentScore.value = memberScores.fold(0.0, (a, b) => a + b) / memberScores.length;
+            }
+          } else {
+            myCurrentScore.value = team.accumulativeScore ?? 0.0;
+          }
+        }
+      } else {
+        myCurrentScore.value = userStageLog?.score ?? 0.0;
       }
 
-      if (isMultiplayer && userLog?.roomId != null) {
-        final roomDoc = await dbRefs.publicStageRoomRef(competitionId, stageId).doc(userLog!.roomId).get();
+      myRoomOpponents.clear();
+      if (isMultiplayer && currentRoom?.roomId != null && currentRoom!.roomId!.isNotEmpty) {
+        final roomDoc = await dbRefs.publicStageRoomRef(competitionId, stageId).doc(currentRoom.roomId).get();
         if (roomDoc.exists) {
           final data = roomDoc.data() as Map<String, dynamic>;
           final participantsList = data['participants'] as List<dynamic>? ?? [];
 
-          final isTeamBased = stage.value?.isTeamBased ?? false;
           final myEntityId = isTeamBased ? userTeam?.teamId : currentUser?.id;
 
           myRoomOpponents.value =
@@ -313,18 +356,9 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
         }
       }
     } catch (e) {
-      debugPrint('Error fetching stage leaderboard & panels: $e');
+      debugPrint('Error fetching combatants data: $e');
     }
   }
-
-  ParticipantStageLogModel? get userStageLog {
-    if (currentParticipant.value == null || currentParticipant.value!.stageLogs == null) return null;
-    return currentParticipant.value!.stageLogs!.firstWhereOrNull((log) => log.stageId == stageId);
-  }
-
-  // =========================================================================
-  // CORE EXECUTION LOGIC (MATCHMAKING + TEAM SYNC)
-  // =========================================================================
 
   Future<void> startExecution(BuildContext context) async {
     if (isStarting.value) return;
@@ -339,6 +373,26 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
     try {
       final participant = currentParticipant.value!;
       final currentStage = stage.value!;
+
+      final currentRoom = currentStageRoom;
+      final currentTeam = currentStageTeam;
+
+      // 🔹 LAPIS KE-2 KEAMANAN (HARD-BLOCK): Cegah spoofing jika belum di-approve
+      if (currentStage.isTeamBased == true && currentTeam != null && currentTeam.teamId != null && currentTeam.teamId!.isNotEmpty) {
+        if (fullCurrentTeam.value != null && fullCurrentTeam.value!.registrationStatus != TeamRegistrationStatus.approved) {
+          _showWarning(context, 'Deployment Blocked', 'Otorisasi ditolak. Skuad/Regu Anda belum disetujui (APPROVED) oleh panitia.');
+          isStarting.value = false;
+          return;
+        }
+      }
+
+      if (currentStage.isMultiplayer == true && currentRoom != null && currentRoom.roomId != null && currentRoom.roomId!.isNotEmpty) {
+        if (fullCurrentRoom.value != null && fullCurrentRoom.value!.registrationStatus != RoomRegistrationStatus.approved) {
+          _showWarning(context, 'Deployment Blocked', 'Otorisasi ditolak. Arena pertempuran belum disetujui (APPROVED) oleh panitia.');
+          isStarting.value = false;
+          return;
+        }
+      }
 
       await _syncInternetTime();
       final now = currentTime.value ?? DateTime.now();
@@ -355,6 +409,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
       }
 
       final existingLog = participant.stageLogs?.firstWhereOrNull((log) => log.stageId == stageId);
+
       if (existingLog != null && existingLog.status == ParticipantStageStatus.in_progress) {
         isStarting.value = false;
         await AppRoutes.pushScreen(
@@ -377,7 +432,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
       bool createNewRoomFlag = false;
 
       if (currentStage.isMultiplayer == true && currentStage.roomAssignmentMethod == RoomAssignmentMethod.auto) {
-        if (existingLog == null || existingLog.roomId == null || existingLog.roomId!.isEmpty) {
+        if (currentRoom == null || currentRoom.roomId == null || currentRoom.roomId!.isEmpty) {
           requiresAutoMatchmaking = true;
         }
       }
@@ -415,8 +470,6 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
       }
 
       if (currentStage.isTeamBased == true) {
-        final currentTeam = currentStageTeam;
-
         if (currentStage.teamAssignmentMethod == TeamAssignmentMethod.self_select) {
           if (currentTeam == null || currentTeam.teamId == null || currentTeam.teamId!.isEmpty) {
             _showWarning(context, 'Deployment Blocked', 'Misi ini mewajibkan formasi regu. Silakan bergabung atau buat tim terlebih dahulu melalui panel SQUAD STATUS.');
@@ -450,9 +503,12 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
           throw Exception('Operasi diblokir. Anda sudah menyelesaikan sesi pada terminal misi ini.');
         }
 
+        String? finalRoomName;
+
         if (currentStage.isMultiplayer == true) {
           if (currentStage.roomAssignmentMethod == RoomAssignmentMethod.self_select) {
-            if (currentLog == null || currentLog.roomId == null || currentLog.roomId!.isEmpty) {
+            final checkRoom = pData.assignedRooms?.firstWhereOrNull((r) => r.stageId == stageId);
+            if (checkRoom == null || checkRoom.roomId == null || checkRoom.roomId!.isEmpty) {
               throw Exception('Misi ini mewajibkan Anda untuk memasuki Arena secara mandiri. Silakan join/buat Arena pada panel ARENA STATUS.');
             }
           } else if (requiresAutoMatchmaking && targetRoomIdToJoin != null) {
@@ -466,22 +522,24 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
             String? entitySchool = pData.schoolName;
 
             if (isTeamBased) {
-              final currentTeam = pData.assignedTeams?.firstWhereOrNull((t) => t.stageId == stageId) ?? (autoTeamId != null ? ParticipantTeamModel(stageId: stageId, teamId: autoTeamId, teamName: autoTeamName) : null);
-              if (currentTeam != null && currentTeam.teamId != null) {
-                entityId = currentTeam.teamId!;
-                entityName = currentTeam.teamName ?? 'Unknown Squad';
+              final currentCheckTeam = pData.assignedTeams?.firstWhereOrNull((t) => t.stageId == stageId) ?? (autoTeamId != null ? ParticipantTeamModel(stageId: stageId, teamId: autoTeamId, teamName: autoTeamName) : null);
+              if (currentCheckTeam != null && currentCheckTeam.teamId != null) {
+                entityId = currentCheckTeam.teamId!;
+                entityName = currentCheckTeam.teamName ?? 'Unknown Squad';
                 entityAvatar = null;
-                entitySchool = currentTeam.teamName;
+                entitySchool = currentCheckTeam.teamName;
               }
             }
 
             if (createNewRoomFlag) {
               final isFull = 1 >= capacityLimit;
+              finalRoomName = 'Arena ${targetRoomIdToJoin!.substring(0, 5).toUpperCase()}';
+
               final newRoom = StageRoomModel(
                 id: targetRoomIdToJoin,
                 competitionId: competitionId,
                 stageId: stageId,
-                roomName: 'Arena ${targetRoomIdToJoin!.substring(0, 5).toUpperCase()}',
+                roomName: finalRoomName,
                 roomCapacity: capacityLimit,
                 registrationStatus: isFull ? RoomRegistrationStatus.locked : RoomRegistrationStatus.open,
                 status: RoomStatus.waiting,
@@ -503,6 +561,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
               final roomDoc = await transaction.get(roomRef);
               if (roomDoc.exists) {
                 final roomData = StageRoomModel.fromFirestore(roomDoc);
+                finalRoomName = roomData.roomName;
 
                 if (roomData.registrationStatus == RoomRegistrationStatus.locked || roomData.registrationStatus == RoomRegistrationStatus.approved) {
                   throw Exception('Arena $targetRoomIdToJoin sudah dikunci secara otomatis atau oleh Admin. Harap deploy ulang untuk matchmaking baru.');
@@ -541,33 +600,50 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
             'member_ids': [participant.id],
             'accumulative_score': 0.0,
             'max_members': currentStage.teamSize ?? 5,
-            'registration_status': 'open', // 🔹 Auto team default ke open
+            'registration_status': 'open',
             'created_at': FieldValue.serverTimestamp(),
           });
-          transaction.update(participantDocRef, {'assigned_teams': updatedTeamsMap});
+        }
+
+        List<Map<String, dynamic>> updatedRoomsMap = [];
+        if (targetRoomIdToJoin != null) {
+          List<ParticipantRoomModel> updatedRooms = List.from(pData.assignedRooms ?? []);
+          final rIdx = updatedRooms.indexWhere((r) => r.stageId == stageId);
+          if (rIdx != -1) {
+            updatedRooms[rIdx] = ParticipantRoomModel(stageId: stageId, roomId: targetRoomIdToJoin, roomName: finalRoomName, roomRegistrationCode: targetRoomIdToJoin);
+          } else {
+            updatedRooms.add(ParticipantRoomModel(stageId: stageId, roomId: targetRoomIdToJoin, roomName: finalRoomName, roomRegistrationCode: targetRoomIdToJoin));
+          }
+          updatedRoomsMap = updatedRooms.map((e) => e.toMap()).toList();
         }
 
         final targetStatus = (currentStage.isTeamBased == true || currentStage.isMultiplayer == true) ? ParticipantStageStatus.ready : ParticipantStageStatus.in_progress;
-
         List<ParticipantStageLogModel> updatedLogs = List.from(pData.stageLogs ?? []);
         final idx = updatedLogs.indexWhere((log) => log.stageId == stageId);
 
         if (idx != -1) {
-          updatedLogs[idx] = updatedLogs[idx].copyWith(roomId: targetRoomIdToJoin ?? updatedLogs[idx].roomId, status: targetStatus);
+          updatedLogs[idx] = updatedLogs[idx].copyWith(status: targetStatus);
         } else {
-          updatedLogs.add(ParticipantStageLogModel(stageId: stageId, roomId: targetRoomIdToJoin, status: targetStatus));
+          updatedLogs.add(ParticipantStageLogModel(stageId: stageId, status: targetStatus));
         }
-        transaction.update(participantDocRef, {'stage_logs': updatedLogs.map((e) => e.toMap()).toList()});
+
+        Map<String, dynamic> updateData = {'stage_logs': updatedLogs.map((e) => e.toMap()).toList()};
+        if (updatedTeamsMap.isNotEmpty) updateData['assigned_teams'] = updatedTeamsMap;
+        if (updatedRoomsMap.isNotEmpty) updateData['assigned_rooms'] = updatedRoomsMap;
+
+        transaction.update(participantDocRef, updateData);
       });
 
       if (context.mounted) {
         await fetchCurrentParticipant();
         await fetchFullTeamData();
+        await fetchFullRoomData();
+        _listenToApprovalStatus(); // 🔹 Update Stream jika ada regu/arena baru ter-generate
 
         if (currentStage.isTeamBased == true) {
           _showTeamSyncDialog(context, currentStage);
         } else if (currentStage.isMultiplayer == true) {
-          final finalRoomId = userStageLog?.roomId;
+          final finalRoomId = currentStageRoom?.roomId;
           if (finalRoomId != null) {
             _showArenaSyncDialog(context, currentStage, finalRoomId);
           }
@@ -585,15 +661,11 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
     }
   }
 
-  // =========================================================================
-  // UI: TACTICAL DIALOGS (TEAM SYNC & ARENA MATCHMAKING)
-  // =========================================================================
-
   void _showTeamSyncDialog(BuildContext screenContext, CompetitionStageModel currentStage) {
     final team = fullCurrentTeam.value;
     if (team == null || team.memberIds == null || team.memberIds!.isEmpty) {
       if (currentStage.isMultiplayer == true) {
-        _showArenaSyncDialog(screenContext, currentStage, userStageLog!.roomId!);
+        _showArenaSyncDialog(screenContext, currentStage, currentStageRoom!.roomId!);
       } else {
         _initializeExamAndNavigate(screenContext, currentStage);
       }
@@ -603,13 +675,14 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
     final memberIds = team.memberIds!;
     isSyncing.value = true;
 
+    startParticipantSync(memberIds);
+
     showDialog(
       context: screenContext,
       barrierDismissible: false,
       builder: (dialogCtx) {
         final isDark = Theme.of(dialogCtx).brightness == Brightness.dark;
 
-        // 🔹 Futuristic / Cyberpunk Colors
         final bgColor = isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
         final panelColor = isDark ? const Color(0xFF1E293B) : Colors.white;
         final accentColor = const Color(0xFF6A82FB);
@@ -691,101 +764,192 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                           ),
                           const SizedBox(height: 24),
 
-                          StreamBuilder<QuerySnapshot>(
-                            stream: dbRefs.competitionParticipantRef(competitionId).where(FieldPath.documentId, whereIn: memberIds).snapshots(),
-                            builder: (streamCtx, snapshot) {
-                              if (!snapshot.hasData)
-                                return const SizedBox(
-                                  height: 80,
-                                  child: Center(
-                                    child: Text("ESTABLISHING LINK...", style: TextStyle(color: Colors.grey, fontSize: 10)),
-                                  ),
-                                );
+                          Obx(() {
+                            if (syncingParticipants.isEmpty) {
+                              return const SizedBox(
+                                height: 80,
+                                child: Center(
+                                  child: Text("ESTABLISHING LINK...", style: TextStyle(color: Colors.grey, fontSize: 10)),
+                                ),
+                              );
+                            }
 
-                              int readyCount = 0;
-                              bool amIStillReady = false;
-                              List<Widget> memberWidgets = [];
+                            int readyCount = 0;
+                            bool amIStillReady = false;
+                            bool amIPending = false;
+                            List<Widget> memberWidgets = [];
 
-                              for (var doc in snapshot.data!.docs) {
-                                final p = CompetitionParticipantModel.fromFirestore(doc);
-                                final log = p.stageLogs?.firstWhereOrNull((l) => l.stageId == stageId);
+                            for (var memberId in memberIds) {
+                              final p = syncingParticipants[memberId];
+                              if (p == null) continue;
 
-                                final isReady =
-                                    log != null &&
-                                    (log.status == ParticipantStageStatus.ready ||
-                                        log.status == ParticipantStageStatus.in_progress ||
-                                        log.status == ParticipantStageStatus.passed ||
-                                        log.status == ParticipantStageStatus.failed ||
-                                        log.status == ParticipantStageStatus.eliminated ||
-                                        log.status == ParticipantStageStatus.waiting);
+                              final log = p.stageLogs?.firstWhereOrNull((l) => l.stageId == stageId);
 
-                                if (p.id == currentParticipant.value!.id) {
-                                  amIStillReady = isReady;
+                              final isReady =
+                                  log != null &&
+                                  (log.status == ParticipantStageStatus.ready ||
+                                      log.status == ParticipantStageStatus.in_progress ||
+                                      log.status == ParticipantStageStatus.passed ||
+                                      log.status == ParticipantStageStatus.failed ||
+                                      log.status == ParticipantStageStatus.eliminated ||
+                                      log.status == ParticipantStageStatus.waiting);
+
+                              if (p.id == currentParticipant.value!.id) {
+                                amIStillReady = isReady;
+                                if (log?.status == ParticipantStageStatus.pending) {
+                                  amIPending = true;
                                 }
+                              }
 
-                                if (isReady) readyCount++;
+                              if (isReady) readyCount++;
 
-                                memberWidgets.add(
+                              memberWidgets.add(
+                                Container(
+                                  margin: const EdgeInsets.only(bottom: 6.0),
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: isReady ? accentColor.withOpacity(0.05) : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border(left: BorderSide(color: isReady ? const Color(0xFF10B981) : mutedColor.withOpacity(0.3), width: 3)),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(isReady ? Remix.checkbox_circle_fill : Remix.loader_4_line, color: isReady ? const Color(0xFF10B981) : mutedColor, size: 14),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Text(
+                                          (p.name ?? 'Unknown').toUpperCase(),
+                                          style: TextStyle(fontSize: 11, fontWeight: isReady ? FontWeight.w700 : FontWeight.w500, color: isReady ? textColor : mutedColor, letterSpacing: 0.5),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            }
+
+                            if (readyCount == memberIds.length && isApproved && isSyncing.value) {
+                              WidgetsBinding.instance.addPostFrameCallback((_) async {
+                                stopParticipantSync();
+                                if (currentStage.isMultiplayer == true) {
+                                  final roomId = currentStageRoom?.roomId;
+                                  if (roomId != null) {
+                                    _showArenaSyncDialog(screenContext, currentStage, roomId, previousDialogCtx: dialogCtx);
+                                  }
+                                } else {
+                                  isSyncing.value = false;
+                                  await _initializeExamAndNavigate(screenContext, currentStage, dialogCtx: dialogCtx);
+                                }
+                              });
+                            }
+
+                            return Column(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(color: panelColor, borderRadius: BorderRadius.circular(8)),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: memberWidgets,
+                                  ),
+                                ),
+
+                                if (!amIStillReady && amIPending) ...[
+                                  const SizedBox(height: 16),
                                   Container(
-                                    margin: const EdgeInsets.only(bottom: 6.0),
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                    padding: const EdgeInsets.all(12),
                                     decoration: BoxDecoration(
-                                      color: isReady ? accentColor.withOpacity(0.05) : Colors.transparent,
-                                      borderRadius: BorderRadius.circular(6),
-                                      border: Border(left: BorderSide(color: isReady ? const Color(0xFF10B981) : mutedColor.withOpacity(0.3), width: 3)),
+                                      color: const Color(0xFFF59E0B).withOpacity(0.1),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: const Color(0xFFF59E0B).withOpacity(0.5)),
                                     ),
-                                    child: Row(
+                                    child: Column(
                                       children: [
-                                        Icon(isReady ? Remix.checkbox_circle_fill : Remix.loader_4_line, color: isReady ? const Color(0xFF10B981) : mutedColor, size: 14),
-                                        const SizedBox(width: 10),
-                                        Expanded(
-                                          child: Text(
-                                            (p.name ?? 'Unknown').toUpperCase(),
-                                            style: TextStyle(fontSize: 11, fontWeight: isReady ? FontWeight.w700 : FontWeight.w500, color: isReady ? textColor : mutedColor, letterSpacing: 0.5),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
+                                        const Row(
+                                          children: [
+                                            Icon(Remix.error_warning_fill, color: Color(0xFFF59E0B), size: 16),
+                                            SizedBox(width: 8),
+                                            Expanded(
+                                              child: Text(
+                                                "Sistem mendeteksi Anda meminimize aplikasi. Status berubah menjadi PENDING.",
+                                                style: TextStyle(fontSize: 10, color: Color(0xFFF59E0B), fontWeight: FontWeight.w600),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 12),
+                                        SizedBox(
+                                          width: double.infinity,
+                                          height: 36,
+                                          child: ElevatedButton(
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: const Color(0xFFF59E0B),
+                                              foregroundColor: Colors.white,
+                                              elevation: 0,
+                                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                                            ),
+                                            onPressed: () => restartReadyStatus(),
+                                            child: const Row(
+                                              mainAxisAlignment: MainAxisAlignment.center,
+                                              children: [
+                                                Icon(Remix.refresh_line, size: 14),
+                                                SizedBox(width: 8),
+                                                Text('RESTART TO READY', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.0)),
+                                              ],
+                                            ),
                                           ),
                                         ),
                                       ],
                                     ),
                                   ),
-                                );
-                              }
+                                ],
 
-                              if (!amIStillReady && isSyncing.value) {
-                                isSyncing.value = false;
-                                WidgetsBinding.instance.addPostFrameCallback((_) {
-                                  if (Navigator.canPop(dialogCtx)) Navigator.pop(dialogCtx);
-                                  _showWarning(screenContext, 'Deployment Aborted', 'Sistem mendeteksi aplikasi berjalan di latar belakang (layar terkunci / pindah aplikasi). Sinkronisasi dibatalkan untuk menghindari Ghost Player.');
-                                });
-                                return const SizedBox();
-                              }
-
-                              // 🔹 [KUNCI START TIM]: Harus anggota ready SEMUA + Admin sudah APPROVE
-                              if (readyCount == memberIds.length && isApproved && isSyncing.value) {
-                                WidgetsBinding.instance.addPostFrameCallback((_) async {
-                                  if (currentStage.isMultiplayer == true) {
-                                    final roomId = userStageLog?.roomId;
-                                    if (roomId != null) {
-                                      _showArenaSyncDialog(screenContext, currentStage, roomId, previousDialogCtx: dialogCtx);
-                                    }
-                                  } else {
-                                    isSyncing.value = false;
-                                    await _initializeExamAndNavigate(screenContext, currentStage, dialogCtx: dialogCtx);
-                                  }
-                                });
-                              }
-
-                              return Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(color: panelColor, borderRadius: BorderRadius.circular(8)),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: memberWidgets,
-                                ),
-                              );
-                            },
-                          ),
+                                if (amIStillReady && isApproved && readyCount < memberIds.length && !amIPending) ...[
+                                  const SizedBox(height: 16),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    height: 40,
+                                    child: ElevatedButton(
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: accentColor,
+                                        foregroundColor: Colors.white,
+                                        elevation: 0,
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                      ),
+                                      onPressed: () async {
+                                        stopParticipantSync();
+                                        if (currentStage.isMultiplayer == true) {
+                                          final roomId = currentStageRoom?.roomId;
+                                          if (roomId != null) {
+                                            _showArenaSyncDialog(screenContext, currentStage, roomId, previousDialogCtx: dialogCtx);
+                                          }
+                                        } else {
+                                          isSyncing.value = false;
+                                          await _initializeExamAndNavigate(screenContext, currentStage, dialogCtx: dialogCtx);
+                                        }
+                                      },
+                                      child: const Row(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Icon(Remix.rocket_line, size: 16),
+                                          SizedBox(width: 8),
+                                          Text('FORCE DEPLOY', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.0)),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'Klik tombol di atas untuk masuk duluan jika ada rekan yang belum siap.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(fontSize: 9, color: mutedColor),
+                                  ),
+                                ],
+                              ],
+                            );
+                          }),
                           const SizedBox(height: 24),
                           SizedBox(
                             width: double.infinity,
@@ -797,7 +961,6 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                               ),
                               onPressed: () {
-                                isSyncing.value = false;
                                 _cancelDeploymentSync(dialogCtx);
                               },
                               child: const Text('ABORT DEPLOYMENT', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.0)),
@@ -816,7 +979,6 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
     );
   }
 
-  // 🔹 UI BARU: BATTLE ROYALE / ARENA MATCHMAKING
   void _showArenaSyncDialog(BuildContext screenContext, CompetitionStageModel currentStage, String roomId, {BuildContext? previousDialogCtx}) {
     if (previousDialogCtx != null && Navigator.canPop(previousDialogCtx)) {
       Navigator.pop(previousDialogCtx);
@@ -833,7 +995,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
         final bgColor = isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC);
         final panelColor = isDark ? const Color(0xFF131B2F) : Colors.white;
         final accentColor = const Color(0xFFE56A63);
-        final neonCyan = const Color(0xFF00F0FF);
+        final neonCyan = Theme.of(screenContext).primaryColor;
         final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
         final mutedColor = isDark ? Colors.white54 : Colors.black54;
 
@@ -874,8 +1036,9 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                       final room = StageRoomModel.fromFirestore(snapshot.data!);
                       final isApproved = room.registrationStatus == RoomRegistrationStatus.approved;
 
-                      // 🔹 KUNCI MATCHMAKING MULTIPLAYER:
-                      if ((isApproved || room.status == RoomStatus.playing) && isSyncing.value) {
+                      // 🔹 PERBAIKAN: Hapus 'isApproved' dari trigger masuk ujian.
+                      // User HANYA ditarik ke dalam jika status benar-benar 'playing'.
+                      if (room.status == RoomStatus.playing && isSyncing.value) {
                         isSyncing.value = false;
                         WidgetsBinding.instance.addPostFrameCallback((_) async {
                           await _initializeExamAndNavigate(screenContext, currentStage, dialogCtx: dialogCtx);
@@ -1025,7 +1188,63 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                               ],
                             ),
                           ),
-                          const SizedBox(height: 24),
+                          const SizedBox(height: 16),
+
+                          Obx(() {
+                            final log = currentParticipant.value?.stageLogs?.firstWhereOrNull((l) => l.stageId == stageId);
+                            final amIPending = log?.status == ParticipantStageStatus.pending;
+
+                            if (amIPending) {
+                              return Container(
+                                margin: const EdgeInsets.only(bottom: 16),
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF59E0B).withOpacity(0.1),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: const Color(0xFFF59E0B).withOpacity(0.5)),
+                                ),
+                                child: Column(
+                                  children: [
+                                    const Row(
+                                      children: [
+                                        Icon(Remix.error_warning_fill, color: Color(0xFFF59E0B), size: 16),
+                                        SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            "Status PENDING: Aplikasi di-minimize. Anda tidak akan ditarik ke dalam pertempuran otomatis.",
+                                            style: TextStyle(fontSize: 10, color: Color(0xFFF59E0B), fontWeight: FontWeight.w600),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 12),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      height: 36,
+                                      child: ElevatedButton(
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: const Color(0xFFF59E0B),
+                                          foregroundColor: Colors.white,
+                                          elevation: 0,
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                                        ),
+                                        onPressed: () => restartReadyStatus(),
+                                        child: const Row(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            Icon(Remix.refresh_line, size: 14),
+                                            SizedBox(width: 8),
+                                            Text('RESTART TO READY', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.0)),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }
+                            return const SizedBox.shrink();
+                          }),
 
                           SizedBox(
                             width: double.infinity,
@@ -1038,7 +1257,6 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                               ),
                               onPressed: () {
-                                isSyncing.value = false;
                                 _cancelDeploymentSync(dialogCtx);
                               },
                               child: const Text('ABORT SEQUENCE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
@@ -1058,23 +1276,9 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
   }
 
   Future<void> _cancelDeploymentSync(BuildContext dialogCtx) async {
+    stopParticipantSync();
     if (Navigator.canPop(dialogCtx)) Navigator.pop(dialogCtx);
-    try {
-      final participantDocRef = dbRefs.competitionParticipantRef(competitionId).doc(currentParticipant.value!.id);
-      await FirebaseFirestore.instance.runTransaction((transaction) async {
-        final snap = await transaction.get(participantDocRef);
-        final pData = CompetitionParticipantModel.fromFirestore(snap);
-        List<ParticipantStageLogModel> updatedLogs = List.from(pData.stageLogs ?? []);
-        final idx = updatedLogs.indexWhere((log) => log.stageId == stageId);
-        if (idx != -1) {
-          updatedLogs[idx] = updatedLogs[idx].copyWith(status: ParticipantStageStatus.pending);
-          transaction.update(participantDocRef, {'stage_logs': updatedLogs.map((e) => e.toMap()).toList()});
-        }
-      });
-      await fetchCurrentParticipant();
-    } catch (e) {
-      debugPrint('Error cancelling sync: $e');
-    }
+    await forceCancelSync();
   }
 
   Future<void> _initializeExamAndNavigate(BuildContext screenContext, CompetitionStageModel currentStage, {BuildContext? dialogCtx}) async {
@@ -1146,7 +1350,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
 
   Future<void> _evaluatePostExecution(BuildContext context, ParticipantStageStatus? oldLogStatus) async {
     await fetchCurrentParticipant();
-    await fetchLeaderboard();
+    await fetchCombatantsData();
 
     final newLog = userStageLog;
     if (newLog != null && newLog.status != oldLogStatus) {

@@ -105,6 +105,7 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
             final query = controller.searchQuery.value.toLowerCase();
             final filter = controller.selectedFilter.value;
             final rooms = snapshot.data ?? [];
+            final isTeamBased = controller.stage.value?.isTeamBased ?? false;
 
             Widget contentSliver;
 
@@ -117,9 +118,17 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
                 ),
               );
             } else if (filter == 'ORPHANED') {
-              final orphanedList = controller.unassignedParticipants.where((p) {
-                return (p.name?.toLowerCase().contains(query) ?? false) || (p.schoolName?.toLowerCase().contains(query) ?? false);
-              }).toList();
+              // 🔹 PERBAIKAN LOGIKA DAFTAR ORPHANED BERDASARKAN MODE
+              List<dynamic> orphanedList = [];
+              if (isTeamBased) {
+                orphanedList = controller.unassignedTeams.where((t) {
+                  return (t.name?.toLowerCase().contains(query) ?? false) || (t.joinCode?.toLowerCase().contains(query) ?? false);
+                }).toList();
+              } else {
+                orphanedList = controller.unassignedSoloParticipants.where((p) {
+                  return (p.name?.toLowerCase().contains(query) ?? false) || (p.schoolName?.toLowerCase().contains(query) ?? false);
+                }).toList();
+              }
 
               if (orphanedList.isEmpty) {
                 contentSliver = SliverFillRemaining(
@@ -132,7 +141,7 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   sliver: SliverList(
                     delegate: SliverChildBuilderDelegate(
-                      (context, index) => _buildOrphanedItem(orphanedList[index]),
+                      (context, index) => _buildOrphanedItem(orphanedList[index], isTeamBased),
                       childCount: orphanedList.length,
                     ),
                   ),
@@ -276,7 +285,7 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
 
       final totalEligible = isTeamBased ? controller.teamsMap.values.where((t) => t.registrationStatus == TeamRegistrationStatus.approved).length : controller.participantsMap.length;
 
-      final unassignedCount = isTeamBased ? controller.teamsMap.values.where((t) => t.registrationStatus == TeamRegistrationStatus.approved && !rooms.any((r) => r.participants?.any((p) => p.participantId == t.id) ?? false)).length : controller.unassignedParticipants.length;
+      final unassignedCount = isTeamBased ? controller.unassignedTeams.length : controller.unassignedSoloParticipants.length;
 
       final assignedCount = totalEligible - unassignedCount;
       final totalRooms = rooms.length;
@@ -400,9 +409,24 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
     );
   }
 
-  Widget _buildOrphanedItem(CompetitionParticipantModel p) {
-    final isTeamBased = controller.stage.value?.isTeamBased ?? false;
-    final teamLog = p.assignedTeams?.firstWhereOrNull((t) => t.stageId == widget.stageId);
+  // 🔹 PERBAIKAN: Menangani tipe dynamic entitas (Team atau Individu)
+  Widget _buildOrphanedItem(dynamic entity, bool isTeamBased) {
+    String title;
+    String subtitle;
+    String? avatarUrl;
+
+    if (isTeamBased) {
+      final t = entity as CompetitionTeamModel;
+      title = t.name ?? 'Unknown Squad';
+      final leaderData = controller.participantsMap[t.leaderId];
+      subtitle = 'Leader: ${leaderData?.name ?? 'Unknown'}';
+      avatarUrl = leaderData?.avatarUrl;
+    } else {
+      final p = entity as CompetitionParticipantModel;
+      title = p.name ?? 'Unknown';
+      subtitle = p.schoolName ?? 'No Institution';
+      avatarUrl = p.avatarUrl;
+    }
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -417,8 +441,8 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
           CircleAvatar(
             radius: 16,
             backgroundColor: _borderColor,
-            backgroundImage: (p.avatarUrl != null && p.avatarUrl!.isNotEmpty) ? NetworkImage(p.avatarUrl!) : null,
-            child: (p.avatarUrl == null || p.avatarUrl!.isEmpty) ? Icon(Remix.user_fill, size: 14, color: _textSub) : null,
+            backgroundImage: (avatarUrl != null && avatarUrl.isNotEmpty) ? NetworkImage(avatarUrl) : null,
+            child: (avatarUrl == null || avatarUrl.isEmpty) ? Icon(isTeamBased ? Remix.team_fill : Remix.user_fill, size: 14, color: _textSub) : null,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -426,14 +450,14 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  isTeamBased ? (teamLog?.teamName ?? 'Lone Wolf') : (p.name ?? 'Unknown'),
+                  title,
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  isTeamBased ? 'Leader: ${p.name}' : (p.schoolName ?? 'No Institution'),
+                  subtitle,
                   style: TextStyle(fontSize: 11, color: _textSub),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -648,11 +672,7 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
                       onPressed: () {
                         if (count < 1 || capacity < 1) return;
                         Navigator.pop(ctx);
-                        if (count == 1) {
-                          controller.addRoom(context, capacity);
-                        } else {
-                          controller.batchGenerateRooms(context, count, capacity, controller.isAutoAssign.value);
-                        }
+                        controller.batchGenerateRooms(context, count, capacity, controller.isAutoAssign.value);
                       },
                       child: const Text(
                         'Generate',
@@ -952,7 +972,7 @@ class _RoomCardWidgetState extends State<_RoomCardWidget> {
             radius: 10,
             backgroundColor: widget.borderColor,
             backgroundImage: (p.avatarUrl != null && p.avatarUrl!.isNotEmpty) ? NetworkImage(p.avatarUrl!) : null,
-            child: (p.avatarUrl == null || p.avatarUrl!.isEmpty) ? Icon(Remix.user_smile_fill, size: 10, color: widget.textSub) : null,
+            child: (p.avatarUrl == null || p.avatarUrl!.isEmpty) ? Icon(widget.controller.stage.value?.isTeamBased == true ? Remix.team_fill : Remix.user_smile_fill, size: 10, color: widget.textSub) : null,
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -986,7 +1006,7 @@ class _RoomCardWidgetState extends State<_RoomCardWidget> {
           ),
           const SizedBox(width: 8),
           InkWell(
-            onTap: () => _confirmRemoveParticipant(room.id!, p.participantId!, p.name!),
+            onTap: () => _confirmRemoveEntity(room.id!, p.participantId!, p.name!),
             borderRadius: BorderRadius.circular(6),
             child: Container(
               padding: const EdgeInsets.all(6),
@@ -1067,7 +1087,7 @@ class _RoomCardWidgetState extends State<_RoomCardWidget> {
     );
   }
 
-  void _confirmRemoveParticipant(String roomId, String entityId, String entityName) {
+  void _confirmRemoveEntity(String roomId, String entityId, String entityName) {
     showDialog(
       context: context,
       builder: (ctx) => Dialog(
@@ -1116,7 +1136,7 @@ class _RoomCardWidgetState extends State<_RoomCardWidget> {
                     ),
                     onPressed: () {
                       Navigator.pop(ctx);
-                      widget.controller.removeRoomParticipant(context, roomId, entityId);
+                      widget.controller.removeRoomEntity(context, roomId, entityId);
                     },
                     child: const Text(
                       'Keluarkan',
@@ -1338,8 +1358,10 @@ class _AddRoomMemberBottomSheet extends StatefulWidget {
 
 class _AddRoomMemberBottomSheetState extends State<_AddRoomMemberBottomSheet> {
   final TextEditingController _searchCtrl = TextEditingController();
-  List<CompetitionParticipantModel> _availableParticipants = [];
-  List<CompetitionParticipantModel> _filteredParticipants = [];
+
+  // 🔹 Tipe list diubah ke dynamic agar fleksibel menampung Team atau Participant
+  List<dynamic> _availableEntities = [];
+  List<dynamic> _filteredEntities = [];
 
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
   Color get _cardBg => Theme.of(context).cardColor;
@@ -1351,19 +1373,34 @@ class _AddRoomMemberBottomSheetState extends State<_AddRoomMemberBottomSheet> {
   @override
   void initState() {
     super.initState();
-    _loadAvailableParticipants();
+    _loadAvailableEntities();
   }
 
-  void _loadAvailableParticipants() {
-    _availableParticipants = widget.controller.unassignedParticipants;
-    _filteredParticipants = List.from(_availableParticipants);
+  void _loadAvailableEntities() {
+    final isTeamBased = widget.controller.stage.value?.isTeamBased ?? false;
+
+    if (isTeamBased) {
+      _availableEntities = widget.controller.unassignedTeams;
+    } else {
+      _availableEntities = widget.controller.unassignedSoloParticipants;
+    }
+
+    _filteredEntities = List.from(_availableEntities);
   }
 
   void _onSearch(String query) {
     final lowerQuery = query.toLowerCase();
+    final isTeamBased = widget.controller.stage.value?.isTeamBased ?? false;
+
     setState(() {
-      _filteredParticipants = _availableParticipants.where((p) {
-        return p.name?.toLowerCase().contains(lowerQuery) == true || p.schoolName?.toLowerCase().contains(lowerQuery) == true;
+      _filteredEntities = _availableEntities.where((entity) {
+        if (isTeamBased) {
+          final t = entity as CompetitionTeamModel;
+          return t.name?.toLowerCase().contains(lowerQuery) == true || t.joinCode?.toLowerCase().contains(lowerQuery) == true;
+        } else {
+          final p = entity as CompetitionParticipantModel;
+          return p.name?.toLowerCase().contains(lowerQuery) == true || p.schoolName?.toLowerCase().contains(lowerQuery) == true;
+        }
       }).toList();
     });
   }
@@ -1411,7 +1448,7 @@ class _AddRoomMemberBottomSheetState extends State<_AddRoomMemberBottomSheet> {
               onChanged: _onSearch,
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: _textMain),
               decoration: InputDecoration(
-                hintText: 'Cari nama entitas...',
+                hintText: isTeamBased ? 'Cari nama regu...' : 'Cari nama entitas...',
                 hintStyle: TextStyle(fontSize: 12, color: _textSub, fontWeight: FontWeight.w400),
                 prefixIcon: Icon(Remix.search_2_line, size: 16, color: _textSub),
                 filled: true,
@@ -1436,22 +1473,41 @@ class _AddRoomMemberBottomSheetState extends State<_AddRoomMemberBottomSheet> {
           Divider(height: 1, color: _borderColor),
 
           Expanded(
-            child: _filteredParticipants.isEmpty
+            child: _filteredEntities.isEmpty
                 ? Center(
                     child: Text('Tidak ada entitas yang tersedia.', style: TextStyle(color: _textSub, fontSize: 12)),
                   )
                 : ListView.builder(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     physics: const BouncingScrollPhysics(),
-                    itemCount: _filteredParticipants.length,
+                    itemCount: _filteredEntities.length,
                     itemBuilder: (context, index) {
-                      final p = _filteredParticipants[index];
-                      final teamInfo = p.assignedTeams?.firstWhereOrNull((t) => t.stageId == widget.stageId);
+                      final entity = _filteredEntities[index];
+
+                      String entityId;
+                      String title;
+                      String subtitle;
+                      String? avatarUrl;
+
+                      if (isTeamBased) {
+                        final t = entity as CompetitionTeamModel;
+                        entityId = t.id!;
+                        title = t.name ?? 'Unknown Squad';
+                        final leaderData = widget.controller.participantsMap[t.leaderId];
+                        subtitle = 'Leader: ${leaderData?.name ?? 'Unknown'}';
+                        avatarUrl = leaderData?.avatarUrl;
+                      } else {
+                        final p = entity as CompetitionParticipantModel;
+                        entityId = p.id!;
+                        title = p.name ?? 'Unknown';
+                        subtitle = p.schoolName ?? 'No Institution';
+                        avatarUrl = p.avatarUrl;
+                      }
 
                       return InkWell(
                         onTap: () {
                           Navigator.pop(context);
-                          widget.controller.addOrMoveParticipantToRoom(context, widget.targetRoom.id!, p.id!);
+                          widget.controller.addOrMoveEntityToRoom(context, widget.targetRoom.id!, entityId);
                         },
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
@@ -1460,8 +1516,8 @@ class _AddRoomMemberBottomSheetState extends State<_AddRoomMemberBottomSheet> {
                               CircleAvatar(
                                 radius: 16,
                                 backgroundColor: _borderColor,
-                                backgroundImage: (p.avatarUrl != null && p.avatarUrl!.isNotEmpty) ? NetworkImage(p.avatarUrl!) : null,
-                                child: (p.avatarUrl == null || p.avatarUrl!.isEmpty) ? Icon(Remix.user_fill, size: 14, color: _textSub) : null,
+                                backgroundImage: (avatarUrl != null && avatarUrl.isNotEmpty) ? NetworkImage(avatarUrl) : null,
+                                child: (avatarUrl == null || avatarUrl.isEmpty) ? Icon(isTeamBased ? Remix.team_fill : Remix.user_fill, size: 14, color: _textSub) : null,
                               ),
                               const SizedBox(width: 12),
                               Expanded(
@@ -1469,14 +1525,14 @@ class _AddRoomMemberBottomSheetState extends State<_AddRoomMemberBottomSheet> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      isTeamBased ? (teamInfo?.teamName ?? 'Lone Wolf') : (p.name ?? 'Unknown'),
+                                      title,
                                       style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      isTeamBased ? 'Leader: ${p.name}' : (p.schoolName ?? 'No Institution'),
+                                      subtitle,
                                       style: TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: _textSub),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,

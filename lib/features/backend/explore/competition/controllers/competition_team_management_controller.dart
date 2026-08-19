@@ -1,3 +1,4 @@
+import 'dart:async'; // 🔹 Tambahkan import ini untuk StreamSubscription
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -29,11 +30,21 @@ class CompetitionTeamManagementController extends GetxController {
 
   final participantsMap = <String, CompetitionParticipantModel>{}.obs;
 
+  // 🔹 Variabel untuk menyimpan subscription agar bisa dibatalkan (mencegah memory leak)
+  StreamSubscription? _participantsSubscription;
+
   @override
   void onInit() {
     super.onInit();
     _fetchStage();
     _listenToParticipants();
+  }
+
+  // 🔹 Membersihkan subscription saat controller dihapus dari memori
+  @override
+  void onClose() {
+    _participantsSubscription?.cancel();
+    super.onClose();
   }
 
   Future<void> _fetchStage() async {
@@ -56,13 +67,15 @@ class CompetitionTeamManagementController extends GetxController {
       final bool requirePrev = currentStage.requirePreviousStage ?? false;
       final String? prevStageId = currentStage.prerequisiteStageId;
 
-      dbRefs.competitionParticipantRef(competitionId).snapshots().listen((snapshot) {
+      // 🔹 Simpan listener ke dalam variabel _participantsSubscription
+      _participantsSubscription = dbRefs.competitionParticipantRef(competitionId).snapshots().listen((snapshot) {
         final map = <String, CompetitionParticipantModel>{};
 
         for (var doc in snapshot.docs) {
           final p = CompetitionParticipantModel.fromFirestore(doc);
 
-          if (p.survivalStatus != SurvivalStatus.alive) continue;
+          // ❌ FILTER STATUS ALIVE DIHAPUS DARI SINI (agar nama anggota yang gugur tetap muncul di regu)
+          // if (p.survivalStatus != SurvivalStatus.alive) continue;
 
           if (requirePrev && prevStageId != null && prevStageId.isNotEmpty) {
             final prevLog = p.stageLogs?.firstWhereOrNull((log) => log.stageId == prevStageId);
@@ -100,7 +113,8 @@ class CompetitionTeamManagementController extends GetxController {
   List<CompetitionParticipantModel> get unassignedParticipants {
     return participantsMap.values.where((p) {
       final existingTeam = p.assignedTeams?.firstWhereOrNull((t) => t.stageId == stageId);
-      return existingTeam == null;
+      // 🔹 Pastikan hanya menghitung/mengambil peserta yang masih alive untuk unassigned/auto-assign
+      return existingTeam == null && p.survivalStatus == SurvivalStatus.alive;
     }).toList();
   }
 
@@ -230,7 +244,6 @@ class CompetitionTeamManagementController extends GetxController {
         List<String> assignedIds = [];
         String? leaderId;
 
-        // Proses Auto Assign
         if (autoAssign) {
           while (assignedIds.length < capacity && partIndex < availableParts.length) {
             final p = availableParts[partIndex];
@@ -240,7 +253,6 @@ class CompetitionTeamManagementController extends GetxController {
             final pRef = dbRefs.competitionParticipantRef(competitionId).doc(p.id!);
             List<ParticipantTeamModel> pTeams = List.from(p.assignedTeams ?? []);
 
-            // 🔹 DITAMBAHKAN: teamRegistrationCode disematkan ke dalam model
             pTeams.add(
               ParticipantTeamModel(
                 stageId: stageId,
@@ -415,7 +427,6 @@ class CompetitionTeamManagementController extends GetxController {
           'registration_status': CompetitionTeamModel.teamRegistrationStatusString(newRegStatus),
         });
 
-        // 🔹 DITAMBAHKAN: teamRegistrationCode disematkan ke dalam model
         pTeams.add(
           ParticipantTeamModel(
             stageId: stageId,
@@ -444,6 +455,8 @@ class CompetitionTeamManagementController extends GetxController {
   }
 
   List<CompetitionParticipantModel> getAllAvailableParticipants() {
-    return participantsMap.values.toList();
+    // 🔹 Filter diletakkan di sini: Hanya Operative yang masih berstatus ALIVE
+    // yang akan muncul di daftar menu "Assign Personnel".
+    return participantsMap.values.where((p) => p.survivalStatus == SurvivalStatus.alive).toList();
   }
 }

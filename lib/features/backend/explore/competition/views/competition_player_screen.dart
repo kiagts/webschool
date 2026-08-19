@@ -649,7 +649,7 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
                       onPressed: controller.isSubmitting.value ? null : () => _showSubmitWarning(),
-                      child: controller.isSubmitting.value ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : const Text('TRANSMIT', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, letterSpacing: 0.5)),
+                      child: controller.isSubmitting.value ? LoadingAnimationWidget() : const Text('TRANSMIT', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, letterSpacing: 0.5)),
                     ),
                 ],
               ),

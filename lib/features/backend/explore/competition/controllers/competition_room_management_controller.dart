@@ -110,21 +110,15 @@ class CompetitionRoomManagementController extends GetxController {
     });
   }
 
-  // 🔹 Ambil Regu yang belum punya Arena
   List<CompetitionTeamModel> get unassignedTeams {
     return teamsMap.values.where((t) {
-      // Hanya regu yang sudah di Approve yang boleh diterjunkan
       if (t.registrationStatus != TeamRegistrationStatus.approved) return false;
-
-      // Cek apakah ketua regu ini sudah memiliki assigned_room
       final leader = participantsMap[t.leaderId];
       final roomLog = leader?.assignedRooms?.firstWhereOrNull((r) => r.stageId == stageId);
-
       return roomLog == null || roomLog.roomId == null || roomLog.roomId!.isEmpty;
     }).toList();
   }
 
-  // 🔹 Ambil Individu yang belum punya Arena (Untuk mode non-team)
   List<CompetitionParticipantModel> get unassignedSoloParticipants {
     return participantsMap.values.where((p) {
       final roomLog = p.assignedRooms?.firstWhereOrNull((r) => r.stageId == stageId);
@@ -141,6 +135,33 @@ class CompetitionRoomManagementController extends GetxController {
 
       if (context.mounted) {
         AppSnackbar.success(context, 'Akses arena berhasil diubah menjadi ${newStatus.name.toUpperCase()}');
+      }
+    } catch (e) {
+      if (context.mounted) AppSnackbar.error(context, e.toString());
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  // 🔹 FUNGSI BARU UNTUK MERUBAH STATUS PERMAINAN ARENA
+  Future<void> updateRoomStatus(BuildContext context, String roomId, RoomStatus newStatus) async {
+    isLoading.value = true;
+    try {
+      final updateData = <String, dynamic>{
+        'status': StageRoomModel.roomStatusString(newStatus),
+      };
+
+      // Rekam jejak waktu otomatis
+      if (newStatus == RoomStatus.playing) {
+        updateData['started_at'] = FieldValue.serverTimestamp();
+      } else if (newStatus == RoomStatus.finished) {
+        updateData['ended_at'] = FieldValue.serverTimestamp();
+      }
+
+      await dbRefs.publicStageRoomRef(competitionId, stageId).doc(roomId).update(updateData);
+
+      if (context.mounted) {
+        AppSnackbar.success(context, 'Status pertempuran diubah menjadi ${newStatus.name.toUpperCase()}');
       }
     } catch (e) {
       if (context.mounted) AppSnackbar.error(context, e.toString());
@@ -193,36 +214,25 @@ class CompetitionRoomManagementController extends GetxController {
     }
   }
 
-  Future<void> forceStartRoom(BuildContext context, String roomId) async {
-    isLoading.value = true;
-    try {
-      await dbRefs.publicStageRoomRef(competitionId, stageId).doc(roomId).update({
-        'status': StageRoomModel.roomStatusString(RoomStatus.playing),
-        'started_at': FieldValue.serverTimestamp(),
-      });
-
-      if (context.mounted) {
-        AppSnackbar.success(context, 'Pertempuran di arena ini telah dimulai secara paksa!');
-      }
-    } catch (e) {
-      if (context.mounted) AppSnackbar.error(context, e.toString());
-    } finally {
-      isLoading.value = false;
-    }
-  }
-
   Future<void> deleteRoom(BuildContext context, StageRoomModel room) async {
     isLoading.value = true;
     try {
       final participants = room.participants ?? [];
+      final isTeamBased = stage.value?.isTeamBased ?? false;
 
       await FirebaseFirestore.instance.runTransaction((transaction) async {
         List<DocumentReference> refsToUpdate = [];
 
         for (var rp in participants) {
-          final pListToUpdate = participantsMap.values.where((p) => p.id == rp.participantId || p.assignedTeams?.any((t) => t.teamId == rp.participantId) == true).toList();
-          for (var p in pListToUpdate) {
-            refsToUpdate.add(dbRefs.competitionParticipantRef(competitionId).doc(p.id));
+          if (isTeamBased) {
+            final tModel = teamsMap[rp.participantId];
+            if (tModel != null && tModel.memberIds != null) {
+              for (var mId in tModel.memberIds!) {
+                refsToUpdate.add(dbRefs.competitionParticipantRef(competitionId).doc(mId));
+              }
+            }
+          } else {
+            refsToUpdate.add(dbRefs.competitionParticipantRef(competitionId).doc(rp.participantId!));
           }
         }
 
@@ -236,11 +246,9 @@ class CompetitionRoomManagementController extends GetxController {
           if (snap.exists) {
             final pData = CompetitionParticipantModel.fromFirestore(snap);
 
-            // Hapus ruang dari daftar ruangan peserta
             List<ParticipantRoomModel> updatedRooms = List.from(pData.assignedRooms ?? []);
             updatedRooms.removeWhere((r) => r.stageId == stageId);
 
-            // Kembalikan log ke pending
             List<ParticipantStageLogModel> updatedLogs = List.from(pData.stageLogs ?? []);
             final idxLog = updatedLogs.indexWhere((l) => l.stageId == stageId);
             if (idxLog != -1) {
@@ -298,7 +306,6 @@ class CompetitionRoomManagementController extends GetxController {
       final isTeamBased = stage.value?.isTeamBased ?? false;
       List<dynamic> availableEntities = [];
 
-      // 🔹 PERBAIKAN: Gunakan List.from agar tipe data aman dan list original tidak teracak
       if (autoAssign) {
         if (isTeamBased) {
           availableEntities = List<dynamic>.from(unassignedTeams);
@@ -325,7 +332,7 @@ class CompetitionRoomManagementController extends GetxController {
             String entityName;
             String? entityAvatar;
             String? entitySchool;
-            List<CompetitionParticipantModel> partsToUpdate = [];
+            List<String> memberIdsToUpdate = [];
 
             if (isTeamBased) {
               final t = entity as CompetitionTeamModel;
@@ -333,16 +340,14 @@ class CompetitionRoomManagementController extends GetxController {
               entityName = t.name ?? 'Squad';
               entitySchool = t.name;
               entityAvatar = null;
-
-              // Kumpulkan semua individu yang merupakan anggota regu ini
-              partsToUpdate = participantsMap.values.where((p) => t.memberIds?.contains(p.id) == true).toList();
+              memberIdsToUpdate = t.memberIds ?? [];
             } else {
               final p = entity as CompetitionParticipantModel;
               entityId = p.id!;
               entityName = p.name ?? 'Unknown';
               entityAvatar = p.avatarUrl;
               entitySchool = p.schoolName;
-              partsToUpdate = [p];
+              memberIdsToUpdate = [entityId];
             }
 
             rpSnapshots.add(
@@ -357,9 +362,12 @@ class CompetitionRoomManagementController extends GetxController {
               ),
             );
 
-            // Update status seluruh individu yang bersangkutan ke pending & rekam room ID
-            for (var pUpdate in partsToUpdate) {
-              final pRef = dbRefs.competitionParticipantRef(competitionId).doc(pUpdate.id!);
+            for (var mId in memberIdsToUpdate) {
+              final pRef = dbRefs.competitionParticipantRef(competitionId).doc(mId);
+              final pDoc = await pRef.get();
+              if (!pDoc.exists) continue;
+
+              final pUpdate = CompetitionParticipantModel.fromFirestore(pDoc);
 
               List<ParticipantRoomModel> updatedRooms = List.from(pUpdate.assignedRooms ?? []);
               final rIdx = updatedRooms.indexWhere((r) => r.stageId == stageId);
@@ -437,15 +445,16 @@ class CompetitionRoomManagementController extends GetxController {
         List<DocumentReference> refsToUpdate = [];
         final isTeamBased = stage.value?.isTeamBased ?? false;
 
-        List<CompetitionParticipantModel> pListToUpdate;
+        List<String> memberIdsToUpdate = [];
         if (isTeamBased) {
-          pListToUpdate = participantsMap.values.where((p) => p.assignedTeams?.any((t) => t.teamId == entityId) == true).toList();
+          final tModel = teamsMap[entityId];
+          memberIdsToUpdate = tModel?.memberIds ?? [];
         } else {
-          pListToUpdate = participantsMap.values.where((p) => p.id == entityId).toList();
+          memberIdsToUpdate = [entityId];
         }
 
-        for (var p in pListToUpdate) {
-          refsToUpdate.add(dbRefs.competitionParticipantRef(competitionId).doc(p.id));
+        for (var mId in memberIdsToUpdate) {
+          refsToUpdate.add(dbRefs.competitionParticipantRef(competitionId).doc(mId));
         }
 
         final snapshots = await Future.wait(refsToUpdate.map((ref) => transaction.get(ref)));
@@ -511,7 +520,7 @@ class CompetitionRoomManagementController extends GetxController {
         String? entityAvatar;
         String? entitySchool;
         String? soloUserId;
-        List<CompetitionParticipantModel> partsToUpdate = [];
+        List<String> memberIdsToUpdate = [];
 
         if (isTeamBased) {
           final tModel = teamsMap[entityId];
@@ -522,7 +531,7 @@ class CompetitionRoomManagementController extends GetxController {
 
           entityName = tModel.name ?? 'Squad';
           entitySchool = tModel.name;
-          partsToUpdate = participantsMap.values.where((p) => tModel.memberIds?.contains(p.id) == true).toList();
+          memberIdsToUpdate = tModel.memberIds ?? [];
         } else {
           final pModel = participantsMap[entityId];
           if (pModel == null) throw Exception('Peserta tidak ditemukan.');
@@ -531,37 +540,29 @@ class CompetitionRoomManagementController extends GetxController {
           entityAvatar = pModel.avatarUrl;
           entitySchool = pModel.schoolName;
           soloUserId = pModel.userId;
-          partsToUpdate = [pModel];
+          memberIdsToUpdate = [entityId];
         }
 
         if (targetRoom.participants?.any((p) => p.participantId == resolvedEntityId) == true) {
           throw Exception('Entitas sudah berada di arena ini.');
         }
 
-        List<DocumentReference> refsToGet = [];
+        List<DocumentReference> refsToGet = memberIdsToUpdate.map((id) => dbRefs.competitionParticipantRef(competitionId).doc(id)).toList();
+        final snapshots = await Future.wait(refsToGet.map((ref) => transaction.get(ref)));
+
         DocumentReference? oldRoomRef;
 
-        // Cek apakah entitas sudah punya arena sebelumnya dari data partisipan pertama
-        if (partsToUpdate.isNotEmpty) {
-          final firstPart = partsToUpdate.first;
+        if (snapshots.isNotEmpty && snapshots.first.exists) {
+          final firstPart = CompetitionParticipantModel.fromFirestore(snapshots.first);
           final pRoom = firstPart.assignedRooms?.firstWhereOrNull((r) => r.stageId == stageId);
-          final existingRoomId = pRoom?.roomId;
-
-          if (existingRoomId != null && existingRoomId.isNotEmpty) {
-            oldRoomRef = dbRefs.publicStageRoomRef(competitionId, stageId).doc(existingRoomId);
-            refsToGet.add(oldRoomRef);
+          if (pRoom != null && pRoom.roomId != null && pRoom.roomId!.isNotEmpty) {
+            oldRoomRef = dbRefs.publicStageRoomRef(competitionId, stageId).doc(pRoom.roomId);
           }
         }
 
-        for (var p in partsToUpdate) {
-          refsToGet.add(dbRefs.competitionParticipantRef(competitionId).doc(p.id!));
-        }
-
-        final snapshots = await Future.wait(refsToGet.map((ref) => transaction.get(ref)));
-
         if (oldRoomRef != null) {
-          final oldRoomSnap = snapshots.firstWhereOrNull((s) => s.id == oldRoomRef!.id);
-          if (oldRoomSnap != null && oldRoomSnap.exists) {
+          final oldRoomSnap = await transaction.get(oldRoomRef);
+          if (oldRoomSnap.exists) {
             final oldRoomData = StageRoomModel.fromFirestore(oldRoomSnap);
             List<RoomParticipantSnapshot> oldParts = List.from(oldRoomData.participants ?? []);
             oldParts.removeWhere((p) => p.participantId == resolvedEntityId);
@@ -594,32 +595,30 @@ class CompetitionRoomManagementController extends GetxController {
         });
 
         for (var snap in snapshots) {
-          if (snap.id == oldRoomRef?.id) continue;
+          if (!snap.exists) continue;
 
-          if (snap.exists) {
-            final pUpdateData = CompetitionParticipantModel.fromFirestore(snap);
+          final pUpdateData = CompetitionParticipantModel.fromFirestore(snap);
 
-            List<ParticipantRoomModel> updatedRooms = List.from(pUpdateData.assignedRooms ?? []);
-            final rIdx = updatedRooms.indexWhere((r) => r.stageId == stageId);
-            if (rIdx != -1) {
-              updatedRooms[rIdx] = ParticipantRoomModel(stageId: stageId, roomId: targetRoomId, roomName: targetRoom.roomName, roomRegistrationCode: targetRoom.id);
-            } else {
-              updatedRooms.add(ParticipantRoomModel(stageId: stageId, roomId: targetRoomId, roomName: targetRoom.roomName, roomRegistrationCode: targetRoom.id));
-            }
-
-            List<ParticipantStageLogModel> updatedLogs = List.from(pUpdateData.stageLogs ?? []);
-            final lIdx = updatedLogs.indexWhere((l) => l.stageId == stageId);
-            if (lIdx != -1) {
-              updatedLogs[lIdx] = updatedLogs[lIdx].copyWith(status: ParticipantStageStatus.pending);
-            } else {
-              updatedLogs.add(ParticipantStageLogModel(stageId: stageId, status: ParticipantStageStatus.pending));
-            }
-
-            transaction.update(snap.reference, {
-              'assigned_rooms': updatedRooms.map((e) => e.toMap()).toList(),
-              'stage_logs': updatedLogs.map((e) => e.toMap()).toList(),
-            });
+          List<ParticipantRoomModel> updatedRooms = List.from(pUpdateData.assignedRooms ?? []);
+          final rIdx = updatedRooms.indexWhere((r) => r.stageId == stageId);
+          if (rIdx != -1) {
+            updatedRooms[rIdx] = ParticipantRoomModel(stageId: stageId, roomId: targetRoomId, roomName: targetRoom.roomName, roomRegistrationCode: targetRoom.id);
+          } else {
+            updatedRooms.add(ParticipantRoomModel(stageId: stageId, roomId: targetRoomId, roomName: targetRoom.roomName, roomRegistrationCode: targetRoom.id));
           }
+
+          List<ParticipantStageLogModel> updatedLogs = List.from(pUpdateData.stageLogs ?? []);
+          final lIdx = updatedLogs.indexWhere((l) => l.stageId == stageId);
+          if (lIdx != -1) {
+            updatedLogs[lIdx] = updatedLogs[lIdx].copyWith(status: ParticipantStageStatus.pending);
+          } else {
+            updatedLogs.add(ParticipantStageLogModel(stageId: stageId, status: ParticipantStageStatus.pending));
+          }
+
+          transaction.update(snap.reference, {
+            'assigned_rooms': updatedRooms.map((e) => e.toMap()).toList(),
+            'stage_logs': updatedLogs.map((e) => e.toMap()).toList(),
+          });
         }
       });
 

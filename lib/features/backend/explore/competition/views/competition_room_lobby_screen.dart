@@ -208,7 +208,7 @@ class _CompetitionRoomLobbyScreenState extends State<CompetitionRoomLobbyScreen>
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                   onPressed: controller.isLoading.value ? null : () => controller.joinRoom(context),
-                  child: controller.isLoading.value ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : const Icon(Remix.arrow_right_line, size: 20),
+                  child: controller.isLoading.value ? LoadingAnimationWidget() : const Icon(Remix.arrow_right_line, size: 20),
                 ),
               ),
             ],

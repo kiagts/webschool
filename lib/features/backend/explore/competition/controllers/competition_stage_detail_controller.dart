@@ -9,6 +9,7 @@ import 'package:skulhub/models/marketplace/competition/competition_participant_m
 import 'package:skulhub/models/marketplace/competition/competition_stage_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_team_model.dart';
 import 'package:skulhub/models/marketplace/competition/stage_room_model.dart';
+import 'package:skulhub/models/marketplace/competition/competition_stage_result_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/features/backend/explore/competition/views/competition_player_screen.dart';
 import 'package:skulhub/utils/services/app_service.dart';
@@ -27,8 +28,10 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
   final stage = Rxn<CompetitionStageModel>();
   final currentParticipant = Rxn<CompetitionParticipantModel>();
 
+  final currentStageResult = Rxn<CompetitionStageResultModel>();
+
   final fullCurrentTeam = Rxn<CompetitionTeamModel>();
-  final fullCurrentRoom = Rxn<StageRoomModel>(); // 🔹 VAR BARU UNTUK VALIDASI ARENA
+  final fullCurrentRoom = Rxn<StageRoomModel>();
 
   final allStageParticipants = RxList<CompetitionParticipantModel>([]);
   final myTeamMembers = RxList<CompetitionParticipantModel>([]);
@@ -41,12 +44,28 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
 
   final currentTime = Rxn<DateTime>();
 
-  // --- STREAMING & SYNC VARIABLES ---
   final syncingParticipants = <String, CompetitionParticipantModel>{}.obs;
   final List<StreamSubscription> _syncSubscriptions = [];
 
-  StreamSubscription? _teamStatusSub; // 🔹 STREAM UNTUK REAL-TIME APPROVAL SQUAD
-  StreamSubscription? _roomStatusSub; // 🔹 STREAM UNTUK REAL-TIME APPROVAL ARENA
+  // Master Subscriptions
+  StreamSubscription? _stageSub;
+  StreamSubscription? _participantSub;
+  StreamSubscription? _teamStatusSub;
+  StreamSubscription? _roomStatusSub;
+  StreamSubscription? _combatantsSub;
+  StreamSubscription? _resultSub;
+
+  ParticipantTeamModel? get currentStageTeam {
+    return currentParticipant.value?.assignedTeams?.firstWhereOrNull((t) => t.stageId == stageId);
+  }
+
+  ParticipantRoomModel? get currentStageRoom {
+    return currentParticipant.value?.assignedRooms?.firstWhereOrNull((r) => r.stageId == stageId);
+  }
+
+  ParticipantStageLogModel? get userStageLog {
+    return currentParticipant.value?.stageLogs?.firstWhereOrNull((log) => log.stageId == stageId);
+  }
 
   bool get isLockedByPrerequisite {
     final currentStage = stage.value;
@@ -66,10 +85,6 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
     return true;
   }
 
-  ParticipantTeamModel? get currentStageTeam => currentParticipant.value?.assignedTeams?.firstWhereOrNull((t) => t.stageId == stageId);
-  ParticipantRoomModel? get currentStageRoom => currentParticipant.value?.assignedRooms?.firstWhereOrNull((r) => r.stageId == stageId);
-  ParticipantStageLogModel? get userStageLog => currentParticipant.value?.stageLogs?.firstWhereOrNull((log) => log.stageId == stageId);
-
   @override
   void onInit() {
     super.onInit();
@@ -80,8 +95,12 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
   @override
   void onClose() {
     WidgetsBinding.instance.removeObserver(this);
-    _teamStatusSub?.cancel(); // 🔹 BERSIHKAN STREAM
-    _roomStatusSub?.cancel(); // 🔹 BERSIHKAN STREAM
+    _stageSub?.cancel();
+    _participantSub?.cancel();
+    _teamStatusSub?.cancel();
+    _roomStatusSub?.cancel();
+    _combatantsSub?.cancel();
+    _resultSub?.cancel();
     stopParticipantSync();
     forceCancelSync();
     super.onClose();
@@ -91,6 +110,312 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused || state == AppLifecycleState.detached || state == AppLifecycleState.inactive) {
       forceCancelSync();
+    }
+  }
+
+  Future<void> _initializeData() async {
+    isLoading.value = true;
+    await _syncInternetTime();
+
+    // 1. Ambil data awal secara langsung (get) dan tunggu sampai selesai
+    try {
+      final doc = await dbRefs.competitionStageRef(competitionId).doc(stageId).get();
+      if (doc.exists) {
+        stage.value = CompetitionStageModel.fromFirestore(doc);
+      }
+    } catch (e) {
+      debugPrint('Error fetching initial stage detail: $e');
+    }
+
+    // 2. Jalankan listener untuk pembaruan realtime selanjutnya
+    _listenToStageDetail();
+
+    // 3. Jalankan listener lainnya
+    _listenToCurrentParticipant();
+    _listenToCombatantsData();
+    _listenToResultStatus();
+
+    // 4. Matikan loading. Sekarang stage.value dipastikan tidak null (jika data memang ada)
+    isLoading.value = false;
+  }
+
+  Future<void> _syncInternetTime() async {
+    try {
+      final time = await AppService.getInternetTime();
+      currentTime.value = time ?? DateTime.now();
+    } catch (e) {
+      currentTime.value = DateTime.now();
+    }
+  }
+
+  void _listenToStageDetail() {
+    _stageSub?.cancel();
+    _stageSub = dbRefs.competitionStageRef(competitionId).doc(stageId).snapshots().listen((doc) {
+      if (doc.exists) {
+        stage.value = CompetitionStageModel.fromFirestore(doc);
+      }
+    }, onError: (e) => debugPrint('Error listening to stage detail: $e'));
+  }
+
+  void _listenToResultStatus() {
+    if (userId == null) return;
+    _resultSub?.cancel();
+    _resultSub = dbRefs.competitionStageResultRef(competitionId, stageId).doc(userId).snapshots().listen((doc) {
+      if (doc.exists) {
+        currentStageResult.value = CompetitionStageResultModel.fromFirestore(doc);
+      } else {
+        currentStageResult.value = null;
+      }
+    }, onError: (e) => debugPrint('Error listening to result data: $e'));
+  }
+
+  void _listenToCurrentParticipant() {
+    if (userId == null) return;
+
+    _participantSub?.cancel();
+    _participantSub = dbRefs.competitionParticipantRef(competitionId).where('user_id', isEqualTo: userId).limit(1).snapshots().listen((snapshot) {
+      if (snapshot.docs.isNotEmpty) {
+        currentParticipant.value = CompetitionParticipantModel.fromFirestore(snapshot.docs.first);
+        _listenToFullTeamData();
+        _listenToFullRoomData();
+        _calculateDerivedCombatants();
+      } else {
+        currentParticipant.value = null;
+      }
+    }, onError: (e) => debugPrint('Error listening to participant data: $e'));
+  }
+
+  void _listenToFullTeamData() {
+    _teamStatusSub?.cancel();
+    final teamPointer = currentStageTeam;
+
+    if (teamPointer == null || teamPointer.teamId == null) {
+      fullCurrentTeam.value = null;
+      _calculateDerivedCombatants();
+      return;
+    }
+
+    _teamStatusSub = dbRefs.competitionTeamRef(competitionId, stageId).doc(teamPointer.teamId!).snapshots().listen((doc) {
+      if (doc.exists) {
+        var team = CompetitionTeamModel.fromFirestore(doc);
+        fullCurrentTeam.value = team.copyWith(joinCode: team.joinCode);
+      } else {
+        fullCurrentTeam.value = null;
+      }
+      _calculateDerivedCombatants();
+    }, onError: (e) => debugPrint('Error listening to full team data: $e'));
+  }
+
+  void _listenToFullRoomData() async {
+    _roomStatusSub?.cancel();
+
+    String? pointerRoomId;
+    final isTeam = stage.value?.isTeamBased ?? false;
+    final teamId = currentStageTeam?.teamId;
+
+    if (isTeam && teamId != null && teamId.isNotEmpty) {
+      final leaderId = fullCurrentTeam.value?.leaderId;
+      if (leaderId != null) {
+        try {
+          final leaderDoc = await dbRefs.competitionParticipantRef(competitionId).doc(leaderId).get();
+          if (leaderDoc.exists) {
+            final leaderP = CompetitionParticipantModel.fromFirestore(leaderDoc);
+            pointerRoomId = leaderP.assignedRooms?.firstWhereOrNull((r) => r.stageId == stageId)?.roomId;
+          }
+        } catch (e) {
+          debugPrint('Error fetching leader room pointer: $e');
+        }
+      }
+
+      if (pointerRoomId == null || pointerRoomId.isEmpty) {
+        try {
+          final roomsSnap = await dbRefs.publicStageRoomRef(competitionId, stageId).get();
+          for (var doc in roomsSnap.docs) {
+            final data = doc.data() as Map<String, dynamic>;
+            final participantsList = data['participants'] as List<dynamic>? ?? [];
+            if (participantsList.any((p) => (p as Map<String, dynamic>)['participant_id'] == teamId)) {
+              pointerRoomId = doc.id;
+              break;
+            }
+          }
+        } catch (e) {
+          debugPrint('Error cross-checking room: $e');
+        }
+      }
+    } else {
+      pointerRoomId = currentStageRoom?.roomId;
+    }
+
+    if (pointerRoomId != null && pointerRoomId.isNotEmpty) {
+      _roomStatusSub = dbRefs.publicStageRoomRef(competitionId, stageId).doc(pointerRoomId).snapshots().listen((doc) {
+        if (doc.exists) {
+          final roomData = StageRoomModel.fromFirestore(doc);
+          final entityId = isTeam ? fullCurrentTeam.value?.id : currentParticipant.value?.id;
+
+          bool actuallyInRoom = roomData.participants?.any((p) => p.participantId == entityId) ?? false;
+
+          if (actuallyInRoom) {
+            fullCurrentRoom.value = roomData;
+          } else {
+            fullCurrentRoom.value = null;
+          }
+        } else {
+          fullCurrentRoom.value = null;
+        }
+        _calculateDerivedCombatants();
+      }, onError: (e) => debugPrint('Error validating room data: $e'));
+    } else {
+      fullCurrentRoom.value = null;
+      _calculateDerivedCombatants();
+    }
+  }
+
+  void _listenToCombatantsData() {
+    _combatantsSub?.cancel();
+
+    _combatantsSub = dbRefs.competitionParticipantRef(competitionId).snapshots().listen((participantsSnap) {
+      try {
+        List<CompetitionParticipantModel> allParticipants = participantsSnap.docs.map((doc) => CompetitionParticipantModel.fromFirestore(doc)).toList();
+        allStageParticipants.value = allParticipants;
+
+        _calculateDerivedCombatants();
+      } catch (e) {
+        debugPrint('Error fetching combatants data within listener: $e');
+      }
+    }, onError: (e) => debugPrint('Error listening to all combatants: $e'));
+  }
+
+  Future<void> _calculateDerivedCombatants() async {
+    try {
+      final isTeamBased = stage.value?.isTeamBased ?? false;
+      final isMultiplayer = stage.value?.isMultiplayer ?? false;
+
+      final currentUser = currentParticipant.value;
+      final userTeam = currentStageTeam;
+      final currentRoomId = fullCurrentRoom.value?.id;
+
+      final allParticipants = allStageParticipants.toList();
+      if (allParticipants.isEmpty) return;
+
+      if (isTeamBased && userTeam?.teamId != null) {
+        List<CompetitionParticipantModel> myMembers = [];
+        for (var p in allParticipants) {
+          final pTeam = p.assignedTeams?.firstWhereOrNull((t) => t.stageId == stageId);
+          if (pTeam?.teamId == userTeam!.teamId) {
+            final stageLog = p.stageLogs?.firstWhereOrNull((log) => log.stageId == stageId);
+            myMembers.add(p.copyWith(accumulativeScore: stageLog?.score ?? 0.0));
+          }
+        }
+        myTeamMembers.value = myMembers..sort((a, b) => (b.accumulativeScore ?? 0.0).compareTo(a.accumulativeScore ?? 0.0));
+
+        final scoringMethod = stage.value?.teamScoringMethod ?? TeamScoringMethod.average;
+        List<double> memberScores = myMembers.map((m) => m.accumulativeScore ?? 0.0).toList();
+
+        if (memberScores.isNotEmpty) {
+          if (scoringMethod == TeamScoringMethod.highest) {
+            myCurrentScore.value = memberScores.reduce((a, b) => a > b ? a : b);
+          } else if (scoringMethod == TeamScoringMethod.sum) {
+            myCurrentScore.value = memberScores.fold(0.0, (a, b) => a + b);
+          } else {
+            myCurrentScore.value = memberScores.fold(0.0, (a, b) => a + b) / memberScores.length;
+          }
+        } else {
+          myCurrentScore.value = 0.0;
+        }
+      } else {
+        myTeamMembers.clear();
+        myCurrentScore.value = userStageLog?.score ?? 0.0;
+      }
+
+      if (isMultiplayer && currentRoomId != null && currentRoomId.isNotEmpty) {
+        final roomDoc = await dbRefs.publicStageRoomRef(competitionId, stageId).doc(currentRoomId).get();
+        if (roomDoc.exists) {
+          final data = roomDoc.data() as Map<String, dynamic>;
+          final participantsList = data['participants'] as List<dynamic>? ?? [];
+
+          final myEntityId = isTeamBased ? userTeam?.teamId : currentUser?.id;
+          final scoringMethod = stage.value?.teamScoringMethod ?? TeamScoringMethod.average;
+
+          List<CompetitionParticipantModel> opponents = [];
+
+          for (var pData in participantsList) {
+            final pMap = pData as Map<String, dynamic>;
+            final entityId = pMap['participant_id'] as String?;
+
+            if (entityId == null || entityId == myEntityId) continue;
+
+            double latestScore = 0.0;
+
+            if (isTeamBased) {
+              List<double> memberScores = [];
+              int totalTime = 0;
+
+              for (var p in allParticipants) {
+                final pTeam = p.assignedTeams?.firstWhereOrNull((t) => t.stageId == stageId);
+                if (pTeam?.teamId == entityId) {
+                  final stageLog = p.stageLogs?.firstWhereOrNull((log) => log.stageId == stageId);
+                  memberScores.add(stageLog?.score ?? 0.0);
+                  totalTime += (stageLog?.completionTimeSeconds ?? 0);
+                }
+              }
+
+              if (memberScores.isNotEmpty) {
+                if (scoringMethod == TeamScoringMethod.highest) {
+                  latestScore = memberScores.reduce((a, b) => a > b ? a : b);
+                } else if (scoringMethod == TeamScoringMethod.sum) {
+                  latestScore = memberScores.fold(0.0, (a, b) => a + b);
+                } else {
+                  latestScore = memberScores.fold(0.0, (a, b) => a + b) / memberScores.length;
+                }
+              }
+
+              final mockLog = ParticipantStageLogModel(
+                stageId: stageId,
+                score: latestScore,
+                completionTimeSeconds: totalTime,
+              );
+
+              opponents.add(
+                CompetitionParticipantModel(
+                  id: entityId,
+                  userId: pMap['user_id'] as String?,
+                  name: pMap['name'] as String?,
+                  avatarUrl: pMap['avatar_url'] as String?,
+                  schoolName: pMap['school_name'] as String?,
+                  accumulativeScore: latestScore,
+                  stageLogs: [mockLog],
+                ),
+              );
+            } else {
+              final realParticipant = allParticipants.firstWhereOrNull((p) => p.id == entityId);
+
+              if (realParticipant != null) {
+                final stageLog = realParticipant.stageLogs?.firstWhereOrNull((log) => log.stageId == stageId);
+                latestScore = stageLog?.score ?? 0.0;
+                opponents.add(realParticipant.copyWith(accumulativeScore: latestScore));
+              } else {
+                opponents.add(
+                  CompetitionParticipantModel(
+                    id: entityId,
+                    userId: pMap['user_id'] as String?,
+                    name: pMap['name'] as String?,
+                    avatarUrl: pMap['avatar_url'] as String?,
+                    schoolName: pMap['school_name'] as String?,
+                    accumulativeScore: 0.0,
+                  ),
+                );
+              }
+            }
+          }
+          myRoomOpponents.value = opponents..sort((a, b) => (b.accumulativeScore ?? 0.0).compareTo(a.accumulativeScore ?? 0.0));
+        } else {
+          myRoomOpponents.clear();
+        }
+      } else {
+        myRoomOpponents.clear();
+      }
+    } catch (e) {
+      debugPrint('Error in _calculateDerivedCombatants: $e');
     }
   }
 
@@ -126,7 +451,9 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
   Future<void> restartReadyStatus() async {
     if (currentParticipant.value == null || currentParticipant.value!.id == null) return;
 
-    isSyncing.value = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      isSyncing.value = true;
+    });
 
     try {
       final participantDocRef = dbRefs.competitionParticipantRef(competitionId).doc(currentParticipant.value!.id);
@@ -144,7 +471,6 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
           }
         }
       });
-      await fetchCurrentParticipant();
     } catch (e) {
       debugPrint('Restart ready status error: $e');
     }
@@ -153,7 +479,9 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
   Future<void> forceCancelSync() async {
     if (!isSyncing.value) return;
 
-    isSyncing.value = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      isSyncing.value = false;
+    });
 
     if (currentParticipant.value == null || currentParticipant.value!.id == null) return;
 
@@ -173,190 +501,39 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
           }
         }
       });
-      await fetchCurrentParticipant();
     } catch (e) {
       debugPrint('Force cancel sync error: $e');
     }
   }
 
-  Future<void> _initializeData() async {
-    isLoading.value = true;
-    await Future.wait([
-      fetchStageDetail(),
-      fetchCurrentParticipant(),
-      _syncInternetTime(),
-    ]);
+  Future<void> forceStartTeamMembers(List<String> memberIds, CompetitionStageModel currentStage) async {
+    final targetStatus = ParticipantStageStatus.ready;
 
-    await fetchFullTeamData();
-    await fetchFullRoomData();
-    await fetchCombatantsData();
-    _listenToApprovalStatus(); // 🔹 AKTIFKAN DETEKSI REAL-TIME APPROVAL
-
-    isLoading.value = false;
-  }
-
-  Future<void> _syncInternetTime() async {
     try {
-      final time = await AppService.getInternetTime();
-      currentTime.value = time ?? DateTime.now();
-    } catch (e) {
-      currentTime.value = DateTime.now();
-    }
-  }
+      await FirebaseFirestore.instance.runTransaction((transaction) async {
+        for (String mId in memberIds) {
+          if (mId == userId) continue;
 
-  Future<void> fetchStageDetail() async {
-    try {
-      final doc = await dbRefs.competitionStageRef(competitionId).doc(stageId).get();
-      if (doc.exists) stage.value = CompetitionStageModel.fromFirestore(doc);
-    } catch (e) {
-      debugPrint('Error fetching stage detail: $e');
-    }
-  }
+          final ref = dbRefs.competitionParticipantRef(competitionId).doc(mId);
+          final snap = await transaction.get(ref);
 
-  Future<void> fetchCurrentParticipant() async {
-    if (userId == null) return;
-    try {
-      final snapshot = await dbRefs.competitionParticipantRef(competitionId).where('user_id', isEqualTo: userId).limit(1).get();
-      if (snapshot.docs.isNotEmpty) {
-        currentParticipant.value = CompetitionParticipantModel.fromFirestore(snapshot.docs.first);
-      }
-    } catch (e) {
-      debugPrint('Error fetching participant data: $e');
-    }
-  }
+          if (snap.exists) {
+            final pData = CompetitionParticipantModel.fromFirestore(snap);
+            List<ParticipantStageLogModel> updatedLogs = List.from(pData.stageLogs ?? []);
+            final idx = updatedLogs.indexWhere((log) => log.stageId == stageId);
 
-  Future<void> fetchFullTeamData() async {
-    final teamPointer = currentStageTeam;
-    if (teamPointer == null || teamPointer.teamId == null) {
-      fullCurrentTeam.value = null;
-      return;
-    }
-    try {
-      final doc = await dbRefs.competitionTeamRef(competitionId, stageId).doc(teamPointer.teamId!).get();
-      if (doc.exists) {
-        var team = CompetitionTeamModel.fromFirestore(doc);
-        fullCurrentTeam.value = team.copyWith(joinCode: team.joinCode);
-      }
-    } catch (e) {
-      debugPrint('Error fetching full team data: $e');
-    }
-  }
-
-  Future<void> fetchFullRoomData() async {
-    final roomPointer = currentStageRoom;
-    if (roomPointer == null || roomPointer.roomId == null || roomPointer.roomId!.isEmpty) {
-      fullCurrentRoom.value = null;
-      return;
-    }
-    try {
-      final doc = await dbRefs.publicStageRoomRef(competitionId, stageId).doc(roomPointer.roomId!).get();
-      if (doc.exists) {
-        fullCurrentRoom.value = StageRoomModel.fromFirestore(doc);
-      }
-    } catch (e) {
-      debugPrint('Error fetching full room data: $e');
-    }
-  }
-
-  // 🔹 FUNGSI STREAM UNTUK MEMANTAU APPROVAL ADMIN SECARA REAL-TIME
-  void _listenToApprovalStatus() {
-    _teamStatusSub?.cancel();
-    _roomStatusSub?.cancel();
-
-    final teamId = currentStageTeam?.teamId;
-    if (teamId != null && teamId.isNotEmpty) {
-      _teamStatusSub = dbRefs.competitionTeamRef(competitionId, stageId).doc(teamId).snapshots().listen((doc) {
-        if (doc.exists) {
-          fullCurrentTeam.value = CompetitionTeamModel.fromFirestore(doc);
-        }
-      });
-    }
-
-    final roomId = currentStageRoom?.roomId;
-    if (roomId != null && roomId.isNotEmpty) {
-      _roomStatusSub = dbRefs.publicStageRoomRef(competitionId, stageId).doc(roomId).snapshots().listen((doc) {
-        if (doc.exists) {
-          fullCurrentRoom.value = StageRoomModel.fromFirestore(doc);
-        }
-      });
-    }
-  }
-
-  Future<void> fetchCombatantsData() async {
-    try {
-      final isTeamBased = stage.value?.isTeamBased ?? false;
-      final isMultiplayer = stage.value?.isMultiplayer ?? false;
-
-      final currentUser = currentParticipant.value;
-      final userTeam = currentStageTeam;
-      final currentRoom = currentStageRoom;
-
-      final participantsSnap = await dbRefs.competitionParticipantRef(competitionId).get();
-      List<CompetitionParticipantModel> allParticipants = participantsSnap.docs.map((doc) => CompetitionParticipantModel.fromFirestore(doc)).toList();
-      allStageParticipants.value = allParticipants;
-
-      if (isTeamBased && userTeam?.teamId != null) {
-        List<CompetitionParticipantModel> myMembers = [];
-        for (var p in allParticipants) {
-          final pTeam = p.assignedTeams?.firstWhereOrNull((t) => t.stageId == stageId);
-          if (pTeam?.teamId == userTeam!.teamId) {
-            final stageLog = p.stageLogs?.firstWhereOrNull((log) => log.stageId == stageId);
-            myMembers.add(p.copyWith(accumulativeScore: stageLog?.score ?? 0.0));
-          }
-        }
-        myTeamMembers.value = myMembers..sort((a, b) => (b.accumulativeScore ?? 0.0).compareTo(a.accumulativeScore ?? 0.0));
-
-        final teamDoc = await dbRefs.competitionTeamRef(competitionId, stageId).doc(userTeam!.teamId!).get();
-        if (teamDoc.exists) {
-          final team = CompetitionTeamModel.fromFirestore(teamDoc);
-          final scoringMethod = stage.value?.teamScoringMethod ?? TeamScoringMethod.average;
-          List<double> memberScores = myMembers.map((m) => m.accumulativeScore ?? 0.0).toList();
-
-          if (memberScores.isNotEmpty) {
-            if (scoringMethod == TeamScoringMethod.highest) {
-              myCurrentScore.value = memberScores.reduce((a, b) => a > b ? a : b);
-            } else if (scoringMethod == TeamScoringMethod.sum) {
-              myCurrentScore.value = memberScores.fold(0.0, (a, b) => a + b);
-            } else {
-              myCurrentScore.value = memberScores.fold(0.0, (a, b) => a + b) / memberScores.length;
+            if (idx != -1) {
+              final currentSt = updatedLogs[idx].status;
+              if (currentSt == ParticipantStageStatus.pending) {
+                updatedLogs[idx] = updatedLogs[idx].copyWith(status: targetStatus);
+                transaction.update(ref, {'stage_logs': updatedLogs.map((e) => e.toMap()).toList()});
+              }
             }
-          } else {
-            myCurrentScore.value = team.accumulativeScore ?? 0.0;
           }
         }
-      } else {
-        myCurrentScore.value = userStageLog?.score ?? 0.0;
-      }
-
-      myRoomOpponents.clear();
-      if (isMultiplayer && currentRoom?.roomId != null && currentRoom!.roomId!.isNotEmpty) {
-        final roomDoc = await dbRefs.publicStageRoomRef(competitionId, stageId).doc(currentRoom.roomId).get();
-        if (roomDoc.exists) {
-          final data = roomDoc.data() as Map<String, dynamic>;
-          final participantsList = data['participants'] as List<dynamic>? ?? [];
-
-          final myEntityId = isTeamBased ? userTeam?.teamId : currentUser?.id;
-
-          myRoomOpponents.value =
-              participantsList
-                  .map((pData) {
-                    final pMap = pData as Map<String, dynamic>;
-                    return CompetitionParticipantModel(
-                      id: pMap['participant_id'] as String?,
-                      userId: pMap['user_id'] as String?,
-                      name: pMap['name'] as String?,
-                      avatarUrl: pMap['avatar_url'] as String?,
-                      schoolName: pMap['school_name'] as String?,
-                      accumulativeScore: (pMap['score'] as num?)?.toDouble() ?? 0.0,
-                    );
-                  })
-                  .where((p) => p.id != myEntityId)
-                  .toList()
-                ..sort((a, b) => (b.accumulativeScore ?? 0.0).compareTo(a.accumulativeScore ?? 0.0));
-        }
-      }
+      });
     } catch (e) {
-      debugPrint('Error fetching combatants data: $e');
+      debugPrint('Force start members error: $e');
     }
   }
 
@@ -374,10 +551,11 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
       final participant = currentParticipant.value!;
       final currentStage = stage.value!;
 
-      final currentRoom = currentStageRoom;
+      final currentRoomId = fullCurrentRoom.value?.id;
       final currentTeam = currentStageTeam;
 
-      // 🔹 LAPIS KE-2 KEAMANAN (HARD-BLOCK): Cegah spoofing jika belum di-approve
+      final isLeader = fullCurrentTeam.value?.leaderId == participant.id;
+
       if (currentStage.isTeamBased == true && currentTeam != null && currentTeam.teamId != null && currentTeam.teamId!.isNotEmpty) {
         if (fullCurrentTeam.value != null && fullCurrentTeam.value!.registrationStatus != TeamRegistrationStatus.approved) {
           _showWarning(context, 'Deployment Blocked', 'Otorisasi ditolak. Skuad/Regu Anda belum disetujui (APPROVED) oleh panitia.');
@@ -386,7 +564,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
         }
       }
 
-      if (currentStage.isMultiplayer == true && currentRoom != null && currentRoom.roomId != null && currentRoom.roomId!.isNotEmpty) {
+      if (currentStage.isMultiplayer == true && currentRoomId != null && currentRoomId.isNotEmpty) {
         if (fullCurrentRoom.value != null && fullCurrentRoom.value!.registrationStatus != RoomRegistrationStatus.approved) {
           _showWarning(context, 'Deployment Blocked', 'Otorisasi ditolak. Arena pertempuran belum disetujui (APPROVED) oleh panitia.');
           isStarting.value = false;
@@ -411,13 +589,16 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
       final existingLog = participant.stageLogs?.firstWhereOrNull((log) => log.stageId == stageId);
 
       if (existingLog != null && existingLog.status == ParticipantStageStatus.in_progress) {
-        isStarting.value = false;
-        await AppRoutes.pushScreen(
-          context: context,
-          child: CompetitionPlayerScreen(competitionId: competitionId, stageId: stageId),
-          type: TransitionType.slideFromBottom,
-        );
-        return;
+        final resultDocExists = currentStageResult.value != null;
+        if (resultDocExists) {
+          isStarting.value = false;
+          await AppRoutes.pushScreen(
+            context: context,
+            child: CompetitionPlayerScreen(competitionId: competitionId, stageId: stageId),
+            type: TransitionType.slideFromBottom,
+          );
+          return;
+        }
       }
 
       final participantDocRef = dbRefs.competitionParticipantRef(competitionId).doc(participant.id);
@@ -432,7 +613,12 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
       bool createNewRoomFlag = false;
 
       if (currentStage.isMultiplayer == true && currentStage.roomAssignmentMethod == RoomAssignmentMethod.auto) {
-        if (currentRoom == null || currentRoom.roomId == null || currentRoom.roomId!.isEmpty) {
+        if (currentRoomId == null || currentRoomId.isEmpty) {
+          if (currentStage.isTeamBased == true && !isLeader) {
+            _showWarning(context, 'Deployment Blocked', 'Hanya Ketua Regu yang berhak mencari atau membuat Arena baru.');
+            isStarting.value = false;
+            return;
+          }
           requiresAutoMatchmaking = true;
         }
       }
@@ -492,6 +678,34 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
       await FirebaseFirestore.instance.runTransaction((transaction) async {
         final partSnap = await transaction.get(participantDocRef);
         if (!partSnap.exists) throw Exception('Sistem gagal memverifikasi identitas profil peserta Anda.');
+
+        DocumentSnapshot? targetRoomSnap;
+        if (currentStage.isMultiplayer == true && requiresAutoMatchmaking && targetRoomIdToJoin != null && !createNewRoomFlag) {
+          targetRoomSnap = await transaction.get(dbRefs.publicStageRoomRef(competitionId, stageId).doc(targetRoomIdToJoin));
+        }
+
+        DocumentSnapshot? teamSnap;
+        final activeTeamId = currentTeam?.teamId ?? autoTeamId;
+        if (currentStage.isTeamBased == true && currentTeam?.teamId != null) {
+          teamSnap = await transaction.get(dbRefs.competitionTeamRef(competitionId, stageId).doc(currentTeam!.teamId!));
+        }
+
+        List<DocumentSnapshot> memberSnaps = [];
+        if (teamSnap != null && teamSnap.exists) {
+          final tModel = CompetitionTeamModel.fromFirestore(teamSnap);
+          if (tModel.memberIds != null) {
+            List<DocumentReference> refsToFetch = [];
+            for (var mId in tModel.memberIds!) {
+              if (mId != participant.id) {
+                refsToFetch.add(dbRefs.competitionParticipantRef(competitionId).doc(mId));
+              }
+            }
+            if (refsToFetch.isNotEmpty) {
+              memberSnaps = await Future.wait(refsToFetch.map((ref) => transaction.get(ref)));
+            }
+          }
+        }
+
         final pData = CompetitionParticipantModel.fromFirestore(partSnap);
 
         if (pData.survivalStatus == SurvivalStatus.eliminated) {
@@ -504,24 +718,25 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
         }
 
         String? finalRoomName;
+        Map<String, dynamic>? roomSetData;
+        Map<String, dynamic>? roomUpdateData;
+        DocumentReference? roomDocRefTarget;
 
         if (currentStage.isMultiplayer == true) {
           if (currentStage.roomAssignmentMethod == RoomAssignmentMethod.self_select) {
-            final checkRoom = pData.assignedRooms?.firstWhereOrNull((r) => r.stageId == stageId);
-            if (checkRoom == null || checkRoom.roomId == null || checkRoom.roomId!.isEmpty) {
+            if (currentRoomId == null || currentRoomId.isEmpty) {
               throw Exception('Misi ini mewajibkan Anda untuk memasuki Arena secara mandiri. Silakan join/buat Arena pada panel ARENA STATUS.');
             }
           } else if (requiresAutoMatchmaking && targetRoomIdToJoin != null) {
-            final roomRef = dbRefs.publicStageRoomRef(competitionId, stageId).doc(targetRoomIdToJoin);
-            final isTeamBased = currentStage.isTeamBased ?? false;
-            final capacityLimit = currentStage.roomCapacity ?? (isTeamBased ? 2 : 10);
+            roomDocRefTarget = dbRefs.publicStageRoomRef(competitionId, stageId).doc(targetRoomIdToJoin);
+            final capacityLimit = currentStage.roomCapacity ?? (currentStage.isTeamBased == true ? 2 : 10);
 
             String entityId = pData.id ?? '';
             String entityName = pData.name ?? 'Unknown Operative';
             String? entityAvatar = pData.avatarUrl;
             String? entitySchool = pData.schoolName;
 
-            if (isTeamBased) {
+            if (currentStage.isTeamBased == true) {
               final currentCheckTeam = pData.assignedTeams?.firstWhereOrNull((t) => t.stageId == stageId) ?? (autoTeamId != null ? ParticipantTeamModel(stageId: stageId, teamId: autoTeamId, teamName: autoTeamName) : null);
               if (currentCheckTeam != null && currentCheckTeam.teamId != null) {
                 entityId = currentCheckTeam.teamId!;
@@ -535,7 +750,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
               final isFull = 1 >= capacityLimit;
               finalRoomName = 'Arena ${targetRoomIdToJoin!.substring(0, 5).toUpperCase()}';
 
-              final newRoom = StageRoomModel(
+              roomSetData = StageRoomModel(
                 id: targetRoomIdToJoin,
                 competitionId: competitionId,
                 stageId: stageId,
@@ -546,7 +761,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                 participants: [
                   RoomParticipantSnapshot(
                     participantId: entityId,
-                    userId: isTeamBased ? null : pData.userId,
+                    userId: currentStage.isTeamBased == true ? null : pData.userId,
                     name: entityName,
                     avatarUrl: entityAvatar,
                     schoolName: entitySchool,
@@ -555,45 +770,50 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                   ),
                 ],
                 createdAt: Timestamp.now(),
-              );
-              transaction.set(roomRef, newRoom.toFirestore());
+              ).toFirestore();
             } else {
-              final roomDoc = await transaction.get(roomRef);
-              if (roomDoc.exists) {
-                final roomData = StageRoomModel.fromFirestore(roomDoc);
-                finalRoomName = roomData.roomName;
-
-                if (roomData.registrationStatus == RoomRegistrationStatus.locked || roomData.registrationStatus == RoomRegistrationStatus.approved) {
-                  throw Exception('Arena $targetRoomIdToJoin sudah dikunci secara otomatis atau oleh Admin. Harap deploy ulang untuk matchmaking baru.');
-                }
-
-                final currentParticipants = roomData.participants ?? [];
-                if (!currentParticipants.any((cp) => cp.participantId == entityId)) {
-                  currentParticipants.add(
-                    RoomParticipantSnapshot(
-                      participantId: entityId,
-                      userId: isTeamBased ? null : pData.userId,
-                      name: entityName,
-                      avatarUrl: entityAvatar,
-                      schoolName: entitySchool,
-                      score: 0.0,
-                      status: RoomParticipantStatus.ready,
-                    ),
-                  );
-                }
-
-                final isFull = currentParticipants.length >= capacityLimit;
-                transaction.update(roomRef, {
-                  'participants': currentParticipants.map((e) => e.toMap()).toList(),
-                  'registration_status': isFull ? StageRoomModel.roomRegistrationStatusString(RoomRegistrationStatus.locked) : StageRoomModel.roomRegistrationStatusString(RoomRegistrationStatus.open),
-                });
+              if (targetRoomSnap == null || !targetRoomSnap.exists) {
+                throw Exception('Arena tujuan tidak ditemukan.');
               }
+              final roomData = StageRoomModel.fromFirestore(targetRoomSnap);
+              finalRoomName = roomData.roomName;
+
+              if (roomData.registrationStatus == RoomRegistrationStatus.locked || roomData.registrationStatus == RoomRegistrationStatus.approved) {
+                throw Exception('Arena $targetRoomIdToJoin sudah dikunci secara otomatis atau oleh Admin. Harap deploy ulang untuk matchmaking baru.');
+              }
+
+              final currentParticipants = roomData.participants ?? [];
+
+              if (currentParticipants.length >= capacityLimit && !currentParticipants.any((cp) => cp.participantId == entityId)) {
+                throw Exception('Arena tujuan sudah terisi penuh saat Anda mencoba masuk. Silakan deploy ulang.');
+              }
+
+              if (!currentParticipants.any((cp) => cp.participantId == entityId)) {
+                currentParticipants.add(
+                  RoomParticipantSnapshot(
+                    participantId: entityId,
+                    userId: currentStage.isTeamBased == true ? null : pData.userId,
+                    name: entityName,
+                    avatarUrl: entityAvatar,
+                    schoolName: entitySchool,
+                    score: 0.0,
+                    status: RoomParticipantStatus.ready,
+                  ),
+                );
+              }
+
+              final isFull = currentParticipants.length >= capacityLimit;
+              roomUpdateData = {
+                'participants': currentParticipants.map((e) => e.toMap()).toList(),
+                'registration_status': StageRoomModel.roomRegistrationStatusString(isFull ? RoomRegistrationStatus.locked : RoomRegistrationStatus.open),
+              };
             }
           }
         }
 
+        Map<String, dynamic>? newTeamPayload;
         if (newTeamDocRef != null && autoTeamId != null && autoTeamName != null) {
-          transaction.set(newTeamDocRef, {
+          newTeamPayload = {
             'stage_id': stageId,
             'name': autoTeamName,
             'leader_id': participant.id,
@@ -602,48 +822,63 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
             'max_members': currentStage.teamSize ?? 5,
             'registration_status': 'open',
             'created_at': FieldValue.serverTimestamp(),
-          });
-        }
-
-        List<Map<String, dynamic>> updatedRoomsMap = [];
-        if (targetRoomIdToJoin != null) {
-          List<ParticipantRoomModel> updatedRooms = List.from(pData.assignedRooms ?? []);
-          final rIdx = updatedRooms.indexWhere((r) => r.stageId == stageId);
-          if (rIdx != -1) {
-            updatedRooms[rIdx] = ParticipantRoomModel(stageId: stageId, roomId: targetRoomIdToJoin, roomName: finalRoomName, roomRegistrationCode: targetRoomIdToJoin);
-          } else {
-            updatedRooms.add(ParticipantRoomModel(stageId: stageId, roomId: targetRoomIdToJoin, roomName: finalRoomName, roomRegistrationCode: targetRoomIdToJoin));
-          }
-          updatedRoomsMap = updatedRooms.map((e) => e.toMap()).toList();
+          };
         }
 
         final targetStatus = (currentStage.isTeamBased == true || currentStage.isMultiplayer == true) ? ParticipantStageStatus.ready : ParticipantStageStatus.in_progress;
-        List<ParticipantStageLogModel> updatedLogs = List.from(pData.stageLogs ?? []);
-        final idx = updatedLogs.indexWhere((log) => log.stageId == stageId);
 
-        if (idx != -1) {
-          updatedLogs[idx] = updatedLogs[idx].copyWith(status: targetStatus);
-        } else {
-          updatedLogs.add(ParticipantStageLogModel(stageId: stageId, status: targetStatus));
+        final mainParticipantUpdate = _buildParticipantUpdateMap(
+          participantData: pData,
+          stageId: stageId,
+          targetStatus: targetStatus,
+          updatedTeamsMap: updatedTeamsMap,
+          targetRoomIdToJoin: targetRoomIdToJoin,
+          currentRoomId: currentRoomId,
+          finalRoomName: finalRoomName,
+          fullCurrentRoomName: fullCurrentRoom.value?.roomName,
+        );
+
+        Map<DocumentReference, Map<String, dynamic>> memberUpdatesMap = {};
+        for (var mSnap in memberSnaps) {
+          if (!mSnap.exists) continue;
+          final mData = CompetitionParticipantModel.fromFirestore(mSnap);
+
+          memberUpdatesMap[mSnap.reference] = _buildParticipantUpdateMap(
+            participantData: mData,
+            stageId: stageId,
+            targetStatus: null,
+            updatedTeamsMap: [],
+            targetRoomIdToJoin: targetRoomIdToJoin,
+            currentRoomId: currentRoomId,
+            finalRoomName: finalRoomName,
+            fullCurrentRoomName: fullCurrentRoom.value?.roomName,
+          );
         }
 
-        Map<String, dynamic> updateData = {'stage_logs': updatedLogs.map((e) => e.toMap()).toList()};
-        if (updatedTeamsMap.isNotEmpty) updateData['assigned_teams'] = updatedTeamsMap;
-        if (updatedRoomsMap.isNotEmpty) updateData['assigned_rooms'] = updatedRoomsMap;
+        if (newTeamDocRef != null && newTeamPayload != null) {
+          transaction.set(newTeamDocRef!, newTeamPayload);
+        }
 
-        transaction.update(participantDocRef, updateData);
+        if (roomDocRefTarget != null) {
+          if (createNewRoomFlag && roomSetData != null) {
+            transaction.set(roomDocRefTarget, roomSetData);
+          } else if (roomUpdateData != null) {
+            transaction.update(roomDocRefTarget, roomUpdateData);
+          }
+        }
+
+        transaction.update(participantDocRef, mainParticipantUpdate);
+
+        memberUpdatesMap.forEach((ref, data) {
+          transaction.update(ref, data);
+        });
       });
 
       if (context.mounted) {
-        await fetchCurrentParticipant();
-        await fetchFullTeamData();
-        await fetchFullRoomData();
-        _listenToApprovalStatus(); // 🔹 Update Stream jika ada regu/arena baru ter-generate
-
         if (currentStage.isTeamBased == true) {
           _showTeamSyncDialog(context, currentStage);
         } else if (currentStage.isMultiplayer == true) {
-          final finalRoomId = currentStageRoom?.roomId;
+          final finalRoomId = fullCurrentRoom.value?.id;
           if (finalRoomId != null) {
             _showArenaSyncDialog(context, currentStage, finalRoomId);
           }
@@ -661,11 +896,57 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
     }
   }
 
+  Map<String, dynamic> _buildParticipantUpdateMap({
+    required CompetitionParticipantModel participantData,
+    required String stageId,
+    required ParticipantStageStatus? targetStatus,
+    required List<Map<String, dynamic>> updatedTeamsMap,
+    required String? targetRoomIdToJoin,
+    required String? currentRoomId,
+    required String? finalRoomName,
+    required String? fullCurrentRoomName,
+  }) {
+    Map<String, dynamic> updatePayload = {};
+
+    List<ParticipantRoomModel> updatedRooms = List.from(participantData.assignedRooms ?? []);
+    if (targetRoomIdToJoin != null || (currentRoomId != null && currentRoomId.isNotEmpty)) {
+      final roomToApply = targetRoomIdToJoin ?? currentRoomId!;
+      final nameToApply = finalRoomName ?? fullCurrentRoomName ?? 'Arena';
+
+      final rIdx = updatedRooms.indexWhere((r) => r.stageId == stageId);
+      if (rIdx != -1) {
+        updatedRooms[rIdx] = ParticipantRoomModel(stageId: stageId, roomId: roomToApply, roomName: nameToApply, roomRegistrationCode: roomToApply);
+      } else {
+        updatedRooms.add(ParticipantRoomModel(stageId: stageId, roomId: roomToApply, roomName: nameToApply, roomRegistrationCode: roomToApply));
+      }
+      updatePayload['assigned_rooms'] = updatedRooms.map((e) => e.toMap()).toList();
+    }
+
+    if (targetStatus != null) {
+      List<ParticipantStageLogModel> updatedLogs = List.from(participantData.stageLogs ?? []);
+      final idx = updatedLogs.indexWhere((log) => log.stageId == stageId);
+
+      if (idx != -1) {
+        updatedLogs[idx] = updatedLogs[idx].copyWith(status: targetStatus);
+      } else {
+        updatedLogs.add(ParticipantStageLogModel(stageId: stageId, status: targetStatus));
+      }
+      updatePayload['stage_logs'] = updatedLogs.map((e) => e.toMap()).toList();
+    }
+
+    if (updatedTeamsMap.isNotEmpty) {
+      updatePayload['assigned_teams'] = updatedTeamsMap;
+    }
+
+    return updatePayload;
+  }
+
   void _showTeamSyncDialog(BuildContext screenContext, CompetitionStageModel currentStage) {
     final team = fullCurrentTeam.value;
     if (team == null || team.memberIds == null || team.memberIds!.isEmpty) {
       if (currentStage.isMultiplayer == true) {
-        _showArenaSyncDialog(screenContext, currentStage, currentStageRoom!.roomId!);
+        final rId = fullCurrentRoom.value?.id;
+        if (rId != null) _showArenaSyncDialog(screenContext, currentStage, rId);
       } else {
         _initializeExamAndNavigate(screenContext, currentStage);
       }
@@ -673,7 +954,10 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
     }
 
     final memberIds = team.memberIds!;
-    isSyncing.value = true;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      isSyncing.value = true;
+    });
 
     startParticipantSync(memberIds);
 
@@ -685,7 +969,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
 
         final bgColor = isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
         final panelColor = isDark ? const Color(0xFF1E293B) : Colors.white;
-        final accentColor = const Color(0xFF6A82FB);
+        final accentColor = Theme.of(screenContext).primaryColor;
         final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
         final mutedColor = isDark ? Colors.white54 : Colors.black54;
 
@@ -694,27 +978,29 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
           child: Center(
             child: Material(
               color: Colors.transparent,
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0.9, end: 1.0),
-                duration: const Duration(milliseconds: 300),
-                curve: Curves.easeOutCubic,
-                builder: (context, scale, child) {
-                  return Transform.scale(scale: scale, child: child);
-                },
-                child: StreamBuilder<DocumentSnapshot>(
-                  stream: dbRefs.competitionTeamRef(competitionId, stageId).doc(team.id).snapshots(),
-                  builder: (teamCtx, teamSnap) {
-                    if (!teamSnap.hasData || !teamSnap.data!.exists) {
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 500),
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0.9, end: 1.0),
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, scale, child) {
+                    return Transform.scale(scale: scale, child: child);
+                  },
+                  child: Obx(() {
+                    final teamData = fullCurrentTeam.value;
+
+                    if (teamData == null) {
                       return Container(
                         width: 320,
                         padding: const EdgeInsets.all(32),
                         decoration: BoxDecoration(color: bgColor, borderRadius: BorderRadius.circular(16)),
-                        child: const Center(child: CircularProgressIndicator(color: Color(0xFF6A82FB))),
+                        child: Center(child: CircularProgressIndicator(color: accentColor)),
                       );
                     }
 
-                    final teamData = CompetitionTeamModel.fromFirestore(teamSnap.data!);
                     final isApproved = teamData.registrationStatus == TeamRegistrationStatus.approved;
+                    final bool isLeader = teamData.leaderId == currentParticipant.value?.id;
 
                     return Container(
                       width: 320,
@@ -832,14 +1118,14 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
 
                             if (readyCount == memberIds.length && isApproved && isSyncing.value) {
                               WidgetsBinding.instance.addPostFrameCallback((_) async {
+                                isSyncing.value = false;
                                 stopParticipantSync();
                                 if (currentStage.isMultiplayer == true) {
-                                  final roomId = currentStageRoom?.roomId;
+                                  final roomId = fullCurrentRoom.value?.id;
                                   if (roomId != null) {
                                     _showArenaSyncDialog(screenContext, currentStage, roomId, previousDialogCtx: dialogCtx);
                                   }
                                 } else {
-                                  isSyncing.value = false;
                                   await _initializeExamAndNavigate(screenContext, currentStage, dialogCtx: dialogCtx);
                                 }
                               });
@@ -873,7 +1159,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                                             SizedBox(width: 8),
                                             Expanded(
                                               child: Text(
-                                                "Sistem mendeteksi Anda meminimize aplikasi. Status berubah menjadi PENDING.",
+                                                "Status PENDING: Aplikasi di-minimize. Anda tidak akan ditarik ke dalam pertempuran otomatis.",
                                                 style: TextStyle(fontSize: 10, color: Color(0xFFF59E0B), fontWeight: FontWeight.w600),
                                               ),
                                             ),
@@ -906,7 +1192,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                                   ),
                                 ],
 
-                                if (amIStillReady && isApproved && readyCount < memberIds.length && !amIPending) ...[
+                                if (isLeader && amIStillReady && isApproved && readyCount < memberIds.length && !amIPending) ...[
                                   const SizedBox(height: 16),
                                   SizedBox(
                                     width: double.infinity,
@@ -919,14 +1205,17 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                                       ),
                                       onPressed: () async {
+                                        isSyncing.value = false;
                                         stopParticipantSync();
+
+                                        await forceStartTeamMembers(memberIds, currentStage);
+
                                         if (currentStage.isMultiplayer == true) {
-                                          final roomId = currentStageRoom?.roomId;
+                                          final roomId = fullCurrentRoom.value?.id;
                                           if (roomId != null) {
                                             _showArenaSyncDialog(screenContext, currentStage, roomId, previousDialogCtx: dialogCtx);
                                           }
                                         } else {
-                                          isSyncing.value = false;
                                           await _initializeExamAndNavigate(screenContext, currentStage, dialogCtx: dialogCtx);
                                         }
                                       },
@@ -942,9 +1231,16 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                                   ),
                                   const SizedBox(height: 8),
                                   Text(
-                                    'Klik tombol di atas untuk masuk duluan jika ada rekan yang belum siap.',
+                                    'Klik tombol di atas untuk masuk duluan (Khusus Leader).',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(fontSize: 9, color: mutedColor),
+                                  ),
+                                ] else if (!isLeader && amIStillReady && isApproved && readyCount < memberIds.length && !amIPending) ...[
+                                  const SizedBox(height: 16),
+                                  Text(
+                                    'Menunggu Leader untuk memulai Force Deploy atau menunggu rekan lain siap...',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(fontSize: 10, color: mutedColor, fontStyle: FontStyle.italic),
                                   ),
                                 ],
                               ],
@@ -969,7 +1265,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                         ],
                       ),
                     );
-                  },
+                  }),
                 ),
               ),
             ),
@@ -984,7 +1280,9 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
       Navigator.pop(previousDialogCtx);
     }
 
-    isSyncing.value = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      isSyncing.value = true;
+    });
 
     showDialog(
       context: screenContext,
@@ -1004,43 +1302,42 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
           child: Center(
             child: Material(
               color: Colors.transparent,
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0.85, end: 1.0),
-                duration: const Duration(milliseconds: 350),
-                curve: Curves.easeOutBack,
-                builder: (context, scale, child) {
-                  return Transform.scale(scale: scale, child: child);
-                },
-                child: Container(
-                  width: 340,
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: bgColor,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: accentColor.withOpacity(0.5), width: 1.5),
-                    boxShadow: [
-                      BoxShadow(color: accentColor.withOpacity(0.15), blurRadius: 30, spreadRadius: 5),
-                      BoxShadow(color: Colors.black.withOpacity(0.4), blurRadius: 20),
-                    ],
-                  ),
-                  child: StreamBuilder<DocumentSnapshot>(
-                    stream: dbRefs.publicStageRoomRef(competitionId, stageId).doc(roomId).snapshots(),
-                    builder: (streamCtx, snapshot) {
-                      if (!snapshot.hasData || !snapshot.data!.exists) {
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 500),
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0.85, end: 1.0),
+                  duration: const Duration(milliseconds: 350),
+                  curve: Curves.easeOutBack,
+                  builder: (context, scale, child) {
+                    return Transform.scale(scale: scale, child: child);
+                  },
+                  child: Container(
+                    width: 340,
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: bgColor,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: accentColor.withOpacity(0.5), width: 1.5),
+                      boxShadow: [
+                        BoxShadow(color: accentColor.withOpacity(0.15), blurRadius: 30, spreadRadius: 5),
+                        BoxShadow(color: Colors.black.withOpacity(0.4), blurRadius: 20),
+                      ],
+                    ),
+                    child: Obx(() {
+                      final room = fullCurrentRoom.value;
+
+                      if (room == null) {
                         return const SizedBox(
                           height: 200,
                           child: Center(child: CircularProgressIndicator(color: Color(0xFFE56A63))),
                         );
                       }
 
-                      final room = StageRoomModel.fromFirestore(snapshot.data!);
                       final isApproved = room.registrationStatus == RoomRegistrationStatus.approved;
 
-                      // 🔹 PERBAIKAN: Hapus 'isApproved' dari trigger masuk ujian.
-                      // User HANYA ditarik ke dalam jika status benar-benar 'playing'.
                       if (room.status == RoomStatus.playing && isSyncing.value) {
-                        isSyncing.value = false;
                         WidgetsBinding.instance.addPostFrameCallback((_) async {
+                          isSyncing.value = false;
                           await _initializeExamAndNavigate(screenContext, currentStage, dialogCtx: dialogCtx);
                         });
                       }
@@ -1264,7 +1561,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                           ),
                         ],
                       );
-                    },
+                    }),
                   ),
                 ),
               ),
@@ -1286,7 +1583,6 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
       final participant = currentParticipant.value!;
       final resultDocRef = dbRefs.competitionStageResultRef(competitionId, stageId).doc(userId);
       final participantDocRef = dbRefs.competitionParticipantRef(competitionId).doc(participant.id);
-      final oldLogStatus = userStageLog?.status;
 
       await FirebaseFirestore.instance.runTransaction((transaction) async {
         final resultSnap = await transaction.get(resultDocRef);
@@ -1311,7 +1607,13 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
             'isPassed': false,
           });
         } else {
-          transaction.update(resultDocRef, {'status': 'playing', 'isPaused': false});
+          // 🔹 PERBAIKAN: Menggunakan Model sesuai saran Anda yang lebih Clean & Type-Safe
+          final resultModel = CompetitionStageResultModel.fromFirestore(resultSnap);
+          final currentResultStatus = resultModel.status;
+
+          if (currentResultStatus != StageResultStatus.submitted && currentResultStatus != StageResultStatus.auto_submitted && currentResultStatus != StageResultStatus.suspended) {
+            transaction.update(resultDocRef, {'status': 'playing', 'isPaused': false});
+          }
         }
 
         final pData = CompetitionParticipantModel.fromFirestore(partSnap);
@@ -1336,8 +1638,6 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
           ),
           type: TransitionType.slideFromBottom,
         );
-
-        await _evaluatePostExecution(screenContext, oldLogStatus);
       }
     } catch (e) {
       debugPrint('Init exam error: $e');
@@ -1348,140 +1648,54 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
     }
   }
 
-  Future<void> _evaluatePostExecution(BuildContext context, ParticipantStageStatus? oldLogStatus) async {
-    await fetchCurrentParticipant();
-    await fetchCombatantsData();
-
-    final newLog = userStageLog;
-    if (newLog != null && newLog.status != oldLogStatus) {
-      final status = newLog.status;
-      if (status == ParticipantStageStatus.passed || status == ParticipantStageStatus.failed) {
-        final isPassed = (status == ParticipantStageStatus.passed);
-        final score = newLog.score ?? 0.0;
-        if (context.mounted) {
-          _showPostExecutionFeedback(context, isPassed, score);
-        }
-      }
-    }
-  }
-
   void _showWarning(BuildContext context, String title, String message) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final color = const Color(0xFFE56A63);
+
     showDialog(
       context: context,
       builder: (ctx) => Center(
         child: Material(
           color: Colors.transparent,
-          child: Container(
-            width: 320,
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE56A63).withOpacity(0.5)),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Remix.error_warning_line, color: Color(0xFFE56A63), size: 40),
-                const SizedBox(height: 16),
-                Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 8),
-                Text(
-                  message,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor),
-                ),
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  height: 40,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFE56A63),
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 500),
+            child: Container(
+              width: 320,
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: color.withOpacity(0.5)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Remix.error_warning_line, color: color, size: 40),
+                  const SizedBox(height: 16),
+                  Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  Text(
+                    message,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor),
+                  ),
+                  const SizedBox(height: 24),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 40,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: color,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('DISMISS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
                     ),
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text('DISMISS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
                   ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _showPostExecutionFeedback(BuildContext context, bool isPassed, double score) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final color = isPassed ? const Color(0xFF10B981) : const Color(0xFFE56A63);
-
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => Center(
-        child: Material(
-          color: Colors.transparent,
-          child: Container(
-            width: 320,
-            padding: const EdgeInsets.all(32),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: color.withOpacity(0.5), width: 1.5),
-              boxShadow: [BoxShadow(color: color.withOpacity(0.2), blurRadius: 40, spreadRadius: 5)],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(color: color.withOpacity(0.1), shape: BoxShape.circle),
-                  child: Icon(isPassed ? Remix.medal_fill : Remix.skull_2_fill, color: color, size: 48),
-                ),
-                const SizedBox(height: 24),
-                Text(
-                  isPassed ? 'MISSION ACCOMPLISHED' : 'MISSION FAILED',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: isDark ? Colors.white : Colors.black87, letterSpacing: -0.3),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Data extraction complete. Your combat result is finalized.',
-                  style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: color.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    '$score PTS',
-                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: color, letterSpacing: 1.0),
-                  ),
-                ),
-                const SizedBox(height: 32),
-                SizedBox(
-                  width: double.infinity,
-                  height: 44,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: color,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text('ACKNOWLEDGE', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, letterSpacing: 1.0)),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

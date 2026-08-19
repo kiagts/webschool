@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/models/marketplace/competition/competition_team_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
@@ -26,17 +27,17 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
   late final CompetitionTeamManagementController controller;
   late TabController _tabController;
 
-  final Color _primaryColor = const Color(0xFF6A82FB);
-  final Color _secondaryColor = const Color(0xFFFC5C7D);
-  final Color _successColor = const Color(0xff0bce5a);
-  final Color _warningColor = const Color(0xFFFF9966);
-
+  // Dynamic Theme Colors
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
   Color get _cardBg => Theme.of(context).cardColor;
   Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
-  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.05) : Theme.of(context).dividerColor.withOpacity(0.08);
+  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.08) : Theme.of(context).dividerColor.withOpacity(0.1);
   Color get _textMain => Theme.of(context).colorScheme.onSurface;
   Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.6);
+  Color get _primaryColor => Theme.of(context).primaryColor;
+
+  Color get _successColor => AppTheme.green;
+  Color get _warningColor => AppTheme.orange;
 
   @override
   void initState() {
@@ -119,7 +120,7 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
                 );
               } else {
                 contentSliver = SliverPadding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   sliver: SliverList(
                     delegate: SliverChildBuilderDelegate(
                       (context, index) => _buildOrphanedItem(orphanedList[index]),
@@ -154,22 +155,12 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
                 );
               } else {
                 contentSliver = SliverPadding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   sliver: SliverList(
                     delegate: SliverChildBuilderDelegate(
                       (context, index) => _TeamCardWidget(
                         team: filteredTeams[index],
                         controller: controller,
-                        isDark: _isDark,
-                        cardBg: _cardBg,
-                        scaffoldBg: _scaffoldBg,
-                        borderColor: _borderColor,
-                        textMain: _textMain,
-                        textSub: _textSub,
-                        primaryColor: _primaryColor,
-                        secondaryColor: _secondaryColor,
-                        successColor: _successColor,
-                        warningColor: _warningColor,
                       ),
                       childCount: filteredTeams.length,
                     ),
@@ -223,8 +214,8 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
                               dividerColor: _borderColor,
                               indicatorSize: TabBarIndicatorSize.label,
                               labelPadding: const EdgeInsets.symmetric(horizontal: 16),
-                              labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-                              unselectedLabelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+                              labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                              unselectedLabelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
                               tabs: const [
                                 Tab(text: 'All Teams'),
                                 Tab(text: 'Open'),
@@ -259,7 +250,7 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
 
       final cards = [
         _buildMetricCard('Total Teams', totalTeams.toString(), Remix.team_line, _primaryColor),
-        _buildMetricCard('Eligible Users', totalEligible.toString(), Remix.group_line, Colors.blueGrey),
+        _buildMetricCard('Eligible Users', totalEligible.toString(), Remix.group_line, AppTheme.blue),
         _buildMetricCard('Assigned', assignedCount.toString(), Remix.user_received_line, _successColor),
         _buildMetricCard('Unassigned', unassignedCount.toString(), Remix.user_unfollow_line, _warningColor),
       ];
@@ -378,10 +369,10 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
 
   Widget _buildOrphanedItem(CompetitionParticipantModel p) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: _isDark ? const Color(0xFF27272A) : Colors.white,
+        color: _isDark ? const Color(0xFF27272A) : const Color(0xFFF9FAFB),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: _borderColor),
       ),
@@ -456,7 +447,7 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
               children: [
                 Text(
                   'Generate Squads',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _textMain),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _textMain),
                 ),
                 const SizedBox(height: 8),
                 Text('Sistem akan secara otomatis men-generate nama regu menggunakan kombinasi kode alfanumerik yang unik.', style: TextStyle(fontSize: 11, color: _textSub)),
@@ -554,12 +545,8 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
                       onPressed: () {
-                        // 🔹 PERBAIKAN LOGIKA TOMBOL GENERATE
                         if (teamCount < 1 || capacity < 1) return;
                         Navigator.pop(ctx);
-
-                        // Cukup panggil batchGenerateTeams saja, untuk 1 regu sekalipun.
-                        // Karena batchGenerateTeams sekarang punya fitur autoAssign!
                         controller.batchGenerateTeams(context, teamCount, capacity, controller.isAutoAssign.value);
                       },
                       child: const Text(
@@ -581,23 +568,10 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
 class _TeamCardWidget extends StatefulWidget {
   final CompetitionTeamModel team;
   final CompetitionTeamManagementController controller;
-  final bool isDark;
-  final Color cardBg, scaffoldBg, borderColor, textMain, textSub;
-  final Color primaryColor, secondaryColor, successColor, warningColor;
 
   const _TeamCardWidget({
     required this.team,
     required this.controller,
-    required this.isDark,
-    required this.cardBg,
-    required this.scaffoldBg,
-    required this.borderColor,
-    required this.textMain,
-    required this.textSub,
-    required this.primaryColor,
-    required this.secondaryColor,
-    required this.successColor,
-    required this.warningColor,
   });
 
   @override
@@ -606,6 +580,18 @@ class _TeamCardWidget extends StatefulWidget {
 
 class _TeamCardWidgetState extends State<_TeamCardWidget> {
   bool _isExpanded = false;
+
+  bool get _isDark => Theme.of(context).brightness == Brightness.dark;
+  Color get _cardBg => Theme.of(context).cardColor;
+  Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.08) : Theme.of(context).dividerColor.withOpacity(0.1);
+  Color get _textMain => Theme.of(context).colorScheme.onSurface;
+  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.6);
+  Color get _primaryColor => Theme.of(context).primaryColor;
+
+  Color get _successColor => AppTheme.green;
+  Color get _warningColor => AppTheme.orange;
+  Color get _dangerColor => AppTheme.red;
 
   @override
   Widget build(BuildContext context) {
@@ -619,34 +605,34 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
 
     switch (status) {
       case TeamRegistrationStatus.open:
-        statusColor = widget.successColor;
+        statusColor = _successColor;
         statusText = 'OPEN';
         break;
       case TeamRegistrationStatus.locked:
-        statusColor = widget.warningColor;
+        statusColor = _warningColor;
         statusText = 'LOCKED';
         break;
       case TeamRegistrationStatus.approved:
-        statusColor = widget.primaryColor;
+        statusColor = _primaryColor;
         statusText = 'APPROVED';
         break;
     }
 
     final bool isDesktop = ResponsiveBuilder.isDesktop(context);
-    final Color itemCardBg = isDesktop ? widget.scaffoldBg : (widget.isDark ? const Color(0xFF27272A) : const Color(0xFFF9FAFB));
+    final Color itemCardBg = isDesktop ? _scaffoldBg : (_isDark ? const Color(0xFF27272A) : const Color(0xFFF9FAFB));
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
         color: itemCardBg,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: widget.borderColor),
+        border: Border.all(color: _borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -662,18 +648,18 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
                     children: [
                       Text(
                         team.name ?? 'Unknown Squad',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: widget.textMain, letterSpacing: -0.2),
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain, letterSpacing: -0.2),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 4),
                       Row(
                         children: [
-                          Icon(Remix.qr_code_line, size: 12, color: widget.textSub),
+                          Icon(Remix.qr_code_line, size: 12, color: _textSub),
                           const SizedBox(width: 4),
                           Text(
                             'Code: ${team.joinCode ?? '-'}',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: widget.textSub),
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: _textSub),
                           ),
                         ],
                       ),
@@ -691,17 +677,17 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
                           decoration: BoxDecoration(color: statusColor.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
                           child: Text(
                             statusText,
-                            style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: statusColor, letterSpacing: 0.5),
+                            style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: statusColor, letterSpacing: 0.5),
                           ),
                         ),
                         const SizedBox(width: 4),
                         PopupMenuButton<String>(
-                          icon: Icon(Remix.more_2_fill, color: widget.textSub, size: 16),
+                          icon: Icon(Remix.more_2_fill, color: _textSub, size: 16),
                           padding: EdgeInsets.zero,
-                          color: widget.cardBg,
+                          color: _cardBg,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
-                            side: BorderSide(color: widget.borderColor),
+                            side: BorderSide(color: _borderColor),
                           ),
                           onSelected: (val) {
                             if (val == 'delete') {
@@ -709,15 +695,15 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
                             }
                           },
                           itemBuilder: (context) => [
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'delete',
                               child: Row(
                                 children: [
-                                  Icon(Remix.delete_bin_line, size: 14, color: Colors.red),
-                                  SizedBox(width: 10),
+                                  Icon(Remix.delete_bin_line, size: 14, color: _dangerColor),
+                                  const SizedBox(width: 10),
                                   Text(
                                     'Delete Team',
-                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Colors.red),
+                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: _dangerColor),
                                   ),
                                 ],
                               ),
@@ -729,7 +715,7 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
                     const SizedBox(height: 2),
                     Text(
                       '$memberCount / $maxMembers Members',
-                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: widget.textSub),
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: _textSub),
                     ),
                   ],
                 ),
@@ -737,7 +723,7 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
             ),
           ),
 
-          Divider(height: 1, color: widget.borderColor),
+          Divider(height: 1, color: _borderColor),
 
           InkWell(
             onTap: () => setState(() => _isExpanded = !_isExpanded),
@@ -748,11 +734,11 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
                 children: [
                   Row(
                     children: [
-                      Icon(_isExpanded ? Remix.arrow_down_s_line : Remix.arrow_right_s_line, size: 14, color: widget.textSub),
+                      Icon(_isExpanded ? Remix.arrow_down_s_line : Remix.arrow_right_s_line, size: 14, color: _textSub),
                       const SizedBox(width: 8),
                       Text(
                         'PERSONNEL ($memberCount)',
-                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: widget.textSub, letterSpacing: 0.5),
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: _textSub, letterSpacing: 0.5),
                       ),
                     ],
                   ),
@@ -761,16 +747,16 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
                       onTap: () => _showAddMemberBottomSheet(team),
                       borderRadius: BorderRadius.circular(4),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                        decoration: BoxDecoration(color: widget.primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(color: _primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Remix.user_add_line, size: 10, color: widget.primaryColor),
+                            Icon(Remix.user_add_line, size: 10, color: _primaryColor),
                             const SizedBox(width: 4),
                             Text(
                               'Assign',
-                              style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: widget.primaryColor),
+                              style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: _primaryColor),
                             ),
                           ],
                         ),
@@ -790,11 +776,9 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
                     child: memberCount == 0
                         ? Text(
                             'Regu kosong. Silakan assign anggota.',
-                            style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: widget.textSub),
+                            style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: _textSub),
                           )
                         : Obx(() {
-                            // ignore: unused_local_variable
-                            final mapLength = widget.controller.participantsMap.length;
                             return Column(
                               children: team.memberIds!.map((mId) => _buildMemberItem(mId, team)).toList(),
                             );
@@ -803,7 +787,7 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
                 : const SizedBox.shrink(),
           ),
 
-          Divider(height: 1, color: widget.borderColor),
+          Divider(height: 1, color: _borderColor),
 
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -834,16 +818,16 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
       child: Row(
         children: [
           CircleAvatar(
-            radius: 10,
-            backgroundColor: widget.borderColor,
+            radius: 12,
+            backgroundColor: _borderColor,
             backgroundImage: (avatarUrl != null && avatarUrl.isNotEmpty) ? NetworkImage(avatarUrl) : null,
-            child: (avatarUrl == null || avatarUrl.isEmpty) ? Icon(Remix.user_smile_fill, size: 10, color: widget.textSub) : null,
+            child: (avatarUrl == null || avatarUrl.isEmpty) ? Icon(Remix.user_smile_fill, size: 10, color: _textSub) : null,
           ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               name,
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: widget.textMain),
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: _textMain),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -851,14 +835,14 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
           if (isLeader) ...[
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-              decoration: BoxDecoration(color: widget.warningColor.withOpacity(0.15), borderRadius: BorderRadius.circular(4)),
+              decoration: BoxDecoration(color: _warningColor.withOpacity(0.15), borderRadius: BorderRadius.circular(4)),
               child: Row(
                 children: [
-                  Icon(Remix.vip_crown_fill, size: 8, color: widget.warningColor),
+                  Icon(Remix.vip_crown_fill, size: 8, color: _warningColor),
                   const SizedBox(width: 4),
                   Text(
                     'LEADER',
-                    style: TextStyle(fontSize: 8, fontWeight: FontWeight.w700, color: widget.warningColor, letterSpacing: 0.5),
+                    style: TextStyle(fontSize: 8, fontWeight: FontWeight.w700, color: _warningColor, letterSpacing: 0.5),
                   ),
                 ],
               ),
@@ -867,12 +851,12 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
           ],
 
           PopupMenuButton<String>(
-            icon: Icon(Remix.settings_4_line, color: widget.textSub, size: 14),
+            icon: Icon(Remix.settings_4_line, color: _textSub, size: 14),
             padding: EdgeInsets.zero,
-            color: widget.cardBg,
+            color: _cardBg,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
-              side: BorderSide(color: widget.borderColor),
+              side: BorderSide(color: _borderColor),
             ),
             onSelected: (val) {
               if (val == 'leader') {
@@ -893,15 +877,15 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
                     ],
                   ),
                 ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'kick',
                 child: Row(
                   children: [
-                    Icon(Remix.logout_circle_r_line, size: 14, color: Colors.red),
-                    SizedBox(width: 10),
+                    Icon(Remix.logout_circle_r_line, size: 14, color: _dangerColor),
+                    const SizedBox(width: 10),
                     Text(
                       'Keluarkan',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Colors.red),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: _dangerColor),
                     ),
                   ],
                 ),
@@ -917,10 +901,10 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
     showDialog(
       context: context,
       builder: (ctx) => Dialog(
-        backgroundColor: widget.cardBg,
+        backgroundColor: _cardBg,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: widget.borderColor),
+          side: BorderSide(color: _borderColor),
         ),
         insetPadding: const EdgeInsets.all(16),
         child: Container(
@@ -932,16 +916,16 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
             children: [
               Row(
                 children: [
-                  Icon(Remix.delete_bin_fill, color: widget.secondaryColor),
+                  Icon(Remix.delete_bin_fill, color: _dangerColor),
                   const SizedBox(width: 10),
                   Text(
                     'Delete Squad',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: widget.textMain),
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _textMain),
                   ),
                 ],
               ),
               const SizedBox(height: 16),
-              Text('Anda yakin ingin membongkar regu "${team.name}"? Ini akan menghapus regu secara permanen dan mengeluarkan semua anggota di dalamnya.', style: TextStyle(fontSize: 12, color: widget.textSub, height: 1.5)),
+              Text('Anda yakin ingin membongkar regu "${team.name}"? Ini akan menghapus regu secara permanen dan mengeluarkan semua anggota di dalamnya.', style: TextStyle(fontSize: 12, color: _textSub, height: 1.5)),
               const SizedBox(height: 24),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
@@ -950,13 +934,13 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
                     onPressed: () => Navigator.pop(ctx),
                     child: Text(
                       'Batal',
-                      style: TextStyle(color: widget.textSub, fontWeight: FontWeight.w600, fontSize: 12),
+                      style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, fontSize: 12),
                     ),
                   ),
                   const SizedBox(width: 8),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: widget.secondaryColor,
+                      backgroundColor: _dangerColor,
                       elevation: 0,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),
@@ -982,10 +966,10 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
     showDialog(
       context: context,
       builder: (ctx) => Dialog(
-        backgroundColor: widget.cardBg,
+        backgroundColor: _cardBg,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: widget.borderColor),
+          side: BorderSide(color: _borderColor),
         ),
         insetPadding: const EdgeInsets.all(16),
         child: Container(
@@ -997,16 +981,16 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
             children: [
               Row(
                 children: [
-                  Icon(Remix.alert_fill, color: widget.secondaryColor),
+                  Icon(Remix.alert_fill, color: _dangerColor),
                   const SizedBox(width: 10),
                   Text(
                     'Kick Member',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: widget.textMain),
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _textMain),
                   ),
                 ],
               ),
               const SizedBox(height: 16),
-              Text('Keluarkan Operative "$memberName" dari regu ini secara paksa?', style: TextStyle(fontSize: 12, color: widget.textSub, height: 1.5)),
+              Text('Keluarkan Operative "$memberName" dari regu ini secara paksa?', style: TextStyle(fontSize: 12, color: _textSub, height: 1.5)),
               const SizedBox(height: 24),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
@@ -1015,13 +999,13 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
                     onPressed: () => Navigator.pop(ctx),
                     child: Text(
                       'Batal',
-                      style: TextStyle(color: widget.textSub, fontWeight: FontWeight.w600, fontSize: 12),
+                      style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, fontSize: 12),
                     ),
                   ),
                   const SizedBox(width: 8),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: widget.secondaryColor,
+                      backgroundColor: _dangerColor,
                       elevation: 0,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),
@@ -1070,8 +1054,8 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
-            color: isActive ? (isPrimary ? widget.primaryColor : widget.textSub.withOpacity(0.5)) : Colors.transparent,
-            border: Border.all(color: isActive ? Colors.transparent : (isPrimary ? widget.primaryColor : widget.borderColor)),
+            color: isActive ? (isPrimary ? _primaryColor : _textSub.withOpacity(0.5)) : Colors.transparent,
+            border: Border.all(color: isActive ? Colors.transparent : (isPrimary ? _primaryColor : _borderColor)),
             borderRadius: BorderRadius.circular(6),
           ),
           child: Text(
@@ -1080,7 +1064,7 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
               fontSize: 9,
               fontWeight: FontWeight.w700,
               letterSpacing: 0.5,
-              color: isActive ? Colors.white : (isPrimary ? widget.primaryColor : widget.textSub),
+              color: isActive ? Colors.white : (isPrimary ? _primaryColor : _textSub),
             ),
           ),
         ),
@@ -1092,10 +1076,10 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
     showDialog(
       context: context,
       builder: (ctx) => Dialog(
-        backgroundColor: widget.cardBg,
+        backgroundColor: _cardBg,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: widget.borderColor),
+          side: BorderSide(color: _borderColor),
         ),
         insetPadding: const EdgeInsets.all(16),
         child: Container(
@@ -1107,10 +1091,10 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
             children: [
               Text(
                 'Update Status',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: widget.textMain),
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _textMain),
               ),
               const SizedBox(height: 16),
-              Text('Apakah Anda yakin ingin mengubah status regu ini menjadi ${newStatus.name.toUpperCase()}?', style: TextStyle(fontSize: 12, color: widget.textSub, height: 1.5)),
+              Text('Apakah Anda yakin ingin mengubah status regu ini menjadi ${newStatus.name.toUpperCase()}?', style: TextStyle(fontSize: 12, color: _textSub, height: 1.5)),
               const SizedBox(height: 24),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
@@ -1119,13 +1103,13 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
                     onPressed: () => Navigator.pop(ctx),
                     child: Text(
                       'Batal',
-                      style: TextStyle(color: widget.textSub, fontWeight: FontWeight.w600, fontSize: 12),
+                      style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, fontSize: 12),
                     ),
                   ),
                   const SizedBox(width: 8),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: widget.primaryColor,
+                      backgroundColor: _primaryColor,
                       elevation: 0,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),
@@ -1192,7 +1176,7 @@ class _AddMemberBottomSheetState extends State<_AddMemberBottomSheet> {
   Color get _borderColor => _isDark ? Colors.white.withOpacity(0.05) : Theme.of(context).dividerColor.withOpacity(0.08);
   Color get _textMain => Theme.of(context).colorScheme.onSurface;
   Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
-  final Color _primaryColor = const Color(0xFF6A82FB);
+  Color get _primaryColor => Theme.of(context).primaryColor;
 
   @override
   void initState() {
@@ -1248,7 +1232,7 @@ class _AddMemberBottomSheetState extends State<_AddMemberBottomSheet> {
               children: [
                 Text(
                   'Assign Personnel',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _textMain),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _textMain),
                 ),
                 IconButton(icon: const Icon(Remix.close_line, size: 20), onPressed: () => Navigator.pop(context)),
               ],

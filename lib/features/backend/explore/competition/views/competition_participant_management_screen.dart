@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
 
 import '../controllers/competition_participant_management_controller.dart';
 
@@ -24,18 +27,13 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
   late final CompetitionParticipantManagementController controller;
   late TabController _tabController;
 
-  final Color _primaryColor = const Color(0xFF6A82FB);
-  final Color _secondaryColor = const Color(0xFFFC5C7D);
-  final Color _successColor = const Color(0xFF38ef7d);
-  final Color _warningColor = const Color(0xFFFF9966);
-  final Color _purpleColor = const Color(0xFF8E2DE2);
-
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
   Color get _cardBg => Theme.of(context).cardColor;
   Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
-  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.05) : Theme.of(context).dividerColor.withOpacity(0.08);
+  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.08) : Theme.of(context).dividerColor.withOpacity(0.1);
   Color get _textMain => Theme.of(context).colorScheme.onSurface;
   Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.6);
+  Color get _primaryColor => Theme.of(context).primaryColor;
 
   @override
   void initState() {
@@ -65,23 +63,21 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
   Color _getStageStatusColor(ParticipantStageStatus status) {
     switch (status) {
       case ParticipantStageStatus.passed:
-        return _successColor;
+        return AppTheme.green;
       case ParticipantStageStatus.failed:
       case ParticipantStageStatus.eliminated:
-        return _secondaryColor;
+        return AppTheme.red;
       case ParticipantStageStatus.in_progress:
-        return _primaryColor;
+        return AppTheme.blue;
       case ParticipantStageStatus.ready:
-        return _cyanColor();
+        return AppTheme.cyan;
       case ParticipantStageStatus.waiting:
       case ParticipantStageStatus.pending:
-        return _warningColor;
+        return AppTheme.orange;
       default:
-        return Colors.grey;
+        return Colors.grey.shade500;
     }
   }
-
-  Color _cyanColor() => const Color(0xFF00B4DB);
 
   @override
   Widget build(BuildContext context) {
@@ -145,7 +141,7 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
             );
           } else {
             contentSliver = SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8), // Vertical padding diperkecil
               sliver: SliverList(
                 delegate: SliverChildBuilderDelegate(
                   (context, index) => _buildParticipantCard(filteredParticipants[index]),
@@ -201,8 +197,8 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
                           dividerColor: _borderColor,
                           indicatorSize: TabBarIndicatorSize.label,
                           labelPadding: const EdgeInsets.symmetric(horizontal: 16),
-                          labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-                          unselectedLabelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+                          labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                          unselectedLabelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
                           tabs: const [
                             Tab(text: 'All'),
                             Tab(text: 'Alive'),
@@ -233,9 +229,9 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
 
     final cards = [
       _buildMetricCard('Total Entities', total.toString(), Remix.group_line, _primaryColor),
-      _buildMetricCard('Alive', alive.toString(), Remix.heart_pulse_line, _successColor),
-      _buildMetricCard('Eliminated', eliminated.toString(), Remix.skull_2_line, _secondaryColor),
-      _buildMetricCard('Winners', winners.toString(), Remix.trophy_line, _warningColor),
+      _buildMetricCard('Alive', alive.toString(), Remix.heart_pulse_line, AppTheme.green),
+      _buildMetricCard('Eliminated', eliminated.toString(), Remix.skull_2_line, AppTheme.red),
+      _buildMetricCard('Winners', winners.toString(), Remix.trophy_line, AppTheme.orange),
     ];
 
     return LayoutBuilder(
@@ -349,19 +345,41 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
     );
   }
 
+  // Desain Status Minimalis TANPA bungkus Container
+  Widget _buildMinimalistBadge(String text, Color dotColor, {bool isWinner = false}) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (isWinner)
+          const Icon(Remix.vip_crown_fill, size: 12, color: Color(0xFFFFD700))
+        else
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+          ),
+        const SizedBox(width: 6),
+        Text(
+          text.toTitleCase(),
+          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: _textSub, fontStyle: FontStyle.italic),
+        ),
+      ],
+    );
+  }
+
   Widget _buildParticipantCard(CompetitionParticipantModel p) {
     final status = p.survivalStatus ?? SurvivalStatus.alive;
 
     Color statusColor;
     switch (status) {
       case SurvivalStatus.alive:
-        statusColor = _successColor;
+        statusColor = AppTheme.green;
         break;
       case SurvivalStatus.eliminated:
-        statusColor = _secondaryColor;
+        statusColor = AppTheme.red;
         break;
       case SurvivalStatus.winner:
-        statusColor = _warningColor;
+        statusColor = AppTheme.purple;
         break;
     }
 
@@ -369,219 +387,231 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
     final Color itemCardBg = isDesktop ? _scaffoldBg : (_isDark ? const Color(0xFF27272A) : const Color(0xFFF9FAFB));
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 10), // Lebih rapat antar kartu
       decoration: BoxDecoration(
         color: itemCardBg,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: _borderColor),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Stack(
         children: [
-          // 🔹 HEADER KARTU
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                CircleAvatar(
-                  radius: 20,
-                  backgroundColor: _borderColor,
-                  backgroundImage: (p.avatarUrl != null && p.avatarUrl!.isNotEmpty) ? NetworkImage(p.avatarUrl!) : null,
-                  child: (p.avatarUrl == null || p.avatarUrl!.isEmpty) ? Icon(Remix.user_smile_fill, size: 20, color: _textSub) : null,
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // HEADER KARTU DENGAN PADDING LEBIH KECIL
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CircleAvatar(
+                      radius: 18, // Sedikit diperkecil
+                      backgroundColor: _borderColor,
+                      backgroundImage: (p.avatarUrl != null && p.avatarUrl!.isNotEmpty) ? NetworkImage(p.avatarUrl!) : null,
+                      child: (p.avatarUrl == null || p.avatarUrl!.isEmpty) ? Icon(Remix.user_smile_fill, size: 18, color: _textSub) : null,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Flexible(
+                          Padding(
+                            padding: const EdgeInsets.only(right: 28),
                             child: Text(
                               p.name ?? 'Unknown',
-                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textMain, letterSpacing: -0.2),
+                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain, letterSpacing: -0.2),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(color: statusColor.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
-                            child: Text(
-                              status.name.toUpperCase(),
-                              style: TextStyle(fontSize: 8, fontWeight: FontWeight.w700, color: statusColor, letterSpacing: 0.5),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Icon(Remix.building_line, size: 12, color: _textSub),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              p.schoolName ?? 'No Institution',
-                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: _textSub),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (p.statusNote != null && p.statusNote!.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(Remix.pushpin_line, size: 12, color: _warningColor),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                p.statusNote!,
-                                style: TextStyle(fontSize: 10, fontStyle: FontStyle.italic, color: _warningColor.withOpacity(0.8)),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      '${p.accumulativeScore?.toStringAsFixed(1) ?? '0.0'} PTS',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _primaryColor),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'ID: ${p.participantNumber ?? '-'}',
-                      style: TextStyle(fontSize: 10, fontFamily: 'monospace', color: _textSub),
-                    ),
-                    const SizedBox(height: 4),
-                    PopupMenuButton<String>(
-                      icon: Icon(Remix.more_2_fill, color: _textSub, size: 16),
-                      padding: EdgeInsets.zero,
-                      color: _cardBg,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        side: BorderSide(color: _borderColor),
-                      ),
-                      onSelected: (val) {
-                        if (val == 'global_status') {
-                          _showUpdateGlobalStatusDialog(p);
-                        } else if (val == 'stage_status') {
-                          _showUpdateStageStatusDialog(p);
-                        } else if (val == 'delete') {
-                          _confirmDelete(p);
-                        }
-                      },
-                      itemBuilder: (context) => [
-                        const PopupMenuItem(
-                          value: 'global_status',
-                          child: Row(
+                          const SizedBox(height: 2), // Jarak sangat tipis
+                          Row(
                             children: [
-                              Icon(Remix.heart_pulse_line, size: 14),
-                              SizedBox(width: 10),
-                              Text('Update Global Status', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                              Icon(Remix.building_line, size: 12, color: _textSub),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  p.schoolName ?? 'No Institution',
+                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: _textSub),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
                             ],
                           ),
-                        ),
-                        if (widget.stageId != null)
-                          const PopupMenuItem(
-                            value: 'stage_status',
-                            child: Row(
+                          if (p.statusNote != null && p.statusNote!.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Icon(Remix.flag_line, size: 14),
-                                SizedBox(width: 10),
-                                Text('Update Stage Log', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                                Icon(Remix.pushpin_line, size: 12, color: AppTheme.orange),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    p.statusNote!,
+                                    style: TextStyle(fontSize: 10, fontStyle: FontStyle.italic, color: _textSub),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
                               ],
                             ),
-                          ),
-                        const PopupMenuItem(
-                          value: 'delete',
-                          child: Row(
+                          ],
+                          const SizedBox(height: 8), // Jarak ke baris nilai diperkecil
+                          // BARIS 3: GLOBAL STATUS & POIN
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Icon(Remix.delete_bin_line, size: 14, color: Colors.red),
-                              SizedBox(width: 10),
-                              Text(
-                                'Hapus Permanen',
-                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Colors.red),
+                              _buildMinimalistBadge(
+                                status.name,
+                                statusColor,
+                                isWinner: status == SurvivalStatus.winner,
+                              ),
+                              const Spacer(),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    '${p.accumulativeScore?.toStringAsFixed(1) ?? '0.0'} PTS',
+                                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: _primaryColor),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'ID: ${p.participantNumber ?? '-'}',
+                                    style: TextStyle(fontSize: 10, fontFamily: 'monospace', color: _textSub),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+
+              Divider(height: 1, color: _borderColor),
+
+              // BAGIAN LOGS
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12), // Vertical padding disesuaikan
+                child: widget.stageId == null ? _buildAllStageLogs(p) : _buildSpecificStageLog(p),
+              ),
+            ],
           ),
 
-          Divider(height: 1, color: _borderColor),
-
-          // 🔹 BAGIAN LOGS
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            child: widget.stageId == null ? _buildAllStageLogs(p) : _buildSpecificStageLog(p),
+          // Tombol Popup Menu
+          Positioned(
+            top: 2,
+            right: 2,
+            child: PopupMenuButton<String>(
+              icon: Icon(Remix.more_2_fill, color: _textSub, size: 18),
+              padding: EdgeInsets.zero,
+              color: _cardBg,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+                side: BorderSide(color: _borderColor),
+              ),
+              onSelected: (val) {
+                if (val == 'global_status') {
+                  _showUpdateGlobalStatusDialog(p);
+                } else if (val == 'stage_status') {
+                  _showUpdateStageStatusDialog(p);
+                } else if (val == 'delete') {
+                  _confirmDelete(p);
+                }
+              },
+              itemBuilder: (context) => [
+                const PopupMenuItem(
+                  value: 'global_status',
+                  child: Row(
+                    children: [
+                      Icon(Remix.heart_pulse_line, size: 14),
+                      SizedBox(width: 10),
+                      Text('Update Global Status', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                    ],
+                  ),
+                ),
+                if (widget.stageId != null)
+                  const PopupMenuItem(
+                    value: 'stage_status',
+                    child: Row(
+                      children: [
+                        Icon(Remix.flag_line, size: 14),
+                        SizedBox(width: 10),
+                        Text('Update Stage Log', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                      ],
+                    ),
+                  ),
+                const PopupMenuItem(
+                  value: 'delete',
+                  child: Row(
+                    children: [
+                      Icon(Remix.delete_bin_line, size: 14, color: Colors.red),
+                      SizedBox(width: 10),
+                      Text(
+                        'Hapus Permanen',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Colors.red),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  // 🔹 TAMPILAN JIKA STAGE ID NULL (Melihat semua status logs secara compact)
+  // TAMPILAN JIKA STAGE ID NULL (Tanpa Container, Hanya Row)
   Widget _buildAllStageLogs(CompetitionParticipantModel p) {
     if (p.stageLogs == null || p.stageLogs!.isEmpty) {
       return Text(
         'Belum ada histori panggung (stage).',
-        style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: _textSub),
+        style: TextStyle(fontSize: 10, fontStyle: FontStyle.italic, color: _textSub),
       );
     }
 
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: p.stageLogs!.map((log) {
-        final st = log.status ?? ParticipantStageStatus.pending;
-        final c = _getStageStatusColor(st);
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          decoration: BoxDecoration(
-            color: c.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: c.withOpacity(0.2)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Remix.flag_fill, size: 10, color: c),
-              const SizedBox(width: 4),
-              Text(
-                st.name.toUpperCase(),
-                style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: c),
-              ),
-            ],
-          ),
-        );
-      }).toList(),
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      child: Row(
+        children: p.stageLogs!.map((log) {
+          final st = log.status ?? ParticipantStageStatus.pending;
+          final c = _getStageStatusColor(st);
+
+          return Padding(
+            padding: const EdgeInsets.only(right: 14.0), // Jarak antar item diperlebar sedikit karena tidak ada border
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  st.name.toUpperCase(),
+                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: _textSub),
+                ),
+              ],
+            ),
+          );
+        }).toList(),
+      ),
     );
   }
 
-  // 🔹 TAMPILAN JIKA STAGE ID ADA (Melihat spesifik log untuk stage tersebut beserta note-nya)
+  // TAMPILAN JIKA STAGE ID ADA (Tanpa Container, Hanya Row)
   Widget _buildSpecificStageLog(CompetitionParticipantModel p) {
     final log = p.stageLogs?.firstWhereOrNull((l) => l.stageId == widget.stageId);
     if (log == null) {
       return Text(
         'Belum ada interaksi pada panggung ini.',
-        style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: _textSub),
+        style: TextStyle(fontSize: 10, fontStyle: FontStyle.italic, color: _textSub),
       );
     }
 
@@ -593,27 +623,23 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
       children: [
         Row(
           children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-              decoration: BoxDecoration(
-                color: c.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: c.withOpacity(0.3)),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Remix.pulse_line, size: 10, color: c),
-                  const SizedBox(width: 4),
-                  Text(
-                    'STAGE STATUS: ${st.name.toUpperCase()}',
-                    style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: c, letterSpacing: 0.5),
-                  ),
-                ],
-              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'STATUS: ${st.name.toUpperCase()}',
+                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: _textSub, letterSpacing: 0.5),
+                ),
+              ],
             ),
-            const SizedBox(width: 12),
-            Icon(Remix.copper_coin_line, size: 12, color: _textSub),
+            const SizedBox(width: 16),
+            Icon(Remix.copper_coin_line, size: 14, color: _textSub),
             const SizedBox(width: 4),
             Text(
               'Score: ${log.score?.toStringAsFixed(1) ?? '0'}',
@@ -622,30 +648,25 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
           ],
         ),
         if (log.note != null && log.note!.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: _isDark ? Colors.white.withOpacity(0.02) : Colors.black.withOpacity(0.02), borderRadius: BorderRadius.circular(8)),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Remix.chat_quote_line, size: 12, color: _textSub),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    log.note!,
-                    style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: _textSub, height: 1.4),
-                  ),
+          const SizedBox(height: 6),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Remix.chat_quote_line, size: 12, color: _textSub),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  log.note!,
+                  style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: _textSub, height: 1.4),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ],
       ],
     );
   }
 
-  // 🔹 DIALOG: UPDATE GLOBAL SURVIVAL STATUS & NOTE
   void _showUpdateGlobalStatusDialog(CompetitionParticipantModel p) {
     SurvivalStatus selectedStatus = p.survivalStatus ?? SurvivalStatus.alive;
     final noteCtrl = TextEditingController(text: p.statusNote);
@@ -670,7 +691,7 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
                 children: [
                   Text(
                     'Update Global Status',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _textMain),
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _textMain),
                   ),
                   const SizedBox(height: 16),
 
@@ -758,7 +779,7 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
                                   controller.updateSurvivalStatus(context, p.id!, selectedStatus, noteCtrl.text.trim());
                                 },
                           child: controller.isLoading.value
-                              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                              ? const LoadingAnimationWidget()
                               : const Text(
                                   'Simpan',
                                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
@@ -776,7 +797,6 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
     );
   }
 
-  // 🔹 DIALOG: UPDATE SPECIFIC STAGE STATUS & NOTE
   void _showUpdateStageStatusDialog(CompetitionParticipantModel p) {
     if (widget.stageId == null) return;
 
@@ -804,7 +824,7 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
                 children: [
                   Text(
                     'Update Stage Log',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _textMain),
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _textMain),
                   ),
                   const SizedBox(height: 16),
 
@@ -892,7 +912,7 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
                                   controller.updateStageStatus(context, p.id!, widget.stageId!, selectedStatus, noteCtrl.text.trim());
                                 },
                           child: controller.isLoading.value
-                              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                              ? const LoadingAnimationWidget()
                               : const Text(
                                   'Simpan',
                                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
@@ -929,11 +949,11 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
             children: [
               Row(
                 children: [
-                  Icon(Remix.delete_bin_fill, color: _secondaryColor),
+                  Icon(Remix.delete_bin_fill, color: AppTheme.red),
                   const SizedBox(width: 10),
                   Text(
                     'Hapus Permanen',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _textMain),
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _textMain),
                   ),
                 ],
               ),
@@ -953,7 +973,7 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
                   const SizedBox(width: 8),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: _secondaryColor,
+                      backgroundColor: AppTheme.red,
                       elevation: 0,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),

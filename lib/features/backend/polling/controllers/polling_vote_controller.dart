@@ -11,6 +11,7 @@ import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/models/polling/polling_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
@@ -434,7 +435,7 @@ class PollingVoteController extends GetxController {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          CircularProgressIndicator(color: primaryColor, strokeWidth: 3),
+          LoadingAnimationWidget(),
           const SizedBox(height: 24),
           Text(
             "Mengamankan Suara...",

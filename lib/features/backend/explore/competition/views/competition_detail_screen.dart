@@ -7,10 +7,9 @@ import 'package:go_router/go_router.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:skulhub/config/routes/app_url.dart';
+import 'package:skulhub/config/themes/app_theme.dart';
 
-// 🔹 Import AppRoutes (Sesuaikan path jika berbeda)
 import 'package:skulhub/config/routes/app_routes.dart';
-// 🔹 Import UI Manajemen Peserta (Sesuaikan path jika berbeda)
 import 'competition_participant_management_screen.dart';
 
 import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
@@ -38,20 +37,20 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
   final ScrollController _scrollController = ScrollController();
   final showAppBarTitle = RxBool(false);
 
-  final Color _primaryColor = const Color(0xFF6A82FB);
-  final Color _secondaryColor = const Color(0xFFFC5C7D);
-  final Color _successColor = const Color(0xFF38ef7d);
-  final Color _dangerColor = const Color(0xFFFF5E62);
-  final Color _warningColor = const Color(0xFFFF9966);
-  final Color _cyanColor = const Color(0xFF00B4DB);
-  final Color _purpleColor = const Color(0xFF8E2DE2);
-
+  // Dynamic Theme Colors
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
   Color get _cardBg => Theme.of(context).cardColor;
   Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
-  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.05) : Theme.of(context).dividerColor.withOpacity(0.08);
+  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.08) : Theme.of(context).dividerColor.withOpacity(0.1);
   Color get _textMain => Theme.of(context).colorScheme.onSurface;
-  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
+  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.6);
+  Color get _primaryColor => Theme.of(context).primaryColor;
+
+  Color get _successColor => AppTheme.green;
+  Color get _dangerColor => AppTheme.red;
+  Color get _warningColor => AppTheme.orange;
+  Color get _cyanColor => AppTheme.cyan;
+  Color get _purpleColor => AppTheme.purple;
 
   @override
   void initState() {
@@ -208,7 +207,6 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
         );
       }),
       actions: [
-        // 🔹 ICON BUTTON MENUJU PARTICIPANT MANAGEMENT
         IconButton(
           onPressed: () => AppRoutes.pushScreen(
             context: context,
@@ -242,7 +240,7 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
         const SizedBox(height: 20),
         Text(
           comp.title ?? 'Untitled Event',
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: _textMain, height: 1.2, letterSpacing: -0.2),
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: _textMain, height: 1.2, letterSpacing: -0.2),
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),
@@ -269,7 +267,7 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
             children: [
               if (comp.isPremium == true) _buildCompactBadge(EvaIcons.star, 'Premium Event', _warningColor),
               if (comp.isPremium == true) const SizedBox(width: 8),
-              if (comp.isRestrictedToSchools == true) _buildCompactBadge(Remix.building_line, 'Restricted Access', _secondaryColor) else _buildCompactBadge(Remix.earth_line, 'Public Event', _successColor),
+              if (comp.isRestrictedToSchools == true) _buildCompactBadge(Remix.building_line, 'Restricted Access', _purpleColor) else _buildCompactBadge(Remix.earth_line, 'Public Event', _successColor),
               const SizedBox(width: 8),
               _buildCompactBadge(Remix.ticket_line, comp.isFree == true ? 'FREE REGISTRATION' : 'Rp ${_formatNumber(comp.fee)}', _primaryColor),
             ],
@@ -301,7 +299,7 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
           const SizedBox(width: 6),
           Text(
             text.toTitleCase(),
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color),
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color),
           ),
         ],
       ),
@@ -331,11 +329,11 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
                 Expanded(
                   child: _buildInfoCard(icon: Remix.calendar_event_line, iconColor: _primaryColor, title: 'Start Date', value: comp.startDate != null ? DateFormat('dd MMM yyyy').format(comp.startDate!.toDate()) : '-'),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 12),
                 Expanded(
                   child: _buildInfoCard(icon: Remix.flag_line, iconColor: _dangerColor, title: 'End Date', value: comp.endDate != null ? DateFormat('dd MMM yyyy').format(comp.endDate!.toDate()) : '-'),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 12),
                 Expanded(child: _buildCustomPrizePoolCard(comp)),
               ],
             )
@@ -353,7 +351,7 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 _buildCustomPrizePoolCard(comp),
               ],
             ),
@@ -364,7 +362,7 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: _textMain),
           ),
           const SizedBox(height: 12),
-          Text(comp.description ?? 'No description provided.', style: TextStyle(fontSize: 13, height: 1.6, color: _textSub)),
+          Text(comp.description ?? 'No description provided.', style: TextStyle(fontSize: 12, height: 1.6, color: _textSub)),
 
           const SizedBox(height: 24),
           if (comp.targetAudience != null && comp.targetAudience!.isNotEmpty) ...[
@@ -390,32 +388,31 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
 
   Widget _buildInfoCard({required IconData icon, required Color iconColor, required String title, required String value}) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       decoration: BoxDecoration(
         color: _cardBg,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: _borderColor),
-        boxShadow: [if (!_isDark) BoxShadow(color: Colors.black.withOpacity(0.01), blurRadius: 10, offset: const Offset(0, 4))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
             padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: iconColor.withOpacity(0.15), borderRadius: BorderRadius.circular(10)),
-            child: Icon(icon, color: iconColor, size: 16),
+            decoration: BoxDecoration(color: iconColor.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+            child: Icon(icon, color: iconColor, size: 14),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Text(
             value,
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: _textMain),
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _textMain),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           Text(
             title.toTitleCase(),
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: _textSub),
+            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: _textSub),
           ),
         ],
       ),
@@ -426,43 +423,42 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(12),
         gradient: LinearGradient(
-          colors: [_warningColor, _secondaryColor],
+          colors: [_warningColor, _dangerColor],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        boxShadow: [if (!_isDark) BoxShadow(color: _warningColor.withOpacity(0.3), blurRadius: 15, offset: const Offset(0, 8))],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(12),
         child: CustomPaint(
           painter: _PrizePoolBackgroundPainter(),
           child: Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(16),
             child: Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     color: Colors.white.withOpacity(0.2),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Remix.trophy_fill, color: Colors.white, size: 26),
+                  child: const Icon(Remix.trophy_fill, color: Colors.white, size: 20),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         'PRIZE POOL',
-                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.white.withOpacity(0.85), letterSpacing: 1.0),
+                        style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: Colors.white.withOpacity(0.85), letterSpacing: 1.0),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         'Rp ${_formatNumber(comp.prizePool)}',
-                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: -0.5),
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -0.5),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -477,147 +473,173 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
     );
   }
 
+  // 🔹 Enrollment Status Card di-upgrade menggunakan CustomPainter
   Widget _buildRegistrationCard() {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: _cardBg,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _borderColor),
-        boxShadow: [if (!_isDark) BoxShadow(color: _primaryColor.withOpacity(0.05), blurRadius: 20, offset: const Offset(0, 10))],
-      ),
-      child: Obx(() {
-        final comp = controller.competition.value;
-        if (comp == null) return const SizedBox.shrink();
-
-        final maxParts = comp.maxParticipants ?? 0;
-        final registered = comp.totalRegistered ?? 0;
-        final isFull = maxParts > 0 && registered >= maxParts;
-        final isReg = controller.isRegistering.value;
-        final hasReg = controller.hasRegistered.value;
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Remix.pass_valid_line, color: _primaryColor, size: 20),
-                const SizedBox(width: 8),
-                Text(
-                  'Enrollment Status',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: -0.2, color: _textMain),
-                ),
-              ],
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: Stack(
+        children: [
+          // Background Painter Advanced/Tech
+          Positioned.fill(
+            child: Container(
+              color: _cardBg,
+              child: CustomPaint(
+                painter: _AdvancedTechPainter(color: _primaryColor),
+              ),
             ),
-            const SizedBox(height: 24),
-
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Entry Fee',
-                  style: TextStyle(color: _textSub, fontSize: 13, fontWeight: FontWeight.w500),
-                ),
-                Text(
-                  comp.isFree == true ? 'FREE' : 'Rp ${_formatNumber(comp.fee)}',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _primaryColor),
-                ),
-              ],
+          ),
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: _primaryColor.withOpacity(0.3)),
             ),
-            const SizedBox(height: 16),
+            child: Obx(() {
+              final comp = controller.competition.value;
+              if (comp == null) return const SizedBox.shrink();
 
-            if (maxParts > 0) ...[
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              final maxParts = comp.maxParticipants ?? 0;
+              final registered = comp.totalRegistered ?? 0;
+              final isFull = maxParts > 0 && registered >= maxParts;
+              final isReg = controller.isRegistering.value;
+              final hasReg = controller.hasRegistered.value;
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Participants Filled',
-                    style: TextStyle(color: _textSub, fontSize: 13, fontWeight: FontWeight.w500),
+                  Row(
+                    children: [
+                      Icon(Remix.pass_valid_line, color: _primaryColor, size: 18),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Enrollment Status',
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: _textMain),
+                      ),
+                    ],
                   ),
-                  Text(
-                    '$registered / $maxParts',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textMain),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: LinearProgressIndicator(
-                  value: registered / maxParts,
-                  minHeight: 8,
-                  backgroundColor: Theme.of(context).dividerColor.withOpacity(0.1),
-                  valueColor: AlwaysStoppedAnimation<Color>(isFull ? _dangerColor : _primaryColor),
-                ),
-              ),
-            ] else ...[
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Current Warriors',
-                    style: TextStyle(color: _textSub, fontSize: 13, fontWeight: FontWeight.w500),
-                  ),
-                  Text(
-                    '$registered (No Limit)',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textMain),
-                  ),
-                ],
-              ),
-            ],
+                  const SizedBox(height: 20),
 
-            const SizedBox(height: 32),
-
-            if (hasReg)
-              Container(
-                width: double.infinity,
-                height: 54,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [_primaryColor, _secondaryColor],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Entry Fee',
+                        style: TextStyle(color: _textSub, fontSize: 12, fontWeight: FontWeight.w500),
+                      ),
+                      Text(
+                        comp.isFree == true ? 'FREE' : 'Rp ${_formatNumber(comp.fee)}',
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _primaryColor),
+                      ),
+                    ],
                   ),
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [BoxShadow(color: _primaryColor.withOpacity(0.4), blurRadius: 20, offset: const Offset(0, 8))],
-                ),
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: () => controller.showArenaTerminalBottomSheet(context),
-                    borderRadius: BorderRadius.circular(16),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                  const SizedBox(height: 12),
+
+                  if (maxParts > 0) ...[
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Icon(Remix.rocket_2_fill, color: Colors.white, size: 20),
-                        const SizedBox(width: 10),
-                        const Text(
-                          'ACCESS ARENA',
-                          style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: 1.5),
+                        Text(
+                          'Participants Filled',
+                          style: TextStyle(color: _textSub, fontSize: 12, fontWeight: FontWeight.w500),
+                        ),
+                        Text(
+                          '$registered / $maxParts',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _textMain),
                         ),
                       ],
                     ),
-                  ),
-                ),
-              )
-            else
-              SizedBox(
-                width: double.infinity,
-                height: 54,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: isFull ? Colors.grey.shade400 : _primaryColor,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  ),
-                  onPressed: (isFull || isReg) ? null : () => controller.registerToCompetition(context),
-                  child: isReg ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5)) : Text(isFull ? 'QUOTA FULL' : 'ENROLL NOW', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
-                ),
-              ),
-          ],
-        );
-      }),
+                    const SizedBox(height: 10),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: LinearProgressIndicator(
+                        value: registered / maxParts,
+                        minHeight: 6,
+                        backgroundColor: Theme.of(context).dividerColor.withOpacity(0.1),
+                        valueColor: AlwaysStoppedAnimation<Color>(isFull ? _dangerColor : _primaryColor),
+                      ),
+                    ),
+                  ] else ...[
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Current Warriors',
+                          style: TextStyle(color: _textSub, fontSize: 12, fontWeight: FontWeight.w500),
+                        ),
+                        Text(
+                          '$registered (No Limit)',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _textMain),
+                        ),
+                      ],
+                    ),
+                  ],
+
+                  const SizedBox(height: 24),
+
+                  // 🔹 Modern Glow Button (Sleek Glassmorphism style) untuk Access Arena
+                  if (hasReg)
+                    Container(
+                      height: 54,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(16),
+                        gradient: LinearGradient(
+                          colors: [_primaryColor.withOpacity(0.15), _primaryColor.withOpacity(0.05)],
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                        ),
+                        border: Border.all(color: _primaryColor.withOpacity(0.5), width: 1.5),
+                        boxShadow: [
+                          BoxShadow(color: _primaryColor.withOpacity(0.1), blurRadius: 20, spreadRadius: 0),
+                        ],
+                      ),
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: () => controller.showArenaTerminalBottomSheet(context),
+                          borderRadius: BorderRadius.circular(16),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: BoxDecoration(
+                                  color: _primaryColor,
+                                  borderRadius: BorderRadius.circular(8),
+                                  boxShadow: [BoxShadow(color: _primaryColor.withOpacity(0.5), blurRadius: 8)],
+                                ),
+                                child: const Icon(Remix.radar_line, color: Colors.white, size: 18),
+                              ),
+                              const SizedBox(width: 12),
+                              Text(
+                                'INITIALIZE ARENA',
+                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: _primaryColor, letterSpacing: 1.0),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    SizedBox(
+                      width: double.infinity,
+                      height: 44,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: isFull ? Colors.grey.shade400 : _primaryColor,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        onPressed: (isFull || isReg) ? null : () => controller.registerToCompetition(context),
+                        child: isReg ? const LoadingAnimationWidget() : Text(isFull ? 'QUOTA FULL' : 'ENROLL NOW', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.5)),
+                      ),
+                    ),
+                ],
+              );
+            }),
+          ),
+        ],
+      ),
     );
   }
 
@@ -671,6 +693,53 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
       );
     });
   }
+}
+
+// 🔹 Advanced Custom Painter untuk Background Enrollment Card
+class _AdvancedTechPainter extends CustomPainter {
+  final Color color;
+  _AdvancedTechPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color.withOpacity(0.05)
+      ..strokeWidth = 1.0
+      ..style = PaintingStyle.stroke;
+
+    // Draw subtle grid
+    for (double i = 0; i < size.width; i += 20) {
+      canvas.drawLine(Offset(i, 0), Offset(i, size.height), paint);
+    }
+    for (double i = 0; i < size.height; i += 20) {
+      canvas.drawLine(Offset(0, i), Offset(size.width, i), paint);
+    }
+
+    // Draw tech accents
+    final accentPaint = Paint()
+      ..color = color.withOpacity(0.2)
+      ..strokeWidth = 2.0
+      ..style = PaintingStyle.stroke;
+
+    // Top right accent
+    final path1 = Path()
+      ..moveTo(size.width - 40, 0)
+      ..lineTo(size.width - 10, 0)
+      ..lineTo(size.width, 10)
+      ..lineTo(size.width, 40);
+    canvas.drawPath(path1, accentPaint);
+
+    // Bottom left accent
+    final path2 = Path()
+      ..moveTo(40, size.height)
+      ..lineTo(10, size.height)
+      ..lineTo(0, size.height - 10)
+      ..lineTo(0, size.height - 40);
+    canvas.drawPath(path2, accentPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _PrizePoolBackgroundPainter extends CustomPainter {
@@ -754,7 +823,7 @@ class _TimelineStageCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final double stepWidth = isMobile ? 30.0 : 40.0;
+    final double stepWidth = isMobile ? 24.0 : 32.0;
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final Color treeLineColor = isDark ? const Color(0xFF374151) : Colors.grey.shade300;
 
@@ -775,20 +844,19 @@ class _TimelineStageCard extends StatelessWidget {
           ),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.only(bottom: 24.0, right: 4.0),
+              padding: const EdgeInsets.only(bottom: 20.0, right: 4.0),
               child: Opacity(
-                opacity: isLocked ? 0.5 : 1.0,
+                opacity: isLocked ? 0.6 : 1.0,
                 child: Material(
                   color: Colors.transparent,
                   child: InkWell(
                     onTap: onTap,
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(12),
                     child: Container(
                       decoration: BoxDecoration(
                         color: Theme.of(context).cardColor,
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: borderColor, width: 1),
-                        boxShadow: [if (!isDark && !isLocked) BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4))],
                       ),
                       child: Padding(
                         padding: EdgeInsets.all(isMobile ? 12.0 : 16.0),
@@ -796,17 +864,17 @@ class _TimelineStageCard extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(10),
                               child: SizedBox(
-                                width: isMobile ? 64 : 80,
-                                height: isMobile ? 64 : 80,
+                                width: isMobile ? 56 : 64,
+                                height: isMobile ? 56 : 64,
                                 child: (stage.imageUrl != null && stage.imageUrl!.isNotEmpty)
                                     ? Image.network(stage.imageUrl!, fit: BoxFit.cover, color: isLocked ? Colors.grey : null, colorBlendMode: isLocked ? BlendMode.saturation : null)
                                     : Container(
                                         decoration: BoxDecoration(
-                                          gradient: LinearGradient(colors: [primaryColor.withOpacity(0.2), primaryColor.withOpacity(0.05)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                                          gradient: LinearGradient(colors: [primaryColor.withOpacity(0.15), primaryColor.withOpacity(0.05)], begin: Alignment.topLeft, end: Alignment.bottomRight),
                                         ),
-                                        child: Icon(Remix.sword_line, color: primaryColor.withOpacity(0.5), size: 24),
+                                        child: Icon(Remix.sword_line, color: primaryColor.withOpacity(0.5), size: 20),
                                       ),
                               ),
                             ),
@@ -824,43 +892,43 @@ class _TimelineStageCard extends StatelessWidget {
                                         decoration: BoxDecoration(color: isLocked ? Theme.of(context).dividerColor.withOpacity(0.1) : primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
                                         child: Text(
                                           'STAGE 0${index + 1}',
-                                          style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: isLocked ? textSub : primaryColor),
+                                          style: TextStyle(fontSize: 8, fontWeight: FontWeight.w700, color: isLocked ? textSub : primaryColor, letterSpacing: 0.5),
                                         ),
                                       ),
 
                                       if (isLocked)
                                         Row(
                                           children: [
-                                            Icon(Remix.lock_2_fill, size: 12, color: textSub),
+                                            Icon(Remix.lock_2_fill, size: 10, color: textSub),
                                             const SizedBox(width: 4),
                                             Text(
                                               'LOCKED',
-                                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.5, color: textSub),
+                                              style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, letterSpacing: 0.5, color: textSub),
                                             ),
                                           ],
                                         ),
                                     ],
                                   ),
-                                  const SizedBox(height: 8),
+                                  const SizedBox(height: 6),
 
                                   Text(
                                     stage.title ?? 'Stage ${index + 1}',
-                                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: textMain),
+                                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: textMain),
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                   ),
 
                                   if (stage.startDate != null || stage.endDate != null)
                                     Padding(
-                                      padding: const EdgeInsets.only(top: 6.0),
+                                      padding: const EdgeInsets.only(top: 4.0),
                                       child: Row(
                                         children: [
-                                          Icon(Remix.calendar_event_line, size: 12, color: textSub),
+                                          Icon(Remix.calendar_event_line, size: 10, color: textSub),
                                           const SizedBox(width: 4),
                                           Expanded(
                                             child: Text(
                                               '${stage.startDate != null ? DateFormat('dd MMM yyyy').format(stage.startDate!.toDate()) : 'TBA'} - ${stage.endDate != null ? DateFormat('dd MMM yyyy').format(stage.endDate!.toDate()) : 'TBA'}',
-                                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: textSub),
+                                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: textSub),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                             ),
@@ -922,7 +990,7 @@ class _TimelineStageCard extends StatelessWidget {
           const SizedBox(width: 4),
           Text(
             text,
-            style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: color),
+            style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: color),
           ),
         ],
       ),

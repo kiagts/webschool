@@ -8,7 +8,7 @@ class AppTheme {
   static const Color _tertiary = Color(0xFF11998e); // Teal Green
   static const Color _background = Color(0xFFF4F7FC); // Light Blue-Grey Background
 
-  static const Color successColor = Color(0xFF38ef7d);
+  static const Color successColor = Color(0xFF10B981);
 
   // --- HARMONY COLOR PALETTE (Static Access) ---
   static const Color purple = Color(0xFF8E2DE2);
@@ -17,7 +17,7 @@ class AppTheme {
   static const Color blue = Color(0xFF0083B0);
   static const Color orange = Color(0xFFFF9966);
   static const Color red = Color(0xFFFF5E62);
-  static const Color green = Color(0xFF38ef7d);
+  static const Color green = Color(0xFF10B981);
 
   // --- BEAUTIFUL GRADIENTS ---
   static const LinearGradient primaryGradient = LinearGradient(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/models/marketplace/competition/competition_team_model.dart';
 import 'package:skulhub/models/marketplace/competition/stage_room_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
@@ -27,18 +28,18 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
   late final CompetitionRoomManagementController controller;
   late TabController _tabController;
 
-  final Color _primaryColor = const Color(0xFF6A82FB);
-  final Color _secondaryColor = const Color(0xFFFC5C7D);
-  final Color _successColor = const Color(0xFF38ef7d);
-  final Color _warningColor = const Color(0xFFFF9966);
-  final Color _dangerColor = const Color(0xFFE56A63);
-
+  // Dynamic Theme Colors
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
   Color get _cardBg => Theme.of(context).cardColor;
   Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
-  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.05) : Theme.of(context).dividerColor.withOpacity(0.08);
+  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.08) : Theme.of(context).dividerColor.withOpacity(0.1);
   Color get _textMain => Theme.of(context).colorScheme.onSurface;
   Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.6);
+  Color get _primaryColor => Theme.of(context).primaryColor;
+
+  Color get _successColor => AppTheme.green;
+  Color get _warningColor => AppTheme.orange;
+  Color get _dangerColor => AppTheme.red;
 
   @override
   void initState() {
@@ -85,7 +86,7 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
         actions: [
           IconButton(
             tooltip: 'Approve All Arenas',
-            icon: Icon(Remix.check_double_line, color: _primaryColor, size: 22),
+            icon: Icon(Remix.check_double_line, color: _primaryColor, size: 20),
             onPressed: () => _confirmBatchApprove(),
           ),
           const SizedBox(width: 8),
@@ -118,7 +119,6 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
                 ),
               );
             } else if (filter == 'ORPHANED') {
-              // 🔹 PERBAIKAN LOGIKA DAFTAR ORPHANED BERDASARKAN MODE
               List<dynamic> orphanedList = [];
               if (isTeamBased) {
                 orphanedList = controller.unassignedTeams.where((t) {
@@ -138,7 +138,7 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
                 );
               } else {
                 contentSliver = SliverPadding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   sliver: SliverList(
                     delegate: SliverChildBuilderDelegate(
                       (context, index) => _buildOrphanedItem(orphanedList[index], isTeamBased),
@@ -182,23 +182,12 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
                 );
               } else {
                 contentSliver = SliverPadding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   sliver: SliverList(
                     delegate: SliverChildBuilderDelegate(
                       (context, index) => _RoomCardWidget(
                         room: filteredRooms[index],
                         controller: controller,
-                        isDark: _isDark,
-                        cardBg: _cardBg,
-                        scaffoldBg: _scaffoldBg,
-                        borderColor: _borderColor,
-                        textMain: _textMain,
-                        textSub: _textSub,
-                        primaryColor: _primaryColor,
-                        secondaryColor: _secondaryColor,
-                        successColor: _successColor,
-                        warningColor: _warningColor,
-                        dangerColor: _dangerColor,
                       ),
                       childCount: filteredRooms.length,
                     ),
@@ -292,7 +281,7 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
 
       final cards = [
         _buildMetricCard('Total Arenas', totalRooms.toString(), Remix.radar_line, _dangerColor),
-        _buildMetricCard('Eligible Entities', totalEligible.toString(), Remix.group_line, Colors.blueGrey),
+        _buildMetricCard('Eligible Entities', totalEligible.toString(), Remix.group_line, AppTheme.blue),
         _buildMetricCard('Deployed', assignedCount.toString(), Remix.sword_fill, _successColor),
         _buildMetricCard('Standby', unassignedCount.toString(), Remix.loader_4_line, _warningColor),
       ];
@@ -409,7 +398,6 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
     );
   }
 
-  // 🔹 PERBAIKAN: Menangani tipe dynamic entitas (Team atau Individu)
   Widget _buildOrphanedItem(dynamic entity, bool isTeamBased) {
     String title;
     String subtitle;
@@ -429,10 +417,10 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
     }
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: _isDark ? const Color(0xFF27272A) : Colors.white,
+        color: _isDark ? const Color(0xFF27272A) : const Color(0xFFF9FAFB),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: _borderColor),
       ),
@@ -487,56 +475,57 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(color: _borderColor),
         ),
-        insetPadding: const EdgeInsets.all(16),
-        child: Container(
-          width: 500,
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(Remix.check_double_line, color: _primaryColor),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Batch Approve',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _textMain),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Text('Apakah Anda yakin ingin menyetujui (APPROVE) semua arena sekaligus? Tindakan ini akan mengizinkan peserta mengakses arena-arena tersebut.', style: TextStyle(fontSize: 12, color: _textSub, height: 1.5)),
-              const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: Text(
-                      'Batal',
-                      style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, fontSize: 12),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 500),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Remix.check_double_line, color: _primaryColor),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Batch Approve',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _textMain),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _primaryColor,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Text('Apakah Anda yakin ingin menyetujui (APPROVE) semua arena sekaligus? Tindakan ini akan mengizinkan peserta mengakses arena-arena tersebut.', style: TextStyle(fontSize: 12, color: _textSub, height: 1.5)),
+                const SizedBox(height: 24),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: Text(
+                        'Batal',
+                        style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, fontSize: 12),
+                      ),
                     ),
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      controller.batchApproveRooms(context);
-                    },
-                    child: const Text(
-                      'Approve Semua',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
+                    const SizedBox(width: 8),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _primaryColor,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        controller.batchApproveRooms(context);
+                      },
+                      child: const Text(
+                        'Approve Semua',
+                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -560,97 +549,554 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(color: _borderColor),
         ),
-        insetPadding: const EdgeInsets.all(16),
-        child: Container(
-          width: 500,
-          padding: const EdgeInsets.all(24),
-          child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Generate Arenas',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _textMain),
-                ),
-                const SizedBox(height: 8),
-                Text('Sistem akan secara otomatis men-generate nama arena menggunakan kombinasi kode alfanumerik yang unik.', style: TextStyle(fontSize: 11, color: _textSub)),
-                const SizedBox(height: 24),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: countCtrl,
-                        keyboardType: TextInputType.number,
-                        style: TextStyle(fontSize: 13, color: _textMain, fontWeight: FontWeight.w500),
-                        decoration: InputDecoration(
-                          labelText: 'Jumlah Arena',
-                          labelStyle: TextStyle(fontSize: 12, color: _textSub),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide: BorderSide(color: _borderColor),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 500),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Generate Arenas',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _textMain),
+                  ),
+                  const SizedBox(height: 8),
+                  Text('Sistem akan secara otomatis men-generate nama arena menggunakan kombinasi kode alfanumerik yang unik.', style: TextStyle(fontSize: 11, color: _textSub)),
+                  const SizedBox(height: 24),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: countCtrl,
+                          keyboardType: TextInputType.number,
+                          style: TextStyle(fontSize: 13, color: _textMain, fontWeight: FontWeight.w500),
+                          decoration: InputDecoration(
+                            labelText: 'Jumlah Arena',
+                            labelStyle: TextStyle(fontSize: 12, color: _textSub),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: BorderSide(color: _borderColor),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: BorderSide(color: _borderColor),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: BorderSide(color: _dangerColor),
+                            ),
                           ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide: BorderSide(color: _borderColor),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide: BorderSide(color: _dangerColor),
-                          ),
+                          onChanged: (val) => count = int.tryParse(val) ?? 1,
                         ),
-                        onChanged: (val) => count = int.tryParse(val) ?? 1,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextField(
+                          controller: capacityCtrl,
+                          keyboardType: TextInputType.number,
+                          style: TextStyle(fontSize: 13, color: _textMain, fontWeight: FontWeight.w500),
+                          decoration: InputDecoration(
+                            labelText: 'Maks. Entitas',
+                            labelStyle: TextStyle(fontSize: 12, color: _textSub),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: BorderSide(color: _borderColor),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: BorderSide(color: _borderColor),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: BorderSide(color: _dangerColor),
+                            ),
+                          ),
+                          onChanged: (val) => capacity = int.tryParse(val) ?? defaultCapacity,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Obx(
+                    () => Container(
+                      decoration: BoxDecoration(
+                        color: _isDark ? const Color(0xFF27272A) : _scaffoldBg,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: _borderColor),
+                      ),
+                      child: CheckboxListTile(
+                        value: controller.isAutoAssign.value,
+                        activeColor: _dangerColor,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        title: Text(
+                          'Auto-Deploy Entities',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _textMain),
+                        ),
+                        subtitle: Text('Otomatis distribusikan entitas yang menunggu ke dalam arena.', style: TextStyle(fontSize: 11, color: _textSub)),
+                        onChanged: (val) => controller.isAutoAssign.value = val ?? false,
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextField(
-                        controller: capacityCtrl,
-                        keyboardType: TextInputType.number,
-                        style: TextStyle(fontSize: 13, color: _textMain, fontWeight: FontWeight.w500),
-                        decoration: InputDecoration(
-                          labelText: 'Maks. Entitas',
-                          labelStyle: TextStyle(fontSize: 12, color: _textSub),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide: BorderSide(color: _borderColor),
+                  ),
+                  const SizedBox(height: 24),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: Text(
+                          'Batal',
+                          style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, fontSize: 12),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: _dangerColor,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                        onPressed: () {
+                          if (count < 1 || capacity < 1) return;
+                          Navigator.pop(ctx);
+                          controller.batchGenerateRooms(context, count, capacity, controller.isAutoAssign.value);
+                        },
+                        child: const Text(
+                          'Generate',
+                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RoomCardWidget extends StatefulWidget {
+  final StageRoomModel room;
+  final CompetitionRoomManagementController controller;
+
+  const _RoomCardWidget({
+    required this.room,
+    required this.controller,
+  });
+
+  @override
+  State<_RoomCardWidget> createState() => _RoomCardWidgetState();
+}
+
+class _RoomCardWidgetState extends State<_RoomCardWidget> {
+  bool _isExpanded = false;
+
+  bool get _isDark => Theme.of(context).brightness == Brightness.dark;
+  Color get _cardBg => Theme.of(context).cardColor;
+  Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.08) : Theme.of(context).dividerColor.withOpacity(0.1);
+  Color get _textMain => Theme.of(context).colorScheme.onSurface;
+  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.6);
+  Color get _primaryColor => Theme.of(context).primaryColor;
+
+  Color get _successColor => AppTheme.green;
+  Color get _warningColor => AppTheme.orange;
+  Color get _dangerColor => AppTheme.red;
+
+  Widget _buildMinimalistBadge(String text, Color dotColor) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 6,
+          height: 6,
+          decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          text.toUpperCase(),
+          style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: _textSub, fontStyle: FontStyle.italic),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final room = widget.room;
+    final participantCount = room.participants?.length ?? 0;
+    final capacity = room.roomCapacity ?? 2;
+
+    final regStatus = room.registrationStatus ?? RoomRegistrationStatus.open;
+    final gameStatus = room.status ?? RoomStatus.waiting;
+
+    Color regColor;
+    switch (regStatus) {
+      case RoomRegistrationStatus.open:
+        regColor = _successColor;
+        break;
+      case RoomRegistrationStatus.locked:
+        regColor = _warningColor;
+        break;
+      case RoomRegistrationStatus.approved:
+        regColor = _primaryColor;
+        break;
+    }
+
+    Color gameColor;
+    switch (gameStatus) {
+      case RoomStatus.waiting:
+        gameColor = Colors.grey;
+        break;
+      case RoomStatus.playing:
+        gameColor = _dangerColor;
+        break;
+      case RoomStatus.finished:
+        gameColor = _successColor;
+        break;
+    }
+
+    final bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    final Color itemCardBg = isDesktop ? _scaffoldBg : (_isDark ? const Color(0xFF27272A) : const Color(0xFFF9FAFB));
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: itemCardBg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(color: _dangerColor.withOpacity(0.1), shape: BoxShape.circle),
+                  child: Icon(Remix.sword_line, color: _dangerColor, size: 16),
+                ),
+                const SizedBox(width: 12),
+
+                // 🔹 Solusi Overflow: Memindahkan Badge Status ke bawah Room Code
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8.0),
+                        child: Text(
+                          room.roomName ?? 'Unknown Arena',
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain, letterSpacing: -0.2),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Icon(Remix.qr_code_line, size: 12, color: _textSub),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Code: ${room.id ?? '-'}',
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: _textSub),
                           ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide: BorderSide(color: _borderColor),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide: BorderSide(color: _dangerColor),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      // BADGES DITAMBAHKAN DI SINI (Lebih Minimalis)
+                      Row(
+                        children: [
+                          _buildMinimalistBadge(regStatus.name, regColor),
+                          const SizedBox(width: 10),
+                          _buildMinimalistBadge(gameStatus.name, gameColor),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+
+                // 🔹 Opsi Action / Popup berada terpisah dari teks agar tidak memakan ruang
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    PopupMenuButton<String>(
+                      icon: Icon(Remix.more_2_fill, color: _textSub, size: 16),
+                      padding: EdgeInsets.zero,
+                      color: _cardBg,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        side: BorderSide(color: _borderColor),
+                      ),
+                      onSelected: (val) {
+                        if (val == 'delete') {
+                          _confirmDeleteRoom(room);
+                        }
+                      },
+                      itemBuilder: (context) => [
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Row(
+                            children: [
+                              Icon(Remix.delete_bin_line, size: 14, color: _dangerColor),
+                              const SizedBox(width: 10),
+                              Text(
+                                'Delete Arena',
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: _dangerColor),
+                              ),
+                            ],
                           ),
                         ),
-                        onChanged: (val) => capacity = int.tryParse(val) ?? defaultCapacity,
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      '$participantCount / $capacity Entities',
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: _textSub),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+
+          Divider(height: 1, color: _borderColor),
+
+          InkWell(
+            onTap: () => setState(() => _isExpanded = !_isExpanded),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Icon(_isExpanded ? Remix.arrow_down_s_line : Remix.arrow_right_s_line, size: 14, color: _textSub),
+                      const SizedBox(width: 8),
+                      Text(
+                        'COMBATANTS ($participantCount)',
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: _textSub, letterSpacing: 0.5),
+                      ),
+                    ],
+                  ),
+                  if (participantCount < capacity)
+                    InkWell(
+                      onTap: () => _showAddMemberBottomSheet(room),
+                      borderRadius: BorderRadius.circular(4),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(color: _dangerColor.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Remix.user_add_line, size: 10, color: _dangerColor),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Deploy',
+                              style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: _dangerColor),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+
+          AnimatedSize(
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeInOut,
+            child: _isExpanded
+                ? Container(
+                    padding: const EdgeInsets.only(left: 16, right: 16, bottom: 8),
+                    child: participantCount == 0
+                        ? Padding(
+                            padding: const EdgeInsets.all(8.0),
+                            child: Text(
+                              'Arena kosong. Silakan deploy entitas.',
+                              style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: _textSub),
+                            ),
+                          )
+                        : Column(
+                            children: room.participants!.map((p) => _buildParticipantItem(p, room)).toList(),
+                          ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+
+          Divider(height: 1, color: _borderColor),
+
+          // 🔹 Solusi Overflow Tombol Akses: Scrollable / Wrap agar rapi di layar kecil
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: _isDark ? Colors.white.withOpacity(0.01) : Colors.black.withOpacity(0.01),
+              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(11)),
+            ),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    SizedBox(
+                      width: 50,
+                      child: Text(
+                        'Akses:',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _textSub),
+                      ),
+                    ),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        reverse: true, // Merapatkan tombol ke sisi kanan
+                        physics: const BouncingScrollPhysics(),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            _buildActionBtn('OPEN', RoomRegistrationStatus.open, regStatus, room.id!, _successColor),
+                            const SizedBox(width: 6),
+                            _buildActionBtn('LOCK', RoomRegistrationStatus.locked, regStatus, room.id!, _warningColor),
+                            const SizedBox(width: 6),
+                            _buildActionBtn('APPROVE', RoomRegistrationStatus.approved, regStatus, room.id!, _primaryColor, isSolid: true),
+                          ],
+                        ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                Obx(
-                  () => Container(
-                    decoration: BoxDecoration(
-                      color: _isDark ? const Color(0xFF27272A) : _scaffoldBg,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: _borderColor),
-                    ),
-                    child: CheckboxListTile(
-                      value: controller.isAutoAssign.value,
-                      activeColor: _dangerColor,
-                      controlAffinity: ListTileControlAffinity.leading,
-                      title: Text(
-                        'Auto-Deploy Entities',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _textMain),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    SizedBox(
+                      width: 50,
+                      child: Text(
+                        'Status:',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _textSub),
                       ),
-                      subtitle: Text('Otomatis distribusikan entitas yang menunggu ke dalam arena.', style: TextStyle(fontSize: 11, color: _textSub)),
-                      onChanged: (val) => controller.isAutoAssign.value = val ?? false,
                     ),
-                  ),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        reverse: true, // Merapatkan tombol ke sisi kanan
+                        physics: const BouncingScrollPhysics(),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            _buildGameActionBtn('WAITING', RoomStatus.waiting, gameStatus, room.id!, Colors.grey),
+                            const SizedBox(width: 6),
+                            _buildGameActionBtn('PLAYING', RoomStatus.playing, gameStatus, room.id!, _dangerColor),
+                            const SizedBox(width: 6),
+                            _buildGameActionBtn('FINISHED', RoomStatus.finished, gameStatus, room.id!, _successColor),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildParticipantItem(RoomParticipantSnapshot p, StageRoomModel room) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8.0),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 12,
+            backgroundColor: _borderColor,
+            backgroundImage: (p.avatarUrl != null && p.avatarUrl!.isNotEmpty) ? NetworkImage(p.avatarUrl!) : null,
+            child: (p.avatarUrl == null || p.avatarUrl!.isEmpty) ? Icon(widget.controller.stage.value?.isTeamBased == true ? Remix.team_fill : Remix.user_smile_fill, size: 12, color: _textSub) : null,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  p.name ?? 'Unknown',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: _textMain),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  p.schoolName ?? 'Entity',
+                  style: TextStyle(fontSize: 10, color: _textSub),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          Text(
+            '${p.score ?? 0} PTS',
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: _textSub),
+          ),
+          const SizedBox(width: 12),
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: p.status == RoomParticipantStatus.ready ? _primaryColor : _dangerColor),
+          ),
+          const SizedBox(width: 12),
+          InkWell(
+            onTap: () => _confirmRemoveEntity(room.id!, p.participantId!, p.name!),
+            borderRadius: BorderRadius.circular(6),
+            child: Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: _dangerColor.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Icon(Remix.logout_circle_r_line, size: 14, color: _dangerColor),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmDeleteRoom(StageRoomModel room) {
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: _cardBg,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: _borderColor),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 500),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Remix.delete_bin_fill, color: _dangerColor),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Delete Arena',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _textMain),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Text('Anda yakin ingin membongkar arena "${room.roomName}"? Semua entitas di dalamnya akan dikembalikan ke status standby.', style: TextStyle(fontSize: 12, color: _textSub, height: 1.5)),
                 const SizedBox(height: 24),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
@@ -670,12 +1116,11 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
                       onPressed: () {
-                        if (count < 1 || capacity < 1) return;
                         Navigator.pop(ctx);
-                        controller.batchGenerateRooms(context, count, capacity, controller.isAutoAssign.value);
+                        widget.controller.deleteRoom(context, room);
                       },
                       child: const Text(
-                        'Generate',
+                        'Bongkar Arena',
                         style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
                       ),
                     ),
@@ -688,547 +1133,70 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
       ),
     );
   }
-}
-
-class _RoomCardWidget extends StatefulWidget {
-  final StageRoomModel room;
-  final CompetitionRoomManagementController controller;
-  final bool isDark;
-  final Color cardBg, scaffoldBg, borderColor, textMain, textSub;
-  final Color primaryColor, secondaryColor, successColor, warningColor, dangerColor;
-
-  const _RoomCardWidget({
-    required this.room,
-    required this.controller,
-    required this.isDark,
-    required this.cardBg,
-    required this.scaffoldBg,
-    required this.borderColor,
-    required this.textMain,
-    required this.textSub,
-    required this.primaryColor,
-    required this.secondaryColor,
-    required this.successColor,
-    required this.warningColor,
-    required this.dangerColor,
-  });
-
-  @override
-  State<_RoomCardWidget> createState() => _RoomCardWidgetState();
-}
-
-class _RoomCardWidgetState extends State<_RoomCardWidget> {
-  bool _isExpanded = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final room = widget.room;
-    final participantCount = room.participants?.length ?? 0;
-    final capacity = room.roomCapacity ?? 2;
-
-    final regStatus = room.registrationStatus ?? RoomRegistrationStatus.open;
-    final gameStatus = room.status ?? RoomStatus.waiting;
-
-    Color regColor;
-    switch (regStatus) {
-      case RoomRegistrationStatus.open:
-        regColor = widget.successColor;
-        break;
-      case RoomRegistrationStatus.locked:
-        regColor = widget.warningColor;
-        break;
-      case RoomRegistrationStatus.approved:
-        regColor = widget.primaryColor;
-        break;
-    }
-
-    Color gameColor;
-    switch (gameStatus) {
-      case RoomStatus.waiting:
-        gameColor = Colors.grey;
-        break;
-      case RoomStatus.playing:
-        gameColor = widget.dangerColor;
-        break;
-      case RoomStatus.finished:
-        gameColor = widget.successColor;
-        break;
-    }
-
-    final bool isDesktop = ResponsiveBuilder.isDesktop(context);
-    final Color itemCardBg = isDesktop ? widget.scaffoldBg : (widget.isDark ? const Color(0xFF27272A) : const Color(0xFFF9FAFB));
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: itemCardBg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: widget.borderColor),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(color: widget.dangerColor.withOpacity(0.1), shape: BoxShape.circle),
-                  child: Icon(Remix.sword_line, color: widget.dangerColor, size: 16),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        room.roomName ?? 'Unknown Arena',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: widget.textMain, letterSpacing: -0.2),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Icon(Remix.qr_code_line, size: 12, color: widget.textSub),
-                          const SizedBox(width: 4),
-                          Text(
-                            'Code: ${room.id ?? '-'}',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: widget.textSub),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(color: regColor.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
-                          child: Text(
-                            regStatus.name.toUpperCase(),
-                            style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: regColor, letterSpacing: 0.5),
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(color: gameColor.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
-                          child: Text(
-                            gameStatus.name.toUpperCase(),
-                            style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: gameColor, letterSpacing: 0.5),
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        PopupMenuButton<String>(
-                          icon: Icon(Remix.more_2_fill, color: widget.textSub, size: 16),
-                          padding: EdgeInsets.zero,
-                          color: widget.cardBg,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            side: BorderSide(color: widget.borderColor),
-                          ),
-                          onSelected: (val) {
-                            if (val == 'delete') {
-                              _confirmDeleteRoom(room);
-                            }
-                          },
-                          itemBuilder: (context) => [
-                            const PopupMenuItem(
-                              value: 'delete',
-                              child: Row(
-                                children: [
-                                  Icon(Remix.delete_bin_line, size: 14, color: Colors.red),
-                                  SizedBox(width: 10),
-                                  Text(
-                                    'Delete Arena',
-                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Colors.red),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '$participantCount / $capacity Entities',
-                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: widget.textSub),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-
-          Divider(height: 1, color: widget.borderColor),
-
-          InkWell(
-            onTap: () => setState(() => _isExpanded = !_isExpanded),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      Icon(_isExpanded ? Remix.arrow_down_s_line : Remix.arrow_right_s_line, size: 14, color: widget.textSub),
-                      const SizedBox(width: 8),
-                      Text(
-                        'COMBATANTS ($participantCount)',
-                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: widget.textSub, letterSpacing: 0.5),
-                      ),
-                    ],
-                  ),
-                  if (participantCount < capacity)
-                    InkWell(
-                      onTap: () => _showAddMemberBottomSheet(room),
-                      borderRadius: BorderRadius.circular(4),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                        decoration: BoxDecoration(color: widget.dangerColor.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Remix.user_add_line, size: 10, color: widget.dangerColor),
-                            const SizedBox(width: 4),
-                            Text(
-                              'Deploy',
-                              style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: widget.dangerColor),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-
-          AnimatedSize(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            child: _isExpanded
-                ? Container(
-                    padding: const EdgeInsets.only(left: 16, right: 16, bottom: 8),
-                    child: participantCount == 0
-                        ? Text(
-                            'Arena kosong. Silakan deploy entitas.',
-                            style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: widget.textSub),
-                          )
-                        : Column(
-                            children: room.participants!.map((p) => _buildParticipantItem(p, room)).toList(),
-                          ),
-                  )
-                : const SizedBox.shrink(),
-          ),
-
-          Divider(height: 1, color: widget.borderColor),
-
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    _buildActionBtn('OPEN', RoomRegistrationStatus.open, regStatus, room.id!, widget.successColor),
-                    const SizedBox(width: 6),
-                    _buildActionBtn('LOCK', RoomRegistrationStatus.locked, regStatus, room.id!, widget.warningColor),
-                    const SizedBox(width: 6),
-                    _buildActionBtn('APPROVE', RoomRegistrationStatus.approved, regStatus, room.id!, widget.primaryColor, isSolid: true),
-                  ],
-                ),
-                if (gameStatus == RoomStatus.waiting)
-                  IconButton(
-                    tooltip: 'Force Start Match',
-                    icon: Icon(Remix.play_fill, color: widget.dangerColor, size: 20),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                    onPressed: () => _confirmForceStart(room.id!),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildParticipantItem(RoomParticipantSnapshot p, StageRoomModel room) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6.0),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 10,
-            backgroundColor: widget.borderColor,
-            backgroundImage: (p.avatarUrl != null && p.avatarUrl!.isNotEmpty) ? NetworkImage(p.avatarUrl!) : null,
-            child: (p.avatarUrl == null || p.avatarUrl!.isEmpty) ? Icon(widget.controller.stage.value?.isTeamBased == true ? Remix.team_fill : Remix.user_smile_fill, size: 10, color: widget.textSub) : null,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  p.name ?? 'Unknown',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: widget.textMain),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Text(
-                  p.schoolName ?? 'Entity',
-                  style: TextStyle(fontSize: 9, color: widget.textSub),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
-          Text(
-            '${p.score ?? 0} PTS',
-            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: widget.textSub),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: p.status == RoomParticipantStatus.ready ? widget.primaryColor : widget.dangerColor),
-          ),
-          const SizedBox(width: 8),
-          InkWell(
-            onTap: () => _confirmRemoveEntity(room.id!, p.participantId!, p.name!),
-            borderRadius: BorderRadius.circular(6),
-            child: Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: widget.secondaryColor.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Icon(Remix.logout_circle_r_line, size: 14, color: widget.secondaryColor),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _confirmDeleteRoom(StageRoomModel room) {
-    showDialog(
-      context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: widget.cardBg,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: widget.borderColor),
-        ),
-        insetPadding: const EdgeInsets.all(16),
-        child: Container(
-          width: 500,
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(Remix.delete_bin_fill, color: widget.secondaryColor),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Delete Arena',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: widget.textMain),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Text('Anda yakin ingin membongkar arena "${room.roomName}"? Semua entitas di dalamnya akan dikembalikan ke status standby.', style: TextStyle(fontSize: 12, color: widget.textSub, height: 1.5)),
-              const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: Text(
-                      'Batal',
-                      style: TextStyle(color: widget.textSub, fontWeight: FontWeight.w600, fontSize: 12),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: widget.secondaryColor,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    ),
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      widget.controller.deleteRoom(context, room);
-                    },
-                    child: const Text(
-                      'Bongkar Arena',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 
   void _confirmRemoveEntity(String roomId, String entityId, String entityName) {
     showDialog(
       context: context,
       builder: (ctx) => Dialog(
-        backgroundColor: widget.cardBg,
+        backgroundColor: _cardBg,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: widget.borderColor),
+          side: BorderSide(color: _borderColor),
         ),
-        insetPadding: const EdgeInsets.all(16),
-        child: Container(
-          width: 500,
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(Remix.alert_fill, color: widget.secondaryColor),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Remove Entity',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: widget.textMain),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Text('Keluarkan Entitas "$entityName" dari arena ini secara paksa?', style: TextStyle(fontSize: 12, color: widget.textSub, height: 1.5)),
-              const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: Text(
-                      'Batal',
-                      style: TextStyle(color: widget.textSub, fontWeight: FontWeight.w600, fontSize: 12),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 500),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Remix.alert_fill, color: _dangerColor),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Remove Entity',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _textMain),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: widget.secondaryColor,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Text('Keluarkan Entitas "$entityName" dari arena ini secara paksa?', style: TextStyle(fontSize: 12, color: _textSub, height: 1.5)),
+                const SizedBox(height: 24),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: Text(
+                        'Batal',
+                        style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, fontSize: 12),
+                      ),
                     ),
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      widget.controller.removeRoomEntity(context, roomId, entityId);
-                    },
-                    child: const Text(
-                      'Keluarkan',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
+                    const SizedBox(width: 8),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _dangerColor,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        widget.controller.removeRoomEntity(context, roomId, entityId);
+                      },
+                      child: const Text(
+                        'Keluarkan',
+                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    );
-  }
-
-  void _confirmForceStart(String roomId) {
-    showDialog(
-      context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: widget.cardBg,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: widget.borderColor),
-        ),
-        insetPadding: const EdgeInsets.all(16),
-        child: Container(
-          width: 500,
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(Remix.play_fill, color: widget.dangerColor),
-                  const SizedBox(width: 10),
-                  Text(
-                    'FORCE START',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: widget.textMain),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Text('Apakah Anda yakin ingin memulai pertandingan secara paksa? Semua peserta di dalam akan langsung diterjunkan.', style: TextStyle(fontSize: 12, color: widget.textSub, height: 1.5)),
-              const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: Text(
-                      'Batal',
-                      style: TextStyle(color: widget.textSub, fontWeight: FontWeight.w600, fontSize: 12),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: widget.dangerColor,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    ),
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      widget.controller.forceStartRoom(context, roomId);
-                    },
-                    child: const Text(
-                      'Mulai Sekarang',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _showAddMemberBottomSheet(StageRoomModel targetRoom) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        return _AddRoomMemberBottomSheet(
-          controller: widget.controller,
-          targetRoom: targetRoom,
-          stageId: widget.room.stageId!,
-        );
-      },
     );
   }
 
@@ -1245,7 +1213,7 @@ class _RoomCardWidgetState extends State<_RoomCardWidget> {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
             color: isActive ? (isSolid ? color : color.withOpacity(0.1)) : Colors.transparent,
-            border: Border.all(color: isActive ? Colors.transparent : (isSolid ? color : widget.borderColor)),
+            border: Border.all(color: isActive ? Colors.transparent : (isSolid ? color : _borderColor)),
             borderRadius: BorderRadius.circular(6),
           ),
           child: Text(
@@ -1254,7 +1222,37 @@ class _RoomCardWidgetState extends State<_RoomCardWidget> {
               fontSize: 9,
               fontWeight: FontWeight.w700,
               letterSpacing: 0.5,
-              color: isActive ? (isSolid ? Colors.white : color) : widget.textSub,
+              color: isActive ? (isSolid ? Colors.white : color) : _textSub,
+            ),
+          ),
+        ),
+      );
+    });
+  }
+
+  Widget _buildGameActionBtn(String label, RoomStatus targetStatus, RoomStatus currentStatus, String roomId, Color color) {
+    final isActive = currentStatus == targetStatus;
+
+    return Obx(() {
+      final isProcessing = widget.controller.isLoading.value;
+
+      return InkWell(
+        onTap: (isActive || isProcessing) ? null : () => _confirmGameStatusUpdate(roomId, targetStatus),
+        borderRadius: BorderRadius.circular(6),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: isActive ? color : Colors.transparent,
+            border: Border.all(color: isActive ? Colors.transparent : _borderColor),
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.5,
+              color: isActive ? Colors.white : _textSub,
             ),
           ),
         ),
@@ -1266,58 +1264,150 @@ class _RoomCardWidgetState extends State<_RoomCardWidget> {
     showDialog(
       context: context,
       builder: (ctx) => Dialog(
-        backgroundColor: widget.cardBg,
+        backgroundColor: _cardBg,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: widget.borderColor),
+          side: BorderSide(color: _borderColor),
         ),
-        insetPadding: const EdgeInsets.all(16),
-        child: Container(
-          width: 500,
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Update Access',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: widget.textMain),
-              ),
-              const SizedBox(height: 16),
-              Text('Apakah Anda yakin ingin mengubah akses masuk arena ini menjadi ${newStatus.name.toUpperCase()}?', style: TextStyle(fontSize: 12, color: widget.textSub, height: 1.5)),
-              const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: Text(
-                      'Batal',
-                      style: TextStyle(color: widget.textSub, fontWeight: FontWeight.w600, fontSize: 12),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 500),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Update Access',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _textMain),
+                ),
+                const SizedBox(height: 16),
+                Text('Apakah Anda yakin ingin mengubah akses masuk arena ini menjadi ${newStatus.name.toUpperCase()}?', style: TextStyle(fontSize: 12, color: _textSub, height: 1.5)),
+                const SizedBox(height: 24),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: Text(
+                        'Batal',
+                        style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, fontSize: 12),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: widget.primaryColor,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    const SizedBox(width: 8),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _primaryColor,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        widget.controller.updateRoomRegistrationStatus(context, roomId, newStatus);
+                      },
+                      child: const Text(
+                        'Konfirmasi',
+                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
+                      ),
                     ),
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      widget.controller.updateRoomRegistrationStatus(context, roomId, newStatus);
-                    },
-                    child: const Text(
-                      'Konfirmasi',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
+    );
+  }
+
+  void _confirmGameStatusUpdate(String roomId, RoomStatus newStatus) {
+    String msg = '';
+    if (newStatus == RoomStatus.playing) {
+      msg = 'Memulai pertempuran? Semua entitas di dalam akan langsung diterjunkan.';
+    } else if (newStatus == RoomStatus.finished) {
+      msg = 'Selesaikan pertempuran di arena ini secara paksa?';
+    } else {
+      msg = 'Kembalikan arena ke status Standby?';
+    }
+
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: _cardBg,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: _borderColor),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 500),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(newStatus == RoomStatus.playing ? Remix.play_fill : (newStatus == RoomStatus.finished ? Remix.stop_circle_fill : Remix.time_line), color: newStatus == RoomStatus.playing ? _dangerColor : _textMain),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Update Combat Status',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _textMain),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Text(msg, style: TextStyle(fontSize: 12, color: _textSub, height: 1.5)),
+                const SizedBox(height: 24),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: Text(
+                        'Batal',
+                        style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, fontSize: 12),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _primaryColor,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        widget.controller.updateRoomStatus(context, roomId, newStatus);
+                      },
+                      child: const Text(
+                        'Konfirmasi',
+                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showAddMemberBottomSheet(StageRoomModel targetRoom) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      constraints: const BoxConstraints(maxWidth: 500),
+      builder: (ctx) {
+        return _AddRoomMemberBottomSheet(
+          controller: widget.controller,
+          targetRoom: targetRoom,
+          stageId: widget.room.stageId!,
+        );
+      },
     );
   }
 }
@@ -1359,7 +1449,6 @@ class _AddRoomMemberBottomSheet extends StatefulWidget {
 class _AddRoomMemberBottomSheetState extends State<_AddRoomMemberBottomSheet> {
   final TextEditingController _searchCtrl = TextEditingController();
 
-  // 🔹 Tipe list diubah ke dynamic agar fleksibel menampung Team atau Participant
   List<dynamic> _availableEntities = [];
   List<dynamic> _filteredEntities = [];
 
@@ -1368,7 +1457,8 @@ class _AddRoomMemberBottomSheetState extends State<_AddRoomMemberBottomSheet> {
   Color get _borderColor => _isDark ? Colors.white.withOpacity(0.05) : Theme.of(context).dividerColor.withOpacity(0.08);
   Color get _textMain => Theme.of(context).colorScheme.onSurface;
   Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
-  final Color _dangerColor = const Color(0xFFE56A63);
+
+  Color get _dangerColor => AppTheme.red;
 
   @override
   void initState() {
@@ -1434,7 +1524,7 @@ class _AddRoomMemberBottomSheetState extends State<_AddRoomMemberBottomSheet> {
               children: [
                 Text(
                   'Deploy Entities',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _textMain),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _textMain),
                 ),
                 IconButton(icon: const Icon(Remix.close_line, size: 20), onPressed: () => Navigator.pop(context)),
               ],

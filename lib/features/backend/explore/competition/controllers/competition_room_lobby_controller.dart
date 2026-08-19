@@ -50,7 +50,6 @@ class CompetitionRoomLobbyController extends GetxController {
       final participantRef = dbRefs.competitionParticipantRef(competitionId).doc(participantId);
       final stageDocRef = dbRefs.competitionStageRef(competitionId).doc(stageId);
 
-      // Variabel penampung error agar tidak menggunakan throw di dalam transaksi
       String? transactionError;
 
       await FirebaseFirestore.instance.runTransaction((transaction) async {
@@ -61,31 +60,41 @@ class CompetitionRoomLobbyController extends GetxController {
         final roomDoc = await transaction.get(roomRef);
         final participantDoc = await transaction.get(participantRef);
 
+        if (!roomDoc.exists) {
+          transactionError = 'Arena dengan kode $code tidak ditemukan.';
+          return;
+        }
+
         final stage = CompetitionStageModel.fromFirestore(stageDoc);
         final isTeamBased = stage.isTeamBased ?? false;
         final p = CompetitionParticipantModel.fromFirestore(participantDoc);
 
-        DocumentSnapshot? teamDoc;
         CompetitionTeamModel? teamData;
+        List<DocumentSnapshot> allMemberDocs = [participantDoc];
 
         if (isTeamBased) {
           final currentTeam = p.assignedTeams?.firstWhereOrNull((t) => t.stageId == stageId);
           if (currentTeam != null && currentTeam.teamId != null) {
-            teamDoc = await transaction.get(dbRefs.competitionTeamRef(competitionId, stageId).doc(currentTeam.teamId!));
+            final teamDoc = await transaction.get(dbRefs.competitionTeamRef(competitionId, stageId).doc(currentTeam.teamId!));
             if (teamDoc.exists) {
               teamData = CompetitionTeamModel.fromFirestore(teamDoc);
+
+              // 🔹 BULLETPROOF FIX: Ambil juga semua profil anggotanya
+              if (teamData.memberIds != null) {
+                for (String mId in teamData.memberIds!) {
+                  if (mId != participantId) {
+                    // Hindari mengambil diri sendiri 2 kali
+                    allMemberDocs.add(await transaction.get(dbRefs.competitionParticipantRef(competitionId).doc(mId)));
+                  }
+                }
+              }
             }
           }
         }
 
         // ==========================================
-        // FASE 2: VALIDASI (Tidak ada async/await/get di sini)
+        // FASE 2: VALIDASI
         // ==========================================
-        if (!roomDoc.exists) {
-          transactionError = 'Arena dengan kode $code tidak ditemukan.';
-          return; // Langsung return (keluar closure) jika error
-        }
-
         final room = StageRoomModel.fromFirestore(roomDoc);
 
         if (room.registrationStatus == RoomRegistrationStatus.locked || room.registrationStatus == RoomRegistrationStatus.approved) {
@@ -132,7 +141,9 @@ class CompetitionRoomLobbyController extends GetxController {
           return;
         }
 
-        // Siapkan data yang akan di-update
+        // ==========================================
+        // FASE 3: WRITE PUSH UPDATE
+        // ==========================================
         currentParticipants.add(
           RoomParticipantSnapshot(
             participantId: entityId,
@@ -147,42 +158,41 @@ class CompetitionRoomLobbyController extends GetxController {
 
         final isFull = currentParticipants.length >= capacityLimit;
 
-        List<ParticipantRoomModel> updatedRooms = List.from(p.assignedRooms ?? []);
-        final rIdx = updatedRooms.indexWhere((r) => r.stageId == stageId);
-        final newRoomRef = ParticipantRoomModel(
-          stageId: stageId,
-          roomId: code,
-          roomName: room.roomName,
-          roomRegistrationCode: code,
-        );
-
-        if (rIdx != -1) {
-          updatedRooms[rIdx] = newRoomRef;
-        } else {
-          updatedRooms.add(newRoomRef);
-        }
-
-        List<ParticipantStageLogModel> updatedLogs = List.from(p.stageLogs ?? []);
-        final idx = updatedLogs.indexWhere((log) => log.stageId == stageId);
-
-        if (idx != -1) {
-          updatedLogs[idx] = updatedLogs[idx].copyWith(status: ParticipantStageStatus.pending);
-        } else {
-          updatedLogs.add(ParticipantStageLogModel(stageId: stageId, status: ParticipantStageStatus.pending));
-        }
-
-        // ==========================================
-        // FASE 3: WRITE (Update seluruh data di akhir)
-        // ==========================================
         transaction.update(roomRef, {
           'participants': currentParticipants.map((e) => e.toMap()).toList(),
           'registration_status': StageRoomModel.roomRegistrationStatusString(isFull ? RoomRegistrationStatus.locked : RoomRegistrationStatus.open),
         });
 
-        transaction.update(participantRef, {'assigned_rooms': updatedRooms.map((e) => e.toMap()).toList(), 'stage_logs': updatedLogs.map((e) => e.toMap()).toList()});
+        // 🔹 BULLETPROOF FIX: Loop ke SELURUH dokumen anggota tim dan berikan data room ini!
+        for (var mDoc in allMemberDocs) {
+          if (!mDoc.exists) continue;
+
+          final pMem = CompetitionParticipantModel.fromFirestore(mDoc);
+
+          List<ParticipantRoomModel> updatedRooms = List.from(pMem.assignedRooms ?? []);
+          final rIdx = updatedRooms.indexWhere((r) => r.stageId == stageId);
+          final newRoomRef = ParticipantRoomModel(stageId: stageId, roomId: code, roomName: room.roomName, roomRegistrationCode: code);
+
+          if (rIdx != -1)
+            updatedRooms[rIdx] = newRoomRef;
+          else
+            updatedRooms.add(newRoomRef);
+
+          List<ParticipantStageLogModel> updatedLogs = List.from(pMem.stageLogs ?? []);
+          final lIdx = updatedLogs.indexWhere((log) => log.stageId == stageId);
+
+          if (lIdx != -1)
+            updatedLogs[lIdx] = updatedLogs[lIdx].copyWith(status: ParticipantStageStatus.pending);
+          else
+            updatedLogs.add(ParticipantStageLogModel(stageId: stageId, status: ParticipantStageStatus.pending));
+
+          transaction.update(mDoc.reference, {
+            'assigned_rooms': updatedRooms.map((e) => e.toMap()).toList(),
+            'stage_logs': updatedLogs.map((e) => e.toMap()).toList(),
+          });
+        }
       });
 
-      // 🔹 Lempar error di luar transaksi agar tertangkap blok catch dengan rapi
       if (transactionError != null) {
         throw Exception(transactionError);
       }

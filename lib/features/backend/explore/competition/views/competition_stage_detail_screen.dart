@@ -200,7 +200,9 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                 side: BorderSide(color: _borderColor),
               ),
               onSelected: (val) {
-                if (val == 'monitor') {
+                if (val == 'stream') {
+                  context.push('/competition-stage-stream?compId=${widget.competitionId}&stageId=${widget.stageId}');
+                } else if (val == 'monitor') {
                   AppRoutes.pushScreen(
                     context: context,
                     child: CompetitionMonitoringScreen(stageId: widget.stageId, competitionId: widget.competitionId),
@@ -223,6 +225,16 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                 }
               },
               itemBuilder: (context) => [
+                const PopupMenuItem(
+                  value: 'stream',
+                  child: Row(
+                    children: [
+                      Icon(Remix.tv_2_line, size: 16),
+                      SizedBox(width: 12),
+                      Text('Live Stream', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                    ],
+                  ),
+                ),
                 const PopupMenuItem(
                   value: 'monitor',
                   child: Row(

@@ -11,6 +11,7 @@ import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/features/backend/event/views/event_screen.dart';
 import 'package:skulhub/features/backend/explore/competition/views/competition_detail_screen.dart';
 import 'package:skulhub/features/backend/explore/competition/views/competition_stage_detail_screen.dart';
+import 'package:skulhub/features/backend/explore/competition/views/competition_stage_stream_screen.dart';
 import 'package:skulhub/features/backend/explore/views/explore_screen.dart';
 import 'package:skulhub/features/backend/institution_attendance/wrappper/attendance_report_wrapper.dart';
 import 'package:skulhub/features/backend/management/master_management_dashboard.dart';
@@ -621,6 +622,24 @@ class AppRoutes {
           state,
           type: TransitionType.fade,
         ),
+      ),
+      GoRoute(
+        path: '/competition-stage-stream',
+        pageBuilder: (context, state) {
+          final String compId = state.uri.queryParameters['compId'] ?? '';
+          final String stageId = state.uri.queryParameters['stageId'] ?? '';
+          return buildPageWithTransition(
+            GlobalWrapper(
+              child: CompetitionStageStreamScreen(
+                competitionId: compId,
+                stageId: stageId,
+                key: Key('stream_${compId}_$stageId'),
+              ),
+            ),
+            state,
+            type: TransitionType.fade,
+          );
+        },
       ),
       GoRoute(
         path: '/polling/:id',

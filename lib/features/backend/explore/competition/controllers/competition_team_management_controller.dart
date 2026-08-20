@@ -454,6 +454,66 @@ class CompetitionTeamManagementController extends GetxController {
     }
   }
 
+  Future<void> bulkApproveTeams(BuildContext context) async {
+    isLoading.value = true;
+    try {
+      // 1. Ambil query awal untuk mendapatkan referensi dokumen semua regu di stage ini
+      final querySnapshot = await dbRefs.competitionTeamRef(competitionId, stageId).get();
+      final teamDocs = querySnapshot.docs;
+
+      if (teamDocs.isEmpty) {
+        if (context.mounted) {
+          AppSnackbar.error(context, 'Tidak ada regu untuk diproses.');
+        }
+        isLoading.value = false;
+        return;
+      }
+
+      // Siapkan string status untuk perbandingan
+      final targetStatusStr = CompetitionTeamModel.teamRegistrationStatusString(TeamRegistrationStatus.approved);
+      final openStatusStr = CompetitionTeamModel.teamRegistrationStatusString(TeamRegistrationStatus.open);
+      final lockedStatusStr = CompetitionTeamModel.teamRegistrationStatusString(TeamRegistrationStatus.locked);
+
+      // 2. Jalankan Firebase Transaction dengan pemisahan fase secara ketat
+      await FirebaseFirestore.instance.runTransaction((transaction) async {
+        List<DocumentSnapshot> snapshots = [];
+
+        // --- FASE 1: GET (BACA DATA) ---
+        // Wajib membaca seluruh referensi yang bersinggungan sebelum ada operasi tulis
+        for (var doc in teamDocs) {
+          final snap = await transaction.get(doc.reference);
+          snapshots.add(snap);
+        }
+
+        // --- FASE 2: WRITE (UBAH DATA) ---
+        // Eksekusi update dilakukan setelah semua proses baca selesai
+        for (var snap in snapshots) {
+          if (snap.exists) {
+            final data = snap.data() as Map<String, dynamic>;
+            final currentStatus = data['registration_status'] as String?;
+
+            // Validasi ketat: HANYA update jika status saat ini OPEN atau LOCKED
+            if (currentStatus == openStatusStr || currentStatus == lockedStatusStr) {
+              transaction.update(snap.reference, {
+                'registration_status': targetStatusStr,
+              });
+            }
+          }
+        }
+      });
+
+      if (context.mounted) {
+        AppSnackbar.success(context, 'Regu berstatus OPEN dan LOCKED berhasil di-approve.');
+      }
+    } catch (e) {
+      if (context.mounted) {
+        AppSnackbar.error(context, e.toString());
+      }
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
   List<CompetitionParticipantModel> getAllAvailableParticipants() {
     // 🔹 Filter diletakkan di sini: Hanya Operative yang masih berstatus ALIVE
     // yang akan muncul di daftar menu "Assign Personnel".

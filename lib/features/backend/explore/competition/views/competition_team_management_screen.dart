@@ -81,6 +81,20 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
           'TEAM MANAGEMENT',
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.0, color: _textMain),
         ),
+        actions: [
+          Obx(() {
+            final isProcessing = controller.isLoading.value;
+            return TextButton.icon(
+              onPressed: isProcessing ? null : () => _showBulkApproveDialog(),
+              icon: Icon(Remix.check_double_line, size: 18, color: isProcessing ? _textSub : _primaryColor),
+              label: Text(
+                'Bulk Approve',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isProcessing ? _textSub : _primaryColor),
+              ),
+            );
+          }),
+          const SizedBox(width: 8),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: _primaryColor,
@@ -558,6 +572,71 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showBulkApproveDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: _cardBg,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: _borderColor),
+        ),
+        insetPadding: const EdgeInsets.all(16),
+        child: Container(
+          width: 450,
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Remix.check_double_fill, color: _primaryColor),
+                  const SizedBox(width: 10),
+                  Text(
+                    'Bulk Approve Teams',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _textMain),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text('Tindakan ini akan menyetujui (Approve) semua regu pada tahap ini sekaligus. Pastikan komposisi setiap regu sudah final sebelum melanjutkan.', style: TextStyle(fontSize: 12, color: _textSub, height: 1.5)),
+              const SizedBox(height: 24),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: Text(
+                      'Batal',
+                      style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, fontSize: 12),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _primaryColor,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      controller.bulkApproveTeams(context);
+                    },
+                    child: const Text(
+                      'Approve Semua',
+                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ),

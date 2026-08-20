@@ -9,6 +9,10 @@ import 'package:skulhub/models/marketplace/competition/competition_stage_result_
 import 'package:skulhub/models/marketplace/competition/competition_team_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 
+// =========================================================================
+// DATA MODELS UNTUK MONITORING
+// =========================================================================
+
 class _EvalEntity {
   final String id;
   final double score;
@@ -30,8 +34,14 @@ class _EvalEntity {
 class MonitoringData {
   final CompetitionParticipantModel participant;
   final CompetitionStageResultModel? result;
+  final int totalQuestions;
 
-  MonitoringData({required this.participant, this.result});
+  // State Animasi & Ranking
+  int rank = 0;
+  int previousRank = 0;
+  double previousProgress = 0.0;
+
+  MonitoringData({required this.participant, this.result, this.totalQuestions = 1});
 
   StageResultStatus get status => result?.status ?? StageResultStatus.pending;
   double get score => result?.totalMark ?? 0.0;
@@ -40,6 +50,15 @@ class MonitoringData {
     if (result == null) return 0;
     return result!.totalTimeSeconds - result!.remainingSeconds;
   }
+
+  // 🔹 LOGIKA BARU: Murni mengambil jumlah answers dari Result
+  int get answeredCount => result?.answers.length ?? 0;
+
+  // 🔹 LOGIKA BARU: Mengambil totalQuestions yang sudah difilter dari Stage
+  int get totalCount => totalQuestions > 0 ? totalQuestions : 1;
+
+  double get progress => (answeredCount / totalCount).clamp(0.0, 1.0);
+  int get warningCount => result?.violationLogs.length ?? 0;
 }
 
 class MonitoringGroup {
@@ -47,6 +66,11 @@ class MonitoringGroup {
   final String title;
   final List<MonitoringData> members;
   final TeamScoringMethod scoringMethod;
+
+  // State Animasi & Ranking
+  int rank = 0;
+  int previousRank = 0;
+  double previousProgress = 0.0;
 
   MonitoringGroup({
     required this.id,
@@ -57,18 +81,24 @@ class MonitoringGroup {
 
   double get calculatedScore {
     if (members.isEmpty) return 0.0;
-
     List<double> scores = members.map((m) => m.score).toList();
-
-    if (scoringMethod == TeamScoringMethod.highest) {
+    if (scoringMethod == TeamScoringMethod.highest)
       return scores.reduce((a, b) => a > b ? a : b);
-    } else if (scoringMethod == TeamScoringMethod.sum) {
+    else if (scoringMethod == TeamScoringMethod.sum)
       return scores.fold(0.0, (a, b) => a + b);
-    } else {
+    else
       return scores.fold(0.0, (a, b) => a + b) / scores.length;
-    }
+  }
+
+  double get calculatedProgress {
+    if (members.isEmpty) return 0.0;
+    return members.map((m) => m.progress).fold(0.0, (a, b) => a + b) / members.length;
   }
 }
+
+// =========================================================================
+// CONTROLLER
+// =========================================================================
 
 class CompetitionMonitoringController extends GetxController {
   final String competitionId;
@@ -88,9 +118,12 @@ class CompetitionMonitoringController extends GetxController {
 
   List<CompetitionParticipantModel> get allStageParticipants => participants.values.toList();
 
-  final sortBy = 'start_time'.obs;
+  final sortBy = 'score'.obs;
   final activeFilter = 'Total'.obs;
   final viewMode = 'individual'.obs;
+
+  final Map<String, int> rankHistory = {};
+  final Map<String, double> progHistory = {};
 
   StreamSubscription? _resultSubscription;
 
@@ -106,6 +139,35 @@ class CompetitionMonitoringController extends GetxController {
     super.onClose();
   }
 
+  // 🔹 FUNGSI HELPER BARU: Penentu Total Soal Berdasarkan Aturan Stage
+  int _getStageTotalQuestions(CompetitionStageModel? stageData) {
+    if (stageData == null) return 1;
+
+    int numQ = stageData.numberOfQuestion ?? 0;
+    int qLen = stageData.questionIds?.length ?? 0;
+
+    int total = 1;
+    if (numQ == 0) {
+      // Jika numberOfQuestion 0 atau null -> ambil questionIds.length
+      total = qLen;
+    } else if (qLen > 0) {
+      // Hanya bandingkan panjang jika array questionIds memang ada isinya
+      if (qLen > numQ) {
+        total = numQ;
+      } else if (qLen < numQ) {
+        total = qLen;
+      } else {
+        total = numQ;
+      }
+    } else {
+      // Jika array questionIds kosong sama sekali, asumsikan total = numberOfQuestion
+      total = numQ;
+    }
+
+    // Safety fallback untuk menghindari error division by zero di ProgressBar
+    return total > 0 ? total : 1;
+  }
+
   Future<void> _initializeMonitoring() async {
     isLoading.value = true;
     try {
@@ -113,11 +175,10 @@ class CompetitionMonitoringController extends GetxController {
       if (stageDoc.exists) {
         stage.value = CompetitionStageModel.fromFirestore(stageDoc);
 
-        if (stage.value?.isMultiplayer == true) {
+        if (stage.value?.isMultiplayer == true)
           viewMode.value = 'room';
-        } else if (stage.value?.isTeamBased == true) {
+        else if (stage.value?.isTeamBased == true)
           viewMode.value = 'team';
-        }
 
         if (stage.value?.isTeamBased == true) {
           final teamSnap = await dbRefs.competitionTeamRef(competitionId, stageId).get();
@@ -146,7 +207,6 @@ class CompetitionMonitoringController extends GetxController {
     }
   }
 
-  // 🔹 FIX: Pengecekan Syarat Kelulusan (Prerequisite Filter)
   Future<void> _refreshAllLocalParticipants() async {
     try {
       final partSnap = await dbRefs.competitionParticipantRef(competitionId).get();
@@ -160,22 +220,13 @@ class CompetitionMonitoringController extends GetxController {
       for (var doc in partSnap.docs) {
         final p = CompetitionParticipantModel.fromFirestore(doc);
 
-        // 1. Filter: Abaikan peserta yang sudah tereliminasi secara global
-        //if (p.survivalStatus == SurvivalStatus.eliminated) continue;
-
-        // 2. Filter: Prerequisite Stage (Hanya yang berstatus PASSED di stage sebelumnya yang lolos ditarik)
         if (requirePrev && prevStageId != null && prevStageId.isNotEmpty) {
           final prevLog = p.stageLogs?.firstWhereOrNull((log) => log.stageId == prevStageId);
-          if (prevLog == null || prevLog.status != ParticipantStageStatus.passed) {
-            continue; // Skip peserta ini dari daftar monitoring
-          }
+          if (prevLog == null || prevLog.status != ParticipantStageStatus.passed) continue;
         }
 
-        if (p.userId != null) {
-          newParticipants[p.userId!] = p;
-        }
+        if (p.userId != null) newParticipants[p.userId!] = p;
       }
-
       participants.value = newParticipants;
     } catch (e) {
       debugPrint('Error refreshing participants: $e');
@@ -187,8 +238,11 @@ class CompetitionMonitoringController extends GetxController {
   void setViewMode(String mode) => viewMode.value = mode;
 
   List<MonitoringData> get processedData {
+    // Terapkan Total Soal Final ke Semua Peserta
+    final finalTotalQ = _getStageTotalQuestions(stage.value);
+
     List<MonitoringData> combinedData = participants.values.map((p) {
-      return MonitoringData(participant: p, result: liveResults[p.userId]);
+      return MonitoringData(participant: p, result: liveResults[p.userId], totalQuestions: finalTotalQ);
     }).toList();
 
     final filter = activeFilter.value;
@@ -205,17 +259,25 @@ class CompetitionMonitoringController extends GetxController {
       if (sortBy.value == 'score') {
         int scoreComp = b.score.compareTo(a.score);
         if (scoreComp != 0) return scoreComp;
-
         int timeComp = a.timeSpentSeconds.compareTo(b.timeSpentSeconds);
         if (timeComp != 0) return timeComp;
-
-        return 0;
+        return b.progress.compareTo(a.progress);
       } else {
         final timeA = a.result?.startAt?.toDate().millisecondsSinceEpoch ?? 0;
         final timeB = b.result?.startAt?.toDate().millisecondsSinceEpoch ?? 0;
         return timeB.compareTo(timeA);
       }
     });
+
+    for (int i = 0; i < combinedData.length; i++) {
+      final d = combinedData[i];
+      d.rank = i + 1;
+      d.previousRank = rankHistory[d.participant.userId!] ?? d.rank;
+      d.previousProgress = progHistory[d.participant.userId!] ?? d.progress;
+
+      rankHistory[d.participant.userId!] = d.rank;
+      progHistory[d.participant.userId!] = d.progress;
+    }
 
     return combinedData;
   }
@@ -239,29 +301,55 @@ class CompetitionMonitoringController extends GetxController {
     tempMap.forEach((key, members) {
       String title = 'Unassigned / Lobby';
       if (key != 'unassigned') {
-        if (viewMode.value == 'team') {
+        if (viewMode.value == 'team')
           title = teams[key]?.name ?? 'Squad $key';
-        } else {
+        else {
           final roomData = members.first.participant.assignedRooms?.firstWhereOrNull((r) => r.roomId == key);
           title = roomData?.roomName ?? 'Arena / Room $key';
         }
       }
 
-      result.add(
-        MonitoringGroup(
-          id: key,
-          title: title,
-          members: members,
-          scoringMethod: scoringMethod,
-        ),
-      );
+      if (viewMode.value == 'room') {
+        members.sort((a, b) {
+          int scoreComp = b.score.compareTo(a.score);
+          if (scoreComp != 0) return scoreComp;
+          return a.timeSpentSeconds.compareTo(b.timeSpentSeconds);
+        });
+        for (int i = 0; i < members.length; i++) {
+          final d = members[i];
+          d.rank = i + 1;
+          d.previousRank = rankHistory['room_${key}_${d.participant.userId}'] ?? d.rank;
+          d.previousProgress = progHistory['room_${key}_${d.participant.userId}'] ?? d.progress;
+
+          rankHistory['room_${key}_${d.participant.userId}'] = d.rank;
+          progHistory['room_${key}_${d.participant.userId}'] = d.progress;
+        }
+      } else {
+        members.sort((a, b) => b.score.compareTo(a.score));
+      }
+
+      result.add(MonitoringGroup(id: key, title: title, members: members, scoringMethod: scoringMethod));
     });
 
     result.sort((a, b) {
       if (a.id == 'unassigned') return 1;
       if (b.id == 'unassigned') return -1;
-      return a.title.compareTo(b.title);
+      if (viewMode.value == 'room') return a.title.compareTo(b.title);
+
+      int scoreComp = b.calculatedScore.compareTo(a.calculatedScore);
+      if (scoreComp != 0) return scoreComp;
+      return b.calculatedProgress.compareTo(a.calculatedProgress);
     });
+
+    for (int i = 0; i < result.length; i++) {
+      final g = result[i];
+      g.rank = i + 1;
+      g.previousRank = rankHistory['group_${g.id}'] ?? g.rank;
+      g.previousProgress = progHistory['group_${g.id}'] ?? g.calculatedProgress;
+
+      rankHistory['group_${g.id}'] = g.rank;
+      progHistory['group_${g.id}'] = g.calculatedProgress;
+    }
 
     return result;
   }
@@ -304,10 +392,8 @@ class CompetitionMonitoringController extends GetxController {
       final scoringMethod = s.teamScoringMethod ?? TeamScoringMethod.average;
 
       List<MonitoringData> listData = participants.values.map((p) => MonitoringData(participant: p, result: liveResults[p.userId])).toList();
-
       List<_EvalEntity> entities = [];
 
-      // 1. Grouping Entitas (Sebagai Kesatuan Tim atau Individu Murni)
       if (s.isTeamBased == true) {
         Map<String, List<MonitoringData>> teamMap = {};
         for (var d in listData) {
@@ -342,7 +428,6 @@ class CompetitionMonitoringController extends GetxController {
         }
       }
 
-      // 2. Evaluasi Entitas berdasarkan Kriteria Kelulusan
       if (criteria == PassingCriteriaType.global_score) {
         for (var e in entities) {
           e.isPassed = e.score >= minScore;
@@ -377,7 +462,6 @@ class CompetitionMonitoringController extends GetxController {
         }
       }
 
-      // 3. Persiapkan Data Preview untuk UI
       List<_EvalEntity> passedEntities = entities.where((e) => e.isPassed).toList();
       List<_EvalEntity> failedEntities = entities.where((e) => !e.isPassed).toList();
 
@@ -386,7 +470,6 @@ class CompetitionMonitoringController extends GetxController {
 
       isLoading.value = false;
 
-      // 4. Tampilkan Preview Dialog Modern
       bool confirm =
           await showDialog(
             context: context,
@@ -507,7 +590,6 @@ class CompetitionMonitoringController extends GetxController {
 
       isLoading.value = true;
 
-      // 5. Unroll Status ke Individu
       Map<String, SurvivalStatus> newSurvival = {};
       Map<String, ParticipantStageStatus> newStageStatus = {};
 
@@ -519,19 +601,10 @@ class CompetitionMonitoringController extends GetxController {
         }
       }
 
-      // 6. Terapkan menggunakan Transaction yang AMAN (Semua GET dieksekusi di awal)
       await FirebaseFirestore.instance.runTransaction((transaction) async {
-        // -------------------------------------------------------------
-        // FASE 1: READ SEMUA DOKUMEN YANG DIPERLUKAN
-        // -------------------------------------------------------------
         List<DocumentReference> refsToFetch = listData.map((d) => dbRefs.competitionParticipantRef(competitionId).doc(d.participant.id)).toList();
-
-        // Lakukan pembacaan secara parallel untuk efisiensi
         List<DocumentSnapshot> participantSnapshots = await Future.wait(refsToFetch.map((ref) => transaction.get(ref)));
 
-        // -------------------------------------------------------------
-        // FASE 2: KALKULASI & VALIDASI BATCH UPDATE
-        // -------------------------------------------------------------
         Map<DocumentReference, Map<String, dynamic>> updateOperations = {};
 
         for (int i = 0; i < participantSnapshots.length; i++) {
@@ -557,9 +630,6 @@ class CompetitionMonitoringController extends GetxController {
           };
         }
 
-        // -------------------------------------------------------------
-        // FASE 3: EKSEKUSI WRITE
-        // -------------------------------------------------------------
         updateOperations.forEach((ref, data) {
           transaction.update(ref, data);
         });
@@ -751,7 +821,7 @@ class CompetitionMonitoringController extends GetxController {
 }
 
 // =========================================================================
-// 🔹 MODERN WIDGET & CUSTOM PAINTER UNTUK PREVIEW KELULUSAN
+// WIDGET & CUSTOM PAINTER PREVIEW
 // =========================================================================
 
 class _PreviewEntityCard extends StatefulWidget {
@@ -785,13 +855,7 @@ class _PreviewEntityCardState extends State<_PreviewEntityCard> {
         painter: _ModernPreviewCardPainter(color: color, isDark: isDark),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
-          onTap: widget.isTeamBased
-              ? () {
-                  setState(() {
-                    _isExpanded = !_isExpanded;
-                  });
-                }
-              : null,
+          onTap: widget.isTeamBased ? () => setState(() => _isExpanded = !_isExpanded) : null,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: Column(
@@ -882,31 +946,23 @@ class _ModernPreviewCardPainter extends CustomPainter {
     final rect = Rect.fromLTWH(0, 0, size.width, size.height);
     final rrect = RRect.fromRectAndRadius(rect, radius);
 
-    // Subtle background
     final bgPaint = Paint()
       ..color = color.withOpacity(0.03)
       ..style = PaintingStyle.fill;
     canvas.drawRRect(rrect, bgPaint);
 
-    // Soft modern border
     final borderPaint = Paint()
       ..color = color.withOpacity(0.15)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
     canvas.drawRRect(rrect, borderPaint);
 
-    // Left modern indicator pill
     final accentPaint = Paint()
       ..color = color.withOpacity(0.8)
       ..style = PaintingStyle.fill;
-    final accentRect = RRect.fromRectAndCorners(
-      Rect.fromLTWH(0, 16, 3, size.height - 32),
-      topRight: const Radius.circular(4),
-      bottomRight: const Radius.circular(4),
-    );
+    final accentRect = RRect.fromRectAndCorners(Rect.fromLTWH(0, 16, 3, size.height - 32), topRight: const Radius.circular(4), bottomRight: const Radius.circular(4));
     canvas.drawRRect(accentRect, accentPaint);
 
-    // Decorative geometric pattern (right side)
     canvas.save();
     canvas.clipRRect(rrect);
     final patternPaint = Paint()

@@ -50,204 +50,6 @@ class _CompetitionMonitoringScreenState extends State<CompetitionMonitoringScree
     super.dispose();
   }
 
-  void _showLeaderboardDetailDialog(CompetitionParticipantModel p, int rank, bool isTeamBased) {
-    final primaryName = isTeamBased ? (p.schoolName ?? 'Squad Unknown') : (p.name ?? 'Operative');
-    final score = p.accumulativeScore ?? 0.0;
-    final stage = controller.stage.value!;
-    final isDesktop = ResponsiveBuilder.isDesktop(context);
-
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return Center(
-          child: Material(
-            color: Colors.transparent,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 500),
-              child: Container(
-                width: isDesktop ? 400 : MediaQuery.of(context).size.width * 0.9,
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: _cardBg,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: _borderColor),
-                  boxShadow: [if (!_isDark) BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 20, offset: const Offset(0, 4))],
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(shape: BoxShape.circle, color: _primaryColor.withOpacity(0.1)),
-                          child: Center(
-                            child: Text(
-                              '#$rank',
-                              style: TextStyle(fontWeight: FontWeight.w900, color: _primaryColor, fontSize: 16),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                primaryName,
-                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _textMain),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              Text(
-                                isTeamBased ? 'Squad Performance' : 'Solo Operative',
-                                style: TextStyle(fontSize: 11, color: _textSub),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    Divider(height: 32, color: _borderColor),
-
-                    if (!isTeamBased) ...[
-                      _buildDetailRow('Combat Score', '${score.toStringAsFixed(score.truncateToDouble() == score ? 0 : 1)} %'),
-                      _buildDetailRow('Time Log', _formatTimeLog(p)),
-                    ] else ...[
-                      _buildTeamDetailContent(p, score, stage),
-                    ],
-
-                    const SizedBox(height: 24),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 44,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: _primaryColor,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
-                        onPressed: () => Navigator.pop(ctx),
-                        child: const Text('TUTUP', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, letterSpacing: 0.5)),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  String _formatTimeLog(CompetitionParticipantModel p) {
-    final log = p.stageLogs?.firstWhereOrNull((l) => l.stageId == widget.stageId);
-    final secs = log?.completionTimeSeconds ?? 0;
-    if (secs == 0) return '00:00';
-    return '${(secs ~/ 60).toString().padLeft(2, '0')}:${(secs % 60).toString().padLeft(2, '0')}';
-  }
-
-  Widget _buildTeamDetailContent(CompetitionParticipantModel teamData, double finalScore, CompetitionStageModel stage) {
-    final members = controller.allStageParticipants.where((p) {
-      final t = p.assignedTeams?.firstWhereOrNull((at) => at.stageId == widget.stageId);
-      return t?.teamId == teamData.id;
-    }).toList();
-
-    final scoringMethod = stage.teamScoringMethod ?? TeamScoringMethod.average;
-    String methodStr = 'AVERAGE';
-    if (scoringMethod == TeamScoringMethod.sum) methodStr = 'SUM (TOTAL)';
-    if (scoringMethod == TeamScoringMethod.highest) methodStr = 'HIGHEST (TOP MARK)';
-
-    final teamLog = teamData.stageLogs?.firstWhereOrNull((l) => l.stageId == widget.stageId);
-    final totalTimeSecs = teamLog?.completionTimeSeconds ?? 0;
-    final totalTimeStr = '${(totalTimeSecs ~/ 60).toString().padLeft(2, '0')}:${(totalTimeSecs % 60).toString().padLeft(2, '0')}';
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildDetailRow('Calculation Formula', methodStr, isValueHighlight: true),
-        _buildDetailRow('Final Squad Score', '${finalScore.toStringAsFixed(finalScore.truncateToDouble() == finalScore ? 0 : 1)} %'),
-        _buildDetailRow('Total Squad Time', totalTimeStr),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: _borderColor.withOpacity(0.5), borderRadius: BorderRadius.circular(12)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Operative Contributions:',
-                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: _textSub, letterSpacing: 0.5),
-              ),
-              const SizedBox(height: 12),
-              if (members.isEmpty)
-                Text(
-                  'Menunggu data dari anggota...',
-                  style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: _textSub),
-                ),
-              ...members.map((m) {
-                final log = m.stageLogs?.firstWhereOrNull((l) => l.stageId == widget.stageId);
-                final mScore = log?.score ?? 0.0;
-                final mSecs = log?.completionTimeSeconds ?? 0;
-                final mTimeStr = '${(mSecs ~/ 60).toString().padLeft(2, '0')}:${(mSecs % 60).toString().padLeft(2, '0')}';
-
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 8.0),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '- ${m.name}',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: _textMain),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            '${mScore.toStringAsFixed(mScore.truncateToDouble() == mScore ? 0 : 1)} %',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _primaryColor),
-                          ),
-                          Text(
-                            '⏱ $mTimeStr',
-                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: _textSub),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                );
-              }).toList(),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildDetailRow(String label, String value, {bool isValueHighlight = false}) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12.0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(label, style: TextStyle(fontSize: 12, color: _textSub)),
-          Text(
-            value,
-            style: TextStyle(fontSize: 13, fontWeight: isValueHighlight ? FontWeight.w800 : FontWeight.w600, color: isValueHighlight ? _primaryColor : _textMain),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final isDesktop = ResponsiveBuilder.isDesktop(context);
@@ -272,9 +74,25 @@ class _CompetitionMonitoringScreenState extends State<CompetitionMonitoringScree
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.0, color: _textMain),
             ),
             const SizedBox(width: 8),
-            _buildLiveIndicator(),
+            _buildMinimalistLiveBadge(),
           ],
         ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16.0, top: 10.0, bottom: 10.0),
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppTheme.successColor,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              onPressed: () => controller.finalizeStage(context),
+              icon: const Icon(Remix.check_double_line, size: 14),
+              label: const Text('Finalize', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11)),
+            ),
+          ),
+        ],
       ),
       body: Obx(() {
         if (controller.isLoading.value) {
@@ -282,41 +100,117 @@ class _CompetitionMonitoringScreenState extends State<CompetitionMonitoringScree
         }
 
         final viewMode = controller.viewMode.value;
-
         Widget contentSliver;
 
         if (viewMode == 'individual') {
-          if (controller.processedData.isEmpty) {
+          final list = controller.processedData;
+          if (list.isEmpty) {
             contentSliver = _buildEmptyState();
           } else {
             contentSliver = SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              sliver: SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    final isLast = index == controller.processedData.length - 1;
-                    return _buildMonitoringCard(controller.processedData[index], isDesktop, isLast);
-                  },
-                  childCount: controller.processedData.length,
-                ),
+              sliver: SliverList.builder(
+                itemCount: list.length,
+                itemBuilder: (context, index) {
+                  final data = list[index];
+                  return SmoothRankShift(
+                    key: ValueKey(data.participant.userId),
+                    currentRank: data.rank,
+                    previousRank: data.previousRank,
+                    child: _ModernMonitoringCard(data: data, controller: controller),
+                  );
+                },
+              ),
+            );
+          }
+        } else if (viewMode == 'room') {
+          final groups = controller.groupedProcessedData;
+          if (groups.isEmpty || groups.every((g) => g.members.isEmpty)) {
+            contentSliver = _buildEmptyState();
+          } else {
+            contentSliver = SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              sliver: SliverList.builder(
+                itemCount: groups.length,
+                itemBuilder: (context, index) {
+                  final group = groups[index];
+                  if (group.members.isEmpty) return const SizedBox.shrink();
+
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: CustomPaint(
+                      painter: _FuturisticArenaPainter(
+                        color: _primaryColor,
+                        bgColor: _isDark ? const Color(0xFF1E1E26) : Colors.white,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(6),
+                                  decoration: BoxDecoration(color: _primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
+                                  child: Icon(Remix.radar_line, size: 14, color: _primaryColor),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        group.title.toUpperCase(),
+                                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textMain, letterSpacing: 0.5),
+                                      ),
+                                      Text(
+                                        '${group.members.length} KOMBATAN AKTIF',
+                                        style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: _textSub, letterSpacing: 1.0),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+                            ...group.members.map((m) {
+                              return SmoothRankShift(
+                                key: ValueKey('room_${group.id}_${m.participant.userId}'),
+                                currentRank: m.rank,
+                                previousRank: m.previousRank,
+                                child: _ModernMonitoringCard(data: m, controller: controller),
+                              );
+                            }).toList(),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
             );
           }
         } else {
-          if (controller.groupedProcessedData.isEmpty || controller.groupedProcessedData.every((g) => g.members.isEmpty)) {
+          final groups = controller.groupedProcessedData;
+          if (groups.isEmpty || groups.every((g) => g.members.isEmpty)) {
             contentSliver = _buildEmptyState();
           } else {
             contentSliver = SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              sliver: SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    final group = controller.groupedProcessedData[index];
-                    if (group.members.isEmpty) return const SizedBox.shrink();
-                    return _buildGroupCard(group, isDesktop);
-                  },
-                  childCount: controller.groupedProcessedData.length,
-                ),
+              sliver: SliverList.builder(
+                itemCount: groups.length,
+                itemBuilder: (context, index) {
+                  final group = groups[index];
+                  if (group.members.isEmpty) return const SizedBox.shrink();
+
+                  return SmoothRankShift(
+                    key: ValueKey('team_${group.id}'),
+                    currentRank: group.rank,
+                    previousRank: group.previousRank,
+                    child: _ExpandableTeamMonitoringCard(group: group, controller: controller),
+                  );
+                },
               ),
             );
           }
@@ -348,32 +242,12 @@ class _CompetitionMonitoringScreenState extends State<CompetitionMonitoringScree
                         child: _buildMonitorStatsBoard(isDesktop),
                       ),
                     ),
-
                     SliverToBoxAdapter(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Expanded(child: _buildModernViewModeToggle()),
-                            const SizedBox(width: 12),
-                            FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: AppTheme.successColor,
-                                elevation: 0,
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                              ),
-                              onPressed: () => controller.finalizeStage(context),
-                              icon: const Icon(Remix.check_line, size: 16),
-                              label: const Text('Finalize', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
-                            ),
-                          ],
-                        ),
+                        child: _buildModernViewModeToggle(),
                       ),
                     ),
-
                     SliverToBoxAdapter(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -389,7 +263,6 @@ class _CompetitionMonitoringScreenState extends State<CompetitionMonitoringScree
                         ),
                       ),
                     ),
-
                     contentSliver,
                     const SliverToBoxAdapter(child: SizedBox(height: 60)),
                   ],
@@ -420,7 +293,7 @@ class _CompetitionMonitoringScreenState extends State<CompetitionMonitoringScree
     );
   }
 
-  Widget _buildLiveIndicator() {
+  Widget _buildMinimalistLiveBadge() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       decoration: BoxDecoration(color: AppTheme.red.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
@@ -444,7 +317,6 @@ class _CompetitionMonitoringScreenState extends State<CompetitionMonitoringScree
 
   Widget _buildMonitorStatsBoard(bool isDesktop) {
     final activeFilter = controller.activeFilter.value;
-
     final cards = [
       _buildStatCard('Total', controller.totalParticipants, Remix.group_line, _primaryColor, activeFilter),
       _buildStatCard('Playing', controller.playingParticipants, Remix.gamepad_line, AppTheme.green, activeFilter),
@@ -572,14 +444,8 @@ class _CompetitionMonitoringScreenState extends State<CompetitionMonitoringScree
       child: Row(
         children: [
           _buildModernPill('individual', 'Individu', Remix.user_line),
-          if (stage.isTeamBased == true) ...[
-            const SizedBox(width: 8),
-            _buildModernPill('team', 'Per Regu', Remix.team_line),
-          ],
-          if (stage.isMultiplayer == true) ...[
-            const SizedBox(width: 8),
-            _buildModernPill('room', 'Per Arena', Remix.sword_line),
-          ],
+          if (stage.isTeamBased == true) ...[const SizedBox(width: 8), _buildModernPill('team', 'Per Regu', Remix.team_line)],
+          if (stage.isMultiplayer == true) ...[const SizedBox(width: 8), _buildModernPill('room', 'Per Arena', Remix.sword_line)],
         ],
       ),
     );
@@ -604,284 +470,91 @@ class _CompetitionMonitoringScreenState extends State<CompetitionMonitoringScree
             const SizedBox(width: 6),
             Text(
               label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                color: isSelected ? _primaryColor : _textSub,
-              ),
+              style: TextStyle(fontSize: 11, fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500, color: isSelected ? _primaryColor : _textSub),
             ),
           ],
         ),
       ),
     );
   }
+}
 
-  Widget _buildGroupCard(MonitoringGroup group, bool isDesktop) {
-    bool isUnassigned = group.id == 'unassigned';
+// =========================================================================
+// WIDGET KARTU INDIVIDU (MODERN & FLAT PROGRESS BAR)
+// =========================================================================
+class _ModernMonitoringCard extends StatelessWidget {
+  final MonitoringData data;
+  final CompetitionMonitoringController controller;
 
-    String scoreLabel = 'RATA-RATA';
-    if (group.scoringMethod == TeamScoringMethod.sum) scoreLabel = 'SKOR TOTAL';
-    if (group.scoringMethod == TeamScoringMethod.highest) scoreLabel = 'SKOR TOP';
-    if (isUnassigned || controller.viewMode.value == 'room') scoreLabel = 'RATA-RATA';
+  const _ModernMonitoringCard({required this.data, required this.controller});
 
-    final Color itemCardBg = isDesktop ? _scaffoldBg : (_isDark ? const Color(0xFF27272A) : const Color(0xFFF9FAFB));
+  @override
+  Widget build(BuildContext context) {
+    final bool _isDark = Theme.of(context).brightness == Brightness.dark;
+    final Color _primaryColor = Theme.of(context).primaryColor;
+    final Color _textMain = Theme.of(context).colorScheme.onSurface;
+    final Color _textSub = Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
+    final Color _borderColor = _isDark ? Colors.white.withOpacity(0.08) : Theme.of(context).dividerColor.withOpacity(0.1);
+    final Color _trackBgColor = _isDark ? const Color(0xFF27272A) : Colors.grey.shade200;
+    final Color _successColor = AppTheme.green;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: itemCardBg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isUnassigned ? _borderColor : _primaryColor.withOpacity(0.3), width: 1),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: isUnassigned ? _borderColor.withOpacity(0.2) : _primaryColor.withOpacity(0.05),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(11)),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: isUnassigned ? _cardBg : _primaryColor,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(isUnassigned ? Remix.user_unfollow_line : (controller.viewMode.value == 'team' ? Remix.team_fill : Remix.sword_fill), size: 14, color: isUnassigned ? _textSub : Colors.white),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        group.title,
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
-                      ),
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          Icon(Remix.group_line, size: 12, color: _textSub),
-                          const SizedBox(width: 4),
-                          Text(
-                            '${group.members.length} Anggota',
-                            style: TextStyle(fontSize: 11, color: _textSub, fontWeight: FontWeight.w500),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                if (!isUnassigned)
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        scoreLabel,
-                        style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: _textSub),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${group.calculatedScore.toStringAsFixed(1)} %',
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _primaryColor),
-                      ),
-                    ],
-                  ),
-              ],
-            ),
-          ),
-
-          if (group.members.isNotEmpty) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4.0),
-              child: Column(
-                children: group.members.asMap().entries.map((entry) {
-                  bool isLast = entry.key == group.members.length - 1;
-                  return _buildMiniMonitoringRow(entry.value, isLast);
-                }).toList(),
-              ),
-            ),
-          ] else ...[
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Center(
-                child: Text("Belum ada data anggota", style: TextStyle(color: _textSub, fontSize: 11)),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMiniMonitoringRow(MonitoringData data, bool isLast) {
     final p = data.participant;
     final r = data.result;
 
-    Color statusColor = _textSub;
-    String statusText = 'Pending';
-    IconData statusIcon = Remix.time_line;
+    bool isCompleted = r?.status == StageResultStatus.submitted || r?.status == StageResultStatus.auto_submitted;
+    Color statusColor = isCompleted ? _successColor : _primaryColor;
+    if (r?.status == StageResultStatus.paused) statusColor = AppTheme.orange;
+    if (r?.status == StageResultStatus.suspended) statusColor = AppTheme.red;
 
-    if (data.status == StageResultStatus.playing) {
-      statusColor = AppTheme.green;
-      statusText = 'Playing';
-      statusIcon = Remix.gamepad_line;
-    } else if (data.status == StageResultStatus.paused) {
-      statusColor = AppTheme.orange;
-      statusText = 'Paused';
-      statusIcon = Remix.pause_circle_line;
-    } else if (data.status == StageResultStatus.submitted || data.status == StageResultStatus.auto_submitted) {
-      statusColor = AppTheme.blue;
-      statusText = 'Submitted';
-      statusIcon = Remix.check_double_line;
-    } else if (data.status == StageResultStatus.suspended) {
-      statusColor = AppTheme.red;
-      statusText = 'Suspended';
-      statusIcon = Remix.stop_circle_line;
-    }
+    Color rankColor = _textSub.withOpacity(0.5);
+    if (data.rank == 1)
+      rankColor = const Color(0xFFD4AF37);
+    else if (data.rank == 2)
+      rankColor = const Color(0xFFC0C0C0);
+    else if (data.rank == 3)
+      rankColor = const Color(0xFFCD7F32);
+    else if (data.rank <= 10)
+      rankColor = _textMain;
 
-    final int timeSpent = data.timeSpentSeconds;
-    final String timeStr = '${(timeSpent ~/ 60).toString().padLeft(2, '0')}:${(timeSpent % 60).toString().padLeft(2, '0')}';
-    int warningCount = r?.violationLogs.length ?? 0;
+    final int time = data.timeSpentSeconds;
+    final String timeStr = '${(time ~/ 60).toString().padLeft(2, '0')}:${(time % 60).toString().padLeft(2, '0')}';
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      decoration: BoxDecoration(
-        border: isLast ? null : Border(bottom: BorderSide(color: _borderColor)),
-      ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 14,
-            backgroundColor: statusColor.withOpacity(0.1),
-            backgroundImage: (p.avatarUrl != null && p.avatarUrl!.isNotEmpty) ? NetworkImage(p.avatarUrl!) : null,
-            child: (p.avatarUrl == null || p.avatarUrl!.isEmpty) ? Icon(statusIcon, color: statusColor, size: 14) : null,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        p.name ?? 'Anonim',
-                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: _textMain),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (warningCount > 0) ...[
-                      const SizedBox(width: 6),
-                      Icon(Remix.alarm_warning_fill, size: 12, color: AppTheme.red).animate(onPlay: (c) => c.repeat(reverse: true)).fade(duration: 500.ms),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Text(
-                      statusText,
-                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: statusColor),
-                    ),
-                    const SizedBox(width: 6),
-                    Container(
-                      width: 3,
-                      height: 3,
-                      decoration: BoxDecoration(color: _textSub.withOpacity(0.5), shape: BoxShape.circle),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      timeStr,
-                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: _textSub),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          Text(
-            '${data.score.toStringAsFixed(data.score.truncateToDouble() == data.score ? 0 : 1)} %',
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textMain),
-          ),
-          const SizedBox(width: 6),
-          IconButton(
-            icon: Icon(Remix.more_2_fill, color: _textSub, size: 18),
-            constraints: const BoxConstraints(),
-            padding: EdgeInsets.zero,
-            onPressed: () {
-              if (r == null) return;
-              CompetitionActionMenuBottomSheet.show(context, p, r, controller);
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMonitoringCard(MonitoringData data, bool isDesktop, bool isLast) {
-    final p = data.participant;
-    final r = data.result;
-
-    Color statusColor = _textSub;
-    String statusText = 'Pending';
-    IconData statusIcon = Remix.time_line;
-
-    if (data.status == StageResultStatus.playing) {
-      statusColor = AppTheme.green;
-      statusText = 'Playing';
-      statusIcon = Remix.gamepad_line;
-    } else if (data.status == StageResultStatus.paused) {
-      statusColor = AppTheme.orange;
-      statusText = 'Paused';
-      statusIcon = Remix.pause_circle_line;
-    } else if (data.status == StageResultStatus.submitted || data.status == StageResultStatus.auto_submitted) {
-      statusColor = AppTheme.blue;
-      statusText = 'Submitted';
-      statusIcon = Remix.check_double_line;
-    } else if (data.status == StageResultStatus.suspended) {
-      statusColor = AppTheme.red;
-      statusText = 'Suspended';
-      statusIcon = Remix.stop_circle_line;
-    }
-
-    final int timeSpent = data.timeSpentSeconds;
-    final String timeStr = '${(timeSpent ~/ 60).toString().padLeft(2, '0')}:${(timeSpent % 60).toString().padLeft(2, '0')}';
-
-    int answeredCount = r?.answers.length ?? 0;
-    int totalCount = r?.questionIds.length ?? 1;
-    double progress = (answeredCount / totalCount).clamp(0.0, 1.0);
-    int warningCount = r?.violationLogs.length ?? 0;
-
-    final Color itemCardBg = isDesktop ? _scaffoldBg : (_isDark ? const Color(0xFF27272A) : const Color(0xFFF9FAFB));
-
-    return Container(
-      padding: const EdgeInsets.all(16),
       margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(12, 16, 16, 16),
       decoration: BoxDecoration(
-        color: itemCardBg,
+        color: _isDark ? const Color(0xFF27272A).withOpacity(0.5) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: data.status == StageResultStatus.paused ? AppTheme.orange.withOpacity(0.3) : _borderColor),
+        border: Border.all(color: _borderColor),
+        boxShadow: [if (!_isDark) BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4))],
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              CircleAvatar(
-                radius: 18,
-                backgroundColor: statusColor.withOpacity(0.1),
-                backgroundImage: (p.avatarUrl != null && p.avatarUrl!.isNotEmpty) ? NetworkImage(p.avatarUrl!) : null,
-                child: (p.avatarUrl == null || p.avatarUrl!.isEmpty) ? Icon(statusIcon, color: statusColor, size: 16) : null,
+              SizedBox(
+                width: 44,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.center,
+                  child: Text(
+                    data.rank.toString().padLeft(2, '0'),
+                    style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, color: rankColor, letterSpacing: -1.0),
+                  ),
+                ),
               ),
-              const SizedBox(width: 12),
+              CircleAvatar(
+                radius: 16,
+                backgroundColor: _borderColor,
+                backgroundImage: (p.avatarUrl != null && p.avatarUrl!.isNotEmpty) ? NetworkImage(p.avatarUrl!) : null,
+                child: (p.avatarUrl == null || p.avatarUrl!.isEmpty) ? Icon(Remix.user_line, size: 14, color: _textSub) : null,
+              ),
+              const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
                       p.name ?? 'Anonim',
@@ -889,20 +562,43 @@ class _CompetitionMonitoringScreenState extends State<CompetitionMonitoringScree
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 4),
                     Row(
                       children: [
-                        Text(
-                          statusText,
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: statusColor),
-                        ),
-                        const SizedBox(width: 8),
                         Icon(Remix.timer_line, size: 10, color: _textSub),
                         const SizedBox(width: 4),
                         Text(
                           timeStr,
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: _textSub),
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: _textSub, fontFamily: 'monospace'),
                         ),
+                        const SizedBox(width: 12),
+                        Icon(Remix.file_list_2_line, size: 10, color: _textSub),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${data.answeredCount}/${data.totalCount}',
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: _textSub),
+                        ),
+                        if (data.warningCount > 0) ...[
+                          const SizedBox(width: 12),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: AppTheme.red.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(color: AppTheme.red.withOpacity(0.3)),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(Remix.alarm_warning_fill, size: 10, color: AppTheme.red).animate(onPlay: (c) => c.repeat(reverse: true)).fade(duration: 500.ms),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '${data.warningCount}',
+                                  style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppTheme.red),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ],
@@ -912,101 +608,529 @@ class _CompetitionMonitoringScreenState extends State<CompetitionMonitoringScree
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    '${data.score.toStringAsFixed(data.score.truncateToDouble() == data.score ? 0 : 1)} %',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _primaryColor),
+                    data.score.toStringAsFixed(1),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _textMain, letterSpacing: -0.5),
                   ),
-                  const SizedBox(height: 4),
-                  InkWell(
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: () {
-                      if (r == null) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: const Text("Operative belum memulai misi"), backgroundColor: _textSub),
-                        );
-                        return;
-                      }
-                      CompetitionActionMenuBottomSheet.show(context, p, r, controller);
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.all(4.0),
-                      child: Icon(Remix.more_2_fill, color: _textSub, size: 18),
-                    ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'PTS',
+                    style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: _textSub, letterSpacing: 0.5),
                   ),
                 ],
               ),
+              const SizedBox(width: 12),
+              InkWell(
+                onTap: () {
+                  if (r == null) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Operative belum memulai misi")));
+                    return;
+                  }
+                  CompetitionActionMenuBottomSheet.show(context, p, r, controller);
+                },
+                child: Padding(
+                  padding: const EdgeInsets.all(4.0),
+                  child: Icon(Remix.more_2_fill, color: _textSub, size: 18),
+                ),
+              ),
             ],
           ),
-
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           Row(
             children: [
               Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: progress,
-                    minHeight: 4,
-                    backgroundColor: _borderColor,
-                    valueColor: AlwaysStoppedAnimation<Color>(statusColor),
-                  ),
+                child: _AnimatedTelemetryBar(
+                  currentProgress: data.progress,
+                  previousProgress: data.previousProgress,
+                  activeColor: statusColor,
+                  trackBgColor: _trackBgColor,
                 ),
               ),
-              const SizedBox(width: 10),
-              Text(
-                '$answeredCount/$totalCount Selesai',
-                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: _textSub),
+              const SizedBox(width: 14),
+              SizedBox(
+                width: 38,
+                child: Text(
+                  '${(data.progress * 100).toStringAsFixed(0)}%',
+                  textAlign: TextAlign.right,
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: statusColor),
+                ),
               ),
             ],
           ),
-
-          if (warningCount > 0 || (r?.proctorMessage.isNotEmpty ?? false)) const SizedBox(height: 10),
-
-          if (warningCount > 0)
-            Container(
-              margin: const EdgeInsets.only(bottom: 6),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              decoration: BoxDecoration(color: AppTheme.red.withOpacity(0.05), borderRadius: BorderRadius.circular(8)),
-              child: Row(
-                children: [
-                  const Icon(Remix.alarm_warning_fill, size: 12, color: AppTheme.red),
-                  const SizedBox(width: 6),
-                  Text(
-                    "Anomali Terdeteksi: $warningCount kali",
-                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppTheme.red),
-                  ),
-                ],
-              ),
-            ).animate(onPlay: (c) => c.repeat(reverse: true)).fade(duration: 500.ms),
-
-          if (r?.proctorMessage != null && r!.proctorMessage.isNotEmpty)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              decoration: BoxDecoration(
-                color: AppTheme.orange.withOpacity(0.05),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppTheme.orange.withOpacity(0.2)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Remix.message_3_line, size: 12, color: AppTheme.orange),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      r.proctorMessage,
-                      style: const TextStyle(fontSize: 10, color: AppTheme.orange, fontWeight: FontWeight.w500),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-            ),
         ],
       ),
     );
   }
 }
 
+// =========================================================================
+// WIDGET KARTU REGU (EXPANDABLE TEAM CARD)
+// =========================================================================
+class _ExpandableTeamMonitoringCard extends StatefulWidget {
+  final MonitoringGroup group;
+  final CompetitionMonitoringController controller;
+
+  const _ExpandableTeamMonitoringCard({required this.group, required this.controller});
+
+  @override
+  State<_ExpandableTeamMonitoringCard> createState() => _ExpandableTeamMonitoringCardState();
+}
+
+class _ExpandableTeamMonitoringCardState extends State<_ExpandableTeamMonitoringCard> {
+  bool _isExpanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool _isDark = Theme.of(context).brightness == Brightness.dark;
+    final Color _primaryColor = Theme.of(context).primaryColor;
+    final Color _textMain = Theme.of(context).colorScheme.onSurface;
+    final Color _textSub = Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
+    final Color _borderColor = _isDark ? Colors.white.withOpacity(0.08) : Theme.of(context).dividerColor.withOpacity(0.1);
+    final Color _trackBgColor = _isDark ? const Color(0xFF27272A) : Colors.grey.shade200;
+
+    final data = widget.group;
+    final statusColor = _primaryColor;
+
+    Color rankColor = _textSub.withOpacity(0.5);
+    if (data.rank == 1)
+      rankColor = const Color(0xFFD4AF37);
+    else if (data.rank == 2)
+      rankColor = const Color(0xFFC0C0C0);
+    else if (data.rank == 3)
+      rankColor = const Color(0xFFCD7F32);
+    else if (data.rank <= 10)
+      rankColor = _textMain;
+
+    String scoreLabel = 'PTS';
+    if (data.scoringMethod == TeamScoringMethod.sum)
+      scoreLabel = 'PTS (SUM)';
+    else if (data.scoringMethod == TeamScoringMethod.highest)
+      scoreLabel = 'PTS (MAX)';
+    else
+      scoreLabel = 'PTS (AVG)';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: _isDark ? const Color(0xFF27272A).withOpacity(0.5) : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _borderColor),
+        boxShadow: [if (!_isDark) BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4))],
+      ),
+      child: Column(
+        children: [
+          InkWell(
+            onTap: () => setState(() => _isExpanded = !_isExpanded),
+            borderRadius: BorderRadius.circular(16),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+              child: Column(
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 44,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.center,
+                          child: Text(
+                            data.rank.toString().padLeft(2, '0'),
+                            style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, color: rankColor, letterSpacing: -1.0),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              data.title,
+                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: _textMain),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 6),
+                            Row(
+                              children: [
+                                Icon(Remix.group_line, size: 12, color: _textSub),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '${data.members.length} Anggota',
+                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: _textSub),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            data.calculatedScore.toStringAsFixed(1),
+                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: _textMain, letterSpacing: -0.5),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            scoreLabel,
+                            style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: _textSub, letterSpacing: 0.5),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(width: 12),
+                      Icon(_isExpanded ? Remix.arrow_up_s_line : Remix.arrow_down_s_line, color: _textSub, size: 20),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _AnimatedTelemetryBar(
+                          currentProgress: data.calculatedProgress,
+                          previousProgress: data.previousProgress,
+                          activeColor: statusColor,
+                          trackBgColor: _trackBgColor,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      SizedBox(
+                        width: 38,
+                        child: Text(
+                          '${(data.calculatedProgress * 100).toStringAsFixed(0)}%',
+                          textAlign: TextAlign.right,
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: statusColor),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          AnimatedSize(
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeInOutCubic,
+            child: (!_isExpanded || data.members.isEmpty)
+                ? const SizedBox.shrink()
+                : Container(
+                    decoration: BoxDecoration(
+                      color: _isDark ? Colors.white.withOpacity(0.02) : Colors.black.withOpacity(0.01),
+                      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(12)),
+                    ),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: Column(
+                      children: [
+                        Divider(height: 16, color: _borderColor),
+                        ...data.members.map((m) {
+                          final p = m.participant;
+                          final r = m.result;
+                          final int mTime = m.timeSpentSeconds;
+                          final String mTimeStr = '${(mTime ~/ 60).toString().padLeft(2, '0')}:${(mTime % 60).toString().padLeft(2, '0')}';
+                          final Color mStatusCol = m.progress >= 1.0 ? AppTheme.green : _primaryColor;
+
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8.0),
+                            child: Row(
+                              children: [
+                                CircleAvatar(
+                                  radius: 12,
+                                  backgroundColor: _borderColor,
+                                  backgroundImage: (p.avatarUrl != null && p.avatarUrl!.isNotEmpty) ? NetworkImage(p.avatarUrl!) : null,
+                                  child: (p.avatarUrl == null || p.avatarUrl!.isEmpty) ? Icon(Remix.user_line, size: 10, color: _textSub) : null,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  flex: 2,
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        p.name ?? 'Anonim',
+                                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _textMain),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Row(
+                                        children: [
+                                          Icon(Remix.timer_line, size: 9, color: _textSub),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            mTimeStr,
+                                            style: TextStyle(fontSize: 9, color: _textSub, fontFamily: 'monospace'),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Icon(Remix.file_list_2_line, size: 9, color: _textSub),
+                                          const SizedBox(width: 4),
+                                          Text('${m.answeredCount}/${m.totalCount}', style: TextStyle(fontSize: 9, color: _textSub)),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Expanded(
+                                  flex: 2,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: ClipRRect(
+                                            borderRadius: BorderRadius.circular(2),
+                                            child: LinearProgressIndicator(
+                                              value: m.progress,
+                                              backgroundColor: _trackBgColor,
+                                              valueColor: AlwaysStoppedAnimation<Color>(mStatusCol),
+                                              minHeight: 4,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        SizedBox(
+                                          width: 32,
+                                          child: Text(
+                                            '${(m.progress * 100).toStringAsFixed(0)}%',
+                                            textAlign: TextAlign.right,
+                                            style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: mStatusCol),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                SizedBox(
+                                  width: 40,
+                                  child: Text(
+                                    m.score.toStringAsFixed(1),
+                                    textAlign: TextAlign.right,
+                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textMain),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                InkWell(
+                                  onTap: () {
+                                    if (r == null) {
+                                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Operative belum memulai misi")));
+                                      return;
+                                    }
+                                    CompetitionActionMenuBottomSheet.show(context, p, r, widget.controller);
+                                  },
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(4.0),
+                                    child: Icon(Remix.more_2_fill, color: _textSub, size: 16),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }).toList(),
+                      ],
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// =========================================================================
+// CUSTOM PAINTER: BINGKAI KARTU ARENA FUTURISTIK
+// =========================================================================
+class _FuturisticArenaPainter extends CustomPainter {
+  final Color color;
+  final Color bgColor;
+
+  _FuturisticArenaPainter({required this.color, required this.bgColor});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const double cut = 12.0;
+
+    final Path bgPath = Path();
+    bgPath.moveTo(0, cut);
+    bgPath.lineTo(cut, 0);
+    bgPath.lineTo(size.width, 0);
+    bgPath.lineTo(size.width, size.height - cut);
+    bgPath.lineTo(size.width - cut, size.height);
+    bgPath.lineTo(0, size.height);
+    bgPath.close();
+
+    canvas.drawPath(
+      bgPath,
+      Paint()
+        ..color = bgColor
+        ..style = PaintingStyle.fill,
+    );
+    canvas.drawPath(
+      bgPath,
+      Paint()
+        ..color = color.withOpacity(0.15)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0,
+    );
+
+    final Paint bracketPaint = Paint()
+      ..color = color.withOpacity(0.7)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0;
+    const double bLen = 16.0;
+
+    canvas.drawLine(Offset(0, cut + bLen), Offset(0, cut), bracketPaint);
+    canvas.drawLine(Offset(0, cut), Offset(cut, 0), bracketPaint);
+    canvas.drawLine(Offset(cut, 0), Offset(cut + bLen, 0), bracketPaint);
+
+    canvas.drawLine(Offset(size.width, size.height - cut - bLen), Offset(size.width, size.height - cut), bracketPaint);
+    canvas.drawLine(Offset(size.width, size.height - cut), Offset(size.width - cut, size.height), bracketPaint);
+    canvas.drawLine(Offset(size.width - cut, size.height), Offset(size.width - cut - bLen, size.height), bracketPaint);
+  }
+
+  @override
+  bool shouldRepaint(_FuturisticArenaPainter oldDelegate) => false;
+}
+
+// =========================================================================
+// STATEFUL PROGRESS BAR (SANGAT TIPIS 4PX)
+// =========================================================================
+class _AnimatedTelemetryBar extends StatelessWidget {
+  final double currentProgress;
+  final double previousProgress;
+  final Color activeColor;
+  final Color trackBgColor;
+
+  const _AnimatedTelemetryBar({
+    Key? key,
+    required this.currentProgress,
+    required this.previousProgress,
+    required this.activeColor,
+    required this.trackBgColor,
+  }) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: previousProgress, end: currentProgress),
+      duration: const Duration(milliseconds: 800),
+      curve: Curves.easeOutCubic,
+      builder: (context, animatedProgress, child) {
+        return CustomPaint(
+          painter: _ProfessionalTrackPainter(
+            progress: animatedProgress,
+            activeColor: activeColor,
+            trackColor: trackBgColor,
+          ),
+          size: const Size(double.infinity, 4),
+        );
+      },
+    );
+  }
+}
+
+class _ProfessionalTrackPainter extends CustomPainter {
+  final double progress;
+  final Color activeColor;
+  final Color trackColor;
+
+  _ProfessionalTrackPainter({required this.progress, required this.activeColor, required this.trackColor});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double radius = size.height / 2;
+    final RRect rrect = RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, size.width, size.height), Radius.circular(radius));
+
+    canvas.drawRRect(rrect, Paint()..color = trackColor);
+
+    if (progress <= 0) return;
+
+    double currentX = (size.width * progress).clamp(0.0, size.width);
+    final RRect progRRect = RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, currentX, size.height), Radius.circular(radius));
+    canvas.drawRRect(progRRect, Paint()..color = activeColor);
+
+    if (currentX > 2) {
+      canvas.drawRect(Rect.fromLTWH(currentX - 2, -2, 4, size.height + 4), Paint()..color = activeColor.withOpacity(0.8));
+      canvas.drawRect(Rect.fromLTWH(currentX - 1, -1, 2, size.height + 2), Paint()..color = Colors.white);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ProfessionalTrackPainter old) => old.progress != progress;
+}
+
+// =========================================================================
+// WIDGET WRAPPER: EFEK MENGGESER SAAT PERUBAHAN PERINGKAT
+// =========================================================================
+class SmoothRankShift extends StatefulWidget {
+  final int currentRank;
+  final int previousRank;
+  final Widget child;
+
+  const SmoothRankShift({
+    Key? key,
+    required this.currentRank,
+    required this.previousRank,
+    required this.child,
+  }) : super(key: key);
+
+  @override
+  State<SmoothRankShift> createState() => _SmoothRankShiftState();
+}
+
+class _SmoothRankShiftState extends State<SmoothRankShift> with SingleTickerProviderStateMixin {
+  late AnimationController _ctrl;
+  late Animation<double> _anim;
+  double _dy = 0.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 600));
+    _anim = CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic);
+
+    if (widget.previousRank != widget.currentRank && widget.previousRank != 0) {
+      _dy = (widget.previousRank - widget.currentRank) * 110.0;
+      _ctrl.forward(from: 0.0);
+    } else {
+      _ctrl.value = 1.0;
+    }
+  }
+
+  @override
+  void didUpdateWidget(SmoothRankShift oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.previousRank != widget.currentRank) {
+      _dy = (widget.previousRank - widget.currentRank) * 110.0;
+      _ctrl.forward(from: 0.0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _anim,
+      builder: (context, child) {
+        final currentDy = _dy * (1.0 - _anim.value);
+        return Transform.translate(
+          offset: Offset(0, currentDy),
+          child: child,
+        );
+      },
+      child: widget.child,
+    );
+  }
+}
+
+// =========================================================================
+// BOTTOM SHEETS & MANAJEMEN AKSI
+// =========================================================================
 class CompetitionActionMenuBottomSheet {
   static void show(BuildContext context, CompetitionParticipantModel student, CompetitionStageResultModel liveData, CompetitionMonitoringController controller) {
     final isFinished = liveData.status == StageResultStatus.submitted || liveData.status == StageResultStatus.auto_submitted || liveData.status == StageResultStatus.suspended;
@@ -1499,7 +1623,6 @@ class CompetitionActionMenuBottomSheet {
                               ),
                               const SizedBox(height: 10),
                               Text(log.message, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, height: 1.5)),
-
                               if (log.photoUrl != null && log.photoUrl!.isNotEmpty)
                                 Padding(
                                   padding: const EdgeInsets.only(top: 12),

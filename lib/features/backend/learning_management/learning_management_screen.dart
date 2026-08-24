@@ -60,7 +60,7 @@ class _LearningManagementScreenState extends State<LearningManagementScreen> wit
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text('Manage study programs, question banks, and learning materials', style: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor)),
+                Text(AppHelper.translate("manage_study_programs"), style: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor)),
               ],
             ),
           ),

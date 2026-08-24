@@ -1048,10 +1048,10 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                           isDense: true,
                         ),
                     style: AppDecoration.inputTextStyle(context)?.copyWith(fontWeight: FontWeight.w500, fontSize: 12),
-                    items: const [
-                      DropdownMenuItem(value: 'A4', child: Text('A4 (210 x 297 mm)')),
-                      DropdownMenuItem(value: 'F4', child: Text('F4 / Folio (215 x 330 mm)')),
-                      DropdownMenuItem(value: 'Legal', child: Text('Legal (215.9 x 355.6 mm)')),
+                    items: [
+                      DropdownMenuItem(value: 'A4', child: Text(AppHelper.translate("a4_size"))),
+                      DropdownMenuItem(value: 'F4', child: Text(AppHelper.translate("f4_folio_size"))),
+                      DropdownMenuItem(value: 'Legal', child: Text(AppHelper.translate("legal_size"))),
                     ],
                     onChanged: (val) {
                       if (val != null) {
@@ -1852,7 +1852,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
             child: Image.network(
               el.imageUrl,
               fit: BoxFit.fill,
-              errorBuilder: (_, __, ___) => const Center(child: Text("Err", style: TextStyle(fontSize: 8))),
+              errorBuilder: (_, __, ___) => Center(child: Text(AppHelper.translate("err"), style: TextStyle(fontSize: 8))),
             ),
           ),
         ),
@@ -1868,7 +1868,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
           child: Image.network(
             layout.backgroundUrl,
             fit: BoxFit.fill,
-            errorBuilder: (_, __, ___) => const Center(child: Text("Bg Err", style: TextStyle(fontSize: 8))),
+            errorBuilder: (_, __, ___) => Center(child: Text(AppHelper.translate("bg_err"), style: TextStyle(fontSize: 8))),
           ),
         ),
       );

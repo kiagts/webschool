@@ -49,7 +49,7 @@ class _PollingVoteScreenState extends State<PollingVoteScreen> {
     return Scaffold(
       backgroundColor: _scaffoldBg,
       appBar: AppBar(
-        title: const Text("Voting Scanner", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+        title: Text(AppHelper.translate("voting_scanner"), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
         elevation: 0,
         backgroundColor: _scaffoldBg,
         foregroundColor: _textMain,
@@ -61,7 +61,7 @@ class _PollingVoteScreenState extends State<PollingVoteScreen> {
         final polling = controller.pollingData.value;
         if (polling == null) {
           return Center(
-            child: Text("Data tidak ditemukan.", style: TextStyle(color: _textSub, fontSize: 12)),
+            child: Text(AppHelper.translate("data_not_found"), style: TextStyle(color: _textSub, fontSize: 12)),
           );
         }
 

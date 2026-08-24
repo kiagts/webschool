@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/models/institution_attendance/attendance_officer_model.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_dialog.dart';
 
 import '../controllers/attendance_officer_controller.dart';
@@ -132,7 +132,7 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
                       children: [
                         Icon(Remix.user_settings_line, size: 36, color: textSub.withOpacity(0.3)),
                         const SizedBox(height: 10),
-                        Text("Belum ada petugas absensi terpilih.", style: TextStyle(fontSize: 11, color: textSub)),
+                        Text(AppHelper.translate("no_attendance_officer_selected"), style: TextStyle(fontSize: 11, color: textSub)),
                       ],
                     ),
                   );
@@ -233,14 +233,14 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
               }
             },
             itemBuilder: (context) => [
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'edit',
                 height: 36,
                 child: Row(
                   children: [
                     Icon(Remix.edit_line, size: 14, color: Colors.blue),
                     SizedBox(width: 10),
-                    Text("Edit", style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
+                    Text(AppHelper.translate("edit"), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
                   ],
                 ),
               ),
@@ -305,7 +305,7 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
                   decoration: BoxDecoration(color: theme.dividerColor.withOpacity(0.2), borderRadius: BorderRadius.circular(4)),
                 ),
               ),
-              const Text("Ubah Pengaturan", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+              Text(AppHelper.translate("change_settings"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
               const SizedBox(height: 14),
 
               // Profil Preview
@@ -399,8 +399,8 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
                     borderRadius: BorderRadius.circular(8),
                     builder: (_) => controller.isSaving.value
                         ? const SizedBox(width: 16, height: 16, child: LoadingAnimationWidget())
-                        : const Text(
-                            "Simpan Perubahan",
+                        : Text(
+                            AppHelper.translate("save_changes_id"),
                             style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
                           ),
                   ),
@@ -441,7 +441,7 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
                   decoration: BoxDecoration(color: theme.dividerColor.withOpacity(0.2), borderRadius: BorderRadius.circular(4)),
                 ),
               ),
-              const Text("Tambah Petugas Baru", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+              Text(AppHelper.translate("add_new_officer"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
               const SizedBox(height: 16),
 
               const Text(
@@ -616,7 +616,7 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
                 if (controller.isFetchingUsers.value) return const Center(child: LoadingAnimationWidget());
                 if (controller.filteredUsers.isEmpty)
                   return Center(
-                    child: Text("Tidak ditemukan pegawai", style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface.withOpacity(0.5))),
+                    child: Text(AppHelper.translate("no_employee_found"), style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface.withOpacity(0.5))),
                   );
 
                 return ListView.builder(

@@ -162,7 +162,7 @@ class _BankTransferPaymentScreenState extends State<BankTransferPaymentScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Bank Transfer"),
+        title: Text(AppHelper.translate("bank_transfer")),
         centerTitle: false,
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -175,7 +175,7 @@ class _BankTransferPaymentScreenState extends State<BankTransferPaymentScreen> {
                 children: [
                   const LoadingAnimationWidget(),
                   const SizedBox(height: 24),
-                  Text("Uploading proof...", style: Theme.of(context).textTheme.titleMedium),
+                  Text(AppHelper.translate("uploading_proof"), style: Theme.of(context).textTheme.titleMedium),
                 ],
               ),
             )
@@ -239,7 +239,7 @@ class _BankTransferPaymentScreenState extends State<BankTransferPaymentScreen> {
       decoration: _softShadowDecoration,
       child: Column(
         children: [
-          Text("Total Amount Due", style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey)),
+          Text(AppHelper.translate("total_amount_due"), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey)),
           const SizedBox(height: 8),
           Text(
             AppHelper.formatCurrency(widget.amount, widget.invoice.currency),
@@ -386,7 +386,7 @@ class _BankTransferPaymentScreenState extends State<BankTransferPaymentScreen> {
           const SizedBox(height: 20),
 
           // Upload Area
-          Text("Transfer Receipt", style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w500)),
+          Text(AppHelper.translate("transfer_receipt"), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w500)),
           const SizedBox(height: 8),
           GestureDetector(
             onTap: _pickProof,

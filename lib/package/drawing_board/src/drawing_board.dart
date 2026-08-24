@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // Added for TextInputFormatter
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import 'drawing_controller.dart';
 import 'helper/ex_value_builder.dart';
@@ -175,7 +176,7 @@ class _DrawingBoardState extends State<DrawingBoard> {
         return StatefulBuilder(
           builder: (context, setState) {
             return AlertDialog(
-              title: const Text('Brush Configuration'),
+              title: Text(AppHelper.translate("brush_configuration")),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -247,14 +248,14 @@ class _DrawingBoardState extends State<DrawingBoard> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('Cancel'),
+                  child: Text(AppHelper.translate("cancel")),
                 ),
                 FilledButton(
                   onPressed: () {
                     _controller.setStyle(strokeWidth: tempWidth);
                     Navigator.pop(context);
                   },
-                  child: const Text('Apply'),
+                  child: Text(AppHelper.translate("apply_label")),
                 ),
               ],
             );

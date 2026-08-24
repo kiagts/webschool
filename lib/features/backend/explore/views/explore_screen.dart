@@ -11,6 +11,7 @@ import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/models/marketplace/competition/public_competition_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
 import '../controllers/explore_controller.dart';
@@ -539,13 +540,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
               child: const Icon(EvaIcons.trendingUpOutline, color: Colors.orange, size: 16),
             ),
             const SizedBox(width: 10),
-            const Text('Trending Events', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+            Text(AppHelper.translate("trending_events"), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
           ],
         ),
         const SizedBox(height: 16),
         Obx(() {
           if (controller.popularCompetitions.isEmpty) {
-            return Text('No trending items', style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor));
+            return Text(AppHelper.translate("no_trending_items"), style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor));
           }
           return Column(
             children: controller.popularCompetitions.asMap().entries.map((entry) {
@@ -606,7 +607,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
               child: const Icon(Remix.radar_line, color: Colors.blue, size: 16),
             ),
             const SizedBox(width: 10),
-            const Text('Categories Hub', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+            Text(AppHelper.translate("categories_hub"), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
           ],
         ),
         const SizedBox(height: 16),
@@ -765,7 +766,7 @@ class _CompetitionExploreCard extends StatelessWidget {
                         // 🔹 NAVIGASI DETAIL DARI KARTU GRID
                         context.push('${AppUrl.explore}/competition?id=${item.id}');
                       },
-                      child: const Text('View Detail', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                      child: Text(AppHelper.translate("view_detail"), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
                     ),
                   ],
                 ),

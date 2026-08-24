@@ -1516,7 +1516,7 @@ class _EditStatusBottomSheetState extends State<_EditStatusBottomSheet> {
                             ? Padding(
                                 padding: const EdgeInsets.symmetric(vertical: 20),
                                 child: Center(
-                                  child: Text("Tidak ada jadwal slot mapel hari ini.", style: TextStyle(color: textSecondary, fontSize: 12)),
+                                  child: Text(AppHelper.translate("no_subject_slot_today"), style: TextStyle(color: textSecondary, fontSize: 12)),
                                 ),
                               )
                             : Column(

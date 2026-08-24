@@ -123,7 +123,7 @@ class _ExamResultStatisticScreenState extends State<ExamResultStatisticScreen> {
                         ),
                       ),
                       const Spacer(),
-                      Text("${questions.length} Questions", style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
+                      Text(AppHelper.translate("questions_count", args: [questions.length.toString()]), style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
                     ],
                   ),
                   const SizedBox(height: 16),

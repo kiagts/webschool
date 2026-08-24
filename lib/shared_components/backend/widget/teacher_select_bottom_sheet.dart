@@ -149,7 +149,7 @@ class _TeacherSelectBottomSheetState extends State<TeacherSelectBottomSheet> {
                 : _filteredTeachers.isEmpty
                 ? Padding(
                     padding: const EdgeInsets.all(32),
-                    child: Text("No teachers found", style: TextStyle(color: theme.disabledColor)),
+                    child: Text(AppHelper.translate("no_teachers_found"), style: TextStyle(color: theme.disabledColor)),
                   )
                 : ListView.separated(
                     shrinkWrap: true,

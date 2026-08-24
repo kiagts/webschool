@@ -138,12 +138,12 @@ class _BillingPaymentScreenState extends State<BillingPaymentScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Billing & Payment',
+          AppHelper.translate("billing_payment"),
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
         ),
         const SizedBox(height: 4),
         Text(
-          'Manage your invoices, payments, and financial history',
+          AppHelper.translate("manage_invoices"),
           style: TextStyle(fontSize: 12, color: theme.disabledColor),
         ),
       ],
@@ -159,7 +159,7 @@ class _BillingPaymentScreenState extends State<BillingPaymentScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
-            "All Published Invoices",
+            AppHelper.translate("all_published_invoices"),
             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
           ),
           _buildFilterChipButton(),
@@ -175,7 +175,7 @@ class _BillingPaymentScreenState extends State<BillingPaymentScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
-            "My Invoices",
+            AppHelper.translate("my_invoices"),
             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
           ),
           _buildFilterChipButton(),
@@ -207,7 +207,7 @@ class _BillingPaymentScreenState extends State<BillingPaymentScreen> {
                       context: context,
                       isSelected: controller.selectedChild.value == null,
                       onTap: () => controller.selectChild(null),
-                      name: "All Children",
+                      name: AppHelper.translate("all_children"),
                       imageWidget: CircleAvatar(
                         radius: 12,
                         backgroundColor: theme.primaryColor.withOpacity(0.1),
@@ -222,7 +222,7 @@ class _BillingPaymentScreenState extends State<BillingPaymentScreen> {
                         context: context,
                         isSelected: controller.selectedChild.value?.id == child.id,
                         onTap: () => controller.selectChild(child),
-                        name: child.name ?? "Student",
+                        name: child.name ?? AppHelper.translate("student"),
                         imageWidget: ImageWidget(
                           width: 24,
                           height: 24,
@@ -283,9 +283,9 @@ class _BillingPaymentScreenState extends State<BillingPaymentScreen> {
     final status = controller.filterStatus.value;
     final isActive = status != 'all';
 
-    String label = "All Status";
-    if (status == 'paid') label = "Paid";
-    if (status == 'unpaid') label = "Unpaid";
+    String label = AppHelper.translate("all_status");
+    if (status == 'paid') label = AppHelper.translate("paid_status");
+    if (status == 'unpaid') label = AppHelper.translate("unpaid");
 
     return PopupMenuButton<String>(
       tooltip: "Filter Status",
@@ -293,9 +293,9 @@ class _BillingPaymentScreenState extends State<BillingPaymentScreen> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       offset: const Offset(0, 40),
       itemBuilder: (context) => [
-        _buildPopupItem(context, "All Status", "all"),
-        _buildPopupItem(context, "Unpaid", "unpaid"),
-        _buildPopupItem(context, "Paid", "paid"),
+        _buildPopupItem(context, AppHelper.translate("all_status"), "all"),
+        _buildPopupItem(context, AppHelper.translate("unpaid"), "unpaid"),
+        _buildPopupItem(context, AppHelper.translate("paid_status"), "paid"),
       ],
       child: Container(
         height: 32,
@@ -355,12 +355,12 @@ class _BillingPaymentScreenState extends State<BillingPaymentScreen> {
           ),
           child: Row(
             children: [
-              Expanded(flex: 3, child: _tableCellHeader('INVOICE DETAILS')),
-              Expanded(flex: 2, child: _tableCellHeader('AMOUNT')),
-              Expanded(flex: 2, child: _tableCellHeader('STATUS')),
+              Expanded(flex: 3, child: _tableCellHeader(AppHelper.translate("invoice_details_header"))),
+              Expanded(flex: 2, child: _tableCellHeader(AppHelper.translate("amount"))),
+              Expanded(flex: 2, child: _tableCellHeader(AppHelper.translate("status").toUpperCase())),
               SizedBox(
                 width: 100,
-                child: Align(alignment: Alignment.centerRight, child: _tableCellHeader('ACTION')),
+                child: Align(alignment: Alignment.centerRight, child: _tableCellHeader(AppHelper.translate("action"))),
               ),
             ],
           ),
@@ -452,7 +452,7 @@ class _BillingPaymentScreenState extends State<BillingPaymentScreen> {
                                     decoration: BoxDecoration(color: theme.disabledColor.withOpacity(0.5), shape: BoxShape.circle),
                                   ),
                                   Text(
-                                    '$multiplier Students',
+                                    AppHelper.translate("students_multiplier", args: [multiplier.toString()]),
                                     style: TextStyle(fontSize: 11, color: primary, fontWeight: FontWeight.w500),
                                   ),
                                 ],
@@ -479,7 +479,7 @@ class _BillingPaymentScreenState extends State<BillingPaymentScreen> {
                       if (!isAdmin && status != InvoiceStatus.paid) ...[
                         const SizedBox(height: 2),
                         Text(
-                          "Rem: ${AppHelper.formatCurrency(remaining, invoice.currency)}",
+                          AppHelper.translate("rem_amount", args: [AppHelper.formatCurrency(remaining, invoice.currency)]),
                           style: const TextStyle(fontSize: 10, color: Colors.redAccent, fontWeight: FontWeight.w500),
                         ),
                       ],
@@ -500,7 +500,10 @@ class _BillingPaymentScreenState extends State<BillingPaymentScreen> {
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text("Paid: $countText", style: TextStyle(fontSize: 10, color: theme.disabledColor)),
+                                  Text(
+                                    AppHelper.translate("paid_stats", args: [countText]),
+                                    style: TextStyle(fontSize: 10, color: theme.disabledColor),
+                                  ),
                                   Text(
                                     "${(percentage * 100).toStringAsFixed(0)}%",
                                     style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: percentage == 1.0 ? Colors.green : primary),
@@ -533,14 +536,14 @@ class _BillingPaymentScreenState extends State<BillingPaymentScreen> {
                     alignment: Alignment.centerRight,
                     child: (!isAdmin && status != InvoiceStatus.paid)
                         ? _buildActionButton(
-                            label: "Pay",
+                            label: AppHelper.translate("pay"),
                             icon: EvaIcons.creditCardOutline,
                             color: primary,
                             onTap: navigateToDetails,
                           )
                         : _buildActionIcon(
                             icon: EvaIcons.arrowIosForward,
-                            tooltip: "View Details",
+                            tooltip: AppHelper.translate("view_details"),
                             onTap: navigateToDetails,
                           ),
                   ),
@@ -629,7 +632,7 @@ class _BillingPaymentScreenState extends State<BillingPaymentScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text("Total Amount", style: TextStyle(fontSize: 11, color: theme.disabledColor)),
+                            Text(AppHelper.translate("total"), style: TextStyle(fontSize: 11, color: theme.disabledColor)),
                             Text(
                               AppHelper.formatCurrency(totalDue, invoice.currency),
                               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
@@ -640,7 +643,10 @@ class _BillingPaymentScreenState extends State<BillingPaymentScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text("Paid: $countText", style: TextStyle(fontSize: 10, color: theme.disabledColor)),
+                            Text(
+                              AppHelper.translate("paid_stats", args: [countText]),
+                              style: TextStyle(fontSize: 10, color: theme.disabledColor),
+                            ),
                             Text(
                               "${(percentage * 100).toStringAsFixed(0)}%",
                               style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: percentage == 1.0 ? Colors.green : theme.primaryColor),
@@ -665,7 +671,10 @@ class _BillingPaymentScreenState extends State<BillingPaymentScreen> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(multiplier > 1 ? "Total ($multiplier)" : "Total", style: TextStyle(fontSize: 10, color: theme.disabledColor)),
+                            Text(
+                              multiplier > 1 ? AppHelper.translate("total_multiplier", args: [multiplier.toString()]) : AppHelper.translate("total"),
+                              style: TextStyle(fontSize: 10, color: theme.disabledColor),
+                            ),
                             const SizedBox(height: 2),
                             Text(
                               AppHelper.formatCurrency(totalDue, invoice.currency),
@@ -677,7 +686,7 @@ class _BillingPaymentScreenState extends State<BillingPaymentScreen> {
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              Text("Remaining", style: TextStyle(fontSize: 10, color: Colors.red[300])),
+                              Text(AppHelper.translate("remaining"), style: TextStyle(fontSize: 10, color: Colors.red[300])),
                               const SizedBox(height: 2),
                               Text(
                                 AppHelper.formatCurrency(remaining, invoice.currency),
@@ -718,7 +727,7 @@ class _BillingPaymentScreenState extends State<BillingPaymentScreen> {
             Icon(EvaIcons.fileTextOutline, size: 48, color: Theme.of(context).disabledColor.withOpacity(0.3)),
             const SizedBox(height: 12),
             Text(
-              "No invoices found",
+              AppHelper.translate("no_invoices_found"),
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).disabledColor),
             ),
           ],
@@ -729,7 +738,7 @@ class _BillingPaymentScreenState extends State<BillingPaymentScreen> {
 
   Widget _buildStatusBadge(InvoiceStatus status) {
     Color color = status == InvoiceStatus.paid ? Colors.green : (status == InvoiceStatus.partial ? Colors.orange : Colors.redAccent);
-    String label = status == InvoiceStatus.paid ? "PAID" : (status == InvoiceStatus.partial ? "PARTIAL" : "UNPAID");
+    String label = status == InvoiceStatus.paid ? AppHelper.translate("paid_status") : (status == InvoiceStatus.partial ? AppHelper.translate("partial") : AppHelper.translate("unpaid"));
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(color: color.withOpacity(0.08), borderRadius: BorderRadius.circular(6)),

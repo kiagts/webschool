@@ -332,7 +332,7 @@ class _StudentMarksReportScreenState extends State<StudentMarksReportScreen> {
                       finalOverallAvg.toStringAsFixed(0),
                       style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: _primarySoft),
                     ),
-                    Text("Overall %", style: TextStyle(fontSize: 8, color: Theme.of(context).disabledColor)),
+                    Text(AppHelper.translate("overall_percentage"), style: TextStyle(fontSize: 8, color: Theme.of(context).disabledColor)),
                   ],
                 ),
               ],
@@ -343,7 +343,7 @@ class _StudentMarksReportScreenState extends State<StudentMarksReportScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text("Subjects Performance", style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor)),
+                  Text(AppHelper.translate("subjects_performance"), style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor)),
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 12,
@@ -647,8 +647,7 @@ class _StudentMarksReportScreenState extends State<StudentMarksReportScreen> {
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                                   decoration: BoxDecoration(color: _primarySoft.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
-                                  child: Text(
-                                    "View Details",
+                                  child: Text(AppHelper.translate("view_details"),
                                     style: TextStyle(color: _primarySoft, fontSize: 11, fontWeight: FontWeight.w600),
                                   ),
                                 ),
@@ -768,7 +767,7 @@ class _StudentMarksReportScreenState extends State<StudentMarksReportScreen> {
                           const SizedBox(height: 4),
                           Row(
                             children: [
-                              Text("TREND", style: TextStyle(fontSize: 8, color: Theme.of(context).disabledColor)),
+                              Text(AppHelper.translate("trend_label"), style: TextStyle(fontSize: 8, color: Theme.of(context).disabledColor)),
                               const SizedBox(width: 6),
                               SizedBox(
                                 width: 44,

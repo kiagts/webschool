@@ -489,7 +489,7 @@
 //     if (assignment == null) return;
 //
 //     if (assignment.classroomId != targetClassroomId) {
-//       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Classroom Mismatch'), backgroundColor: Colors.red));
+//       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(AppHelper.translate("classroom_mismatch")), backgroundColor: Colors.red));
 //       return;
 //     }
 //

@@ -640,7 +640,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           Expanded(
             child: Obx(() {
               final data = controller.studentDemographics;
-              if (data.isEmpty) return const Center(child: Text("No Data"));
+              if (data.isEmpty) return Center(child: Text(AppHelper.translate("no_data")));
 
               double total = data.values.fold(0, (sum, item) => sum + item);
 
@@ -675,7 +675,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                               total.toInt().toString(),
                               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface),
                             ),
-                            Text("Siswa", style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor)),
+                            Text(AppHelper.translate("student_id"), style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor)),
                           ],
                         ),
                       ],
@@ -738,7 +738,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           Expanded(
             child: Obx(() {
               final data = controller.admissionStatusDistribution;
-              if (data.isEmpty) return const Center(child: Text("No Data"));
+              if (data.isEmpty) return Center(child: Text(AppHelper.translate("no_data")));
               return Row(
                 children: [
                   Expanded(
@@ -841,7 +841,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     if (data.isEmpty) {
       return Center(
         child: Text(
-          "No Data",
+          AppHelper.translate("no_data"),
           style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 11, fontWeight: FontWeight.w300),
         ),
       );

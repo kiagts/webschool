@@ -575,7 +575,7 @@ class CategoryPickerDialog extends StatelessWidget {
                 },
               ),
               RadioListTile<String>(
-                title: const Text('Sports'),
+                title: Text(AppHelper.translate("sports")),
                 value: 'Sports',
                 groupValue: selectedCategory.value,
                 activeColor: Theme.of(context).primaryColor,
@@ -585,7 +585,7 @@ class CategoryPickerDialog extends StatelessWidget {
                 },
               ),
               RadioListTile<String>(
-                title: const Text('Clubs & Societies'),
+                title: Text(AppHelper.translate("clubs_societies")),
                 value: 'Clubs & Societies',
                 groupValue: selectedCategory.value,
                 activeColor: Theme.of(context).primaryColor,
@@ -595,7 +595,7 @@ class CategoryPickerDialog extends StatelessWidget {
                 },
               ),
               RadioListTile<String>(
-                title: const Text('Uniform Bodies'),
+                title: Text(AppHelper.translate("uniform_bodies")),
                 value: 'Uniform Bodies',
                 groupValue: selectedCategory.value,
                 activeColor: Theme.of(context).primaryColor,

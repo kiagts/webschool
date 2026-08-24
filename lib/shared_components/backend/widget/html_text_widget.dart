@@ -6,6 +6,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_markdown_plus_latex/flutter_markdown_plus_latex.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/helpers/quill_helper.dart';
 import 'package:translator/translator.dart';
@@ -281,9 +282,9 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
       final result = await showMenu<String>(
         context: context,
         position: position,
-        items: const [
-          PopupMenuItem(value: "translate", child: Text("Translate")),
-          PopupMenuItem(value: "copy", child: Text("Copy")),
+        items: [
+          PopupMenuItem(value: "translate", child: Text(AppHelper.translate("translate_label"))),
+          PopupMenuItem(value: "copy", child: Text(AppHelper.translate("copy_label"))),
         ],
       );
 
@@ -370,7 +371,7 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
       if (mounted) {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Connection failed.")),
+          SnackBar(content: Text(AppHelper.translate("connection_failed"))),
         );
       }
     }

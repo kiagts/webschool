@@ -15,6 +15,7 @@ import 'package:skulhub/models/marketplace/competition/competition_team_model.da
 import 'package:skulhub/models/marketplace/competition/stage_room_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import '../components/leaderboard/stage_leaderboard_component.dart';
 import '../controllers/competition_stage_detail_controller.dart';
@@ -126,7 +127,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
                         onPressed: () => Navigator.pop(context),
-                        child: const Text('Acknowledge', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                        child: Text(AppHelper.translate("acknowledge"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                       ),
                     ),
                   ],
@@ -225,55 +226,55 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                 }
               },
               itemBuilder: (context) => [
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'stream',
                   child: Row(
                     children: [
                       Icon(Remix.tv_2_line, size: 16),
                       SizedBox(width: 12),
-                      Text('Live Stream', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                      Text(AppHelper.translate("live_stream"), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
                     ],
                   ),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'monitor',
                   child: Row(
                     children: [
                       Icon(Remix.dashboard_line, size: 16),
                       SizedBox(width: 12),
-                      Text('Monitor Stage', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                      Text(AppHelper.translate("monitor_stage"), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
                     ],
                   ),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'participant',
                   child: Row(
                     children: [
                       Icon(Remix.user_settings_line, size: 16),
                       SizedBox(width: 12),
-                      Text('Manage Participants', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                      Text(AppHelper.translate("manage_participants"), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
                     ],
                   ),
                 ),
                 if (stage.isTeamBased == true)
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'team',
                     child: Row(
                       children: [
                         Icon(Remix.team_line, size: 16),
                         SizedBox(width: 12),
-                        Text('Manage Teams', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                        Text(AppHelper.translate("manage_teams"), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
                       ],
                     ),
                   ),
                 if (stage.isMultiplayer == true)
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'arena',
                     child: Row(
                       children: [
                         Icon(Remix.radar_line, size: 16),
                         SizedBox(width: 12),
-                        Text('Manage Arenas', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                        Text(AppHelper.translate("manage_arenas"), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
                       ],
                     ),
                   ),
@@ -284,7 +285,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
       ),
       body: Obx(() {
         if (controller.isLoading.value) return const Center(child: LoadingAnimationWidget());
-        if (controller.stage.value == null) return const Center(child: Text('Stage data corrupted.', style: TextStyle(fontSize: 13)));
+        if (controller.stage.value == null) return Center(child: Text(AppHelper.translate("stage_data_corrupted"), style: TextStyle(fontSize: 13)));
 
         return Align(
           alignment: Alignment.topCenter,
@@ -529,7 +530,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                               ),
                             );
                           },
-                          child: const Text('Gabung Arena', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                          child: Text(AppHelper.translate("join_arena"), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
                         )
                     else
                       Icon(Remix.lock_2_fill, color: Theme.of(context).disabledColor, size: 20),
@@ -578,7 +579,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                   InkWell(
                     onTap: () {
                       Clipboard.setData(ClipboardData(text: room.id ?? ''));
-                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kode Arena Disalin!'), behavior: SnackBarBehavior.floating));
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppHelper.translate("arena_code_copied")), behavior: SnackBarBehavior.floating));
                     },
                     borderRadius: BorderRadius.circular(8),
                     child: Container(
@@ -824,7 +825,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                             ),
                           );
                         },
-                        child: const Text('Gabung Regu', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                        child: Text(AppHelper.translate("join_squad"), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
                       )
                     else
                       Icon(Remix.lock_2_fill, color: Theme.of(context).disabledColor, size: 20),
@@ -913,7 +914,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                           InkWell(
                             onTap: () {
                               Clipboard.setData(ClipboardData(text: fullTeam.joinCode ?? ''));
-                              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Join Code Copied!'), behavior: SnackBarBehavior.floating));
+                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppHelper.translate("join_code_copied")), behavior: SnackBarBehavior.floating));
                             },
                             borderRadius: BorderRadius.circular(8),
                             child: Container(

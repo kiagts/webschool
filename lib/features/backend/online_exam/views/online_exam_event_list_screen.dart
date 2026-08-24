@@ -158,7 +158,7 @@ class _OnlineExamEventListScreenState extends State<OnlineExamEventListScreen> {
                                           style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: textMain),
                                         ),
                                         const SizedBox(height: 4),
-                                        Text("Manage and organize exam events", style: TextStyle(color: textSub, fontSize: 12)),
+                                        Text(AppHelper.translate("manage_exam_events"), style: TextStyle(color: textSub, fontSize: 12)),
                                       ],
                                     ),
                                     Row(
@@ -354,14 +354,14 @@ class _OnlineExamEventListScreenState extends State<OnlineExamEventListScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       child: Row(
         children: [
-          Expanded(flex: 3, child: Text('EVENT DETAILS', style: style)),
-          Expanded(flex: 2, child: Text('DATES', style: style)),
-          Expanded(flex: 1, child: Text('STATUS', style: style)),
+          Expanded(flex: 3, child: Text(AppHelper.translate("event_details"), style: style)),
+          Expanded(flex: 2, child: Text(AppHelper.translate("dates_label"), style: style)),
+          Expanded(flex: 1, child: Text(AppHelper.translate("status_label"), style: style)),
           SizedBox(
             width: 120,
             child: Align(
               alignment: Alignment.centerRight,
-              child: Text('ACTIONS', style: style),
+              child: Text(AppHelper.translate("actions_label"), style: style),
             ),
           ),
         ],
@@ -630,8 +630,7 @@ class _OnlineExamEventListScreenState extends State<OnlineExamEventListScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        "DATES",
+                      Text(AppHelper.translate("dates_label"),
                         style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: onSurface.withOpacity(0.4), letterSpacing: 1),
                       ),
                       const SizedBox(height: 4),
@@ -647,8 +646,7 @@ class _OnlineExamEventListScreenState extends State<OnlineExamEventListScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(
-                      "STATUS",
+                    Text(AppHelper.translate("status_label"),
                       style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: onSurface.withOpacity(0.4), letterSpacing: 1),
                     ),
                     const SizedBox(height: 4),

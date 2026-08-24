@@ -7,6 +7,7 @@ import 'package:skulhub/models/forum/forum_answer_model.dart';
 import 'package:skulhub/models/forum/forum_post_model.dart';
 import 'package:skulhub/models/user/user_profile.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 class ForumBookmarkController extends GetxController {
   final dbRefs = Get.find<FirestoreReferences>();
@@ -149,8 +150,8 @@ class ForumBookmarkController extends GetxController {
       await fetchBookmarkedItems(page: currentPage.value);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Failed to remove bookmark'),
+          SnackBar(
+            content: Text(AppHelper.translate("failed_remove_bookmark")),
             duration: Duration(seconds: 3),
           ),
         );

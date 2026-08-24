@@ -184,7 +184,7 @@ class _SubjectAttendanceTeacherReportScreenState extends State<SubjectAttendance
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
               ),
               const SizedBox(height: 2),
-              Text('Monitor subject attendance distributions and records', style: TextStyle(fontSize: 12, color: theme.disabledColor)),
+              Text(AppHelper.translate("monitor_subject_attendance_distributions"), style: TextStyle(fontSize: 12, color: theme.disabledColor)),
             ],
           ),
         ),
@@ -230,7 +230,7 @@ class _SubjectAttendanceTeacherReportScreenState extends State<SubjectAttendance
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
         ),
         const SizedBox(height: 2),
-        Text('Monitor subject records', style: TextStyle(fontSize: 12, color: theme.disabledColor)),
+        Text(AppHelper.translate("monitor_subject_records"), style: TextStyle(fontSize: 12, color: theme.disabledColor)),
         const SizedBox(height: 16),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,

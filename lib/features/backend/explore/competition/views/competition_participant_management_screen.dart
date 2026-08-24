@@ -5,6 +5,7 @@ import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
 import '../controllers/competition_participant_management_controller.dart';
@@ -136,7 +137,7 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
           if (filteredParticipants.isEmpty) {
             contentSliver = SliverFillRemaining(
               child: Center(
-                child: Text('Tidak ada peserta yang cocok dengan pencarian.', style: TextStyle(fontSize: 12, color: _textSub)),
+                child: Text(AppHelper.translate("no_participant_match"), style: TextStyle(fontSize: 12, color: _textSub)),
               ),
             );
           } else {
@@ -523,24 +524,24 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
                 }
               },
               itemBuilder: (context) => [
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'global_status',
                   child: Row(
                     children: [
                       Icon(Remix.heart_pulse_line, size: 14),
                       SizedBox(width: 10),
-                      Text('Update Global Status', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                      Text(AppHelper.translate("update_global_status"), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
                     ],
                   ),
                 ),
                 if (widget.stageId != null)
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'stage_status',
                     child: Row(
                       children: [
                         Icon(Remix.flag_line, size: 14),
                         SizedBox(width: 10),
-                        Text('Update Stage Log', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                        Text(AppHelper.translate("update_stage_log"), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
                       ],
                     ),
                   ),
@@ -690,7 +691,7 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Update Global Status',
+                    AppHelper.translate("update_global_status"),
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _textMain),
                   ),
                   const SizedBox(height: 16),
@@ -760,7 +761,7 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
                       TextButton(
                         onPressed: () => Navigator.pop(ctx),
                         child: Text(
-                          'Batal',
+                          AppHelper.translate("cancel_id"),
                           style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, fontSize: 12),
                         ),
                       ),
@@ -823,7 +824,7 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Update Stage Log',
+                    AppHelper.translate("update_stage_log"),
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _textMain),
                   ),
                   const SizedBox(height: 16),
@@ -893,7 +894,7 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
                       TextButton(
                         onPressed: () => Navigator.pop(ctx),
                         child: Text(
-                          'Batal',
+                          AppHelper.translate("cancel_id"),
                           style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, fontSize: 12),
                         ),
                       ),
@@ -966,7 +967,7 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
                   TextButton(
                     onPressed: () => Navigator.pop(ctx),
                     child: Text(
-                      'Batal',
+                      AppHelper.translate("cancel_id"),
                       style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, fontSize: 12),
                     ),
                   ),

@@ -15,6 +15,7 @@ import 'package:skulhub/models/marketplace/competition/public_competition_model.
 import 'package:skulhub/reference/firebase_reference.dart';
 
 import 'package:skulhub/controller/institution_setting_controller.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 class CompetitionDetailController extends GetxController {
   final String competitionId;
@@ -422,7 +423,7 @@ class CompetitionDetailController extends GetxController {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
                       onPressed: () => ctx.pop(),
-                      child: const Text('OK', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                      child: Text(AppHelper.translate("ok"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                     ),
                   ),
                 ],

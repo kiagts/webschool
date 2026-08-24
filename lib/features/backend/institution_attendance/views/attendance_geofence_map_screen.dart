@@ -1,6 +1,7 @@
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart'; // Untuk menampilkan pesan error/info
 
 class AttendanceGeofenceMapScreen extends StatefulWidget {
@@ -115,12 +116,12 @@ class _AttendanceGeofenceMapScreenState extends State<AttendanceGeofenceMapScree
         return AlertDialog(
           backgroundColor: Theme.of(context).cardColor,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: const Text("Pindahkan ke Kordinat", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          title: Text(AppHelper.translate("move_to_coordinate"), style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text("Masukkan Latitude dan Longitude untuk memusatkan area peta secara spesifik.", style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), height: 1.4)),
+              Text(AppHelper.translate("enter_lat_long_center_map"), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), height: 1.4)),
               const SizedBox(height: 16),
               TextField(
                 controller: _latController,
@@ -152,7 +153,7 @@ class _AttendanceGeofenceMapScreenState extends State<AttendanceGeofenceMapScree
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: Text("Batal", style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6))),
+              child: Text(AppHelper.translate("cancel_id"), style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6))),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
@@ -186,7 +187,7 @@ class _AttendanceGeofenceMapScreenState extends State<AttendanceGeofenceMapScree
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Gambar Area Sekolah", style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+        title: Text(AppHelper.translate("draw_school_area"), style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
         actions: [
           TextButton(
             onPressed: () {
@@ -194,7 +195,7 @@ class _AttendanceGeofenceMapScreenState extends State<AttendanceGeofenceMapScree
               final List<Map<String, double>> result = _polygonLatLngs.map((l) => {'lat': l.latitude, 'lng': l.longitude}).toList();
               Navigator.pop(context, result);
             },
-            child: const Text("Selesai", style: TextStyle(fontWeight: FontWeight.bold)),
+            child: Text(AppHelper.translate("done_label"), style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -230,12 +231,12 @@ class _AttendanceGeofenceMapScreenState extends State<AttendanceGeofenceMapScree
                 borderRadius: BorderRadius.circular(12),
                 boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 10, offset: const Offset(0, 4))],
               ),
-              child: const Row(
+              child: Row(
                 children: [
                   Icon(EvaIcons.infoOutline, size: 18, color: Colors.blue),
                   SizedBox(width: 8),
                   Expanded(
-                    child: Text("Tap pada peta untuk menambah titik batas area sekolah. Minimal 3 titik.", style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                    child: Text(AppHelper.translate("tap_map_add_boundary"), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
                   ),
                 ],
               ),

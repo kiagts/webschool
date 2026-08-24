@@ -303,7 +303,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
             children: [
               Icon(EvaIcons.cameraOutline, color: AppTheme.red, size: 28),
               const SizedBox(width: 10),
-              const Text("Akses Kamera Ditolak", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              Text(AppHelper.translate("camera_access_denied"), style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             ],
           ),
           content: const Text(
@@ -316,7 +316,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                 Navigator.pop(context);
                 openAppSettings();
               },
-              child: const Text("Buka Pengaturan"),
+              child: Text(AppHelper.translate("open_settings")),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
@@ -327,7 +327,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                 Navigator.pop(context);
                 _initProctoringIfNeeded();
               },
-              child: const Text("Cek Ulang Izin", style: TextStyle(color: Colors.white)),
+              child: Text(AppHelper.translate("recheck_permissions"), style: TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -450,7 +450,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                       children: [
                         Icon(EvaIcons.bookOpenOutline, size: 20, color: Theme.of(context).textTheme.titleMedium?.color),
                         const SizedBox(width: 8),
-                        Text("Instructions", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                        Text(AppHelper.translate("instructions_label"), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -558,7 +558,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
               padding: const EdgeInsets.fromLTRB(24, 20, 24, 10),
               child: Row(
                 children: [
-                  Text('Question Overview', style: Theme.of(sheetContext).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                  Text(AppHelper.translate("question_overview"), style: Theme.of(sheetContext).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
                   const Spacer(),
                   IconButton(
                     onPressed: () => Navigator.pop(sheetContext),
@@ -795,7 +795,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                   onPressed: controller.previous,
                   style: TextButton.styleFrom(foregroundColor: isDark ? Colors.grey.shade300 : Colors.grey.shade600, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12)),
                   icon: const Icon(EvaIcons.arrowIosBack, size: 18),
-                  label: const Text("Previous", style: TextStyle(fontWeight: FontWeight.w600)),
+                  label: Text(AppHelper.translate("previous_label"), style: TextStyle(fontWeight: FontWeight.w600)),
                 ),
               const SizedBox(width: 8),
               Obx(() {
@@ -811,11 +811,11 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                         borderRadius: BorderRadius.circular(30),
                         boxShadow: [BoxShadow(color: AppTheme.blue.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4))],
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            'Next',
+                            AppHelper.translate("next_label"),
                             style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                           ),
                           SizedBox(width: 8),
@@ -887,7 +887,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
         .push(
           MaterialPageRoute(
             builder: (context) => Scaffold(
-              appBar: AppBar(title: const Text('Scan End Token')),
+              appBar: AppBar(title: Text(AppHelper.translate("scan_end_token"))),
               body: MobileScanner(
                 onDetect: (capture) {
                   final List<Barcode> barcodes = capture.barcodes;
@@ -947,7 +947,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
             Text(AppHelper.translate('are_you_sure_want_finish_this_exam').toTitleCase(), style: TextStyle(color: isDark ? Colors.grey.shade300 : Colors.grey.shade700, height: 1.5)),
             if (requiresToken) ...[
               const SizedBox(height: 20),
-              const Text("End Token Required", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+              Text(AppHelper.translate("end_token_required"), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
               const SizedBox(height: 10),
               Row(
                 children: [

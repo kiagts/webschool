@@ -181,7 +181,7 @@ class _ParentAttendanceReportScreenState extends State<ParentAttendanceReportScr
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
               ),
               const SizedBox(height: 2),
-              Text('Monitor attendance records', style: TextStyle(fontSize: 12, color: theme.disabledColor)),
+              Text(AppHelper.translate("monitor_attendance_records"), style: TextStyle(fontSize: 12, color: theme.disabledColor)),
             ],
           ),
         ),
@@ -570,7 +570,7 @@ class _ParentAttendanceReportScreenState extends State<ParentAttendanceReportScr
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
-                Text("$dateStr • In: $inStr - Out: $outStr", style: TextStyle(fontSize: 11, color: theme.disabledColor)),
+                Text(AppHelper.translate("attendance_in_out_format", args: [dateStr.toString(), inStr.toString(), outStr.toString()]), style: TextStyle(fontSize: 11, color: theme.disabledColor)),
 
                 if (detail.notes != null)
                   Padding(

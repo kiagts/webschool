@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_stage_model.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import 'stage_leaderboard_controller.dart';
 
@@ -77,7 +78,7 @@ class _StageLeaderboardComponentState extends State<StageLeaderboardComponent> {
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _textSub, letterSpacing: 1.0),
               ),
               const SizedBox(height: 8),
-              Text('Belum ada data dari medan pertempuran.', style: TextStyle(fontSize: 12, color: _textSub)),
+              Text(AppHelper.translate("no_battlefield_data"), style: TextStyle(fontSize: 12, color: _textSub)),
             ],
           ),
         );
@@ -525,7 +526,7 @@ class _StageLeaderboardComponentState extends State<StageLeaderboardComponent> {
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         ),
                         onPressed: () => Navigator.pop(ctx),
-                        child: const Text('DISMISS', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, letterSpacing: 1.0)),
+                        child: Text(AppHelper.translate("dismiss"), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, letterSpacing: 1.0)),
                       ),
                     ),
                   ],
@@ -566,7 +567,7 @@ class _StageLeaderboardComponentState extends State<StageLeaderboardComponent> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Calculation Formula', style: TextStyle(fontSize: 12, color: _textSub)),
+            Text(AppHelper.translate("calculation_formula"), style: TextStyle(fontSize: 12, color: _textSub)),
             Text(
               methodStr,
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _primaryColor),
@@ -577,7 +578,7 @@ class _StageLeaderboardComponentState extends State<StageLeaderboardComponent> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Final Squad Score', style: TextStyle(fontSize: 12, color: _textSub)),
+            Text(AppHelper.translate("final_squad_score"), style: TextStyle(fontSize: 12, color: _textSub)),
             Text(
               '${finalScore.toStringAsFixed(finalScore.truncateToDouble() == finalScore ? 0 : 1)} %',
               style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _textMain),
@@ -588,7 +589,7 @@ class _StageLeaderboardComponentState extends State<StageLeaderboardComponent> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Total Squad Time', style: TextStyle(fontSize: 12, color: _textSub)),
+            Text(AppHelper.translate("total_squad_time"), style: TextStyle(fontSize: 12, color: _textSub)),
             Text(
               totalTimeStr,
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textMain),

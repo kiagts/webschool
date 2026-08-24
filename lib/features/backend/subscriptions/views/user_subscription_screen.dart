@@ -10,6 +10,7 @@ import 'package:skulhub/models/finance/global_checkout_payload.dart';
 import 'package:skulhub/models/finance/global_transaction_model.dart';
 import 'package:skulhub/models/package/package_model.dart';
 import 'package:skulhub/models/user/user_subscription_model.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
 import '../controllers/user_subscription_controller.dart';
@@ -418,7 +419,7 @@ class _UserSubscriptionScreenState extends State<UserSubscriptionScreen> {
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _textMain),
                 ),
                 const SizedBox(height: 6),
-                Text("Your subscription payments will appear here.", style: TextStyle(fontSize: 12, color: _textSub)),
+                Text(AppHelper.translate("subscription_payments_appear_here"), style: TextStyle(fontSize: 12, color: _textSub)),
               ],
             ),
           )

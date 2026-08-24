@@ -261,7 +261,7 @@ class _StripePaymentScreenState extends State<StripePaymentScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Stripe Payment'), centerTitle: true),
+      appBar: AppBar(title: Text(AppHelper.translate("stripe_payment")), centerTitle: true),
       body: Obx(() {
         if (_clientSecret.value.isEmpty) {
           if (_errorMessage != null) {
@@ -284,7 +284,7 @@ class _StripePaymentScreenState extends State<StripePaymentScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Payment Details', style: Theme.of(context).textTheme.titleMedium),
+                    Text(AppHelper.translate("payment_details"), style: Theme.of(context).textTheme.titleMedium),
                     Divider(height: 32, color: Theme.of(context).dividerColor),
 
                     _buildRow('Total', AppHelper.formatCurrency(widget.amount, widget.invoice.currency), isBold: true),

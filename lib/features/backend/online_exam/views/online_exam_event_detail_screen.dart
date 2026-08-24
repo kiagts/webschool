@@ -377,14 +377,14 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                                   borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
                                 ),
                               ),
-                              items: const [
+                              items: [
                                 DropdownMenuItem(
                                   value: 'A4',
-                                  child: Text("A4", style: TextStyle(fontSize: 12)),
+                                  child: Text(AppHelper.translate("a4_paper"), style: TextStyle(fontSize: 12)),
                                 ),
                                 DropdownMenuItem(
                                   value: 'Legal',
-                                  child: Text("Legal", style: TextStyle(fontSize: 12)),
+                                  child: Text(AppHelper.translate("legal_paper"), style: TextStyle(fontSize: 12)),
                                 ),
                               ],
                               onChanged: (value) => setState(() => _selectedPageSize = value!),

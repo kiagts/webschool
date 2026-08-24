@@ -112,7 +112,7 @@ class _OnlineExamEventViewScreenState extends State<OnlineExamEventViewScreen> {
                 children: [
                   Icon(EvaIcons.inboxOutline, color: theme.colorScheme.primary, size: 18),
                   const SizedBox(width: 10),
-                  Text("Participating Classes", style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600, fontSize: 14)),
+                  Text(AppHelper.translate("participating_classes"), style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600, fontSize: 14)),
                 ],
               ),
               const SizedBox(height: 16),
@@ -120,7 +120,7 @@ class _OnlineExamEventViewScreenState extends State<OnlineExamEventViewScreen> {
               Expanded(
                 child: classIds.isEmpty
                     ? Center(
-                        child: Text("No classes assigned to this event.", style: TextStyle(color: theme.disabledColor, fontSize: 12)),
+                        child: Text(AppHelper.translate("no_classes_assigned"), style: TextStyle(color: theme.disabledColor, fontSize: 12)),
                       )
                     : FutureBuilder<List<ClassroomModel>>(
                         future: AcademyService.getClassroomByListId(classIds),
@@ -128,7 +128,7 @@ class _OnlineExamEventViewScreenState extends State<OnlineExamEventViewScreen> {
                           if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: LoadingAnimationWidget());
                           if (snapshot.hasError) {
                             return Center(
-                              child: Text("Failed to load classes.", style: TextStyle(color: theme.colorScheme.error, fontSize: 12)),
+                              child: Text(AppHelper.translate("failed_to_load_classes"), style: TextStyle(color: theme.colorScheme.error, fontSize: 12)),
                             );
                           }
                           List<ClassroomModel> classes = snapshot.data ?? [];
@@ -264,7 +264,7 @@ class _OnlineExamEventViewScreenState extends State<OnlineExamEventViewScreen> {
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
               ),
               const SizedBox(height: 4),
-              Text('View and participate in scheduled exam events', style: TextStyle(fontSize: 12, color: theme.disabledColor)),
+              Text(AppHelper.translate("view_scheduled_exam_events"), style: TextStyle(fontSize: 12, color: theme.disabledColor)),
             ],
           ),
         ),
@@ -338,7 +338,7 @@ class _OnlineExamEventViewScreenState extends State<OnlineExamEventViewScreen> {
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
                     ),
                     const SizedBox(height: 2),
-                    Text('Available exams', style: TextStyle(fontSize: 11, color: theme.disabledColor)),
+                    Text(AppHelper.translate("available_exams"), style: TextStyle(fontSize: 11, color: theme.disabledColor)),
                   ],
                 ),
               ),

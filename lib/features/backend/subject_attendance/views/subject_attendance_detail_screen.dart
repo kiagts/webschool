@@ -427,7 +427,7 @@ class _SubjectAttendanceDetailScreenState extends State<SubjectAttendanceDetailS
             children: [
               Icon(Remix.group_line, size: 40, color: _textSub.withOpacity(0.3)),
               const SizedBox(height: 12),
-              Text("Tidak ada data siswa", style: TextStyle(fontSize: 12, color: _textSub)),
+              Text(AppHelper.translate("no_student_data"), style: TextStyle(fontSize: 12, color: _textSub)),
             ],
           ),
         ),

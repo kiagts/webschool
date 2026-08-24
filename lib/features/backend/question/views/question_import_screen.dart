@@ -57,7 +57,7 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
         insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         backgroundColor: Theme.of(context).cardColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text("Select Folder", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        title: Text(AppHelper.translate("select_folder"), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
         contentPadding: const EdgeInsets.only(top: 16, bottom: 8),
         content: SizedBox(
           // 🔹 2. Set lebar ke 600 (di desktop/tablet max 600px, di mobile otomatis menyesuaikan lebar layar minus insetPadding)
@@ -80,8 +80,8 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text("Root (Home)", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-                          Text("Main directory", style: TextStyle(fontSize: 11, color: Colors.grey)),
+                          Text(AppHelper.translate("root_home"), style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                          Text(AppHelper.translate("main_directory"), style: TextStyle(fontSize: 11, color: Colors.grey)),
                         ],
                       ),
                     ],
@@ -90,9 +90,9 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
               ),
               const SizedBox(height: 8),
               if (potentialParents.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                  child: Text("No folders available", style: TextStyle(color: Colors.grey, fontSize: 12)),
+                  child: Text(AppHelper.translate("no_folders_available"), style: TextStyle(color: Colors.grey, fontSize: 12)),
                 ),
               ...potentialParents.map(
                 (node) => InkWell(
@@ -126,7 +126,7 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogCtx),
-            child: Text("Cancel", style: TextStyle(color: Colors.grey.shade600)),
+            child: Text(AppHelper.translate("cancel"), style: TextStyle(color: Colors.grey.shade600)),
           ),
         ],
       ),
@@ -243,7 +243,7 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                             children: [
                               Icon(Icons.upload_file, size: 50, color: Theme.of(context).primaryColor),
                               const SizedBox(height: 15),
-                              Text('Upload Excel Format (.xlsx)', style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold)),
+                              Text(AppHelper.translate("upload_excel_format"), style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold)),
                               const SizedBox(height: 10),
                               Text(
                                 'Pro Tip: Use Markdown inside cells for styling! (e.g., **bold**, *italic*)\nAlt+Enter handles newlines perfectly.',
@@ -354,7 +354,10 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                         const SizedBox(height: 20),
                         Divider(color: Theme.of(context).dividerColor.withOpacity(0.3)),
                         const SizedBox(height: 10),
-                        Text('Preview Imported Questions (${controller.importedQuestions.length})', style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold)),
+                        Text(
+                          AppHelper.translate("preview_imported_questions", args: [controller.importedQuestions.length.toString()]),
+                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold),
+                        ),
                         const SizedBox(height: 15),
 
                         ListView.builder(
@@ -391,7 +394,7 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                                             backgroundColor: Theme.of(context).primaryColor,
                                             side: BorderSide.none,
                                           ),
-                                          Text('Mark: ${q.mark} | Timer: ${q.timer}s', style: Theme.of(context).textTheme.bodySmall),
+                                          Text(AppHelper.translate("mark_timer_format", args: [q.mark.toString(), q.timer.toString()]), style: Theme.of(context).textTheme.bodySmall),
                                         ],
                                       ),
                                       const SizedBox(height: 10),
@@ -477,7 +480,7 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                                                   children: [
                                                     TextButton(
                                                       onPressed: controller.cancelEditing,
-                                                      child: const Text('Cancel', style: TextStyle(fontSize: 13)),
+                                                      child: Text(AppHelper.translate("cancel"), style: TextStyle(fontSize: 13)),
                                                     ),
                                                     const SizedBox(width: 8),
                                                     ElevatedButton(

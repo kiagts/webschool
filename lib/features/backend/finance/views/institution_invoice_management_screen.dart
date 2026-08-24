@@ -65,7 +65,7 @@ class _InstitutionInvoiceManagementScreenState extends State<InstitutionInvoiceM
     return Scaffold(
       backgroundColor: Theme.of(context).cardColor,
       appBar: AppBar(
-        title: const Text("Institution Invoices", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: Text(AppHelper.translate("institution_invoices"), style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         elevation: 0,
         backgroundColor: Theme.of(context).cardColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
@@ -97,7 +97,7 @@ class _InstitutionInvoiceManagementScreenState extends State<InstitutionInvoiceM
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text("Institution Invoices", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: Text(AppHelper.translate("institution_invoices"), style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         elevation: 0,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
@@ -537,7 +537,7 @@ class _InstitutionInvoiceManagementScreenState extends State<InstitutionInvoiceM
                           children: [
                             const Icon(Remix.pencil_line, size: 18, color: Colors.orange),
                             const SizedBox(width: 10),
-                            const Text('Edit', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                            Text(AppHelper.translate("edit"), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                           ],
                         ),
                       ),
@@ -556,8 +556,7 @@ class _InstitutionInvoiceManagementScreenState extends State<InstitutionInvoiceM
                           children: [
                             const Icon(Remix.delete_bin_line, size: 18, color: Colors.redAccent),
                             const SizedBox(width: 10),
-                            const Text(
-                              'Delete',
+                            Text(AppHelper.translate("delete_label"),
                               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.redAccent),
                             ),
                           ],

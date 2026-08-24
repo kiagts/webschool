@@ -207,7 +207,7 @@ class _PaypalPaymentScreenState extends State<PaypalPaymentScreen> {
     final isConverting = widget.invoice.currency.toUpperCase() != 'USD';
 
     return Scaffold(
-      appBar: AppBar(title: const Text('PayPal Payment'), centerTitle: true),
+      appBar: AppBar(title: Text(AppHelper.translate("paypal_payment")), centerTitle: true),
       body: Obx(() {
         if (_approvalUrl.value.isEmpty && _errorMessage == null) {
           return const Center(child: LoadingAnimationWidget());
@@ -230,7 +230,7 @@ class _PaypalPaymentScreenState extends State<PaypalPaymentScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Payment Details', style: Theme.of(context).textTheme.titleMedium),
+                    Text(AppHelper.translate("payment_details"), style: Theme.of(context).textTheme.titleMedium),
                     Divider(height: 32, color: Theme.of(context).dividerColor),
 
                     _buildRow('Amount Due', AppHelper.formatCurrency(widget.amount, widget.invoice.currency), isBold: true),
@@ -363,7 +363,7 @@ class _PaypalWebViewState extends State<PaypalWebView> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("PayPal Checkout"),
+        title: Text(AppHelper.translate("paypal_checkout")),
         leading: IconButton(
           icon: const Icon(Icons.close),
           onPressed: () => Navigator.pop(context, false),

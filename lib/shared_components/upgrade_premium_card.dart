@@ -3,6 +3,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/constans/assets_path.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 class UpgradePremiumCard extends StatelessWidget {
   const UpgradePremiumCard({required this.onPressed, this.backgroundColor, super.key});
@@ -45,11 +46,11 @@ class _Info extends StatelessWidget {
   }
 
   Widget _title() {
-    return const Text("Upgrade your account");
+    return Text(AppHelper.translate("upgrade_your_account"));
   }
 
   Widget _subtitle() {
-    return Text("in order to get full access", style: Theme.of(AppRoutes.rootNavigatorKey.currentContext!).textTheme.bodySmall);
+    return Text(AppHelper.translate("in_order_to_get_full_access"), style: Theme.of(AppRoutes.rootNavigatorKey.currentContext!).textTheme.bodySmall);
   }
 
   Widget _price() {

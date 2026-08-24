@@ -88,7 +88,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
                   duration: const Duration(milliseconds: 200),
                   child: Obx(
                     () => Text(
-                      controller.invoice.value?.title ?? "Invoice Detail",
+                      controller.invoice.value?.title ?? AppHelper.translate("invoice_detail"),
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -112,7 +112,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
                 }
 
                 if (controller.invoice.value == null) {
-                  return const SizedBox(height: 300, child: Center(child: Text("Invoice not found")));
+                  return SizedBox(height: 300, child: Center(child: Text(AppHelper.translate("invoice_not_found"))));
                 }
 
                 final role = controller.userController.userData.value?.role;
@@ -143,7 +143,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
                       _buildAdminStudentList(context),
                     ] else ...[
                       if (controller.studentPaymentDetails.isEmpty)
-                        const Center(child: Text("No billing details found."))
+                        Center(child: Text(AppHelper.translate("no_students_invoice")))
                       else
                         ListView.separated(
                           shrinkWrap: true,
@@ -199,12 +199,12 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    "All Caught Up!",
-                    style: TextStyle(fontWeight: FontWeight.bold, color: Colors.green, fontSize: 16),
+                  Text(
+                    AppHelper.translate("all_caught_up"),
+                    style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green, fontSize: 16),
                   ),
                   Text(
-                    "Thank you! You have no pending payments for this invoice.",
+                    AppHelper.translate("no_pending_payments"),
                     style: TextStyle(color: Colors.green[800], fontSize: 13),
                   ),
                 ],
@@ -216,7 +216,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
     }
 
     // 2. Action Required State
-    String message = isParent ? "You have pending payments for " : "You have a pending payment.";
+    String message = isParent ? AppHelper.translate("pending_payments_parent") : AppHelper.translate("pending_payments_student");
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -238,7 +238,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  "Action Required",
+                  AppHelper.translate("action_required"),
                   style: TextStyle(fontWeight: FontWeight.bold, color: Colors.orange[800], fontSize: 16),
                 ),
                 const SizedBox(height: 4),
@@ -249,14 +249,14 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
                       TextSpan(text: message),
                       if (isParent) ...[
                         TextSpan(
-                          text: "$count children",
+                          text: AppHelper.translate("children_count", args: [count.toString()]),
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                         const TextSpan(text: ".\n"),
                       ] else ...[
                         const TextSpan(text: "\n"),
                       ],
-                      const TextSpan(text: "Total outstanding: "),
+                      TextSpan(text: AppHelper.translate("total_outstanding")),
                       TextSpan(
                         text: AppHelper.formatCurrency(totalRemaining, currency),
                         style: const TextStyle(fontWeight: FontWeight.w900),
@@ -312,7 +312,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        detail.student.name ?? "Student",
+                        detail.student.name ?? AppHelper.translate("student"),
                         style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                       ),
                       const SizedBox(height: 2),
@@ -323,7 +323,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
-                          "ID: ${detail.student.regId ?? 'N/A'}",
+                          AppHelper.translate("id", args: [detail.student.regId ?? AppHelper.translate("na")]),
                           style: TextStyle(color: Colors.grey[600], fontSize: 11),
                         ),
                       ),
@@ -344,11 +344,11 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                _buildDataColumn(context, "TOTAL", AppHelper.formatCurrency(total, currency)),
+                _buildDataColumn(context, AppHelper.translate("total"), AppHelper.formatCurrency(total, currency)),
                 Container(height: 30, width: 1, color: Colors.grey.withOpacity(0.2)),
-                _buildDataColumn(context, "PAID", AppHelper.formatCurrency(paid, currency), color: Colors.green),
+                _buildDataColumn(context, AppHelper.translate("paid"), AppHelper.formatCurrency(paid, currency), color: Colors.green),
                 Container(height: 30, width: 1, color: Colors.grey.withOpacity(0.2)),
-                _buildDataColumn(context, "REMAINING", AppHelper.formatCurrency(remaining, currency), color: isPaid ? Colors.grey : Colors.red),
+                _buildDataColumn(context, AppHelper.translate("remaining"), AppHelper.formatCurrency(remaining, currency), color: isPaid ? Colors.grey : Colors.red),
               ],
             ),
           ),
@@ -372,7 +372,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
                           Icon(Icons.history, size: 18, color: Colors.grey[600]),
                           const SizedBox(width: 6),
                           Text(
-                            "History (${detail.transactions.length})",
+                            AppHelper.translate("history", args: [detail.transactions.length.toString()]),
                             style: TextStyle(color: Colors.grey[700], fontWeight: FontWeight.w600, fontSize: 13),
                           ),
                         ],
@@ -395,11 +395,11 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
                       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
                     ),
-                    child: const Row(
+                    child: Row(
                       children: [
-                        Text("Pay Now", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                        SizedBox(width: 8),
-                        Icon(Icons.arrow_forward_rounded, size: 18),
+                        Text(AppHelper.translate("pay_now"), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                        const SizedBox(width: 8),
+                        const Icon(Icons.arrow_forward_rounded, size: 18),
                       ],
                     ),
                   )
@@ -411,13 +411,13 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(color: Colors.green.withOpacity(0.2)),
                     ),
-                    child: const Row(
+                    child: Row(
                       children: [
-                        Icon(Icons.check_circle, size: 16, color: Colors.green),
-                        SizedBox(width: 6),
+                        const Icon(Icons.check_circle, size: 16, color: Colors.green),
+                        const SizedBox(width: 6),
                         Text(
-                          "Completed",
-                          style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 12),
+                          AppHelper.translate("completed"),
+                          style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 12),
                         ),
                       ],
                     ),
@@ -443,7 +443,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
             borderRadius: BorderRadius.circular(8),
           ),
           child: Text(
-            'INVOICE DETAIL',
+            AppHelper.translate("invoice_detail_header"),
             style: TextStyle(
               color: Theme.of(context).primaryColor,
               fontWeight: FontWeight.bold,
@@ -487,16 +487,16 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
       ),
       child: Row(
         children: [
-          Expanded(child: _buildDateItem(context, "ISSUED", invoice.issuedAt, Icons.calendar_today, Colors.blue)),
+          Expanded(child: _buildDateItem(context, AppHelper.translate("issued"), invoice.issuedAt, Icons.calendar_today, Colors.blue)),
           Container(width: 1, height: 32, color: Colors.grey[200]),
-          Expanded(child: _buildDateItem(context, "DUE DATE", invoice.dueDate, Icons.flag_outlined, Colors.red)),
+          Expanded(child: _buildDateItem(context, AppHelper.translate("due_date"), invoice.dueDate, Icons.flag_outlined, Colors.red)),
         ],
       ),
     );
   }
 
   Widget _buildDateItem(BuildContext context, String label, Timestamp? timestamp, IconData icon, Color color) {
-    final dateStr = timestamp != null ? DateFormat('dd MMM yyyy').format(timestamp.toDate()) : "N/A";
+    final dateStr = timestamp != null ? DateFormat('dd MMM yyyy').format(timestamp.toDate()) : AppHelper.translate("na");
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -541,7 +541,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
-        isPaid ? "PAID" : "UNPAID",
+        isPaid ? AppHelper.translate("paid_status") : AppHelper.translate("unpaid"),
         style: TextStyle(
           color: isPaid ? Colors.green : Colors.orange[800],
           fontWeight: FontWeight.w800,
@@ -577,9 +577,12 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
                     ),
                   ),
                   const SizedBox(height: 20),
-                  Text("Payment History", style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+                  Text(AppHelper.translate("payment_history"), style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 4),
-                  Text("For ${detail.student.name}", style: TextStyle(color: Colors.grey[600])),
+                  Text(
+                    AppHelper.translate("for_student", args: [detail.student.name ?? ""]),
+                    style: TextStyle(color: Colors.grey[600]),
+                  ),
                   const SizedBox(height: 20),
                   Expanded(
                     child: ListView.separated(
@@ -640,7 +643,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
                   Text(DateFormat('dd MMM yyyy, HH:mm').format(trans.createdAt.toDate()), style: TextStyle(color: Colors.grey[500], fontSize: 12)),
                   if (isPending)
                     Text(
-                      isFullyPaid ? "Closed (Bill Paid)" : "Waiting for payment",
+                      isFullyPaid ? AppHelper.translate("closed_bill_paid") : AppHelper.translate("waiting_for_payment"),
                       style: TextStyle(
                         color: isFullyPaid ? Colors.grey : Colors.orange[700],
                         fontSize: 10,
@@ -653,7 +656,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
 
             Text(
               AppHelper.formatCurrency(trans.amount, trans.currency),
-              style: TextStyle(fontWeight: FontWeight.bold, color: isSuccess ? Colors.green : Colors.black),
+              style: TextStyle(fontWeight: FontWeight.bold, color: isSuccess ? Colors.green : Theme.of(context).textTheme.bodySmall?.color),
             ),
           ],
         ),
@@ -694,7 +697,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
                         Icon(Icons.payments_outlined, size: 18, color: Colors.green[700]),
                         const SizedBox(width: 8),
                         Text(
-                          "COLLECTED",
+                          AppHelper.translate("collected"),
                           style: TextStyle(
                             color: Colors.green[800],
                             fontSize: 10,
@@ -715,7 +718,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      "of ${AppHelper.formatCurrency(totalPotential, currency)}",
+                      AppHelper.translate("of_amount", args: [AppHelper.formatCurrency(totalPotential, currency)]),
                       style: TextStyle(color: Colors.green[700], fontSize: 11),
                     ),
                   ],
@@ -741,7 +744,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
                         Icon(Icons.people_alt_outlined, size: 18, color: Colors.blue[700]),
                         const SizedBox(width: 8),
                         Text(
-                          "PAID COUNT",
+                          AppHelper.translate("paid_count"),
                           style: TextStyle(
                             color: Colors.blue[800],
                             fontSize: 10,
@@ -807,7 +810,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  "Student Payments",
+                  AppHelper.translate("student_payments"),
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -819,7 +822,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
-                    "${controller.adminStudentStatuses.length} Students",
+                    AppHelper.translate("students_count", args: [controller.adminStudentStatuses.length.toString()]),
                     style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                   ),
                 ),
@@ -830,9 +833,9 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
 
           // List
           if (controller.adminStudentStatuses.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(32.0),
-              child: Center(child: Text("No students found for this invoice.")),
+            Padding(
+              padding: const EdgeInsets.all(32.0),
+              child: Center(child: Text(AppHelper.translate("no_students_invoice"))),
             )
           else
             ListView.separated(
@@ -866,14 +869,14 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              status.student.name ?? "Unknown",
+                              status.student.name ?? AppHelper.translate("unknown"),
                               style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              status.student.regId ?? "No ID",
+                              status.student.regId ?? AppHelper.translate("no_id"),
                               style: TextStyle(color: Colors.grey[500], fontSize: 11),
                             ),
                           ],
@@ -891,9 +894,9 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
                                 color: Colors.green.withOpacity(0.1),
                                 borderRadius: BorderRadius.circular(4),
                               ),
-                              child: const Text(
-                                "PAID",
-                                style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 10),
+                              child: Text(
+                                AppHelper.translate("paid_status"),
+                                style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 10),
                               ),
                             )
                           else
@@ -908,7 +911,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
 
                           const SizedBox(height: 4),
                           Text(
-                            "${AppHelper.formatCurrency(status.amountPaid, invoice.currency)} paid",
+                            AppHelper.translate("amount_paid", args: [AppHelper.formatCurrency(status.amountPaid, invoice.currency)]),
                             style: TextStyle(color: Colors.grey[400], fontSize: 10),
                           ),
                         ],

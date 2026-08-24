@@ -1021,8 +1021,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
                 elevation: 0,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
-              child: const Text(
-                "Close",
+              child: Text(AppHelper.translate("close_en"),
                 style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
               ),
             ),

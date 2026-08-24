@@ -4,7 +4,7 @@ class SideSheet {
   /// Open Left side sheet
   /// ```dart
   ///onPressed: () => SideSheet.left(
-  ///   body: (context) => Text("Body"),
+  ///   body: (context) => Text(AppHelper.translate("body_label")),
   ///   context: context,
   /// )
   /// ```
@@ -42,7 +42,7 @@ class SideSheet {
   /// Open Right side sheet
   /// ```dart
   ///onPressed: () => SideSheet.right(
-  ///   body: (context) => Text("Body"),
+  ///   body: (context) => Text(AppHelper.translate("body_label")),
   ///   context: context,
   /// )
   /// ```

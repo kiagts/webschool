@@ -74,10 +74,10 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Duplikasi Kelas', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                  Text(AppHelper.translate('duplicate_classes'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 6),
                   Text(
-                    'Pilih tahun ajaran tujuan untuk ${controller.selectedClassrooms.length} kelas.',
+                    AppHelper.translate('duplicate_target_info', args: [controller.selectedClassrooms.length.toString()]),
                     style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 12),
                   ),
                   const SizedBox(height: 20),
@@ -92,7 +92,7 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
                     child: DropdownButtonHideUnderline(
                       child: DropdownButton<String>(
                         isExpanded: true,
-                        hint: const Text('Pilih Tahun Ajaran Target', style: TextStyle(fontSize: 13)),
+                        hint: Text(AppHelper.translate('select_target_year'), style: const TextStyle(fontSize: 13)),
                         value: targetYear,
                         icon: Icon(EvaIcons.chevronDown, size: 18, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
                         items: controller.runningYears.map((year) {
@@ -118,15 +118,15 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
                       ),
                       onPressed: () {
                         if (targetYear == null) {
-                          AppSnackbar.warning(context, 'Tahun ajaran target harus dipilih.');
+                          AppSnackbar.warning(context, AppHelper.translate('target_year_required'));
                           return;
                         }
                         Navigator.pop(context);
                         controller.duplicateToYear(targetYear!);
                       },
-                      child: const Text(
-                        'Jalankan Duplikasi',
-                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                      child: Text(
+                        AppHelper.translate('run_duplication'),
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                       ),
                     ),
                   ),
@@ -152,7 +152,7 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).cardColor,
       appBar: AppBar(
-        title: const Text("Classrooms", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)), // Compact title
+        title: Text(AppHelper.translate("classrooms"), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)), // Compact title
         elevation: 0,
         backgroundColor: Theme.of(context).cardColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
@@ -169,7 +169,7 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
                 children: [
                   Obx(
                     () => Text(
-                      "${controller.displayItems.length} Kelas • Thn ${controller.selectedRunningYear.value}",
+                      AppHelper.translate("classes_year_info", args: [controller.displayItems.length.toString(), controller.selectedRunningYear.value.toString()]),
                       style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
                     ),
                   ),
@@ -209,7 +209,7 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text("Classroom Management", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+        title: Text(AppHelper.translate("classroom_management"), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
         elevation: 0,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
@@ -241,13 +241,13 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              "Classrooms Overview",
+                              AppHelper.translate("classrooms_overview"),
                               style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, fontSize: 16), // Smaller title
                             ),
                             const SizedBox(height: 2),
                             Obx(
                               () => Text(
-                                "Tahun Ajaran: ${controller.selectedRunningYear.value}  •  ${controller.displayItems.length} Kelas",
+                                AppHelper.translate("academic_year_info", args: [controller.selectedRunningYear.value.toString(), controller.displayItems.length.toString()]),
                                 style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 12, fontWeight: FontWeight.w600),
                               ),
                             ),
@@ -291,7 +291,7 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
       onChanged: _onSearchTextChanged,
       style: const TextStyle(fontSize: 12),
       decoration: InputDecoration(
-        hintText: "Search class...",
+        hintText: AppHelper.translate("search_class"),
         hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), fontSize: 12),
         prefixIcon: Icon(EvaIcons.searchOutline, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
         filled: true,
@@ -347,7 +347,7 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
                       if (!isMobile) ...[
                         const SizedBox(width: 6),
                         Text(
-                          'Copy (${controller.selectedClassrooms.length})',
+                          AppHelper.translate("copy_count", args: [controller.selectedClassrooms.length.toString()]),
                           style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                         ),
                       ],
@@ -401,7 +401,7 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
                   const SizedBox(width: 6),
                   Obx(
                     () => Text(
-                      controller.selectedRunningYear.value ?? 'Year',
+                      controller.selectedRunningYear.value ?? AppHelper.translate("year"),
                       style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
                     ),
                   ),
@@ -428,9 +428,9 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
               const Icon(EvaIcons.plus, color: Colors.white, size: 16),
               if (!isMobile) ...[
                 const SizedBox(width: 6),
-                const Text(
-                  "Add Class",
-                  style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                Text(
+                  AppHelper.translate("add_class"),
+                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                 ),
               ],
             ],
@@ -458,7 +458,7 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
               Icon(Remix.inbox_line, size: 40, color: Theme.of(context).dividerColor.withOpacity(0.4)),
               const SizedBox(height: 12),
               Text(
-                'Tidak ada kelas di tahun ${controller.selectedRunningYear.value}',
+                AppHelper.translate("no_classes_in_year", args: [controller.selectedRunningYear.value.toString()]),
                 style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), fontSize: 12),
               ),
             ],
@@ -561,7 +561,7 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
                           FacultyModel? faculty = controller.faculties.firstWhereOrNull((e) => e.id == classroom.facultyId);
                           return _buildSoftBadge(
                             icon: Remix.building_2_line,
-                            text: faculty?.name ?? 'No Faculty',
+                            text: faculty?.name ?? AppHelper.translate("no_faculty"),
                             color: Theme.of(context).primaryColor,
                           );
                         }),
@@ -570,7 +570,7 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
                           DepartmentModel? department = controller.departments.firstWhereOrNull((e) => e.id == classroom.departmentId);
                           return _buildSoftBadge(
                             icon: Remix.hotel_line,
-                            text: department?.name ?? 'No Department',
+                            text: department?.name ?? AppHelper.translate("no_department"),
                             color: Colors.orange.shade600,
                           );
                         }),
@@ -578,7 +578,7 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
                         TrackMajorModel? trackMajor = controller.trackMajors.firstWhereOrNull((e) => e.id == classroom.trackMajorId);
                         return _buildSoftBadge(
                           icon: EvaIcons.bookmarkOutline,
-                          text: trackMajor?.name ?? 'No Track/Major',
+                          text: trackMajor?.name ?? AppHelper.translate("no_track_major"),
                           color: Colors.blue.shade600,
                         );
                       }),
@@ -586,7 +586,7 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
                         SectionModel? section = controller.sections.firstWhereOrNull((e) => e.id == classroom.sectionId);
                         return _buildSoftBadge(
                           icon: EvaIcons.keypadOutline,
-                          text: section?.name ?? 'No Section',
+                          text: section?.name ?? AppHelper.translate("no_section"),
                           color: Colors.teal.shade600,
                         );
                       }),
@@ -642,7 +642,7 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
                             children: [
                               const Icon(EvaIcons.editOutline, size: 16, color: Colors.orange),
                               const SizedBox(width: 10),
-                              const Text('Edit', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                              Text(AppHelper.translate("edit"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                             ],
                           ),
                         ),
@@ -653,9 +653,9 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
                             children: [
                               const Icon(EvaIcons.trashOutline, size: 16, color: Colors.redAccent),
                               const SizedBox(width: 10),
-                              const Text(
-                                'Delete',
-                                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Colors.redAccent),
+                              Text(
+                                AppHelper.translate("delete"),
+                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Colors.redAccent),
                               ),
                             ],
                           ),
@@ -675,7 +675,7 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
 
   // --- HELPER UNTUK SOFT BADGE ---
   Widget _buildSoftBadge({required IconData icon, required String text, required Color color}) {
-    if (text == 'No Track/Major' || text == 'No Section' || text == 'No Faculty' || text == 'No Department') return const SizedBox.shrink(); // Hide if empty to make it more compact
+    if (text == AppHelper.translate("no_track_major") || text == AppHelper.translate("no_section") || text == AppHelper.translate("no_faculty") || text == AppHelper.translate("no_department")) return const SizedBox.shrink(); // Hide if empty to make it more compact
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),

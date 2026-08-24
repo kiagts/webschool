@@ -12,6 +12,7 @@ import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_field_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/imaget_picker_sheet.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
 import 'package:image_picker/image_picker.dart';
@@ -325,7 +326,7 @@ class _PollingFormScreenState extends State<PollingFormScreen> {
                     side: BorderSide(color: borderColor),
                   ),
                   child: Text(
-                    "Cancel",
+                    AppHelper.translate("cancel"),
                     style: TextStyle(color: textSub, fontWeight: FontWeight.w600, fontSize: 12),
                   ),
                 ),

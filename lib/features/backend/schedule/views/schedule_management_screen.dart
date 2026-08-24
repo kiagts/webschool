@@ -10,6 +10,7 @@ import 'package:skulhub/features/backend/schedule/views/schedule_settings_screen
 import 'package:skulhub/models/teracher/teaching_assignment_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import '../../../../models/schedule/academic_schedule_model.dart';
 import '../controllers/schedule_management_controller.dart';
@@ -1046,7 +1047,7 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
 
     if (assignment.classroomId != targetClassroomId) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Classroom Mismatch'), backgroundColor: Colors.red),
+        SnackBar(content: Text(AppHelper.translate("classroom_mismatch")), backgroundColor: Colors.red),
       );
       return;
     }

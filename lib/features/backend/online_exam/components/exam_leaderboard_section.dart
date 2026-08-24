@@ -565,7 +565,7 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
                       elevation: 0,
                     ),
                     icon: const Icon(EvaIcons.pieChart, size: 18),
-                    label: const Text('Analisis Statistik Lengkap', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                    label: Text(AppHelper.translate("complete_statistical_analysis"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                     onPressed: () {
                       Navigator.pop(ctx);
                       final dummyStudent = UserModel(id: item.result.studentId, name: item.result.studentName, image: item.result.studentImage);

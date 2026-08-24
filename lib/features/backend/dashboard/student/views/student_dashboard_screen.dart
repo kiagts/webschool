@@ -651,7 +651,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                                       overallScore.toStringAsFixed(0),
                                       style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: _getScoreColor(overallScore)),
                                     ),
-                                    Text("Avg.", style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor)),
+                                    Text(AppHelper.translate("avg"), style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor)),
                                   ],
                                 ),
                               ),
@@ -968,7 +968,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
       footerBuilder: ({selectedDateRange}) {
         return Row(
           children: [
-            TextButton(onPressed: () => Navigator.of(context, rootNavigator: true).pop(), child: const Text("Close")),
+            TextButton(onPressed: () => Navigator.of(context, rootNavigator: true).pop(), child: Text(AppHelper.translate("close_en"))),
             TextButton(
               onPressed: () {
                 if (selectedDateRange != null) {
@@ -976,7 +976,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                 }
                 Navigator.of(context, rootNavigator: true).pop();
               },
-              child: const Text("Confirm"),
+              child: Text(AppHelper.translate("confirm")),
             ),
           ],
         );
@@ -1054,7 +1054,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                     children: [
                       Icon(Symbols.event_busy_rounded, size: 42, color: Theme.of(context).disabledColor.withOpacity(0.3)),
                       const SizedBox(height: 10),
-                      Text("No classes scheduled.", style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 11)),
+                      Text(AppHelper.translate("no_classes_scheduled"), style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 11)),
                     ],
                   ),
                 );
@@ -1320,7 +1320,7 @@ class _AttendanceLineChart extends StatelessWidget {
 
       if (sortedKeys.isEmpty)
         return Center(
-          child: Text("No data for this range", style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 11)),
+          child: Text(AppHelper.translate("no_data_range"), style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 11)),
         );
 
       return LineChart(
@@ -1466,7 +1466,7 @@ class _MoreMenuSheetState extends State<_MoreMenuSheet> {
           if (isEditing)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Text("Drag items to rearrange. The top $limit items will appear in your Quick Menu.", style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 11)),
+              child: Text(AppHelper.translate("drag_rearrange_quick_menu", args: [limit.toString()]), style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 11)),
             ),
           Divider(height: 30, thickness: 0.5, color: Theme.of(context).dividerColor),
           Expanded(child: isEditing ? _buildReorderableList(limit) : _buildAllGrid()),
@@ -1537,7 +1537,7 @@ class _MoreMenuSheetState extends State<_MoreMenuSheet> {
             AppHelper.translate(item.translationKey).toTitleCase(),
             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
           ),
-          subtitle: isInQuickMenu ? const Text("Visible in Quick Menu", style: TextStyle(color: Colors.green, fontSize: 9)) : null,
+          subtitle: isInQuickMenu ? Text(AppHelper.translate("visible_quick_menu"), style: TextStyle(color: Colors.green, fontSize: 9)) : null,
           trailing: const Icon(EvaIcons.menu2Outline, color: Colors.grey, size: 18),
         );
       },

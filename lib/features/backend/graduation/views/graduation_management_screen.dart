@@ -64,7 +64,7 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
     return Scaffold(
       backgroundColor: Theme.of(context).cardColor,
       appBar: AppBar(
-        title: const Text("Student Graduation", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)), // Diperhalus
+        title: Text(AppHelper.translate("student_graduation"), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)), // Diperhalus
         elevation: 0,
         backgroundColor: Theme.of(context).cardColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
@@ -128,7 +128,7 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text("Student Graduation", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)), // Diperhalus
+        title: Text(AppHelper.translate("student_graduation"), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)), // Diperhalus
         elevation: 0,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,

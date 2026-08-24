@@ -196,7 +196,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: -0.5, color: theme.colorScheme.onSurface),
                                 ),
                                 const SizedBox(height: 4),
-                                Text('Discuss, share knowledge, and connect with your academic community', style: TextStyle(fontSize: 12, color: theme.disabledColor, height: 1.4)),
+                                Text(AppHelper.translate("forum_description"), style: TextStyle(fontSize: 12, color: theme.disabledColor, height: 1.4)),
                               ],
                             ),
                           ),
@@ -567,7 +567,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
         ),
         const SizedBox(height: 10),
         Obx(() {
-          if (tags.isEmpty) return Text("No tags yet", style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor));
+          if (tags.isEmpty) return Text(AppHelper.translate("no_tags_yet"), style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor));
           return Wrap(
             spacing: 8,
             runSpacing: 10,

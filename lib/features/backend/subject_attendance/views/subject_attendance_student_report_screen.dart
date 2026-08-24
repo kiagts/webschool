@@ -238,7 +238,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: Colors.amber.withOpacity(0.2)),
                   ),
-                  child: Text("📝 ${info.note}", style: const TextStyle(fontSize: 11)),
+                  child: Text(AppHelper.translate("info_note", args: [info.note.toString()]), style: const TextStyle(fontSize: 11)),
                 ),
               ],
               const SizedBox(height: 20),
@@ -328,7 +328,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
               ),
               const SizedBox(height: 2),
-              Text('Detailed student monitoring matrix view across subjects and sessions', style: TextStyle(fontSize: 12, color: theme.disabledColor)),
+              Text(AppHelper.translate("detailed_student_matrix_view_across"), style: TextStyle(fontSize: 12, color: theme.disabledColor)),
             ],
           ),
         ),
@@ -408,7 +408,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
         ),
         const SizedBox(height: 2),
-        Text('Detailed student monitoring matrix view', style: TextStyle(fontSize: 12, color: theme.disabledColor)),
+        Text(AppHelper.translate("detailed_student_matrix_view"), style: TextStyle(fontSize: 12, color: theme.disabledColor)),
         const SizedBox(height: 16),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -821,8 +821,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                         SizedBox(
                           width: 80,
                           child: Center(
-                            child: Text(
-                              'TREND',
+                            child: Text(AppHelper.translate("trend_label"),
                               style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: theme.disabledColor, letterSpacing: 0.8),
                             ),
                           ),
@@ -1062,8 +1061,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                               const SizedBox(height: 4),
                               Row(
                                 children: [
-                                  Text(
-                                    "TREND",
+                                  Text(AppHelper.translate("trend_label"),
                                     style: TextStyle(fontSize: 8, fontWeight: FontWeight.w600, color: Theme.of(context).disabledColor),
                                   ),
                                   const SizedBox(width: 6),

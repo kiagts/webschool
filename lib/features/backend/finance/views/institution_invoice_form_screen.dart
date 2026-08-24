@@ -481,11 +481,11 @@ class _InstitutionInvoiceFormScreenState extends State<InstitutionInvoiceFormScr
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Selected Classrooms (${controller.selectedClassrooms.length})', style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text(AppHelper.translate("selected_classrooms", args: [controller.selectedClassrooms.length.toString()]), style: const TextStyle(fontWeight: FontWeight.bold)),
             TextButton.icon(
               onPressed: () => _showClassroomPicker(context),
               icon: const Icon(EvaIcons.plusCircleOutline, size: 16),
-              label: const Text('Manage'),
+              label: Text(AppHelper.translate("manage")),
               style: TextButton.styleFrom(padding: EdgeInsets.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
             ),
           ],
@@ -522,11 +522,11 @@ class _InstitutionInvoiceFormScreenState extends State<InstitutionInvoiceFormScr
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Selected Students (${controller.selectedStudents.length})', style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text(AppHelper.translate("selected_students", args: [controller.selectedStudents.length.toString()]), style: const TextStyle(fontWeight: FontWeight.bold)),
             TextButton.icon(
               onPressed: () => _showStudentPicker(context),
               icon: const Icon(EvaIcons.plusCircleOutline, size: 16),
-              label: const Text('Manage'),
+              label: Text(AppHelper.translate("manage")),
               style: TextButton.styleFrom(padding: EdgeInsets.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
             ),
           ],
@@ -696,7 +696,7 @@ class _ClassroomMultiPickerDialogState extends State<ClassroomMultiPickerDialog>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text("Select Classrooms", style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+              Text(AppHelper.translate("select_classrooms"), style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
               IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(EvaIcons.close)),
             ],
           ),
@@ -711,7 +711,7 @@ class _ClassroomMultiPickerDialogState extends State<ClassroomMultiPickerDialog>
                 ? const Center(child: LoadingAnimationWidget())
                 : _filteredClassrooms.isEmpty
                 ? Center(
-                    child: Text("No classrooms found.", style: TextStyle(color: Theme.of(context).hintColor)),
+                    child: Text(AppHelper.translate("no_classrooms_found"), style: TextStyle(color: Theme.of(context).hintColor)),
                   )
                 : ListView.builder(
                     itemCount: _filteredClassrooms.length,
@@ -742,8 +742,7 @@ class _ClassroomMultiPickerDialogState extends State<ClassroomMultiPickerDialog>
                   widget.onSelectionChanged(selectedModels);
                   Navigator.pop(context);
                 },
-                builder: (_) => const Text(
-                  "Confirm",
+                builder: (_) => Text(AppHelper.translate("confirm"),
                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                 ),
                 backgroundColor: Theme.of(context).primaryColor,
@@ -839,7 +838,7 @@ class _StudentPickerDialogState extends State<StudentPickerDialog> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text("Select Students", style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+              Text(AppHelper.translate("select_students"), style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
               IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(EvaIcons.close)),
             ],
           ),
@@ -854,7 +853,7 @@ class _StudentPickerDialogState extends State<StudentPickerDialog> {
                 ? const Center(child: LoadingAnimationWidget())
                 : _filteredStudents.isEmpty
                 ? Center(
-                    child: Text("No students found.", style: TextStyle(color: Theme.of(context).hintColor)),
+                    child: Text(AppHelper.translate("no_students_found"), style: TextStyle(color: Theme.of(context).hintColor)),
                   )
                 : ListView.builder(
                     itemCount: _filteredStudents.length,
@@ -891,8 +890,7 @@ class _StudentPickerDialogState extends State<StudentPickerDialog> {
                   widget.onSelectionChanged(selectedModels);
                   Navigator.pop(context);
                 },
-                builder: (_) => const Text(
-                  "Confirm",
+                builder: (_) => Text(AppHelper.translate("confirm"),
                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                 ),
                 backgroundColor: Theme.of(context).primaryColor,

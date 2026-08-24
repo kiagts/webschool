@@ -69,7 +69,7 @@ class _TrackMajorManagementScreenState extends State<TrackMajorManagementScreen>
     return Scaffold(
       backgroundColor: Theme.of(context).cardColor,
       appBar: AppBar(
-        title: const Text("Track / Major", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+        title: Text(AppHelper.translate("track_major"), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
         elevation: 0,
         backgroundColor: Theme.of(context).cardColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
@@ -113,7 +113,7 @@ class _TrackMajorManagementScreenState extends State<TrackMajorManagementScreen>
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text("Track / Major", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+        title: Text(AppHelper.translate("track_major"), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
         elevation: 0,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
@@ -457,7 +457,7 @@ class _TrackMajorManagementScreenState extends State<TrackMajorManagementScreen>
                           children: [
                             const Icon(EvaIcons.editOutline, size: 16, color: Colors.orange),
                             const SizedBox(width: 10),
-                            const Text('Edit', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12)),
+                            Text(AppHelper.translate("edit"), style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12)),
                           ],
                         ),
                       ),
@@ -467,8 +467,7 @@ class _TrackMajorManagementScreenState extends State<TrackMajorManagementScreen>
                           children: [
                             const Icon(EvaIcons.trashOutline, size: 16, color: Colors.redAccent),
                             const SizedBox(width: 10),
-                            const Text(
-                              'Delete',
+                            Text(AppHelper.translate("delete_label"),
                               style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12, color: Colors.redAccent),
                             ),
                           ],

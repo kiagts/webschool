@@ -628,7 +628,7 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
                           children: [
                             Icon(Remix.time_line, size: 10, color: _textSecondary),
                             const SizedBox(width: 4),
-                            Text('Slot $slots', style: TextStyle(fontSize: 10, color: _textSecondary)),
+                            Text(AppHelper.translate("slot_format", args: [slots.toString()]), style: TextStyle(fontSize: 10, color: _textSecondary)),
                           ],
                         ),
                       ],

@@ -10,6 +10,7 @@ import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/features/backend/institution_attendance/views/institution_attendance_recap_screen.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import 'dynamic_qr_attendance_screen.dart';
 import '../controllers/attendance_records_controller.dart';
@@ -96,7 +97,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      "Pilih Kelas",
+                      AppHelper.translate("select_class"),
                       style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: _textPrimary),
                     ),
                     IconButton(
@@ -185,7 +186,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _textPrimary),
                         ),
                         const SizedBox(height: 4),
-                        Text("Gunakan salah satu cara di bawah ini untuk mendata kehadiran.", style: TextStyle(color: _textSecondary, fontSize: 12)),
+                        Text(AppHelper.translate("use_methods_to_record_attendance"), style: TextStyle(color: _textSecondary, fontSize: 12)),
                         const SizedBox(height: 24),
 
                         _buildBottomSheetOption(
@@ -486,7 +487,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                                     Icon(Remix.emotion_laugh_line, size: 56, color: _colorPresent),
                                     const SizedBox(height: 16),
                                     Text(
-                                      "Hari Libur",
+                                      AppHelper.translate("holiday_label"),
                                       style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: _colorPresent),
                                     ),
                                     const SizedBox(height: 8),
@@ -654,7 +655,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                                       children: [
                                         Icon(Remix.inbox_archive_line, size: 40, color: _textSecondary.withOpacity(0.3)),
                                         const SizedBox(height: 12),
-                                        Text("Tidak ada siswa ditemukan.", style: TextStyle(color: _textSecondary, fontSize: 12)),
+                                        Text(AppHelper.translate("no_student_found"), style: TextStyle(color: _textSecondary, fontSize: 12)),
                                       ],
                                     ),
                                   ),

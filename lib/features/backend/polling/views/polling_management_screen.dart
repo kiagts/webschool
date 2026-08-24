@@ -86,7 +86,7 @@ class _PollingManagementScreenState extends State<PollingManagementScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).cardColor,
       appBar: AppBar(
-        title: const Text("Polling & Elections", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+        title: Text(AppHelper.translate("polling_elections"), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
         elevation: 0,
         backgroundColor: Theme.of(context).cardColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
@@ -117,7 +117,7 @@ class _PollingManagementScreenState extends State<PollingManagementScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text("Polling & Elections", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+        title: Text(AppHelper.translate("polling_elections"), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
         elevation: 0,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       ),
@@ -282,10 +282,10 @@ class _PollingManagementScreenState extends State<PollingManagementScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  "Ubah Status",
+                                  AppHelper.translate("change_status"),
                                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: textMain),
                                 ),
-                                Text("Kelola status polling & tabulasi", style: TextStyle(fontSize: 12, color: textSub)),
+                                Text(AppHelper.translate("manage_polling_status"), style: TextStyle(fontSize: 12, color: textSub)),
                               ],
                             ),
                           ),
@@ -388,7 +388,7 @@ class _PollingManagementScreenState extends State<PollingManagementScreen> {
                                     ),
                                   ),
                                   const SizedBox(height: 8),
-                                  Text("Kosongkan untuk memulai perhitungan otomatis saat ini juga.", style: TextStyle(fontSize: 10, color: textSub)),
+                                  Text(AppHelper.translate("leave_blank_for_auto_count"), style: TextStyle(fontSize: 10, color: textSub)),
                                 ],
                               )
                             : const SizedBox.shrink(),
@@ -402,7 +402,7 @@ class _PollingManagementScreenState extends State<PollingManagementScreen> {
                               onPressed: () => Navigator.pop(ctx),
                               style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
                               child: Text(
-                                "Batal",
+                                AppHelper.translate("cancel_id"),
                                 style: TextStyle(color: textSub, fontWeight: FontWeight.w600),
                               ),
                             ),
@@ -442,7 +442,7 @@ class _PollingManagementScreenState extends State<PollingManagementScreen> {
   Widget _buildMainContent({bool isDesktop = false}) {
     return Obx(() {
       if (controller.firstLoading.value) return const Center(child: LoadingAnimationWidget());
-      if (controller.displayItems.isEmpty) return const Center(child: Text("No pollings found."));
+      if (controller.displayItems.isEmpty) return Center(child: Text(AppHelper.translate("no_pollings_found")));
 
       return SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(kSpacing, 16, kSpacing, 100),
@@ -532,7 +532,7 @@ class _PollingManagementScreenState extends State<PollingManagementScreen> {
                             children: [
                               Icon(EvaIcons.eyeOutline, size: 18, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
                               const SizedBox(width: 10),
-                              const Text('View Detail', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13)),
+                              Text(AppHelper.translate("view_detail"), style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13)),
                             ],
                           ),
                         ),
@@ -542,23 +542,23 @@ class _PollingManagementScreenState extends State<PollingManagementScreen> {
                           enabled: false,
                           child: Divider(color: Theme.of(context).dividerColor.withOpacity(0.1), height: 1),
                         ),
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'status',
                           child: Row(
                             children: [
                               Icon(EvaIcons.swapOutline, size: 18, color: Colors.blueAccent),
                               SizedBox(width: 10),
-                              Text('Ubah Status', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13)),
+                              Text(AppHelper.translate("change_status"), style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13)),
                             ],
                           ),
                         ),
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'edit',
                           child: Row(
                             children: [
                               Icon(EvaIcons.edit2Outline, size: 18, color: Colors.orange),
                               SizedBox(width: 10),
-                              Text('Edit Polling', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13)),
+                              Text(AppHelper.translate("edit_polling"), style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13)),
                             ],
                           ),
                         ),
@@ -567,14 +567,14 @@ class _PollingManagementScreenState extends State<PollingManagementScreen> {
                           enabled: false,
                           child: Divider(color: Theme.of(context).dividerColor.withOpacity(0.1), height: 1),
                         ),
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'delete',
                           child: Row(
                             children: [
                               Icon(EvaIcons.trash2Outline, size: 18, color: Colors.redAccent),
                               SizedBox(width: 10),
                               Text(
-                                'Delete',
+                                AppHelper.translate("delete_label"),
                                 style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w500, fontSize: 13),
                               ),
                             ],
@@ -593,7 +593,7 @@ class _PollingManagementScreenState extends State<PollingManagementScreen> {
                 onTap: () => SchedulerBinding.instance.addPostFrameCallback((_) => controller.loadMore()),
                 backgroundColor: Theme.of(context).scaffoldBackgroundColor,
                 borderRadius: BorderRadius.circular(20),
-                builder: (isHovered) => Text("Load More", style: TextStyle(color: Theme.of(context).primaryColor)),
+                builder: (isHovered) => Text(AppHelper.translate("load_more"), style: TextStyle(color: Theme.of(context).primaryColor)),
               ),
           ],
         ),

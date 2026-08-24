@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/models/marketplace/competition/stage_room_model.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 // 🔹 Sesuaikan path controller di bawah ini jika diperlukan:
 import '../controllers/matchmaking_controller.dart';
 
@@ -137,7 +138,7 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
                 TextButton.icon(
                   onPressed: () => context.pop(), // Menggunakan GoRouter Pop untuk kembali ke Stage Detail
                   icon: const Icon(Remix.arrow_left_line, size: 16),
-                  label: const Text('ABORT MISSION', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+                  label: Text(AppHelper.translate("abort_mission"), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
                   style: TextButton.styleFrom(foregroundColor: const Color(0xFFE56A63)),
                 ),
               ],

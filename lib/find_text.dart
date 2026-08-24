@@ -7,68 +7,107 @@ void main() async {
   // File tempat menyimpan hasil output
   final outputFile = File('daftar_text_hardcode.txt');
 
-  // Regex untuk mencari pola Text("...") atau Text('...')
-  final regex = RegExp(r"""Text\(\s*['"](.*?)['"]""");
+  // Regex 1: Untuk menangkap pola Text("..."), Text('...'), atau Text(r"...")
+  final regex = RegExp(r"""Text\(\s*r?['"](.*?)['"]""");
 
+  // Regex 2: Untuk memastikan string yang ditangkap mengandung SETIDAKNYA satu abjad (a-z atau A-Z)
+  final alphabetRegex = RegExp(r'[a-zA-Z]');
+
+  // Pengecekan awal keberadaan folder
   if (!directory.existsSync()) {
-    print('Folder lib/ tidak ditemukan. Pastikan Anda menjalankan script ini di root project Flutter.');
+    print('❌ Folder lib/ tidak ditemukan. Pastikan Anda menjalankan skrip ini di root project Flutter.');
     return;
   }
 
-  // Map untuk menyimpan sementara hasil { 'path_file': jumlah_hardcode }
-  final Map<String, int> fileResults = {};
+  // Map untuk menyimpan hasil { 'path_file': ['Teks 1', 'Teks 2', ...] }
+  final Map<String, List<String>> fileResults = {};
 
   int totalMatchCount = 0;
   int totalFilesWithHardcode = 0;
 
-  print('Mulai mencari Text hardcode dan menghitungnya per file...');
+  print('🔍 Mulai mencari Text hardcode (berisi kata/huruf) per file...');
 
-  // Looping semua file di dalam folder lib dan sub-foldernya
-  for (var entity in directory.listSync(recursive: true)) {
-    if (entity is File && entity.path.endsWith('.dart')) {
-      final lines = entity.readAsLinesSync();
-      int fileMatchCount = 0;
+  try {
+    // Looping semua file di dalam folder lib dan sub-foldernya secara asinkron
+    for (var entity in directory.listSync(recursive: true)) {
+      if (entity is File && entity.path.endsWith('.dart')) {
+        try {
+          // Membaca baris secara aman
+          final lines = entity.readAsLinesSync();
+          final List<String> capturedTextsInFile = [];
 
-      for (int i = 0; i < lines.length; i++) {
-        final line = lines[i];
+          for (final line in lines) {
+            // Abaikan baris jika sudah menggunakan AppHelper.translate
+            if (line.contains('AppHelper.translate')) continue;
 
-        // Cek apakah baris ini memiliki Text("...") tapi BUKAN AppHelper.translate
-        if (regex.hasMatch(line) && !line.contains('AppHelper.translate')) {
-          fileMatchCount++;
+            // Cari SEMUA kecocokan Text() dalam satu baris
+            final matches = regex.allMatches(line);
+
+            for (final match in matches) {
+              // Ambil teks yang ada di dalam tanda kutip
+              final capturedText = match.group(1) ?? '';
+
+              // BULLET-PROOF: Pastikan teks yang ditangkap memiliki setidaknya 1 huruf abjad.
+              if (alphabetRegex.hasMatch(capturedText)) {
+                capturedTextsInFile.add(capturedText);
+              }
+            }
+          }
+
+          // Jika ditemukan hardcode abjad, simpan Array-nya ke dalam Map
+          if (capturedTextsInFile.isNotEmpty) {
+            // Normalisasi path agar menggunakan '/' sebagai pemisah (cross-platform)
+            final normalizedPath = entity.path.replaceAll(r'\', '/');
+
+            fileResults[normalizedPath] = capturedTextsInFile;
+            totalMatchCount += capturedTextsInFile.length;
+            totalFilesWithHardcode++;
+          }
+        } catch (e) {
+          print('⚠️ Gagal membaca file (Mungkin encoding bukan UTF-8): ${entity.path}\nError: $e');
         }
       }
-
-      // Jika ditemukan hardcode, simpan ke dalam Map
-      if (fileMatchCount > 0) {
-        fileResults[entity.path] = fileMatchCount;
-        totalMatchCount += fileMatchCount;
-        totalFilesWithHardcode++;
-      }
     }
+  } catch (e) {
+    print('❌ Terjadi kesalahan saat membaca direktori lib: $e');
+    return;
   }
 
-  // Mengubah Map menjadi List dan MENGURUTKAN dari yang terbesar (descending)
-  final sortedResults = fileResults.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+  // Mengurutkan hasil berdasarkan PATH FILE secara alfabetis (A-Z)
+  final sortedResults = fileResults.entries.toList()..sort((a, b) => a.key.compareTo(b.key));
 
-  // Buka stream untuk menulis ke file .txt
-  final sink = outputFile.openWrite();
-  sink.writeln('=== DAFTAR FILE & JUMLAH TEXT HARDCODE (DIURUTKAN) ===');
-  sink.writeln('Waktu scan: ${DateTime.now()}\n');
+  print('📝 Menyimpan hasil ke ${outputFile.path}...');
 
-  // Menulis data yang sudah diurutkan ke dalam file
-  for (var entry in sortedResults) {
-    sink.writeln('${entry.key} -> ${entry.value} widget');
+  try {
+    // Buka stream untuk menulis ke file .txt
+    final sink = outputFile.openWrite();
+    sink.writeln('=== DAFTAR FILE & TEXT HARDCODE (DIURUTKAN BERDASARKAN PATH) ===');
+    sink.writeln('Waktu scan: ${DateTime.now()}\n');
+
+    // Menulis data yang sudah diurutkan ke dalam file
+    for (var entry in sortedResults) {
+      final path = entry.key;
+      final textArray = entry.value;
+
+      // Menulis path file dan jumlahnya
+      sink.writeln('$path -> ${textArray.length} widget');
+
+      // Menulis array kata tepat di bawah path-nya
+      final arrayFormatted = textArray.map((text) => '"$text"').join(', ');
+      sink.writeln('  [$arrayFormatted]\n'); // Tambahan spasi indentasi dan enter kosong agar mudah dibaca
+    }
+
+    // Tulis rekapitulasi di akhir file
+    sink.writeln('=== KESIMPULAN ===');
+    sink.writeln('Total File: $totalFilesWithHardcode file');
+    sink.writeln('Total Hardcode: $totalMatchCount widget Text');
+
+    // Tutup file stream
+    await sink.close();
+
+    print('✅ Selesai!');
+    print('📊 Ditemukan $totalMatchCount widget Text (berisi kata/huruf) yang masih hardcode di $totalFilesWithHardcode file.');
+  } catch (e) {
+    print('❌ Gagal menulis atau menyimpan ke file output: $e');
   }
-
-  // Tulis rekapitulasi di akhir file
-  sink.writeln('\n=== KESIMPULAN ===');
-  sink.writeln('Total File: $totalFilesWithHardcode file');
-  sink.writeln('Total Hardcode: $totalMatchCount widget Text');
-
-  // Tutup file stream
-  await sink.close();
-
-  print('Selesai!');
-  print('Ditemukan $totalMatchCount widget Text yang masih hardcode di $totalFilesWithHardcode file.');
-  print('Daftar lengkap telah disimpan ke dalam file: ${outputFile.path}');
 }

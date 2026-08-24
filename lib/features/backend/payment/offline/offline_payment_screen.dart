@@ -135,7 +135,7 @@ class _OfflinePaymentScreenState extends State<OfflinePaymentScreen> {
     return Scaffold(
       backgroundColor: backgroundColor,
       appBar: AppBar(
-        title: const Text("Offline Payment"),
+        title: Text(AppHelper.translate("offline_payment")),
         backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
@@ -265,11 +265,10 @@ class _OfflinePaymentScreenState extends State<OfflinePaymentScreen> {
                             onTap: _handleDownloadReceipt, // Calls the new helper
                             builder: (_) => Row(
                               mainAxisAlignment: MainAxisAlignment.center,
-                              children: const [
+                              children: [
                                 Icon(Icons.lock_outline, color: Colors.white, size: 20),
                                 SizedBox(width: 8),
-                                Text(
-                                  "Download Official Receipt",
+                                Text(AppHelper.translate("download_official_receipt"),
                                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
                                 ),
                               ],
@@ -284,7 +283,7 @@ class _OfflinePaymentScreenState extends State<OfflinePaymentScreen> {
           Center(
             child: TextButton(
               onPressed: () => context.go(AppUrl.billing),
-              child: Text("Cancel", style: TextStyle(color: Colors.grey[600])),
+              child: Text(AppHelper.translate("cancel"), style: TextStyle(color: Colors.grey[600])),
             ),
           ),
           const SizedBox(height: 30),

@@ -7,6 +7,7 @@ import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/cloud_function_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:universal_web/web.dart' as web;
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -135,7 +136,7 @@ class _XenditPaymentScreenState extends State<XenditPaymentScreen> {
     // On Mobile, we show the WebView
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Xendit Payment"),
+        title: Text(AppHelper.translate("xendit_payment")),
         leading: IconButton(
           icon: const Icon(Icons.close),
           onPressed: () => Navigator.pop(context, false),
@@ -152,13 +153,13 @@ class _XenditPaymentScreenState extends State<XenditPaymentScreen> {
                   children: [
                     const Icon(Icons.error_outline, color: Colors.red, size: 48),
                     const SizedBox(height: 16),
-                    Text("Error", style: Theme.of(context).textTheme.titleMedium),
+                    Text(AppHelper.translate("error_label"), style: Theme.of(context).textTheme.titleMedium),
                     const SizedBox(height: 8),
                     Text(_errorMessage!, textAlign: TextAlign.center),
                     const SizedBox(height: 24),
                     DynamicButton(
                       onTap: () => Navigator.pop(context, false),
-                      builder: (_) => const Text("Close", style: TextStyle(color: Colors.white)),
+                      builder: (_) => Text(AppHelper.translate("close_en"), style: TextStyle(color: Colors.white)),
                     ),
                   ],
                 ),

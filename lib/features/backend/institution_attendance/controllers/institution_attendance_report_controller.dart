@@ -11,6 +11,7 @@ import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/models/institution_attendance/institution_attendance_recap_model.dart';
 
@@ -394,7 +395,7 @@ class InstitutionAttendanceReportController extends GetxController {
 
   Future<void> exportToExcel() async {
     if (filteredStudentDetails.isEmpty) {
-      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Tidak ada data untuk diekspor')));
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppHelper.translate("no_data_to_export"))));
       return;
     }
 
@@ -535,11 +536,11 @@ class InstitutionAttendanceReportController extends GetxController {
         } else {
           await FileSaver.instance.saveAs(name: fileName, bytes: uint8list, fileExtension: 'xlsx', mimeType: MimeType.microsoftExcel);
         }
-        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('File Excel berhasil diekspor!'), backgroundColor: Colors.green));
+        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppHelper.translate("excel_exported_successfully")), backgroundColor: Colors.green));
       }
     } catch (e) {
       debugPrint("Export Error: $e");
-      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Gagal mengekspor file Excel.'), backgroundColor: Colors.red));
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppHelper.translate("failed_export_excel")), backgroundColor: Colors.red));
     } finally {
       isExporting.value = false;
     }

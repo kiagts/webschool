@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 class SubjectSelectBottomSheet extends StatefulWidget {
   final List<SubjectModel> subjects;
@@ -134,7 +135,7 @@ class _SubjectSelectBottomSheetState extends State<SubjectSelectBottomSheet> {
             child: _filteredSubjects.isEmpty
                 ? Padding(
                     padding: const EdgeInsets.all(32.0),
-                    child: Text("No subjects available", style: TextStyle(color: theme.disabledColor)),
+                    child: Text(AppHelper.translate("no_subjects_available"), style: TextStyle(color: theme.disabledColor)),
                   )
                 : ListView.separated(
                     shrinkWrap: true,

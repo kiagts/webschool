@@ -370,7 +370,7 @@ class _CoCurriculumDetailScreenState extends State<CoCurriculumDetailScreen> wit
                 children: [
                   Icon(Remix.book_3_line, size: 48, color: _textSub.withOpacity(0.3)),
                   const SizedBox(height: 12),
-                  Text("No curriculum materials added yet.", style: TextStyle(fontSize: 12, color: _textSub)),
+                  Text(AppHelper.translate("no_curriculum_materials"), style: TextStyle(fontSize: 12, color: _textSub)),
                 ],
               ),
             ),
@@ -547,7 +547,7 @@ class _CoCurriculumDetailScreenState extends State<CoCurriculumDetailScreen> wit
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text("Enter student email address to invite them to this co-curriculum.", style: TextStyle(fontSize: 12, color: _textSub)),
+            Text(AppHelper.translate("enter_student_email_invite"), style: TextStyle(fontSize: 12, color: _textSub)),
             const SizedBox(height: 16),
             TextField(
               controller: emailController,

@@ -365,7 +365,7 @@ class _CoCurriculumDashboardScreenState extends State<CoCurriculumDashboardScree
               return Padding(
                 padding: const EdgeInsets.all(24.0),
                 child: Center(
-                  child: Text("No activities available.", style: TextStyle(color: theme.disabledColor)),
+                  child: Text(AppHelper.translate("no_activities_available"), style: TextStyle(color: theme.disabledColor)),
                 ),
               );
             }
@@ -409,7 +409,7 @@ class _CoCurriculumDashboardScreenState extends State<CoCurriculumDashboardScree
                                   style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: theme.colorScheme.onSurface),
                                 ),
                                 const SizedBox(height: 2),
-                                Text('${item.category} • ${item.participantsCount} Students', style: TextStyle(color: theme.disabledColor, fontSize: 11)),
+                                Text(AppHelper.translate("category_participants_count", args: [item.category.toString(), item.participantsCount.toString()]), style: TextStyle(color: theme.disabledColor, fontSize: 11)),
                               ],
                             ),
                           ),
@@ -455,7 +455,7 @@ class _CoCurriculumDashboardScreenState extends State<CoCurriculumDashboardScree
               return Padding(
                 padding: const EdgeInsets.all(24.0),
                 child: Center(
-                  child: Text("No upcoming events.", style: TextStyle(color: theme.disabledColor)),
+                  child: Text(AppHelper.translate("no_upcoming_events"), style: TextStyle(color: theme.disabledColor)),
                 ),
               );
             }
@@ -534,7 +534,7 @@ class _CoCurriculumDashboardScreenState extends State<CoCurriculumDashboardScree
               return Padding(
                 padding: const EdgeInsets.all(24.0),
                 child: Center(
-                  child: Text("No achievements yet.", style: TextStyle(color: theme.disabledColor)),
+                  child: Text(AppHelper.translate("no_achievements_yet"), style: TextStyle(color: theme.disabledColor)),
                 ),
               );
             }
@@ -597,7 +597,7 @@ class _CoCurriculumDashboardScreenState extends State<CoCurriculumDashboardScree
               return Padding(
                 padding: const EdgeInsets.all(24.0),
                 child: Center(
-                  child: Text("No schedule today.", style: TextStyle(color: theme.disabledColor)),
+                  child: Text(AppHelper.translate("no_schedule_today"), style: TextStyle(color: theme.disabledColor)),
                 ),
               );
             }
@@ -658,7 +658,7 @@ class _CoCurriculumDashboardScreenState extends State<CoCurriculumDashboardScree
               return Padding(
                 padding: const EdgeInsets.all(24.0),
                 child: Center(
-                  child: Text("No recent tasks.", style: TextStyle(color: theme.disabledColor)),
+                  child: Text(AppHelper.translate("no_recent_tasks"), style: TextStyle(color: theme.disabledColor)),
                 ),
               );
             }
@@ -724,7 +724,7 @@ class _CoCurriculumDashboardScreenState extends State<CoCurriculumDashboardScree
             return Center(
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 40),
-                child: Text("No Data", style: TextStyle(color: theme.disabledColor)),
+                child: Text(AppHelper.translate("no_data"), style: TextStyle(color: theme.disabledColor)),
               ),
             );
           }
@@ -748,7 +748,7 @@ class _CoCurriculumDashboardScreenState extends State<CoCurriculumDashboardScree
                       total.toString(),
                       style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
                     ),
-                    Text("Total", style: TextStyle(fontSize: 11, color: theme.disabledColor)),
+                    Text(AppHelper.translate("total"), style: TextStyle(fontSize: 11, color: theme.disabledColor)),
                   ],
                 ),
               ],
@@ -820,7 +820,7 @@ class _CoCurriculumDashboardScreenState extends State<CoCurriculumDashboardScree
                     "$displayValue%",
                     style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF51C790)),
                   ),
-                  Text("Present", style: TextStyle(fontSize: 11, color: theme.disabledColor)),
+                  Text(AppHelper.translate("present"), style: TextStyle(fontSize: 11, color: theme.disabledColor)),
                 ],
               ),
             ],
@@ -871,7 +871,7 @@ class _CoCurriculumDashboardScreenState extends State<CoCurriculumDashboardScree
                     score.toStringAsFixed(2),
                     style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFF6C91F2)),
                   ),
-                  Text("Avg Score", style: TextStyle(fontSize: 11, color: theme.disabledColor)),
+                  Text(AppHelper.translate("avg_score"), style: TextStyle(fontSize: 11, color: theme.disabledColor)),
                 ],
               ),
             ],

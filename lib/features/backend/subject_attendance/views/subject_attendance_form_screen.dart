@@ -908,7 +908,7 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
                           style: TextStyle(fontWeight: FontWeight.bold, color: !isAvailable ? _subtleText.withOpacity(0.5) : Theme.of(context).colorScheme.onSurface),
                         ),
                         const SizedBox(width: 8),
-                        Text('(${timeRange.format(context)})', style: TextStyle(color: !isAvailable ? _subtleText.withOpacity(0.5) : _subtleText, fontSize: 13)),
+                        Text(AppHelper.translate("time_range_format", args: [timeRange.format(context).toString()]), style: TextStyle(color: !isAvailable ? _subtleText.withOpacity(0.5) : _subtleText, fontSize: 13)),
                       ],
                     ),
                   ),

@@ -318,8 +318,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text(
-              'Tutup',
+            child: Text(AppHelper.translate("close"),
               style: TextStyle(color: _textMain, fontSize: 13, fontWeight: FontWeight.w600),
             ),
           ),
@@ -418,7 +417,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
               // PERBAIKAN: Tutup menggunakan dialogContext
               Navigator.pop(dialogContext);
             },
-            child: const Text('Buang (Discard)', style: TextStyle(color: Colors.redAccent, fontSize: 13)),
+            child: Text(AppHelper.translate("discard_label"), style: TextStyle(color: Colors.redAccent, fontSize: 13)),
           ),
           Obx(
             () => DynamicButton(

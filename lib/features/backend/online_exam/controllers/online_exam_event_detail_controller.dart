@@ -9,6 +9,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/models/setting/institution_setting_model.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
@@ -366,7 +367,7 @@ class OnlineExamEventDetailController extends GetxController {
                   width: 35,
                   height: 35,
                   alignment: pw.Alignment.center,
-                  child: schoolLogoProvider != null ? pw.Image(schoolLogoProvider, fit: pw.BoxFit.contain) : pw.Text("LOGO", style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey)),
+                  child: schoolLogoProvider != null ? pw.Image(schoolLogoProvider, fit: pw.BoxFit.contain) : pw.Text(AppHelper.translate("logo_label"), style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey)),
                 ),
                 pw.SizedBox(width: 8),
                 pw.Expanded(
@@ -732,11 +733,14 @@ class OnlineExamEventDetailController extends GetxController {
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
                     pw.Center(
-                      child: pw.Text("LAPORAN HASIL UJIAN ONLINE", style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
+                      child: pw.Text(AppHelper.translate("online_exam_report"), style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
                     ),
                     pw.SizedBox(height: 4),
                     pw.Center(
-                      child: pw.Text("${currentEvent.title} | ${schoolName.toUpperCase()}", style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
+                      child: pw.Text(
+                        AppHelper.translate("event_school_name", args: [currentEvent.title.toString(), schoolName.toUpperCase().toString()]),
+                        style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold),
+                      ),
                     ),
                     pw.SizedBox(height: 16),
                     pw.Row(
@@ -745,11 +749,20 @@ class OnlineExamEventDetailController extends GetxController {
                         pw.Column(
                           crossAxisAlignment: pw.CrossAxisAlignment.start,
                           children: [
-                            pw.Text('Kelas              : ${classroom.name}', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),
-                            pw.Text('Mata Pelajaran : ${examModel.title}', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),
+                            pw.Text(
+                              AppHelper.translate("class_name_format", args: [classroom.name.toString()]),
+                              style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold),
+                            ),
+                            pw.Text(
+                              AppHelper.translate("subject_name", args: [examModel.title.toString()]),
+                              style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold),
+                            ),
                           ],
                         ),
-                        pw.Text('Dicetak pada: $timestamp', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
+                        pw.Text(
+                          AppHelper.translate("printed_on", args: [timestamp.toString()]),
+                          style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
+                        ),
                       ],
                     ),
                     pw.SizedBox(height: 12),
@@ -760,7 +773,10 @@ class OnlineExamEventDetailController extends GetxController {
                 return pw.Container(
                   alignment: pw.Alignment.centerRight,
                   margin: const pw.EdgeInsets.only(top: 16),
-                  child: pw.Text('Halaman ${context.pageNumber} dari ${context.pagesCount}', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey)),
+                  child: pw.Text(
+                    AppHelper.translate("page_of_page", args: [context.pageNumber.toString(), context.pagesCount.toString()]),
+                    style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey),
+                  ),
                 );
               },
               build: (pw.Context context) {
@@ -793,7 +809,7 @@ class OnlineExamEventDetailController extends GetxController {
                         return [
                           '${index + 1}',
                           student.name ?? '-',
-                          pw.Text('BELUM MULAI', style: const pw.TextStyle(fontSize: 5), textAlign: pw.TextAlign.center),
+                          pw.Text(AppHelper.translate("not_started_yet"), style: const pw.TextStyle(fontSize: 5), textAlign: pw.TextAlign.center),
                           '-',
                           '-',
                           '-',

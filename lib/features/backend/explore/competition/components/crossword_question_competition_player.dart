@@ -10,6 +10,7 @@ import 'package:skulhub/models/public_question/public_question_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/view_public_question_content.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:word_search_safety/word_search_safety.dart';
 import '../controllers/competition_player_controller.dart';
@@ -428,7 +429,10 @@ class _CrosswordQuestionCompetitionPlayerState extends State<CrosswordQuestionCo
                 "EXTRACTED DATA:",
                 style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.grey),
               ),
-              Text("${userSelectedAnswers.length} / $maxAllowedAnswers", style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+              Text(
+                AppHelper.translate("answers_out_of_max", args: [userSelectedAnswers.length.toString(), maxAllowedAnswers.toString()]),
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -441,7 +445,7 @@ class _CrosswordQuestionCompetitionPlayerState extends State<CrosswordQuestionCo
                   spacing: 8,
                   runSpacing: 8,
                   children: solvedWordsDisplay.isEmpty
-                      ? [Text("Matrix empty.", style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 11))]
+                      ? [Text(AppHelper.translate("matrix_empty"), style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 11))]
                       : solvedWordsDisplay.map((data) {
                           return Material(
                             color: Colors.transparent,

@@ -516,8 +516,7 @@ class _OnlineExamQuestionManagementScreenState extends State<OnlineExamQuestionM
               padding: const EdgeInsets.all(16.0),
               child: DynamicButton(
                 onTap: () => _controller.loadMoreAddedQuestions(),
-                builder: (isHovered) => const Text(
-                  "Load More",
+                builder: (isHovered) => Text(AppHelper.translate("load_more"),
                   style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
                 ),
                 minimumSize: const Size(100, 36),
@@ -603,7 +602,7 @@ class _OnlineExamQuestionManagementScreenState extends State<OnlineExamQuestionM
           Center(
             child: Padding(
               padding: const EdgeInsets.all(40.0),
-              child: Text("No matches found for your search.", style: TextStyle(color: theme.disabledColor, fontSize: 13)),
+              child: Text(AppHelper.translate("no_matches_found"), style: TextStyle(color: theme.disabledColor, fontSize: 13)),
             ),
           ),
 
@@ -613,8 +612,7 @@ class _OnlineExamQuestionManagementScreenState extends State<OnlineExamQuestionM
               padding: const EdgeInsets.all(16.0),
               child: DynamicButton(
                 onTap: () => _controller.loadMore(),
-                builder: (isHovered) => const Text(
-                  "Load More",
+                builder: (isHovered) => Text(AppHelper.translate("load_more"),
                   style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
                 ),
                 minimumSize: const Size(100, 36),

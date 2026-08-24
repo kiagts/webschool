@@ -6,6 +6,7 @@ import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import '../controllers/attendance_setting_controller.dart';
 
@@ -81,7 +82,7 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text("Aturan & Jam Kerja", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: Text(AppHelper.translate("rules_working_hours"), style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         elevation: 0,
         backgroundColor: theme.scaffoldBackgroundColor,
         foregroundColor: theme.colorScheme.onSurface,
@@ -100,10 +101,10 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
                   backgroundColor: theme.primaryColor,
                   borderRadius: BorderRadius.circular(10),
                   isLoading: controller.isSaving.value,
-                  builder: (isHovered) => const Padding(
+                  builder: (isHovered) => Padding(
                     padding: EdgeInsets.symmetric(horizontal: 12.0),
                     child: Text(
-                      "Simpan Perubahan",
+                      AppHelper.translate("save_changes_id"),
                       style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
                     ),
                   ),

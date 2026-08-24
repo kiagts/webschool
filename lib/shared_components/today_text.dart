@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 class TodayText extends StatelessWidget {
   const TodayText({super.key});
@@ -11,7 +12,7 @@ class TodayText extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text("Today", style: Theme.of(context).textTheme.bodySmall),
+          Text(AppHelper.translate("today_label"), style: Theme.of(context).textTheme.bodySmall),
           Text(DateFormat.yMMMEd().format(DateTime.now())),
         ],
       ),

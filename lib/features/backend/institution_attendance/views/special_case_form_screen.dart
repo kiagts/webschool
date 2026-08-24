@@ -214,11 +214,11 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
                   "Tipe Pengecualian",
                   controller.selectedType,
                   [
-                    const DropdownMenuItem(value: 'holiday', child: Text("Hari Libur")),
-                    const DropdownMenuItem(value: 'early_dismissal', child: Text("Pulang Cepat")),
-                    const DropdownMenuItem(value: 'late_start', child: Text("Masuk Terlambat")),
-                    const DropdownMenuItem(value: 'special_hours', child: Text("Jam Khusus")),
-                    const DropdownMenuItem(value: 'other', child: Text("Lainnya")),
+                    DropdownMenuItem(value: 'holiday', child: Text(AppHelper.translate("holiday_label"))),
+                    DropdownMenuItem(value: 'early_dismissal', child: Text(AppHelper.translate("early_leave"))),
+                    DropdownMenuItem(value: 'late_start', child: Text(AppHelper.translate("late_arrival"))),
+                    DropdownMenuItem(value: 'special_hours', child: Text(AppHelper.translate("special_hours"))),
+                    DropdownMenuItem(value: 'other', child: Text(AppHelper.translate("others_label"))),
                   ],
                   textSub: textSub,
                   inputBg: inputBg,
@@ -232,10 +232,10 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
                   "Target Peserta",
                   controller.selectedParticipant,
                   [
-                    const DropdownMenuItem(value: 'all', child: Text("Semua (Guru & Siswa)")),
-                    const DropdownMenuItem(value: 'teacher', child: Text("Hanya Guru")),
-                    const DropdownMenuItem(value: 'student', child: Text("Hanya Siswa")),
-                    const DropdownMenuItem(value: 'classroom', child: Text("Kelas Spesifik")),
+                    DropdownMenuItem(value: 'all', child: Text(AppHelper.translate("all_teachers_students"))),
+                    DropdownMenuItem(value: 'teacher', child: Text(AppHelper.translate("only_teachers"))),
+                    DropdownMenuItem(value: 'student', child: Text(AppHelper.translate("only_students"))),
+                    DropdownMenuItem(value: 'classroom', child: Text(AppHelper.translate("specific_class"))),
                   ],
                   textSub: textSub,
                   inputBg: inputBg,
@@ -255,7 +255,7 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
               children: [
                 const SizedBox(height: 16),
                 Text(
-                  "Pilih Kelas",
+                  AppHelper.translate("select_class"),
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.3),
                 ),
                 const SizedBox(height: 8),
@@ -265,7 +265,7 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
                     child: SizedBox(height: 20, width: 20, child: LoadingAnimationWidget()),
                   )
                 else if (controller.availableClasses.isEmpty)
-                  Text("Tidak ada kelas yang tersedia.", style: TextStyle(fontSize: 12, color: textSub))
+                  Text(AppHelper.translate("no_classes_available"), style: TextStyle(fontSize: 12, color: textSub))
                 else
                   Wrap(
                     spacing: 8,
@@ -353,7 +353,7 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
             style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textMain),
           ),
           const SizedBox(height: 2),
-          Text("Kosongkan jika ingin mengikuti pengaturan master sekolah.", style: TextStyle(fontSize: 11, color: textSub)),
+          Text(AppHelper.translate("leave_blank_for_master_settings"), style: TextStyle(fontSize: 11, color: textSub)),
           const SizedBox(height: 16),
 
           // Toleransi Absen Masuk
@@ -454,7 +454,7 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
                         style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textMain),
                       ),
                       const SizedBox(height: 2),
-                      Text("Jika aktif, scanner absen reguler tetap bisa digunakan.", style: TextStyle(fontSize: 11, color: textSub)),
+                      Text(AppHelper.translate("regular_scanner_can_be_used"), style: TextStyle(fontSize: 11, color: textSub)),
                     ],
                   ),
                 ),

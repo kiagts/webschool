@@ -10,6 +10,7 @@ import 'package:skulhub/models/online_exam/exam_result_model.dart';
 import 'package:skulhub/models/question/question_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/view_question_content.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:word_search_safety/word_search_safety.dart';
 
@@ -288,19 +289,19 @@ class _CrosswordQuestionExamPlayerState extends State<CrosswordQuestionExamPlaye
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text("Delete Word"),
+        title: Text(AppHelper.translate("delete_word")),
         content: Text("Do you want to remove '${word.toUpperCase()}' from your answers?"),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text("Cancel"),
+            child: Text(AppHelper.translate("cancel")),
           ),
           TextButton(
             onPressed: () {
               deleteWord(word);
               Navigator.pop(context);
             },
-            child: const Text("Delete", style: TextStyle(color: Colors.red)),
+            child: Text(AppHelper.translate("delete_label"), style: TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -435,7 +436,7 @@ class _CrosswordQuestionExamPlayerState extends State<CrosswordQuestionExamPlaye
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
               ),
               Text(
-                "${userSelectedAnswers.length} / $maxAllowedAnswers",
+                AppHelper.translate("answers_out_of_max", args: [userSelectedAnswers.length.toString(), maxAllowedAnswers.toString()]),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
@@ -451,7 +452,7 @@ class _CrosswordQuestionExamPlayerState extends State<CrosswordQuestionExamPlaye
                   spacing: 8,
                   runSpacing: 8,
                   children: solvedWordsDisplay.isEmpty
-                      ? [Text("No words selected yet.", style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12))]
+                      ? [Text(AppHelper.translate("no_words_selected"), style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12))]
                       : solvedWordsDisplay.map((data) {
                           return Material(
                             color: Colors.transparent,

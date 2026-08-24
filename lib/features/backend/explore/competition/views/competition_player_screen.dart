@@ -14,6 +14,7 @@ import 'package:skulhub/models/public_question/public_question_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/side_sheet.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:universal_platform/universal_platform.dart';
 
 import '../components/crossword_question_competition_player.dart';
@@ -236,17 +237,17 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
             children: [
               Icon(Remix.camera_off_line, color: _redSoft, size: 24),
               const SizedBox(width: 10),
-              const Text("Kamera Ditolak", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              Text(AppHelper.translate("camera_denied"), style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
             ],
           ),
-          content: const Text("Misi ini mewajibkan protokol pengawasan AI. Akses kamera mutlak diperlukan.", style: TextStyle(height: 1.5, fontSize: 13)),
+          content: Text(AppHelper.translate("ai_protocol_required"), style: TextStyle(height: 1.5, fontSize: 13)),
           actions: [
             TextButton(
               onPressed: () {
                 Navigator.pop(context);
                 openAppSettings();
               },
-              child: const Text("Pengaturan"),
+              child: Text(AppHelper.translate("settings_id")),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
@@ -257,7 +258,7 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
                 Navigator.pop(context);
                 _initProctoringIfNeeded();
               },
-              child: const Text("Cek Ulang", style: TextStyle(color: Colors.white)),
+              child: Text(AppHelper.translate("recheck_id"), style: TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -389,7 +390,7 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
             final questions = controller.activeResult.value?.questionIds ?? [];
             if (questions.isEmpty)
               return Center(
-                child: Text('No questions deployed.', style: TextStyle(color: Theme.of(context).disabledColor)),
+                child: Text(AppHelper.translate("no_questions_deployed"), style: TextStyle(color: Theme.of(context).disabledColor)),
               );
 
             return Center(
@@ -507,7 +508,7 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
       case QuestionType.crossWord:
         return CrosswordQuestionCompetitionPlayer(key: ValueKey(question.id), question: question, controller: controller);
       default:
-        return const Center(child: Text('Interface protocol missing.', style: TextStyle(fontSize: 12)));
+        return Center(child: Text(AppHelper.translate("interface_protocol_missing"), style: TextStyle(fontSize: 12)));
     }
   }
 
@@ -617,7 +618,7 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
                       onPressed: controller.previous,
                       style: TextButton.styleFrom(foregroundColor: Theme.of(context).disabledColor),
                       icon: const Icon(EvaIcons.arrowIosBack, size: 16),
-                      label: const Text("PREV", style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, letterSpacing: 0.5)),
+                      label: Text(AppHelper.translate("prev"), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, letterSpacing: 0.5)),
                     ),
                   const SizedBox(width: 8),
 
@@ -631,9 +632,9 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
                       onPressed: controller.next,
-                      child: const Row(
+                      child: Row(
                         children: [
-                          Text('NEXT', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, letterSpacing: 0.5)),
+                          Text(AppHelper.translate("next"), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, letterSpacing: 0.5)),
                           SizedBox(width: 6),
                           Icon(EvaIcons.arrowIosForward, size: 16),
                         ],
@@ -649,7 +650,7 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
                       onPressed: controller.isSubmitting.value ? null : () => _showSubmitWarning(),
-                      child: controller.isSubmitting.value ? LoadingAnimationWidget() : const Text('TRANSMIT', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, letterSpacing: 0.5)),
+                      child: controller.isSubmitting.value ? LoadingAnimationWidget() : Text(AppHelper.translate("transmit"), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, letterSpacing: 0.5)),
                     ),
                 ],
               ),
@@ -699,7 +700,7 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
               children: [
                 Icon(Remix.radar_line, color: _primarySoft, size: 40),
                 const SizedBox(height: 16),
-                const Text('TRANSMIT DATA?', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                Text(AppHelper.translate("transmit_data_confirm"), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
                 Text(
                   'Ensure all fragments are answered. Once transmitted, you cannot return to this terminal.',
@@ -717,7 +718,7 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         ),
                         onPressed: () => ctx.pop(),
-                        child: const Text('REVIEW', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                        child: Text(AppHelper.translate("review"), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -733,7 +734,7 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
                           ctx.pop();
                           controller.submitExam();
                         },
-                        child: const Text('CONFIRM', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                        child: Text(AppHelper.translate("confirm_upper"), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
                       ),
                     ),
                   ],

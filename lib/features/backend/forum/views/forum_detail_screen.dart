@@ -520,7 +520,7 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
                 style: body.copyWith(fontSize: 13, fontWeight: FontWeight.w700, color: Theme.of(context).textTheme.bodyLarge?.color),
               ),
               const SizedBox(height: 2),
-              Text('Asked ${formatDate(post.createdAt ?? Timestamp.now())}', style: body.copyWith(fontSize: 11, color: textMuted)),
+              Text(AppHelper.translate("asked_date", args: [formatDate(post.createdAt ?? Timestamp.now()).toString()]), style: body.copyWith(fontSize: 11, color: textMuted)),
             ],
           ),
           const SizedBox(width: 12),
@@ -547,7 +547,7 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
           children: [
             Padding(
               padding: EdgeInsets.only(left: isMobile ? 12.0 : 0),
-              child: Obx(() => Text('${replyController.totalAnswers.value} Answers', style: body.copyWith(fontSize: 18, fontWeight: FontWeight.bold))),
+              child: Obx(() => Text(AppHelper.translate("answers_count", args: [replyController.totalAnswers.value.toString()]), style: body.copyWith(fontSize: 18, fontWeight: FontWeight.bold))),
             ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
@@ -871,7 +871,7 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
             disabledColor: Colors.grey.shade300,
           ),
           if (!isMobile) _buildPageNumbers(),
-          if (isMobile) Text('${replyController.currentPage.value} / ${replyController.totalPages.value}', style: body),
+          if (isMobile) Text(AppHelper.translate("page_out_of_total", args: [replyController.currentPage.value.toString(), replyController.totalPages.value.toString()]), style: body),
           IconButton(
             onPressed: replyController.currentPage.value < replyController.totalPages.value ? () => replyController.fetchReplies(widget.postId, page: replyController.currentPage.value + 1, limit: _answersPerPage) : null,
             icon: const Icon(EvaIcons.chevronRight),

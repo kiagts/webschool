@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:percent_indicator/percent_indicator.dart';
 import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 class ProgressReportCardData {
   final double percent;
@@ -89,7 +90,7 @@ class _Indicator extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text("${percent * 100} %", style: const TextStyle(fontWeight: FontWeight.bold)),
-          const Text("Completed", style: TextStyle(fontWeight: FontWeight.w300, fontSize: 12)),
+          Text(AppHelper.translate("completed_label"), style: TextStyle(fontWeight: FontWeight.w300, fontSize: 12)),
         ],
       ),
       progressColor: Colors.white,

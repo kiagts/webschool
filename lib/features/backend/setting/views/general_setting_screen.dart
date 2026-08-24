@@ -182,7 +182,7 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
                     await Clipboard.setData(ClipboardData(text: controller.institutionIdController.text));
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Institution ID berhasil disalin!')),
+                        SnackBar(content: Text(AppHelper.translate("institution_id_copied"))),
                       );
                     }
                   }

@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
 import '../../../../models/global_finance/global_payment_gateway_setting_model.dart';
@@ -188,7 +189,7 @@ class _GlobalCheckoutScreenState extends State<GlobalCheckoutScreen> {
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: borderColor),
         ),
-        child: Text("No payment methods available at the moment.", style: TextStyle(fontSize: 13, color: textSub)),
+        child: Text(AppHelper.translate("no_payment_methods"), style: TextStyle(fontSize: 13, color: textSub)),
       );
     }
 
@@ -301,7 +302,10 @@ class _GlobalCheckoutScreenState extends State<GlobalCheckoutScreen> {
                         "${bank.bankCode.toUpperCase()} - ${bank.accountNumber}",
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: textMain),
                       ),
-                      subtitle: Text("Holder: ${bank.accountHolderName}", style: TextStyle(fontSize: 11, color: textSub)),
+                      subtitle: Text(
+                        AppHelper.translate("holder_name", args: [bank.accountHolderName.toString()]),
+                        style: TextStyle(fontSize: 11, color: textSub),
+                      ),
                     );
                   }).toList(),
                 ],
@@ -325,7 +329,7 @@ class _GlobalCheckoutScreenState extends State<GlobalCheckoutScreen> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
               onPressed: controller.isProcessing.value ? null : () => controller.processCheckout(context),
-              child: controller.isProcessing.value ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : const Text("Proceed to Payment", style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+              child: controller.isProcessing.value ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : Text(AppHelper.translate("proceed_to_payment"), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
             );
           }),
         ),

@@ -9,6 +9,7 @@ import 'package:skulhub/shared_components/backend/widget/image_field_widget.dart
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/view_public_question_content.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
@@ -102,7 +103,7 @@ class _SubjectiveQuestionCompetitionPlayerState extends State<SubjectiveQuestion
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text("Upload Image Fragment", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 14)),
+              Text(AppHelper.translate("upload_image_fragment"), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 14)),
               const SizedBox(height: 24),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -317,7 +318,7 @@ class _SubjectiveQuestionCompetitionPlayerState extends State<SubjectiveQuestion
             child: ElevatedButton.icon(
               onPressed: uploadImage,
               icon: const Icon(Remix.upload_2_line, size: 16),
-              label: const Text("ENCRYPT & UPLOAD", style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
+              label: Text(AppHelper.translate("encrypt_upload"), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
               style: ElevatedButton.styleFrom(
                 backgroundColor: _primarySoft,
                 foregroundColor: Colors.white,

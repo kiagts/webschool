@@ -598,7 +598,7 @@ class _TextLessonFormScreenState extends State<TextLessonFormScreen> {
                   ],
                 ),
                 const SizedBox(height: 4),
-                Text('Allow students to tap words to see translations', style: TextStyle(fontSize: 11, color: textSub)),
+                Text(AppHelper.translate("allow_tap_words_translate"), style: TextStyle(fontSize: 11, color: textSub)),
               ],
             ),
             Obx(

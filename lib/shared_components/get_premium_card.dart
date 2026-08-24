@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/constans/assets_path.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 class GetPremiumCard extends StatelessWidget {
   const GetPremiumCard({required this.onPressed, this.backgroundColor, super.key});
@@ -44,8 +45,8 @@ class _Info extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.end,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text("Get\nPremium\nAccount", style: TextStyle(fontWeight: FontWeight.bold)),
-        Text("To add more members", style: Theme.of(context).textTheme.bodySmall),
+        Text(AppHelper.translate("get_premium_account"), style: TextStyle(fontWeight: FontWeight.bold)),
+        Text(AppHelper.translate("to_add_more_members"), style: Theme.of(context).textTheme.bodySmall),
       ],
     );
   }

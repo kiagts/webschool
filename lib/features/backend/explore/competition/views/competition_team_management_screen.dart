@@ -6,6 +6,7 @@ import 'package:skulhub/models/marketplace/competition/competition_team_model.da
 import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import '../controllers/competition_team_management_controller.dart';
 
@@ -100,7 +101,7 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
         backgroundColor: _primaryColor,
         foregroundColor: Colors.white,
         icon: const Icon(Remix.add_line, size: 18),
-        label: const Text('Generate Team', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+        label: Text(AppHelper.translate("generate_team"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
         onPressed: () => _showAddTeamDialog(),
       ),
       body: StreamBuilder<List<CompetitionTeamModel>>(
@@ -118,7 +119,7 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
             } else if (snapshot.hasError) {
               contentSliver = SliverFillRemaining(
                 child: Center(
-                  child: Text('Error: ${snapshot.error}', style: TextStyle(color: _textSub)),
+                  child: Text(AppHelper.translate("error_snapshot", args: [snapshot.error.toString()]), style: TextStyle(color: _textSub)),
                 ),
               );
             } else if (filter == 'ORPHANED') {
@@ -129,7 +130,7 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
               if (orphanedList.isEmpty) {
                 contentSliver = SliverFillRemaining(
                   child: Center(
-                    child: Text('Tidak ada peserta tanpa regu.', style: TextStyle(fontSize: 12, color: _textSub)),
+                    child: Text(AppHelper.translate("no_participant_without_squad"), style: TextStyle(fontSize: 12, color: _textSub)),
                   ),
                 );
               } else {
@@ -164,7 +165,7 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
               if (filteredTeams.isEmpty) {
                 contentSliver = SliverFillRemaining(
                   child: Center(
-                    child: Text('Tidak ada regu yang cocok dengan pencarian.', style: TextStyle(fontSize: 12, color: _textSub)),
+                    child: Text(AppHelper.translate("no_squad_match"), style: TextStyle(fontSize: 12, color: _textSub)),
                   ),
                 );
               } else {
@@ -464,7 +465,7 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _textMain),
                 ),
                 const SizedBox(height: 8),
-                Text('Sistem akan secara otomatis men-generate nama regu menggunakan kombinasi kode alfanumerik yang unik.', style: TextStyle(fontSize: 11, color: _textSub)),
+                Text(AppHelper.translate("auto_generate_squad_name"), style: TextStyle(fontSize: 11, color: _textSub)),
                 const SizedBox(height: 24),
                 Row(
                   children: [
@@ -535,7 +536,7 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
                         'Auto-Assign Participants',
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _textMain),
                       ),
-                      subtitle: Text('Otomatis distribusikan peserta tanpa regu.', style: TextStyle(fontSize: 11, color: _textSub)),
+                      subtitle: Text(AppHelper.translate("auto_distribute_participants_squad"), style: TextStyle(fontSize: 11, color: _textSub)),
                       onChanged: (val) => controller.isAutoAssign.value = val ?? false,
                     ),
                   ),
@@ -547,7 +548,7 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
                     TextButton(
                       onPressed: () => Navigator.pop(ctx),
                       child: Text(
-                        'Batal',
+                        AppHelper.translate("cancel_id"),
                         style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, fontSize: 12),
                       ),
                     ),
@@ -606,7 +607,7 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
                 ],
               ),
               const SizedBox(height: 16),
-              Text('Tindakan ini akan menyetujui (Approve) semua regu pada tahap ini sekaligus. Pastikan komposisi setiap regu sudah final sebelum melanjutkan.', style: TextStyle(fontSize: 12, color: _textSub, height: 1.5)),
+              Text(AppHelper.translate("approve_all_squads_confirm"), style: TextStyle(fontSize: 12, color: _textSub, height: 1.5)),
               const SizedBox(height: 24),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
@@ -614,7 +615,7 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
                   TextButton(
                     onPressed: () => Navigator.pop(ctx),
                     child: Text(
-                      'Batal',
+                      AppHelper.translate("cancel_id"),
                       style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, fontSize: 12),
                     ),
                   ),
@@ -946,13 +947,13 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
             },
             itemBuilder: (context) => [
               if (!isLeader)
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'leader',
                   child: Row(
                     children: [
                       Icon(Remix.vip_crown_line, size: 14),
                       SizedBox(width: 10),
-                      Text('Jadikan Ketua', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                      Text(AppHelper.translate("make_leader"), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
                     ],
                   ),
                 ),
@@ -1012,7 +1013,7 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
                   TextButton(
                     onPressed: () => Navigator.pop(ctx),
                     child: Text(
-                      'Batal',
+                      AppHelper.translate("cancel_id"),
                       style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, fontSize: 12),
                     ),
                   ),
@@ -1077,7 +1078,7 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
                   TextButton(
                     onPressed: () => Navigator.pop(ctx),
                     child: Text(
-                      'Batal',
+                      AppHelper.translate("cancel_id"),
                       style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, fontSize: 12),
                     ),
                   ),
@@ -1173,7 +1174,10 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _textMain),
               ),
               const SizedBox(height: 16),
-              Text('Apakah Anda yakin ingin mengubah status regu ini menjadi ${newStatus.name.toUpperCase()}?', style: TextStyle(fontSize: 12, color: _textSub, height: 1.5)),
+              Text(
+                AppHelper.translate("change_squad_status_confirm", args: [newStatus.name.toUpperCase().toString()]),
+                style: TextStyle(fontSize: 12, color: _textSub, height: 1.5),
+              ),
               const SizedBox(height: 24),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
@@ -1181,7 +1185,7 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
                   TextButton(
                     onPressed: () => Navigator.pop(ctx),
                     child: Text(
-                      'Batal',
+                      AppHelper.translate("cancel_id"),
                       style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, fontSize: 12),
                     ),
                   ),
@@ -1352,7 +1356,7 @@ class _AddMemberBottomSheetState extends State<_AddMemberBottomSheet> {
           Expanded(
             child: _filteredParticipants.isEmpty
                 ? Center(
-                    child: Text('Tidak ada Operative yang tersedia.', style: TextStyle(color: _textSub, fontSize: 12)),
+                    child: Text(AppHelper.translate("no_operatives_available"), style: TextStyle(color: _textSub, fontSize: 12)),
                   )
                 : ListView.builder(
                     padding: const EdgeInsets.symmetric(vertical: 8),

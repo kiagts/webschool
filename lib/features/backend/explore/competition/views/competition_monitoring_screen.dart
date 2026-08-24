@@ -10,6 +10,7 @@ import 'package:skulhub/models/marketplace/competition/competition_stage_model.d
 import 'package:skulhub/models/marketplace/competition/competition_stage_result_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import '../controllers/competition_monitoring_controller.dart';
 
@@ -89,7 +90,7 @@ class _CompetitionMonitoringScreenState extends State<CompetitionMonitoringScree
               ),
               onPressed: () => controller.finalizeStage(context),
               icon: const Icon(Remix.check_double_line, size: 14),
-              label: const Text('Finalize', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11)),
+              label: Text(AppHelper.translate("finalize"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11)),
             ),
           ),
         ],
@@ -424,9 +425,9 @@ class _CompetitionMonitoringScreenState extends State<CompetitionMonitoringScree
           onChanged: (val) {
             if (val != null) controller.changeSorting(val);
           },
-          items: const [
-            DropdownMenuItem(value: 'start_time', child: Text('Urutkan: Baru Mulai')),
-            DropdownMenuItem(value: 'score', child: Text('Urutkan: Skor Tertinggi')),
+          items: [
+            DropdownMenuItem(value: 'start_time', child: Text(AppHelper.translate("sort_new_started"))),
+            DropdownMenuItem(value: 'score', child: Text(AppHelper.translate("sort_highest_score"))),
           ],
         ),
       ),
@@ -622,7 +623,7 @@ class _ModernMonitoringCard extends StatelessWidget {
               InkWell(
                 onTap: () {
                   if (r == null) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Operative belum memulai misi")));
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppHelper.translate("operative_not_started"))));
                     return;
                   }
                   CompetitionActionMenuBottomSheet.show(context, p, r, controller);
@@ -865,7 +866,10 @@ class _ExpandableTeamMonitoringCardState extends State<_ExpandableTeamMonitoring
                                           const SizedBox(width: 8),
                                           Icon(Remix.file_list_2_line, size: 9, color: _textSub),
                                           const SizedBox(width: 4),
-                                          Text('${m.answeredCount}/${m.totalCount}', style: TextStyle(fontSize: 9, color: _textSub)),
+                                          Text(
+                                            AppHelper.translate("answered_total_count", args: [m.answeredCount.toString(), m.totalCount.toString()]),
+                                            style: TextStyle(fontSize: 9, color: _textSub),
+                                          ),
                                         ],
                                       ),
                                     ],
@@ -913,7 +917,7 @@ class _ExpandableTeamMonitoringCardState extends State<_ExpandableTeamMonitoring
                                 InkWell(
                                   onTap: () {
                                     if (r == null) {
-                                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Operative belum memulai misi")));
+                                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppHelper.translate("operative_not_started"))));
                                       return;
                                     }
                                     CompetitionActionMenuBottomSheet.show(context, p, r, widget.controller);
@@ -1350,7 +1354,7 @@ class CompetitionActionMenuBottomSheet {
                     TextButton(
                       onPressed: () => Navigator.pop(ctx),
                       child: Text(
-                        "Batal",
+                        AppHelper.translate("cancel_id"),
                         style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
                       ),
                     ),
@@ -1366,7 +1370,7 @@ class CompetitionActionMenuBottomSheet {
                         Navigator.pop(ctx);
                         onConfirm();
                       },
-                      child: const Text("Lanjutkan", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                      child: Text(AppHelper.translate("continue_id"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                     ),
                   ],
                 ),
@@ -1393,7 +1397,7 @@ class CompetitionActionMenuBottomSheet {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text("Jeda Operasi", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                Text(AppHelper.translate("pause_operation"), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 16),
                 TextField(
                   controller: txtCtrl,
@@ -1420,7 +1424,7 @@ class CompetitionActionMenuBottomSheet {
                     TextButton(
                       onPressed: () => Navigator.pop(ctx),
                       child: Text(
-                        "Batal",
+                        AppHelper.translate("cancel_id"),
                         style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6), fontWeight: FontWeight.w600, fontSize: 12),
                       ),
                     ),
@@ -1435,7 +1439,7 @@ class CompetitionActionMenuBottomSheet {
                         Navigator.pop(ctx);
                         controller.toggleParticipantPause(context, liveData, pauseMessage: txtCtrl.text);
                       },
-                      child: const Text("Jeda", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                      child: Text(AppHelper.translate("pause_id"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                     ),
                   ],
                 ),
@@ -1464,7 +1468,7 @@ class CompetitionActionMenuBottomSheet {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text("Kirim Pesan", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                Text(AppHelper.translate("send_message_id"), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 16),
                 TextField(
                   controller: txtCtrl,
@@ -1504,7 +1508,7 @@ class CompetitionActionMenuBottomSheet {
                         TextButton(
                           onPressed: () => Navigator.pop(ctx),
                           child: Text(
-                            "Batal",
+                            AppHelper.translate("cancel_id"),
                             style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6), fontWeight: FontWeight.w600, fontSize: 12),
                           ),
                         ),
@@ -1519,7 +1523,7 @@ class CompetitionActionMenuBottomSheet {
                             Navigator.pop(ctx);
                             controller.sendParticipantMessage(context, participantId, txtCtrl.text);
                           },
-                          child: const Text("Kirim", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                          child: Text(AppHelper.translate("send_id"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                         ),
                       ],
                     ),
@@ -1569,7 +1573,7 @@ class CompetitionActionMenuBottomSheet {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text("Log Pelanggaran", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                        Text(AppHelper.translate("violation_log"), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                         const SizedBox(height: 2),
                         Text(
                           student.name ?? 'Student',
@@ -1585,7 +1589,7 @@ class CompetitionActionMenuBottomSheet {
             Expanded(
               child: liveData.violationLogs.isEmpty
                   ? Center(
-                      child: Text("Tidak ada catatan anomali.", style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6), fontSize: 12)),
+                      child: Text(AppHelper.translate("no_anomaly_records"), style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6), fontSize: 12)),
                     )
                   : ListView.separated(
                       controller: scrollCtrl,

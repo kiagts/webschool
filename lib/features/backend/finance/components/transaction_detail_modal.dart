@@ -277,7 +277,7 @@ class _TransactionDetailModalState extends State<TransactionDetailModal> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text("Digital Signature:", style: TextStyle(fontSize: 11, color: Colors.grey)),
+                                    Text(AppHelper.translate("digital_signature"), style: TextStyle(fontSize: 11, color: Colors.grey)),
                                     SelectableText(
                                       digitalSignature,
                                       style: const TextStyle(fontSize: 10, fontFamily: 'monospace', color: Colors.blueGrey),
@@ -299,17 +299,17 @@ class _TransactionDetailModalState extends State<TransactionDetailModal> {
                                         children: [
                                           LoadingAnimationWidget.staggeredDotsWave(color: Colors.blue, size: 20),
                                           const SizedBox(width: 8),
-                                          const Text("Generating PDF...", style: TextStyle(color: Colors.grey, fontSize: 13)),
+                                          Text(AppHelper.translate("generating_pdf"), style: TextStyle(color: Colors.grey, fontSize: 13)),
                                         ],
                                       )
                                     : DynamicButton(
                                         onTap: _downloadReceipt,
                                         builder: (_) => Row(
                                           mainAxisSize: MainAxisSize.min,
-                                          children: const [
+                                          children: [
                                             Icon(EvaIcons.downloadOutline, size: 16),
                                             SizedBox(width: 8),
-                                            Text("Download Official Receipt", style: TextStyle(fontSize: 13)),
+                                            Text(AppHelper.translate("download_official_receipt"), style: TextStyle(fontSize: 13)),
                                           ],
                                         ),
                                       ),
@@ -335,8 +335,7 @@ class _TransactionDetailModalState extends State<TransactionDetailModal> {
                                 ),
                               )
                             else
-                              const Text(
-                                "No proof attached",
+                              Text(AppHelper.translate("no_proof_attached"),
                                 style: TextStyle(color: Colors.grey, fontStyle: FontStyle.italic),
                               ),
                           ],
@@ -389,7 +388,7 @@ class _TransactionDetailModalState extends State<TransactionDetailModal> {
                                 onConfirm: widget.onReject!,
                               ),
                               icon: const Icon(EvaIcons.closeCircleOutline, color: Colors.red),
-                              label: const Text("Reject", style: TextStyle(color: Colors.red)),
+                              label: Text(AppHelper.translate("reject"), style: TextStyle(color: Colors.red)),
                             ),
                           const SizedBox(width: 12),
                           if (widget.onApprove != null)
@@ -405,7 +404,7 @@ class _TransactionDetailModalState extends State<TransactionDetailModal> {
                                   onConfirm: widget.onApprove!,
                                 );
                               },
-                              builder: (loading) => const Text("Approve", style: TextStyle(color: Colors.white, fontSize: 13)),
+                              builder: (loading) => Text(AppHelper.translate("approve"), style: TextStyle(color: Colors.white, fontSize: 13)),
                             ),
                         ],
 
@@ -460,7 +459,7 @@ class _TransactionDetailModalState extends State<TransactionDetailModal> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text("Cancel", style: TextStyle(color: Colors.grey)),
+            child: Text(AppHelper.translate("cancel"), style: TextStyle(color: Colors.grey)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: confirmColor),

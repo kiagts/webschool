@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 // ==========================================
 // CLASS PAYLOAD UNTUK ISOLATE
@@ -53,11 +54,14 @@ Future<Uint8List> buildPdfInIsolate(ReportIsolatePayload data) async {
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
                 pw.Center(
-                  child: pw.Text("LAPORAN HASIL UJIAN ONLINE", style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
+                  child: pw.Text(AppHelper.translate("online_exam_report"), style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
                 ),
                 pw.SizedBox(height: 4),
                 pw.Center(
-                  child: pw.Text("${data.eventTitle} | ${data.schoolName.toUpperCase()}", style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
+                  child: pw.Text(
+                    AppHelper.translate("event_school_name", args: [data.eventTitle.toString(), data.schoolName.toUpperCase().toString()]),
+                    style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold),
+                  ),
                 ),
                 pw.SizedBox(height: 16),
                 pw.Row(
@@ -66,11 +70,20 @@ Future<Uint8List> buildPdfInIsolate(ReportIsolatePayload data) async {
                     pw.Column(
                       crossAxisAlignment: pw.CrossAxisAlignment.start,
                       children: [
-                        pw.Text('Mata Pelajaran : ${exam.title}', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),
-                        pw.Text('Kelas              : ${classroom.className}', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),
+                        pw.Text(
+                          AppHelper.translate("subject_name", args: [exam.title.toString()]),
+                          style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold),
+                        ),
+                        pw.Text(
+                          AppHelper.translate("class_name_format", args: [classroom.className.toString()]),
+                          style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold),
+                        ),
                       ],
                     ),
-                    pw.Text('Dicetak pada: ${data.timestamp}', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
+                    pw.Text(
+                      AppHelper.translate("printed_on", args: [data.timestamp.toString()]),
+                      style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
+                    ),
                   ],
                 ),
                 pw.SizedBox(height: 12),
@@ -81,7 +94,10 @@ Future<Uint8List> buildPdfInIsolate(ReportIsolatePayload data) async {
             return pw.Container(
               alignment: pw.Alignment.centerRight,
               margin: const pw.EdgeInsets.only(top: 10),
-              child: pw.Text('Halaman ${context.pageNumber} dari ${context.pagesCount}', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey)),
+              child: pw.Text(
+                AppHelper.translate("page_of_page", args: [context.pageNumber.toString(), context.pagesCount.toString()]),
+                style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey),
+              ),
             );
           },
           build: (pw.Context context) {

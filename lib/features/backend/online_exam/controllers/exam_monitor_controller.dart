@@ -503,7 +503,7 @@ class ExamMonitorController extends GetxController {
           return pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.center,
             children: [
-              pw.Text('EXAM TOKEN CREDENTIALS', style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold, letterSpacing: 2)),
+              pw.Text(AppHelper.translate("exam_token_credentials"), style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold, letterSpacing: 2)),
               pw.SizedBox(height: 12),
               pw.Container(
                 padding: const pw.EdgeInsets.all(12),
@@ -515,13 +515,13 @@ class ExamMonitorController extends GetxController {
                 child: pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.center,
                   children: [
-                    pw.Text('Online Exam Title:', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+                    pw.Text(AppHelper.translate("online_exam_title"), style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
                     pw.Text(currentExam.title, style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
                     pw.SizedBox(height: 4),
-                    pw.Text('Associated Classrooms:', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+                    pw.Text(AppHelper.translate("associated_classrooms"), style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
                     pw.Text(classNames, style: pw.TextStyle(fontSize: 12)),
                     pw.SizedBox(height: 4),
-                    pw.Text('Printed on: $currentDate', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+                    pw.Text(AppHelper.translate("printed_on_date", args: [currentDate.toString()]), style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
                   ],
                 ),
               ),
@@ -541,7 +541,7 @@ class ExamMonitorController extends GetxController {
                         ),
                         pw.Padding(
                           padding: const pw.EdgeInsets.symmetric(horizontal: 12),
-                          child: pw.Text('FOLD HERE', style: pw.TextStyle(fontSize: 10, color: PdfColors.grey500, letterSpacing: 2)),
+                          child: pw.Text(AppHelper.translate("fold_here"), style: pw.TextStyle(fontSize: 10, color: PdfColors.grey500, letterSpacing: 2)),
                         ),
                         pw.Expanded(
                           child: pw.Divider(color: PdfColors.grey400, borderStyle: pw.BorderStyle.dashed),
@@ -560,7 +560,7 @@ class ExamMonitorController extends GetxController {
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
                   pw.Text('Start Token: ${currentExam.startToken?.isNotEmpty == true ? currentExam.startToken : "NOT SET"}', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600)),
-                  pw.Text('Strictly confidential. Do not share.', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600)),
+                  pw.Text(AppHelper.translate("strictly_confidential"), style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600)),
                   pw.Text('End Token: ${currentExam.endToken?.isNotEmpty == true ? currentExam.endToken : "NOT SET"}', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600)),
                 ],
               ),

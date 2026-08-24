@@ -19,6 +19,8 @@ class ProjectCard extends StatelessWidget {
 
   final ProjectCardData data;
 
+  get AppHelper => null;
+
   @override
   Widget build(BuildContext context) {
     return Row(
@@ -37,7 +39,7 @@ class ProjectCard extends StatelessWidget {
             children: [
               _TitleText(data.projectName),
               const SizedBox(height: 5),
-              Row(children: [const _SubtitleText("Release time : "), _ReleaseTimeText(data.releaseTime)]),
+              Row(children: [_SubtitleText(AppHelper.translate("release_time")), _ReleaseTimeText(data.releaseTime)]),
             ],
           ),
         ),

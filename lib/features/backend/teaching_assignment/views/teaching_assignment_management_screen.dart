@@ -73,7 +73,7 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
     return Scaffold(
       backgroundColor: Theme.of(context).cardColor,
       appBar: AppBar(
-        title: const Text("Assignments", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+        title: Text(AppHelper.translate("assignments_label"), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
         elevation: 0,
         backgroundColor: Theme.of(context).cardColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
@@ -118,7 +118,7 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text("Teaching Assignments", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+        title: Text(AppHelper.translate("teaching_assignments"), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
         elevation: 0,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
@@ -498,7 +498,7 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
               const SizedBox(height: 40),
               Icon(EvaIcons.layersOutline, size: 40, color: Theme.of(context).dividerColor.withOpacity(0.4)),
               const SizedBox(height: 12),
-              Text("No assignments found.", style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), fontSize: 12)),
+              Text(AppHelper.translate("no_assignments_found"), style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), fontSize: 12)),
             ],
           ),
         );
@@ -675,7 +675,7 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
                           children: [
                             const Icon(EvaIcons.editOutline, size: 16, color: Colors.orange),
                             const SizedBox(width: 10),
-                            const Text('Edit', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                            Text(AppHelper.translate("edit"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                           ],
                         ),
                       ),
@@ -686,8 +686,7 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
                           children: [
                             const Icon(EvaIcons.trashOutline, size: 16, color: Colors.redAccent),
                             const SizedBox(width: 10),
-                            const Text(
-                              'Delete',
+                            Text(AppHelper.translate("delete_label"),
                               style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Colors.redAccent),
                             ),
                           ],

@@ -5,6 +5,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:skulhub/models/finance/transaction_model.dart';
 import 'package:skulhub/models/setting/institution_setting_model.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 class ReceiptPdfHelper {
   static Future<void> generateAndDownload({
@@ -194,7 +195,10 @@ class ReceiptPdfHelper {
                         ),
                         pw.SizedBox(height: 2),
                         // SAFE SUBSTRING
-                        pw.Text("#${(transaction.id.length > 8 ? transaction.id.substring(0, 8) : transaction.id).toUpperCase()}", style: pw.TextStyle(font: fontBold, fontSize: 13)),
+                        pw.Text(
+                          AppHelper.translate("transaction_id_format", args: [(transaction.id.length > 8 ? transaction.id.substring(0, 8) : transaction.id).toUpperCase().toString()]),
+                          style: pw.TextStyle(font: fontBold, fontSize: 13),
+                        ),
                       ],
                     ),
                   ),
@@ -235,8 +239,11 @@ class ReceiptPdfHelper {
                           style: pw.TextStyle(font: fontBold, fontSize: 8, color: PdfColors.grey600),
                         ),
                         pw.SizedBox(height: 4),
-                        pw.Text("CASH / OFFLINE SETTLEMENT", style: pw.TextStyle(font: fontBold, fontSize: 11)),
-                        pw.Text("Date: $dateStr", style: pw.TextStyle(font: fontRegular, fontSize: 9)),
+                        pw.Text(AppHelper.translate("cash_offline_settlement"), style: pw.TextStyle(font: fontBold, fontSize: 11)),
+                        pw.Text(
+                          AppHelper.translate("date_format_str", args: [dateStr.toString()]),
+                          style: pw.TextStyle(font: fontRegular, fontSize: 9),
+                        ),
                       ],
                     ),
                   ),
@@ -259,9 +266,9 @@ class ReceiptPdfHelper {
                       child: pw.Row(
                         children: [
                           pw.Expanded(
-                            child: pw.Text("DESCRIPTION", style: pw.TextStyle(font: fontBold, fontSize: 9)),
+                            child: pw.Text(AppHelper.translate("description_label"), style: pw.TextStyle(font: fontBold, fontSize: 9)),
                           ),
-                          pw.Text("AMOUNT", style: pw.TextStyle(font: fontBold, fontSize: 9)),
+                          pw.Text(AppHelper.translate("amount_label"), style: pw.TextStyle(font: fontBold, fontSize: 9)),
                         ],
                       ),
                     ),
@@ -298,7 +305,7 @@ class ReceiptPdfHelper {
                 child: pw.Row(
                   mainAxisAlignment: pw.MainAxisAlignment.end,
                   children: [
-                    pw.Text("TOTAL PAID:", style: pw.TextStyle(font: fontBold, fontSize: 12)),
+                    pw.Text(AppHelper.translate("total_paid"), style: pw.TextStyle(font: fontBold, fontSize: 12)),
                     pw.SizedBox(width: 15),
                     pw.Text(
                       currencyFormat.format(transaction.amount ?? 0),
@@ -341,7 +348,7 @@ class ReceiptPdfHelper {
                       crossAxisAlignment: pw.CrossAxisAlignment.start,
                       children: [
                         if (isDigitallySigned) ...[
-                          pw.Text("DIGITAL VALIDATION", style: pw.TextStyle(font: fontBold, fontSize: 8)),
+                          pw.Text(AppHelper.translate("digital_validation"), style: pw.TextStyle(font: fontBold, fontSize: 8)),
                           pw.SizedBox(height: 2),
                           pw.Text(
                             "This receipt is digitally signed and valid without a wet signature.",
@@ -353,7 +360,7 @@ class ReceiptPdfHelper {
                               style: pw.TextStyle(font: fontRegular, fontSize: 7, color: PdfColors.grey600),
                             ),
                         ] else ...[
-                          pw.Text("NOTES", style: pw.TextStyle(font: fontBold, fontSize: 8)),
+                          pw.Text(AppHelper.translate("notes_label"), style: pw.TextStyle(font: fontBold, fontSize: 8)),
                           pw.Text(
                             "Thank you for your payment.",
                             style: pw.TextStyle(font: fontRegular, fontSize: 7, color: PdfColors.grey600),
@@ -383,7 +390,7 @@ class ReceiptPdfHelper {
                         pw.Container(width: 120, height: 1, color: PdfColors.grey400),
 
                       pw.SizedBox(height: 4),
-                      pw.Text("Authorized Signature", style: pw.TextStyle(font: fontBold, fontSize: 8)),
+                      pw.Text(AppHelper.translate("authorized_signature"), style: pw.TextStyle(font: fontBold, fontSize: 8)),
                       pw.Text(
                         isDigitallySigned ? "(Digitally Signed)" : "Finance Department",
                         style: pw.TextStyle(font: fontRegular, fontSize: 7, color: PdfColors.grey600),

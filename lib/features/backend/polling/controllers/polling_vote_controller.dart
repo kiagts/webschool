@@ -389,8 +389,7 @@ class PollingVoteController extends GetxController {
                     padding: const EdgeInsets.symmetric(vertical: 18),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
-                  child: Text(
-                    "Batal",
+                  child: Text(AppHelper.translate("cancel_id"),
                     style: TextStyle(color: textSub, fontWeight: FontWeight.w700, fontSize: 13),
                   ),
                 ),

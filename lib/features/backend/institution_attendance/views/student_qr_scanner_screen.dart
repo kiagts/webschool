@@ -6,6 +6,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import '../controllers/student_qr_scanner_controller.dart';
 
@@ -114,7 +115,7 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
                     children: [
                       const LoadingAnimationWidget(),
                       const SizedBox(height: 16),
-                      Text("Menyiapkan jadwal hari ini...", style: TextStyle(color: _textSub)),
+                      Text(AppHelper.translate("preparing_today_schedule"), style: TextStyle(color: _textSub)),
                     ],
                   ),
                 );
@@ -127,7 +128,7 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
                     children: [
                       Icon(Remix.calendar_close_line, size: 64, color: _textSub.withOpacity(0.3)),
                       const SizedBox(height: 16),
-                      Text("Tidak ada jadwal absensi hari ini", style: TextStyle(color: _textSub)),
+                      Text(AppHelper.translate("no_attendance_schedule_today"), style: TextStyle(color: _textSub)),
                     ],
                   ),
                 );

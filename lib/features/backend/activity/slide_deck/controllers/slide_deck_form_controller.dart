@@ -735,7 +735,7 @@ Return a strict JSON object.
       debugPrint("Creation Error: $e");
       result.value = AppHelper.translate('error_processing_slide_deck');
       if (localContext.mounted) {
-        ScaffoldMessenger.of(localContext).showSnackBar(SnackBar(content: Text("Error: $e")));
+        ScaffoldMessenger.of(localContext).showSnackBar(SnackBar(content: Text(AppHelper.translate("error_msg", args: [e.toString()]))));
       }
       return false;
     } finally {

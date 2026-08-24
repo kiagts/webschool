@@ -64,7 +64,7 @@ class _PaymentTransactionScreenState extends State<PaymentTransactionScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).cardColor,
       appBar: AppBar(
-        title: const Text("Payment Transactions", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: Text(AppHelper.translate("payment_transactions"), style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         elevation: 0,
         backgroundColor: Theme.of(context).cardColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
@@ -96,7 +96,7 @@ class _PaymentTransactionScreenState extends State<PaymentTransactionScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text("Payment Transactions", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: Text(AppHelper.translate("payment_transactions"), style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         elevation: 0,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
@@ -546,7 +546,7 @@ class _PaymentTransactionScreenState extends State<PaymentTransactionScreen> {
                           children: [
                             const Icon(EvaIcons.eyeOutline, size: 18, color: Colors.blueAccent),
                             const SizedBox(width: 10),
-                            const Text('View Details', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                            Text(AppHelper.translate("view_details"), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                           ],
                         ),
                       ),
@@ -567,8 +567,7 @@ class _PaymentTransactionScreenState extends State<PaymentTransactionScreen> {
                             children: [
                               const Icon(Remix.check_line, size: 18, color: Colors.green),
                               const SizedBox(width: 10),
-                              const Text(
-                                'Approve',
+                              Text(AppHelper.translate("approve"),
                                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.green),
                               ),
                             ],
@@ -580,8 +579,7 @@ class _PaymentTransactionScreenState extends State<PaymentTransactionScreen> {
                             children: [
                               const Icon(Remix.close_line, size: 18, color: Colors.redAccent),
                               const SizedBox(width: 10),
-                              const Text(
-                                'Reject',
+                              Text(AppHelper.translate("reject"),
                                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.redAccent),
                               ),
                             ],
@@ -628,12 +626,12 @@ class _PaymentTransactionScreenState extends State<PaymentTransactionScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text("Confirm $action"),
-        content: Text("Are you sure you want to ${action.toLowerCase()} this transaction?"),
+        title: Text(AppHelper.translate("confirm_action", args: [action.toString()])),
+        content: Text(AppHelper.translate("confirm_action_desc", args: [action.toLowerCase().toString()])),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text("Cancel", style: TextStyle(color: Theme.of(context).hintColor)),
+            child: Text(AppHelper.translate("cancel"), style: TextStyle(color: Theme.of(context).hintColor)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(

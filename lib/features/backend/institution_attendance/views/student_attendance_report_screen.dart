@@ -7,6 +7,7 @@ import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp
 
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import '../controllers/student_attendance_report_controller.dart';
 
@@ -144,7 +145,7 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
               ),
               const SizedBox(height: 2),
-              Text('Monitor your attendance records and percentage', style: TextStyle(fontSize: 12, color: theme.disabledColor)),
+              Text(AppHelper.translate("monitor_attendance_percentage"), style: TextStyle(fontSize: 12, color: theme.disabledColor)),
             ],
           ),
         ),
@@ -448,7 +449,10 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
-                Text("$dateStr • In: $inStr - Out: $outStr", style: TextStyle(fontSize: 11, color: theme.disabledColor)),
+                Text(
+                  AppHelper.translate("attendance_in_out_format", args: [dateStr.toString(), inStr.toString(), outStr.toString()]),
+                  style: TextStyle(fontSize: 11, color: theme.disabledColor),
+                ),
 
                 if (detail.notes != null)
                   Padding(

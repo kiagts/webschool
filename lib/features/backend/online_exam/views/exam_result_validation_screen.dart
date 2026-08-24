@@ -128,7 +128,10 @@ class _ExamResultValidationScreenState extends State<ExamResultValidationScreen>
                         style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: theme.textTheme.bodyLarge?.color),
                       ),
                       const Spacer(),
-                      Text("${questions.length} Questions", style: TextStyle(color: Colors.grey.shade500)),
+                      Text(
+                        AppHelper.translate("questions_count", args: [questions.length.toString()]),
+                        style: TextStyle(color: Colors.grey.shade500),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 16),
@@ -178,7 +181,7 @@ class _ExamResultValidationScreenState extends State<ExamResultValidationScreen>
               children: [
                 Text(widget.student.name ?? 'Unknown Student', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 4),
-                Text("Reviewing submission", style: TextStyle(fontSize: 13, color: Colors.grey.shade500)),
+                Text(AppHelper.translate("reviewing_submission"), style: TextStyle(fontSize: 13, color: Colors.grey.shade500)),
               ],
             ),
           ),
@@ -471,7 +474,7 @@ class _ExamResultValidationScreenState extends State<ExamResultValidationScreen>
                       child: PhotoViewWidget(imageUrl: answer?.answerFile ?? ''),
                     ),
                     icon: const Icon(Remix.attachment_2, size: 16),
-                    label: const Text("Attachment"),
+                    label: Text(AppHelper.translate("attachment_label")),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     ),
@@ -483,7 +486,7 @@ class _ExamResultValidationScreenState extends State<ExamResultValidationScreen>
                   builder: (ctx) => _buildSetMarkDialog(answer: answer),
                 ),
                 icon: const Icon(Remix.edit_line, size: 16, color: Colors.white),
-                label: const Text("Grade Answer", style: TextStyle(color: Colors.white)),
+                label: Text(AppHelper.translate("grade_answer"), style: TextStyle(color: Colors.white)),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Theme.of(context).primaryColor,
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -535,8 +538,8 @@ class _ExamResultValidationScreenState extends State<ExamResultValidationScreen>
           setState(() => isLoading = false);
           if (context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text("Validation saved successfully!"),
+              SnackBar(
+                content: Text(AppHelper.translate("validation_saved_successfully")),
                 backgroundColor: Colors.green,
               ),
             );
@@ -575,12 +578,15 @@ class _ExamResultValidationScreenState extends State<ExamResultValidationScreen>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text("Grade Question", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              Text(AppHelper.translate("grade_question"), style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Remix.close_line)),
             ],
           ),
           const SizedBox(height: 16),
-          Text("Enter mark (Max: $maxMark)", style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+          Text(
+            AppHelper.translate("enter_mark_max", args: [maxMark.toString()]),
+            style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+          ),
           const SizedBox(height: 8),
           TextField(
             controller: textController,
@@ -601,7 +607,12 @@ class _ExamResultValidationScreenState extends State<ExamResultValidationScreen>
 
                 if (value > maxMark) {
                   // Simple alert if mark exceeds max
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Mark cannot exceed $maxMark"), backgroundColor: Colors.red));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(AppHelper.translate("mark_cannot_exceed", args: [maxMark.toString()])),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
                   return;
                 }
 

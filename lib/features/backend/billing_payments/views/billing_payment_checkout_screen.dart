@@ -65,7 +65,7 @@ class _BillingPaymentCheckoutScreenState extends State<BillingPaymentCheckoutScr
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         // [Updated] Dynamic Title
-        title: Text(isResume ? "Resume Payment" : "Checkout"),
+        title: Text(isResume ? AppHelper.translate("resume_payment") : AppHelper.translate("checkout")),
         centerTitle: true,
         backgroundColor: theme.scaffoldBackgroundColor,
         surfaceTintColor: Colors.transparent,
@@ -87,7 +87,7 @@ class _BillingPaymentCheckoutScreenState extends State<BillingPaymentCheckoutScr
               _buildOrderSummary(context),
               const SizedBox(height: 32),
 
-              Text("Select Payment Method", style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+              Text(AppHelper.translate("select_payment_method"), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
               const SizedBox(height: 16),
 
               // 2. Dynamic Payment Options
@@ -107,7 +107,7 @@ class _BillingPaymentCheckoutScreenState extends State<BillingPaymentCheckoutScr
                     Icon(Icons.lock_outline, size: 14, color: Colors.grey[500]),
                     const SizedBox(width: 6),
                     Text(
-                      "Payments are secure and encrypted",
+                      AppHelper.translate("payments_secure"),
                       style: TextStyle(color: Colors.grey[500], fontSize: 12),
                     ),
                   ],
@@ -159,7 +159,7 @@ class _BillingPaymentCheckoutScreenState extends State<BillingPaymentCheckoutScr
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(
-                      "For ${widget.student.name}",
+                      AppHelper.translate("for_student", args: [widget.student.name ?? AppHelper.translate("unknown")]),
                       style: TextStyle(color: Colors.grey[600], fontSize: 13),
                     ),
                   ],
@@ -173,7 +173,7 @@ class _BillingPaymentCheckoutScreenState extends State<BillingPaymentCheckoutScr
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text("Total to Pay", style: TextStyle(fontWeight: FontWeight.w600)),
+              Text(AppHelper.translate("total_to_pay"), style: const TextStyle(fontWeight: FontWeight.w600)),
               Text(
                 AppHelper.formatCurrency(widget.amountToPay, widget.invoice.currency),
                 style: TextStyle(
@@ -211,8 +211,8 @@ class _BillingPaymentCheckoutScreenState extends State<BillingPaymentCheckoutScr
           children: [
             const Icon(Icons.error_outline, color: Colors.red, size: 32),
             const SizedBox(height: 8),
-            const Text("No payment methods available.", style: TextStyle(fontWeight: FontWeight.bold)),
-            Text("Please contact school administration.", style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+            Text(AppHelper.translate("no_payment_methods"), style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text(AppHelper.translate("contact_admin"), style: TextStyle(fontSize: 12, color: Colors.grey[600])),
           ],
         ),
       );
@@ -225,7 +225,7 @@ class _BillingPaymentCheckoutScreenState extends State<BillingPaymentCheckoutScr
           _buildGatewayOption(
             context,
             id: 'stripe',
-            name: "Credit Card (Stripe)",
+            name: AppHelper.translate("credit_card_stripe"),
             icon: Icons.credit_card,
             color: const Color(0xFF635BFF),
             isTestMode: settings.stripeTestMode,
@@ -235,18 +235,18 @@ class _BillingPaymentCheckoutScreenState extends State<BillingPaymentCheckoutScr
           _buildGatewayOption(
             context,
             id: 'xendit',
-            name: "Xendit Payment",
+            name: AppHelper.translate("xendit_payment"),
             icon: Icons.qr_code,
             color: Colors.black,
             isTestMode: settings.xenditTestMode,
-            description: "Virtual Accounts, QRIS, eWallets",
+            description: AppHelper.translate("virtual_accounts_qris"),
           ),
 
         if (settings.paypalEnabled)
           _buildGatewayOption(
             context,
             id: 'paypal',
-            name: "PayPal",
+            name: AppHelper.translate("paypal"),
             icon: Icons.paypal,
             color: const Color(0xFF003087),
             isTestMode: settings.paypalSandbox,
@@ -256,7 +256,7 @@ class _BillingPaymentCheckoutScreenState extends State<BillingPaymentCheckoutScr
           _buildGatewayOption(
             context,
             id: 'midtrans',
-            name: "Midtrans",
+            name: AppHelper.translate("midtrans"),
             icon: Icons.payments,
             color: const Color(0xFF00539C),
             isTestMode: settings.midtransTestMode,
@@ -266,7 +266,7 @@ class _BillingPaymentCheckoutScreenState extends State<BillingPaymentCheckoutScr
           _buildGatewayOption(
             context,
             id: 'paystack',
-            name: "Paystack",
+            name: AppHelper.translate("paystack"),
             icon: Icons.credit_score,
             isTestMode: settings.paystackTestMode,
             color: const Color(0xFF0BA4DB),
@@ -278,10 +278,10 @@ class _BillingPaymentCheckoutScreenState extends State<BillingPaymentCheckoutScr
           _buildGatewayOption(
             context,
             id: 'bank_transfer',
-            name: "Manual Bank Transfer",
+            name: AppHelper.translate("manual_bank_transfer"),
             icon: Icons.account_balance,
             color: Colors.blueGrey,
-            description: "Transfer to school bank account",
+            description: AppHelper.translate("transfer_to_school_bank"),
           ),
 
         // --- OFFLINE ---
@@ -289,10 +289,10 @@ class _BillingPaymentCheckoutScreenState extends State<BillingPaymentCheckoutScr
           _buildGatewayOption(
             context,
             id: 'offline',
-            name: "Cash / Offline Payment",
+            name: AppHelper.translate("cash_offline_payment"),
             icon: Icons.storefront,
             color: Colors.brown,
-            description: "Pay directly at the school office",
+            description: AppHelper.translate("pay_at_office"),
           ),
       ],
     );
@@ -355,9 +355,9 @@ class _BillingPaymentCheckoutScreenState extends State<BillingPaymentCheckoutScr
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(color: Colors.orange.withOpacity(0.2), borderRadius: BorderRadius.circular(4)),
-                            child: const Text(
-                              "TEST",
-                              style: TextStyle(fontSize: 9, color: Colors.orange, fontWeight: FontWeight.bold),
+                            child: Text(
+                              AppHelper.translate("test_mode"),
+                              style: const TextStyle(fontSize: 9, color: Colors.orange, fontWeight: FontWeight.bold),
                             ),
                           ),
                         ],
@@ -387,7 +387,7 @@ class _BillingPaymentCheckoutScreenState extends State<BillingPaymentCheckoutScr
         final isProcessing = controller.isProcessing.value;
         final isEnabled = controller.selectedGateway.value != null;
         // [Updated] Dynamic Button Label
-        final label = isResume ? "Resume Payment" : "Confirm Payment";
+        final label = isResume ? AppHelper.translate("resume_payment") : AppHelper.translate("confirm_payment");
 
         return ElevatedButton(
           onPressed: (isEnabled && !isProcessing) ? () => controller.processPayment(context) : null,

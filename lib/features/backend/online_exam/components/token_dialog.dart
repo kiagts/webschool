@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:screenshot/screenshot.dart';
 import 'package:skulhub/models/online_exam/online_exam_model.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import '../controllers/exam_monitor_controller.dart';
 
 class TokenDialog {
@@ -43,7 +44,7 @@ class TokenDialog {
                                   child: Icon(Icons.key, color: theme.colorScheme.primary, size: 18),
                                 ),
                                 const SizedBox(width: 12),
-                                const Text("Token Ujian", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                                Text(AppHelper.translate("exam_token"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
                               ],
                             ),
                             Row(

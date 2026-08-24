@@ -8,6 +8,7 @@ import 'package:skulhub/models/marketplace/competition/competition_stage_model.d
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/models/marketplace/competition/competition_stage_result_model.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import '../controllers/competition_stage_stream_controller.dart';
 
@@ -178,7 +179,7 @@ class _CompetitionStageStreamScreenState extends State<CompetitionStageStreamScr
                             Padding(
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               child: Center(
-                                child: Text('Kombatan belum memasuki arena.', style: TextStyle(color: _textSub, fontSize: 12)),
+                                child: Text(AppHelper.translate("combatant_not_entered"), style: TextStyle(color: _textSub, fontSize: 12)),
                               ),
                             )
                           else
@@ -568,7 +569,10 @@ class _ExpandableStreamCardState extends State<_ExpandableStreamCard> {
                                           const SizedBox(width: 8),
                                           Icon(Remix.file_list_2_line, size: 9, color: _textSub),
                                           const SizedBox(width: 4),
-                                          Text('${m.answeredCount}/${m.totalCount}', style: TextStyle(fontSize: 9, color: _textSub)),
+                                          Text(
+                                            AppHelper.translate("answered_total_count", args: [m.answeredCount.toString(), m.totalCount.toString()]),
+                                            style: TextStyle(fontSize: 9, color: _textSub),
+                                          ),
                                         ],
                                       ),
                                     ],

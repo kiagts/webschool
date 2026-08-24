@@ -13,6 +13,7 @@ import 'package:skulhub/models/marketplace/competition/competition_stage_model.d
 import 'package:skulhub/models/marketplace/competition/competition_stage_result_model.dart';
 import 'package:skulhub/models/public_question/public_question_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
 
@@ -399,7 +400,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
                         warningDialogOpen.value = false;
                         if (onDialogClosed != null) onDialogClosed();
                       },
-                      child: const Text('SAYA MENGERTI', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, letterSpacing: 0.5)),
+                      child: Text(AppHelper.translate("i_understand"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, letterSpacing: 0.5)),
                     ),
                   ),
                 ],
@@ -605,7 +606,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
                           Navigator.pop(ctx);
                           if (_globalContext!.canPop()) _globalContext!.pop();
                         },
-                        child: const Text('RETURN TO HUB', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, letterSpacing: 1.0)),
+                        child: Text(AppHelper.translate("return_to_hub"), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, letterSpacing: 1.0)),
                       ),
                     ),
                   ],

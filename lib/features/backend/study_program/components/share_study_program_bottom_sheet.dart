@@ -13,6 +13,7 @@ import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/subject_select_bottom_sheet.dart';
 import 'package:skulhub/shared_components/backend/widget/teacher_select_bottom_sheet.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
 
 class ShareStudyProgramBottomSheet extends StatefulWidget {
@@ -202,7 +203,7 @@ class _ShareStudyProgramBottomSheetState extends State<ShareStudyProgramBottomSh
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Bagikan Program Studi', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600, fontSize: 14)),
+                    Text(AppHelper.translate("share_study_program"), style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600, fontSize: 14)),
                     const SizedBox(height: 2),
                     Text(
                       'Tahun Ajaran Aktif: $activeRunningYear',
@@ -272,7 +273,7 @@ class _ShareStudyProgramBottomSheetState extends State<ShareStudyProgramBottomSh
                     children: [
                       Icon(EvaIcons.infoOutline, size: 14, color: theme.disabledColor),
                       const SizedBox(width: 8),
-                      Text('Belum ada kelas tersedia. Pilih guru & subject.', style: TextStyle(color: theme.disabledColor, fontSize: 11)),
+                      Text(AppHelper.translate("no_class_available_select_teacher_subject"), style: TextStyle(color: theme.disabledColor, fontSize: 11)),
                     ],
                   ),
                 )

@@ -42,7 +42,7 @@ class _StudentPromotionScreenState extends State<StudentPromotionScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text("Student Promotion", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: Text(AppHelper.translate("student_promotion"), style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         elevation: 0,
         backgroundColor: Theme.of(context).cardColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
@@ -334,7 +334,7 @@ class _StudentPromotionScreenState extends State<StudentPromotionScreen> {
                   ),
                 );
               }),
-              Obx(() => Text("Select All (${controller.filteredStudents.length})", style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
+              Obx(() => Text(AppHelper.translate("select_all_count", args: [controller.filteredStudents.length.toString()]), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
               const Spacer(),
               Obx(
                 () => controller.isCheckingTarget.value
@@ -486,7 +486,7 @@ class _StudentPromotionScreenState extends State<StudentPromotionScreen> {
                           ),
                         )
                       else
-                        Text('Menunggu target kelas...', style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4))),
+                        Text(AppHelper.translate("waiting_for_target_class"), style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4))),
                     ],
                   ),
                 ),
@@ -546,8 +546,8 @@ class _StudentPromotionScreenState extends State<StudentPromotionScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text("Siswa di ${targetClass.name}", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                      Text("${controller.targetClassStudents.length} Terdaftar", style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+                      Text(AppHelper.translate("students_in_class", args: [targetClass.name.toString()]), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                      Text(AppHelper.translate("registered_count", args: [controller.targetClassStudents.length.toString()]), style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
                     ],
                   ),
                 ),
@@ -564,7 +564,7 @@ class _StudentPromotionScreenState extends State<StudentPromotionScreen> {
             Padding(
               padding: const EdgeInsets.all(32),
               child: Center(
-                child: Text("Belum ada siswa", style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4))),
+                child: Text(AppHelper.translate("no_students_yet"), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4))),
               ),
             )
           else
@@ -764,9 +764,9 @@ class PromotionResultDialog extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text("Laporan Kenaikan Kelas", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      Text(AppHelper.translate("promotion_report"), style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 4),
-                      Text("Berhasil: ${successes.length}  |  Dilewati: ${skips.length}", style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6))),
+                      Text(AppHelper.translate("success_skipped_count", args: [successes.length.toString(), skips.length.toString()]), style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6))),
                     ],
                   ),
                 ),
@@ -778,7 +778,7 @@ class PromotionResultDialog extends StatelessWidget {
                 physics: const BouncingScrollPhysics(),
                 children: [
                   if (successes.isNotEmpty) ...[
-                    const Text("Berhasil Dipromosikan", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                    Text(AppHelper.translate("successfully_promoted"), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                     const SizedBox(height: 8),
                     ...successes.map(
                       (e) => _buildResultRow(

@@ -421,8 +421,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     side: BorderSide(color: borderColor),
                   ),
-                  child: Text(
-                    "Cancel",
+                  child: Text(AppHelper.translate("cancel"),
                     style: TextStyle(color: textSub, fontWeight: FontWeight.w600, fontSize: 12),
                   ),
                 ),
@@ -759,7 +758,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
   Widget _buildClassChips(Color primaryColor, bool isDark, Color inputBg, Color borderColor, Color textSub) {
     return Obx(
       () => controller.availableClasses.isEmpty
-          ? Text("No classes available. Select Subject & Year first.", style: TextStyle(color: textSub, fontSize: 12))
+          ? Text(AppHelper.translate("no_classes_select_subject"), style: TextStyle(color: textSub, fontSize: 12))
           : Wrap(
               spacing: 10,
               runSpacing: 10,
@@ -819,7 +818,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
           width: double.infinity,
           decoration: BoxDecoration(color: isDark ? inputBg : const Color(0xFFFAFAFA), borderRadius: BorderRadius.circular(12)),
           child: Center(
-            child: Text("Select classes to configure.", style: TextStyle(fontSize: 12, color: textSub)),
+            child: Text(AppHelper.translate("select_classes_configure"), style: TextStyle(fontSize: 12, color: textSub)),
           ),
         );
       }
@@ -988,7 +987,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
           ...ids.map(
             (id) => Padding(
               padding: const EdgeInsets.only(bottom: 6, left: 22),
-              child: Text("• ${controller.getTeacherName(id)}", style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+              child: Text(AppHelper.translate("teacher_name_bullet", args: [controller.getTeacherName(id).toString()]), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
             ),
           ),
         ],
@@ -1190,7 +1189,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                   controller.updateClassConfig(classId, ExamTimeWindow(start: tempStart, end: tempEnd), tempTeachers, tempProctors, tempPengawas);
                   Navigator.pop(context);
                 },
-                child: const Text("Save Config", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                child: Text(AppHelper.translate("save_config"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
               ),
             ],
           );

@@ -8,6 +8,7 @@ import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_dialog.dart';
 
 import '../controllers/barcode_attendance_controller.dart';
@@ -61,8 +62,11 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text("Antrean Offline", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                      Text("${items.length} data belum terkirim ke cloud", style: TextStyle(fontSize: 12, color: Colors.grey)),
+                      Text(AppHelper.translate("offline_queue"), style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      Text(
+                        AppHelper.translate("data_not_sent_to_cloud", args: [items.length.toString()]),
+                        style: TextStyle(fontSize: 12, color: Colors.grey),
+                      ),
                     ],
                   ),
                   IconButton(icon: const Icon(EvaIcons.close), onPressed: () => Navigator.pop(context)),
@@ -119,7 +123,7 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                           children: [
                             Icon(EvaIcons.cloudUploadOutline, size: 48, color: Colors.grey.withOpacity(0.3)),
                             const SizedBox(height: 12),
-                            const Text("Semua data telah tersinkron", style: TextStyle(color: Colors.grey)),
+                            Text(AppHelper.translate("all_data_synced"), style: TextStyle(color: Colors.grey)),
                           ],
                         ),
                       )
@@ -542,7 +546,7 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
               children: [
                 Icon(EvaIcons.clockOutline, size: 18, color: Theme.of(context).primaryColor),
                 const SizedBox(width: 8),
-                const Text("Riwayat", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                Text(AppHelper.translate("history_label"), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                 const Spacer(),
                 Obx(() {
                   final isSearching = controller.searchQuery.value.isNotEmpty;
@@ -550,9 +554,15 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                   final showing = controller.filteredScans.length;
 
                   if (isSearching) {
-                    return Text("$showing hasil pencarian", style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor));
+                    return Text(
+                      AppHelper.translate("search_results_showing", args: [showing.toString()]),
+                      style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor),
+                    );
                   } else {
-                    return Text("20 terbaru (Total: $total)", style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor));
+                    return Text(
+                      AppHelper.translate("latest_20_total", args: [total.toString()]),
+                      style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor),
+                    );
                   }
                 }),
               ],
@@ -603,7 +613,7 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                         children: [
                           Icon(EvaIcons.inboxOutline, size: 40, color: Theme.of(context).disabledColor.withOpacity(0.3)),
                           const SizedBox(height: 12),
-                          Text("Tidak ada data ditemukan.", style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12)),
+                          Text(AppHelper.translate("no_data_found"), style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12)),
                         ],
                       ),
                     ),

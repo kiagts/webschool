@@ -139,7 +139,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Text("Switch School", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+              child: Text(AppHelper.translate("switch_school"), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
             ),
             const SizedBox(height: 15),
 
@@ -262,16 +262,16 @@ class _LoginScreenState extends State<LoginScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text("Remove School?"),
+        title: Text(AppHelper.translate("remove_school_question")),
         content: Text("Are you sure you want to remove ${school['name']} from your list?"),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text("Cancel")),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(AppHelper.translate("cancel"))),
           TextButton(
             onPressed: () async {
               Navigator.pop(context);
               await _dbRefs.removeSchoolFromHistory(school['id']);
             },
-            child: const Text("Remove", style: TextStyle(color: Colors.red)),
+            child: Text(AppHelper.translate("remove_label"), style: TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -412,7 +412,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
                 ),
                 const SizedBox(height: 10),
-                Text("Manage your school with ease and efficiency.", style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: Colors.grey)),
+                Text(AppHelper.translate("manage_school_ease_efficiency"), style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: Colors.grey)),
               ],
             ),
           ),

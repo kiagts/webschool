@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/models/event/event_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:table_calendar/table_calendar.dart';
 
 // 🔹 IMPORT APP ROUTES & EVENT DETAIL SCREEN (Sesuaikan dengan path project Anda)
@@ -247,7 +248,7 @@ class _CalendarComponentState extends State<CalendarComponent> {
                   Icon(Remix.cup_line, size: 20, color: Theme.of(context).disabledColor.withOpacity(0.5)),
                   const SizedBox(height: 8),
                   Text(
-                    "No upcoming events.",
+                    AppHelper.translate("no_upcoming_events"),
                     style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 11, fontWeight: FontWeight.w400),
                   ),
                 ],

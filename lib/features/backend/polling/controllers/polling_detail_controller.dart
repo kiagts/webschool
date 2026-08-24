@@ -237,8 +237,7 @@ class PollingDetailController extends GetxController {
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                             side: BorderSide(color: borderColor),
                           ),
-                          child: Text(
-                            "Batal",
+                          child: Text(AppHelper.translate("cancel_id"),
                             style: TextStyle(color: textSub, fontWeight: FontWeight.w600, fontSize: 13),
                           ),
                         ),

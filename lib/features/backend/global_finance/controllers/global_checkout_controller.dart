@@ -8,6 +8,7 @@ import 'package:skulhub/reference/firebase_reference.dart';
 
 // Import file payload baru Anda
 import 'package:skulhub/models/finance/global_checkout_payload.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 class GlobalCheckoutController extends GetxController {
   // ---> PERUBAHAN DI SINI <---
@@ -88,7 +89,7 @@ class GlobalCheckoutController extends GetxController {
     if (gateway == 'e_wallet') {
       final balance = userWallet.value?.balance ?? 0.0;
       if (balance < payload.totalAmount) {
-        ScaffoldMessenger.of(Get.context!).showSnackBar(const SnackBar(content: Text("Insufficient E-Wallet balance"), backgroundColor: Colors.red));
+        ScaffoldMessenger.of(Get.context!).showSnackBar(SnackBar(content: Text(AppHelper.translate("insufficient_ewallet_balance")), backgroundColor: Colors.red));
         return;
       }
     }
@@ -111,7 +112,7 @@ class GlobalCheckoutController extends GetxController {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text("Payment Successful! Order for ${payload.itemName} confirmed."),
+            content: Text(AppHelper.translate("payment_successful_order", args: [payload.itemName.toString()])),
             backgroundColor: Colors.green.shade600,
             behavior: SnackBarBehavior.floating,
           ),
@@ -122,7 +123,7 @@ class GlobalCheckoutController extends GetxController {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text("An error occurred during checkout."),
+            content: Text(AppHelper.translate("error_during_checkout")),
             backgroundColor: Colors.red.shade600,
             behavior: SnackBarBehavior.floating,
           ),

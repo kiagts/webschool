@@ -79,7 +79,7 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Sinkronisasi Data', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, fontSize: 16)),
+                  Text(AppHelper.translate("data_sync"), style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, fontSize: 16)),
                   const SizedBox(height: 6),
                   Text(
                     'Perbarui data untuk ${controller.selectedAdmissions.length} siswa.',
@@ -88,7 +88,7 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                   const SizedBox(height: 16),
 
                   CheckboxListTile(
-                    title: const Text('Nama & Search Index', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    title: Text(AppHelper.translate("name_search_index"), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                     value: syncName,
                     onChanged: (v) => setState(() => syncName = v ?? true),
                     activeColor: Theme.of(context).primaryColor,
@@ -97,7 +97,7 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                     visualDensity: VisualDensity.compact,
                   ),
                   CheckboxListTile(
-                    title: const Text('Foto Profil (Avatar)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    title: Text(AppHelper.translate("profile_avatar"), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                     value: syncImage,
                     onChanged: (v) => setState(() => syncImage = v ?? true),
                     activeColor: Theme.of(context).primaryColor,
@@ -106,7 +106,7 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                     visualDensity: VisualDensity.compact,
                   ),
                   CheckboxListTile(
-                    title: const Text('Nama Kelas', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    title: Text(AppHelper.translate("class_name"), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                     value: syncClass,
                     onChanged: (v) => setState(() => syncClass = v ?? true),
                     activeColor: Theme.of(context).primaryColor,
@@ -160,7 +160,7 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
     return Scaffold(
       backgroundColor: Theme.of(context).cardColor,
       appBar: AppBar(
-        title: const Text("Admissions", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+        title: Text(AppHelper.translate("admissions_label"), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
         elevation: 0,
         backgroundColor: Theme.of(context).cardColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
@@ -219,7 +219,7 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text("Student Admissions", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+        title: Text(AppHelper.translate("student_admissions"), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
         elevation: 0,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
@@ -670,7 +670,7 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
               const SizedBox(height: 40),
               Icon(Remix.inbox_line, size: 40, color: Theme.of(context).dividerColor.withOpacity(0.4)),
               const SizedBox(height: 12),
-              Text("No student records found.", style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), fontSize: 12)),
+              Text(AppHelper.translate("no_student_records_found"), style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), fontSize: 12)),
             ],
           ),
         );
@@ -876,11 +876,11 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                       value: 'delete',
                       height: 38,
                       child: Row(
-                        children: const [
+                        children: [
                           Icon(EvaIcons.trashOutline, size: 16, color: Colors.redAccent),
                           SizedBox(width: 10),
                           Text(
-                            'Delete',
+                            AppHelper.translate("delete_label"),
                             style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Colors.redAccent),
                           ),
                         ],
@@ -960,7 +960,7 @@ class _RunningYearPickerDialog extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Pilih Tahun Ajaran', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 16)),
+          Text(AppHelper.translate("select_academic_year"), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 16)),
           const SizedBox(height: 16),
           ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 320),
@@ -1020,7 +1020,7 @@ class _StatusPickerDialog extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Pilih Status', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 16)),
+          Text(AppHelper.translate("select_status"), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 16)),
           const SizedBox(height: 16),
           ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 320),

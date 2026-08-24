@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import '../../../../models/schedule/academic_schedule_model.dart';
 import '../controllers/teacher_schedule_controller.dart';
 
@@ -897,8 +898,8 @@ class _TeacherScheduleScreenState extends State<TeacherScheduleScreen> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
                   onPressed: () => Navigator.pop(context),
-                  child: const Text(
-                    "Tutup",
+                  child: Text(
+                    AppHelper.translate("close"),
                     style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
                   ),
                 ),

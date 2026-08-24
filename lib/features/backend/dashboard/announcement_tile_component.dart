@@ -341,7 +341,7 @@ class _AnnouncementDetailModal extends StatelessWidget {
                       side: BorderSide(color: theme.dividerColor.withOpacity(0.05)),
                     ),
                   ),
-                  child: const Text("Got it", style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12)),
+                  child: Text(AppHelper.translate("got_it"), style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12)),
                 ),
               ),
             ),

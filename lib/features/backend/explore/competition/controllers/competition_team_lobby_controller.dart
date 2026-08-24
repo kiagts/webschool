@@ -6,6 +6,7 @@ import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_team_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 class CompetitionTeamLobbyController extends GetxController {
   final String competitionId;
@@ -198,7 +199,7 @@ class CompetitionTeamLobbyController extends GetxController {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),
                     onPressed: () => Navigator.pop(ctx),
-                    child: const Text('DISMISS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                    child: Text(AppHelper.translate("dismiss"), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
                   ),
                 ),
               ],

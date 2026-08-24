@@ -630,7 +630,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                       children: [
                         const Icon(Remix.folder_add_fill, color: Color(0xFFFFB020), size: 16),
                         const SizedBox(width: 10),
-                        const Text("New Folder", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                        Text(AppHelper.translate("new_folder"), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                       ],
                     ),
                   ),
@@ -748,7 +748,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                   Center(
                     child: Padding(
                       padding: const EdgeInsets.all(40.0),
-                      child: Text("No matches found for your search.", style: TextStyle(color: Colors.grey.shade500)),
+                      child: Text(AppHelper.translate("no_matches_found"), style: TextStyle(color: Colors.grey.shade500)),
                     ),
                   ),
                 ],
@@ -881,7 +881,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black87),
           ),
           const SizedBox(height: 8),
-          Text("There are no questions or sub-folders here.", style: TextStyle(color: Colors.grey.shade500, fontSize: 13)),
+          Text(AppHelper.translate("no_questions_subfolders"), style: TextStyle(color: Colors.grey.shade500, fontSize: 13)),
         ],
       ),
     );
@@ -1209,7 +1209,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: Text(
-              "Cancel",
+              AppHelper.translate("cancel"),
               style: TextStyle(color: Colors.grey.shade600, fontWeight: FontWeight.w500, fontSize: 13),
             ),
           ),
@@ -1291,11 +1291,11 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              "Root (Home)",
+                            Text(
+                              AppHelper.translate("root_home"),
                               style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.black87),
                             ),
-                            Text("Move to main directory", style: TextStyle(fontSize: 12, color: Colors.grey.shade500)),
+                            Text(AppHelper.translate("move_to_main_directory"), style: TextStyle(fontSize: 12, color: Colors.grey.shade500)),
                           ],
                         ),
                       ],
@@ -1306,7 +1306,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                 if (potentialParents.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                    child: Text("No other folders available", style: TextStyle(color: Colors.grey.shade500, fontSize: 13)),
+                    child: Text(AppHelper.translate("no_other_folders"), style: TextStyle(color: Colors.grey.shade500, fontSize: 13)),
                   ),
                 ...potentialParents.map(
                   (node) => InkWell(
@@ -1343,7 +1343,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
           TextButton(
             onPressed: () => Navigator.pop(dialogCtx),
             child: Text(
-              "Cancel",
+              AppHelper.translate("cancel"),
               style: TextStyle(color: Colors.grey.shade600, fontWeight: FontWeight.w600),
             ),
           ),
@@ -1532,27 +1532,27 @@ class _FolderCardWidgetState extends State<_FolderCardWidget> {
             children: [
               Icon(Remix.edit_box_line, size: 16, color: widget.primaryColor),
               const SizedBox(width: 10),
-              const Text("Rename", style: TextStyle(fontSize: 13)),
+              Text(AppHelper.translate("rename_label"), style: TextStyle(fontSize: 13)),
             ],
           ),
         ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: 'move',
           child: Row(
             children: [
               Icon(Remix.folder_transfer_line, size: 16),
               SizedBox(width: 10),
-              Text("Move Folder", style: TextStyle(fontSize: 13)),
+              Text(AppHelper.translate("move_folder"), style: TextStyle(fontSize: 13)),
             ],
           ),
         ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: 'delete',
           child: Row(
             children: [
               Icon(Remix.delete_bin_4_line, size: 16, color: Colors.redAccent),
               SizedBox(width: 10),
-              Text("Delete", style: TextStyle(fontSize: 13, color: Colors.redAccent)),
+              Text(AppHelper.translate("delete_label"), style: TextStyle(fontSize: 13, color: Colors.redAccent)),
             ],
           ),
         ),
@@ -1685,17 +1685,17 @@ class _QuestionCardWidgetState extends State<_QuestionCardWidget> {
                             children: [
                               Icon(Remix.edit_box_line, size: 16, color: widget.primaryColor),
                               const SizedBox(width: 10),
-                              const Text('Edit', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                              Text(AppHelper.translate("edit"), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
                             ],
                           ),
                         ),
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'move',
                           child: Row(
                             children: [
                               Icon(Remix.folder_transfer_line, size: 16),
                               SizedBox(width: 10),
-                              Text('Move to Folder', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                              Text(AppHelper.translate("move_to_folder"), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
                             ],
                           ),
                         ),
@@ -1705,8 +1705,8 @@ class _QuestionCardWidgetState extends State<_QuestionCardWidget> {
                             children: [
                               Icon(Remix.delete_bin_4_line, size: 16, color: Colors.red.shade400),
                               const SizedBox(width: 10),
-                              const Text(
-                                'Delete',
+                              Text(
+                                AppHelper.translate("delete_label"),
                                 style: TextStyle(fontSize: 13, color: Colors.red, fontWeight: FontWeight.w500),
                               ),
                             ],

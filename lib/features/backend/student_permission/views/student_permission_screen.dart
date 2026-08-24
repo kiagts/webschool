@@ -18,6 +18,7 @@ import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/photo_viewer.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
 import 'package:skulhub/shared_components/backend/widget/imaget_picker_sheet.dart';
@@ -464,7 +465,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                                             dropdownColor: _cardBg,
                                             borderRadius: BorderRadius.circular(12),
                                             padding: const EdgeInsets.symmetric(horizontal: 14),
-                                            hint: Text("Pilih", style: TextStyle(fontSize: 12, color: _textSecondary)),
+                                            hint: Text(AppHelper.translate("choose_label"), style: TextStyle(fontSize: 12, color: _textSecondary)),
                                             value: controller.selectedClass.value,
                                             items: controller.availableClasses.map((cls) {
                                               return DropdownMenuItem(
@@ -488,7 +489,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      "Siswa",
+                                      AppHelper.translate("student_id"),
                                       style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: _textPrimary),
                                     ),
                                     const SizedBox(height: 8),
@@ -508,7 +509,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                                             dropdownColor: _cardBg,
                                             borderRadius: BorderRadius.circular(12),
                                             padding: const EdgeInsets.symmetric(horizontal: 14),
-                                            hint: Text("Pilih", style: TextStyle(fontSize: 12, color: _textSecondary)),
+                                            hint: Text(AppHelper.translate("choose_label"), style: TextStyle(fontSize: 12, color: _textSecondary)),
                                             value: controller.selectedStudent.value,
                                             items: controller.availableStudents.map((std) {
                                               return DropdownMenuItem(
@@ -674,7 +675,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                                   children: [
                                     Icon(Remix.image_add_line, size: 18, color: _textSecondary),
                                     const SizedBox(width: 8),
-                                    Text("Pilih Foto", style: TextStyle(color: _textSecondary, fontSize: 12)),
+                                    Text(AppHelper.translate("choose_photo"), style: TextStyle(color: _textSecondary, fontSize: 12)),
                                   ],
                                 ),
                               ),
@@ -1042,7 +1043,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
               ),
               const SizedBox(height: 4),
-              Text("Kelola dan tambahkan perijinan siswa secara fleksibel", style: TextStyle(fontSize: 12, color: theme.disabledColor)),
+              Text(AppHelper.translate("manage_add_student_permissions_flexible"), style: TextStyle(fontSize: 12, color: theme.disabledColor)),
             ],
           ),
         ),
@@ -1076,7 +1077,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
                     ),
                     const SizedBox(height: 2),
-                    Text("Kelola perijinan siswa", style: TextStyle(fontSize: 11, color: theme.disabledColor)),
+                    Text(AppHelper.translate("manage_student_permissions"), style: TextStyle(fontSize: 11, color: theme.disabledColor)),
                   ],
                 ),
               ),
@@ -1149,7 +1150,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                       child: Padding(
                         padding: const EdgeInsets.all(4.0),
                         child: Text(
-                          "Batal",
+                          AppHelper.translate("cancel_id"),
                           style: TextStyle(color: theme.primaryColor, fontWeight: FontWeight.w600, fontSize: 12),
                         ),
                       ),
@@ -1231,11 +1232,11 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
           const SizedBox(width: 10),
           DynamicButton(
             onTap: () => _showPermissionBottomSheet(),
-            builder: (isHovered) => const Row(
+            builder: (isHovered) => Row(
               spacing: 6,
               children: [
                 Icon(EvaIcons.plus, size: 16),
-                Text("Tambah Perijinan", style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12)),
+                Text(AppHelper.translate("add_permission"), style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12)),
               ],
             ),
           ),
@@ -1620,7 +1621,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                               child: const Icon(EvaIcons.editOutline, size: 14, color: Colors.orange),
                             ),
                             const SizedBox(width: 10),
-                            const Text("Edit", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                            Text(AppHelper.translate("edit"), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
                           ],
                         ),
                       ),
@@ -1681,7 +1682,10 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
               const SizedBox(height: 10),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                child: Text("📝 ${permission.reason}", style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurface.withOpacity(0.7))),
+                child: Text(
+                  AppHelper.translate("reason_note", args: [permission.reason.toString()]),
+                  style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurface.withOpacity(0.7)),
+                ),
               ),
             ],
           ],
@@ -1717,19 +1721,19 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: _cardBg,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
+        title: Row(
           children: [
             Icon(Remix.error_warning_line, color: Colors.redAccent),
             SizedBox(width: 8),
-            Text("Hapus Perijinan", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            Text(AppHelper.translate("delete_permission"), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
           ],
         ),
-        content: Text("Yakin ingin menghapus riwayat izin ini?", style: TextStyle(fontSize: 13, color: _textSecondary)),
+        content: Text(AppHelper.translate("confirm_delete_permission"), style: TextStyle(fontSize: 13, color: _textSecondary)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: Text(
-              "Batal",
+              AppHelper.translate("cancel_id"),
               style: TextStyle(color: _textSecondary, fontWeight: FontWeight.bold),
             ),
           ),

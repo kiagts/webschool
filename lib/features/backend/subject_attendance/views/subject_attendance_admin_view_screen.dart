@@ -1088,8 +1088,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                       SizedBox(
                         width: 80,
                         child: Center(
-                          child: Text(
-                            'TREND',
+                          child: Text(AppHelper.translate("trend_label"),
                             style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: _textSecondary, letterSpacing: 0.8),
                           ),
                         ),
@@ -1275,8 +1274,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                             children: [
                               Icon(Remix.pulse_line, size: 12, color: _textSecondary),
                               const SizedBox(width: 4),
-                              Text(
-                                'TREND',
+                              Text(AppHelper.translate("trend_label"),
                                 style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: _textSecondary, letterSpacing: 0.5),
                               ),
                               const SizedBox(width: 8),

@@ -70,7 +70,7 @@ class _PollingDetailScreenState extends State<PollingDetailScreen> {
         final polling = controller.pollingData.value;
         if (polling == null) {
           return Center(
-            child: Text("Data tidak ditemukan.", style: TextStyle(fontSize: 12, color: _textSub)),
+            child: Text(AppHelper.translate("data_not_found"), style: TextStyle(fontSize: 12, color: _textSub)),
           );
         }
 
@@ -232,7 +232,7 @@ class _PollingDetailScreenState extends State<PollingDetailScreen> {
                             side: BorderSide(color: _borderColor),
                           ),
                           child: Text(
-                            "Batal",
+                            AppHelper.translate("cancel_id"),
                             style: TextStyle(color: _textSub, fontWeight: FontWeight.w700, fontSize: 13),
                           ),
                         ),
@@ -467,7 +467,7 @@ class _PollingDetailScreenState extends State<PollingDetailScreen> {
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: _textMain),
         ),
         const SizedBox(height: 4),
-        Text("Ketuk salah satu kandidat untuk membaca detail visi dan misi.", style: TextStyle(fontSize: 12, color: _textSub, height: 1.5)),
+        Text(AppHelper.translate("tap_candidate_for_details"), style: TextStyle(fontSize: 12, color: _textSub, height: 1.5)),
         const SizedBox(height: 16),
 
         ListView.separated(
@@ -1105,14 +1105,14 @@ class _LiveTabulationViewerState extends State<_LiveTabulationViewer> {
     double barWidth = itemWidth * 0.8;
 
     if (_isPreparing) {
-      return const SafeArea(
+      return SafeArea(
         child: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               CupertinoActivityIndicator(color: Colors.white, radius: 20),
               SizedBox(height: 16),
-              Text("Sinkronisasi waktu satelit...", style: TextStyle(color: Colors.white54, letterSpacing: 2.0)),
+              Text(AppHelper.translate("satellite_time_sync"), style: TextStyle(color: Colors.white54, letterSpacing: 2.0)),
             ],
           ),
         ),

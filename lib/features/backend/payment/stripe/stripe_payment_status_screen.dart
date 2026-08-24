@@ -102,16 +102,16 @@ class _StripePaymentStatusScreenState extends State<StripePaymentStatusScreen> {
     final bool? confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text("Cancel Transaction"),
-        content: const Text("Are you sure you want to cancel this transaction?"),
+        title: Text(AppHelper.translate("cancel_transaction")),
+        content: Text(AppHelper.translate("cancel_transaction_ask")),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text("No, Keep it"),
+            child: Text(AppHelper.translate("no_keep_it")),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text("Yes, Cancel", style: TextStyle(color: Colors.red)),
+            child: Text(AppHelper.translate("yes_cancel"), style: TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -183,11 +183,11 @@ class _StripePaymentStatusScreenState extends State<StripePaymentStatusScreen> {
         children: [
           Icon(Icons.receipt_long_outlined, size: 64, color: Colors.grey[400]),
           const SizedBox(height: 16),
-          Text("Transaction not found", style: TextStyle(color: Colors.grey[600], fontSize: 16)),
+          Text(AppHelper.translate("transaction_not_found"), style: TextStyle(color: Colors.grey[600], fontSize: 16)),
           const SizedBox(height: 24),
           TextButton(
             onPressed: () => context.go(AppUrl.billing),
-            child: const Text("Back to Billing"),
+            child: Text(AppHelper.translate("back_to_billing")),
           ),
         ],
       ),
@@ -371,7 +371,7 @@ class _StripePaymentStatusScreenState extends State<StripePaymentStatusScreen> {
                 backgroundColor: Colors.red.withOpacity(0.05),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
-              child: const Text("Cancel Transaction"),
+              child: Text(AppHelper.translate("cancel_transaction")),
             ),
           ),
         ],
@@ -394,7 +394,7 @@ class _StripePaymentStatusScreenState extends State<StripePaymentStatusScreen> {
         }
       },
       icon: const Icon(Icons.arrow_back, size: 18),
-      label: const Text("Back to Billing"),
+      label: Text(AppHelper.translate("back_to_billing")),
       style: TextButton.styleFrom(
         foregroundColor: Colors.grey[600],
       ),

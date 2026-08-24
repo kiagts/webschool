@@ -7,6 +7,7 @@ import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/cloud_function_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:universal_web/web.dart' as web;
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -138,7 +139,7 @@ class _MidtransPaymentScreenState extends State<MidtransPaymentScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Midtrans Checkout"),
+        title: Text(AppHelper.translate("midtrans_checkout")),
         leading: IconButton(
           icon: const Icon(Icons.close),
           onPressed: () => Navigator.pop(context, false),
@@ -165,7 +166,7 @@ class _MidtransPaymentScreenState extends State<MidtransPaymentScreen> {
                     const SizedBox(height: 24),
                     DynamicButton(
                       onTap: () => Navigator.pop(context, false),
-                      builder: (_) => const Text("Go Back", style: TextStyle(color: Colors.white)),
+                      builder: (_) => Text(AppHelper.translate("go_back"), style: TextStyle(color: Colors.white)),
                     ),
                   ],
                 ),

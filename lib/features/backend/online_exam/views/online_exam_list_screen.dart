@@ -8,6 +8,7 @@ import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_dialog.dart';
 
 import '../controllers/online_exam_list_controller.dart';
@@ -330,13 +331,13 @@ class _OnlineExamListScreenState extends State<OnlineExamListScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
       child: Row(
         children: [
-          Expanded(flex: 4, child: Text('EXAM TITLE & CODE', style: style)),
-          Expanded(flex: 3, child: Text('CATEGORY & DETAILS', style: style)),
+          Expanded(flex: 4, child: Text(AppHelper.translate("exam_title_code"), style: style)),
+          Expanded(flex: 3, child: Text(AppHelper.translate("category_details"), style: style)),
           SizedBox(
             width: 100,
             child: Align(
               alignment: Alignment.centerRight,
-              child: Text('ACTIONS', style: style),
+              child: Text(AppHelper.translate("actions_label"), style: style),
             ),
           ),
         ],
@@ -506,12 +507,12 @@ class _OnlineExamListScreenState extends State<OnlineExamListScreen> {
                         children: [
                           const Icon(Remix.edit_2_line, size: 16, color: Color(0xFFF6C23E)),
                           const SizedBox(width: 10),
-                          const Text('Edit', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                          Text(AppHelper.translate("edit"), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
                         ],
                       ),
                     ),
                     PopupMenuDivider(height: 1, color: borderColor),
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'delete',
                       height: 40,
                       child: Row(
@@ -519,7 +520,7 @@ class _OnlineExamListScreenState extends State<OnlineExamListScreen> {
                           Icon(Remix.delete_bin_line, size: 16, color: Color(0xFFE56A63)),
                           SizedBox(width: 10),
                           Text(
-                            'Delete',
+                            AppHelper.translate("delete_label"),
                             style: TextStyle(color: Color(0xFFE56A63), fontSize: 12, fontWeight: FontWeight.w500),
                           ),
                         ],

@@ -5,6 +5,7 @@ import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/models/marketplace/competition/competition_team_model.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import '../controllers/competition_team_lobby_controller.dart';
 
@@ -230,7 +231,7 @@ class _CompetitionTeamLobbyScreenState extends State<CompetitionTeamLobbyScreen>
 
         if (snapshot.hasError) {
           return Center(
-            child: Text('Gagal memuat daftar regu.', style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12)),
+            child: Text(AppHelper.translate("failed_load_squad_list"), style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12)),
           );
         }
 

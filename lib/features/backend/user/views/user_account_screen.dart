@@ -239,7 +239,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
 
               if (userFormController.faceLoaded.value == false) {
                 return Center(
-                  child: Text('Error load face data', style: TextStyle(color: textSub)),
+                  child: Text(AppHelper.translate("error_load_face_data"), style: TextStyle(color: textSub)),
                 );
               }
 

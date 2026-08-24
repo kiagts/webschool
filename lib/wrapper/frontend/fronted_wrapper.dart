@@ -90,7 +90,7 @@ class _FrontedWrapperState extends State<FrontedWrapper> with SingleTickerProvid
     final phone = schoolSettingController.schoolSetting.value?.phone ?? '';
     if (phone.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Phone number is not available')),
+        SnackBar(content: Text(AppHelper.translate("phone_number_not_available"))),
       );
       return;
     }

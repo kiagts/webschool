@@ -79,7 +79,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).cardColor,
       appBar: AppBar(
-        title: const Text("User Management", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)), // Diperhalus ukurannya
+        title: Text(AppHelper.translate("user_management"), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)), // Diperhalus ukurannya
         elevation: 0,
         backgroundColor: Theme.of(context).cardColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
@@ -120,7 +120,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text("User Management", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)), // Diperhalus
+        title: Text(AppHelper.translate("user_management"), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)), // Diperhalus
         elevation: 0,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
@@ -461,7 +461,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
               const SizedBox(height: 40),
               Icon(EvaIcons.peopleOutline, size: 42, color: Theme.of(context).dividerColor),
               const SizedBox(height: 12),
-              Text("No users found.", style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 12)),
+              Text(AppHelper.translate("no_users_found"), style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 12)),
             ],
           ),
         );
@@ -634,7 +634,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                         children: [
                           Icon(EvaIcons.eyeOutline, size: 16, color: Theme.of(context).primaryColor),
                           const SizedBox(width: 10),
-                          const Text('View Profile', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12)),
+                          Text(AppHelper.translate("view_profile"), style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12)),
                         ],
                       ),
                     ),
@@ -644,7 +644,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                       children: [
                         const Icon(EvaIcons.editOutline, size: 16, color: Colors.orange),
                         const SizedBox(width: 10),
-                        const Text('Edit', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12)),
+                        Text(AppHelper.translate("edit"), style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12)),
                       ],
                     ),
                   ),
@@ -654,8 +654,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                       children: [
                         const Icon(EvaIcons.trashOutline, size: 16, color: Colors.redAccent),
                         const SizedBox(width: 10),
-                        const Text(
-                          'Delete',
+                        Text(AppHelper.translate("delete_label"),
                           style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12, color: Colors.redAccent),
                         ),
                       ],

@@ -8,6 +8,7 @@ import 'package:skulhub/models/marketplace/competition/competition_stage_model.d
 import 'package:skulhub/models/marketplace/competition/competition_stage_result_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_team_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 // =========================================================================
 // DATA MODELS UNTUK MONITORING
@@ -493,8 +494,8 @@ class CompetitionMonitoringController extends GetxController {
                             child: const Icon(Remix.check_double_line, color: Color(0xFF6366F1)),
                           ),
                           const SizedBox(width: 12),
-                          const Expanded(
-                            child: Text("Preview Finalisasi", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700), maxLines: 1),
+                          Expanded(
+                            child: Text(AppHelper.translate("preview_finalization"), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700), maxLines: 1),
                           ),
                         ],
                       ),
@@ -555,7 +556,7 @@ class CompetitionMonitoringController extends GetxController {
                                 Padding(
                                   padding: const EdgeInsets.all(16.0),
                                   child: Center(
-                                    child: Text("Tidak ada operative yang memenuhi kriteria.", style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13)),
+                                    child: Text(AppHelper.translate("no_operative_criteria"), style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13)),
                                   ),
                                 ),
                             ],
@@ -568,13 +569,13 @@ class CompetitionMonitoringController extends GetxController {
                         children: [
                           TextButton(
                             onPressed: () => Navigator.pop(ctx, false),
-                            child: const Text("Batal", style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13)),
+                            child: Text(AppHelper.translate("cancel_id"), style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13)),
                           ),
                           const SizedBox(width: 12),
                           FilledButton(
                             style: FilledButton.styleFrom(backgroundColor: const Color(0xFF6366F1), elevation: 0),
                             onPressed: () => Navigator.pop(ctx, true),
-                            child: const Text("Simpan Perubahan", style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13)),
+                            child: Text(AppHelper.translate("save_changes_id"), style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13)),
                           ),
                         ],
                       ),
@@ -875,7 +876,10 @@ class _PreviewEntityCardState extends State<_PreviewEntityCard> {
                           ),
                           if (widget.isTeamBased) ...[
                             const SizedBox(height: 4),
-                            Text('${widget.entity.members.length} Anggota', style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor)),
+                            Text(
+                              AppHelper.translate("members_count", args: [widget.entity.members.length.toString()]),
+                              style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor),
+                            ),
                           ],
                         ],
                       ),

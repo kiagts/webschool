@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import '../controllers/face_registration_controller.dart';
 
@@ -73,7 +74,7 @@ class _FaceRegistrationViewState extends State<FaceRegistrationView> {
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFE56A63)),
                     onPressed: () => Navigator.pop(context, {'success': false}),
-                    child: const Text("Kembali", style: TextStyle(color: Colors.white)),
+                    child: Text(AppHelper.translate("back_id"), style: TextStyle(color: Colors.white)),
                   ),
                 ],
               ],

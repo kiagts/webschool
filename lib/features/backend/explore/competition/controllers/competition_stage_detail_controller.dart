@@ -12,6 +12,7 @@ import 'package:skulhub/models/marketplace/competition/stage_room_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_stage_result_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/features/backend/explore/competition/views/competition_player_screen.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/app_service.dart';
 
 class CompetitionStageDetailController extends GetxController with WidgetsBindingObserver {
@@ -1052,10 +1053,10 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
 
                           Obx(() {
                             if (syncingParticipants.isEmpty) {
-                              return const SizedBox(
+                              return SizedBox(
                                 height: 80,
                                 child: Center(
-                                  child: Text("ESTABLISHING LINK...", style: TextStyle(color: Colors.grey, fontSize: 10)),
+                                  child: Text(AppHelper.translate("establishing_link"), style: TextStyle(color: Colors.grey, fontSize: 10)),
                                 ),
                               );
                             }
@@ -1177,12 +1178,12 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                                             ),
                                             onPressed: () => restartReadyStatus(),
-                                            child: const Row(
+                                            child: Row(
                                               mainAxisAlignment: MainAxisAlignment.center,
                                               children: [
                                                 Icon(Remix.refresh_line, size: 14),
                                                 SizedBox(width: 8),
-                                                Text('RESTART TO READY', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.0)),
+                                                Text(AppHelper.translate("restart_to_ready"), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.0)),
                                               ],
                                             ),
                                           ),
@@ -1219,12 +1220,12 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                                           await _initializeExamAndNavigate(screenContext, currentStage, dialogCtx: dialogCtx);
                                         }
                                       },
-                                      child: const Row(
+                                      child: Row(
                                         mainAxisAlignment: MainAxisAlignment.center,
                                         children: [
                                           Icon(Remix.rocket_line, size: 16),
                                           SizedBox(width: 8),
-                                          Text('FORCE DEPLOY', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.0)),
+                                          Text(AppHelper.translate("force_deploy"), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.0)),
                                         ],
                                       ),
                                     ),
@@ -1259,7 +1260,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                               onPressed: () {
                                 _cancelDeploymentSync(dialogCtx);
                               },
-                              child: const Text('ABORT DEPLOYMENT', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.0)),
+                              child: Text(AppHelper.translate("abort_deployment"), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.0)),
                             ),
                           ),
                         ],
@@ -1526,12 +1527,12 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                                         ),
                                         onPressed: () => restartReadyStatus(),
-                                        child: const Row(
+                                        child: Row(
                                           mainAxisAlignment: MainAxisAlignment.center,
                                           children: [
                                             Icon(Remix.refresh_line, size: 14),
                                             SizedBox(width: 8),
-                                            Text('RESTART TO READY', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.0)),
+                                            Text(AppHelper.translate("restart_to_ready"), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.0)),
                                           ],
                                         ),
                                       ),
@@ -1556,7 +1557,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                               onPressed: () {
                                 _cancelDeploymentSync(dialogCtx);
                               },
-                              child: const Text('ABORT SEQUENCE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
+                              child: Text(AppHelper.translate("abort_sequence"), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
                             ),
                           ),
                         ],
@@ -1691,7 +1692,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
                       onPressed: () => Navigator.pop(ctx),
-                      child: const Text('DISMISS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                      child: Text(AppHelper.translate("dismiss"), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
                     ),
                   ),
                 ],

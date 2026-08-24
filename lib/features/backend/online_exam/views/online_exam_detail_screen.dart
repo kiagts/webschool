@@ -7,6 +7,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/features/backend/online_exam/views/exam_monitor_screen.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:universal_platform/universal_platform.dart';
 import 'package:skulhub/models/online_exam/exam_result_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
@@ -87,7 +88,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
         builder: (scannerContext) => Scaffold(
           backgroundColor: Colors.black,
           appBar: AppBar(
-            title: const Text('Scan QR Code', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+            title: Text(AppHelper.translate("scan_qr_code"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
             backgroundColor: Colors.transparent,
             foregroundColor: Colors.white,
             elevation: 0,
@@ -162,7 +163,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
       builder: (dialogContext) {
         return AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Text('Token Ujian', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+          title: Text(AppHelper.translate("exam_token"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
           content: SizedBox(
             height: 45,
             child: TextField(
@@ -185,7 +186,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
               style: TextButton.styleFrom(minimumSize: const Size(80, 45)),
-              child: const Text('Batal', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+              child: Text(AppHelper.translate("cancel_id"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
@@ -201,7 +202,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
                   controller.verifyBarcodeAndStartExam(context, code, classroomId, examResultId: examResultId);
                 }
               },
-              child: const Text('Kirim', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+              child: Text(AppHelper.translate("send_id"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
             ),
           ],
         );
@@ -234,7 +235,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text("Pilih Kelas", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+            Text(AppHelper.translate("select_class"), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
             const SizedBox(height: 16),
             ...relevantClasses.map(
               (classId) => Padding(
@@ -301,7 +302,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
         }
 
         final exam = controller.exam.value;
-        if (exam == null) return const Center(child: Text('Ujian tidak ditemukan'));
+        if (exam == null) return Center(child: Text(AppHelper.translate("exam_not_found")));
 
         return Align(
           alignment: Alignment.topCenter,
@@ -439,7 +440,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
                   child: Divider(height: 1, color: _borderColor),
                 ),
 
-                const Text('Platform yang Didukung', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                Text(AppHelper.translate("supported_platforms"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                 const SizedBox(height: 12),
                 Wrap(
                   spacing: 10,
@@ -762,7 +763,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
               minimumSize: const Size(120, 45),
             ),
             icon: const Icon(EvaIcons.keypadOutline, size: 16),
-            label: const Text('Token', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+            label: Text(AppHelper.translate("token_label"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
             onPressed: () {
               final isValid = controller.validateExamAvailability(context, activeResult.classroomId);
               if (isValid && context.mounted) _openManualEntry(context, activeResult.classroomId, examResultId: activeResult.id);
@@ -777,7 +778,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
               minimumSize: const Size(120, 45),
             ),
             icon: const Icon(Icons.qr_code_scanner, size: 16),
-            label: const Text('Scan QR', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+            label: Text(AppHelper.translate("scan_qr"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
             onPressed: () {
               final isValid = controller.validateExamAvailability(context, activeResult.classroomId);
               if (isValid && context.mounted) _openBarcodeScanner(context, activeResult.classroomId, examResultId: activeResult.id);
@@ -823,7 +824,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
               minimumSize: const Size(120, 45),
             ),
             icon: const Icon(EvaIcons.keypadOutline, size: 16),
-            label: const Text('Token Manual', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+            label: Text(AppHelper.translate("manual_token"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
             onPressed: () => _handleStudentAction(context, (cId) => _openManualEntry(context, cId)),
           ),
           FilledButton.icon(
@@ -835,7 +836,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
               minimumSize: const Size(120, 45),
             ),
             icon: const Icon(Icons.qr_code_scanner, size: 16),
-            label: const Text('Scan QR', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+            label: Text(AppHelper.translate("scan_qr"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
             onPressed: () => _handleStudentAction(context, (cId) => _openBarcodeScanner(context, cId)),
           ),
         ],

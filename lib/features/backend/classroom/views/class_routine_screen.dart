@@ -152,8 +152,8 @@ class ClassRoutineController extends GetxController {
           String? teacherName;
 
           if (slot != null && slot.teacherId != null && slot.subjectId != null) {
-            subjectName = subjects[slot.subjectId]?.name ?? 'Unknown';
-            teacherName = teachers[slot.teacherId]?.name ?? 'Unknown';
+            subjectName = subjects[slot.subjectId]?.name ?? AppHelper.translate("unknown");
+            teacherName = teachers[slot.teacherId]?.name ?? AppHelper.translate("unknown");
           }
 
           dayEntries.add(
@@ -326,7 +326,7 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> with SingleTick
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          entry.isBreak ? entry.breakConfig!.name : (entry.subjectName ?? "Free Slot"),
+                          entry.isBreak ? entry.breakConfig!.name : (entry.subjectName ?? AppHelper.translate("free_slot")),
                           style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: _textMain),
                         ),
                         const SizedBox(height: 4),
@@ -341,9 +341,9 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> with SingleTick
               ),
               const SizedBox(height: 24),
               if (!entry.isBreak && entry.subjectName != null) ...[
-                _buildModalRowInfo(context, Remix.user_smile_line, "Teacher", entry.teacherName ?? 'Not Assigned'),
+                _buildModalRowInfo(context, Remix.user_smile_line, AppHelper.translate("teacher"), entry.teacherName ?? AppHelper.translate("not_assigned")),
                 const SizedBox(height: 16),
-                _buildModalRowInfo(context, Remix.calendar_line, "Day", entry.day),
+                _buildModalRowInfo(context, Remix.calendar_line, AppHelper.translate("day"), AppHelper.translate(entry.day.toLowerCase())), // Ensure days are translated in json
                 const SizedBox(height: 32),
               ],
             ],
@@ -479,11 +479,11 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> with SingleTick
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                "Weekly Schedule",
+                                AppHelper.translate("weekly_schedule"),
                                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: _textMain),
                               ),
                               Text(
-                                "Daily routines and breaks",
+                                AppHelper.translate("daily_routines_breaks"),
                                 style: TextStyle(fontSize: 12, color: _textSub),
                               ),
                             ],
@@ -509,7 +509,7 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> with SingleTick
                       unselectedLabelColor: _textSub,
                       labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12, letterSpacing: 0.5),
                       unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 12),
-                      tabs: days.map((day) => Tab(text: day.substring(0, 3).toUpperCase())).toList(),
+                      tabs: days.map((day) => Tab(text: AppHelper.translate(day.toLowerCase()).substring(0, 3).toUpperCase())).toList(),
                     ),
                     _cardBg,
                   ),
@@ -541,7 +541,7 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> with SingleTick
 
                       if (entries.isEmpty) {
                         return Center(
-                          child: Text("No classes", style: TextStyle(color: _textSub, fontSize: 12)),
+                          child: Text(AppHelper.translate("no_classes"), style: TextStyle(color: _textSub, fontSize: 12)),
                         );
                       }
 
@@ -597,7 +597,7 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> with SingleTick
                   style: TextStyle(color: _textSub, fontWeight: FontWeight.w500, fontSize: 11),
                 ),
                 Text(
-                  "Free Slot",
+                  AppHelper.translate("free_slot"),
                   style: TextStyle(color: _textSub.withOpacity(0.5), fontStyle: FontStyle.italic, fontSize: 11),
                 ),
               ],
@@ -667,9 +667,9 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> with SingleTick
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(color: const Color(0xFFE56A63).withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
-                        child: const Text(
-                          "NOW",
-                          style: TextStyle(color: Color(0xFFE56A63), fontSize: 8, fontWeight: FontWeight.w700, letterSpacing: 0.5),
+                        child: Text(
+                          AppHelper.translate("now"),
+                          style: const TextStyle(color: Color(0xFFE56A63), fontSize: 8, fontWeight: FontWeight.w700, letterSpacing: 0.5),
                         ),
                       ),
                     ],
@@ -695,7 +695,7 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> with SingleTick
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(color: cardColor.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
                             child: Text(
-                              "SLOT ${entry.slotNumber}",
+                              AppHelper.translate("slot", args: [entry.slotNumber.toString()]),
                               style: TextStyle(fontSize: 8, color: cardColor, fontWeight: FontWeight.w700, letterSpacing: 0.5),
                             ),
                           ),
@@ -715,7 +715,7 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> with SingleTick
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
-                              entry.teacherName ?? "Not Assigned",
+                              entry.teacherName ?? AppHelper.translate("not_assigned"),
                               style: TextStyle(color: _textSub, fontSize: 10, fontWeight: FontWeight.w500),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -797,7 +797,7 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> with SingleTick
         child: Column(
           children: [
             Text(
-              day.toUpperCase(),
+              AppHelper.translate(day.toLowerCase()).toUpperCase(),
               style: TextStyle(
                 color: isToday ? _primarySoft : _textSub,
                 fontWeight: FontWeight.w600,
@@ -865,9 +865,9 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> with SingleTick
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                                 decoration: BoxDecoration(color: const Color(0xFFE56A63).withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
-                                child: const Text(
-                                  "NOW",
-                                  style: TextStyle(color: Color(0xFFE56A63), fontSize: 8, fontWeight: FontWeight.w700),
+                                child: Text(
+                                  AppHelper.translate("now"),
+                                  style: const TextStyle(color: Color(0xFFE56A63), fontSize: 8, fontWeight: FontWeight.w700),
                                 ),
                               )
                             else

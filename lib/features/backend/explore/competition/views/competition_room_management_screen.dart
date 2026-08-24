@@ -7,6 +7,7 @@ import 'package:skulhub/models/marketplace/competition/stage_room_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import '../controllers/competition_room_management_controller.dart';
 
@@ -96,7 +97,7 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
         backgroundColor: _dangerColor,
         foregroundColor: Colors.white,
         icon: const Icon(Remix.add_line, size: 18),
-        label: const Text('Generate Arena', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+        label: Text(AppHelper.translate("generate_arena"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
         onPressed: () => _showAddRoomDialog(),
       ),
       body: StreamBuilder<List<StageRoomModel>>(
@@ -115,7 +116,7 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
             } else if (snapshot.hasError) {
               contentSliver = SliverFillRemaining(
                 child: Center(
-                  child: Text('Error: ${snapshot.error}', style: TextStyle(color: _textSub)),
+                  child: Text(AppHelper.translate("error_snapshot", args: [snapshot.error.toString()]), style: TextStyle(color: _textSub)),
                 ),
               );
             } else if (filter == 'ORPHANED') {
@@ -133,7 +134,7 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
               if (orphanedList.isEmpty) {
                 contentSliver = SliverFillRemaining(
                   child: Center(
-                    child: Text('Tidak ada entitas yang menunggu arena.', style: TextStyle(fontSize: 12, color: _textSub)),
+                    child: Text(AppHelper.translate("no_entity_waiting_arena"), style: TextStyle(fontSize: 12, color: _textSub)),
                   ),
                 );
               } else {
@@ -494,7 +495,7 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
                   ],
                 ),
                 const SizedBox(height: 16),
-                Text('Apakah Anda yakin ingin menyetujui (APPROVE) semua arena sekaligus? Tindakan ini akan mengizinkan peserta mengakses arena-arena tersebut.', style: TextStyle(fontSize: 12, color: _textSub, height: 1.5)),
+                Text(AppHelper.translate("approve_all_arenas_confirm"), style: TextStyle(fontSize: 12, color: _textSub, height: 1.5)),
                 const SizedBox(height: 24),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
@@ -502,7 +503,7 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
                     TextButton(
                       onPressed: () => Navigator.pop(ctx),
                       child: Text(
-                        'Batal',
+                        AppHelper.translate("cancel_id"),
                         style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, fontSize: 12),
                       ),
                     ),
@@ -564,7 +565,7 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _textMain),
                   ),
                   const SizedBox(height: 8),
-                  Text('Sistem akan secara otomatis men-generate nama arena menggunakan kombinasi kode alfanumerik yang unik.', style: TextStyle(fontSize: 11, color: _textSub)),
+                  Text(AppHelper.translate("auto_generate_arena_name"), style: TextStyle(fontSize: 11, color: _textSub)),
                   const SizedBox(height: 24),
                   Row(
                     children: [
@@ -635,7 +636,7 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
                           'Auto-Deploy Entities',
                           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _textMain),
                         ),
-                        subtitle: Text('Otomatis distribusikan entitas yang menunggu ke dalam arena.', style: TextStyle(fontSize: 11, color: _textSub)),
+                        subtitle: Text(AppHelper.translate("auto_distribute_entities_arena"), style: TextStyle(fontSize: 11, color: _textSub)),
                         onChanged: (val) => controller.isAutoAssign.value = val ?? false,
                       ),
                     ),
@@ -647,7 +648,7 @@ class _CompetitionRoomManagementScreenState extends State<CompetitionRoomManagem
                       TextButton(
                         onPressed: () => Navigator.pop(ctx),
                         child: Text(
-                          'Batal',
+                          AppHelper.translate("cancel_id"),
                           style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, fontSize: 12),
                         ),
                       ),
@@ -1104,7 +1105,7 @@ class _RoomCardWidgetState extends State<_RoomCardWidget> {
                     TextButton(
                       onPressed: () => Navigator.pop(ctx),
                       child: Text(
-                        'Batal',
+                        AppHelper.translate("cancel_id"),
                         style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, fontSize: 12),
                       ),
                     ),
@@ -1170,7 +1171,7 @@ class _RoomCardWidgetState extends State<_RoomCardWidget> {
                     TextButton(
                       onPressed: () => Navigator.pop(ctx),
                       child: Text(
-                        'Batal',
+                        AppHelper.translate("cancel_id"),
                         style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, fontSize: 12),
                       ),
                     ),
@@ -1282,7 +1283,10 @@ class _RoomCardWidgetState extends State<_RoomCardWidget> {
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _textMain),
                 ),
                 const SizedBox(height: 16),
-                Text('Apakah Anda yakin ingin mengubah akses masuk arena ini menjadi ${newStatus.name.toUpperCase()}?', style: TextStyle(fontSize: 12, color: _textSub, height: 1.5)),
+                Text(
+                  AppHelper.translate("change_arena_access_confirm", args: [newStatus.name.toUpperCase().toString()]),
+                  style: TextStyle(fontSize: 12, color: _textSub, height: 1.5),
+                ),
                 const SizedBox(height: 24),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
@@ -1290,7 +1294,7 @@ class _RoomCardWidgetState extends State<_RoomCardWidget> {
                     TextButton(
                       onPressed: () => Navigator.pop(ctx),
                       child: Text(
-                        'Batal',
+                        AppHelper.translate("cancel_id"),
                         style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, fontSize: 12),
                       ),
                     ),
@@ -1365,7 +1369,7 @@ class _RoomCardWidgetState extends State<_RoomCardWidget> {
                     TextButton(
                       onPressed: () => Navigator.pop(ctx),
                       child: Text(
-                        'Batal',
+                        AppHelper.translate("cancel_id"),
                         style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, fontSize: 12),
                       ),
                     ),
@@ -1565,7 +1569,7 @@ class _AddRoomMemberBottomSheetState extends State<_AddRoomMemberBottomSheet> {
           Expanded(
             child: _filteredEntities.isEmpty
                 ? Center(
-                    child: Text('Tidak ada entitas yang tersedia.', style: TextStyle(color: _textSub, fontSize: 12)),
+                    child: Text(AppHelper.translate("no_entities_available"), style: TextStyle(color: _textSub, fontSize: 12)),
                   )
                 : ListView.builder(
                     padding: const EdgeInsets.symmetric(vertical: 8),

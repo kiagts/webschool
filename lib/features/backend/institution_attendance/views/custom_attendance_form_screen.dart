@@ -8,6 +8,7 @@ import 'package:skulhub/models/institution_attendance/custom_attendance_session_
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import '../controllers/custom_attendance_form_controller.dart';
 
@@ -206,10 +207,10 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
             "Target Peserta",
             controller.selectedParticipant,
             [
-              const DropdownMenuItem(value: 'all', child: Text("Semua Orang")),
-              const DropdownMenuItem(value: 'teacher', child: Text("Hanya Guru")),
-              const DropdownMenuItem(value: 'student', child: Text("Hanya Siswa")),
-              const DropdownMenuItem(value: 'selected_groups', child: Text("Kelas Spesifik")),
+              DropdownMenuItem(value: 'all', child: Text(AppHelper.translate("everyone_label"))),
+              DropdownMenuItem(value: 'teacher', child: Text(AppHelper.translate("only_teachers"))),
+              DropdownMenuItem(value: 'student', child: Text(AppHelper.translate("only_students"))),
+              DropdownMenuItem(value: 'selected_groups', child: Text(AppHelper.translate("specific_class"))),
             ],
             textSub: textSub,
             inputBg: inputBg,
@@ -236,7 +237,7 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
                     child: SizedBox(height: 20, width: 20, child: LoadingAnimationWidget()),
                   )
                 else if (controller.availableClasses.isEmpty)
-                  Text("Tidak ada kelas yang tersedia.", style: TextStyle(fontSize: 12, color: textSub))
+                  Text(AppHelper.translate("no_classes_available"), style: TextStyle(fontSize: 12, color: textSub))
                 else
                   Wrap(
                     spacing: 8,
@@ -324,7 +325,7 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
             style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textMain),
           ),
           const SizedBox(height: 2),
-          Text("Kosongkan jika ingin mengikuti pengaturan jam harian sekolah.", style: TextStyle(fontSize: 11, color: textSub)),
+          Text(AppHelper.translate("leave_blank_for_daily_hours"), style: TextStyle(fontSize: 11, color: textSub)),
           const SizedBox(height: 16),
 
           // Toleransi Absen Masuk
@@ -426,7 +427,7 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
                           style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textMain),
                         ),
                         const SizedBox(height: 2),
-                        Text("Siswa tidak bisa lagi absen di acara ini jika diaktifkan.", style: TextStyle(fontSize: 11, color: textSub)),
+                        Text(AppHelper.translate("student_cannot_attend_if_enabled"), style: TextStyle(fontSize: 11, color: textSub)),
                       ],
                     ),
                   ),

@@ -422,8 +422,7 @@ class _CrosswordQuestionQuizStartState extends State<CrosswordQuestionQuizStart>
                 AppHelper.translate("your_answers"),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
               ),
-              Text(
-                "${userSelectedAnswers.length} / $maxAllowedAnswers",
+              Text(AppHelper.translate("answers_out_of_max", args: [userSelectedAnswers.length.toString(), maxAllowedAnswers.toString()]),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],

@@ -7,6 +7,7 @@ import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import '../components/post_card.dart';
 import '../controllers/tag_posts_controller.dart';
 
@@ -57,7 +58,7 @@ class _TagPostScreenState extends State<TagPostScreen> {
               return const SizedBox(height: 300, child: LoadingAnimationWidget());
             }
             if (controller.posts.isEmpty) {
-              return const SizedBox(height: 300, child: Center(child: Text('No posts found for this tag.')));
+              return SizedBox(height: 300, child: Center(child: Text(AppHelper.translate("no_posts_found_tag"))));
             }
 
             return StaggeredGrid.count(
@@ -92,7 +93,7 @@ class _TagPostScreenState extends State<TagPostScreen> {
                 children: [
                   TextButton(
                     onPressed: controller.currentPage.value > 1 ? () => controller.goToPage(controller.currentPage.value - 1) : null,
-                    child: const Text('Prev'),
+                    child: Text(AppHelper.translate("prev_label")),
                   ),
                   const SizedBox(width: 16),
                   Text(
@@ -101,7 +102,7 @@ class _TagPostScreenState extends State<TagPostScreen> {
                   const SizedBox(width: 16),
                   TextButton(
                     onPressed: controller.currentPage.value < controller.totalPages.value ? () => controller.goToPage(controller.currentPage.value + 1) : null,
-                    child: const Text('Next'),
+                    child: Text(AppHelper.translate("next_label")),
                   ),
                 ],
               ),

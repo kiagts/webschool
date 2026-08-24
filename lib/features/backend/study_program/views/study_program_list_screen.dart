@@ -942,7 +942,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
                           child: const Icon(EvaIcons.shareOutline, size: 14, color: Colors.green),
                         ),
                         const SizedBox(width: 10),
-                        const Text('Share', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                        Text(AppHelper.translate("share_label"), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
                       ],
                     ),
                   ),

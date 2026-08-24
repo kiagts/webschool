@@ -7,6 +7,7 @@ import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/activity/task_submission_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
@@ -256,14 +257,13 @@ class TaskSubmissionController extends GetxController {
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
             child: Text(
-              'Cancel',
+              AppHelper.translate("cancel"),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey),
             ),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(
-              'Delete',
+            child: Text(AppHelper.translate("delete_label"),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.red),
             ),
           ),

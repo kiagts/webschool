@@ -589,7 +589,7 @@ class _PollingDetailModal extends StatelessWidget {
                           side: BorderSide(color: theme.dividerColor.withOpacity(0.05)),
                         ),
                       ),
-                      child: const Text("Tutup", style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12)),
+                      child: Text(AppHelper.translate("close"), style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12)),
                     ),
                   ),
                   if (data.id != null) ...[
@@ -614,8 +614,8 @@ class _PollingDetailModal extends StatelessWidget {
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
-                          children: const [
-                            Text("Buka Polling", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                          children: [
+                            Text(AppHelper.translate("open_polling"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                             SizedBox(width: 4),
                             Icon(Remix.arrow_right_s_line, size: 14),
                           ],

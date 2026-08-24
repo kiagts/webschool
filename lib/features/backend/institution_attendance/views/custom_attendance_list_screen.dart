@@ -3,10 +3,10 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_dialog.dart';
 
 import '../../../../models/institution_attendance/custom_attendance_session_model.dart';
@@ -61,7 +61,7 @@ class _CustomAttendanceListScreenState extends State<CustomAttendanceListScreen>
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text("Daftar Kelas Target", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    Text(AppHelper.translate("target_class_list"), style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                     IconButton(
                       icon: const Icon(Remix.close_line),
                       onPressed: () => Navigator.pop(context),
@@ -73,7 +73,7 @@ class _CustomAttendanceListScreenState extends State<CustomAttendanceListScreen>
                 const SizedBox(height: 12),
 
                 if (sortedClassIds.isEmpty)
-                  Text("Tidak ada kelas spesifik yang dipilih.", style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)))
+                  Text(AppHelper.translate("no_specific_class_selected"), style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)))
                 else
                   Expanded(
                     child: ListView.separated(
@@ -221,7 +221,7 @@ class _CustomAttendanceListScreenState extends State<CustomAttendanceListScreen>
                       children: [
                         Icon(Remix.file_list_3_line, size: 40, color: textSub.withOpacity(0.3)),
                         const SizedBox(height: 12),
-                        Text("Belum ada acara khusus yang dibuat.", style: TextStyle(fontSize: 12, color: textSub)),
+                        Text(AppHelper.translate("no_special_event_created"), style: TextStyle(fontSize: 12, color: textSub)),
                       ],
                     ),
                   );
@@ -377,23 +377,23 @@ class _CustomAttendanceListScreenState extends State<CustomAttendanceListScreen>
               }
             },
             itemBuilder: (context) => [
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'view',
                 child: Row(
                   children: [
                     Icon(Remix.eye_line, size: 16),
                     SizedBox(width: 12),
-                    Text("Lihat Records", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    Text(AppHelper.translate("view_records"), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                   ],
                 ),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'edit',
                 child: Row(
                   children: [
                     Icon(Remix.edit_line, size: 16, color: Colors.blue),
                     SizedBox(width: 12),
-                    Text("Edit", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    Text(AppHelper.translate("edit"), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                   ],
                 ),
               ),

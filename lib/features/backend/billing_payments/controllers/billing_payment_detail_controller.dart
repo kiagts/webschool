@@ -9,7 +9,7 @@ import 'package:skulhub/models/finance/transaction_model.dart';
 import 'package:skulhub/models/student/student_parent_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
-import 'package:skulhub/utils/ui/app_snackbar.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import '../views/billing_payment_checkout_screen.dart';
 
@@ -59,15 +59,14 @@ class BillingPaymentDetailController extends GetxController {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text("Pending Transaction Exists"),
-        content: const Text(
-          "You already have a pending transaction.\n\n"
-          "Please finish or cancel the previous transaction before initiating a new one.",
+        title: Text(AppHelper.translate("pending_transaction_exists")),
+        content: Text(
+          AppHelper.translate("pending_transaction_desc"),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text("Close"),
+            child: Text(AppHelper.translate("close")),
           ),
           ElevatedButton(
             onPressed: () {
@@ -75,7 +74,7 @@ class BillingPaymentDetailController extends GetxController {
               // Navigate to payment status page
               context.push('/payment-status/${pendingTrans.gateway}?order_id=${pendingTrans.id}');
             },
-            child: const Text("Check Status"),
+            child: Text(AppHelper.translate("check_status")),
           ),
         ],
       ),
@@ -91,7 +90,7 @@ class BillingPaymentDetailController extends GetxController {
 
     if (remaining <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("This bill is already fully paid.")),
+        SnackBar(content: Text(AppHelper.translate("bill_fully_paid"))),
       );
       return;
     }

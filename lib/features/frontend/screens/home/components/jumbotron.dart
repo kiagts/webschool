@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import '../../../constants.dart';
 
 class Jumbotron extends StatefulWidget {
@@ -220,7 +221,7 @@ class _JumbotronState extends State<Jumbotron> with TickerProviderStateMixin {
                 elevation: 4,
                 shadowColor: kPrimaryColor.withOpacity(0.4),
               ),
-              child: const Text("Get Started", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              child: Text(AppHelper.translate("get_started"), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
             ),
             if (ResponsiveBuilder.isDesktop(context))
               OutlinedButton(
@@ -234,7 +235,7 @@ class _JumbotronState extends State<Jumbotron> with TickerProviderStateMixin {
                   elevation: 2,
                   shadowColor: Colors.black.withOpacity(0.05),
                 ),
-                child: const Text("Learn More", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                child: Text(AppHelper.translate("learn_more"), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
               ),
           ],
         ),

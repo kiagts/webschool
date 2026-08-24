@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import '../controllers/face_verification_controller.dart';
 
@@ -133,7 +134,7 @@ class _FaceVerificationViewState extends State<FaceVerificationView> {
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFE56A63)),
                     onPressed: () => Navigator.pop(context, {'isMatch': false}),
-                    child: const Text("Batal", style: TextStyle(color: Colors.white)),
+                    child: Text(AppHelper.translate("cancel_id"), style: TextStyle(color: Colors.white)),
                   ),
                 ],
               ],

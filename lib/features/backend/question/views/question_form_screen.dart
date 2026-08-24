@@ -345,7 +345,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
         backgroundColor: Theme.of(context).cardColor,
         insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text("Select Folder", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        title: Text(AppHelper.translate("select_folder"), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
         contentPadding: const EdgeInsets.only(top: 16, bottom: 8),
         content: SizedBox(
           width: 600,
@@ -367,8 +367,8 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text("Root (Home)", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-                          Text("Main directory", style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
+                          Text(AppHelper.translate("root_home"), style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                          Text(AppHelper.translate("main_directory"), style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
                         ],
                       ),
                     ],
@@ -377,9 +377,9 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
               ),
               const SizedBox(height: 8),
               if (potentialParents.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                  child: Text("No folders available", style: TextStyle(color: Colors.grey, fontSize: 12)),
+                  child: Text(AppHelper.translate("no_folders_available"), style: TextStyle(color: Colors.grey, fontSize: 12)),
                 ),
               ...potentialParents.map(
                 (node) => InkWell(
@@ -413,7 +413,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogCtx),
-            child: Text("Cancel", style: TextStyle(color: Colors.grey.shade600)),
+            child: Text(AppHelper.translate("cancel"), style: TextStyle(color: Colors.grey.shade600)),
           ),
         ],
       ),
@@ -584,7 +584,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Variations: ${formController.numVariations.value}', style: Theme.of(context).textTheme.bodySmall),
+            Text(AppHelper.translate("variations_count", args: [formController.numVariations.value.toString()]), style: Theme.of(context).textTheme.bodySmall),
             SizedBox(
               height: 40,
               child: ToggleButtons(
@@ -654,7 +654,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text("Grid Previews", style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold)),
+              Text(AppHelper.translate("grid_previews"), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold)),
               if (!formController.isGenerating.value)
                 TextButton.icon(
                   onPressed: () => formController.resetAndRegenerate(),
@@ -685,7 +685,10 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text("Variation ${index + 1}", style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold)),
+                          Text(
+                            AppHelper.translate("variation_index", args: [(index + 1).toString()]),
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
+                          ),
                           const SizedBox(height: 5),
                           _buildSinglePreviewGrid(index, itemWidth),
                         ],
@@ -753,9 +756,9 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
               ),
             ),
           if (currentGrid.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.all(20),
-              child: Text("Could not generate.", style: TextStyle(color: Colors.red, fontSize: 12)),
+              child: Text(AppHelper.translate("could_not_generate"), style: TextStyle(color: Colors.red, fontSize: 12)),
             )
           else
             LayoutBuilder(

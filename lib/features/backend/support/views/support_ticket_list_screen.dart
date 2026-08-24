@@ -121,7 +121,7 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> {
             final ticket = controller.items.firstWhereOrNull((t) => t.id == selectedId.value);
             if (ticket == null) {
               return Center(
-                child: Text('Ticket not found', style: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor)),
+                child: Text(AppHelper.translate("ticket_not_found"), style: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor)),
               );
             }
             return SupportTicketDetailScreen(ticketId: ticket.id ?? '', key: ValueKey(selectedId.value));

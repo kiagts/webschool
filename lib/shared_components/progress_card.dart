@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/constans/assets_path.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 class ProgressCardData {
   final int totalUndone;
@@ -37,12 +38,15 @@ class ProgressCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text("You Have ${data.totalUndone} Undone Tasks", style: const TextStyle(fontWeight: FontWeight.w500)),
-                Text("${data.totalTaskInProress} Tasks are in progress", style: TextStyle()),
+                Text(
+                  AppHelper.translate("you_have_undone_tasks", args: [data.totalUndone.toString()]),
+                  style: const TextStyle(fontWeight: FontWeight.w500),
+                ),
+                Text(AppHelper.translate("tasks_are_in_progress", args: [data.totalTaskInProress.toString()]), style: TextStyle()),
                 const SizedBox(height: kSpacing),
                 ElevatedButton(
                   onPressed: onPressedCheck,
-                  child: const Text("Check"),
+                  child: Text(AppHelper.translate("check_label")),
                 ),
               ],
             ),

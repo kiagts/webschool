@@ -111,7 +111,7 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
                 return SizedBox(
                   height: 300,
                   child: Center(
-                    child: Text('Competition not found.', style: TextStyle(color: _textSub)),
+                    child: Text(AppHelper.translate("competition_not_found"), style: TextStyle(color: _textSub)),
                   ),
                 );
               }
@@ -650,7 +650,7 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
           child: Padding(
             padding: const EdgeInsets.only(top: 40),
             child: Center(
-              child: Text('No stages configured yet.', style: TextStyle(fontSize: 12, color: _textSub)),
+              child: Text(AppHelper.translate("no_stages_configured"), style: TextStyle(fontSize: 12, color: _textSub)),
             ),
           ),
         );

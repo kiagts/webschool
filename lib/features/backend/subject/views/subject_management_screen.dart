@@ -67,7 +67,7 @@ class _SubjectManagementScreenState extends State<SubjectManagementScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Duplikasi Mata Pelajaran', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                  Text(AppHelper.translate("duplicate_subject"), style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 6),
                   Text(
                     'Pilih tahun ajaran tujuan untuk ${controller.selectedSubjects.length} subject terpilih.',
@@ -85,7 +85,7 @@ class _SubjectManagementScreenState extends State<SubjectManagementScreen> {
                     child: DropdownButtonHideUnderline(
                       child: DropdownButton<String>(
                         isExpanded: true,
-                        hint: const Text('Pilih Tahun Ajaran Target', style: TextStyle(fontSize: 13)),
+                        hint: Text(AppHelper.translate("select_target_academic_year"), style: TextStyle(fontSize: 13)),
                         value: targetYear,
                         icon: Icon(EvaIcons.chevronDown, size: 18, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
                         items: controller.runningYears.map((year) {
@@ -145,7 +145,7 @@ class _SubjectManagementScreenState extends State<SubjectManagementScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).cardColor,
       appBar: AppBar(
-        title: const Text("Subjects", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+        title: Text(AppHelper.translate("subjects_label"), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
         elevation: 0,
         backgroundColor: Theme.of(context).cardColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
@@ -202,7 +202,7 @@ class _SubjectManagementScreenState extends State<SubjectManagementScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text("Subject Management", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+        title: Text(AppHelper.translate("subject_management"), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
         elevation: 0,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
@@ -618,7 +618,7 @@ class _SubjectManagementScreenState extends State<SubjectManagementScreen> {
                             children: [
                               const Icon(EvaIcons.editOutline, size: 16, color: Colors.orange),
                               const SizedBox(width: 10),
-                              const Text('Edit', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                              Text(AppHelper.translate("edit"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                             ],
                           ),
                         ),
@@ -629,8 +629,7 @@ class _SubjectManagementScreenState extends State<SubjectManagementScreen> {
                             children: [
                               const Icon(EvaIcons.trashOutline, size: 16, color: Colors.redAccent),
                               const SizedBox(width: 10),
-                              const Text(
-                                'Delete',
+                              Text(AppHelper.translate("delete_label"),
                                 style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Colors.redAccent),
                               ),
                             ],

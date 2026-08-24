@@ -2,6 +2,7 @@ import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:skulhub/models/online_exam/exam_result_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import '../controllers/exam_monitor_controller.dart';
 import 'action_menu_bottom_sheet.dart';
 
@@ -104,7 +105,7 @@ class StudentMonitorCard extends StatelessWidget {
                               if (liveData == null) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: const Text("Peserta belum memulai ujian", style: TextStyle(fontWeight: FontWeight.w500)),
+                                    content: Text(AppHelper.translate("participant_not_started_exam"), style: TextStyle(fontWeight: FontWeight.w500)),
                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                     behavior: SnackBarBehavior.floating,
                                   ),

@@ -13,6 +13,7 @@ import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
 
 import '../controllers/institution_attendance_report_controller.dart';
@@ -407,7 +408,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
               ),
               const SizedBox(height: 4),
-              Text('Monitor and export institutional attendance records', style: TextStyle(fontSize: 12, color: theme.disabledColor)),
+              Text(AppHelper.translate("monitor_export_attendance"), style: TextStyle(fontSize: 12, color: theme.disabledColor)),
             ],
           ),
         ),
@@ -508,7 +509,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
                         FocusScope.of(context).unfocus();
                       },
                       child: Text(
-                        "Cancel",
+                        AppHelper.translate("cancel"),
                         style: TextStyle(color: theme.primaryColor, fontWeight: FontWeight.w600, fontSize: 12),
                       ),
                     ),
@@ -1083,7 +1084,7 @@ class _StudentCompactCardState extends State<_StudentCompactCard> {
                     ? Padding(
                         padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
                         child: Center(
-                          child: Text("No attendance history found.", style: TextStyle(color: theme.disabledColor, fontSize: 12)),
+                          child: Text(AppHelper.translate("no_attendance_history"), style: TextStyle(color: theme.disabledColor, fontSize: 12)),
                         ),
                       )
                     : ListView.builder(
@@ -1176,7 +1177,7 @@ class _StudentCompactCardState extends State<_StudentCompactCard> {
                   children: [
                     Text(detail.title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                     const SizedBox(height: 2),
-                    Text("$dateStr • In: $inStr - Out: $outStr", style: TextStyle(fontSize: 11, color: theme.disabledColor)),
+                    Text(AppHelper.translate("attendance_in_out_format", args: [dateStr.toString(), inStr.toString(), outStr.toString()]), style: TextStyle(fontSize: 11, color: theme.disabledColor)),
                     if (detail.notes != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 4),

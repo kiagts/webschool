@@ -8,6 +8,7 @@ import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/models/teracher/teaching_assignment_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import '../../../../models/schedule/academic_schedule_model.dart';
 
@@ -360,8 +361,8 @@ class ScheduleManagementController extends GetxController {
       update();
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Schedule saved successfully!'),
+        SnackBar(
+          content: Text(AppHelper.translate("schedule_saved_successfully")),
           backgroundColor: Colors.green,
         ),
       );
@@ -369,7 +370,7 @@ class ScheduleManagementController extends GetxController {
       debugPrint('Error saving slots: $e');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Failed to save: $e'),
+          content: Text(AppHelper.translate("failed_to_save", args: [e.toString()])),
           backgroundColor: Colors.red,
         ),
       );
@@ -467,7 +468,7 @@ class ScheduleManagementController extends GetxController {
     if (oldClassName != newClassName) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Cannot swap between classes ($oldClassName to $newClassName)'),
+          content: Text(AppHelper.translate("cannot_swap_classes", args: [oldClassName.toString(), newClassName.toString()])),
           backgroundColor: Colors.red,
         ),
       );
@@ -483,7 +484,7 @@ class ScheduleManagementController extends GetxController {
       // Revert
       schedule[oldRow][oldCol].value = oldSlot;
       schedule[newRow][newCol].value = newSlot;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Conflict detected: Teacher busy'), backgroundColor: Colors.red));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppHelper.translate("conflict_teacher_busy")), backgroundColor: Colors.red));
       return;
     }
 
@@ -491,7 +492,7 @@ class ScheduleManagementController extends GetxController {
       // Revert
       schedule[oldRow][oldCol].value = oldSlot;
       schedule[newRow][newCol].value = newSlot;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Conflict detected: Teacher busy'), backgroundColor: Colors.red));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppHelper.translate("conflict_teacher_busy")), backgroundColor: Colors.red));
       return;
     }
 
@@ -714,8 +715,8 @@ class ScheduleManagementController extends GetxController {
       update();
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Gaps filled successfully!'),
+        SnackBar(
+          content: Text(AppHelper.translate("gaps_filled_successfully")),
           backgroundColor: Colors.green,
           duration: Duration(seconds: 2),
         ),

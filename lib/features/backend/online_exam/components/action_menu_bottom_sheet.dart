@@ -6,6 +6,7 @@ import 'package:skulhub/models/online_exam/exam_result_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/photo_viewer.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import '../controllers/exam_monitor_controller.dart';
 import '../views/exam_result_statistic_screen.dart';
 import '../views/exam_result_validation_screen.dart';
@@ -314,7 +315,7 @@ class ActionMenuBottomSheet {
                   TextButton(
                     onPressed: () => Navigator.pop(ctx),
                     child: Text(
-                      "Batal",
+                      AppHelper.translate("cancel_id"),
                       style: TextStyle(fontWeight: FontWeight.w600, color: Theme.of(context).disabledColor),
                     ),
                   ),
@@ -329,7 +330,7 @@ class ActionMenuBottomSheet {
                       Navigator.pop(ctx);
                       onConfirm();
                     },
-                    child: const Text("Ya, Lanjutkan", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                    child: Text(AppHelper.translate("yes_continue"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                   ),
                 ],
               ),
@@ -353,7 +354,7 @@ class ActionMenuBottomSheet {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text("Pause Ujian", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              Text(AppHelper.translate("pause_exam"), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
               const SizedBox(height: 16),
               TextField(
                 controller: txtCtrl,
@@ -372,7 +373,7 @@ class ActionMenuBottomSheet {
                 children: [
                   TextButton(
                     onPressed: () => Navigator.pop(ctx),
-                    child: Text("Batal", style: TextStyle(color: Theme.of(context).disabledColor)),
+                    child: Text(AppHelper.translate("cancel_id"), style: TextStyle(color: Theme.of(context).disabledColor)),
                   ),
                   const SizedBox(width: 8),
                   FilledButton(
@@ -411,7 +412,7 @@ class ActionMenuBottomSheet {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text("Kirim Pesan ke Siswa", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              Text(AppHelper.translate("send_message_to_student"), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
               const SizedBox(height: 16),
               TextField(
                 controller: txtCtrl,
@@ -444,7 +445,7 @@ class ActionMenuBottomSheet {
                       TextButton(
                         onPressed: () => Navigator.pop(ctx),
                         child: Text(
-                          "Batal",
+                          AppHelper.translate("cancel_id"),
                           style: TextStyle(color: Theme.of(context).disabledColor, fontWeight: FontWeight.w600, fontSize: 12),
                         ),
                       ),
@@ -459,7 +460,7 @@ class ActionMenuBottomSheet {
                           Navigator.pop(ctx);
                           controller.sendStudentMessage(context, liveData.id, txtCtrl.text);
                         },
-                        child: const Text("Kirim", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                        child: Text(AppHelper.translate("send_id"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                       ),
                     ],
                   ),
@@ -507,7 +508,7 @@ class ActionMenuBottomSheet {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text("Log Pelanggaran", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                        Text(AppHelper.translate("violation_log"), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
                         Text(student.name ?? 'Student', style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12)),
                       ],
                     ),
@@ -519,7 +520,7 @@ class ActionMenuBottomSheet {
             Expanded(
               child: liveData.violationLogs.isEmpty
                   ? Center(
-                      child: Text("Tidak ada catatan pelanggaran.", style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13)),
+                      child: Text(AppHelper.translate("no_violation_records"), style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13)),
                     )
                   : ListView.separated(
                       controller: scrollCtrl,
@@ -576,5 +577,4 @@ class ActionMenuBottomSheet {
       ),
     );
   }
-  
 }

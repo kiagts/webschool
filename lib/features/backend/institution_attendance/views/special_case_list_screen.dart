@@ -3,10 +3,10 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_dialog.dart';
 
 import '../../../../models/institution_attendance/attendance_special_case_model.dart';
@@ -61,7 +61,7 @@ class _SpecialCaseListScreenState extends State<SpecialCaseListScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text("Daftar Kelas Target", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    Text(AppHelper.translate("target_class_list"), style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                     IconButton(
                       icon: const Icon(Remix.close_line),
                       onPressed: () => Navigator.pop(context),
@@ -73,7 +73,7 @@ class _SpecialCaseListScreenState extends State<SpecialCaseListScreen> {
                 const SizedBox(height: 12),
 
                 if (sortedClassIds.isEmpty)
-                  Text("Tidak ada kelas spesifik yang dipilih.", style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)))
+                  Text(AppHelper.translate("no_specific_class_selected"), style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)))
                 else
                   Expanded(
                     child: ListView.separated(
@@ -216,7 +216,7 @@ class _SpecialCaseListScreenState extends State<SpecialCaseListScreen> {
                       children: [
                         Icon(Remix.calendar_event_line, size: 40, color: textSub.withOpacity(0.3)),
                         const SizedBox(height: 12),
-                        Text("Tidak ada special case yang ditemukan.", style: TextStyle(fontSize: 12, color: textSub)),
+                        Text(AppHelper.translate("no_special_case_found"), style: TextStyle(fontSize: 12, color: textSub)),
                       ],
                     ),
                   );
@@ -356,13 +356,13 @@ class _SpecialCaseListScreenState extends State<SpecialCaseListScreen> {
               }
             },
             itemBuilder: (BuildContext context) => [
-              const PopupMenuItem<String>(
+              PopupMenuItem<String>(
                 value: 'edit',
                 child: Row(
                   children: [
                     Icon(Remix.edit_line, size: 16, color: Colors.blue),
                     SizedBox(width: 12),
-                    Text('Edit', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                    Text(AppHelper.translate("edit"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                   ],
                 ),
               ),

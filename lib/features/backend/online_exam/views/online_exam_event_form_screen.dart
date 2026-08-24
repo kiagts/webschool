@@ -9,6 +9,7 @@ import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/shared_components/backend/widget/dropdown_search_field_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import '../controllers/online_exam_event_form_controller.dart';
 
@@ -302,7 +303,7 @@ class _OnlineExamEventFormScreenState extends State<OnlineExamEventFormScreen> {
                     side: BorderSide(color: borderColor),
                   ),
                   child: Text(
-                    "Cancel",
+                    AppHelper.translate("cancel"),
                     style: TextStyle(color: textSub, fontWeight: FontWeight.w600, fontSize: 12),
                   ),
                 ),

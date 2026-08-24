@@ -77,7 +77,7 @@ class UserModel {
   final String subscriptionTier; // 'free' atau 'premium'
   final Timestamp? subscriptionEndDate; // Null jika 'free' selamanya
   final UserSubscriptionDetails? subscriptionDetails; // Detail tambahan paket
-
+  final String? activeSubscriptionId;
   // New Permission Fields
   final bool canManageTeacherAttendance;
   final bool canShowTeacherAttendaceReport;
@@ -110,6 +110,7 @@ class UserModel {
     this.subscriptionTier = 'free', // Default awal adalah free tier
     this.subscriptionEndDate,
     this.subscriptionDetails,
+    this.activeSubscriptionId,
     this.canManageTeacherAttendance = false,
     this.canShowTeacherAttendaceReport = false,
     this.isCounselor = false, // 🔹 Default false
@@ -155,6 +156,7 @@ class UserModel {
       subscriptionTier: data['subscription_tier'] as String? ?? 'free',
       subscriptionEndDate: data['subscription_end_date'] is int ? Timestamp.fromMillisecondsSinceEpoch(data['subscription_end_date']) : data['subscription_end_date'] as Timestamp?,
       subscriptionDetails: data['subscription_details'] != null ? UserSubscriptionDetails.fromMap(Map<String, dynamic>.from(data['subscription_details'])) : null,
+      activeSubscriptionId: data['active_subscription_id'] as String?,
 
       canManageTeacherAttendance: data['can_manage_teacher_attendance'] ?? false,
       canShowTeacherAttendaceReport: data['can_show_teacher_attendance_report'] ?? false,
@@ -193,6 +195,7 @@ class UserModel {
       'subscription_tier': subscriptionTier,
       'subscription_end_date': subscriptionEndDate?.millisecondsSinceEpoch,
       'subscription_details': subscriptionDetails?.toMap(),
+      'active_subscription_id': activeSubscriptionId,
 
       'can_manage_teacher_attendance': canManageTeacherAttendance,
       'can_show_teacher_attendance_report': canShowTeacherAttendaceReport,
@@ -231,6 +234,7 @@ class UserModel {
       'subscription_tier': subscriptionTier,
       'subscription_end_date': subscriptionEndDate,
       'subscription_details': subscriptionDetails?.toFirestore(),
+      'active_subscription_id': activeSubscriptionId,
 
       'can_manage_teacher_attendance': canManageTeacherAttendance,
       'can_show_teacher_attendance_report': canShowTeacherAttendaceReport,
@@ -269,6 +273,7 @@ class UserModel {
       subscriptionTier: data['subscription_tier'] ?? 'free',
       subscriptionEndDate: data['subscription_end_date'] != null ? (data['subscription_end_date'] is int ? Timestamp.fromMillisecondsSinceEpoch(data['subscription_end_date']) : data['subscription_end_date'] as Timestamp) : null,
       subscriptionDetails: data['subscription_details'] != null ? UserSubscriptionDetails.fromMap(Map<String, dynamic>.from(data['subscription_details'])) : null,
+      activeSubscriptionId: data['active_subscription_id'],
 
       canManageTeacherAttendance: data['can_manage_teacher_attendance'] ?? false,
       canShowTeacherAttendaceReport: data['can_show_teacher_attendance_report'] ?? false,
@@ -304,6 +309,7 @@ class UserModel {
     String? subscriptionTier,
     Timestamp? subscriptionEndDate,
     UserSubscriptionDetails? subscriptionDetails,
+    String? activeSubscriptionId,
     bool? canManageTeacherAttendance,
     bool? canShowTeacherAttendaceReport,
     bool? isCounselor,
@@ -337,6 +343,7 @@ class UserModel {
       subscriptionTier: subscriptionTier ?? this.subscriptionTier,
       subscriptionEndDate: subscriptionEndDate ?? this.subscriptionEndDate,
       subscriptionDetails: subscriptionDetails ?? this.subscriptionDetails,
+      activeSubscriptionId: activeSubscriptionId ?? this.activeSubscriptionId,
 
       canManageTeacherAttendance: canManageTeacherAttendance ?? this.canManageTeacherAttendance,
       canShowTeacherAttendaceReport: canShowTeacherAttendaceReport ?? this.canShowTeacherAttendaceReport,

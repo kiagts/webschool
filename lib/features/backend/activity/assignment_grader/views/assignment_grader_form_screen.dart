@@ -782,7 +782,7 @@ class _AiThinkingOverlayState extends State<_AiThinkingOverlay> with SingleTicke
   late AnimationController _animController;
   late Animation<double> _scaleAnimation;
   int _textIndex = 0;
-  final List<String> _thinkingMessages = ["Analyzing task requirements...", "Generating instructions...", "Drafting assessment criteria...", "Designing rubrics...", "Finalizing task details..."];
+  final List<String> _thinkingMessagesEn = [AppHelper.translate("analyzing_task_requirements"), AppHelper.translate("generating_instructions"), AppHelper.translate("drafting_assessment_criteria"), AppHelper.translate("designing_rubrics"), AppHelper.translate("finalizing_task_details")];
 
   @override
   void initState() {
@@ -795,7 +795,7 @@ class _AiThinkingOverlayState extends State<_AiThinkingOverlay> with SingleTicke
   void _startTextRotation() async {
     while (mounted) {
       await Future.delayed(const Duration(seconds: 2));
-      if (mounted) setState(() => _textIndex = (_textIndex + 1) % _thinkingMessages.length);
+      if (mounted) setState(() => _textIndex = (_textIndex + 1) % _thinkingMessagesEn.length);
     }
   }
 
@@ -807,7 +807,7 @@ class _AiThinkingOverlayState extends State<_AiThinkingOverlay> with SingleTicke
 
   @override
   Widget build(BuildContext context) {
-    String currentMsg = _thinkingMessages[_textIndex];
+    String currentMsg = _thinkingMessagesEn[_textIndex];
     if (widget.language == 'Indonesian') {
       currentMsg = ["Menganalisis kebutuhan tugas...", "Membuat instruksi...", "Menyusun kriteria penilaian...", "Merancang rubrik...", "Menyelesaikan detail tugas..."][_textIndex];
     }

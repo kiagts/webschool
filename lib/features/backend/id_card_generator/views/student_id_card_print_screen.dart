@@ -8,6 +8,7 @@ import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/models/setting/id_card_template_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 import '../../../../utils/services/storage_service.dart';
@@ -144,7 +145,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
           title: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text("Pilih Spesifik Siswa", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              Text(AppHelper.translate("choose_specific_student"), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
               Obx(
                 () => Text(
                   "${controller.selectedStudentIdsToPrint.length} / ${controller.availableStudentsForPrint.length}",
@@ -163,7 +164,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
               if (controller.availableStudentsForPrint.isEmpty) {
                 return Center(
                   child: Text(
-                    "Tidak ada siswa ditemukan di kelas yang dipilih.",
+                    AppHelper.translate("no_students_found_in_class"),
                     style: TextStyle(color: Theme.of(context).disabledColor),
                   ),
                 );
@@ -180,7 +181,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                     decoration:
                         AppDecoration.customInputDecoration(
                           context,
-                          hintText: "Cari nama siswa...",
+                          hintText: AppHelper.translate("search_student_name"),
                           prefixIcon: Icon(EvaIcons.searchOutline, color: Theme.of(context).disabledColor, size: 18),
                           bgColor: Theme.of(context).scaffoldBackgroundColor,
                           borderRadius: 12,
@@ -196,7 +197,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: CheckboxListTile(
-                      title: const Text("Pilih Semua (Hasil Pencarian)", style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13)),
+                      title: Text(AppHelper.translate("select_all_search_results"), style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13)),
                       value: isAllFilteredSelected,
                       activeColor: Theme.of(context).primaryColor,
                       side: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.3)),
@@ -221,7 +222,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                     child: filteredStudents.isEmpty
                         ? Center(
                             child: Text(
-                              "Tidak ada siswa yang cocok.",
+                              AppHelper.translate("no_matching_students"),
                               style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13),
                             ),
                           )
@@ -239,9 +240,9 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: CheckboxListTile(
-                                  title: Text(student.name ?? 'Unknown', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                                  title: Text(student.name ?? AppHelper.translate("unknown"), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
                                   subtitle: Text(
-                                    "Kelas: ${student.className ?? '-'}",
+                                    "${AppHelper.translate("class_label")}: ${student.className ?? '-'}",
                                     style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
                                   ),
                                   value: isSelected,
@@ -271,10 +272,10 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
               hoverColor: Theme.of(context).primaryColor,
               borderRadius: BorderRadius.circular(10),
               minimumSize: const Size(90, 40),
-              builder: (isHovered) => const Center(
+              builder: (isHovered) => Center(
                 child: Text(
-                  "Selesai",
-                  style: TextStyle(fontWeight: FontWeight.w600, color: Colors.white, fontSize: 13),
+                  AppHelper.translate("done"),
+                  style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white, fontSize: 13),
                 ),
               ),
             ),
@@ -303,7 +304,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
           title: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text("Pilih Spesifik $roleLabel", style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              Text('${AppHelper.translate("choose_specific")} $roleLabel', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
               Obx(
                 () => Text(
                   "${controller.selectedStaffIdsToPrint.length} / ${controller.availableStaffForPrint.length}",
@@ -322,7 +323,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
               if (controller.availableStaffForPrint.isEmpty) {
                 return Center(
                   child: Text(
-                    "Tidak ada data $roleLabel ditemukan.",
+                    '${AppHelper.translate("no_data_found")} $roleLabel.',
                     style: TextStyle(color: Theme.of(context).disabledColor),
                   ),
                 );
@@ -339,7 +340,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                     decoration:
                         AppDecoration.customInputDecoration(
                           context,
-                          hintText: "Cari nama atau NIP / ID...",
+                          hintText: AppHelper.translate("search_name_or_id"),
                           prefixIcon: Icon(EvaIcons.searchOutline, color: Theme.of(context).disabledColor, size: 18),
                           bgColor: Theme.of(context).scaffoldBackgroundColor,
                           borderRadius: 12,
@@ -355,7 +356,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: CheckboxListTile(
-                      title: const Text("Pilih Semua (Hasil Pencarian)", style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13)),
+                      title: Text(AppHelper.translate("select_all_search_results"), style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13)),
                       value: isAllFilteredSelected,
                       activeColor: Theme.of(context).primaryColor,
                       side: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.3)),
@@ -380,7 +381,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                     child: filteredStaff.isEmpty
                         ? Center(
                             child: Text(
-                              "Tidak ada $roleLabel yang cocok.",
+                              '${AppHelper.translate("no_matching")} $roleLabel.',
                               style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13),
                             ),
                           )
@@ -399,9 +400,9 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: CheckboxListTile(
-                                  title: Text(user.name ?? 'Unknown', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                                  title: Text(user.name ?? AppHelper.translate("unknown"), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
                                   subtitle: Text(
-                                    "NIP/ID: $idCode • ${user.occupation ?? (user.role?.toUpperCase() ?? '-')}",
+                                    "${AppHelper.translate("nip_id")}: $idCode • ${user.occupation ?? (user.role?.toUpperCase() ?? '-')}",
                                     style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
                                   ),
                                   value: isSelected,
@@ -431,10 +432,10 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
               hoverColor: Theme.of(context).primaryColor,
               borderRadius: BorderRadius.circular(10),
               minimumSize: const Size(90, 40),
-              builder: (isHovered) => const Center(
+              builder: (isHovered) => Center(
                 child: Text(
-                  "Selesai",
-                  style: TextStyle(fontWeight: FontWeight.w600, color: Colors.white, fontSize: 13),
+                  AppHelper.translate("done"),
+                  style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white, fontSize: 13),
                 ),
               ),
             ),
@@ -458,13 +459,13 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
-            const Text("Pilih Dari Galeri Template", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            Text(AppHelper.translate("choose_from_template_gallery"), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
             const SizedBox(height: 16),
             Expanded(
               child: Obx(() {
                 if (controller.globalTemplates.isEmpty) {
-                  return const Center(
-                    child: Text("Belum ada template yang tersedia.", style: TextStyle(color: Colors.grey)),
+                  return Center(
+                    child: Text(AppHelper.translate("no_templates_available"), style: const TextStyle(color: Colors.grey)),
                   );
                 }
                 return GridView.builder(
@@ -533,10 +534,10 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
           final url = await snapshot.ref.getDownloadURL();
           controller.activeLayout.backgroundUrl = url;
           controller.refreshTemplate();
-          if (mounted) AppSnackbar.success(context, "Background berhasil diunggah");
+          if (mounted) AppSnackbar.success(context, AppHelper.translate("background_uploaded_successfully"));
         }
       } catch (e) {
-        if (mounted) AppSnackbar.error(context, "Gagal mengunggah gambar: $e");
+        if (mounted) AppSnackbar.error(context, '${AppHelper.translate("failed_to_upload_image")}: $e');
       } finally {
         controller.isUploadingBg.value = false;
       }
@@ -557,7 +558,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
           controller.refreshTemplate();
         }
       } catch (e) {
-        if (mounted) AppSnackbar.error(context, "Gagal mengunggah gambar: $e");
+        if (mounted) AppSnackbar.error(context, '${AppHelper.translate("failed_to_upload_image")}: $e');
       } finally {
         controller.isUploadingBg.value = false;
       }
@@ -644,7 +645,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                 style: AppDecoration.inputTextStyle(context),
                 decoration: AppDecoration.customInputDecoration(
                   context,
-                  labelText: 'Atau Masukkan Custom HEX (Tanpa #)',
+                  labelText: AppHelper.translate("enter_custom_hex"),
                   bgColor: Theme.of(context).scaffoldBackgroundColor,
                 ),
                 onSubmitted: (val) {
@@ -658,7 +659,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text("Tutup", style: TextStyle(fontWeight: FontWeight.w500)),
+            child: Text(AppHelper.translate("close"), style: const TextStyle(fontWeight: FontWeight.w500)),
           ),
         ],
       ),
@@ -674,13 +675,13 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text("Editor Cetak ID Card", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+        title: Text(AppHelper.translate("id_card_print_editor"), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
         elevation: 0,
         centerTitle: true,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
         actions: [
-          IconButton(onPressed: _showTemplateGallery, icon: const Icon(Remix.gallery_line, size: 20), tooltip: "Galeri Template Global"),
+          IconButton(onPressed: _showTemplateGallery, icon: const Icon(Remix.gallery_line, size: 20), tooltip: AppHelper.translate("global_template_gallery")),
           const SizedBox(width: 8),
         ],
       ),
@@ -782,9 +783,9 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(
         children: [
-          const SizedBox(
+          SizedBox(
             width: 75,
-            child: Text("Perataan:", style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500)),
+            child: Text(AppHelper.translate("alignment"), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w500)),
           ),
           ToggleButtons(
             constraints: const BoxConstraints(minHeight: 24, minWidth: 28),
@@ -808,9 +809,9 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(
         children: [
-          const SizedBox(
+          SizedBox(
             width: 75,
-            child: Text("Style Teks:", style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500)),
+            child: Text(AppHelper.translate("text_style"), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w500)),
           ),
           ToggleButtons(
             constraints: const BoxConstraints(minHeight: 24, minWidth: 28),
@@ -860,7 +861,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
           const SizedBox(width: 8),
           InkWell(
             onTap: () {
-              _showColorPicker('Pilih $label', value, (newColor) {
+              _showColorPicker('${AppHelper.translate("choose")} $label', value, (newColor) {
                 onChanged(newColor);
                 controller.refreshTemplate();
               });
@@ -887,15 +888,15 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text("Posisikan Cepat:", style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500)),
+          Text(AppHelper.translate("quick_position"), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w500)),
           const SizedBox(height: 6),
           Row(
             children: [
               Expanded(
                 child: _buildAlignActionButton(
                   icon: Remix.align_center,
-                  label: "Tengah X",
-                  tooltip: "Rata Tengah Horisontal",
+                  label: AppHelper.translate("center_x"),
+                  tooltip: AppHelper.translate("align_center_horizontal"),
                   onTap: () {
                     el.x = math.max(0.0, (realWidth - el.w) / 2);
                     controller.refreshTemplate();
@@ -906,8 +907,8 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
               Expanded(
                 child: _buildAlignActionButton(
                   icon: Remix.align_vertically,
-                  label: "Tengah Y",
-                  tooltip: "Rata Tengah Vertikal",
+                  label: AppHelper.translate("center_y"),
+                  tooltip: AppHelper.translate("align_center_vertical"),
                   onTap: () {
                     double elemH = el.h > 0 ? el.h : (el.fontSize > 0 ? el.fontSize * 1.3 : 16.0);
                     el.y = math.max(0.0, (realHeight - elemH) / 2);
@@ -919,8 +920,8 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
               Expanded(
                 child: _buildAlignActionButton(
                   icon: Remix.focus_2_line,
-                  label: "Pusat (X&Y)",
-                  tooltip: "Pusatkan Tepat di Tengah Kartu",
+                  label: AppHelper.translate("center_x_y"),
+                  tooltip: AppHelper.translate("center_exactly_on_card"),
                   onTap: () {
                     el.x = math.max(0.0, (realWidth - el.w) / 2);
                     double elemH = el.h > 0 ? el.h : (el.fontSize > 0 ? el.fontSize * 1.3 : 16.0);
@@ -993,13 +994,13 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    "Pengaturan Data & Desain",
+                    AppHelper.translate("data_and_design_settings"),
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600, color: Theme.of(context).primaryColor, fontSize: 14),
                   ),
                   const SizedBox(height: 16),
 
                   // --- TARGET KATEGORI CETAK (SISWA / GURU / STAFF) ---
-                  const Text("Kategori Kartu:", style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
+                  Text(AppHelper.translate("card_category"), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
                   const SizedBox(height: 6),
                   Obx(() {
                     final currentCat = controller.targetCategory.value;
@@ -1011,28 +1012,28 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                       ),
                       child: Row(
                         children: [
-                          _buildCategoryTabItem("Siswa", 'student', currentCat),
-                          _buildCategoryTabItem("Guru", 'teacher', currentCat),
-                          _buildCategoryTabItem("Staff / TU", 'staff', currentCat),
+                          _buildCategoryTabItem(AppHelper.translate("student"), 'student', currentCat),
+                          _buildCategoryTabItem(AppHelper.translate("teacher"), 'teacher', currentCat),
+                          _buildCategoryTabItem(AppHelper.translate("staff_tu"), 'staff', currentCat),
                         ],
                       ),
                     );
                   }),
                   const SizedBox(height: 16),
 
-                  const Text("Opsi Cetak Sisi:", style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
+                  Text(AppHelper.translate("print_side_options"), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
                   Row(
                     children: [
                       Obx(() => Checkbox(visualDensity: VisualDensity.compact, activeColor: Theme.of(context).primaryColor, value: controller.printFront.value, onChanged: (v) => controller.printFront.value = v!)),
-                      const Text("Depan", style: TextStyle(fontSize: 11)),
+                      Text(AppHelper.translate("front"), style: const TextStyle(fontSize: 11)),
                       const SizedBox(width: 12),
                       Obx(() => Checkbox(visualDensity: VisualDensity.compact, activeColor: Theme.of(context).primaryColor, value: controller.printBack.value, onChanged: (v) => controller.printBack.value = v!)),
-                      const Text("Belakang", style: TextStyle(fontSize: 11)),
+                      Text(AppHelper.translate("back"), style: const TextStyle(fontSize: 11)),
                     ],
                   ),
                   const SizedBox(height: 16),
 
-                  const Text("Ukuran Kertas:", style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
+                  Text(AppHelper.translate("paper_size"), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
                   const SizedBox(height: 6),
                   DropdownButtonFormField<String>(
                     value: controller.template.value!.paperSize,
@@ -1067,13 +1068,13 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text("Kelas (Sumber Data):", style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
+                          Text(AppHelper.translate("class_data_source"), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
                           const SizedBox(height: 6),
                           if (controller.availableClassroomsForPrint.isEmpty)
                             Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor, borderRadius: BorderRadius.circular(8)),
-                              child: const Text("Tidak ada kelas aktif.", style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic)),
+                              child: Text(AppHelper.translate("no_active_class"), style: const TextStyle(fontSize: 11, fontStyle: FontStyle.italic)),
                             )
                           else
                             Container(
@@ -1087,7 +1088,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                                   return FilterChip(
                                     showCheckmark: false,
                                     label: Text(
-                                      c.name ?? 'Unknown',
+                                      c.name ?? AppHelper.translate("unknown"),
                                       style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface),
                                     ),
                                     selected: isSelected,
@@ -1110,7 +1111,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(
-                                  "Siswa Terpilih: ${controller.selectedStudentIdsToPrint.length}/${controller.availableStudentsForPrint.length}",
+                                  "${AppHelper.translate("selected_students")}: ${controller.selectedStudentIdsToPrint.length}/${controller.availableStudentsForPrint.length}",
                                   style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
                                 ),
                                 DynamicButton(
@@ -1125,7 +1126,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                                       Icon(EvaIcons.peopleOutline, size: 14, color: Theme.of(context).primaryColor),
                                       const SizedBox(width: 4),
                                       Text(
-                                        "Pilih Spesifik",
+                                        AppHelper.translate("choose_specific"),
                                         style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).primaryColor),
                                       ),
                                     ],
@@ -1141,7 +1142,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                         ],
                       );
                     } else {
-                      String label = controller.targetCategory.value == 'teacher' ? 'Guru' : 'Staff / TU';
+                      String label = controller.targetCategory.value == 'teacher' ? AppHelper.translate("teacher") : AppHelper.translate("staff_tu");
                       return Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
@@ -1156,7 +1157,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(
-                                  "$label Terpilih:",
+                                  "$label ${AppHelper.translate("selected")}:",
                                   style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
                                 ),
                                 Text(
@@ -1178,7 +1179,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                                   Icon(EvaIcons.personOutline, size: 16, color: Theme.of(context).primaryColor),
                                   const SizedBox(width: 6),
                                   Text(
-                                    "Pilih Spesifik $label",
+                                    '${AppHelper.translate("choose_specific")} $label',
                                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).primaryColor),
                                   ),
                                 ],
@@ -1205,7 +1206,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                           decoration:
                               AppDecoration.customInputDecoration(
                                 context,
-                                hintText: "URL Background (Opsional)",
+                                hintText: AppHelper.translate("background_url_optional"),
                                 bgColor: Theme.of(context).scaffoldBackgroundColor,
                                 borderRadius: 8,
                               ).copyWith(
@@ -1233,7 +1234,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                                   Icon(EvaIcons.cloudUploadOutline, size: 14, color: Theme.of(context).primaryColor),
                                   const SizedBox(width: 4),
                                   Text(
-                                    "Upload",
+                                    AppHelper.translate("upload"),
                                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).primaryColor),
                                   ),
                                 ],
@@ -1243,7 +1244,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                   ),
                   const SizedBox(height: 24),
 
-                  const Text("Edit Posisi Elemen", style: TextStyle(fontWeight: FontWeight.w500, fontSize: 11)),
+                  Text(AppHelper.translate("edit_element_position"), style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 11)),
                   const SizedBox(height: 6),
                   Row(
                     children: [
@@ -1261,7 +1262,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                                 isDense: true,
                               ),
                           style: AppDecoration.inputTextStyle(context)?.copyWith(fontWeight: FontWeight.w500, fontSize: 12),
-                          items: elementOptions.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+                          items: elementOptions.map((e) => DropdownMenuItem(value: e, child: Text(e == 'Pilih Elemen...' ? AppHelper.translate("choose_element") : e))).toList(),
                           onChanged: (val) {
                             controller.selectedElement.value = val!;
                             controller.refreshTemplate();
@@ -1285,13 +1286,13 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                           }
                         },
                         itemBuilder: (context) => [
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'text',
-                            child: Text("Tambah Teks", style: TextStyle(fontSize: 12)),
+                            child: Text(AppHelper.translate("add_text"), style: const TextStyle(fontSize: 12)),
                           ),
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'image',
-                            child: Text("Tambah Gambar/Stempel", style: TextStyle(fontSize: 12)),
+                            child: Text(AppHelper.translate("add_image_stamp"), style: const TextStyle(fontSize: 12)),
                           ),
                         ],
                       ),
@@ -1304,7 +1305,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.04), borderRadius: BorderRadius.circular(8)),
                       child: Text(
-                        "Klik elemen di Preview atau pilih dari menu dropdown untuk mulai memodifikasi.",
+                        AppHelper.translate("click_element_to_modify"),
                         style: TextStyle(fontSize: 11, color: Theme.of(context).primaryColor, fontWeight: FontWeight.w500),
                       ),
                     ),
@@ -1312,7 +1313,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text("Tampilkan di Kartu", style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
+                        Text(AppHelper.translate("show_on_card"), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
                         Switch(
                           value: currentElement.isVisible,
                           activeColor: Theme.of(context).primaryColor,
@@ -1342,7 +1343,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                                 textInputAction: TextInputAction.newline,
                                 decoration: AppDecoration.customInputDecoration(
                                   context,
-                                  labelText: 'Isi Teks',
+                                  labelText: AppHelper.translate("text_content"),
                                   bgColor: Theme.of(context).scaffoldBackgroundColor,
                                   borderRadius: 8,
                                 ).copyWith(isDense: true, contentPadding: const EdgeInsets.all(10)),
@@ -1375,7 +1376,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                           alignment: Alignment.centerRight,
                           child: TextButton.icon(
                             icon: const Icon(EvaIcons.trash2Outline, color: Colors.redAccent, size: 14),
-                            label: const Text("Hapus Gambar", style: TextStyle(color: Colors.redAccent, fontSize: 11)),
+                            label: Text(AppHelper.translate("delete_image"), style: const TextStyle(color: Colors.redAccent, fontSize: 11)),
                             onPressed: () {
                               int idx = int.tryParse(controller.selectedElement.value.replaceAll('Gambar Kustom ', '')) ?? 1;
                               controller.activeLayout.customImages.removeAt(idx - 1);
@@ -1387,7 +1388,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                       ],
 
                       ValueInputSlider(
-                        label: "Lapisan (Z)",
+                        label: AppHelper.translate("layer_z"),
                         value: currentElement.zIndex.toDouble(),
                         max: 20,
                         onChanged: (v) {
@@ -1396,7 +1397,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                         },
                       ),
                       ValueInputSlider(
-                        label: "Posisi X",
+                        label: AppHelper.translate("position_x"),
                         value: currentElement.x,
                         max: realWidth,
                         onChanged: (v) {
@@ -1405,7 +1406,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                         },
                       ),
                       ValueInputSlider(
-                        label: "Posisi Y",
+                        label: AppHelper.translate("position_y"),
                         value: currentElement.y,
                         max: realHeight,
                         onChanged: (v) {
@@ -1414,7 +1415,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                         },
                       ),
                       ValueInputSlider(
-                        label: "Rotasi",
+                        label: AppHelper.translate("rotation"),
                         value: currentElement.rotation,
                         max: 360,
                         onChanged: (v) {
@@ -1423,7 +1424,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                         },
                       ),
                       ValueInputSlider(
-                        label: "Lebar (W)",
+                        label: AppHelper.translate("width_w"),
                         value: currentElement.w,
                         max: 300,
                         onChanged: (v) {
@@ -1434,7 +1435,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
 
                       if (isImage || isQR) ...[
                         ValueInputSlider(
-                          label: "Tinggi (H)",
+                          label: AppHelper.translate("height_h"),
                           value: currentElement.h,
                           max: 300,
                           onChanged: (v) {
@@ -1446,7 +1447,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
 
                       if (isImage) ...[
                         ValueInputSlider(
-                          label: "Radius",
+                          label: AppHelper.translate("radius"),
                           value: currentElement.borderRadius,
                           max: 100,
                           onChanged: (v) {
@@ -1455,7 +1456,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                           },
                         ),
                         ValueInputSlider(
-                          label: "Tebal Garis",
+                          label: AppHelper.translate("line_thickness"),
                           value: currentElement.borderWidth,
                           max: 20,
                           onChanged: (v) {
@@ -1463,14 +1464,14 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                             controller.refreshTemplate();
                           },
                         ),
-                        _colorInput("Warna Garis", currentElement.borderColorHex, (val) {
+                        _colorInput(AppHelper.translate("line_color"), currentElement.borderColorHex, (val) {
                           currentElement!.borderColorHex = val;
                         }),
                       ],
 
                       if (isText) ...[
                         ValueInputSlider(
-                          label: "Ukuran Font",
+                          label: AppHelper.translate("font_size"),
                           value: currentElement.fontSize,
                           max: 50,
                           onChanged: (v) {
@@ -1480,13 +1481,13 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                         ),
                         _alignToggle(currentElement),
                         _fontStyleToggle(currentElement),
-                        _colorInput("Warna Teks", currentElement.colorHex, (val) {
+                        _colorInput(AppHelper.translate("text_color"), currentElement.colorHex, (val) {
                           currentElement!.colorHex = val;
                         }),
                       ],
 
                       if (isQR) ...[
-                        _colorInput("Warna QR", currentElement.colorHex, (val) {
+                        _colorInput(AppHelper.translate("qr_color"), currentElement.colorHex, (val) {
                           currentElement!.colorHex = val;
                         }),
                       ],
@@ -1512,7 +1513,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                     minimumSize: const Size(38, 42),
                     builder: (isHovered) => Center(
                       child: Text(
-                        "Apply Setting",
+                        AppHelper.translate("apply_setting"),
                         style: TextStyle(color: Theme.of(context).primaryColor, fontWeight: FontWeight.w600, fontSize: 12),
                       ),
                     ),
@@ -1528,12 +1529,12 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                     minimumSize: const Size(38, 42),
                     builder: (isHovered) => Row(
                       mainAxisAlignment: MainAxisAlignment.center,
-                      children: const [
-                        Icon(EvaIcons.printerOutline, size: 16, color: Colors.white),
-                        SizedBox(width: 6),
+                      children: [
+                        const Icon(EvaIcons.printerOutline, size: 16, color: Colors.white),
+                        const SizedBox(width: 6),
                         Text(
-                          "Save & Print",
-                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Colors.white),
+                          AppHelper.translate("save_and_print"),
+                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Colors.white),
                         ),
                       ],
                     ),
@@ -1637,7 +1638,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                           decoration: BoxDecoration(color: controller.activeSide.value == 'front' ? Theme.of(context).primaryColor : Colors.transparent, borderRadius: BorderRadius.circular(8)),
                           child: Text(
-                            "Depan",
+                            AppHelper.translate("front"),
                             style: TextStyle(color: controller.activeSide.value == 'front' ? Colors.white : Theme.of(context).disabledColor, fontWeight: FontWeight.w500, fontSize: 11),
                           ),
                         ),
@@ -1648,7 +1649,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                           decoration: BoxDecoration(color: controller.activeSide.value == 'back' ? Theme.of(context).primaryColor : Colors.transparent, borderRadius: BorderRadius.circular(8)),
                           child: Text(
-                            "Belakang",
+                            AppHelper.translate("back"),
                             style: TextStyle(color: controller.activeSide.value == 'back' ? Colors.white : Theme.of(context).disabledColor, fontWeight: FontWeight.w500, fontSize: 11),
                           ),
                         ),
@@ -1666,7 +1667,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                           decoration: BoxDecoration(color: isVert ? Theme.of(context).primaryColor : Colors.transparent, borderRadius: BorderRadius.circular(8)),
                           child: Text(
-                            "Vert",
+                            AppHelper.translate("vert"),
                             style: TextStyle(color: isVert ? Colors.white : Theme.of(context).disabledColor, fontWeight: FontWeight.w500, fontSize: 11),
                           ),
                         ),
@@ -1677,7 +1678,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                           decoration: BoxDecoration(color: !isVert ? Theme.of(context).primaryColor : Colors.transparent, borderRadius: BorderRadius.circular(8)),
                           child: Text(
-                            "Horz",
+                            AppHelper.translate("horz"),
                             style: TextStyle(color: !isVert ? Colors.white : Theme.of(context).disabledColor, fontWeight: FontWeight.w500, fontSize: 11),
                           ),
                         ),

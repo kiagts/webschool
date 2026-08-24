@@ -1,3 +1,4 @@
+// quiz_taking_screen.dart
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -12,6 +13,7 @@ import 'package:skulhub/models/question/question_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/side_sheet.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+// Sesuaikan dengan import path di proyek Anda
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
@@ -113,13 +115,13 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'Suspicious Activity Detected',
+                  AppHelper.translate("suspicious_activity_detected"),
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Leaving the app during the quiz is prohibited. Further attempts may result in disqualification.',
+                  AppHelper.translate("leaving_app_prohibited"),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey),
                   textAlign: TextAlign.center,
                 ),
@@ -136,9 +138,9 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
                       Navigator.pop(context);
                       controller.setSuspiciousAttempt();
                     },
-                    child: const Text(
-                      'I Understand',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                    child: Text(
+                      AppHelper.translate("i_understand"),
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                     ),
                   ),
                 ),
@@ -226,9 +228,9 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        _detailItem(context, "Duration", "${quiz.quizDuration} mins", EvaIcons.clockOutline, AppTheme.orange),
-                        _detailItem(context, "Pass Grade", "${quiz.quizPassingGrade ?? 0}", EvaIcons.awardOutline, AppTheme.green),
-                        _detailItem(context, "Questions", "$displayCount", EvaIcons.questionMarkCircleOutline, AppTheme.blue),
+                        _detailItem(context, AppHelper.translate("duration"), "${quiz.quizDuration} mins", EvaIcons.clockOutline, AppTheme.orange),
+                        _detailItem(context, AppHelper.translate("pass_grade"), "${quiz.quizPassingGrade ?? 0}", EvaIcons.awardOutline, AppTheme.green),
+                        _detailItem(context, AppHelper.translate("questions"), "$displayCount", EvaIcons.questionMarkCircleOutline, AppTheme.blue),
                       ],
                     ),
                   ),
@@ -244,7 +246,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
                         Icon(EvaIcons.bookOpenOutline, size: 20, color: Theme.of(context).textTheme.titleMedium?.color),
                         const SizedBox(width: 8),
                         Text(
-                          "Instructions",
+                          AppHelper.translate("instructions"),
                           style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                         ),
                       ],
@@ -383,7 +385,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
               child: Row(
                 children: [
                   Text(
-                    'Question Overview',
+                    AppHelper.translate("question_overview"),
                     style: Theme.of(sheetContext).textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
@@ -463,9 +465,9 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
-                  _buildLegendPill(AppTheme.green, "Done", sheetContext),
-                  _buildLegendPill(AppTheme.orange, "Review", sheetContext),
-                  _buildLegendPill(Colors.grey.shade400, "Left", sheetContext),
+                  _buildLegendPill(AppTheme.green, AppHelper.translate("done"), sheetContext),
+                  _buildLegendPill(AppTheme.orange, AppHelper.translate("review"), sheetContext),
+                  _buildLegendPill(Colors.grey.shade400, AppHelper.translate("left"), sheetContext),
                 ],
               ),
             ),
@@ -539,7 +541,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
                 isActive: isReviewing,
                 activeColor: AppTheme.orange,
                 onTap: controller.review,
-                tooltip: "Mark for Review",
+                tooltip: AppHelper.translate("mark_for_review"),
               ),
               const SizedBox(width: 12),
               _buildToolButton(
@@ -553,7 +555,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
                     body: (sheetContext) => questionsSideSheet(sheetContext),
                   );
                 },
-                tooltip: "Overview",
+                tooltip: AppHelper.translate("overview"),
               ),
             ],
           ),
@@ -570,7 +572,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                     ),
                     icon: const Icon(EvaIcons.arrowIosBack, size: 18),
-                    label: const Text("Previous", style: TextStyle(fontWeight: FontWeight.w600)),
+                    label: Text(AppHelper.translate("previous"), style: const TextStyle(fontWeight: FontWeight.w600)),
                   ),
                 const SizedBox(width: 8),
               ],
@@ -596,7 +598,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        isLastPage ? 'Finish' : 'Next',
+                        isLastPage ? AppHelper.translate("finish") : AppHelper.translate("next"),
                         style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
@@ -758,7 +760,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
                 if (!isMobile) ...[
                   const SizedBox(width: 4),
                   Text(
-                    "Info",
+                    AppHelper.translate("info"),
                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).textTheme.bodySmall?.color),
                   ),
                 ],

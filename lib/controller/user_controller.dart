@@ -9,7 +9,6 @@ import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/config/routes/navigation_service.dart';
 import 'package:skulhub/models/user/user_model.dart';
-// ---> IMPORT MODEL ATTENDANCE OFFICER <---
 import 'package:skulhub/models/institution_attendance/attendance_officer_model.dart';
 import 'package:skulhub/utils/services/fcm_service.dart';
 import 'package:skulhub/utils/services/local_notification_service.dart';
@@ -23,7 +22,6 @@ class UserController extends GetxController {
   final userData = Rxn<UserModel>();
   final selectedStudent = Rxn<UserModel>();
 
-  // ---> STATE UNTUK PETUGAS ABSENSI <---
   final officerData = Rxn<AttendanceOfficerModel>();
   bool get isAttendanceOfficer => officerData.value != null && officerData.value!.isActive;
 
@@ -31,6 +29,7 @@ class UserController extends GetxController {
   final dbRefs = Get.find<FirestoreReferences>();
   final navigationService = NavigationService(AppRoutes.router);
 
+  StreamSubscription<User?>? _authSubscription;
   StreamSubscription? _userSubscription;
   StreamSubscription? _officerSubscription;
 
@@ -45,12 +44,13 @@ class UserController extends GetxController {
 
   @override
   void onClose() {
+    _authSubscription?.cancel();
     _userSubscription?.cancel();
     _officerSubscription?.cancel();
     super.onClose();
   }
 
-  /// 🔹 Load cached user (fast startup)
+  /// 🔹 Load cached user (fast startup & offline fallback)
   Future<void> _loadCachedUser() async {
     final prefs = await SharedPreferences.getInstance();
     final cached = prefs.getString(_userCacheKey);
@@ -64,20 +64,18 @@ class UserController extends GetxController {
     }
   }
 
-  /// 🔹 Save user to cache
   Future<void> _cacheUser(UserModel user) async {
     final prefs = await SharedPreferences.getInstance();
     final userMap = user.toMap();
     await prefs.setString(_userCacheKey, jsonEncode(userMap));
   }
 
-  /// 🔹 Clear cache
   Future<void> _clearCache() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_userCacheKey);
   }
 
-  /// 🔹 Init User (after Firebase auth ready)
+  /// 🔹 Init User
   Future<void> initData() async {
     isLoading.value = true;
     final currentUser = auth.currentUser;
@@ -87,29 +85,78 @@ class UserController extends GetxController {
       return;
     }
 
+    // 1. Validasi server Firebase Auth
     try {
-      final doc = await dbRefs.userRef.doc(currentUser.uid).get();
-      if (!doc.exists) {
+      await currentUser.reload();
+    } on FirebaseAuthException catch (e) {
+      // OFFLINE SUPPORT: Abaikan jika error karena tidak ada internet
+      if (e.code == 'network-request-failed') {
+        debugPrint("⚠️ Offline mode: Tidak ada internet untuk reload(). Lanjut pakai cache.");
+      }
+      // Logout jika akun dihapus atau dinonaktifkan di console Auth
+      else if (e.code == 'user-not-found' || e.code == 'user-disabled' || e.code == 'user-token-expired') {
         await logOut();
         return;
       }
+    } catch (e) {
+      debugPrint("❌ Error reloading auth user: $e");
+    }
 
-      final user = UserModel.fromFirestore(doc);
-      userData.value = user;
-      await _cacheUser(user);
+    final updatedUser = auth.currentUser;
+    if (updatedUser == null) {
+      await logOut();
+      return;
+    }
 
-      _subscribeToUserUpdates(currentUser.uid);
-      _subscribeToOfficerUpdates(currentUser.uid); // ---> PANTAU STATUS PETUGAS <---
+    // 2. Pantau perubahan token (ter-trigger jika ganti password/email)
+    _authSubscription?.cancel();
+    _authSubscription = auth.idTokenChanges().listen((User? user) async {
+      if (user == null) {
+        debugPrint("⚠️ Token tidak valid (mungkin ganti password/email), logging out.");
+        await logOut();
+      }
+    });
 
-      if (UniversalPlatform.isMobile) {
-        await FcmService.saveUserFcmToken(user: userData.value!, updateData: true);
-        FcmService.listenForTokenRefresh(user.id!);
+    // 3. Ambil data User dari Firestore
+    try {
+      final doc = await dbRefs.userRef.doc(updatedUser.uid).get();
 
-        // ---> SUBSCRIBE KE TOPIC DINAMIS SAAT INIT <---
-        _subscribeUserToTopics(user);
+      if (doc.exists) {
+        final user = UserModel.fromFirestore(doc);
+        userData.value = user;
+        await _cacheUser(user);
+      } else {
+        // OFFLINE SUPPORT: Pastikan data tidak kosong karena memori cache offline kosong
+        if (!doc.metadata.isFromCache) {
+          await logOut();
+          return;
+        }
+      }
+
+      _subscribeToUserUpdates(updatedUser.uid);
+      _subscribeToOfficerUpdates(updatedUser.uid);
+
+      if (UniversalPlatform.isMobile && userData.value != null) {
+        try {
+          await FcmService.saveUserFcmToken(user: userData.value!, updateData: true);
+          FcmService.listenForTokenRefresh(userData.value!.id!);
+          _subscribeUserToTopics(userData.value!);
+        } catch (e) {
+          debugPrint("⚠️ FCM Init tertunda karena offline: $e");
+        }
       }
     } catch (e, st) {
-      debugPrint("❌ initData error: $e\n$st");
+      debugPrint("⚠️ initData fetch error (mungkin offline): $e");
+
+      // OFFLINE SUPPORT FALLBACK: Jika fetch ke Firestore gagal total (timeout),
+      // namun ada data di SharedPreferences, izinkan user lanjut masuk.
+      if (userData.value != null) {
+        debugPrint("✅ Fallback: Melanjutkan masuk dengan data dari SharedPreferences.");
+        _subscribeToUserUpdates(updatedUser.uid);
+        _subscribeToOfficerUpdates(updatedUser.uid);
+      } else {
+        debugPrint("❌ Gagal inisialisasi dan cache kosong.");
+      }
     } finally {
       isLoading.value = false;
     }
@@ -149,13 +196,11 @@ class UserController extends GetxController {
       await _cacheUser(user);
 
       _subscribeToUserUpdates(user.id!);
-      _subscribeToOfficerUpdates(user.id!); // ---> PANTAU STATUS PETUGAS SAAT LOGIN <---
+      _subscribeToOfficerUpdates(user.id!);
 
       if (UniversalPlatform.isMobile) {
         await FcmService.saveUserFcmToken(user: userData.value!, updateData: true);
         FcmService.listenForTokenRefresh(user.id!);
-
-        // ---> SUBSCRIBE KE TOPIC DINAMIS SAAT LOGIN <---
         _subscribeUserToTopics(user);
       }
 
@@ -174,6 +219,9 @@ class UserController extends GetxController {
           break;
         case 'user-disabled':
           errorMessage = "This user account has been disabled.";
+          break;
+        case 'network-request-failed':
+          errorMessage = "No internet connection. Please try again.";
           break;
         default:
           errorMessage = e.message ?? "Authentication error.";
@@ -204,14 +252,16 @@ class UserController extends GetxController {
   Future<void> logOut() async {
     isLoading.value = true;
     try {
-      // ---> UNSUBSCRIBE DARI TOPIC SEBELUM HAPUS DATA <---
       if (userData.value != null && UniversalPlatform.isMobile) {
         _unsubscribeUserFromTopics(userData.value!);
       }
 
       await auth.signOut();
+
+      _authSubscription?.cancel();
       _userSubscription?.cancel();
       _officerSubscription?.cancel();
+
       _clearUserData();
       await _clearCache();
 
@@ -240,7 +290,11 @@ class UserController extends GetxController {
               userData.value = user;
               await _cacheUser(user);
             } else {
-              await logOut();
+              // OFFLINE SUPPORT: Pastikan data benar-benar dihapus dari SERVER,
+              // bukan dihapus secara semu karena kehilangan koneksi
+              if (!snapshot.metadata.isFromCache) {
+                await logOut();
+              }
             }
           },
           onError: (error) async {
@@ -260,7 +314,7 @@ class UserController extends GetxController {
             if (snapshot.exists) {
               officerData.value = AttendanceOfficerModel.fromFirestore(snapshot);
             } else {
-              officerData.value = null; // Bukan petugas / telah dihapus
+              officerData.value = null;
             }
           },
           onError: (error) {
@@ -271,16 +325,13 @@ class UserController extends GetxController {
 
   /// 🔹 Helper FCM Topics Subscribe
   void _subscribeUserToTopics(UserModel user) {
-    // 1. TOPIC FORUM GLOBAL (Semua user aplikasi Skulhub)
     FcmService.subscribeToTopic('forum_global');
     FcmService.subscribeToTopic('all_users');
     final schoolId = dbRefs.schoolId.value ?? '';
     if (schoolId.isEmpty) return;
 
-    // 2. Topic Global untuk 1 Sekolah (Semua warga sekolah tsb)
     FcmService.subscribeToTopic('school_${schoolId}_all');
 
-    // 3. Topic Spesifik Role (Misal: hanya untuk 'student' atau 'teacher' di sekolah tsb)
     if (user.role != null && user.role!.isNotEmpty) {
       FcmService.subscribeToTopic('school_${schoolId}_role_${user.role}');
     }
@@ -288,17 +339,14 @@ class UserController extends GetxController {
 
   /// 🔹 Helper FCM Topics Unsubscribe
   void _unsubscribeUserFromTopics(UserModel user) {
-    // 1. Unsubscribe Topic Forum Global
     FcmService.unsubscribeFromTopic('forum_global');
     FcmService.unsubscribeFromTopic('all_users');
 
     final schoolId = dbRefs.schoolId.value ?? '';
     if (schoolId.isEmpty) return;
 
-    // 2. Unsubscribe Topic Global Sekolah
     FcmService.unsubscribeFromTopic('school_${schoolId}_all');
 
-    // 3. Unsubscribe Topic Spesifik Role
     if (user.role != null && user.role!.isNotEmpty) {
       FcmService.unsubscribeFromTopic('school_${schoolId}_role_${user.role}');
     }

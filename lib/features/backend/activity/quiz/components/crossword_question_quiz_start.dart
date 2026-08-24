@@ -11,6 +11,8 @@ import 'package:skulhub/models/question/question_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/view_question_content.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+// Sesuaikan import path AppHelper dengan struktur Anda
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:word_search_safety/word_search_safety.dart';
 
@@ -227,7 +229,7 @@ class _CrosswordQuestionQuizStartState extends State<CrosswordQuestionQuizStart>
       if (!removed) {
         if (userSelectedAnswers.length >= maxAllowedAnswers) {
           undoStack.removeLast();
-          AppSnackbar.error(context, "You can only select $maxAllowedAnswers words.");
+          AppSnackbar.error(context, AppHelper.translate("only_select_max_words", args: [maxAllowedAnswers.toString()]));
           return;
         }
         userSelectedAnswers.add(word);
@@ -275,19 +277,19 @@ class _CrosswordQuestionQuizStartState extends State<CrosswordQuestionQuizStart>
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text("Delete Word"),
-        content: Text("Do you want to remove '${word.toUpperCase()}' from your answers?"),
+        title: Text(AppHelper.translate("delete_word")),
+        content: Text(AppHelper.translate("confirm_remove_word", args: [word.toUpperCase()])),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text("Cancel"),
+            child: Text(AppHelper.translate("cancel")),
           ),
           TextButton(
             onPressed: () {
               deleteWord(word);
               Navigator.pop(context);
             },
-            child: const Text("Delete", style: TextStyle(color: Colors.red)),
+            child: Text(AppHelper.translate("delete"), style: const TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -309,7 +311,7 @@ class _CrosswordQuestionQuizStartState extends State<CrosswordQuestionQuizStart>
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                "Find Words",
+                AppHelper.translate("find_words"),
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
               Row(
@@ -317,13 +319,13 @@ class _CrosswordQuestionQuizStartState extends State<CrosswordQuestionQuizStart>
                   IconButton(
                     onPressed: userSelectedAnswers.isEmpty ? null : reset,
                     icon: const Icon(Icons.refresh, size: 20),
-                    tooltip: "Reset All",
+                    tooltip: AppHelper.translate("reset_all"),
                     color: Colors.redAccent,
                   ),
                   IconButton.filledTonal(
                     onPressed: undoStack.isEmpty ? null : undo,
                     icon: const Icon(Icons.undo_rounded, size: 20),
-                    tooltip: "Undo",
+                    tooltip: AppHelper.translate("undo"),
                     style: IconButton.styleFrom(
                       padding: const EdgeInsets.all(8),
                       minimumSize: const Size(36, 36),
@@ -334,7 +336,7 @@ class _CrosswordQuestionQuizStartState extends State<CrosswordQuestionQuizStart>
                   IconButton.filledTonal(
                     onPressed: redoStack.isEmpty ? null : redo,
                     icon: const Icon(Icons.redo_rounded, size: 20),
-                    tooltip: "Redo",
+                    tooltip: AppHelper.translate("redo"),
                     style: IconButton.styleFrom(
                       padding: const EdgeInsets.all(8),
                       minimumSize: const Size(36, 36),
@@ -417,7 +419,7 @@ class _CrosswordQuestionQuizStartState extends State<CrosswordQuestionQuizStart>
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                "Your Answers:",
+                AppHelper.translate("your_answers"),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
               ),
               Text(
@@ -437,7 +439,7 @@ class _CrosswordQuestionQuizStartState extends State<CrosswordQuestionQuizStart>
                   spacing: 8,
                   runSpacing: 8,
                   children: solvedWordsDisplay.isEmpty
-                      ? [Text("No words selected yet.", style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12))]
+                      ? [Text(AppHelper.translate("no_words_selected_yet"), style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12))]
                       : solvedWordsDisplay.map((data) {
                           return Material(
                             color: Colors.transparent,
@@ -481,7 +483,7 @@ class _CrosswordQuestionQuizStartState extends State<CrosswordQuestionQuizStart>
               const Icon(Icons.help_outline_rounded, size: 20),
               const SizedBox(width: 8),
               Text(
-                "Questions / Clues",
+                AppHelper.translate("questions_clues"),
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),

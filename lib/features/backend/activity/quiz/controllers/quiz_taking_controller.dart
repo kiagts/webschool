@@ -14,6 +14,7 @@ import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/services/app_service.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart'; // Import AppHelper untuk translation
 
 class QuizTakingController extends GetxController with WidgetsBindingObserver {
   final String activityId;
@@ -79,8 +80,8 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
     try {
       // Fetch user data
       if (user.value?.id == null) {
-        AppSnackbar.error(context, 'User ID not found');
-        await Future.delayed(Duration(seconds: 3));
+        AppSnackbar.error(context, AppHelper.translate("user_id_not_found"));
+        await Future.delayed(const Duration(seconds: 3));
         context.pop();
         return;
       }
@@ -88,8 +89,8 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
       // Fetch activity (quiz) data
       final activityDoc = await dbRefs.activityRef.doc(activityId).get();
       if (!activityDoc.exists) {
-        AppSnackbar.error(context, 'Quiz does not exist');
-        await Future.delayed(Duration(seconds: 3));
+        AppSnackbar.error(context, AppHelper.translate("quiz_does_not_exist"));
+        await Future.delayed(const Duration(seconds: 3));
         context.pop();
         return;
       }
@@ -100,8 +101,8 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
       final startTime = quiz.value?.classSchedules?[classroomId]?['startTime']?.toDate();
       final endTime = quiz.value?.classSchedules?[classroomId]?['endTime']?.toDate();
       if (startTime == null || endTime == null || now.isBefore(startTime) || now.isAfter(endTime)) {
-        AppSnackbar.error(context, 'Quiz is not available at this time');
-        await Future.delayed(Duration(seconds: 3));
+        AppSnackbar.error(context, AppHelper.translate("quiz_not_available_time"));
+        await Future.delayed(const Duration(seconds: 3));
         context.pop();
         return;
       }
@@ -111,8 +112,8 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
         // Resume existing quiz
         final quizResultDoc = await dbRefs.quizResultRef.doc(quizResultId).get();
         if (!quizResultDoc.exists) {
-          AppSnackbar.error(context, 'Quiz result not found');
-          await Future.delayed(Duration(seconds: 3));
+          AppSnackbar.error(context, AppHelper.translate("quiz_result_not_found"));
+          await Future.delayed(const Duration(seconds: 3));
           context.pop();
           return;
         }
@@ -123,14 +124,14 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
         final querySnapshot = await dbRefs.quizResultRef.where('userId', isEqualTo: user.value!.id).where('classroomId', isEqualTo: classroomId).where('activityId', isEqualTo: activityId).where('programId', isEqualTo: programId).get();
         final attemptCount = querySnapshot.docs.length;
         if (attemptCount >= maxAttempts) {
-          AppSnackbar.error(context, 'Maximum quiz attempts reached');
-          await Future.delayed(Duration(seconds: 3));
+          AppSnackbar.error(context, AppHelper.translate("max_quiz_attempts_reached"));
+          await Future.delayed(const Duration(seconds: 3));
           context.pop();
           return;
         }
         if (querySnapshot.docs.any((doc) => QuizResultModel.fromFirestore(doc).status != QuizResultStatus.finish)) {
-          AppSnackbar.error(context, 'You have an unfinished quiz');
-          await Future.delayed(Duration(seconds: 3));
+          AppSnackbar.error(context, AppHelper.translate("unfinished_quiz_exists"));
+          await Future.delayed(const Duration(seconds: 3));
           context.pop();
           return;
         }
@@ -162,8 +163,8 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
         fromFirestore: (doc) => QuestionModel.fromFirestore(doc),
       );
       if (listQuestion.isEmpty) {
-        AppSnackbar.error(context, 'Quiz has no questions');
-        await Future.delayed(Duration(seconds: 3));
+        AppSnackbar.error(context, AppHelper.translate("quiz_has_no_questions"));
+        await Future.delayed(const Duration(seconds: 3));
         context.pop();
         return;
       }
@@ -171,7 +172,7 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
       await Future.wait(
         listQuestion.map((q) async {
           questionMap[q.id] = q;
-          await Future.delayed(Duration(microseconds: 1));
+          await Future.delayed(const Duration(microseconds: 1));
         }),
       );
 
@@ -186,9 +187,9 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
       viewQuestionAction();
       loading.value = false;
     } catch (e) {
-      AppSnackbar.error(context, 'Error initializing quiz: $e');
+      AppSnackbar.error(context, AppHelper.translate("error_initializing_quiz", args: [e.toString()]));
       loading.value = false;
-      await Future.delayed(Duration(seconds: 3));
+      await Future.delayed(const Duration(seconds: 3));
       context.pop();
     }
   }
@@ -196,14 +197,14 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
   Future<void> getQuizDuration() async {
     final internetTime = await AppService.getInternetTime();
     if (internetTime == null) {
-      AppSnackbar.error(context, 'No internet connection');
+      AppSnackbar.error(context, AppHelper.translate("no_internet_connection"));
       context.pop();
       return;
     }
 
     final endTime = activeQuizResult.value?.endAt?.toDate() ?? DateTime.now();
     if (internetTime.isAfter(endTime)) {
-      AppSnackbar.error(context, 'Quiz has ended');
+      AppSnackbar.error(context, AppHelper.translate("quiz_has_ended"));
       await submitQuiz(force: true);
       return;
     }
@@ -211,7 +212,7 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
     final difference = endTime.difference(internetTime);
     duration.value = difference.inSeconds;
     timer?.cancel();
-    timer = Timer.periodic(Duration(seconds: 1), (_) {
+    timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (loading.value) return;
       duration.value--;
       if (duration.value < 1) {
@@ -245,7 +246,7 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
 
     qDuration.value = question.timer ?? 60;
     questionTimer?.cancel();
-    questionTimer = Timer.periodic(Duration(seconds: 1), (_) {
+    questionTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (qDuration.value < 1) {
         questionTimer?.cancel();
         if (activePage.value + 1 < (activeQuizResult.value?.questions ?? []).length) {
@@ -304,7 +305,7 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
             answer.mcqAnswer = [...(answer.mcqAnswer ?? []), option.id];
           } else {
             if (context.mounted) {
-              AppSnackbar.error(context, 'Maximum selections reached');
+              AppSnackbar.error(context, AppHelper.translate("maximum_selections_reached"));
             }
           }
         }
@@ -403,7 +404,7 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
             firestore.SetOptions(merge: true),
           );
     } catch (e) {
-      AppSnackbar.error(context, 'Failed to save answer: $e');
+      AppSnackbar.error(context, AppHelper.translate("failed_to_save_answer", args: [e.toString()]));
     }
   }
 
@@ -424,7 +425,7 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
             );
       }
     } catch (e) {
-      AppSnackbar.error(context, 'Failed to update suspicious attempt: $e');
+      AppSnackbar.error(context, AppHelper.translate("failed_update_suspicious", args: [e.toString()]));
     }
   }
 
@@ -439,30 +440,30 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
         child: Dialog(
           child: SingleChildScrollView(
             child: Container(
-              padding: EdgeInsets.all(20),
+              padding: const EdgeInsets.all(20),
               width: double.infinity,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Text(
-                    'Suspicious Activity Detected!',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.redAccent),
+                    AppHelper.translate("suspicious_activity_detected"),
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.redAccent),
                     textAlign: TextAlign.center,
                   ),
-                  SizedBox(height: 5),
+                  const SizedBox(height: 5),
                   Text(
-                    'You did suspicious activity in this quiz. If you repeat this activity again, your data will be submitted automatically or you will be disqualified',
-                    style: TextStyle(fontSize: 13),
+                    AppHelper.translate("suspicious_activity_desc"),
+                    style: const TextStyle(fontSize: 13),
                     textAlign: TextAlign.center,
                   ),
-                  SizedBox(height: 15),
+                  const SizedBox(height: 15),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(backgroundColor: Colors.grey.shade300),
                     onPressed: () {
                       context.pop();
                       setSuspiciousAttempt();
                     },
-                    child: Text('Sorry', style: TextStyle(color: Colors.white)),
+                    child: Text(AppHelper.translate("sorry"), style: const TextStyle(color: Colors.white)),
                   ),
                 ],
               ),
@@ -557,7 +558,7 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
 
       final internetTime = await AppService.getInternetTime();
       if (internetTime == null) {
-        AppSnackbar.error(context, 'No internet connection');
+        AppSnackbar.error(context, AppHelper.translate("no_internet_connection"));
         loading.value = false;
         return;
       }
@@ -594,7 +595,7 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
         context.pop();
       }
     } catch (e) {
-      AppSnackbar.error(context, 'Failed to submit quiz: $e');
+      AppSnackbar.error(context, AppHelper.translate("failed_to_submit_quiz", args: [e.toString()]));
       loading.value = false;
     }
 

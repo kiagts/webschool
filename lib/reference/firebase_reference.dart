@@ -261,8 +261,13 @@ class FirestoreReferences extends GetxController {
 
   // Global Collections (Not nested under school)
   CollectionReference get userRef => _firestore.collection('users');
+  CollectionReference get globalSettingRef => _firestore.collection('setting');
   CollectionReference get userFcmTokenRef => _firestore.collection('user_fcm_token');
   CollectionReference get slideDeckRef => _firestore.collection('slide_deck');
+  CollectionReference get packageRef => _firestore.collection('package');
+  CollectionReference get globalTransactionsRef => _firestore.collection('global_transactions');
+  CollectionReference get globalUserSubscriptionsRef => _firestore.collection('user_subscriptions');
+  CollectionReference get eWalletRef => _firestore.collection('e_wallets');
 
   // School Sub-collections
   CollectionReference get classroomRef => _getSubcollectionRef('classroom');

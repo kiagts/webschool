@@ -529,6 +529,7 @@ class _StaffTodayAttendanceOverviewCardState extends State<StaffTodayAttendanceO
 
   Widget _buildStatsContent(BuildContext context) {
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 24),
       decoration: BoxDecoration(
         color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5),

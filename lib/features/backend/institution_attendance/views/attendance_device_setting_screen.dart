@@ -5,6 +5,7 @@ import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import '../controllers/attendance_device_setting_controller.dart';
 
@@ -44,7 +45,7 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text("Metode & Perangkat", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: Text(AppHelper.translate("method_and_device"), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         elevation: 0,
         backgroundColor: theme.scaffoldBackgroundColor,
         foregroundColor: theme.colorScheme.onSurface,
@@ -63,11 +64,11 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
                   backgroundColor: theme.primaryColor,
                   borderRadius: BorderRadius.circular(10),
                   isLoading: controller.isSaving.value,
-                  builder: (isHovered) => const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 12.0),
+                  builder: (isHovered) => Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12.0),
                     child: Text(
-                      "Simpan Perubahan",
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                      AppHelper.translate("save_changes"),
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
                     ),
                   ),
                 ),
@@ -86,13 +87,13 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   label: controller.isSaving.value
                       ? const SizedBox(width: 20, height: 20, child: LoadingAnimationWidget())
-                      : const Row(
+                      : Row(
                           children: [
-                            Icon(Remix.save_3_line, size: 18, color: Colors.white),
-                            SizedBox(width: 8),
+                            const Icon(Remix.save_3_line, size: 18, color: Colors.white),
+                            const SizedBox(width: 8),
                             Text(
-                              "Simpan",
-                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                              AppHelper.translate("save"),
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                             ),
                           ],
                         ),
@@ -111,13 +112,13 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
               padding: const EdgeInsets.all(kSpacing),
               physics: const BouncingScrollPhysics(),
               children: [
-                _buildSectionHeader("Metode Identifikasi"),
+                _buildSectionHeader(AppHelper.translate("identification_method")),
                 _buildSettingCard(
-                  title: "Barcode / QR Code",
+                  title: AppHelper.translate("barcode_qrcode"),
                   icon: Remix.qr_code_line,
                   color: blueSoft,
                   value: controller.enableBarcode,
-                  description: "Absensi via scanner QR pada ID Card.",
+                  description: AppHelper.translate("barcode_qrcode_desc"),
                 ),
                 const SizedBox(height: 12),
 
@@ -125,11 +126,11 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
                 _buildFacialCard(),
 
                 const SizedBox(height: 24),
-                _buildSectionHeader("Integrasi Perangkat Keras"),
+                _buildSectionHeader(AppHelper.translate("hardware_integration")),
                 _buildZktecoCard(),
 
                 const SizedBox(height: 24),
-                _buildSectionHeader("Pembatasan Area"),
+                _buildSectionHeader(AppHelper.translate("area_restriction")),
                 _buildGeofenceCard(),
 
                 const SizedBox(height: 100),
@@ -215,9 +216,9 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text("Pengenalan Wajah", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                    Text(AppHelper.translate("facial_recognition"), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 4),
-                    Text("Verifikasi biometrik wajah via kamera.", style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurface.withOpacity(0.5))),
+                    Text(AppHelper.translate("facial_recognition_desc"), style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurface.withOpacity(0.5))),
                   ],
                 ),
               ),
@@ -241,13 +242,13 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
                   contentPadding: EdgeInsets.zero,
                   title: Row(
                     children: [
-                      const Text("Penerapan Bertahap", style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                      Text(AppHelper.translate("phased_implementation"), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                       const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(color: isGlobal ? Colors.green.withOpacity(0.1) : theme.primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
                         child: Text(
-                          isGlobal ? "Global (Semua Kelas)" : "$classCount Kelas Dipilih",
+                          isGlobal ? AppHelper.translate("global_all_classes") : "$classCount ${AppHelper.translate("classes_selected")}",
                           style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: isGlobal ? Colors.green : theme.primaryColor),
                         ),
                       ),
@@ -255,10 +256,10 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
                   ),
                   subtitle: Padding(
                     padding: const EdgeInsets.only(top: 6.0),
-                    child: Text("Atur spesifik ke kelas mana saja fitur wajah diwajibkan.", style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurface.withOpacity(0.6))),
+                    child: Text(AppHelper.translate("phased_implementation_desc"), style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurface.withOpacity(0.6))),
                   ),
                   trailing: _SoftActionButton(
-                    title: "Pilih Kelas",
+                    title: AppHelper.translate("select_classes"),
                     icon: Remix.equalizer_line,
                     color: theme.primaryColor,
                     onTap: _showClassSelectionDialog,
@@ -298,10 +299,10 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text("Mesin Fingerprint", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                Text(AppHelper.translate("fingerprint_machine"), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 4),
                 Text(
-                  "Aktifkan integrasi mesin sidik jari. Konfigurasi IP dilakukan di sisi klien.",
+                  AppHelper.translate("fingerprint_machine_desc"),
                   style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurface.withOpacity(0.5), height: 1.3),
                 ),
               ],
@@ -341,9 +342,9 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text("Geofencing Lokasi", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                    Text(AppHelper.translate("location_geofencing"), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 4),
-                    Text("Batasi area absen mandiri di peta.", style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurface.withOpacity(0.5))),
+                    Text(AppHelper.translate("location_geofencing_desc"), style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurface.withOpacity(0.5))),
                   ],
                 ),
               ),
@@ -361,13 +362,13 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text("Area Polygon Terdaftar", style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                  title: Text(AppHelper.translate("registered_polygon_area"), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                   subtitle: Padding(
                     padding: const EdgeInsets.only(top: 4.0),
-                    child: Text("${controller.polygonPoints.length} titik koordinat ditandai.", style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurface.withOpacity(0.6))),
+                    child: Text("${controller.polygonPoints.length} ${AppHelper.translate("coordinates_marked")}", style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurface.withOpacity(0.6))),
                   ),
                   trailing: _SoftActionButton(
-                    title: "Atur Area",
+                    title: AppHelper.translate("set_area"),
                     icon: Remix.edit_2_line,
                     color: orangeSoft,
                     onTap: () => controller.openMapScreen(),
@@ -438,8 +439,8 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text("Penerapan Bertahap", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                            Text("Pilih spesifik kelas mana saja", style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface.withOpacity(0.5))),
+                            Text(AppHelper.translate("phased_implementation_title"), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                            Text(AppHelper.translate("phased_implementation_subtitle"), style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface.withOpacity(0.5))),
                           ],
                         ),
                       ),
@@ -447,7 +448,7 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
                   ),
 
                   const SizedBox(height: 20),
-                  Text("Kosongkan pilihan jika ingin fitur diterapkan untuk semua kelas secara global.", style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface.withOpacity(0.6))),
+                  Text(AppHelper.translate("phased_implementation_note"), style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface.withOpacity(0.6))),
                   const SizedBox(height: 16),
 
                   Flexible(
@@ -457,7 +458,7 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
                           padding: const EdgeInsets.symmetric(vertical: 40),
                           child: Center(
                             child: Text(
-                              "Tidak ada data kelas yang ditemukan pada tahun ajaran aktif.",
+                              AppHelper.translate("no_class_data_found"),
                               textAlign: TextAlign.center,
                               style: TextStyle(color: theme.colorScheme.onSurface.withOpacity(0.5)),
                             ),
@@ -474,7 +475,7 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
                             final isSelected = controller.facialEnabledClassIds.contains(cls.id);
 
                             return FilterChip(
-                              label: Text(cls.name ?? 'Unnamed', style: TextStyle(fontSize: 12, fontWeight: isSelected ? FontWeight.bold : FontWeight.w600)),
+                              label: Text(cls.name ?? AppHelper.translate("unnamed"), style: TextStyle(fontSize: 12, fontWeight: isSelected ? FontWeight.bold : FontWeight.w600)),
                               selected: isSelected,
                               showCheckmark: false,
                               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -511,7 +512,7 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
                         child: Text(
-                          'Reset (Global)',
+                          AppHelper.translate("reset_global"),
                           style: TextStyle(color: theme.colorScheme.onSurface.withOpacity(0.6), fontWeight: FontWeight.bold, fontSize: 13),
                         ),
                       ),
@@ -520,11 +521,11 @@ class _AttendanceDeviceSettingScreenState extends State<AttendanceDeviceSettingS
                         onTap: () => Navigator.of(ctx, rootNavigator: true).pop(),
                         backgroundColor: theme.primaryColor,
                         borderRadius: BorderRadius.circular(12),
-                        builder: (isHovered) => const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                        builder: (isHovered) => Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                           child: Text(
-                            'Terapkan',
-                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                            AppHelper.translate("apply"),
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                           ),
                         ),
                       ),

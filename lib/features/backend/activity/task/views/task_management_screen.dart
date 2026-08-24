@@ -5,8 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/config/themes/app_theme.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/activity/task_submission_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
@@ -80,21 +78,21 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
         backgroundColor: _cardBg,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
-          'Confirm Deletion',
+          AppHelper.translate("confirm_deletion"),
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: _textMain),
         ),
-        content: Text('Are you sure you want to delete this submission?', style: TextStyle(fontSize: 13, color: _textSub)),
+        content: Text(AppHelper.translate("confirm_delete_submission_desc"), style: TextStyle(fontSize: 13, color: _textSub)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: Text('Cancel', style: TextStyle(color: _textSub)),
+            child: Text(AppHelper.translate("cancel"), style: TextStyle(color: _textSub)),
           ),
           TextButton(
             onPressed: () async {
               Navigator.pop(dialogContext);
               await controller.deleteSubmission(submission, context);
             },
-            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+            child: Text(AppHelper.translate("delete"), style: const TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -108,8 +106,8 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
     bool isPassed = percentage >= passingGrade;
     bool hasScore = submission != null && submission.rubrics != null && submission.rubrics!.isNotEmpty;
 
-    String titleName = user?.name ?? "Group ${group?.toString() ?? ''}";
-    if (group != null && group is! String) titleName = "Group Submission";
+    String titleName = user?.name ?? AppHelper.translate("group", args: [group?.toString() ?? '']);
+    if (group != null && group is! String) titleName = AppHelper.translate("group_submission");
 
     showDialog(
       context: context,
@@ -148,7 +146,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                               if (hasScore) ...[
                                 _buildPassingBadge(isPassed),
                                 Text(
-                                  "$currentScore/$maxScore pts",
+                                  "$currentScore/$maxScore ${AppHelper.translate('pts')}",
                                   style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: _textMain),
                                 ),
                               ],
@@ -170,7 +168,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
               Expanded(
                 child: submission == null
                     ? Center(
-                        child: Text("No submission record found.", style: TextStyle(color: _textSub, fontSize: 12)),
+                        child: Text(AppHelper.translate("no_submission_record"), style: TextStyle(color: _textSub, fontSize: 12)),
                       )
                     : SingleChildScrollView(
                         padding: const EdgeInsets.all(20),
@@ -179,7 +177,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             if (submission.feedback != null && submission.feedback!.isNotEmpty) ...[
-                              _buildSectionTitle("Teacher Feedback", EvaIcons.messageCircleOutline),
+                              _buildSectionTitle(AppHelper.translate("teacher_feedback"), EvaIcons.messageCircleOutline),
                               const SizedBox(height: 8),
                               Container(
                                 width: double.infinity,
@@ -194,7 +192,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                               const SizedBox(height: 20),
                             ],
                             if (submission.rubrics != null && submission.rubrics!.isNotEmpty) ...[
-                              _buildSectionTitle("Rubric Score", EvaIcons.listOutline),
+                              _buildSectionTitle(AppHelper.translate("rubric_score"), EvaIcons.listOutline),
                               const SizedBox(height: 8),
                               ...submission.rubrics!.map((item) {
                                 return Container(
@@ -208,7 +206,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                                   child: Row(
                                     children: [
                                       Expanded(
-                                        child: Text(item['description'] ?? 'Criteria', style: TextStyle(fontSize: 12, color: _textMain)),
+                                        child: Text(item['description'] ?? AppHelper.translate("criteria"), style: TextStyle(fontSize: 12, color: _textMain)),
                                       ),
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -218,17 +216,17 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                                           border: Border.all(color: _borderColor),
                                         ),
                                         child: Text(
-                                          "${item['score']} pts",
+                                          "${item['score']} ${AppHelper.translate('pts')}",
                                           style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11, color: _textMain),
                                         ),
                                       ),
                                     ],
                                   ),
                                 );
-                              }),
+                              }).toList(),
                               const SizedBox(height: 20),
                             ],
-                            _buildSectionTitle("Submission History", EvaIcons.clockOutline),
+                            _buildSectionTitle(AppHelper.translate("submission_history"), EvaIcons.clockOutline),
                             const SizedBox(height: 12),
                             if (submission.submissionLog != null && submission.submissionLog!.isNotEmpty)
                               Builder(
@@ -249,7 +247,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                               )
                             else
                               Text(
-                                "No history logs available.",
+                                AppHelper.translate("no_history_logs"),
                                 style: TextStyle(color: _textSub, fontStyle: FontStyle.italic, fontSize: 12),
                               ),
                           ],
@@ -272,7 +270,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                         },
                         icon: const Icon(EvaIcons.trash2Outline, size: 16),
                         style: TextButton.styleFrom(foregroundColor: _solidRed),
-                        label: const Text("Delete", style: TextStyle(fontSize: 12)),
+                        label: Text(AppHelper.translate("delete"), style: const TextStyle(fontSize: 12)),
                       ),
                     const SizedBox(width: 8),
                     ElevatedButton.icon(
@@ -290,7 +288,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
                       icon: const Icon(EvaIcons.editOutline, size: 16),
-                      label: const Text("Review", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      label: Text(AppHelper.translate("review"), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                     ),
                   ],
                 ),
@@ -326,7 +324,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
   }
 
   String _formatDate(Timestamp? timestamp) {
-    if (timestamp == null) return 'N/A';
+    if (timestamp == null) return AppHelper.translate("na");
     return DateFormat('MMM d, h:mm a').format(timestamp.toDate());
   }
 
@@ -451,7 +449,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                               const SizedBox(height: 6),
 
                               Text(
-                                widget.activity.briefDescription ?? "Manage submissions, review work, and grade students.",
+                                widget.activity.briefDescription ?? AppHelper.translate("task_management_desc"),
                                 style: TextStyle(fontSize: 12, color: _textSub, height: 1.5),
                               ),
                             ],
@@ -480,10 +478,13 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                                     child: const Icon(EvaIcons.bulbOutline, color: Colors.amber, size: 16),
                                   ),
                                   title: Text(
-                                    "Instruction & Rubric",
+                                    AppHelper.translate("instruction_rubric"),
                                     style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: _textMain),
                                   ),
-                                  subtitle: Text("Due: ${_formatDate(widget.activity.classSchedules?[widget.classroomId]?['endTime'])}", style: TextStyle(fontSize: 11, color: _textSub)),
+                                  subtitle: Text(
+                                    AppHelper.translate("due", args: [_formatDate(widget.activity.classSchedules?[widget.classroomId]?['endTime'])]),
+                                    style: TextStyle(fontSize: 11, color: _textSub),
+                                  ),
                                   children: [
                                     Padding(
                                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -495,7 +496,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                                           if ((widget.activity.taskRubric ?? []).isNotEmpty) ...[
                                             const SizedBox(height: 16),
                                             Text(
-                                              "Grading Rubric",
+                                              AppHelper.translate("grading_rubric"),
                                               style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: _textMain),
                                             ),
                                             const SizedBox(height: 8),
@@ -525,7 +526,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                                                             border: Border.all(color: _borderColor),
                                                           ),
                                                           child: Text(
-                                                            "${item['score']} pts",
+                                                            "${item['score']} ${AppHelper.translate('pts')}",
                                                             style: TextStyle(fontWeight: FontWeight.w600, fontSize: 10, color: _textMain),
                                                           ),
                                                         ),
@@ -550,11 +551,11 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(
-                                  isGroupTask ? "Group List" : "Student List",
+                                  isGroupTask ? AppHelper.translate("group_list") : AppHelper.translate("student_list"),
                                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _textMain),
                                 ),
                                 Text(
-                                  "${stats['submitted']} / ${stats['total']} Submitted",
+                                  AppHelper.translate("submitted_count", args: [stats['submitted'].toString(), stats['total'].toString()]),
                                   style: TextStyle(color: _textSub, fontSize: 11, fontWeight: FontWeight.w600),
                                 ),
                               ],
@@ -570,7 +571,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                               Center(
                                 child: Padding(
                                   padding: const EdgeInsets.all(20),
-                                  child: Text("No students enrolled.", style: TextStyle(color: _textSub, fontSize: 12)),
+                                  child: Text(AppHelper.translate("no_students_enrolled"), style: TextStyle(color: _textSub, fontSize: 12)),
                                 ),
                               )
                             else
@@ -592,7 +593,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                                     ),
                                   ),
                                   icon: const Icon(EvaIcons.trash2Outline, size: 16),
-                                  label: const Text("Delete All Submissions", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                  label: Text(AppHelper.translate("delete_all_submissions"), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                                 ),
                               ),
                             const SizedBox(height: 40),
@@ -613,10 +614,10 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
   // --- STATS CARD (Solid Gradient for Clean Shadows) ---
   Widget _buildGradientStatsSection(Map<String, dynamic> stats) {
     final List<Map<String, dynamic>> chartData = [
-      {'value': stats['accepted'], 'color': _solidGreen, 'label': 'Accepted'},
-      {'value': stats['rejected'], 'color': _solidRed, 'label': 'Rejected'},
-      {'value': stats['pending'], 'color': _solidOrange, 'label': 'Pending'},
-      {'value': stats['missing'], 'color': _solidMissing, 'label': 'Missing'},
+      {'value': stats['accepted'], 'color': _solidGreen, 'label': AppHelper.translate("status_accepted")},
+      {'value': stats['rejected'], 'color': _solidRed, 'label': AppHelper.translate("status_rejected")},
+      {'value': stats['pending'], 'color': _solidOrange, 'label': AppHelper.translate("status_pending")},
+      {'value': stats['missing'], 'color': _solidMissing, 'label': AppHelper.translate("status_missing")},
     ];
     final activeData = chartData.where((e) => (e['value'] as int) > 0).toList();
     int percent = stats['total'] > 0 ? ((stats['submitted'] / stats['total']) * 100).toInt() : 0;
@@ -659,9 +660,9 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                       "$percent%",
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16),
                     ),
-                    const Text(
-                      "Done",
-                      style: TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w600),
+                    Text(
+                      AppHelper.translate("done"),
+                      style: const TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w600),
                     ),
                   ],
                 ),
@@ -673,9 +674,9 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  "Task Overview",
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Colors.white),
+                Text(
+                  AppHelper.translate("task_overview"),
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Colors.white),
                 ),
                 const SizedBox(height: 12),
                 Wrap(
@@ -781,7 +782,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      student.name ?? "Unknown",
+                      student.name ?? AppHelper.translate("unknown"),
                       style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: _textMain),
                     ),
                     const SizedBox(height: 4),
@@ -794,7 +795,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                         if (hasScore) ...[
                           _buildPassingBadge(isPassed),
                           Text(
-                            "$currentScore/$maxScore pts",
+                            "$currentScore/$maxScore ${AppHelper.translate('pts')}",
                             style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: _textSub),
                           ),
                         ],
@@ -843,13 +844,16 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
             ),
           ),
           title: Text(
-            "Group $groupIndex",
+            AppHelper.translate("group", args: [groupIndex.toString()]),
             style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: _textMain),
           ),
           subtitle: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text("Ld: ${leader?.name?.split(' ').first ?? 'Unknown'}", style: TextStyle(fontSize: 11, color: _textSub)),
+              Text(
+                AppHelper.translate("ld", args: [leader?.name?.split(' ').first ?? AppHelper.translate("unknown")]),
+                style: TextStyle(fontSize: 11, color: _textSub),
+              ),
               const SizedBox(height: 4),
               Wrap(
                 spacing: 6,
@@ -860,7 +864,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                   if (hasScore) ...[
                     _buildPassingBadge(isPassed),
                     Text(
-                      "$currentScore/$maxScore pts",
+                      "$currentScore/$maxScore ${AppHelper.translate('pts')}",
                       style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: _textSub),
                     ),
                   ],
@@ -875,7 +879,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    "Members:",
+                    AppHelper.translate("members"),
                     style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11, color: _textSub),
                   ),
                   const SizedBox(height: 6),
@@ -896,7 +900,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                           children: [
                             CircleAvatar(radius: 8, backgroundColor: _textSub, backgroundImage: member?.image != null ? NetworkImage(member!.image!) : null),
                             const SizedBox(width: 6),
-                            Text(member?.name?.split(' ').first ?? "Unknown", style: TextStyle(fontSize: 10, color: _textMain)),
+                            Text(member?.name?.split(' ').first ?? AppHelper.translate("unknown"), style: TextStyle(fontSize: 10, color: _textMain)),
                           ],
                         ),
                       );
@@ -914,7 +918,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
                       icon: const Icon(EvaIcons.eyeOutline, size: 16),
-                      label: const Text("Details", style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                      label: Text(AppHelper.translate("details"), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
                     ),
                   ],
                 ],
@@ -997,19 +1001,19 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
 
     if (s == 'accepted' || s == 'reviewed_accepted') {
       color = _solidGreen;
-      label = "Accepted";
+      label = AppHelper.translate("status_accepted");
     } else if (s == 'rejected' || s == 'reviewed_rejected') {
       color = _solidRed;
-      label = "Rejected";
+      label = AppHelper.translate("status_rejected");
     } else if (s == 'not_submitted' || s == 'missing') {
       color = _textSub;
-      label = "Missing";
+      label = AppHelper.translate("status_missing");
     } else if (s == 'initial_submit') {
       color = _solidOrange;
-      label = "Submitted";
+      label = AppHelper.translate("status_submitted");
     } else {
       color = _solidOrange;
-      label = "Pending";
+      label = AppHelper.translate("status_pending");
     }
 
     return Container(
@@ -1032,7 +1036,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
       child: Text(
-        isPassed ? "PASSED" : "FAILED",
+        isPassed ? AppHelper.translate("passed") : AppHelper.translate("failed"),
         style: TextStyle(color: color, fontSize: 8, fontWeight: FontWeight.w700),
       ),
     );

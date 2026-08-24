@@ -1,14 +1,10 @@
 import 'dart:math';
-
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:screenshot/screenshot.dart';
-import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/activity/assignment_grader_submission_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
@@ -118,12 +114,12 @@ class _AssignmentGraderManagementScreenState extends State<AssignmentGraderManag
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              controller.allowSubmission.value ? "Accepting Submissions" : "Submissions Closed",
+                              controller.allowSubmission.value ? AppHelper.translate("accepting_submissions") : AppHelper.translate("submissions_closed"),
                               style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: _textMain),
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              controller.allowSubmission.value ? "Students can scan QR" : "QR code is hidden",
+                              controller.allowSubmission.value ? AppHelper.translate("students_can_scan_qr") : AppHelper.translate("qr_code_hidden"),
                               style: TextStyle(fontSize: 11, color: _textSub),
                             ),
                           ],
@@ -164,13 +160,13 @@ class _AssignmentGraderManagementScreenState extends State<AssignmentGraderManag
                       children: [
                         _buildCircularButton(
                           onTap: () => controller.copyLinkToClipboard(context),
-                          title: 'Copy Link',
+                          title: AppHelper.translate('copy_link'),
                           icon: Remix.file_copy_2_line,
                         ),
                         const SizedBox(width: 24),
                         _buildCircularButton(
                           onTap: () => controller.saveQrAsPng(context),
-                          title: 'Save QR',
+                          title: AppHelper.translate('save_qr'),
                           icon: Remix.download_2_line,
                         ),
                       ],
@@ -182,7 +178,7 @@ class _AssignmentGraderManagementScreenState extends State<AssignmentGraderManag
                         children: [
                           Icon(EvaIcons.lockOutline, size: 40, color: _textSub.withOpacity(0.5)),
                           const SizedBox(height: 12),
-                          Text("Enable submissions to see QR", style: TextStyle(color: _textSub, fontSize: 12)),
+                          Text(AppHelper.translate("enable_submissions_qr"), style: TextStyle(color: _textSub, fontSize: 12)),
                         ],
                       ),
                     ),
@@ -228,24 +224,24 @@ class _AssignmentGraderManagementScreenState extends State<AssignmentGraderManag
         backgroundColor: _cardBg,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
-          'Confirm Deletion',
+          AppHelper.translate('confirm_deletion'),
           style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _textMain),
         ),
-        content: Text('Are you sure you want to delete this submission?', style: TextStyle(fontSize: 12, color: _textSub)),
+        content: Text(AppHelper.translate('confirm_delete_submission'), style: TextStyle(fontSize: 12, color: _textSub)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: Text('Cancel', style: TextStyle(color: _textSub, fontSize: 12)),
+            child: Text(AppHelper.translate('cancel'), style: TextStyle(color: _textSub, fontSize: 12)),
           ),
           TextButton(
             onPressed: () async {
               Navigator.pop(dialogContext);
               await controller.deleteSubmission(submission, context);
               if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Submission deleted')));
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppHelper.translate('submission_deleted'))));
               }
             },
-            child: const Text('Delete', style: TextStyle(color: Colors.redAccent, fontSize: 12)),
+            child: Text(AppHelper.translate('delete'), style: const TextStyle(color: Colors.redAccent, fontSize: 12)),
           ),
         ],
       ),
@@ -357,7 +353,7 @@ class _AssignmentGraderManagementScreenState extends State<AssignmentGraderManag
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(
-                                  'Student Submissions',
+                                  AppHelper.translate('student_submissions'),
                                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _textMain),
                                 ),
                                 if (submissions.isNotEmpty)
@@ -460,12 +456,12 @@ class _AssignmentGraderManagementScreenState extends State<AssignmentGraderManag
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      "AI Grader Engine",
+                      AppHelper.translate("ai_grader_engine"),
                       style: TextStyle(color: _textSub, fontSize: 11, fontWeight: FontWeight.w500),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      "Auto Evaluation",
+                      AppHelper.translate("auto_evaluation"),
                       style: TextStyle(color: _textMain, fontSize: 15, fontWeight: FontWeight.w700),
                     ),
                   ],
@@ -477,9 +473,9 @@ class _AssignmentGraderManagementScreenState extends State<AssignmentGraderManag
                   children: [
                     const Icon(Remix.qr_code_line, size: 14, color: Colors.white),
                     const SizedBox(width: 6),
-                    const Text(
-                      "QR Code",
-                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11, color: Colors.white),
+                    Text(
+                      AppHelper.translate("qr_code"),
+                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 11, color: Colors.white),
                     ),
                   ],
                 ),
@@ -507,7 +503,7 @@ class _AssignmentGraderManagementScreenState extends State<AssignmentGraderManag
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  controller.allowSubmission.value ? "Accepting Submissions" : "Submissions Paused",
+                  controller.allowSubmission.value ? AppHelper.translate("accepting_submissions") : AppHelper.translate("submissions_paused"),
                   style: TextStyle(color: controller.allowSubmission.value ? _emeraldSoft : _textSub, fontSize: 10, fontWeight: FontWeight.w600),
                 ),
               ],
@@ -533,7 +529,7 @@ class _AssignmentGraderManagementScreenState extends State<AssignmentGraderManag
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            "Class Performance",
+            AppHelper.translate("class_performance"),
             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textMain),
           ),
           const SizedBox(height: 16),
@@ -558,9 +554,9 @@ class _AssignmentGraderManagementScreenState extends State<AssignmentGraderManag
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _buildLegendItem(color: _emeraldSoft, label: "Submitted", value: submitted.toString()),
+                        _buildLegendItem(color: _emeraldSoft, label: AppHelper.translate("submitted"), value: submitted.toString()),
                         const SizedBox(height: 8),
-                        _buildLegendItem(color: _textSub.withOpacity(0.3), label: "Missing", value: notSubmitted.toString()),
+                        _buildLegendItem(color: _textSub.withOpacity(0.3), label: AppHelper.translate("missing"), value: notSubmitted.toString()),
                       ],
                     ),
                   ],
@@ -576,7 +572,7 @@ class _AssignmentGraderManagementScreenState extends State<AssignmentGraderManag
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
-                      "Average Score",
+                      AppHelper.translate("average_score"),
                       style: TextStyle(fontSize: 10, color: _textSub),
                     ),
                     const SizedBox(height: 4),
@@ -640,7 +636,7 @@ class _AssignmentGraderManagementScreenState extends State<AssignmentGraderManag
             child: const Icon(EvaIcons.bookOpenOutline, color: Colors.amber, size: 16),
           ),
           title: Text(
-            "Details & Rubric",
+            AppHelper.translate("details_and_rubric"),
             style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: _textMain),
           ),
           children: [
@@ -652,29 +648,29 @@ class _AssignmentGraderManagementScreenState extends State<AssignmentGraderManag
                   Divider(color: _borderColor, height: 1),
                   const SizedBox(height: 16),
 
-                  _buildSectionTitle("Overview"),
+                  _buildSectionTitle(AppHelper.translate("overview")),
                   Text(
-                    widget.activity.briefDescription ?? 'No overview available.',
+                    widget.activity.briefDescription ?? AppHelper.translate("no_overview_available"),
                     style: TextStyle(fontSize: 12, height: 1.5, color: _textSub),
                   ),
                   const SizedBox(height: 20),
 
-                  _buildSectionTitle("Details"),
+                  _buildSectionTitle(AppHelper.translate("details")),
                   Text(
-                    widget.activity.aiAssignmentGraderDetails ?? 'No details provided.',
+                    widget.activity.aiAssignmentGraderDetails ?? AppHelper.translate("no_details_provided"),
                     style: TextStyle(fontSize: 12, height: 1.5, color: _textSub),
                   ),
                   const SizedBox(height: 20),
 
-                  _buildSectionTitle("Instructions"),
+                  _buildSectionTitle(AppHelper.translate("instructions")),
                   Text(
-                    widget.activity.aiAssignmentGraderInstructions ?? 'No instructions provided.',
+                    widget.activity.aiAssignmentGraderInstructions ?? AppHelper.translate("no_instructions_provided"),
                     style: TextStyle(fontSize: 12, height: 1.5, color: _textSub),
                   ),
                   const SizedBox(height: 20),
 
                   if ((widget.activity.aiRubricItems ?? []).isNotEmpty) ...[
-                    _buildSectionTitle("Rubric"),
+                    _buildSectionTitle(AppHelper.translate("rubric")),
                     Container(
                       decoration: BoxDecoration(
                         border: Border.all(color: _borderColor),
@@ -792,7 +788,7 @@ class _AssignmentGraderManagementScreenState extends State<AssignmentGraderManag
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      hasSubmission ? "Submitted".toUpperCase() : "Pending".toUpperCase(),
+                      hasSubmission ? AppHelper.translate("submitted").toUpperCase() : AppHelper.translate("pending").toUpperCase(),
                       style: TextStyle(
                         color: hasSubmission ? _emeraldSoft : Colors.orange,
                         fontWeight: FontWeight.w700,
@@ -845,7 +841,7 @@ class _AssignmentGraderManagementScreenState extends State<AssignmentGraderManag
                       children: [
                         Icon(Remix.eye_line, size: 14, color: _textSub),
                         const SizedBox(width: 8),
-                        Text("View Response", style: TextStyle(fontSize: 11, color: _textMain)),
+                        Text(AppHelper.translate("view_response"), style: TextStyle(fontSize: 11, color: _textMain)),
                       ],
                     ),
                   ),
@@ -857,7 +853,7 @@ class _AssignmentGraderManagementScreenState extends State<AssignmentGraderManag
                         children: [
                           const Icon(Remix.delete_bin_line, size: 14, color: Colors.redAccent),
                           const SizedBox(width: 8),
-                          const Text("Delete", style: TextStyle(color: Colors.redAccent, fontSize: 11)),
+                          Text(AppHelper.translate("delete"), style: const TextStyle(color: Colors.redAccent, fontSize: 11)),
                         ],
                       ),
                     ),

@@ -457,7 +457,7 @@ class _ReadingMaterialFormScreenState extends State<ReadingMaterialFormScreen> {
                     children: [
                       LinearProgressIndicator(value: controller.uploadProgress.value / 100, backgroundColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.2), valueColor: AlwaysStoppedAnimation<Color>(primaryColor)),
                       const SizedBox(height: 4),
-                      Text('${controller.uploadProgress.value.toStringAsFixed(1)}% Uploading', style: TextStyle(fontSize: 10, color: textSub)),
+                      Text('${controller.uploadProgress.value.toStringAsFixed(1)}% ${AppHelper.translate('uploading')}', style: TextStyle(fontSize: 10, color: textSub)),
                     ],
                   ),
                 ),

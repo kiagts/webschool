@@ -1,3 +1,4 @@
+// quiz_result_statistic_screen.dart
 import 'package:flutter/material.dart';
 import 'package:get/Get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart'; // Added for better icons
@@ -118,12 +119,15 @@ class _QuizResultStatisticScreenState extends State<QuizResultStatisticScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(color: theme.primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
                         child: Text(
-                          "Detailed Breakdown",
+                          AppHelper.translate("detailed_breakdown"),
                           style: TextStyle(color: theme.primaryColor, fontWeight: FontWeight.bold, fontSize: 13),
                         ),
                       ),
                       const Spacer(),
-                      Text("${questions.length} Questions", style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
+                      Text(
+                        AppHelper.translate("questions_count", args: [questions.length.toString()]),
+                        style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 16),
@@ -172,10 +176,13 @@ class _QuizResultStatisticScreenState extends State<QuizResultStatisticScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(widget.student.name ?? 'Unknown Student', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      Text(widget.student.name ?? AppHelper.translate("unknown_student"), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 4),
                       Text(
-                        "Attempted on ${AppHelper.dateFormat(timestamp: quizResult?.startAt, format: 'dd MMM yyyy')}",
+                        AppHelper.translate(
+                          "attempted_on",
+                          args: [AppHelper.dateFormat(timestamp: quizResult?.startAt, format: 'dd MMM yyyy')],
+                        ),
                         style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
                       ),
                     ],
@@ -213,7 +220,7 @@ class _QuizResultStatisticScreenState extends State<QuizResultStatisticScreen> {
                                 style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: isPassed ? Colors.green : Colors.redAccent),
                               ),
                               Text(
-                                "Total Score",
+                                AppHelper.translate("total_score"),
                                 style: TextStyle(fontSize: 10, color: Colors.grey.shade500),
                               ),
                             ],
@@ -230,13 +237,13 @@ class _QuizResultStatisticScreenState extends State<QuizResultStatisticScreen> {
                     padding: const EdgeInsets.only(left: 24.0),
                     child: Column(
                       children: [
-                        _buildStatRow(Remix.time_line, "Time Spent", AppHelper.formatCountDown(quizResult?.timeSpent ?? 0)),
+                        _buildStatRow(Remix.time_line, AppHelper.translate("time_spent"), AppHelper.formatCountDown(quizResult?.timeSpent ?? 0)),
                         const SizedBox(height: 12),
-                        _buildStatRow(Remix.calendar_check_line, "Finished", AppHelper.dateFormat(timestamp: quizResult?.finishAt, format: 'HH:mm a')),
+                        _buildStatRow(Remix.calendar_check_line, AppHelper.translate("finished"), AppHelper.dateFormat(timestamp: quizResult?.finishAt, format: 'HH:mm a')),
                         const SizedBox(height: 12),
-                        _buildStatRow(Remix.flag_line, "Passing Grade", "${quizResult?.passingGrade}%"),
+                        _buildStatRow(Remix.flag_line, AppHelper.translate("passing_grade"), "${quizResult?.passingGrade}%"),
                         const SizedBox(height: 12),
-                        _buildStatRow(Remix.alert_line, "Suspicious Flags", "${quizResult?.suspiciousAttempted ?? 0}"),
+                        _buildStatRow(Remix.alert_line, AppHelper.translate("suspicious_flags"), "${quizResult?.suspiciousAttempted ?? 0}"),
                       ],
                     ),
                   ),
@@ -268,18 +275,18 @@ class _QuizResultStatisticScreenState extends State<QuizResultStatisticScreen> {
       if (result.isValidated ?? false) {
         if (result.passingStatus == QuizResultPassingStatus.passed) {
           color = Colors.green;
-          text = "PASSED";
+          text = AppHelper.translate("passed");
         } else {
           color = Colors.red;
-          text = "FAILED";
+          text = AppHelper.translate("failed");
         }
       } else {
         color = Colors.orange;
-        text = "VALIDATION";
+        text = AppHelper.translate("validation");
       }
     } else {
       color = Colors.blue;
-      text = "IN PROGRESS";
+      text = AppHelper.translate("in_progress");
     }
 
     return Container(
@@ -346,13 +353,13 @@ class _QuizResultStatisticScreenState extends State<QuizResultStatisticScreen> {
                       ),
                       const SizedBox(width: 12),
                       Text(
-                        q.questionType.toString().split('.').last.replaceAllMapped(RegExp(r'([A-Z])'), (match) => ' ${match.group(0)}').trim().capitalizeFirst ?? "Question", // Quick format enum
+                        q.questionType.toString().split('.').last.replaceAllMapped(RegExp(r'([A-Z])'), (match) => ' ${match.group(0)}').trim().capitalizeFirst ?? AppHelper.translate("question"), // Quick format enum
                         style: TextStyle(color: Colors.grey.shade600, fontSize: 12, fontWeight: FontWeight.w500),
                       ),
                     ],
                   ),
                   Text(
-                    "${earned.toStringAsFixed(1)} / ${max.toStringAsFixed(1)} Marks",
+                    AppHelper.translate("marks_count", args: ["${earned.toStringAsFixed(1)} / ${max.toStringAsFixed(1)}"]),
                     style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 13),
                   ),
                 ],
@@ -497,7 +504,7 @@ class _QuizResultStatisticScreenState extends State<QuizResultStatisticScreen> {
                 Padding(
                   padding: const EdgeInsets.only(left: 8.0, top: 2.0),
                   child: Text(
-                    "Correct Answer",
+                    AppHelper.translate("correct_answer"),
                     style: TextStyle(fontSize: 10, color: Colors.green.shade700, fontStyle: FontStyle.italic),
                   ),
                 ),
@@ -512,7 +519,7 @@ class _QuizResultStatisticScreenState extends State<QuizResultStatisticScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildAnswerLabel("Correct Answers"),
+        _buildAnswerLabel(AppHelper.translate("correct_answers")),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -520,7 +527,7 @@ class _QuizResultStatisticScreenState extends State<QuizResultStatisticScreen> {
           children: (question.crosswordAnswers ?? []).map((e) => _buildChip(e, Colors.green)).toList(),
         ),
         const SizedBox(height: 16),
-        _buildAnswerLabel("Student Answers"),
+        _buildAnswerLabel(AppHelper.translate("student_answer")),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -539,7 +546,7 @@ class _QuizResultStatisticScreenState extends State<QuizResultStatisticScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if ((question.subjectivePossibleAnswers ?? []).isNotEmpty) ...[
-          _buildAnswerLabel("Possible Key Points"),
+          _buildAnswerLabel(AppHelper.translate("possible_key_points")),
           const SizedBox(height: 8),
           Container(
             width: double.infinity,
@@ -552,7 +559,7 @@ class _QuizResultStatisticScreenState extends State<QuizResultStatisticScreen> {
           ),
           const SizedBox(height: 16),
         ],
-        _buildAnswerLabel("Student Answer"),
+        _buildAnswerLabel(AppHelper.translate("student_answer")),
         const SizedBox(height: 8),
         Container(
           width: double.infinity,
@@ -563,7 +570,7 @@ class _QuizResultStatisticScreenState extends State<QuizResultStatisticScreen> {
             border: Border.all(color: Theme.of(context).dividerColor),
           ),
           child: Text(
-            (answer?.subjectiveAnswer?.isEmpty ?? true) ? "No text answer provided" : answer!.subjectiveAnswer!,
+            (answer?.subjectiveAnswer?.isEmpty ?? true) ? AppHelper.translate("no_text_answer_provided") : answer!.subjectiveAnswer!,
             style: const TextStyle(height: 1.5, fontSize: 13),
           ),
         ),
@@ -586,7 +593,7 @@ class _QuizResultStatisticScreenState extends State<QuizResultStatisticScreen> {
                     Icon(Remix.attachment_2, color: Theme.of(context).primaryColor, size: 18),
                     const SizedBox(width: 8),
                     Text(
-                      'View Attachment',
+                      AppHelper.translate("view_attachment"),
                       style: TextStyle(color: Theme.of(context).primaryColor, fontWeight: FontWeight.bold, fontSize: 13),
                     ),
                   ],

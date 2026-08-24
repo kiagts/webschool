@@ -4,7 +4,6 @@ import 'package:get/Get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/activity/quiz_result_model.dart';
 import 'package:skulhub/models/question/question_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
@@ -123,11 +122,14 @@ class _QuizResultValidationScreenState extends State<QuizResultValidationScreen>
                       Icon(Remix.file_list_3_line, size: 18, color: theme.primaryColor),
                       const SizedBox(width: 8),
                       Text(
-                        "Answer Sheet",
+                        AppHelper.translate("answer_sheet"),
                         style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: theme.textTheme.bodyLarge?.color),
                       ),
                       const Spacer(),
-                      Text("${questions.length} Questions", style: TextStyle(color: Colors.grey.shade500)),
+                      Text(
+                        AppHelper.translate("questions_count", args: [questions.length.toString()]),
+                        style: TextStyle(color: Colors.grey.shade500),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 16),
@@ -175,9 +177,9 @@ class _QuizResultValidationScreenState extends State<QuizResultValidationScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(widget.student.name ?? 'Unknown Student', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                Text(widget.student.name ?? AppHelper.translate("unknown_student"), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 4),
-                Text("Reviewing submission", style: TextStyle(fontSize: 13, color: Colors.grey.shade500)),
+                Text(AppHelper.translate("reviewing_submission"), style: TextStyle(fontSize: 13, color: Colors.grey.shade500)),
               ],
             ),
           ),
@@ -197,7 +199,7 @@ class _QuizResultValidationScreenState extends State<QuizResultValidationScreen>
                   style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: theme.primaryColor),
                 ),
                 Text(
-                  "${total.toStringAsFixed(1)} / ${max.toStringAsFixed(1)} Marks",
+                  "${total.toStringAsFixed(1)} / ${max.toStringAsFixed(1)} ${AppHelper.translate('marks')}",
                   style: TextStyle(fontSize: 12, color: Colors.grey.shade600, fontWeight: FontWeight.w500),
                 ),
               ],
@@ -255,7 +257,7 @@ class _QuizResultValidationScreenState extends State<QuizResultValidationScreen>
                     ),
                     const SizedBox(width: 12),
                     Text(
-                      q.questionType.toString().split('.').last.replaceAllMapped(RegExp(r'([A-Z])'), (match) => ' ${match.group(0)}').trim().capitalizeFirst ?? "Question",
+                      q.questionType.toString().split('.').last.replaceAllMapped(RegExp(r'([A-Z])'), (match) => ' ${match.group(0)}').trim().capitalizeFirst ?? AppHelper.translate("question"),
                       style: TextStyle(color: Colors.grey.shade600, fontSize: 12, fontWeight: FontWeight.w600),
                     ),
                   ],
@@ -400,17 +402,17 @@ class _QuizResultValidationScreenState extends State<QuizResultValidationScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _label("Correct Answers"),
+        _label(AppHelper.translate("correct_answers")),
         Wrap(
           spacing: 8,
           children: (question.crosswordAnswers ?? []).map((e) => _chip(e, Colors.green)).toList(),
         ),
         const SizedBox(height: 16),
-        _label("Student Answer"),
+        _label(AppHelper.translate("student_answer")),
         if ((answer?.crosswordAnswer ?? []).isEmpty)
-          const Text(
-            "No answer provided",
-            style: TextStyle(fontStyle: FontStyle.italic, color: Colors.grey),
+          Text(
+            AppHelper.translate("no_answer_provided"),
+            style: const TextStyle(fontStyle: FontStyle.italic, color: Colors.grey),
           ),
         Wrap(
           spacing: 8,
@@ -428,7 +430,7 @@ class _QuizResultValidationScreenState extends State<QuizResultValidationScreen>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if ((question.subjectivePossibleAnswers ?? []).isNotEmpty) ...[
-          _label("Reference / Key Points"),
+          _label(AppHelper.translate("reference_key_points")),
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(12),
@@ -440,7 +442,7 @@ class _QuizResultValidationScreenState extends State<QuizResultValidationScreen>
           ),
           const SizedBox(height: 16),
         ],
-        _label("Student Answer"),
+        _label(AppHelper.translate("student_answer")),
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(16),
@@ -450,7 +452,7 @@ class _QuizResultValidationScreenState extends State<QuizResultValidationScreen>
             border: Border.all(color: Theme.of(context).dividerColor),
           ),
           child: Text(
-            (answer?.subjectiveAnswer?.isEmpty ?? true) ? "No text answer provided" : answer!.subjectiveAnswer!,
+            (answer?.subjectiveAnswer?.isEmpty ?? true) ? AppHelper.translate("no_text_answer_provided") : answer!.subjectiveAnswer!,
             style: const TextStyle(height: 1.5, fontSize: 13),
           ),
         ),
@@ -469,7 +471,7 @@ class _QuizResultValidationScreenState extends State<QuizResultValidationScreen>
                       child: PhotoViewWidget(imageUrl: answer?.answerFile ?? ''),
                     ),
                     icon: const Icon(Remix.attachment_2, size: 16),
-                    label: const Text("Attachment"),
+                    label: Text(AppHelper.translate("attachment")),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     ),
@@ -481,7 +483,7 @@ class _QuizResultValidationScreenState extends State<QuizResultValidationScreen>
                   builder: (ctx) => _buildSetMarkDialog(answer: answer),
                 ),
                 icon: const Icon(Remix.edit_line, size: 16, color: Colors.white),
-                label: const Text("Grade Answer", style: TextStyle(color: Colors.white)),
+                label: Text(AppHelper.translate("grade_answer"), style: const TextStyle(color: Colors.white)),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Theme.of(context).primaryColor,
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -533,8 +535,8 @@ class _QuizResultValidationScreenState extends State<QuizResultValidationScreen>
           setState(() => isLoading = false);
           if (context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text("Validation saved successfully!"),
+              SnackBar(
+                content: Text(AppHelper.translate("validation_saved_successfully")),
                 backgroundColor: Colors.green,
               ),
             );
@@ -544,9 +546,9 @@ class _QuizResultValidationScreenState extends State<QuizResultValidationScreen>
         backgroundColor: Theme.of(context).primaryColor,
         hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
         isLoading: isLoading,
-        builder: (hovered) => const Text(
-          'COMPLETE VALIDATION',
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white, letterSpacing: 1),
+        builder: (hovered) => Text(
+          AppHelper.translate("complete_validation"),
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white, letterSpacing: 1),
         ),
       ),
     );
@@ -573,12 +575,15 @@ class _QuizResultValidationScreenState extends State<QuizResultValidationScreen>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text("Grade Question", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              Text(AppHelper.translate("grade_question"), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Remix.close_line)),
             ],
           ),
           const SizedBox(height: 16),
-          Text("Enter mark (Max: $maxMark)", style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+          Text(
+            AppHelper.translate("enter_mark_max", args: [maxMark.toString()]),
+            style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+          ),
           const SizedBox(height: 8),
           TextField(
             controller: textController,
@@ -599,7 +604,12 @@ class _QuizResultValidationScreenState extends State<QuizResultValidationScreen>
 
                 if (value > maxMark) {
                   // Simple alert if mark exceeds max
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Mark cannot exceed $maxMark"), backgroundColor: Colors.red));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(AppHelper.translate("mark_cannot_exceed", args: [maxMark.toString()])),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
                   return;
                 }
 
@@ -615,9 +625,9 @@ class _QuizResultValidationScreenState extends State<QuizResultValidationScreen>
               backgroundColor: Theme.of(context).primaryColor,
               hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
               isLoading: isLoading,
-              builder: (hovered) => const Text(
-                "Confirm Score",
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
+              builder: (hovered) => Text(
+                AppHelper.translate("confirm_score"),
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
               ),
             ),
           ),

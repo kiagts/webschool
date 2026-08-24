@@ -76,10 +76,7 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
   final RxInt _activeTabIndex = 0.obs;
 
   // Color Palette senada dengan QuestionListScreen
-  final Color _bgScaffold = const Color(0xFFF9FAFC);
   final Color _primarySoft = const Color(0xFF5B8DEF);
-  final Color _dangerSoft = const Color(0xFFE56A63);
-  final Color _successSoft = const Color(0xFF23C16B);
   final Color _warningSoft = const Color(0xFFF6C23E);
 
   @override
@@ -122,7 +119,7 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text(
-          "Manage Quiz Questions",
+          AppHelper.translate("manage_quiz_questions"),
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
         ),
         centerTitle: true,
@@ -238,7 +235,7 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
             Expanded(
               child: _buildTabItem(
                 index: 0,
-                title: 'Added (${_controller.totalAddedItems.value})',
+                title: AppHelper.translate("added_count", args: [_controller.totalAddedItems.value.toString()]),
                 icon: Remix.checkbox_circle_line,
                 isActive: _activeTabIndex.value == 0,
               ),
@@ -246,7 +243,7 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
             Expanded(
               child: _buildTabItem(
                 index: 1,
-                title: 'Browse Bank',
+                title: AppHelper.translate("browse_bank"),
                 icon: Remix.folder_open_line,
                 isActive: _activeTabIndex.value == 1,
               ),
@@ -305,7 +302,7 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
         onChanged: _onSearchTextChanged,
         style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface),
         decoration: InputDecoration(
-          hintText: _activeTabIndex.value == 0 ? "Search added questions..." : "Search folders or questions...",
+          hintText: _activeTabIndex.value == 0 ? AppHelper.translate("search_added_questions") : AppHelper.translate("search_folders_questions"),
           hintStyle: TextStyle(color: theme.disabledColor, fontSize: 12),
           prefixIcon: Icon(Remix.search_line, size: 16, color: theme.disabledColor),
           suffixIcon: _searchCtrl.text.isNotEmpty
@@ -356,7 +353,7 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
                 Icon(Remix.folder_2_fill, size: 12, color: _primarySoft),
                 const SizedBox(width: 4),
                 Text(
-                  'Root',
+                  AppHelper.translate("root"),
                   style: TextStyle(fontWeight: FontWeight.w600, color: _primarySoft, fontSize: 11),
                 ),
               ],
@@ -385,7 +382,7 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
-                _controller.breadcrumbs[i].title ?? 'Unknown',
+                _controller.breadcrumbs[i].title ?? AppHelper.translate("unknown"),
                 style: TextStyle(
                   fontWeight: isLast ? FontWeight.w700 : FontWeight.w500,
                   color: isLast ? _primarySoft : Colors.grey.shade500,
@@ -412,7 +409,7 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
     }
 
     if (_controller.displayAddedQuestions.isEmpty) {
-      return _buildEmptyState(icon: Remix.inbox_line, title: "No Questions Added", subtitle: "Switch to 'Browse Bank' to add some.");
+      return _buildEmptyState(icon: Remix.inbox_line, title: AppHelper.translate("no_questions_added"), subtitle: AppHelper.translate("switch_to_browse_bank"));
     }
 
     return Column(
@@ -443,9 +440,9 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
               padding: const EdgeInsets.all(16.0),
               child: DynamicButton(
                 onTap: () => _controller.loadMoreAddedQuestions(),
-                builder: (isHovered) => const Text(
-                  "Load More",
-                  style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                builder: (isHovered) => Text(
+                  AppHelper.translate("load_more"),
+                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
                 ),
                 minimumSize: const Size(100, 36),
                 backgroundColor: _primarySoft,
@@ -466,7 +463,7 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
     }
 
     if (_controller.currentGroups.isEmpty && _controller.displayQuestions.isEmpty && _controller.searchQuery.value.isEmpty) {
-      return _buildEmptyState(icon: Remix.folder_open_line, title: "Empty Folder", subtitle: "There are no questions here.");
+      return _buildEmptyState(icon: Remix.folder_open_line, title: AppHelper.translate("empty_folder"), subtitle: AppHelper.translate("no_questions_here"));
     }
 
     return Column(
@@ -474,7 +471,7 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
       children: [
         if (_controller.currentGroups.isNotEmpty) ...[
           Text(
-            "Folders",
+            AppHelper.translate("folders"),
             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: theme.colorScheme.onSurface),
           ),
           const SizedBox(height: 12),
@@ -500,7 +497,7 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
 
         if (_controller.displayQuestions.isNotEmpty) ...[
           Text(
-            "Questions",
+            AppHelper.translate("questions"),
             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: theme.colorScheme.onSurface),
           ),
           const SizedBox(height: 12),
@@ -530,7 +527,7 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
           Center(
             child: Padding(
               padding: const EdgeInsets.all(40.0),
-              child: Text("No matches found for your search.", style: TextStyle(color: theme.disabledColor, fontSize: 13)),
+              child: Text(AppHelper.translate("no_matches_found"), style: TextStyle(color: theme.disabledColor, fontSize: 13)),
             ),
           ),
 
@@ -540,9 +537,9 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
               padding: const EdgeInsets.all(16.0),
               child: DynamicButton(
                 onTap: () => _controller.loadMore(),
-                builder: (isHovered) => const Text(
-                  "Load More",
-                  style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                builder: (isHovered) => Text(
+                  AppHelper.translate("load_more"),
+                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
                 ),
                 minimumSize: const Size(100, 36),
                 backgroundColor: _primarySoft,
@@ -614,7 +611,7 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Question Detail',
+                    AppHelper.translate("question_detail"),
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: theme.colorScheme.onSurface),
                   ),
                   Container(
@@ -630,7 +627,7 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
                         Icon(Remix.medal_line, size: 14, color: _warningSoft),
                         const SizedBox(width: 6),
                         Text(
-                          '${item.mark} Marks',
+                          AppHelper.translate("marks_count", args: [item.mark.toString()]),
                           style: TextStyle(fontSize: 12, color: _warningSoft.withOpacity(0.9), fontWeight: FontWeight.w700),
                         ),
                       ],
@@ -650,7 +647,7 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
 
                       if (item.questionType == QuestionType.mcqSingleAnswer || item.questionType == QuestionType.mcqMultipleAnswer) ...[
                         Text(
-                          "Options:",
+                          AppHelper.translate("options"),
                           style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: greyShade600),
                         ),
                         const SizedBox(height: 12),
@@ -705,7 +702,7 @@ class _QuizQuestionManagementScreenState extends State<QuizQuestionManagementScr
                       if (item.explanation != null && item.explanation!.trim().isNotEmpty) ...[
                         const SizedBox(height: 24),
                         Text(
-                          "Explanation:",
+                          AppHelper.translate("explanation"),
                           style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: greyShade600),
                         ),
                         const SizedBox(height: 8),
@@ -779,7 +776,7 @@ class _SelectableFolderCardWidgetState extends State<_SelectableFolderCardWidget
               ),
               const SizedBox(height: 12),
               Text(
-                widget.group.title ?? 'Untitled',
+                widget.group.title ?? AppHelper.translate("untitled"),
                 style: TextStyle(fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface, fontSize: 13),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -787,7 +784,7 @@ class _SelectableFolderCardWidgetState extends State<_SelectableFolderCardWidget
               ),
               const SizedBox(height: 4),
               Text(
-                widget.group.authorName ?? 'Unknown',
+                widget.group.authorName ?? AppHelper.translate("unknown"),
                 style: TextStyle(fontSize: 10, color: theme.disabledColor, fontWeight: FontWeight.w500),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -894,7 +891,7 @@ class _SelectableQuestionCardWidgetState extends State<_SelectableQuestionCardWi
                           Icon(widget.isAdded ? Remix.delete_bin_4_line : Remix.add_line, size: 14, color: widget.isAdded ? Colors.redAccent : widget.primaryColor),
                           const SizedBox(width: 6),
                           Text(
-                            widget.isAdded ? "Remove" : "Add",
+                            widget.isAdded ? AppHelper.translate("remove") : AppHelper.translate("add"),
                             style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: widget.isAdded ? Colors.redAccent : widget.primaryColor),
                           ),
                         ],
@@ -927,7 +924,7 @@ class _SelectableQuestionCardWidgetState extends State<_SelectableQuestionCardWi
                         Icon(Remix.medal_line, size: 12, color: warningColor),
                         const SizedBox(width: 4),
                         Text(
-                          '${widget.question.mark} Marks',
+                          AppHelper.translate("marks_count", args: [widget.question.mark.toString()]),
                           style: TextStyle(fontSize: 10, color: warningColor.withOpacity(0.9), fontWeight: FontWeight.w700),
                         ),
                       ],

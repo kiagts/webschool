@@ -298,7 +298,7 @@ class _TextLessonFormScreenState extends State<TextLessonFormScreen> {
             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: textSub),
           ),
           const SizedBox(height: 8),
-          CustomTextArea(contents: controller.lessonTextContent, isEditing: RxBool(false), enableYoutube: true, onSaveContent: (content) async {}, hintText: AppHelper.translate('type_task_content_here')),
+          CustomTextArea(contents: controller.lessonTextContent, isEditing: RxBool(false), enableYoutube: true, onSaveContent: (content) async {}, hintText: AppHelper.translate('type_your_answer_here')),
           const SizedBox(height: 32),
 
           Divider(color: borderColor, height: 1),

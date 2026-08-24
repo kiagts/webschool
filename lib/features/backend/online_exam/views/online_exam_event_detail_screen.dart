@@ -11,6 +11,7 @@ import 'package:skulhub/models/online_exam/online_exam_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/models/online_exam/exam_event_model.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import '../controllers/online_exam_event_detail_controller.dart';
 
@@ -75,12 +76,12 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
     controller.event.listen((event) {
       if (event != null) {
         final template = event.cardTemplate ?? {};
-        _cardTitleCtrl.text = template['title'] ?? 'KARTU PESERTA UJIAN ONLINE';
-        _cardSubtitleCtrl.text = template['subtitle'] ?? 'TAHUN PELAJARAN ${event.academicYear}';
-        _issuePlaceDateCtrl.text = template['issuePlaceDate'] ?? 'Jakarta, ${dateFormat.format(DateTime.now())}';
-        _signerRoleCtrl.text = template['signerRole'] ?? 'Kepala Sekolah';
-        _signerNameCtrl.text = template['signerName'] ?? 'Nama Lengkap, S.Pd';
-        _signerNipCtrl.text = template['signerNip'] ?? 'NIP. -';
+        _cardTitleCtrl.text = template['title'] ?? AppHelper.translate("exam_participant_card");
+        _cardSubtitleCtrl.text = template['subtitle'] ?? '${AppHelper.translate("academic_year_prefix")} ${event.academicYear}';
+        _issuePlaceDateCtrl.text = template['issuePlaceDate'] ?? '${AppHelper.translate("default_issue_place")}, ${dateFormat.format(DateTime.now())}';
+        _signerRoleCtrl.text = template['signerRole'] ?? AppHelper.translate("principal");
+        _signerNameCtrl.text = template['signerName'] ?? AppHelper.translate("principal_name_placeholder");
+        _signerNipCtrl.text = template['signerNip'] ?? AppHelper.translate("nip_placeholder");
       }
     });
   }
@@ -120,7 +121,7 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text("Filter Mata Pelajaran", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                      Text(AppHelper.translate("filter_subjects"), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                       InkWell(
                         borderRadius: BorderRadius.circular(20),
                         onTap: () => Navigator.pop(context),
@@ -204,7 +205,7 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                     const SizedBox(width: 14),
                     Expanded(
                       child: Text(
-                        "Detail Ujian Online",
+                        AppHelper.translate("online_exam_details"),
                         style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: Theme.of(context).colorScheme.onSurface),
                       ),
                     ),
@@ -217,14 +218,14 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                   runSpacing: 10,
                   children: [
                     _buildInfoChip(icon: Remix.calendar_event_line, text: "${dateFormat.format(event.startDate)} - ${dateFormat.format(event.endDate)}", color: const Color(0xFF0EA5E9)),
-                    _buildInfoChip(icon: Remix.book_read_line, text: 'T.A ${event.academicYear} • Sem ${event.semester}', color: const Color(0xFFF59E0B)),
+                    _buildInfoChip(icon: Remix.book_read_line, text: 'T.A ${event.academicYear} • ${AppHelper.translate("semester_short")} ${event.semester}', color: const Color(0xFFF59E0B)),
                     _buildInfoChip(icon: Remix.bookmark_line, text: event.type.toUpperCase(), color: const Color(0xFF10B981)),
                   ],
                 ),
                 const SizedBox(height: 24),
 
                 Text(
-                  "Deskripsi",
+                  AppHelper.translate("description"),
                   style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Theme.of(context).colorScheme.onSurface),
                 ),
                 const SizedBox(height: 8),
@@ -237,7 +238,7 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                     border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
                   ),
                   child: Text(
-                    (event.description == null || event.description!.isEmpty) ? "Tidak ada deskripsi." : event.description!,
+                    (event.description == null || event.description!.isEmpty) ? AppHelper.translate("no_description") : event.description!,
                     style: TextStyle(fontSize: 12, height: 1.5, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
                   ),
                 ),
@@ -286,7 +287,7 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
             children: [
               Icon(Remix.printer_line, color: Theme.of(context).primaryColor, size: 20),
               const SizedBox(width: 10),
-              const Text("Cetak Kartu Peserta", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+              Text(AppHelper.translate("print_participant_card"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
             ],
           ),
           content: SizedBox(
@@ -305,7 +306,7 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                       border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
                     ),
                     child: Text(
-                      "Fitur ini akan menghasilkan file PDF berisi Kartu Peserta Ujian. Kartu ini dapat dicetak dan dibagikan kepada peserta.",
+                      AppHelper.translate("print_card_description"),
                       style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
                     ),
                   ),
@@ -316,7 +317,7 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text("Pilih Kelas", style: TextStyle(fontWeight: FontWeight.w500, fontSize: 11)),
+                            Text(AppHelper.translate("select_class"), style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 11)),
                             const SizedBox(height: 6),
                             DropdownButtonFormField<String>(
                               value: _selectedClassId,
@@ -336,9 +337,9 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                                 ),
                               ),
                               items: [
-                                const DropdownMenuItem(
+                                DropdownMenuItem(
                                   value: 'all',
-                                  child: Text("Semua Kelas", style: TextStyle(fontSize: 12)),
+                                  child: Text(AppHelper.translate("all_classes"), style: const TextStyle(fontSize: 12)),
                                 ),
                                 ...sortedClasses.map(
                                   (c) => DropdownMenuItem(
@@ -357,7 +358,7 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text("Ukuran Kertas", style: TextStyle(fontWeight: FontWeight.w500, fontSize: 11)),
+                            Text(AppHelper.translate("paper_size"), style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 11)),
                             const SizedBox(height: 6),
                             DropdownButtonFormField<String>(
                               value: _selectedPageSize,
@@ -398,25 +399,25 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                     child: Divider(color: Theme.of(context).dividerColor.withOpacity(0.1)),
                   ),
                   Text(
-                    "Sesuaikan Teks Kartu (Opsional)",
+                    AppHelper.translate("customize_card_text_optional"),
                     style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Theme.of(context).primaryColor),
                   ),
                   const SizedBox(height: 12),
-                  _buildDialogTextField("Judul Kartu", _cardTitleCtrl, "Contoh: KARTU PESERTA UJIAN"),
+                  _buildDialogTextField(AppHelper.translate("card_title"), _cardTitleCtrl, AppHelper.translate("card_title_hint")),
                   const SizedBox(height: 12),
-                  _buildDialogTextField("Sub-Judul / Tahun", _cardSubtitleCtrl, "Contoh: TAHUN PELAJARAN 2023/2024"),
+                  _buildDialogTextField(AppHelper.translate("card_subtitle_year"), _cardSubtitleCtrl, AppHelper.translate("card_subtitle_hint")),
                   const SizedBox(height: 12),
-                  _buildDialogTextField("Tempat & Tanggal Terbit", _issuePlaceDateCtrl, "Contoh: Bali, 02 Mei 2024"),
+                  _buildDialogTextField(AppHelper.translate("issue_place_date"), _issuePlaceDateCtrl, AppHelper.translate("issue_place_date_hint")),
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      Expanded(child: _buildDialogTextField("Jabatan Penandatangan", _signerRoleCtrl, "Contoh: Kepala Sekolah")),
+                      Expanded(child: _buildDialogTextField(AppHelper.translate("signer_role"), _signerRoleCtrl, AppHelper.translate("signer_role_hint"))),
                       const SizedBox(width: 12),
-                      Expanded(child: _buildDialogTextField("Nama Penandatangan", _signerNameCtrl, "Contoh: Ali, S.Pd")),
+                      Expanded(child: _buildDialogTextField(AppHelper.translate("signer_name"), _signerNameCtrl, AppHelper.translate("signer_name_hint"))),
                     ],
                   ),
                   const SizedBox(height: 12),
-                  _buildDialogTextField("NIP Penandatangan", _signerNipCtrl, "Contoh: NIP. 19800000000"),
+                  _buildDialogTextField(AppHelper.translate("signer_nip"), _signerNipCtrl, AppHelper.translate("signer_nip_hint")),
                 ],
               ),
             ),
@@ -425,7 +426,7 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
             TextButton(
               onPressed: () => Navigator.pop(context),
               child: Text(
-                "Batal",
+                AppHelper.translate("cancel"),
                 style: TextStyle(color: Theme.of(context).disabledColor, fontWeight: FontWeight.w600),
               ),
             ),
@@ -437,7 +438,7 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                 backgroundColor: Theme.of(context).primaryColor,
               ),
               icon: const Icon(Remix.printer_line, size: 16),
-              label: const Text("Simpan & Cetak", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+              label: Text(AppHelper.translate("save_and_print"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
             ),
           ],
         );
@@ -689,7 +690,7 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                               Icon(Remix.file_text_line, size: 14, color: onSurfaceColor.withOpacity(0.4)),
                               const SizedBox(width: 4),
                               Text(
-                                "${exam.numberOfQuestions ?? exam.questions?.length ?? 0} Soal",
+                                "${exam.numberOfQuestions ?? exam.questions?.length ?? 0} ${AppHelper.translate("questions_count")}",
                                 style: TextStyle(fontSize: 11, color: onSurfaceColor.withOpacity(0.6), fontWeight: FontWeight.w500),
                               ),
 
@@ -701,7 +702,7 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                               Icon(Remix.time_line, size: 14, color: onSurfaceColor.withOpacity(0.4)),
                               const SizedBox(width: 4),
                               Text(
-                                "${exam.durationMinutes} Menit",
+                                "${exam.durationMinutes} ${AppHelper.translate("minutes_count")}",
                                 style: TextStyle(fontSize: 11, color: onSurfaceColor.withOpacity(0.6), fontWeight: FontWeight.w500),
                               ),
                             ],
@@ -755,7 +756,7 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
       backgroundColor: scaffoldBg,
       appBar: AppBar(
         title: Text(
-          "EXAM EVENT DETAILS",
+          AppHelper.translate("exam_event_details_title"),
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.5),
         ),
         elevation: 0,
@@ -818,7 +819,7 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                                   children: [
                                     Icon(Remix.filter_3_line, size: 16, color: textSub),
                                     const SizedBox(width: 10),
-                                    const Text("Filter Mata Pelajaran", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                                    Text(AppHelper.translate("filter_subjects"), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
                                   ],
                                 ),
                               ),
@@ -829,7 +830,7 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                                   children: [
                                     Icon(Remix.information_line, size: 16, color: textSub),
                                     const SizedBox(width: 10),
-                                    const Text("Detail Ujian Online", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                                    Text(AppHelper.translate("online_exam_details"), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
                                   ],
                                 ),
                               ),
@@ -842,7 +843,7 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                                     children: [
                                       Icon(Remix.printer_line, size: 16, color: textSub),
                                       const SizedBox(width: 10),
-                                      const Text("Cetak Kartu Peserta", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                                      Text(AppHelper.translate("print_participant_card"), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
                                     ],
                                   ),
                                 ),
@@ -853,7 +854,7 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                                     children: [
                                       Icon(Remix.download_2_line, size: 16, color: textSub),
                                       const SizedBox(width: 10),
-                                      const Text("Rekap Semua Nilai", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                                      Text(AppHelper.translate("recap_all_scores"), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
                                     ],
                                   ),
                                 ),
@@ -864,7 +865,7 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                                     children: [
                                       Icon(Remix.book_read_line, size: 16, color: textSub),
                                       const SizedBox(width: 10),
-                                      const Text("Laporan Detail (PDF)", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                                      Text(AppHelper.translate("detailed_report_pdf"), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
                                     ],
                                   ),
                                 ),
@@ -913,7 +914,7 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                 children: [
                   Obx(() {
                     if (controller.event.value == null && !controller.isLoading.value) {
-                      return const Center(child: Text("Event tidak ditemukan"));
+                      return Center(child: Text(AppHelper.translate("event_not_found")));
                     }
 
                     if (controller.event.value != null) {
@@ -959,10 +960,10 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                                     unselectedLabelColor: textSub,
                                     unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 12),
                                     padding: isMobile ? EdgeInsets.zero : const EdgeInsets.symmetric(horizontal: 16),
-                                    tabs: const [
-                                      Tab(text: "Hari Ini"),
-                                      Tab(text: "Akan Datang"),
-                                      Tab(text: "Selesai"),
+                                    tabs: [
+                                      Tab(text: AppHelper.translate("today")),
+                                      Tab(text: AppHelper.translate("upcoming")),
+                                      Tab(text: AppHelper.translate("completed")),
                                     ],
                                   ),
                                 ),
@@ -977,10 +978,10 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                                 ? controller.upcomingExams
                                 : controller.completedExams,
                             _tabController.index == 0
-                                ? "Tidak ada ujian yang aktif hari ini."
+                                ? AppHelper.translate("no_active_exams_today")
                                 : _tabController.index == 1
-                                ? "Tidak ada ujian yang akan datang."
-                                : "Tidak ada riwayat ujian.",
+                                ? AppHelper.translate("no_upcoming_exams")
+                                : AppHelper.translate("no_exam_history"),
                             isDark,
                           ),
                         ],

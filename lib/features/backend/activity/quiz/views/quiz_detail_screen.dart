@@ -12,7 +12,7 @@ import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/activity/quiz_result_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
-import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart'; // Import app_helper.dart dipertahankan
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import '../controllers/quiz_detail_controller.dart';
 
@@ -99,7 +99,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
             const SizedBox(height: 24),
 
             Text(
-              'Attempt Details',
+              AppHelper.translate("attempt_details"),
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _textMain),
             ),
             const SizedBox(height: 24),
@@ -119,7 +119,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Total Score', style: TextStyle(fontSize: 11, color: _textSub)),
+                        Text(AppHelper.translate("total_score"), style: TextStyle(fontSize: 11, color: _textSub)),
                         const SizedBox(height: 4),
                         Text(
                           '${result.totalMark?.toStringAsFixed(1) ?? 0} / ${result.maxMark?.toStringAsFixed(1) ?? 0}',
@@ -148,11 +148,11 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
             const SizedBox(height: 24),
 
             // Details List
-            _buildDetailRow(context, EvaIcons.calendarOutline, 'Started', _formatTimestamp(result.startAt)),
+            _buildDetailRow(context, EvaIcons.calendarOutline, AppHelper.translate("started"), _formatTimestamp(result.startAt)),
             Divider(height: 24, color: _borderColor),
-            _buildDetailRow(context, EvaIcons.flagOutline, 'Finished', result.finishAt != null ? _formatTimestamp(result.finishAt) : 'In Progress'),
+            _buildDetailRow(context, EvaIcons.flagOutline, AppHelper.translate("finished"), result.finishAt != null ? _formatTimestamp(result.finishAt) : AppHelper.translate("in_progress")),
             Divider(height: 24, color: _borderColor),
-            _buildDetailRow(context, EvaIcons.clockOutline, 'Status', (result.status?.name ?? 'Unknown').toUpperCase()),
+            _buildDetailRow(context, EvaIcons.clockOutline, AppHelper.translate("status"), (result.status?.name ?? AppHelper.translate("unknown")).toUpperCase()),
 
             const SizedBox(height: 32),
             SizedBox(
@@ -165,9 +165,9 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   elevation: 0,
                 ),
-                child: const Text(
-                  'Close',
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                child: Text(
+                  AppHelper.translate("close"),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                 ),
               ),
             ),
@@ -359,7 +359,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
               Icon(EvaIcons.edit2Outline, size: 12, color: AppTheme.blue),
               const SizedBox(width: 6),
               Text(
-                'QUIZ ACTIVITY',
+                AppHelper.translate("quiz_activity").toUpperCase(),
                 style: TextStyle(
                   color: AppTheme.blue,
                   fontSize: 10,
@@ -506,7 +506,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
               child: _buildStatPill(
                 context,
                 AppHelper.translate('duration'),
-                '${widget.activity.quizDuration ?? 0} Mins',
+                '${widget.activity.quizDuration ?? 0} ${AppHelper.translate("mins")}',
                 EvaIcons.clockOutline,
                 AppTheme.orange,
               ),
@@ -516,7 +516,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
               child: _buildStatPill(
                 context,
                 AppHelper.translate('questions'),
-                '${widget.activity.quizNumberOfQuestion ?? 0} Items',
+                '${widget.activity.quizNumberOfQuestion ?? 0} ${AppHelper.translate("items")}',
                 EvaIcons.listOutline,
                 AppTheme.purple,
               ),
@@ -536,7 +536,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
               child: _buildStatPill(
                 context,
                 AppHelper.translate('attempts_allowed'),
-                '${widget.activity.quizNumberOfAttempt ?? 1} Max',
+                '${widget.activity.quizNumberOfAttempt ?? 1} ${AppHelper.translate("max")}',
                 EvaIcons.refreshOutline,
                 AppTheme.blue,
               ),
@@ -608,7 +608,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
               Icon(EvaIcons.fileTextOutline, size: 18, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Text(
-                AppHelper.translate('instructions').toTitleCase(),
+                AppHelper.translate("instructions").toTitleCase(),
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 14,
@@ -672,7 +672,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                               const Icon(EvaIcons.paperPlane, color: Colors.white, size: 18),
                               const SizedBox(width: 10),
                               Text(
-                                AppHelper.translate('start_quiz').toUpperCase(),
+                                AppHelper.translate("start_quiz").toUpperCase(),
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.w700,
@@ -704,7 +704,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                 Icon(EvaIcons.alertTriangleOutline, size: 16, color: Theme.of(context).colorScheme.error.withOpacity(0.8)),
                 const SizedBox(width: 8),
                 Text(
-                  controller.quizResults.length >= (widget.activity.quizNumberOfAttempt ?? 1) ? 'Maximum attempts reached' : 'Quiz is currently unavailable',
+                  controller.quizResults.length >= (widget.activity.quizNumberOfAttempt ?? 1) ? AppHelper.translate("max_quiz_attempts_reached") : AppHelper.translate("quiz_currently_unavailable"),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -730,7 +730,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
           Padding(
             padding: const EdgeInsets.only(left: 4, bottom: 12),
             child: Text(
-              AppHelper.translate('your_attempts').toTitleCase(),
+              AppHelper.translate("your_attempts").toTitleCase(),
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
@@ -807,7 +807,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                           Row(
                             children: [
                               Text(
-                                'Attempt #$attemptNumber',
+                                AppHelper.translate("attempt_number", args: [attemptNumber.toString()]),
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
@@ -817,7 +817,10 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                               const SizedBox(width: 8),
 
                               // --- STATUS BADGES ---
-                              if (isPending) _buildStatusBadge(context, 'IN PROGRESS', Colors.amber) else if (isFinished) isValidated ? _buildStatusBadge(context, isPassed ? 'PASSED' : 'FAILED', isPassed ? AppTheme.green : AppTheme.red) : _buildStatusBadge(context, 'REVIEWING', Colors.blue),
+                              if (isPending)
+                                _buildStatusBadge(context, AppHelper.translate("in_progress_caps"), Colors.amber)
+                              else if (isFinished)
+                                isValidated ? _buildStatusBadge(context, isPassed ? AppHelper.translate("passed") : AppHelper.translate("failed"), isPassed ? AppTheme.green : AppTheme.red) : _buildStatusBadge(context, AppHelper.translate("reviewing"), Colors.blue),
                             ],
                           ),
                           const SizedBox(height: 8),
@@ -880,7 +883,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                             ),
                             alignment: Alignment.center,
                             child: controller.isLoading.value
-                                ? SizedBox(
+                                ? const SizedBox(
                                     height: 16,
                                     width: 16,
                                     child: LoadingAnimationWidget(),
@@ -956,7 +959,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                 const Icon(EvaIcons.gridOutline, color: Colors.white, size: 18),
                 const SizedBox(width: 8),
                 Text(
-                  AppHelper.translate('manage_quiz_result').toTitleCase(),
+                  AppHelper.translate("manage_quiz_result").toTitleCase(),
                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                 ),
               ],

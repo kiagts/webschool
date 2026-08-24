@@ -42,3 +42,16 @@ HttpsCallable approveBankTransfer = FirebaseFunctions.instanceFor(region: region
 HttpsCallable rejectBankTransfer = FirebaseFunctions.instanceFor(region: region).httpsCallable('rejectBankTransfer');
 
 HttpsCallable verifyOfflinePayment = FirebaseFunctions.instanceFor(region: region).httpsCallable('verifyOfflinePayment');
+
+// ============================================================================
+// GLOBAL PAYMENTS (Subscription, Top-Up, Competition, dll)
+// ============================================================================
+
+// GLOBAL MIDTRANS
+HttpsCallable globalMidtransCreateTransactionRequest = FirebaseFunctions.instanceFor(region: region).httpsCallable('globalMidtransCreateTransactionRequest');
+HttpsCallable globalVerifyAndFinalizeMidtransPayment = FirebaseFunctions.instanceFor(region: region).httpsCallable('globalVerifyAndFinalizeMidtransPayment');
+
+// GLOBAL BANK TRANSFER (Manual)
+HttpsCallable globalBankTransferSubmitPayment = FirebaseFunctions.instanceFor(region: region).httpsCallable('globalBankTransferSubmitPayment');
+HttpsCallable globalApproveBankTransfer = FirebaseFunctions.instanceFor(region: region).httpsCallable('globalApproveBankTransfer');
+HttpsCallable globalRejectBankTransfer = FirebaseFunctions.instanceFor(region: region).httpsCallable('globalRejectBankTransfer');

@@ -3,11 +3,13 @@ import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/config/routes/app_routes.dart'; // Ditambahkan untuk AppRoutes & TransitionType
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/controller/global_controller.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/learning_center/controllers/learning_center_controller.dart';
+import 'package:skulhub/features/backend/subscriptions/views/user_subscription_screen.dart';
 import 'package:skulhub/models/setting/institution_setting_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -106,8 +108,6 @@ class _SidebarState extends State<Sidebar> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SidebarHeader(insideDrawer: widget.insideDrawer),
-
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -127,11 +127,12 @@ class _SidebarState extends State<Sidebar> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    const SizedBox(height: 16),
+                    SidebarHeader(insideDrawer: widget.insideDrawer),
                     const SizedBox(height: 8),
                     _buildSectionLabel("OVERVIEW", textInactive),
                     _buildAnimatedNavItem(context, _NavItemData(icon: Remix.home_5_line, label: "dashboard", route: AppUrl.dashboard), primaryColor, primarySoft, textInactive),
 
-                    // 🔹 DITAMBAHKAN: Menu DISCOVER untuk Konten Publik / Market
                     const SizedBox(height: 12),
                     _buildSectionLabel("DISCOVER", textInactive),
                     _buildAnimatedNavItem(context, _NavItemData(icon: Remix.compass_3_line, label: "explore", route: AppUrl.explore), primaryColor, primarySoft, textInactive),
@@ -143,7 +144,6 @@ class _SidebarState extends State<Sidebar> {
 
                     if (isAdmin || isTeacher || isStudent || isParent) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.inbox_2_line, label: "classroom", route: AppUrl.classroom), primaryColor, primarySoft, textInactive),
 
-                    // 🔹 DITAMBAHKAN: Menu Co-Curriculum
                     if (isAdmin || isTeacher || isStudent || isStaff) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.medal_line, label: "co_curriculum", route: AppUrl.coCurriculum), primaryColor, primarySoft, textInactive),
 
                     if (isTeacher) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.calendar_event_line, label: "my_schedule", route: AppUrl.teacherSchedule), primaryColor, primarySoft, textInactive),
@@ -188,19 +188,101 @@ class _SidebarState extends State<Sidebar> {
               }),
             ),
           ),
+
+          // AREA STICKY BAWAH (Badge Subscription & Versi Aplikasi)
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
               border: Border(top: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.05))),
             ),
-            child: Text(
-              _appVersion.isEmpty ? "Loading..." : "App Version $_appVersion",
-              textAlign: TextAlign.center,
-              style: TextStyle(color: textInactive.withOpacity(0.5), fontSize: 10, fontWeight: FontWeight.w400, letterSpacing: 0.5),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Menggunakan Obx agar reaktif merender badge sesuai tier pengguna saat ini
+                Obx(() => _buildSubscriptionBadge(context, primaryColor, textInactive)),
+
+                Text(
+                  _appVersion.isEmpty ? "Loading..." : "App Version $_appVersion",
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: textInactive.withOpacity(0.5), fontSize: 10, fontWeight: FontWeight.w400, letterSpacing: 0.5),
+                ),
+              ],
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildSubscriptionBadge(BuildContext context, Color primaryColor, Color textInactive) {
+    final currentUser = user.value;
+    if (currentUser == null) return const SizedBox.shrink();
+
+    final isPremium = currentUser.isPremiumActive;
+    final tierName = isPremium ? (currentUser.subscriptionDetails?.packageName ?? 'Premium') : 'Free Plan';
+
+    // Warna aksen soft minimalis
+    final Color accentColor = const Color(0xFFE56A63);
+    final Color activeColor = isPremium ? accentColor : textInactive;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () {
+            AppRoutes.pushGlobalScreen(
+              child: const UserSubscriptionScreen(),
+              type: TransitionType.slideFromBottom,
+            );
+          },
+          borderRadius: BorderRadius.circular(8),
+          hoverColor: activeColor.withOpacity(0.04),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: Row(
+              children: [
+                Icon(
+                  isPremium ? Remix.vip_diamond_line : Remix.shield_user_line,
+                  color: activeColor,
+                  size: 18,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "Plan & Billing",
+                        style: TextStyle(
+                          fontSize: 9,
+                          color: textInactive.withOpacity(0.7),
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        tierName.toTitleCase(),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isPremium ? activeColor : Theme.of(context).colorScheme.onSurface,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Remix.arrow_right_s_line,
+                  color: textInactive.withOpacity(0.4),
+                  size: 16,
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

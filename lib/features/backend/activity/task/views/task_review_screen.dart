@@ -5,7 +5,6 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/activity/task_submission_model.dart';
 import 'package:skulhub/shared_components/backend/widget/custom_content_widget.dart';
@@ -115,20 +114,20 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
     final current = _currentTotalScore.value;
     final max = _maxTotalScore.value > 0 ? _maxTotalScore.value : 100;
     final percentage = (current / max) * 100;
-    final studentName = controller.students.isNotEmpty ? controller.students.first.name?.split(' ').first ?? 'Student' : 'Student';
+    final studentName = controller.students.isNotEmpty ? controller.students.first.name?.split(' ').first ?? AppHelper.translate("student") : AppHelper.translate("student");
 
     String template = "";
     if (percentage >= 90) {
-      template = "Excellent work, $studentName! You demonstrated a deep understanding of the task requirements. Your submission was thorough and well-structured. Keep up the fantastic effort!";
+      template = AppHelper.translate("excellent_work", args: [studentName]);
       controller.selectedStatus.value = 'accepted';
     } else if (percentage >= 75) {
-      template = "Good job, $studentName. You met most of the requirements and showed good understanding. There are a few minor areas where you could improve for next time, but overall this is a solid submission.";
+      template = AppHelper.translate("good_job", args: [studentName]);
       controller.selectedStatus.value = 'accepted';
     } else if (percentage >= 60) {
-      template = "Fair attempt, $studentName. You have covered the basics, but some key elements were missing or could be developed further. Please review the rubric criteria to understand how to improve your score.";
+      template = AppHelper.translate("fair_attempt", args: [studentName]);
       controller.selectedStatus.value = 'pending';
     } else {
-      template = "Hi $studentName, unfortunately this submission does not meet the passing criteria. Significant parts of the task requirements are missing or incorrect. Please review the material and instructions carefully.";
+      template = AppHelper.translate("failed_attempt", args: [studentName]);
       controller.selectedStatus.value = 'rejected';
     }
     controller.feedbackController.text = template;
@@ -174,7 +173,7 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
           icon: const Icon(EvaIcons.arrowBack, size: 22),
         ),
         title: Text(
-          "REVIEW SUBMISSION",
+          AppHelper.translate("review_submission").toUpperCase(),
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textSub, letterSpacing: 1.2),
         ),
       ),
@@ -260,7 +259,7 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionHeader("Student Information"),
+        _buildSectionHeader(AppHelper.translate("student_information")),
         _buildMinimalCard(
           padding: const EdgeInsets.all(12),
           child: Row(
@@ -277,11 +276,11 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      student?.name ?? 'Unknown Student',
+                      student?.name ?? AppHelper.translate("unknown_student"),
                       style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
                     ),
                     const SizedBox(height: 2),
-                    Text("Submitted: ${DateFormat('dd MMM yy, hh:mm a').format(widget.submission.submittedAt?.toDate() ?? DateTime.now())}", style: TextStyle(fontSize: 10, color: _textSub)),
+                    Text("${AppHelper.translate('status_submitted')}: ${DateFormat('dd MMM yy, hh:mm a').format(widget.submission.submittedAt?.toDate() ?? DateTime.now())}", style: TextStyle(fontSize: 10, color: _textSub)),
                   ],
                 ),
               ),
@@ -296,7 +295,7 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionHeader("Submission Content"),
+        _buildSectionHeader(AppHelper.translate("submission_content")),
         _buildMinimalCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -305,7 +304,7 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Center(
-                    child: Text("No text content provided.", style: TextStyle(color: _textSub, fontSize: 12)),
+                    child: Text(AppHelper.translate("no_text_content_provided"), style: TextStyle(color: _textSub, fontSize: 12)),
                   ),
                 ),
               ...?widget.submission.submissionData?.map(
@@ -319,7 +318,7 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
         ),
         if (widget.submission.attachments?.isNotEmpty ?? false) ...[
           const SizedBox(height: 16),
-          _buildSectionHeader("Attachments"),
+          _buildSectionHeader(AppHelper.translate("attachments")),
           _buildMinimalCard(
             padding: const EdgeInsets.all(8),
             child: Column(
@@ -332,7 +331,7 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
                     child: Icon(EvaIcons.fileTextOutline, color: Theme.of(context).primaryColor, size: 16),
                   ),
                   title: Text(
-                    "Attachment",
+                    AppHelper.translate("attachment"),
                     style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: _textMain),
                   ),
                   trailing: IconButton(
@@ -368,7 +367,7 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
           child: Column(
             children: [
               Text(
-                "TOTAL SCORE",
+                AppHelper.translate("total_score").toUpperCase(),
                 style: TextStyle(color: Colors.white.withOpacity(0.9), fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.2),
               ),
               const SizedBox(height: 6),
@@ -408,7 +407,7 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
         ),
 
         const SizedBox(height: 24),
-        _buildSectionHeader("Rubric Evaluation"),
+        _buildSectionHeader(AppHelper.translate("rubric_evaluation")),
         if (controller.rubricScoreControllers.isNotEmpty)
           ListView.separated(
             shrinkWrap: true,
@@ -418,7 +417,7 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
             separatorBuilder: (c, i) => const SizedBox(height: 12),
             itemBuilder: (context, index) {
               final taskRubrics = widget.activity.taskRubric ?? [];
-              String title = 'Criteria ${index + 1}';
+              String title = '${AppHelper.translate("criteria")} ${index + 1}';
               String? description;
               int maxScore = 10;
               if (index < taskRubrics.length) {
@@ -492,11 +491,11 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
           )
         else
           Center(
-            child: Text("No grading criteria found.", style: TextStyle(color: _textSub, fontSize: 12)),
+            child: Text(AppHelper.translate("no_grading_criteria_found"), style: TextStyle(color: _textSub, fontSize: 12)),
           ),
 
         const SizedBox(height: 24),
-        _buildSectionHeader("Feedback & Status"),
+        _buildSectionHeader(AppHelper.translate("feedback_and_status")),
         _buildMinimalCard(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -508,7 +507,7 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
                   onPressed: _generateFeedbackTemplate,
                   icon: Icon(Symbols.magic_button, size: 14, color: Theme.of(context).primaryColor),
                   label: Text(
-                    "Generate Template",
+                    AppHelper.translate("generate_template"),
                     style: TextStyle(color: Theme.of(context).primaryColor, fontSize: 11, fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -519,7 +518,7 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
                 maxLines: 4,
                 style: TextStyle(fontSize: 12, color: _textMain),
                 decoration: InputDecoration(
-                  hintText: "Enter constructive feedback...",
+                  hintText: AppHelper.translate("enter_constructive_feedback"),
                   hintStyle: TextStyle(color: _textSub, fontSize: 12),
                   filled: true,
                   fillColor: _scaffoldBg,
@@ -540,18 +539,18 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
               ),
               const SizedBox(height: 20),
               Text(
-                "Decision",
+                AppHelper.translate("decision"),
                 style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: _textMain),
               ),
               const SizedBox(height: 10),
               Obx(
                 () => Row(
                   children: [
-                    _buildStatusChip(label: "Accepted", value: "accepted", icon: EvaIcons.checkmarkCircle2, color: const Color(0xFF10B981)),
+                    _buildStatusChip(label: AppHelper.translate("status_accepted"), value: "accepted", icon: EvaIcons.checkmarkCircle2, color: const Color(0xFF10B981)),
                     const SizedBox(width: 8),
-                    _buildStatusChip(label: "Hold", value: "pending", icon: EvaIcons.pauseCircle, color: const Color(0xFFF59E0B)),
+                    _buildStatusChip(label: AppHelper.translate("hold"), value: "pending", icon: EvaIcons.pauseCircle, color: const Color(0xFFF59E0B)),
                     const SizedBox(width: 8),
-                    _buildStatusChip(label: "Rejected", value: "rejected", icon: EvaIcons.closeCircle, color: const Color(0xFFEF4444)),
+                    _buildStatusChip(label: AppHelper.translate("status_rejected"), value: "rejected", icon: EvaIcons.closeCircle, color: const Color(0xFFEF4444)),
                   ],
                 ),
               ),
@@ -571,7 +570,7 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
                       ),
                     ],
                   ),
-                  backgroundColor: Theme.of(context).primaryColor,
+                  backgroundColor: Theme.of(context).primaryColor, // Solid, no shadow dirtying
                   hoverColor: Theme.of(context).primaryColor.withOpacity(0.9),
                 ),
               ),

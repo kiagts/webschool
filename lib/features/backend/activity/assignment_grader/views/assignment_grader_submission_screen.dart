@@ -88,7 +88,7 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
     final feedback = controller.feedbackStream.value.isNotEmpty ? controller.feedbackStream.value : controller.submission.value?.feedback ?? '';
     if (feedback.isNotEmpty) {
       Clipboard.setData(ClipboardData(text: feedback));
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Feedback copied to clipboard')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppHelper.translate('feedback_copied'))));
     }
   }
 
@@ -129,7 +129,7 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
     final submission = controller.submission.value;
 
     if (feedback.isEmpty && submission == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Nothing to export')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppHelper.translate('nothing_to_export'))));
       return;
     }
 
@@ -140,20 +140,20 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
       List<String>? headerRow;
       bool inTable = false;
 
-      contentWidgets.add(pw.Text('Assignment Report', style: pw.TextStyle(fontSize: 24, fontWeight: pw.FontWeight.bold)));
+      contentWidgets.add(pw.Text(AppHelper.translate('assignment_report'), style: pw.TextStyle(fontSize: 24, fontWeight: pw.FontWeight.bold)));
       contentWidgets.add(pw.SizedBox(height: 10));
 
       final student = controller.userController.userData.value;
-      contentWidgets.add(pw.Text('Student: ${student?.name ?? 'Unknown'}', style: pw.TextStyle(fontSize: 13)));
+      contentWidgets.add(pw.Text(AppHelper.translate('student_label', args: [student?.name ?? AppHelper.translate('unknown')]), style: pw.TextStyle(fontSize: 13)));
       contentWidgets.add(pw.SizedBox(height: 10));
 
       if (submission?.content != null) {
-        contentWidgets.add(pw.Text('Submission:', style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)));
+        contentWidgets.add(pw.Text(AppHelper.translate('submission_label'), style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)));
         contentWidgets.add(pw.Paragraph(text: submission!.content!.trim(), style: const pw.TextStyle(fontSize: 12)));
         contentWidgets.add(pw.SizedBox(height: 20));
       }
 
-      contentWidgets.add(pw.Text('AI Feedback:', style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)));
+      contentWidgets.add(pw.Text(AppHelper.translate('ai_feedback_label'), style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)));
       contentWidgets.add(pw.SizedBox(height: 10));
 
       for (var line in feedback.split('\n')) {
@@ -237,9 +237,9 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
         mimeType: MimeType.pdf,
       );
 
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Export successful')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppHelper.translate('export_successful'))));
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Export failed: $e')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppHelper.translate('export_failed', args: [e.toString()]))));
     }
   }
 
@@ -408,7 +408,7 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
                   isSubmitted && grade != null
                       ? AppHelper.translate('graded').toTitleCase()
                       : isSubmitted
-                      ? "Processing..."
+                      ? AppHelper.translate('processing')
                       : AppHelper.translate('pending').toTitleCase(),
                   style: TextStyle(color: _textMain, fontSize: 15, fontWeight: FontWeight.w700),
                 ),
@@ -462,22 +462,22 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
             child: const Icon(Remix.book_read_line, color: Colors.amber, size: 16),
           ),
           title: Text(
-            "Details & Rubric",
+            AppHelper.translate("details_and_rubric"),
             style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: _textMain),
           ),
           children: [
             Divider(color: _borderColor, height: 1),
             const SizedBox(height: 16),
-            _buildLabel("Overview"),
+            _buildLabel(AppHelper.translate("overview")),
             const SizedBox(height: 6),
-            Text(widget.activity.briefDescription ?? "No overview provided.", style: TextStyle(fontSize: 12, height: 1.5, color: _textSub)),
+            Text(widget.activity.briefDescription ?? AppHelper.translate("no_overview_provided"), style: TextStyle(fontSize: 12, height: 1.5, color: _textSub)),
             const SizedBox(height: 20),
-            _buildLabel("Details"),
+            _buildLabel(AppHelper.translate("details")),
             const SizedBox(height: 6),
-            Text(widget.activity.aiAssignmentGraderDetails ?? "No details provided.", style: TextStyle(fontSize: 12, height: 1.5, color: _textSub)),
+            Text(widget.activity.aiAssignmentGraderDetails ?? AppHelper.translate("no_details_provided"), style: TextStyle(fontSize: 12, height: 1.5, color: _textSub)),
             const SizedBox(height: 24),
             if ((widget.activity.aiRubricItems ?? []).isNotEmpty) ...[
-              _buildLabel("Rubric"),
+              _buildLabel(AppHelper.translate("rubric")),
               const SizedBox(height: 10),
               Container(
                 decoration: BoxDecoration(
@@ -512,7 +512,7 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(color: _scaffoldBg, borderRadius: BorderRadius.circular(6)),
                             child: Text(
-                              "${item.score} pts",
+                              "${item.score} ${AppHelper.translate('pts')}",
                               style: TextStyle(fontWeight: FontWeight.w600, fontSize: 10, color: _textMain),
                             ),
                           ),
@@ -542,7 +542,7 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildLabel("Your Submission"),
+            _buildLabel(AppHelper.translate("your_submission")),
             const SizedBox(height: 12),
             FormBuilderTextField(
               name: 'submission',
@@ -553,7 +553,7 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
               style: AppDecoration.inputTextStyle(context),
               decoration: AppDecoration.customInputDecoration(
                 context,
-                hintText: "Type your answer here...",
+                hintText: AppHelper.translate("type_your_answer_hint"),
                 bgColor: _scaffoldBg,
                 borderRadius: 12,
               ),
@@ -574,7 +574,7 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
-                      "Submit Assignment".toUpperCase(),
+                      AppHelper.translate("submit_assignment").toUpperCase(),
                       style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.0),
                     ),
                     const SizedBox(width: 8),
@@ -607,7 +607,7 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
               Icon(Remix.file_text_line, color: _emeraldSoft, size: 18),
               const SizedBox(width: 10),
               Text(
-                "Your Answer",
+                AppHelper.translate("your_answer"),
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
               ),
             ],
@@ -615,7 +615,7 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
           const SizedBox(height: 12),
           Divider(height: 1, color: _emeraldSoft.withOpacity(0.2)),
           const SizedBox(height: 12),
-          Text(submission.content ?? "No content.", style: TextStyle(fontSize: 12, height: 1.6, color: _textSub)),
+          Text(submission.content ?? AppHelper.translate("no_content"), style: TextStyle(fontSize: 12, height: 1.6, color: _textSub)),
         ],
       ),
     );
@@ -642,7 +642,7 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
                   Icon(Remix.sparkling_2_fill, color: _primarySoft, size: 18),
                   const SizedBox(width: 10),
                   Text(
-                    "AI Feedback",
+                    AppHelper.translate("ai_feedback"),
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _primarySoft),
                   ),
                 ],
@@ -652,7 +652,7 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
                   IconButton(
                     onPressed: _copyFeedback,
                     icon: Icon(Remix.file_copy_line, size: 16, color: _primarySoft),
-                    tooltip: "Copy",
+                    tooltip: AppHelper.translate("copy"),
                     style: IconButton.styleFrom(backgroundColor: _primarySoft.withOpacity(0.1)),
                   ),
                   const SizedBox(width: 8),
@@ -663,9 +663,9 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
                         const Icon(Remix.file_pdf_line, color: Colors.white, size: 14),
                         if (ResponsiveBuilder.isDesktop(context)) ...[
                           const SizedBox(width: 6),
-                          const Text(
-                            "Export PDF",
-                            style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+                          Text(
+                            AppHelper.translate("export_pdf"),
+                            style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
                           ),
                         ],
                       ],
@@ -713,13 +713,13 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
           const LoadingAnimationWidget(height: 30),
           const SizedBox(height: 20),
           Text(
-            "Processing Submission",
+            AppHelper.translate("processing_submission"),
             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
           ),
           const SizedBox(height: 6),
           Obx(
             () => Text(
-              controller.loadingStatusText.value.isNotEmpty ? controller.loadingStatusText.value : "Please wait...",
+              controller.loadingStatusText.value.isNotEmpty ? controller.loadingStatusText.value : AppHelper.translate("please_wait"),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 11, color: _textSub, fontStyle: FontStyle.italic),
             ),

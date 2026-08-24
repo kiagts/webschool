@@ -12,7 +12,7 @@ import 'package:skulhub/controller/theme_controller.dart';
 import 'package:skulhub/controller/global_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/notification_screen.dart';
-import 'package:skulhub/features/backend/user/views/user_account_screen.dart';
+import 'package:skulhub/features/backend/user/views/user_profile_screen.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
@@ -385,7 +385,11 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
             icon: EvaIcons.personOutline,
             title: "My Profile",
             color: Theme.of(context).colorScheme.onSurface,
-            onTap: () => AppRoutes.pushGlobalScreen(child: UserAccountScreen()),
+            onTap: () => AppRoutes.pushGlobalScreen(
+              child: UserProfileScreen(
+                userId: user?.id ?? 'xxx',
+              ),
+            ),
           ),
 
           _buildHoverTile(

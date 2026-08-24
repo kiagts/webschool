@@ -34,7 +34,6 @@ class SidebarHeader extends StatelessWidget {
 
       return Container(
         width: double.infinity,
-        margin: const EdgeInsets.fromLTRB(14, 20, 14, 12),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           // Panel "Soft Kotak" bergaya Glassmorphism

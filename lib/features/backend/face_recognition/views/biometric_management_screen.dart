@@ -67,7 +67,7 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).cardColor,
       appBar: AppBar(
-        title: const Text("Biometric Faces", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: Text(AppHelper.translate("biometric_faces"), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         elevation: 0,
         backgroundColor: Theme.of(context).cardColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
@@ -137,7 +137,7 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text("Biometric Faces", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: Text(AppHelper.translate("biometric_faces"), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         elevation: 0,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
@@ -171,9 +171,9 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
                                 Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text("Biometric Reviews", style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, fontSize: 20)),
+                                    Text(AppHelper.translate("biometric_reviews"), style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, fontSize: 20)),
                                     const SizedBox(height: 4),
-                                    Text("Manage face records across students & staffs", style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 13)),
+                                    Text(AppHelper.translate("manage_face_records"), style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 13)),
                                   ],
                                 ),
                                 Row(
@@ -241,7 +241,7 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
             isExpanded: true,
             icon: Icon(EvaIcons.arrowDownOutline, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface),
-            items: controller.availableYears.map((year) => DropdownMenuItem(value: year, child: Text(year == 'all' ? 'Face Year: All' : 'Face Year: $year'))).toList(),
+            items: controller.availableYears.map((year) => DropdownMenuItem(value: year, child: Text(year == 'all' ? AppHelper.translate("face_year_all") : '${AppHelper.translate("face_year")}: $year'))).toList(),
             onChanged: (val) {
               if (val != null) controller.updateFilter(year: val);
             },
@@ -257,7 +257,8 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        _buildFilterChipsGroup('Role', ['all', 'student', 'teacher', 'staff'], controller.filterRole),
+        // Updated _buildFilterChipsGroup usage with boolean `isStatusFilter`
+        _buildFilterChipsGroup(AppHelper.translate("role"), false, ['all', 'student', 'teacher', 'staff'], controller.filterRole),
         Obx(() {
           if (controller.filterRole.value == 'student') {
             return Padding(
@@ -285,7 +286,7 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
                           Icon(Remix.building_2_line, size: 14, color: controller.selectedClassroom.value != null ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
                           const SizedBox(width: 8),
                           Text(
-                            controller.selectedClassroom.value?.name ?? 'Filter by Class',
+                            controller.selectedClassroom.value?.name ?? AppHelper.translate("filter_by_class"),
                             style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: controller.selectedClassroom.value != null ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
                           ),
                         ],
@@ -309,16 +310,17 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
 
   // --- STICKY FILTER (STATUS WAJAH) ---
   Widget _buildStatusFilter() {
-    return _buildFilterChipsGroup('Status Wajah', ['all', 'pending', 'confirmed', 'rejected', 'unregistered'], controller.filterStatus);
+    return _buildFilterChipsGroup(AppHelper.translate("face_status"), true, ['all', 'pending', 'confirmed', 'rejected', 'unregistered'], controller.filterStatus);
   }
 
-  Widget _buildFilterChipsGroup(String title, List<String> options, RxString currentRxValue) {
+  // Parameter isStatus ditambahkan untuk mencegah rusaknya logika filter jika terjemahan judul berbeda
+  Widget _buildFilterChipsGroup(String titleLabel, bool isStatusFilter, List<String> options, RxString currentRxValue) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          title,
+          titleLabel,
           style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
         ),
         const SizedBox(height: 8),
@@ -334,7 +336,7 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
                   child: InkWell(
                     borderRadius: BorderRadius.circular(20),
                     onTap: () {
-                      if (title.contains('Status')) {
+                      if (isStatusFilter) {
                         controller.updateFilter(status: val);
                       } else {
                         controller.updateFilter(role: val);
@@ -348,7 +350,7 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        val == 'unregistered' ? 'Belum Rekam' : AppHelper.translate(val).toTitleCase(),
+                        val == 'unregistered' ? AppHelper.translate("unregistered_status") : AppHelper.translate(val).toTitleCase(),
                         style: TextStyle(fontSize: 11, fontWeight: isSelected ? FontWeight.bold : FontWeight.w600, color: isSelected ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
                       ),
                     ),
@@ -371,24 +373,24 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
           physics: const BouncingScrollPhysics(),
           child: Row(
             children: [
-              _statCard("Total Submitted", controller.totalFaces.value, Remix.fingerprint_line, Colors.blue, isMobile: true),
+              _statCard(AppHelper.translate("total_submitted"), controller.totalFaces.value, Remix.fingerprint_line, Colors.blue, isMobile: true),
               const SizedBox(width: 12),
-              _statCard("Pending", controller.totalPending.value, Remix.time_line, Colors.orange, isMobile: true),
+              _statCard(AppHelper.translate("pending"), controller.totalPending.value, Remix.time_line, Colors.orange, isMobile: true),
               const SizedBox(width: 12),
-              _statCard("Confirmed", controller.totalConfirmed.value, Remix.shield_check_line, Colors.green, isMobile: true),
+              _statCard(AppHelper.translate("confirmed"), controller.totalConfirmed.value, Remix.shield_check_line, Colors.green, isMobile: true),
             ],
           ),
         );
       }
       return Row(
         children: [
-          Expanded(child: _statCard("Total Submitted", controller.totalFaces.value, Remix.fingerprint_line, Colors.blue, isMobile: false)),
+          Expanded(child: _statCard(AppHelper.translate("total_submitted"), controller.totalFaces.value, Remix.fingerprint_line, Colors.blue, isMobile: false)),
           const SizedBox(width: 12),
-          Expanded(child: _statCard("Pending Review", controller.totalPending.value, Remix.time_line, Colors.orange, isMobile: false)),
+          Expanded(child: _statCard(AppHelper.translate("pending_review"), controller.totalPending.value, Remix.time_line, Colors.orange, isMobile: false)),
           const SizedBox(width: 12),
-          Expanded(child: _statCard("Confirmed", controller.totalConfirmed.value, Remix.shield_check_line, Colors.green, isMobile: false)),
+          Expanded(child: _statCard(AppHelper.translate("confirmed"), controller.totalConfirmed.value, Remix.shield_check_line, Colors.green, isMobile: false)),
           const SizedBox(width: 12),
-          Expanded(child: _statCard("Rejected", controller.totalRejected.value, Remix.close_circle_line, Colors.red, isMobile: false)),
+          Expanded(child: _statCard(AppHelper.translate("rejected"), controller.totalRejected.value, Remix.close_circle_line, Colors.red, isMobile: false)),
         ],
       );
     });
@@ -432,7 +434,7 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
     onChanged: _onSearchTextChanged,
     style: const TextStyle(fontSize: 13),
     decoration: InputDecoration(
-      hintText: "Search name...",
+      hintText: AppHelper.translate("search_name_hint"),
       hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), fontSize: 13),
       prefixIcon: Icon(EvaIcons.searchOutline, size: 18, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
       filled: true,
@@ -478,7 +480,7 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
                   if (!isMobile) ...[
                     const SizedBox(width: 8),
                     Text(
-                      'Approve ($needApprovalCount)',
+                      '${AppHelper.translate("approve_count")} ($needApprovalCount)',
                       style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                     ),
                   ],
@@ -501,7 +503,7 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
                   if (!isMobile) ...[
                     const SizedBox(width: 8),
                     Text(
-                      'Pindah Tahun',
+                      AppHelper.translate("migrate_year"),
                       style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                     ),
                   ],
@@ -524,7 +526,7 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
                   if (!isMobile) ...[
                     const SizedBox(width: 8),
                     Text(
-                      'Delete',
+                      AppHelper.translate("delete"),
                       style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                     ),
                   ],
@@ -551,7 +553,7 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
               Icon(Icons.face_retouching_natural_sharp, size: 56, color: Theme.of(context).dividerColor.withOpacity(0.2)),
               const SizedBox(height: 16),
               Text(
-                "Tidak ada data ditemukan sesuai filter.",
+                AppHelper.translate("no_data_found_filter"),
                 style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), fontWeight: FontWeight.w500),
               ),
             ],
@@ -676,64 +678,64 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
                             if (val == 'delete') _showSingleDeleteDialog(item);
                           },
                           itemBuilder: (ctx) => [
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'register',
                               child: Row(
                                 children: [
-                                  Icon(Remix.camera_lens_line, color: Colors.blueAccent, size: 18),
-                                  SizedBox(width: 12),
-                                  Text('Rekam Wajah', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                                  const Icon(Remix.camera_lens_line, color: Colors.blueAccent, size: 18),
+                                  const SizedBox(width: 12),
+                                  Text(AppHelper.translate("record_face"), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                                 ],
                               ),
                             ),
                             PopupMenuDivider(color: Theme.of(context).dividerColor),
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'details',
                               child: Row(
                                 children: [
-                                  Icon(Remix.eye_line, color: Colors.blue, size: 18),
-                                  SizedBox(width: 12),
-                                  Text('View Details', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                                  const Icon(Remix.eye_line, color: Colors.blue, size: 18),
+                                  const SizedBox(width: 12),
+                                  Text(AppHelper.translate("view_details"), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                                 ],
                               ),
                             ),
                             if (item.currentStatus == 'unregistered')
-                              const PopupMenuItem(
+                              PopupMenuItem(
                                 enabled: false,
-                                child: Text('Data Wajah Kosong', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                                child: Text(AppHelper.translate("empty_face_data"), style: const TextStyle(fontSize: 12, color: Colors.grey)),
                               )
                             else ...[
                               if (item.faceData?.status != FaceStatus.confirmed)
-                                const PopupMenuItem(
+                                PopupMenuItem(
                                   value: 'approve',
                                   child: Row(
                                     children: [
-                                      Icon(Remix.check_line, color: Colors.green, size: 18),
-                                      SizedBox(width: 12),
-                                      Text('Approve', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                                      const Icon(Remix.check_line, color: Colors.green, size: 18),
+                                      const SizedBox(width: 12),
+                                      Text(AppHelper.translate("approve"), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                                     ],
                                   ),
                                 ),
                               if (item.faceData?.status != FaceStatus.rejected)
-                                const PopupMenuItem(
+                                PopupMenuItem(
                                   value: 'reject',
                                   child: Row(
                                     children: [
-                                      Icon(Remix.close_line, color: Colors.orange, size: 18),
-                                      SizedBox(width: 12),
-                                      Text('Reject', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                                      const Icon(Remix.close_line, color: Colors.orange, size: 18),
+                                      const SizedBox(width: 12),
+                                      Text(AppHelper.translate("reject"), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                                     ],
                                   ),
                                 ),
-                              const PopupMenuItem(
+                              PopupMenuItem(
                                 value: 'delete',
                                 child: Row(
                                   children: [
-                                    Icon(Remix.delete_bin_line, color: Colors.redAccent, size: 18),
-                                    SizedBox(width: 12),
+                                    const Icon(Remix.delete_bin_line, color: Colors.redAccent, size: 18),
+                                    const SizedBox(width: 12),
                                     Text(
-                                      'Delete Face Data',
-                                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.redAccent),
+                                      AppHelper.translate("delete_face_data"),
+                                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.redAccent),
                                     ),
                                   ],
                                 ),
@@ -800,16 +802,16 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
 
     if (status == FaceStatus.confirmed.name) {
       color = Colors.green;
-      text = "Verified";
+      text = AppHelper.translate("verified");
     } else if (status == FaceStatus.rejected.name) {
       color = Colors.redAccent;
-      text = "Rejected";
+      text = AppHelper.translate("rejected");
     } else if (status == FaceStatus.pending.name) {
       color = Colors.orange;
-      text = "Pending";
+      text = AppHelper.translate("pending");
     } else {
       color = Colors.grey.shade600;
-      text = "Belum Rekam";
+      text = AppHelper.translate("unregistered_status");
     }
 
     return Container(
@@ -833,12 +835,15 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: Theme.of(context).cardColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Delete Face Data', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-        content: Text('Hapus data wajah biometrik ${item.name} secara permanen?', style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6))),
+        title: Text(AppHelper.translate("delete_face_data"), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        content: Text(
+          AppHelper.translate("delete_face_confirmation", args: [item.name]),
+          style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx, rootNavigator: true).pop(),
-            child: Text('Batal', style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+            child: Text(AppHelper.translate("cancel"), style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -850,9 +855,9 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
               await controller.deleteData(item);
               controller.refreshData();
             },
-            child: const Text(
-              'Delete',
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+            child: Text(
+              AppHelper.translate("delete_btn"),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
             ),
           ),
         ],
@@ -867,12 +872,15 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: Theme.of(context).cardColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Approve Selected', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-        content: Text('Setujui status wajah untuk $count user yang membutuhkan verifikasi?', style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6))),
+        title: Text(AppHelper.translate("approve_selected"), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        content: Text(
+          AppHelper.translate("approve_confirmation", args: [count.toString()]),
+          style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx, rootNavigator: true).pop(),
-            child: Text('Batal', style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+            child: Text(AppHelper.translate("cancel"), style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -883,9 +891,9 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
               Navigator.of(ctx, rootNavigator: true).pop();
               controller.bulkUpdateStatus(FaceStatus.confirmed);
             },
-            child: const Text(
-              'Approve',
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+            child: Text(
+              AppHelper.translate("approve_count"),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
             ),
           ),
         ],
@@ -959,11 +967,11 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
                         ),
                         child: Column(
                           children: [
-                            _buildSoftDetailRow("Status Model", item.currentStatus == 'unregistered' ? "Kosong" : (item.faceData?.embedding != null ? "Active (192-D)" : "Invalid"), theme),
+                            _buildSoftDetailRow(AppHelper.translate("model_status"), item.currentStatus == 'unregistered' ? AppHelper.translate("empty") : (item.faceData?.embedding != null ? AppHelper.translate("active_192d") : AppHelper.translate("invalid")), theme),
                             const SizedBox(height: 16),
-                            _buildSoftDetailRow("Face Data Year", item.faceData?.runningYear ?? 'N/A', theme),
+                            _buildSoftDetailRow(AppHelper.translate("face_data_year"), item.faceData?.runningYear ?? 'N/A', theme),
                             const SizedBox(height: 16),
-                            _buildSoftDetailRow("Registered", item.faceData?.registeredAt != null ? AppHelper.dateFormat(timestamp: item.faceData!.registeredAt, format: 'dd MMM yyyy, HH:mm') : '-', theme),
+                            _buildSoftDetailRow(AppHelper.translate("registered"), item.faceData?.registeredAt != null ? AppHelper.dateFormat(timestamp: item.faceData!.registeredAt, format: 'dd MMM yyyy, HH:mm') : '-', theme),
                           ],
                         ),
                       ),
@@ -1013,12 +1021,15 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
           return AlertDialog(
             backgroundColor: Theme.of(context).cardColor,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            title: const Text('Pindah Tahun Ajaran', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            title: Text(AppHelper.translate("migrate_academic_year"), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Pindahkan $count data wajah biometrik ke tahun ajaran:', style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6))),
+                Text(
+                  AppHelper.translate("migrate_confirmation", args: [count.toString()]),
+                  style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                ),
                 const SizedBox(height: 16),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -1044,7 +1055,7 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(ctx, rootNavigator: true).pop(),
-                child: Text('Batal', style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+                child: Text(AppHelper.translate("cancel"), style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
@@ -1055,9 +1066,9 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
                   Navigator.of(ctx, rootNavigator: true).pop();
                   controller.bulkUpdateRunningYear(selectedTargetYear);
                 },
-                child: const Text(
-                  'Pindahkan',
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                child: Text(
+                  AppHelper.translate("migrate_btn"),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                 ),
               ),
             ],
@@ -1075,15 +1086,18 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: Theme.of(context).cardColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text(
-          'Hapus Data Massal',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.redAccent),
+        title: Text(
+          AppHelper.translate("bulk_delete"),
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.redAccent),
         ),
-        content: Text('Anda yakin ingin menghapus $count data wajah biometrik secara permanen? Data foto di server juga akan ikut dihapus.', style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6))),
+        content: Text(
+          AppHelper.translate("bulk_delete_confirmation", args: [count.toString()]),
+          style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx, rootNavigator: true).pop(),
-            child: Text('Batal', style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+            child: Text(AppHelper.translate("cancel"), style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -1094,9 +1108,9 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
               Navigator.of(ctx, rootNavigator: true).pop();
               controller.bulkDeleteSelected();
             },
-            child: const Text(
-              'Hapus',
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+            child: Text(
+              AppHelper.translate("delete_btn"),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
             ),
           ),
         ],

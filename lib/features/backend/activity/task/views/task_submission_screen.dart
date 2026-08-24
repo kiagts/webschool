@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/activity/task_submission_model.dart';
@@ -119,7 +118,7 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
   }
 
   String _formatTimestamp(Timestamp? timestamp) {
-    if (timestamp == null) return 'Not set';
+    if (timestamp == null) return AppHelper.translate("not_set");
     return DateFormat('dd MMM yyyy, hh:mm a').format(timestamp.toDate());
   }
 
@@ -190,9 +189,9 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
           );
           if (saveAs == null) return;
         }
-        if (context.mounted) AppSnackbar.success(context, 'Attachment downloaded successfully');
+        if (context.mounted) AppSnackbar.success(context, AppHelper.translate("attachment_downloaded_successfully"));
       } catch (e) {
-        if (context.mounted) AppSnackbar.error(context, 'Error downloading attachment: $e');
+        if (context.mounted) AppSnackbar.error(context, AppHelper.translate("error_downloading_attachment", args: [e.toString()]));
       }
     }
   }
@@ -297,7 +296,7 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                 Icon(Icons.lock_clock, size: 12, color: _textSub),
                 const SizedBox(width: 4),
                 Text(
-                  "Closed",
+                  AppHelper.translate("closed"),
                   style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, fontSize: 10),
                 ),
               ],
@@ -349,37 +348,37 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
 
     if (isGroup && !isLeader && submission == null) {
       final group = _getStudentGroup();
-      title = "Member View";
-      message = "Only ${_getStudent(group?.leaderId ?? '')?.name ?? 'the leader'} can submit.";
+      title = AppHelper.translate("member_view");
+      message = AppHelper.translate("only_leader_can_submit", args: [_getStudent(group?.leaderId ?? '')?.name ?? AppHelper.translate("the_leader")]);
       color = const Color(0xFF3B82F6);
       icon = EvaIcons.peopleOutline;
     } else if (submission == null) {
       if (isClosed) {
-        title = "Missing Submission";
-        message = "The deadline has passed. You did not submit your work.";
+        title = AppHelper.translate("missing_submission");
+        message = AppHelper.translate("missing_submission_desc");
         color = const Color(0xFFEF4444);
         icon = EvaIcons.alertCircleOutline;
       } else {
-        title = isGroup ? "Group Submission Needed" : "Action Needed";
-        message = isGroup ? "Submit for your group before the deadline." : "You haven't submitted yet.";
+        title = isGroup ? AppHelper.translate("group_submission_needed") : AppHelper.translate("action_needed");
+        message = isGroup ? AppHelper.translate("group_submission_desc") : AppHelper.translate("action_needed_desc");
         color = const Color(0xFFF59E0B);
         icon = EvaIcons.bellOutline;
       }
     } else {
       String status = submission.status?.toLowerCase() ?? 'pending';
       if (status.contains('accepted')) {
-        title = "Great Job!";
-        message = "Your submission has been accepted.";
+        title = AppHelper.translate("great_job");
+        message = AppHelper.translate("submission_accepted");
         color = const Color(0xFF10B981);
         icon = EvaIcons.checkmarkCircle2Outline;
       } else if (status.contains('rejected')) {
-        title = "Action Required";
-        message = "Your submission was returned. Review the feedback and resubmit.";
+        title = AppHelper.translate("action_required");
+        message = AppHelper.translate("submission_returned");
         color = const Color(0xFFEF4444);
         icon = EvaIcons.closeCircleOutline;
       } else {
-        title = "Under Review";
-        message = "Submitted successfully. Please wait for grading.";
+        title = AppHelper.translate("under_review");
+        message = AppHelper.translate("under_review_desc");
         color = const Color(0xFF3B82F6);
         icon = EvaIcons.loaderOutline;
       }
@@ -424,7 +423,7 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionHeader('Your Group'),
+        _buildSectionHeader(AppHelper.translate("your_group")),
         _buildMinimalCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -433,14 +432,14 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    "Group $groupIndex",
+                    AppHelper.translate("group", args: [groupIndex.toString()]),
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
                     child: Text(
-                      "${group.memberIds.length} Members",
+                      "${group.memberIds.length} ${AppHelper.translate('members')}",
                       style: TextStyle(fontSize: 10, color: Theme.of(context).primaryColor, fontWeight: FontWeight.w600),
                     ),
                   ),
@@ -466,7 +465,7 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                         CircleAvatar(radius: 8, backgroundColor: AppHelper.getBgImageColor(memberId), backgroundImage: member?.image != null ? NetworkImage(member!.image!) : null),
                         const SizedBox(width: 6),
                         Text(
-                          member?.name?.split(' ').first ?? 'Unknown',
+                          member?.name?.split(' ').first ?? AppHelper.translate('unknown'),
                           style: TextStyle(fontSize: 10, fontWeight: isLeader ? FontWeight.w600 : FontWeight.normal, color: isLeader ? Theme.of(context).primaryColor : _textMain),
                         ),
                       ],
@@ -594,9 +593,9 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                                 Divider(height: 24, thickness: 1, color: _borderColor),
                                 Row(
                                   children: [
-                                    Expanded(child: _buildInfoRow(AppHelper.translate('passing_grade'), '${widget.activity.taskPassingGrade ?? 0} Points', EvaIcons.awardOutline)),
+                                    Expanded(child: _buildInfoRow(AppHelper.translate('passing_grade'), '${widget.activity.taskPassingGrade ?? 0} ${AppHelper.translate('pts')}', EvaIcons.awardOutline)),
                                     const SizedBox(width: 12),
-                                    Expanded(child: _buildInfoRow(AppHelper.translate('type'), widget.activity.taskIsGroupTask?[widget.classroomId] == true ? 'Group Task' : 'Individual', EvaIcons.peopleOutline)),
+                                    Expanded(child: _buildInfoRow(AppHelper.translate('type'), widget.activity.taskIsGroupTask?[widget.classroomId] == true ? AppHelper.translate('group_task') : AppHelper.translate('individual'), EvaIcons.peopleOutline)),
                                   ],
                                 ),
                               ],
@@ -658,14 +657,14 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                                       children: [
                                         Expanded(
                                           child: Text(
-                                            'CRITERIA',
+                                            AppHelper.translate("criteria"),
                                             style: TextStyle(fontWeight: FontWeight.w600, color: _textSub, fontSize: 10, letterSpacing: 1.0),
                                           ),
                                         ),
                                         SizedBox(
                                           width: 40,
                                           child: Text(
-                                            'PTS',
+                                            AppHelper.translate("pts"),
                                             textAlign: TextAlign.center,
                                             style: TextStyle(fontWeight: FontWeight.w600, color: _textSub, fontSize: 10, letterSpacing: 1.0),
                                           ),
@@ -730,7 +729,7 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                                   children: [
                                     Icon(EvaIcons.lockOutline, size: 24, color: _textSub),
                                     const SizedBox(height: 8),
-                                    Text("Submission restricted to group leader", style: TextStyle(color: _textSub, fontSize: 12)),
+                                    Text(AppHelper.translate("submission_restricted"), style: TextStyle(color: _textSub, fontSize: 12)),
                                   ],
                                 ),
                               );
@@ -743,7 +742,7 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        isEditing.value ? 'Edit response' : 'Write response',
+                                        isEditing.value ? AppHelper.translate("edit_response") : AppHelper.translate("write_response"),
                                         style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
                                       ),
                                       const SizedBox(height: 12),
@@ -760,7 +759,7 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                                                   isEditing.value = false;
                                                   editingSubmission = null;
                                                 },
-                                                hintText: 'Type your answer here...',
+                                                hintText: AppHelper.translate("type_your_answer_here"),
                                                 enableImageButtons: true,
                                                 enableAudio: false,
                                               )
@@ -773,12 +772,12 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                                                 ),
                                                 child: Row(
                                                   mainAxisAlignment: MainAxisAlignment.center,
-                                                  children: const [
-                                                    Icon(EvaIcons.clockOutline, color: Color(0xFFB45309), size: 16),
-                                                    SizedBox(width: 8),
+                                                  children: [
+                                                    const Icon(EvaIcons.clockOutline, color: Color(0xFFB45309), size: 16),
+                                                    const SizedBox(width: 8),
                                                     Text(
-                                                      'Submissions are closed.',
-                                                      style: TextStyle(color: Color(0xFFB45309), fontSize: 12, fontWeight: FontWeight.w600),
+                                                      AppHelper.translate("submissions_are_closed"),
+                                                      style: const TextStyle(color: Color(0xFFB45309), fontSize: 12, fontWeight: FontWeight.w600),
                                                     ),
                                                   ],
                                                 ),
@@ -807,7 +806,7 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
 
   Widget _buildSubmissionDetails(TaskSubmission submission) {
     Color statusColor = submission.status == 'graded' || submission.status?.contains('accepted') == true ? const Color(0xFF10B981) : (submission.status == 'pending' ? const Color(0xFF3B82F6) : _textSub);
-    String statusText = submission.status?.toSentenceCase() ?? 'Unknown';
+    String statusText = submission.status?.toSentenceCase() ?? AppHelper.translate("unknown");
 
     return _buildMinimalCard(
       child: Column(
@@ -817,7 +816,7 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Submission Receipt',
+                AppHelper.translate("submission_receipt"),
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
               ),
               Container(
@@ -832,6 +831,13 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
           ),
           const SizedBox(height: 16),
           if (!isEditing.value) ...[
+            if (submission.submissionData?.isEmpty ?? true)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Center(
+                  child: Text(AppHelper.translate("no_text_content_provided"), style: TextStyle(color: _textSub, fontSize: 12)),
+                ),
+              ),
             ...?submission.submissionData?.map(
               (data) => Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -841,12 +847,12 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
           ],
           if (submission.revisionData?.isNotEmpty ?? false) ...[
             const SizedBox(height: 16),
-            _buildSectionHeader('Revisions'),
+            _buildSectionHeader(AppHelper.translate("revisions")),
             ...submission.revisionData!.map((d) => CustomContentWidget(data: d.toMap(), fontSize: 12)),
           ],
           if (submission.attachments?.isNotEmpty ?? false) ...[
             const SizedBox(height: 16),
-            _buildSectionHeader('Attachments'),
+            _buildSectionHeader(AppHelper.translate("attachments")),
             ...submission.attachments!.map((d) => CustomContentWidget(data: d.toMap(), fontSize: 12)),
           ],
           if ((submission.rubrics?.isNotEmpty ?? false) || submission.feedback != null || submission.grade != null) ...[
@@ -859,7 +865,7 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                 Icon(EvaIcons.messageSquareOutline, size: 16, color: Theme.of(context).primaryColor),
                 const SizedBox(width: 8),
                 Text(
-                  'Instructor Feedback',
+                  AppHelper.translate("instructor_feedback"),
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _textMain),
                 ),
               ],
@@ -921,7 +927,7 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                     return Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('Final Grade: ', style: TextStyle(fontSize: 11, color: _textSub)),
+                        Text(AppHelper.translate("final_grade"), style: TextStyle(fontSize: 11, color: _textSub)),
                         Text(
                           gradeString,
                           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF10B981)),
@@ -939,7 +945,7 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
               padding: const EdgeInsets.symmetric(vertical: 16),
               child: Divider(height: 1, color: _borderColor),
             ),
-            _buildSectionHeader('Activity Log'),
+            _buildSectionHeader(AppHelper.translate("activity_log")),
             const SizedBox(height: 8),
             Builder(
               builder: (context) {
@@ -966,12 +972,12 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                   onTap: () => _editSubmission(submission),
                   builder: (isHovered) => Row(
                     mainAxisAlignment: MainAxisAlignment.center,
-                    children: const [
-                      Icon(EvaIcons.editOutline, size: 16, color: Colors.white),
-                      SizedBox(width: 6),
+                    children: [
+                      const Icon(EvaIcons.editOutline, size: 16, color: Colors.white),
+                      const SizedBox(width: 6),
                       Text(
-                        'Edit Response',
-                        style: TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.w600),
+                        AppHelper.translate("edit_response"),
+                        style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.w600),
                       ),
                     ],
                   ),

@@ -67,7 +67,7 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
         children: [
           Row(
             children: [
-              const Text("Live Monitor", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+              Text(AppHelper.translate("live_monitor"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
               const SizedBox(width: 8),
               _buildLiveIndicator(),
             ],
@@ -85,7 +85,7 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
         // 1. TOMBOL SHOW TOKEN
         IconButton(
           icon: const Icon(Icons.key, size: 20),
-          tooltip: 'Tampilkan Token Ujian',
+          tooltip: AppHelper.translate("show_exam_token"),
           onPressed: () => TokenDialog.show(context, exam, controller),
         ),
 
@@ -118,11 +118,11 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
                   PopupMenuItem(
                     value: 'staff_info',
                     height: 40,
-                    child: const Row(
+                    child: Row(
                       children: [
-                        Icon(EvaIcons.peopleOutline, size: 16, color: Color(0xFF8B5CF6)),
-                        SizedBox(width: 10),
-                        Text("Info Petugas Kelas", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                        const Icon(EvaIcons.peopleOutline, size: 16, color: Color(0xFF8B5CF6)),
+                        const SizedBox(width: 10),
+                        Text(AppHelper.translate("class_staff_info"), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
                       ],
                     ),
                   ),
@@ -134,7 +134,7 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
                       children: [
                         Icon(EvaIcons.downloadOutline, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
                         const SizedBox(width: 10),
-                        const Text("Export Laporan Excel", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                        Text(AppHelper.translate("export_excel_report"), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
                       ],
                     ),
                   ),
@@ -145,13 +145,13 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
                     PopupMenuItem(
                       value: 'resync',
                       height: 40,
-                      child: const Row(
+                      child: Row(
                         children: [
-                          Icon(EvaIcons.syncOutline, size: 16, color: Color(0xFFF59E0B)),
-                          SizedBox(width: 10),
+                          const Icon(EvaIcons.syncOutline, size: 16, color: Color(0xFFF59E0B)),
+                          const SizedBox(width: 10),
                           Text(
-                            "Resync Nilai Sekelas",
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFF59E0B)),
+                            AppHelper.translate("resync_class_scores"),
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFF59E0B)),
                           ),
                         ],
                       ),
@@ -196,9 +196,9 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
             decoration: const BoxDecoration(color: Color(0xFFEF4444), shape: BoxShape.circle),
           ).animate(onPlay: (c) => c.repeat(reverse: true)).fade(duration: 800.ms),
           const SizedBox(width: 6),
-          const Text(
-            "LIVE",
-            style: TextStyle(color: Color(0xFFEF4444), fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 0.5),
+          Text(
+            AppHelper.translate("live"),
+            style: const TextStyle(color: Color(0xFFEF4444), fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 0.5),
           ),
         ],
       ),
@@ -236,9 +236,9 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text("Export ke Excel", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+              Text(AppHelper.translate("export_to_excel"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
               const SizedBox(height: 12),
-              Text("Pilih cakupan data yang ingin di-export:", style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6))),
+              Text(AppHelper.translate("select_export_scope"), style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6))),
               const SizedBox(height: 24),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
@@ -246,7 +246,7 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
                   TextButton(
                     onPressed: () => Navigator.pop(ctx),
                     child: Text(
-                      "Batal",
+                      AppHelper.translate("cancel"),
                       style: TextStyle(color: Theme.of(context).disabledColor, fontWeight: FontWeight.w600),
                     ),
                   ),
@@ -261,7 +261,7 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
                       Navigator.pop(ctx);
                       controller.exportToExcel(context, specificClassId: activeClassId);
                     },
-                    child: const Text("Kelas Aktif", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                    child: Text(AppHelper.translate("active_class"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                   ),
                   if (controller.monitoredClasses.length > 1) ...[
                     const SizedBox(width: 8),
@@ -275,7 +275,7 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
                         Navigator.pop(ctx);
                         controller.exportToExcel(context, exportAll: true);
                       },
-                      child: const Text("Semua Kelas", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                      child: Text(AppHelper.translate("all_classes"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                     ),
                   ],
                 ],
@@ -309,13 +309,13 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
                       child: const Icon(EvaIcons.syncOutline, color: Color(0xFFF59E0B), size: 24),
                     ),
                     const SizedBox(width: 12),
-                    const Expanded(
-                      child: Text("Resync Nilai Sekelas", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                    Expanded(
+                      child: Text(AppHelper.translate("resync_class_scores"), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                     ),
                   ],
                 ),
                 const SizedBox(height: 16),
-                Text("Menghitung ulang seluruh nilai siswa di kelas ini berdasarkan kunci jawaban terbaru. Lanjutkan?", style: TextStyle(height: 1.5, fontSize: 13, color: Theme.of(parentContext).colorScheme.onSurface.withOpacity(0.8))),
+                Text(AppHelper.translate("resync_confirmation_desc"), style: TextStyle(height: 1.5, fontSize: 13, color: Theme.of(parentContext).colorScheme.onSurface.withOpacity(0.8))),
                 const SizedBox(height: 24),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
@@ -323,7 +323,7 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
                     TextButton(
                       onPressed: () => Navigator.pop(dialogContext),
                       child: Text(
-                        "Batal",
+                        AppHelper.translate("cancel"),
                         style: TextStyle(fontWeight: FontWeight.w600, color: Theme.of(parentContext).disabledColor),
                       ),
                     ),
@@ -338,7 +338,7 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
                         Navigator.pop(dialogContext);
                         controller.bulkResyncClassScores(parentContext, classId);
                       },
-                      child: const Text("Resync Sekarang", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                      child: Text(AppHelper.translate("resync_now"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                     ),
                   ],
                 ),
@@ -395,8 +395,8 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text("Info Petugas Kelas", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
-                          Text("Daftar staf yang bertugas di kelas ini", style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12)),
+                          Text(AppHelper.translate("class_staff_info"), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                          Text(AppHelper.translate("staff_list_in_class"), style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12)),
                         ],
                       ),
                     ),
@@ -430,11 +430,11 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _buildStaffGroupList("Guru Pengampu", teacherIds, EvaIcons.bookOpenOutline, const Color(0xFF3B82F6), context, staffMap),
+                          _buildStaffGroupList(AppHelper.translate("subject_teacher"), teacherIds, EvaIcons.bookOpenOutline, const Color(0xFF3B82F6), context, staffMap),
                           const SizedBox(height: 16),
-                          _buildStaffGroupList("Proktor (Teknis)", proctorIds, EvaIcons.monitorOutline, const Color(0xFFF59E0B), context, staffMap),
+                          _buildStaffGroupList(AppHelper.translate("technical_proctor"), proctorIds, EvaIcons.monitorOutline, const Color(0xFFF59E0B), context, staffMap),
                           const SizedBox(height: 16),
-                          _buildStaffGroupList("Pengawas Ruangan", pengawasIds, EvaIcons.eyeOutline, const Color(0xFF8B5CF6), context, staffMap),
+                          _buildStaffGroupList(AppHelper.translate("room_supervisor"), pengawasIds, EvaIcons.eyeOutline, const Color(0xFF8B5CF6), context, staffMap),
                           const SizedBox(height: 20),
                         ],
                       ),
@@ -477,14 +477,14 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
           Padding(
             padding: const EdgeInsets.only(left: 24, bottom: 8),
             child: Text(
-              "Tidak ada staf ditugaskan.",
+              AppHelper.translate("no_staff_assigned"),
               style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor, fontStyle: FontStyle.italic),
             ),
           )
         else
           // Render nama langsung dari Map yang sudah di-fetch dalam satu tembakan
           ...ids.map((id) {
-            final name = staffMap[id]?.name ?? 'Unknown Staff ($id)';
+            final name = staffMap[id]?.name ?? AppHelper.translate("unknown_staff", args: [id]);
             return Padding(
               padding: const EdgeInsets.only(bottom: 8, left: 24),
               child: Row(
@@ -585,7 +585,7 @@ class _ClassMonitorTab extends StatelessWidget {
                                 child: Center(
                                   child: Padding(
                                     padding: const EdgeInsets.all(40),
-                                    child: Text("Data Kosong", style: TextStyle(color: Theme.of(context).disabledColor)),
+                                    child: Text(AppHelper.translate("empty_data"), style: TextStyle(color: Theme.of(context).disabledColor)),
                                   ),
                                 ),
                               )
@@ -619,7 +619,7 @@ class _ClassMonitorTab extends StatelessWidget {
           Icon(EvaIcons.peopleOutline, size: 42, color: Theme.of(context).disabledColor.withOpacity(0.5)),
           const SizedBox(height: 12),
           Text(
-            "Belum ada siswa di kelas ini",
+            AppHelper.translate("no_students_in_class"),
             style: TextStyle(color: Theme.of(context).disabledColor, fontWeight: FontWeight.w500, fontSize: 13),
           ),
         ],

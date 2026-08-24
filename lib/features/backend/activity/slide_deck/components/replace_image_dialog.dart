@@ -112,7 +112,7 @@ class _ReplaceImageDialogState extends State<ReplaceImageDialog> with SingleTick
                               children: [
                                 const Icon(Remix.upload_cloud_2_line, size: 20),
                                 const SizedBox(width: 8),
-                                Text(AppHelper.translate('Upload')),
+                                Text(AppHelper.translate('upload')),
                               ],
                             ),
                           ),
@@ -178,7 +178,7 @@ class _ReplaceImageDialogState extends State<ReplaceImageDialog> with SingleTick
             if (widget.controller.pexelsSearchResults.isEmpty) {
               return Center(
                 child: Text(
-                  'No images found.',
+                  AppHelper.translate('no_images_found'),
                 ),
               );
             }
@@ -228,13 +228,13 @@ class _ReplaceImageDialogState extends State<ReplaceImageDialog> with SingleTick
   Widget _buildUploadTab() {
     return Obx(() {
       if (widget.controller.isUploading.value) {
-        return const Center(
+        return Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              LoadingAnimationWidget(),
-              SizedBox(height: 16),
-              Text('Uploading...'),
+              const LoadingAnimationWidget(),
+              const SizedBox(height: 16),
+              Text(AppHelper.translate('uploading')),
             ],
           ),
         );
@@ -248,7 +248,7 @@ class _ReplaceImageDialogState extends State<ReplaceImageDialog> with SingleTick
             onPressed: () {
               widget.controller.uploadImage(widget.slideIndex, context);
             },
-            child: Text('Browse Files', style: Theme.of(context).textTheme.bodySmall?.copyWith()),
+            child: Text(AppHelper.translate('browse_files'), style: Theme.of(context).textTheme.bodySmall?.copyWith()),
           ),
         ],
       );

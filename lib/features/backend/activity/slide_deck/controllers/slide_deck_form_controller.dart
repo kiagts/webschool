@@ -133,7 +133,7 @@ class SlideDeckFormController extends GetxController {
       final snapshot = await dbRefs.learningModuleRef.where('studyProgramId', isEqualTo: studyProgramId).get();
       modules.value = snapshot.docs.map((doc) => Module.fromFirestore(doc)).toList();
     } catch (e) {
-      AppSnackbar.error(context, 'Error loading modules: $e');
+      AppSnackbar.error(context, AppHelper.translate('error_loading_modules', args: [e.toString()]));
     } finally {
       isLoading.value = false;
     }
@@ -154,7 +154,7 @@ class SlideDeckFormController extends GetxController {
         learningUnits.value = snapshot.docs.map((doc) => LearningUnit.fromFirestore(doc)).toList();
       }
     } catch (e) {
-      AppSnackbar.error(context, 'Error loading learning units: $e');
+      AppSnackbar.error(context, AppHelper.translate('error_loading_learning_units', args: [e.toString()]));
     } finally {
       isLoading.value = false;
     }
@@ -186,7 +186,7 @@ class SlideDeckFormController extends GetxController {
         }
       }
     } catch (e) {
-      AppSnackbar.error(context, 'Error loading classes: $e');
+      AppSnackbar.error(context, AppHelper.translate('error_loading_classes', args: [e.toString()]));
     } finally {
       classLoading.value = false;
     }
@@ -246,7 +246,7 @@ class SlideDeckFormController extends GetxController {
             selectedModule.value = Module.fromFirestore(moduleDoc);
             await loadLearningUnits(isUserTriggered: false);
           } else {
-            AppSnackbar.warning(context, 'Module not found for this lesson. Please select a new module.');
+            AppSnackbar.warning(context, AppHelper.translate('module_not_found'));
           }
         }
         if (localActivity.value!.unitId != null) {
@@ -255,11 +255,11 @@ class SlideDeckFormController extends GetxController {
             selectedLearningUnit.value = LearningUnit.fromFirestore(unitDoc);
             await loadClasses();
           } else {
-            AppSnackbar.warning(context, 'Learning unit not found for this lesson. Please select a new learning unit.');
+            AppSnackbar.warning(context, AppHelper.translate('unit_not_found'));
           }
         }
       } catch (e) {
-        AppSnackbar.error(context, 'Error loading activity: $e');
+        AppSnackbar.error(context, AppHelper.translate('error_loading_activity', args: [e.toString()]));
       } finally {
         isLoading.value = false;
       }
@@ -528,13 +528,13 @@ class SlideDeckFormController extends GetxController {
         }
       } else {
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Image upload failed.')));
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppHelper.translate('image_upload_failed'))));
         }
       }
     } catch (e) {
       debugPrint("Error uploading image: $e");
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('An error occurred: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppHelper.translate('error_occurred', args: [e.toString()]))));
       }
     } finally {
       isUploading.value = false;
@@ -729,7 +729,7 @@ Return a strict JSON object.
       }
 
       progress.value = slideCount;
-      result.value = 'Slide deck generated successfully';
+      result.value = AppHelper.translate('slide_deck_generated_successfully');
       return true;
     } catch (e) {
       debugPrint("Creation Error: $e");
@@ -793,9 +793,9 @@ Return a strict JSON object.
 
       final firestoreRef = dbRefs.activityRef.doc(activityData.id);
       await firestoreRef.set(activityData.toFirebase(), SetOptions(merge: true));
-      result.value = 'Slide deck saved successfully';
+      result.value = AppHelper.translate('saved_successfully');
       if (localContext.mounted) {
-        AppSnackbar.success(context, AppHelper.translate('saved_successfully').toSentenceCase());
+        AppSnackbar.success(context, result.value.toSentenceCase());
         AppRoutes.goBack(context: localContext);
       }
     } catch (e) {
@@ -813,20 +813,20 @@ Return a strict JSON object.
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text("Regenerate Slide ${index + 1}"),
+        title: Text(AppHelper.translate('regenerate_slide_index', args: [(index + 1).toString()])),
         content: SizedBox(
           width: 400,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text("Any specific improvements for this slide?", style: TextStyle(fontSize: 13)),
+              Text(AppHelper.translate('any_specific_improvements'), style: const TextStyle(fontSize: 13)),
               const SizedBox(height: 8),
               TextField(
                 controller: customPromptController,
                 decoration: InputDecoration(
-                  hintText: "e.g. Make it funnier, Focus on history...",
-                  border: OutlineInputBorder(),
+                  hintText: AppHelper.translate('regenerate_hint'),
+                  border: const OutlineInputBorder(),
                   isDense: true,
                 ),
                 maxLines: 2,
@@ -836,14 +836,14 @@ Return a strict JSON object.
         ),
         actions: [
           TextButton(
-            child: Text("Cancel", style: TextStyle(color: Colors.grey)),
+            child: Text(AppHelper.translate('cancel'), style: const TextStyle(color: Colors.grey)),
             onPressed: () => Navigator.of(context).pop(),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: Theme.of(context).primaryColor,
             ),
-            child: Text("Regenerate", style: TextStyle(color: Colors.white)),
+            child: Text(AppHelper.translate('regenerate'), style: const TextStyle(color: Colors.white)),
             onPressed: () {
               Navigator.of(context).pop();
               regenerateSlide(index, context, customInstruction: customPromptController.text);
@@ -943,7 +943,7 @@ $unitContextPrompt
       );
       titleControllers[slide.id]?.text = title;
       descriptionControllers[slide.id]?.text = description;
-      result.value = 'Slide $index regenerated successfully';
+      result.value = AppHelper.translate('slide_regenerated_successfully', args: [index.toString()]);
     } catch (e) {
       result.value = AppHelper.translate('error_processing_slide');
       if (context.mounted) {
@@ -981,7 +981,7 @@ $unitContextPrompt
         availableImages: imageUrls,
         backgroundIndex: slide.backgroundIndex,
       );
-      result.value = 'Image for slide $index added successfully';
+      result.value = AppHelper.translate('image_for_slide_added', args: [index.toString()]);
     } catch (e) {
       result.value = AppHelper.translate('error_processing_slide');
       if (context.mounted) {

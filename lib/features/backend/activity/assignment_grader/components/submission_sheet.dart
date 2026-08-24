@@ -74,13 +74,13 @@ class SubmissionSheetController extends GetxController {
       // [UPDATE] Inisialisasi client sekarang menggunakan .withApiKey
       openAIClient = OpenAIClient.withApiKey(apiKey);
     } else {
-      errorMessage.value = 'OpenAI API key not configured';
+      errorMessage.value = AppHelper.translate("openai_api_key_not_configured");
     }
   }
 
   Future<void> generateFeedback() async {
     if (openAIClient == null) {
-      errorMessage.value = 'OpenAI client not initialized';
+      errorMessage.value = AppHelper.translate("openai_client_not_initialized");
       return;
     }
 
@@ -140,16 +140,16 @@ Ensure feedback is comprehensive, engaging, and aligns primarily with the gradin
             });
             submission.feedback = feedbackStream.value; // Update local submission
           } catch (e) {
-            errorMessage.value = 'Error saving feedback: $e';
+            errorMessage.value = AppHelper.translate("error_saving_feedback", args: [e.toString()]);
           }
         },
         onError: (e) {
-          errorMessage.value = 'Error generating feedback: $e';
+          errorMessage.value = AppHelper.translate("error_generating_feedback", args: [e.toString()]);
           isStreaming.value = false;
         },
       );
     } catch (e) {
-      errorMessage.value = 'Error initiating feedback stream: $e';
+      errorMessage.value = AppHelper.translate("error_initiating_feedback_stream", args: [e.toString()]);
       isStreaming.value = false;
     }
   }
@@ -204,9 +204,9 @@ class _SubmissionSheetContentState extends State<_SubmissionSheetContent> {
   void _copyFeedback(String feedback, BuildContext context) {
     if (feedback.isNotEmpty) {
       Clipboard.setData(ClipboardData(text: feedback));
-      AppSnackbar.success(context, 'Feedback copied to clipboard');
+      AppSnackbar.success(context, AppHelper.translate("feedback_copied"));
     } else {
-      AppSnackbar.error(context, 'No feedback available to copy');
+      AppSnackbar.error(context, AppHelper.translate("no_feedback_available_copy"));
     }
   }
 
@@ -248,7 +248,7 @@ class _SubmissionSheetContentState extends State<_SubmissionSheetContent> {
 
   Future<void> _exportToPdf(String feedback, AssignmentGraderSubmissionModel submission, BuildContext context) async {
     if (feedback.isEmpty) {
-      AppSnackbar.error(context, 'No submission or feedback available to export');
+      AppSnackbar.error(context, AppHelper.translate("no_submission_feedback_export"));
       return;
     }
 
@@ -274,9 +274,9 @@ class _SubmissionSheetContentState extends State<_SubmissionSheetContent> {
         if (saveAs == null) return;
       }
 
-      AppSnackbar.success(context, 'Feedback exported to PDF');
+      AppSnackbar.success(context, AppHelper.translate("feedback_exported_pdf"));
     } catch (e) {
-      AppSnackbar.error(context, 'Failed to export to PDF: $e');
+      AppSnackbar.error(context, AppHelper.translate("export_pdf_failed", args: [e.toString()]));
     }
   }
 
@@ -289,7 +289,7 @@ class _SubmissionSheetContentState extends State<_SubmissionSheetContent> {
 
     contentWidgets.add(
       pw.Text(
-        'Assignment Grader Report',
+        AppHelper.translate("assignment_grader_report"),
         style: pw.TextStyle(fontSize: 24, fontWeight: pw.FontWeight.bold),
       ),
     );
@@ -298,7 +298,7 @@ class _SubmissionSheetContentState extends State<_SubmissionSheetContent> {
     final student = widget.managementController.students.firstWhereOrNull((e) => e.id == submission.userId);
     contentWidgets.add(
       pw.Text(
-        'Submission from: ${student?.name ?? 'Unknown'}',
+        AppHelper.translate("submission_from", args: [student?.name ?? AppHelper.translate("unknown")]),
         style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold),
       ),
     );
@@ -320,7 +320,7 @@ class _SubmissionSheetContentState extends State<_SubmissionSheetContent> {
 
     contentWidgets.add(
       pw.Text(
-        'Feedback',
+        AppHelper.translate("feedback"),
         style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold),
       ),
     );
@@ -483,12 +483,12 @@ class _SubmissionSheetContentState extends State<_SubmissionSheetContent> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      AppHelper.translate('submission_and_feedback').toTitleCase(),
+                      AppHelper.translate("submission_and_feedback").toTitleCase(),
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _textMain),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      student?.name ?? 'Unknown Student',
+                      student?.name ?? AppHelper.translate("unknown_student"),
                       style: TextStyle(fontSize: 12, color: _textSub),
                     ),
                   ],
@@ -541,11 +541,11 @@ class _SubmissionSheetContentState extends State<_SubmissionSheetContent> {
                         return Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Remix.delete_bin_line, size: 14, color: Colors.white),
+                            const Icon(Remix.delete_bin_line, size: 14, color: Colors.white),
                             const SizedBox(width: 8),
                             Text(
-                              AppHelper.translate('delete_this_submission').toTitleCase(),
-                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white),
+                              AppHelper.translate("delete_this_submission").toTitleCase(),
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white),
                             ),
                           ],
                         );
@@ -583,7 +583,7 @@ class _SubmissionSheetContentState extends State<_SubmissionSheetContent> {
             child: const Icon(Remix.book_read_line, color: Colors.amber, size: 16),
           ),
           title: Text(
-            "Details & Rubric",
+            AppHelper.translate("details_and_rubric"),
             style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: _textMain),
           ),
           children: [
@@ -595,29 +595,29 @@ class _SubmissionSheetContentState extends State<_SubmissionSheetContent> {
                   Divider(color: _borderColor, height: 1),
                   const SizedBox(height: 16),
 
-                  _buildSectionTitle("Overview"),
+                  _buildSectionTitle(AppHelper.translate("overview")),
                   Text(
-                    widget.managementController.activity.briefDescription ?? 'No overview available.',
+                    widget.managementController.activity.briefDescription ?? AppHelper.translate("no_overview_available"),
                     style: TextStyle(fontSize: 12, height: 1.5, color: _textSub),
                   ),
                   const SizedBox(height: 20),
 
-                  _buildSectionTitle("Details"),
+                  _buildSectionTitle(AppHelper.translate("details")),
                   Text(
-                    widget.managementController.activity.aiAssignmentGraderDetails ?? 'No details provided.',
+                    widget.managementController.activity.aiAssignmentGraderDetails ?? AppHelper.translate("no_details_provided"),
                     style: TextStyle(fontSize: 12, height: 1.5, color: _textSub),
                   ),
                   const SizedBox(height: 20),
 
-                  _buildSectionTitle("Instructions"),
+                  _buildSectionTitle(AppHelper.translate("instructions")),
                   Text(
-                    widget.managementController.activity.aiAssignmentGraderInstructions ?? 'No instructions provided.',
+                    widget.managementController.activity.aiAssignmentGraderInstructions ?? AppHelper.translate("no_instructions_provided"),
                     style: TextStyle(fontSize: 12, height: 1.5, color: _textSub),
                   ),
                   const SizedBox(height: 20),
 
                   if ((widget.managementController.activity.aiRubricItems ?? []).isNotEmpty) ...[
-                    _buildSectionTitle("Rubric"),
+                    _buildSectionTitle(AppHelper.translate("rubric")),
                     Container(
                       decoration: BoxDecoration(
                         border: Border.all(color: _borderColor),
@@ -651,7 +651,7 @@ class _SubmissionSheetContentState extends State<_SubmissionSheetContent> {
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                   decoration: BoxDecoration(color: _scaffoldBg, borderRadius: BorderRadius.circular(6)),
                                   child: Text(
-                                    "${item.score} pts",
+                                    "${item.score} ${AppHelper.translate('pts')}",
                                     style: TextStyle(fontWeight: FontWeight.w600, fontSize: 10, color: _textMain),
                                   ),
                                 ),
@@ -695,7 +695,7 @@ class _SubmissionSheetContentState extends State<_SubmissionSheetContent> {
               ),
               const SizedBox(width: 10),
               Text(
-                "Original Answer",
+                AppHelper.translate("original_answer"),
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
               ),
             ],
@@ -704,7 +704,7 @@ class _SubmissionSheetContentState extends State<_SubmissionSheetContent> {
           Divider(height: 1, color: _borderColor),
           const SizedBox(height: 12),
           Text(
-            widget.submission.content ?? 'No content provided',
+            widget.submission.content ?? AppHelper.translate("no_content_provided"),
             style: TextStyle(fontSize: 12, height: 1.6, color: _textSub),
           ),
         ],
@@ -731,7 +731,7 @@ class _SubmissionSheetContentState extends State<_SubmissionSheetContent> {
                   Icon(Remix.sparkling_2_fill, color: _primarySoft, size: 18),
                   const SizedBox(width: 10),
                   Text(
-                    "AI Evaluation",
+                    AppHelper.translate("ai_evaluation"),
                     style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _primarySoft),
                   ),
                 ],
@@ -740,7 +740,7 @@ class _SubmissionSheetContentState extends State<_SubmissionSheetContent> {
                 children: [
                   DynamicButton(
                     onTap: controller.generateFeedback,
-                    builder: (isHovered) => Icon(Remix.refresh_line, color: Colors.white),
+                    builder: (isHovered) => const Icon(Remix.refresh_line, color: Colors.white),
                     backgroundColor: _primarySoft,
                     padding: const EdgeInsets.all(8),
                     borderRadius: BorderRadius.circular(8),
@@ -748,7 +748,7 @@ class _SubmissionSheetContentState extends State<_SubmissionSheetContent> {
                   const SizedBox(width: 8),
                   DynamicButton(
                     onTap: () => _copyFeedback(controller.feedbackStream.value, context),
-                    builder: (isHovered) => Icon(Remix.file_copy_line, color: Colors.white),
+                    builder: (isHovered) => const Icon(Remix.file_copy_line, color: Colors.white),
                     padding: const EdgeInsets.all(8),
                     backgroundColor: _emeraldSoft,
                     borderRadius: BorderRadius.circular(8),
@@ -761,9 +761,9 @@ class _SubmissionSheetContentState extends State<_SubmissionSheetContent> {
                         const Icon(Remix.file_pdf_line, color: Colors.white, size: 14),
                         if (ResponsiveBuilder.isDesktop(context)) ...[
                           const SizedBox(width: 6),
-                          const Text(
-                            "Export PDF",
-                            style: TextStyle(color: Colors.white, fontSize: 12),
+                          Text(
+                            AppHelper.translate("export_pdf"),
+                            style: const TextStyle(color: Colors.white, fontSize: 12),
                           ),
                         ],
                       ],
@@ -800,7 +800,7 @@ class _SubmissionSheetContentState extends State<_SubmissionSheetContent> {
                       const LoadingAnimationWidget(height: 20),
                       const SizedBox(width: 12),
                       Text(
-                        "AI is writing feedback...",
+                        AppHelper.translate("ai_writing_feedback"),
                         style: TextStyle(fontSize: 11, color: _textSub, fontStyle: FontStyle.italic),
                       ),
                     ],

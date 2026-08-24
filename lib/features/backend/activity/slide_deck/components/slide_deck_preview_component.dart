@@ -48,7 +48,7 @@ class SlideDeckPreviewComponent extends StatelessWidget {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('Select Slide Background', style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 17, fontWeight: FontWeight.bold)),
+                      Text(AppHelper.translate('select_slide_background'), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 17, fontWeight: FontWeight.bold)),
                       IconButton(
                         icon: Icon(Icons.close, size: 18, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
                         onPressed: () => Navigator.pop(dialogContext),
@@ -489,7 +489,7 @@ class SlideDeckPreviewComponent extends StatelessWidget {
                                                 children: [
                                                   Icon(Icons.image, size: 18),
                                                   SizedBox(width: 8),
-                                                  Text('Slide Background', style: Theme.of(context).textTheme.bodySmall?.copyWith()),
+                                                  Text(AppHelper.translate('slide_background'), style: Theme.of(context).textTheme.bodySmall?.copyWith()),
                                                 ],
                                               ),
                                             ),
@@ -504,7 +504,7 @@ class SlideDeckPreviewComponent extends StatelessWidget {
                                                         )
                                                       : Icon(Icons.refresh, size: 18),
                                                   SizedBox(width: 8),
-                                                  Text('Regenerate Slide', style: Theme.of(context).textTheme.bodySmall?.copyWith()),
+                                                  Text(AppHelper.translate('regenerate_slide'), style: Theme.of(context).textTheme.bodySmall?.copyWith()),
                                                 ],
                                               ),
                                             ),
@@ -514,7 +514,7 @@ class SlideDeckPreviewComponent extends StatelessWidget {
                                                 children: [
                                                   Icon(Icons.delete, color: Colors.red, size: 18),
                                                   SizedBox(width: 8),
-                                                  Text('Delete Slide', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.red)),
+                                                  Text(AppHelper.translate('delete_slide'), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.red)),
                                                 ],
                                               ),
                                             ),
@@ -525,7 +525,7 @@ class SlideDeckPreviewComponent extends StatelessWidget {
                                                   children: [
                                                     Icon(Icons.add_photo_alternate, size: 18),
                                                     SizedBox(width: 8),
-                                                    Text('Add Image', style: Theme.of(context).textTheme.bodySmall?.copyWith()),
+                                                    Text(AppHelper.translate('add_image'), style: Theme.of(context).textTheme.bodySmall?.copyWith()),
                                                   ],
                                                 ),
                                               ),
@@ -571,7 +571,7 @@ class SlideDeckPreviewComponent extends StatelessWidget {
                                         ),
                                         if (isHovered) ...[
                                           SizedBox(width: 8),
-                                          Text('Add Slide(s)', style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold)),
+                                          Text(AppHelper.translate('add_slides'), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold)),
                                         ],
                                       ],
                                     );
@@ -598,7 +598,7 @@ class SlideDeckPreviewComponent extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Generating slides: ${controller.progress.value} of ${controller.slides.length ?? controller.getExpectedSlideCount().$2}',
+                  AppHelper.translate('generating_slides', args: [controller.progress.value.toString(), (controller.slides.length ?? controller.getExpectedSlideCount().$2).toString()]),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(),
                 ),
               ],
@@ -626,7 +626,7 @@ class SlideDeckPreviewComponent extends StatelessWidget {
                                 color: Theme.of(context).colorScheme.onSurface,
                               ),
                               SizedBox(width: 8),
-                              Text('Add Slide(s)', style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold)),
+                              Text(AppHelper.translate('add_slides'), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold)),
                             ],
                           );
                         },

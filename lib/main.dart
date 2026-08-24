@@ -24,6 +24,8 @@ import 'controller/global_controller.dart';
 import 'controller/theme_controller.dart';
 import 'firebase_options.dart';
 
+final GlobalKey<ScaffoldMessengerState> globalMessengerKey = GlobalKey<ScaffoldMessengerState>();
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   setPathUrlStrategy();
@@ -131,6 +133,7 @@ class MyApp extends StatelessWidget {
         child: MaterialApp.router(
           scrollBehavior: CustomScrollBehavior(),
           debugShowCheckedModeBanner: false,
+          scaffoldMessengerKey: globalMessengerKey,
           localizationsDelegates: [FlutterQuillLocalizations.delegate, ...context.localizationDelegates],
           supportedLocales: context.supportedLocales,
           locale: context.locale,

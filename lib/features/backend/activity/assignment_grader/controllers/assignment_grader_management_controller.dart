@@ -18,7 +18,6 @@ import 'package:pdf/pdf.dart';
 import 'package:archive/archive.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
-import 'package:universal_platform/universal_platform.dart';
 
 class AssignmentGraderManagementController extends GetxController {
   final Activity activity;
@@ -45,7 +44,7 @@ class AssignmentGraderManagementController extends GetxController {
   void onInit() {
     super.onInit();
     if (activity.type != ActivityType.assignmentGrader) {
-      errorMessage.value = 'Invalid assignment type';
+      errorMessage.value = AppHelper.translate("invalid_assignment_type");
       return;
     }
     allowSubmission.value = activity.aiAllowAssignmentGraderSubmission ?? true;
@@ -67,7 +66,7 @@ class AssignmentGraderManagementController extends GetxController {
       students.assignAll(await UserService.getStudentByClass(classroomId));
       students.sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));
     } catch (e) {
-      errorMessage.value = 'Error loading submissions: $e';
+      errorMessage.value = AppHelper.translate("error_loading_submissions", args: [e.toString()]);
     }
   }
 
@@ -76,13 +75,13 @@ class AssignmentGraderManagementController extends GetxController {
       final submissionSnapshot = await _firestoreRef.assignmentGraderSubmissionsRef.where('assignment_id', isEqualTo: activity.id).where('classroom_id', isEqualTo: classroomId).get();
       submissions.value = submissionSnapshot.docs.map((doc) => AssignmentGraderSubmissionModel.fromFirestore(doc)).toList();
     } catch (e) {
-      errorMessage.value = 'Error loading submissions: $e';
+      errorMessage.value = AppHelper.translate("error_loading_submissions", args: [e.toString()]);
     }
   }
 
   Future<void> updateSubmissionStatus(bool value, BuildContext context) async {
     if (!isTeacherOrAdmin()) {
-      errorMessage.value = 'Only teachers or admins can update submission status';
+      errorMessage.value = AppHelper.translate("only_teacher_admin_update_status");
       if (context.mounted) {
         AppSnackbar.error(context, errorMessage.value);
       }
@@ -100,7 +99,7 @@ class AssignmentGraderManagementController extends GetxController {
         AppSnackbar.success(context, AppHelper.translate(value ? 'submissions_enabled' : 'submissions_disabled'));
       }
     } catch (e) {
-      errorMessage.value = 'Error updating submission status: $e';
+      errorMessage.value = AppHelper.translate("error_updating_submission_status", args: [e.toString()]);
       if (context.mounted) {
         AppSnackbar.error(context, errorMessage.value);
       }
@@ -111,7 +110,7 @@ class AssignmentGraderManagementController extends GetxController {
 
   Future<void> deleteSubmission(AssignmentGraderSubmissionModel submission, BuildContext context) async {
     if (!isTeacherOrAdmin()) {
-      errorMessage.value = 'Only teachers or admins can delete submissions';
+      errorMessage.value = AppHelper.translate("only_teacher_admin_delete_submissions");
       if (context.mounted) {
         AppSnackbar.error(context, errorMessage.value);
       }
@@ -129,7 +128,7 @@ class AssignmentGraderManagementController extends GetxController {
       }
       submissions.removeWhere((s) => s.id == submission.id);
     } catch (e) {
-      errorMessage.value = 'Error deleting submission: $e';
+      errorMessage.value = AppHelper.translate("error_deleting_submission", args: [e.toString()]);
       if (context.mounted) {
         AppSnackbar.error(context, errorMessage.value);
       }
@@ -140,7 +139,7 @@ class AssignmentGraderManagementController extends GetxController {
 
   Future<void> deleteAllSubmissions(BuildContext context) async {
     if (!isTeacherOrAdmin()) {
-      errorMessage.value = 'Only teachers or admins can delete submissions';
+      errorMessage.value = AppHelper.translate("only_teacher_admin_delete_submissions");
       if (context.mounted) {
         AppSnackbar.error(context, errorMessage.value);
       }
@@ -150,19 +149,19 @@ class AssignmentGraderManagementController extends GetxController {
     bool? confirm = await showDialog<bool>(
       context: context,
       builder: (BuildContext dialogContext) => AlertDialog(
-        title: Text('Confirm Deletion', style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 18, fontWeight: FontWeight.bold)),
+        title: Text(AppHelper.translate("confirm_deletion"), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 18, fontWeight: FontWeight.bold)),
         content: Text(
-          'Are you sure you want to delete all submissions for this assignment?',
+          AppHelper.translate("confirm_delete_all_submissions"),
           style: Theme.of(context).textTheme.bodySmall,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text('Cancel', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey)),
+            child: Text(AppHelper.translate("cancel"), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text('Delete', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.red)),
+            child: Text(AppHelper.translate("delete"), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.red)),
           ),
         ],
       ),
@@ -189,10 +188,10 @@ class AssignmentGraderManagementController extends GetxController {
       await batch.commit();
       submissions.clear();
       if (context.mounted) {
-        AppSnackbar.success(context, 'All submissions deleted');
+        AppSnackbar.success(context, AppHelper.translate("all_submissions_deleted"));
       }
     } catch (e) {
-      errorMessage.value = 'Error deleting submissions: $e';
+      errorMessage.value = AppHelper.translate("error_deleting_submissions", args: [e.toString()]);
       if (context.mounted) {
         AppSnackbar.error(context, errorMessage.value);
       }
@@ -246,7 +245,7 @@ class AssignmentGraderManagementController extends GetxController {
 
     contentWidgets.add(
       pw.Text(
-        'Assignment Grader Report',
+        AppHelper.translate("assignment_grader_report"),
         style: pw.TextStyle(fontSize: 24, fontWeight: pw.FontWeight.bold),
       ),
     );
@@ -255,7 +254,7 @@ class AssignmentGraderManagementController extends GetxController {
     final student = students.firstWhereOrNull((e) => e.id == submission.userId);
     contentWidgets.add(
       pw.Text(
-        'Submission from: ${student?.name ?? 'Unknown'}',
+        AppHelper.translate("submission_from", args: [student?.name ?? AppHelper.translate("unknown")]),
         style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold),
       ),
     );
@@ -277,7 +276,7 @@ class AssignmentGraderManagementController extends GetxController {
 
     contentWidgets.add(
       pw.Text(
-        'Feedback',
+        AppHelper.translate("feedback"),
         style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold),
       ),
     );
@@ -417,7 +416,7 @@ class AssignmentGraderManagementController extends GetxController {
   Future<void> downloadAllSubmissions(BuildContext context) async {
     if (submissions.isEmpty) {
       if (context.mounted) {
-        AppSnackbar.error(context, 'No submissions available to download');
+        AppSnackbar.error(context, AppHelper.translate("no_submissions_to_download"));
       }
       return;
     }
@@ -435,7 +434,7 @@ class AssignmentGraderManagementController extends GetxController {
 
       if (archive.isEmpty) {
         if (context.mounted) {
-          AppSnackbar.error(context, 'No submissions with feedback available to download');
+          AppSnackbar.error(context, AppHelper.translate("no_submissions_feedback_download"));
         }
         return;
       }
@@ -462,14 +461,14 @@ class AssignmentGraderManagementController extends GetxController {
         }
 
         if (context.mounted) {
-          AppSnackbar.success(context, 'All submissions downloaded as ZIP');
+          AppSnackbar.success(context, AppHelper.translate("all_submissions_downloaded_zip"));
         }
       } else {
-        throw Exception('Failed to encode ZIP file');
+        throw Exception(AppHelper.translate("failed_encode_zip"));
       }
     } catch (e) {
       if (context.mounted) {
-        AppSnackbar.error(context, 'Failed to download submissions: $e');
+        AppSnackbar.error(context, AppHelper.translate("failed_download_submissions", args: [e.toString()]));
       }
     }
   }
@@ -486,14 +485,14 @@ class AssignmentGraderManagementController extends GetxController {
   Future<void> copyLinkToClipboard(BuildContext context) async {
     await Clipboard.setData(ClipboardData(text: getAssignmentUrl()));
     if (context.mounted) {
-      AppSnackbar.success(context, AppHelper.translate('link_copied'));
+      AppSnackbar.success(context, AppHelper.translate("link_copied"));
     }
   }
 
   Future<void> saveQrAsPng(BuildContext context) async {
     if (!allowSubmission.value) {
       if (context.mounted) {
-        AppSnackbar.error(context, AppHelper.translate('submissions_not_allowed'));
+        AppSnackbar.error(context, AppHelper.translate("submissions_not_allowed"));
       }
       return;
     }
@@ -521,16 +520,16 @@ class AssignmentGraderManagementController extends GetxController {
         }
 
         if (context.mounted) {
-          AppSnackbar.success(context, AppHelper.translate('qr_saved'));
+          AppSnackbar.success(context, AppHelper.translate("qr_saved"));
         }
       } else {
         if (context.mounted) {
-          AppSnackbar.error(context, AppHelper.translate('qr_capture_failed'));
+          AppSnackbar.error(context, AppHelper.translate("qr_capture_failed"));
         }
       }
     } catch (e) {
       if (context.mounted) {
-        AppSnackbar.error(context, 'Error saving QR code: $e');
+        AppSnackbar.error(context, AppHelper.translate("error_saving_qr", args: [e.toString()]));
       }
     } finally {
       isLoading.value = false;

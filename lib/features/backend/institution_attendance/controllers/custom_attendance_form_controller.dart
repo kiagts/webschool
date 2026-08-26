@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/models/institution_attendance/custom_attendance_session_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 import '../../../../utils/services/academy_service.dart';
@@ -168,7 +169,7 @@ class CustomAttendanceFormController extends GetxController {
       }
     } catch (e) {
       debugPrint('Error saving custom attendance: $e');
-      if (context.mounted) AppSnackbar.error(context, 'Gagal menyimpan data.');
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate("failed_to_save_data"));
     } finally {
       isSaving.value = false;
     }

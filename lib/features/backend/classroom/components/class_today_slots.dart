@@ -740,7 +740,7 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
       );
     }
 
-    if (slot.status == 'Already Set' && slot.attendanceStats != null) {
+    if (slot.status == AppHelper.translate("already_set") && slot.attendanceStats != null) {
       final stats = slot.attendanceStats!;
       return Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1000,7 +1000,7 @@ class ClassTodaySlotsController extends GetxController {
           final matchingAttendance = dailyAttendance.firstWhereOrNull((att) => att.subjectId == rawSlot.subjectId && (att.slotNumbers?.contains(i) ?? false));
 
           if (matchingAttendance != null) {
-            slotStatus = 'Already Set';
+            slotStatus = AppHelper.translate("already_set");
             if (matchingAttendance.dateTime is Timestamp) {
               attendanceTime = (matchingAttendance.dateTime as Timestamp).toDate();
             }

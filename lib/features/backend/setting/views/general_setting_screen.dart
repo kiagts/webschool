@@ -284,8 +284,7 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
           ),
           subtitle: Padding(
             padding: const EdgeInsets.only(top: 3.0),
-            child: Text(
-              'Enable if your institution supports Regular and Remote learning paths.',
+            child: Text(AppHelper.translate("enable_if_institution_supports_learning_paths"),
               style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12),
             ),
           ),

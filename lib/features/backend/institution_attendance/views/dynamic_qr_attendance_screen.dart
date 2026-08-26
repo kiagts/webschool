@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:kiosk_mode/kiosk_mode.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import '../controllers/dynamic_qr_attendance_controller.dart';
 
 class DynamicQrAttendanceScreen extends StatefulWidget {
@@ -139,8 +140,7 @@ class _DynamicQrAttendanceScreenState extends State<DynamicQrAttendanceScreen> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: isLandscape ? CrossAxisAlignment.start : CrossAxisAlignment.center,
       children: [
-        Text(
-          "SCAN UNTUK\nABSENSI",
+        Text(AppHelper.translate("scan_for_attendance"),
           textAlign: isLandscape ? TextAlign.left : TextAlign.center,
           style: TextStyle(
             fontSize: isLandscape ? 48 : 40,
@@ -151,8 +151,7 @@ class _DynamicQrAttendanceScreenState extends State<DynamicQrAttendanceScreen> {
           ),
         ),
         const SizedBox(height: 16),
-        Text(
-          "Arahkan kamera ke QR Code ini",
+        Text(AppHelper.translate("point_camera_to_qr"),
           textAlign: isLandscape ? TextAlign.left : TextAlign.center,
           style: TextStyle(
             color: Theme.of(context).disabledColor,

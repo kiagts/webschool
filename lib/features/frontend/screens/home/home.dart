@@ -107,7 +107,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 child: Jumbotron(
                   bannerTitle: settings['banner_title'] ?? 'Media Sekolah',
-                  bannerSubtitle: settings['banner_subtitle'] ?? 'Digitalize Your School',
+                  bannerSubtitle: settings['banner_subtitle'] ?? AppHelper.translate("digitalize_your_school"),
                   bannerSubtitle2: settings['banner_subtitle2'] ?? 'for Modernization',
                   bannerImageUrl: settings['banner_image'] ?? '',
                 ),
@@ -203,9 +203,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                   FeatureBlockModel(
                                     id: '1',
                                     blocks: [
-                                      BlockItem(id: '1', title: 'Hardware . Software . We Care', description: 'Comprehensive solutions for modern education.', image: ''),
-                                      BlockItem(id: '2', title: 'Interactive Learning', description: 'Engage students with digital tools.', image: ''),
-                                      BlockItem(id: '3', title: 'AI Powered', description: 'Smart analytics for better growth.', image: ''),
+                                      BlockItem(id: '1', title: 'Hardware . Software . We Care', description: AppHelper.translate("comprehensive_solutions_modern_edu"), image: ''),
+                                      BlockItem(id: '2', title: 'Interactive Learning', description: AppHelper.translate("engage_students_digital_tools"), image: ''),
+                                      BlockItem(id: '3', title: AppHelper.translate("ai_powered"), description: 'Smart analytics for better growth.', image: ''),
                                     ],
                                   ),
                                 ];

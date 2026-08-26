@@ -120,7 +120,7 @@ class PollingDetailController extends GetxController {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          "Visi & Misi",
+                          AppHelper.translate("vision_and_mission"),
                           style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: textMain),
                         ),
                         const SizedBox(height: 12),
@@ -179,12 +179,12 @@ class PollingDetailController extends GetxController {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    "Security Token",
+                    AppHelper.translate("security_token"),
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: textMain, letterSpacing: -0.2),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    "Masukkan token keamanan dari petugas untuk membuka akses scanner.",
+                    AppHelper.translate("enter_security_token_officer"),
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12, color: textSub, height: 1.5),
                   ),
@@ -218,7 +218,7 @@ class PollingDetailController extends GetxController {
                                 Icon(Remix.error_warning_line, size: 14, color: roseSoft),
                                 const SizedBox(width: 4),
                                 Text(
-                                  "Token tidak valid!",
+                                  AppHelper.translate("invalid_token"),
                                   style: TextStyle(color: roseSoft, fontSize: 12, fontWeight: FontWeight.bold),
                                 ),
                               ],
@@ -237,7 +237,8 @@ class PollingDetailController extends GetxController {
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                             side: BorderSide(color: borderColor),
                           ),
-                          child: Text(AppHelper.translate("cancel_id"),
+                          child: Text(
+                            AppHelper.translate("cancel_id"),
                             style: TextStyle(color: textSub, fontWeight: FontWeight.w600, fontSize: 13),
                           ),
                         ),
@@ -256,10 +257,10 @@ class PollingDetailController extends GetxController {
                           backgroundColor: primarySoft,
                           borderRadius: BorderRadius.circular(12),
                           padding: const EdgeInsets.symmetric(vertical: 14),
-                          builder: (isHovered) => const Center(
+                          builder: (isHovered) => Center(
                             child: Text(
-                              "Verifikasi",
-                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                              AppHelper.translate("verify_label"),
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                             ),
                           ),
                         ),

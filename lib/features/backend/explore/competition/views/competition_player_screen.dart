@@ -522,8 +522,7 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
               padding: const EdgeInsets.fromLTRB(24, 20, 24, 10),
               child: Row(
                 children: [
-                  Text(
-                    'Data Fragments',
+                  Text(AppHelper.translate("data_fragments"),
                     style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _isDark ? Colors.white : Colors.black87),
                   ),
                   const Spacer(),
@@ -702,8 +701,7 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
                 const SizedBox(height: 16),
                 Text(AppHelper.translate("transmit_data_confirm"), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
-                Text(
-                  'Ensure all fragments are answered. Once transmitted, you cannot return to this terminal.',
+                Text(AppHelper.translate("ensure_all_fragments_answered"),
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor),
                 ),

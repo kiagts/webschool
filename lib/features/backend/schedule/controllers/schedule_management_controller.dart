@@ -148,8 +148,8 @@ class ScheduleManagementController extends GetxController {
       final Map<String, int> classColIndexMap = {for (int i = 0; i < classes.length; i++) classes[i]: i};
 
       if (classes.isEmpty) {
-        classes.value = ['Default Class'];
-        classrooms.value = {'default': ClassroomModel(id: 'default', name: 'Default Class', runningYear: runningYear)};
+        classes.value = [AppHelper.translate("default_class")];
+        classrooms.value = {'default': ClassroomModel(id: 'default', name: AppHelper.translate("default_class"), runningYear: runningYear)};
         classColIndexMap['Default Class'] = 0;
       }
 
@@ -535,7 +535,7 @@ class ScheduleManagementController extends GetxController {
     if (isLoadingOperation.value) return;
 
     isLoadingOperation.value = true;
-    operationStatus.value = "Analyzing existing schedule and filling gaps...";
+    operationStatus.value = AppHelper.translate("analyzing_schedule_filling_gaps");
 
     await Future.delayed(const Duration(milliseconds: 250));
 

@@ -238,7 +238,7 @@ class ExamMonitorController extends GetxController {
 
   Future<void> markExamAsDone(BuildContext context, String resultId) async {
     try {
-      await _forceSubmitAndGradeExam(context, resultId, ExamResultStatus.submitted, "Diselesaikan manual oleh pengawas.");
+      await _forceSubmitAndGradeExam(context, resultId, ExamResultStatus.submitted, AppHelper.translate("completed_manually_by_proctor"));
       showSnackBar(context, AppHelper.translate('exam_marked_done_success'));
     } catch (e) {
       showSnackBar(context, 'Gagal menandai selesai: $e', isError: true);
@@ -252,9 +252,9 @@ class ExamMonitorController extends GetxController {
         'status': examResultStatusRequest(ExamResultStatus.pending),
         'finishAt': FieldValue.delete(),
         'isPaused': false,
-        'proctorMessage': "Akses ujian dibuka kembali. Silakan lanjutkan.",
+        'proctorMessage': AppHelper.translate("exam_access_reopened_continue"),
       });
-      showSnackBar(context, 'Akses ujian berhasil dibuka kembali (Waktu dilanjutkan).');
+      showSnackBar(context, AppHelper.translate("exam_access_reopened_time_resumed"));
     } catch (e) {
       showSnackBar(context, 'Gagal membuka akses ujian: $e', isError: true);
     }
@@ -274,11 +274,11 @@ class ExamMonitorController extends GetxController {
       // Validasi ketat di Backend
       if (!isAdmin) {
         if (!hasTechnicalRights(classId)) {
-          showSnackBar(context, 'Anda tidak memiliki hak akses teknis di kelas ini.', isError: true);
+          showSnackBar(context, AppHelper.translate("no_technical_access_in_class"), isError: true);
           return;
         }
         if (isScheduleEnded) {
-          showSnackBar(context, 'Akses ditolak: Waktu ujian untuk kelas ini sudah berakhir.', isError: true);
+          showSnackBar(context, AppHelper.translate("access_denied_exam_time_ended"), isError: true);
           return;
         }
       }
@@ -313,11 +313,11 @@ class ExamMonitorController extends GetxController {
       // Validasi ketat di Backend
       if (!isAdmin) {
         if (!hasTechnicalRights(classId)) {
-          showSnackBar(context, 'Anda tidak memiliki hak akses teknis di kelas ini.', isError: true);
+          showSnackBar(context, AppHelper.translate("no_technical_access_in_class"), isError: true);
           return;
         }
         if (isScheduleEnded) {
-          showSnackBar(context, 'Akses ditolak: Waktu ujian untuk kelas ini sudah berakhir.', isError: true);
+          showSnackBar(context, AppHelper.translate("access_denied_exam_time_ended"), isError: true);
           return;
         }
       }
@@ -419,7 +419,7 @@ class ExamMonitorController extends GetxController {
         'passingStatus': examPassingStatusRequest(passingStatus),
       });
 
-      if (showSnack) showSnackBar(context, 'Berhasil melakukan sinkronisasi nilai.');
+      if (showSnack) showSnackBar(context, AppHelper.translate("successfully_synced_scores"));
     } catch (e) {
       if (showSnack) showSnackBar(context, 'Gagal sinkronisasi: $e', isError: true);
     }
@@ -428,7 +428,7 @@ class ExamMonitorController extends GetxController {
   Future<void> bulkResyncClassScores(BuildContext context, String classId) async {
     if (isResyncing.value) return;
     if (!hasAcademicRights(classId)) {
-      showSnackBar(context, 'Anda tidak memiliki hak akademik di kelas ini.', isError: true);
+      showSnackBar(context, AppHelper.translate("no_academic_rights_in_class"), isError: true);
       return;
     }
 
@@ -436,7 +436,7 @@ class ExamMonitorController extends GetxController {
     try {
       final resultsSnapshot = await dbRefs.examResultsRef.where('examId', isEqualTo: examId).where('classroomId', isEqualTo: classId).get();
       if (resultsSnapshot.docs.isEmpty) {
-        showSnackBar(context, 'Belum ada data nilai di kelas ini.', isError: true);
+        showSnackBar(context, AppHelper.translate("no_score_data_in_class"), isError: true);
         return;
       }
 
@@ -550,7 +550,7 @@ class ExamMonitorController extends GetxController {
                     ),
                   ),
                   pw.SizedBox(height: 24),
-                  _buildPdfToken('END TOKEN', currentExam.endToken),
+                  _buildPdfToken(AppHelper.translate("end_token_caps"), currentExam.endToken),
                 ],
               ),
               pw.Spacer(),
@@ -600,8 +600,7 @@ class ExamMonitorController extends GetxController {
               height: 140,
               width: 140,
               alignment: pw.Alignment.center,
-              child: pw.Text(
-                'NOT SET',
+              child: pw.Text(AppHelper.translate("not_set_caps"),
                 style: pw.TextStyle(fontSize: 18, color: PdfColors.red, fontWeight: pw.FontWeight.bold),
               ),
             ),
@@ -755,7 +754,7 @@ class ExamMonitorController extends GetxController {
           _setCell(sheet, 1, currentRow, student.name ?? '-', baseStyle.copyWith(horizontalAlignVal: excel_package.HorizontalAlign.Left));
 
           if (result == null) {
-            _setCell(sheet, 2, currentRow, "BELUM MULAI", alertStyle);
+            _setCell(sheet, 2, currentRow, AppHelper.translate("not_started_caps"), alertStyle);
             _setCell(sheet, 3, currentRow, "-", baseStyle);
             for (int c = 4; c < columns.length; c++) _setCell(sheet, c, currentRow, "-", baseStyle);
           } else {
@@ -816,7 +815,7 @@ class ExamMonitorController extends GetxController {
         }
       }
 
-      showSnackBar(context, "Export Laporan Excel Berhasil!");
+      showSnackBar(context, AppHelper.translate("export_excel_report_success"));
     } catch (e) {
       showSnackBar(context, "Export Gagal: $e", isError: true);
     } finally {

@@ -191,8 +191,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  'Community Forum',
+                                Text(AppHelper.translate("community_forum"),
                                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: -0.5, color: theme.colorScheme.onSurface),
                                 ),
                                 const SizedBox(height: 4),

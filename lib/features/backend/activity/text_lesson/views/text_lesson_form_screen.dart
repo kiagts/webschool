@@ -489,7 +489,7 @@ class _TextLessonFormScreenState extends State<TextLessonFormScreen> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            controller.aiPdfFileName.value ?? 'Attach PDF as reference (Optional)',
+                            controller.aiPdfFileName.value ?? AppHelper.translate("attach_pdf_reference"),
                             style: TextStyle(fontSize: 12, color: controller.aiPdfFileName.value != null ? primaryColor : textSub),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -591,8 +591,7 @@ class _TextLessonFormScreenState extends State<TextLessonFormScreen> {
                   children: [
                     Icon(Remix.translate_2, size: 16, color: primaryColor),
                     const SizedBox(width: 8),
-                    Text(
-                      'Smart Translation',
+                    Text(AppHelper.translate("smart_translation"),
                       style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: textMain),
                     ),
                   ],

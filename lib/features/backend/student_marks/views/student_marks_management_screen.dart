@@ -175,7 +175,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                 ),
                 const SizedBox(height: 20),
                 Text(
-                  "SCORE",
+                  AppHelper.translate("score_caps"),
                   style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: theme.disabledColor),
                 ),
                 const SizedBox(height: 6),
@@ -222,7 +222,8 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                   children: [
                     TextButton(
                       onPressed: () => Navigator.pop(context),
-                      child: Text(AppHelper.translate("cancel"),
+                      child: Text(
+                        AppHelper.translate("cancel"),
                         style: TextStyle(color: theme.disabledColor, fontSize: 12, fontWeight: FontWeight.w500),
                       ),
                     ),
@@ -252,8 +253,8 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                           AppSnackbar.error(context, "Failed to update score.");
                         }
                       },
-                      child: const Text(
-                        "Save Changes",
+                      child: Text(
+                        AppHelper.translate("save_changes"),
                         style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500),
                       ),
                     ),
@@ -1067,7 +1068,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Student Marks Management',
+                AppHelper.translate("student_marks_management"),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
               ),
               const SizedBox(height: 2),
@@ -1106,13 +1107,13 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                   borderRadius: BorderRadius.circular(8),
                   boxShadow: [BoxShadow(color: _primarySoft.withOpacity(0.3), blurRadius: 6, offset: const Offset(0, 2))],
                 ),
-                child: const Row(
+                child: Row(
                   children: [
-                    Icon(Remix.add_line, size: 14, color: Colors.white),
-                    SizedBox(width: 6),
+                    const Icon(Remix.add_line, size: 14, color: Colors.white),
+                    const SizedBox(width: 6),
                     Text(
-                      "Add Mark",
-                      style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w500),
+                      AppHelper.translate("add_mark"),
+                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w500),
                     ),
                   ],
                 ),
@@ -1137,7 +1138,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Student Marks',
+                    AppHelper.translate("student_marks"),
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
                   ),
                   const SizedBox(height: 2),
@@ -1461,7 +1462,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                           width: 60,
                           child: Center(
                             child: Text(
-                              'TOTAL',
+                              AppHelper.translate("total_caps"),
                               style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: theme.disabledColor),
                             ),
                           ),
@@ -1469,7 +1470,8 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                         SizedBox(
                           width: 80,
                           child: Center(
-                            child: Text(AppHelper.translate("trend_label"),
+                            child: Text(
+                              AppHelper.translate("trend_label"),
                               style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: theme.disabledColor, letterSpacing: 0.8),
                             ),
                           ),
@@ -1493,7 +1495,10 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(fontWeight: FontWeight.w500, fontSize: 11, color: _primarySoft),
                                       ),
-                                      Text(AppHelper.translate("weight_max_format", args: [mark.weight.toInt().toString(), mark.maxScore.toInt().toString()]), style: TextStyle(fontSize: 8, color: theme.disabledColor)),
+                                      Text(
+                                        AppHelper.translate("weight_max_format", args: [mark.weight.toInt().toString(), mark.maxScore.toInt().toString()]),
+                                        style: TextStyle(fontSize: 8, color: theme.disabledColor),
+                                      ),
                                     ],
                                   ),
                                 ),

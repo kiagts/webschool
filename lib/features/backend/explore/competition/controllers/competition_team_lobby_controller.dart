@@ -82,14 +82,14 @@ class CompetitionTeamLobbyController extends GetxController {
         final participant = CompetitionParticipantModel.fromFirestore(partSnap);
 
         if (!teamSnap.exists) {
-          transactionError = 'Data regu tidak ditemukan.';
+          transactionError = AppHelper.translate("squad_data_not_found");
           return;
         }
         final team = CompetitionTeamModel.fromFirestore(teamSnap);
 
         final hasTeamInStage = participant.assignedTeams?.any((t) => t.stageId == stageId) ?? false;
         if (hasTeamInStage) {
-          transactionError = 'Anda sudah bergabung dalam regu untuk operasi ini.';
+          transactionError = AppHelper.translate("already_joined_squad_operation");
           return;
         }
 
@@ -107,7 +107,7 @@ class CompetitionTeamLobbyController extends GetxController {
           return;
         }
         if (members.contains(participantId)) {
-          transactionError = 'Anda sudah berada di dalam regu ini.';
+          transactionError = AppHelper.translate("already_in_this_squad");
           return;
         }
 
@@ -146,11 +146,11 @@ class CompetitionTeamLobbyController extends GetxController {
 
       if (context.mounted) {
         context.pop();
-        _showCustomDialog(context, 'SQUAD JOINED', 'Berhasil bergabung dengan regu.', isSuccess: true);
+        _showCustomDialog(context, 'SQUAD JOINED', AppHelper.translate("successfully_joined_squad"), isSuccess: true);
       }
     } catch (e) {
       if (context.mounted) {
-        _showCustomDialog(context, 'Access Denied', e.toString().replaceAll('Exception: ', ''));
+        _showCustomDialog(context, AppHelper.translate("access_denied"), e.toString().replaceAll('Exception: ', ''));
       }
     } finally {
       isLoading.value = false;

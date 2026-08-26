@@ -163,8 +163,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
-                                      'Global Explore',
+                                    Text(AppHelper.translate("global_explore"),
                                       style: TextStyle(
                                         fontSize: 16,
                                         fontWeight: FontWeight.w600,
@@ -173,8 +172,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                       ),
                                     ),
                                     const SizedBox(height: 4),
-                                    Text(
-                                      'Discover public competitions, online exams, e-books, and premium courses',
+                                    Text(AppHelper.translate("discover_public_competitions"),
                                       style: TextStyle(
                                         fontSize: 12,
                                         color: theme.disabledColor,

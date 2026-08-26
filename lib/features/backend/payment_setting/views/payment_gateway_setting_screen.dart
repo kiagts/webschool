@@ -71,7 +71,7 @@ class _PaymentGatewaySettingScreenState extends State<PaymentGatewaySettingScree
                     _InfoBanner(
                       icon: Remix.shield_check_line,
                       color: _paypalColor,
-                      message: 'Enable the gateways you want to accept payments through.',
+                      message: AppHelper.translate("enable_gateways_accept_payments"),
                     ),
                     const SizedBox(height: 14),
                   ],
@@ -79,14 +79,14 @@ class _PaymentGatewaySettingScreenState extends State<PaymentGatewaySettingScree
                   // Gateway cards ──────────────────────────────────────────
                   _GatewayCard(
                     title: 'PayPal',
-                    subtitle: 'Global online payments',
+                    subtitle: AppHelper.translate("global_online_payments"),
                     icon: Remix.paypal_fill,
                     accentColor: _paypalColor,
                     isEnabled: controller.paypalEnabled,
                     isTestMode: controller.paypalSandbox,
                     isDesktop: isDesktop,
                     children: [
-                      _field('Client ID', controller.paypalClientIdController),
+                      _field(AppHelper.translate("client_id"), controller.paypalClientIdController),
                       _field('Secret Key', controller.paypalSecretController, obscure: true),
                     ],
                   ),
@@ -122,7 +122,7 @@ class _PaymentGatewaySettingScreenState extends State<PaymentGatewaySettingScree
 
                   _GatewayCard(
                     title: 'Paystack',
-                    subtitle: 'Africa-first payment platform',
+                    subtitle: AppHelper.translate("africa_first_payment_platform"),
                     icon: Remix.secure_payment_fill,
                     accentColor: _paystackColor,
                     isEnabled: controller.paystackEnabled,
@@ -144,13 +144,13 @@ class _PaymentGatewaySettingScreenState extends State<PaymentGatewaySettingScree
                     isDesktop: isDesktop,
                     children: [
                       _field('Merchant ID', controller.midtransMerchantIdController),
-                      _field('Client Key', controller.midtransClientKeyController),
+                      _field(AppHelper.translate("client_key"), controller.midtransClientKeyController),
                       _field('Server Key', controller.midtransServerKeyController, obscure: true),
                     ],
                   ),
 
                   _GatewayCard(
-                    title: 'Bank Transfer',
+                    title: AppHelper.translate("bank_transfer"),
                     subtitle: 'Virtual account & direct transfer',
                     icon: Remix.bank_fill,
                     accentColor: _bankColor,
@@ -162,7 +162,7 @@ class _PaymentGatewaySettingScreenState extends State<PaymentGatewaySettingScree
 
                   _GatewayCard(
                     title: 'Offline / Manual Payment',
-                    subtitle: 'Cash & receipt uploads',
+                    subtitle: AppHelper.translate("cash_receipt_uploads"),
                     icon: Remix.hand_coin_fill,
                     accentColor: _offlineColor,
                     isEnabled: controller.offlineEnabled,
@@ -282,8 +282,8 @@ class _PaymentGatewaySettingScreenState extends State<PaymentGatewaySettingScree
                       ],
                     ),
                     const SizedBox(height: 12),
-                    _field('Bank Code', codeCtrl, hint: 'e.g. BCA, MANDIRI'),
-                    _field('Account Number', numCtrl),
+                    _field(AppHelper.translate("bank_code"), codeCtrl, hint: 'e.g. BCA, MANDIRI'),
+                    _field(AppHelper.translate("account_number_label"), numCtrl),
                     _field('Holder Name', holderCtrl),
                   ],
                 ),
@@ -308,8 +308,7 @@ class _PaymentGatewaySettingScreenState extends State<PaymentGatewaySettingScree
               children: [
                 Icon(Remix.add_line, size: 14, color: _bankColor),
                 const SizedBox(width: 6),
-                Text(
-                  'Add Bank Account',
+                Text(AppHelper.translate("add_bank_account"),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -553,16 +552,14 @@ class _TestModeRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Sandbox / Test Mode',
+                  Text(AppHelper.translate("sandbox_test_mode"),
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
                       color: theme.colorScheme.onSurface,
                     ),
                   ),
-                  Text(
-                    'No real charges applied',
+                  Text(AppHelper.translate("no_real_charges_applied"),
                     style: TextStyle(fontSize: 10, color: theme.disabledColor),
                   ),
                 ],

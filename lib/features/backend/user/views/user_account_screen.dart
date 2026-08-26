@@ -135,7 +135,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
               context,
               controller: userFormController.addressController,
               label: AppHelper.translate('address'),
-              hint: "Enter your full address...",
+              hint: AppHelper.translate("enter_full_address_hint"),
               inputBg: inputBg,
               textSub: textSub,
             ),
@@ -172,7 +172,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
             _buildSectionHeader(
               context,
               title: "Security & Password",
-              subtitle: "Change your password to secure your account.",
+              subtitle: AppHelper.translate("change_password_secure_account"),
               icon: Remix.shield_keyhole_line,
               textMain: textMain,
               textSub: textSub,
@@ -183,7 +183,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
               context,
               controller: userFormController.newPasswordController,
               label: "New Password",
-              hint: "Enter new secure password",
+              hint: AppHelper.translate("enter_new_secure_password"),
               isPassword: true,
               inputBg: inputBg,
               textSub: textSub,
@@ -193,7 +193,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
             _buildModernTextField(
               context,
               controller: userFormController.confirmPasswordController,
-              label: "Confirm Password",
+              label: AppHelper.translate("confirm_password"),
               hint: "Re-enter new password",
               isPassword: true,
               inputBg: inputBg,
@@ -219,8 +219,8 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
             // --- Section 3: Biometric ---
             _buildSectionHeader(
               context,
-              title: "Biometric Authentication",
-              subtitle: "Data wajah digunakan untuk absensi mandiri dan akses cepat.",
+              title: AppHelper.translate("biometric_authentication"),
+              subtitle: AppHelper.translate("face_data_used_for_self_attendance"),
               icon: Remix.fingerprint_line,
               textMain: textMain,
               textSub: textSub,
@@ -276,18 +276,15 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                                 _buildStatusBadge(faceData.status),
                                 const SizedBox(height: 8),
                                 if (isConfirmed)
-                                  Text(
-                                    "Dikonfirmasi Admin. Tidak dapat diubah.",
+                                  Text(AppHelper.translate("confirmed_by_admin_cannot_change"),
                                     style: TextStyle(fontSize: 11, color: const Color(0xFF51C790), fontWeight: FontWeight.w500),
                                   )
                                 else if (faceData.status == FaceStatus.rejected)
-                                  Text(
-                                    "Pendaftaran ditolak. Silakan rekam ulang.",
+                                  Text(AppHelper.translate("registration_rejected_please_rerecord"),
                                     style: TextStyle(fontSize: 11, color: Colors.redAccent, fontWeight: FontWeight.w500),
                                   )
                                 else
-                                  Text(
-                                    "Menunggu review admin.",
+                                  Text(AppHelper.translate("waiting_for_admin_review"),
                                     style: TextStyle(fontSize: 11, color: textSub, fontWeight: FontWeight.w500),
                                   ),
                               ],
@@ -314,8 +311,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                               children: [
                                 Icon(Remix.scan_2_line, color: isDark ? Colors.blueAccent : Colors.blue.shade700, size: 16),
                                 const SizedBox(width: 8),
-                                Text(
-                                  "Uji Coba",
+                                Text(AppHelper.translate("trial_label"),
                                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: isDark ? Colors.blueAccent : Colors.blue.shade700),
                                 ),
                               ],
@@ -354,8 +350,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                                   children: [
                                     Icon(Remix.lock_line, color: textSub, size: 16),
                                     const SizedBox(width: 8),
-                                    Text(
-                                      "Terkunci",
+                                    Text(AppHelper.translate("locked_label"),
                                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textSub),
                                     ),
                                   ],

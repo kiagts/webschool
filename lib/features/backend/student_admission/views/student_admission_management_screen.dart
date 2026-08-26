@@ -133,8 +133,8 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                         Navigator.pop(context);
                         controller.syncSelectedRecords(syncName: syncName, syncImage: syncImage, syncClass: syncClass);
                       },
-                      child: const Text(
-                        'Mulai Sinkronisasi',
+                      child: Text(
+                        AppHelper.translate("start_sync"),
                         style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                       ),
                     ),
@@ -254,7 +254,7 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  "Admission Records",
+                                  AppHelper.translate("admission_records"),
                                   style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, fontSize: 16),
                                 ),
                                 const SizedBox(height: 2),
@@ -447,8 +447,8 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                 const Icon(Remix.file_excel_2_line, color: Colors.white, size: 16),
                 if (!isMobile) ...[
                   const SizedBox(width: 6),
-                  const Text(
-                    "Export",
+                  Text(
+                    AppHelper.translate("export_label"),
                     style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                   ),
                 ],
@@ -529,7 +529,7 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                           ),
                           const SizedBox(width: 12),
                           Text(
-                            "Filter by Class",
+                            AppHelper.translate("filter_by_class"),
                             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: controller.selectedClassroom.value != null ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
                           ),
                         ],
@@ -547,7 +547,7 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                           ),
                           const SizedBox(width: 12),
                           Text(
-                            "Filter by Year",
+                            AppHelper.translate("filter_by_year"),
                             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: controller.selectedRunningYear.value != null ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
                           ),
                         ],
@@ -565,7 +565,7 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                           ),
                           const SizedBox(width: 12),
                           Text(
-                            "Filter by Status",
+                            AppHelper.translate("filter_by_status"),
                             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: controller.selectedAdmissionStatus.value != null ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
                           ),
                         ],
@@ -607,8 +607,8 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                             child: const Icon(EvaIcons.refreshOutline, size: 16, color: Colors.redAccent),
                           ),
                           const SizedBox(width: 12),
-                          const Text(
-                            "Reset Filters",
+                          Text(
+                            AppHelper.translate("reset_filters"),
                             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.redAccent),
                           ),
                         ],
@@ -646,8 +646,8 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
               const Icon(EvaIcons.plus, color: Colors.white, size: 16),
               if (!isMobile) ...[
                 const SizedBox(width: 6),
-                const Text(
-                  "Add Record",
+                Text(
+                  AppHelper.translate("add_record"),
                   style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                 ),
               ],
@@ -862,12 +862,12 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                         value: 'transfer',
                         height: 38,
                         child: Row(
-                          children: const [
-                            Icon(Remix.arrow_left_right_line, size: 16, color: Colors.blueAccent),
-                            SizedBox(width: 10),
+                          children: [
+                            const Icon(Remix.arrow_left_right_line, size: 16, color: Colors.blueAccent),
+                            const SizedBox(width: 10),
                             Text(
-                              'Transfer Kelas',
-                              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Colors.blueAccent),
+                              AppHelper.translate("transfer_class"),
+                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Colors.blueAccent),
                             ),
                           ],
                         ),
@@ -891,12 +891,12 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                         value: 'terminate',
                         height: 38,
                         child: Row(
-                          children: const [
-                            Icon(Remix.forbid_line, size: 16, color: Colors.orange),
-                            SizedBox(width: 10),
+                          children: [
+                            const Icon(Remix.forbid_line, size: 16, color: Colors.orange),
+                            const SizedBox(width: 10),
                             Text(
-                              'Terminate',
-                              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Colors.orange),
+                              AppHelper.translate("terminate_label"),
+                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Colors.orange),
                             ),
                           ],
                         ),
@@ -906,12 +906,12 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                         value: 'activate',
                         height: 38,
                         child: Row(
-                          children: const [
-                            Icon(Remix.checkbox_circle_line, size: 16, color: Colors.green),
-                            SizedBox(width: 10),
+                          children: [
+                            const Icon(Remix.checkbox_circle_line, size: 16, color: Colors.green),
+                            const SizedBox(width: 10),
                             Text(
-                              'Activate',
-                              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Colors.green),
+                              AppHelper.translate("activate_label"),
+                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Colors.green),
                             ),
                           ],
                         ),
@@ -931,7 +931,7 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
       context: ctx,
       title: 'Hapus Terpilih',
       content: 'Apakah Anda yakin menghapus ${controller.selectedAdmissions.length} data yang dicentang?',
-      confirmText: 'Hapus',
+      confirmText: AppHelper.translate("delete_id"),
       cancelText: 'Batal',
       onConfirm: () async => await controller.bulkDeleteSelected(ctx),
     );

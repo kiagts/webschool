@@ -141,8 +141,7 @@ class _AboutScreenState extends State<AboutScreen> with SingleTickerProviderStat
                       ),
                       const SizedBox(height: 12),
                       // Tagline (Static or Dynamic)
-                      Text(
-                        "Excellence in Education",
+                      Text(AppHelper.translate("excellence_in_education"),
                         style: TextStyle(
                           fontSize: 18,
                           color: Colors.white.withOpacity(0.8),

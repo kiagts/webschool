@@ -136,8 +136,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Teacher Dashboard',
+        Text(AppHelper.translate("teacher_dashboard"),
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w600,
@@ -146,8 +145,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
           ),
         ),
         const SizedBox(height: 4),
-        Text(
-          'Manage your academic classes and monitor student attendance',
+        Text(AppHelper.translate("manage_academic_classes"),
           style: TextStyle(fontSize: 12, color: theme.disabledColor, height: 1.4),
         ),
       ],
@@ -322,8 +320,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                 children: [
                   Icon(EvaIcons.clockOutline, color: softAccent, size: 10),
                   const SizedBox(width: 4),
-                  Text(
-                    "WAKTU SISTEM",
+                  Text(AppHelper.translate("system_time_label"),
                     style: TextStyle(color: softAccent, fontSize: 9, fontWeight: FontWeight.w600, letterSpacing: 0.5),
                   ),
                 ],
@@ -367,8 +364,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
             children: [
               Icon(Icons.qr_code_scanner_rounded, color: softAccent, size: 14),
               const SizedBox(width: 6),
-              Text(
-                "Buka Scanner",
+              Text(AppHelper.translate("open_scanner"),
                 style: TextStyle(color: softAccent, fontWeight: FontWeight.w500, fontSize: 11),
               ),
             ],
@@ -397,8 +393,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              "Quick Menu",
+            Text(AppHelper.translate("quick_menu"),
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
             ),
             const SizedBox(height: 12),

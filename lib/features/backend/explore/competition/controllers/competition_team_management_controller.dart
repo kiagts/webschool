@@ -6,6 +6,7 @@ import 'package:skulhub/models/marketplace/competition/competition_team_model.da
 import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_stage_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'dart:math';
 
@@ -355,7 +356,7 @@ class CompetitionTeamManagementController extends GetxController {
     } catch (e) {
       debugPrint('Error removing member: $e');
       if (context.mounted) {
-        AppSnackbar.error(context, 'Gagal mengeluarkan peserta.');
+        AppSnackbar.error(context, AppHelper.translate("failed_to_remove_participant"));
       }
     } finally {
       isLoading.value = false;
@@ -374,7 +375,7 @@ class CompetitionTeamManagementController extends GetxController {
       }
     } catch (e) {
       if (context.mounted) {
-        AppSnackbar.error(context, 'Gagal mengubah ketua.');
+        AppSnackbar.error(context, AppHelper.translate("failed_to_change_leader"));
       }
     } finally {
       isLoading.value = false;

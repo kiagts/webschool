@@ -12,6 +12,7 @@ import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/activity/assignment_grader_submission_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
@@ -134,7 +135,7 @@ class AssignmentGraderSubmissionController extends GetxController {
     }
 
     if (openAIClient == null) {
-      AppSnackbar.error(context, 'Grading system offline (API Key missing)');
+      AppSnackbar.error(context, AppHelper.translate("grading_system_offline_no_api_key"));
       return;
     }
 
@@ -178,7 +179,7 @@ class AssignmentGraderSubmissionController extends GetxController {
       }
 
       // Step B: Generate Grade (IN MEMORY)
-      loadingStatusText.value = "Consulting AI Rubric...";
+      loadingStatusText.value = AppHelper.translate("consulting_ai_rubric");
 
       final aiResult = await _generateFeedbackInternal(contentForAI);
       if (aiResult == null) {
@@ -186,7 +187,7 @@ class AssignmentGraderSubmissionController extends GetxController {
       }
 
       // Step C: Save to Firestore
-      loadingStatusText.value = "Finalizing Submission...";
+      loadingStatusText.value = AppHelper.translate("finalizing_submission");
       DocumentReference ref = _firestoreRef.assignmentGraderSubmissionsRef.doc();
 
       final finalSubmissionData = AssignmentGraderSubmissionModel(

@@ -167,7 +167,7 @@ class SlideDeckPreviewComponent extends StatelessWidget {
     final newSlide = SlideItem(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       title: 'New Slide',
-      description: 'Description here...',
+      description: AppHelper.translate("description_here_hint"),
       imagePosition: 'right',
     );
 
@@ -238,7 +238,7 @@ class SlideDeckPreviewComponent extends StatelessWidget {
                   ),
                   maxLength: 50,
                   maxNewLines: 2,
-                  placeholder: 'Enter slide title',
+                  placeholder: AppHelper.translate("enter_slide_title"),
                   editableTextKey: controller.titleEditableTextKeys[slide.id]!,
                 ),
               ),

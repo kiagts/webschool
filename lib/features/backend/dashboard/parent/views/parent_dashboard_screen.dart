@@ -74,12 +74,12 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Parent Dashboard',
+          AppHelper.translate("parent_dashboard"),
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: -0.5, color: theme.colorScheme.onSurface),
         ),
         const SizedBox(height: 4),
         Text(
-          'Monitor your children\'s academic progress and attendance',
+          AppHelper.translate("monitor_children_progress"),
           style: TextStyle(fontSize: 12, color: theme.disabledColor, height: 1.4),
         ),
       ],
@@ -513,7 +513,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
   // --- STATS GRIDS ---
   Widget _buildSummaryGrid({required int crossAxisCount}) {
     return Obx(() {
-      final childName = controller.selectedChild.value?.name?.split(' ')[0] ?? 'Child';
+      final childName = controller.selectedChild.value?.name?.split(' ')[0] ?? AppHelper.translate('child_label');
       final stats = [
         _StatData("$childName - ${AppHelper.translate('classes')}", controller.totalClassesSelectedDay.value.toString(), EvaIcons.bellOutline, const Color(0xFF6C91F2)),
         _StatData(AppHelper.translate('left_today'), controller.pendingClassesSelectedDay.value.toString(), EvaIcons.clockOutline, const Color(0xFF51C790)),
@@ -897,16 +897,32 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
   Widget _buildAttendanceBadge(String? status) {
     if (status == null || status.isEmpty) return const SizedBox.shrink();
     Color color = Theme.of(context).disabledColor;
-    if (status == 'present') color = const Color(0xFF51C790);
-    if (status == 'absent') color = const Color(0xFFFF7E84);
-    if (status == 'sick') color = const Color(0xFFF9AC53);
-    if (status == 'permission') color = const Color(0xFF6C91F2);
+
+    // Gunakan string dinamis jika memungkinkan, jika tidak andalkan map manual
+    String translateKey = status.toLowerCase();
+
+    if (status == 'present') {
+      color = const Color(0xFF51C790);
+      translateKey = 'present';
+    }
+    if (status == 'absent') {
+      color = const Color(0xFFFF7E84);
+      translateKey = 'absent';
+    }
+    if (status == 'sick') {
+      color = const Color(0xFFF9AC53);
+      translateKey = 'sick';
+    }
+    if (status == 'permission') {
+      color = const Color(0xFF6C91F2);
+      translateKey = 'permission';
+    }
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
       child: Text(
-        AppHelper.translate(status.toLowerCase()).toUpperCase(),
+        AppHelper.translate(translateKey).toUpperCase(),
         style: TextStyle(color: color, fontSize: 9, fontWeight: FontWeight.w600),
       ),
     );
@@ -1063,7 +1079,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                "Institution Attendance",
+                AppHelper.translate("institution_attendance"),
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
               ),
               Obx(() {
@@ -1103,7 +1119,6 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
 
               List<BarChartGroupData> barGroups = [];
               // Karena hanya 1 siswa, max value harian adalah 1 (Hanya hadir, sakit, dll)
-              double maxTotal = 1.0;
 
               for (int i = 1; i <= daysInMonth; i++) {
                 final dayData = data[i] ?? {};
@@ -1167,20 +1182,20 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
                         final dayData = data[day] ?? {};
                         final dateStr = DateFormat('dd MMM yyyy').format(DateTime(selectedMonth.year, selectedMonth.month, day));
 
-                        String statusStr = 'No Data';
+                        String statusStr = AppHelper.translate('no_data');
                         if ((dayData['present'] ?? 0) > 0)
-                          statusStr = 'Present';
+                          statusStr = AppHelper.translate('present');
                         else if ((dayData['late'] ?? 0) > 0)
-                          statusStr = 'Late';
+                          statusStr = AppHelper.translate('late_status');
                         else if ((dayData['absent'] ?? 0) > 0)
-                          statusStr = 'Absent';
+                          statusStr = AppHelper.translate('absent');
                         else if ((dayData['sick'] ?? 0) > 0)
-                          statusStr = 'Sick';
+                          statusStr = AppHelper.translate('sick_status');
                         else if ((dayData['permission'] ?? 0) > 0)
-                          statusStr = 'Permit';
+                          statusStr = AppHelper.translate('permission_status');
 
                         return BarTooltipItem(
-                          '$dateStr\nStatus: $statusStr',
+                          '$dateStr\n${AppHelper.translate('status_label_normal')} $statusStr',
                           TextStyle(color: Theme.of(context).colorScheme.surface, fontWeight: FontWeight.w400, fontSize: 10, height: 1.4),
                         );
                       },
@@ -1305,7 +1320,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
               return const SizedBox(height: 80, child: Center(child: LoadingAnimationWidget()));
             }
 
-            final data = snapshot.data ?? ActivityDetailResult(statusText: "error", statusColor: Colors.grey);
+            final data = snapshot.data ?? ActivityDetailResult(statusText: AppHelper.translate("error_label"), statusColor: Colors.grey);
 
             return Column(
               mainAxisSize: MainAxisSize.min,

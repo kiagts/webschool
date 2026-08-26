@@ -166,8 +166,7 @@ class _TransactionDetailModalState extends State<TransactionDetailModal> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          "Transaction Details",
+                        Text(AppHelper.translate("transaction_details_title"),
                           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                         ),
                         Text(

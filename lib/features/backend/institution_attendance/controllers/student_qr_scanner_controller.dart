@@ -12,6 +12,7 @@ import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/institution_attendance/attendance_record_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/app_service.dart';
 import 'package:skulhub/models/institution_attendance/institution_attendance_model.dart';
 import 'package:skulhub/models/institution_attendance/custom_attendance_session_model.dart';
@@ -232,12 +233,12 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
 
   String _getSuccessMessage(String mode, String rawStatus) {
     if (mode == 'checkin') {
-      if (rawStatus == 'late') return "Absen Masuk berhasil, tapi Anda Terlambat.";
-      return "Absen Masuk sukses. Tepat Waktu!";
+      if (rawStatus == 'late') return AppHelper.translate("check_in_success_but_late");
+      return AppHelper.translate("check_in_success_on_time");
     } else {
-      if (rawStatus == 'early') return "Absen Pulang sukses (Pulang Cepat).";
-      if (rawStatus == 'late_checkout') return "Absen Pulang sukses (Terlambat/Lembur).";
-      return "Absen Pulang sukses. Hati-hati di jalan!";
+      if (rawStatus == 'early') return AppHelper.translate("check_out_success_early");
+      if (rawStatus == 'late_checkout') return AppHelper.translate("check_out_success_late_overtime");
+      return AppHelper.translate("check_out_success_safe_trip");
     }
   }
 
@@ -261,7 +262,7 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
     } catch (e) {
       _showResultDialog(
         isSuccess: false,
-        title: "Gagal Memuat Data",
+        title: AppHelper.translate("failed_to_load_data"),
         message: e.toString().replaceAll('Exception: ', ''),
         buttonText: "Tutup",
         onConfirm: () {},
@@ -354,7 +355,7 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
     final endOfDay = Timestamp.fromDate(DateTime(_trueSchoolTime.year, _trueSchoolTime.month, _trueSchoolTime.day, 23, 59, 59));
 
     bool isHoliday = false;
-    String dailyTitle = 'Absensi Harian';
+    String dailyTitle = AppHelper.translate("daily_attendance_label");
     String holidayMessage = 'Today is Free!';
     String dailyDesc = 'Jadwal Rutin Sekolah';
 
@@ -379,10 +380,10 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
         isHoliday = true;
         dailyTitle = validSpecialCase.title ?? 'Holiday';
         holidayMessage = validSpecialCase.note ?? 'Today is Free!';
-        dailyDesc = validSpecialCase.description ?? 'Absensi Harian Ditiadakan';
+        dailyDesc = validSpecialCase.description ?? AppHelper.translate("daily_attendance_disabled");
       } else {
         isHoliday = false;
-        dailyTitle = validSpecialCase.title ?? 'Absensi Harian (Khusus)';
+        dailyTitle = validSpecialCase.title ?? AppHelper.translate("daily_attendance_special");
         dailyDesc = validSpecialCase.description ?? 'Jadwal Khusus Berlangsung Hari Ini';
       }
     } else {
@@ -481,7 +482,7 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
           AttendanceSessionUI(
             id: doc.id,
             title: event.title,
-            description: event.description.isNotEmpty ? event.description : 'Acara Tambahan',
+            description: event.description.isNotEmpty ? event.description : AppHelper.translate("additional_event"),
             isDaily: false,
             checkInTimeRange: ranges['in']!,
             checkOutTimeRange: ranges['out']!,
@@ -571,7 +572,7 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
         isSuccess: false,
         title: "Scan Gagal",
         message: e.toString().replaceAll('Exception: ', ''),
-        buttonText: "Coba Scan Lagi",
+        buttonText: AppHelper.translate("try_scan_again"),
         onConfirm: () async {
           try {
             await cameraController.start();
@@ -660,7 +661,7 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
 
       _showResultDialog(
         isSuccess: true,
-        title: "Absensi Berhasil",
+        title: AppHelper.translate("attendance_successful"),
         message: _getSuccessMessage(mode, rawStatus),
         buttonText: "Selesai",
         onConfirm: () async {
@@ -672,9 +673,9 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
       _playBeep(isSuccess: false);
       _showResultDialog(
         isSuccess: false,
-        title: "Gagal Menyimpan",
+        title: AppHelper.translate("failed_to_save"),
         message: e.toString().replaceAll('Exception: ', ''),
-        buttonText: "Coba Scan Lagi",
+        buttonText: AppHelper.translate("try_scan_again"),
         onConfirm: () async {
           try {
             await cameraController.start();

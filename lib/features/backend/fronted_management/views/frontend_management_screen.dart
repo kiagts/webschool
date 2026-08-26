@@ -60,8 +60,7 @@ class _FrontendManagementScreenState extends State<FrontendManagementScreen> wit
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Frontend Management',
+                Text(AppHelper.translate("frontend_management"),
                   style: TextStyle(
                     fontSize: ResponsiveBuilder.isDesktop(context) ? 20 : 18,
                     fontWeight: FontWeight.bold,
@@ -69,8 +68,7 @@ class _FrontendManagementScreenState extends State<FrontendManagementScreen> wit
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  'Manage and customize your institutional public landing pages',
+                Text(AppHelper.translate("manage_customize_public_pages"),
                   style: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor),
                 ),
               ],

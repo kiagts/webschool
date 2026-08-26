@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 import 'package:skulhub/models/institution_attendance/institution_attendance_model.dart';
@@ -90,7 +91,7 @@ class AttendanceSettingController extends GetxController {
       _populateFields();
     } catch (e) {
       debugPrint('Error fetching attendance rule: $e');
-      if (context.mounted) AppSnackbar.error(context, 'Gagal memuat pengaturan.');
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate("failed_to_load_settings_id"));
     } finally {
       isLoading.value = false;
     }
@@ -185,7 +186,7 @@ class AttendanceSettingController extends GetxController {
       if (context.mounted) AppSnackbar.success(context, 'Pengaturan absensi berhasil disimpan!');
     } catch (e) {
       debugPrint('Error saving rule: $e');
-      if (context.mounted) AppSnackbar.error(context, 'Gagal menyimpan pengaturan.');
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate("failed_to_save_settings"));
     } finally {
       isSaving.value = false;
     }

@@ -542,7 +542,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
     if (isStarting.value) return;
 
     if (!canInteractWithStage) {
-      _showWarning(context, 'Access Denied', 'Otorisasi ditolak. Anda tidak berhak melakukan deployment di operasi ini.');
+      _showWarning(context, AppHelper.translate("access_denied"), 'Otorisasi ditolak. Anda tidak berhak melakukan deployment di operasi ini.');
       return;
     }
 
@@ -1458,8 +1458,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                                           ),
                                         ),
                                         if (isMe)
-                                          Text(
-                                            'YOU',
+                                          Text(AppHelper.translate("you_caps"),
                                             style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: neonCyan, letterSpacing: 1.0),
                                           ),
                                       ],

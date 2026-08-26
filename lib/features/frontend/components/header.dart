@@ -92,8 +92,7 @@ class _HeaderState extends State<Header> {
               ? ImageWidget(
                   imageUrl: schoolSettingController.schoolSetting.value!.textLogo!,
                 )
-              : Text(
-                  "SkulHub",
+              : Text(AppHelper.translate("skulhub_brand"),
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w900,

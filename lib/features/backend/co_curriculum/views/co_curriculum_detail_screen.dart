@@ -342,7 +342,7 @@ class _CoCurriculumDetailScreenState extends State<CoCurriculumDetailScreen> wit
               alignment: Alignment.centerLeft, // Menghindari tombol merenggang secara penuh
               child: DynamicButton(
                 onTap: () {
-                  AppSnackbar.info(context, "Curriculum builder will be available soon.");
+                  AppSnackbar.info(context, AppHelper.translate("curriculum_builder_coming_soon"));
                 },
                 // Menggunakan warna solid tanpa opacity agar tidak kotor saat di-shadow
                 backgroundColor: Theme.of(context).primaryColor,
@@ -354,8 +354,8 @@ class _CoCurriculumDetailScreenState extends State<CoCurriculumDetailScreen> wit
                   children: [
                     const Icon(Remix.add_circle_line, color: Colors.white, size: 18),
                     const SizedBox(width: 8),
-                    const Text(
-                      "Add Learning Material",
+                    Text(
+                      AppHelper.translate("add_learning_material"),
                       style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                     ),
                   ],

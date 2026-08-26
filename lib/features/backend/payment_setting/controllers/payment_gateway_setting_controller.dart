@@ -110,7 +110,7 @@ class PaymentGatewaySettingController extends GetxController {
       // Offline
       offlineEnabled.value = model.offlineEnabled;
     } catch (e) {
-      AppSnackbar.error(context, 'Failed to load settings');
+      AppSnackbar.error(context, AppHelper.translate("failed_load_settings"));
     } finally {
       isLoading.value = false;
     }

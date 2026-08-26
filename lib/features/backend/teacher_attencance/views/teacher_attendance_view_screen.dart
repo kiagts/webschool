@@ -458,8 +458,7 @@ class _TeacherAttendanceViewScreenState extends State<TeacherAttendanceViewScree
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(
-                  "Distribution",
+                Text(AppHelper.translate("distribution_label"),
                   style: TextStyle(fontSize: isMobile ? 11 : 12, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface.withOpacity(0.8)),
                 ),
                 SizedBox(height: isMobile ? 8 : 12),

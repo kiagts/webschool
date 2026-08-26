@@ -61,7 +61,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
         iconTheme: IconThemeData(color: textMain),
         centerTitle: true,
         title: Text(
-          (widget.examId == null ? 'Create Online Exam' : 'Edit Online Exam').toUpperCase(),
+          (widget.examId == null ? AppHelper.translate("create_online_exam") : AppHelper.translate("edit_online_exam")).toUpperCase(),
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.5),
         ),
         leading: IconButton(
@@ -135,19 +135,19 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // 1. BASIC INFO SECTION
-        _buildSectionHeader('Basic Information', 'General details of the online exam', Remix.file_text_line, primaryColor, textMain, textSub),
+        _buildSectionHeader(AppHelper.translate("basic_information"), AppHelper.translate("general_details_online_exam"), Remix.file_text_line, primaryColor, textMain, textSub),
         const SizedBox(height: 24),
         _buildResponsiveRow(
           isMobile: isMobile,
           children: [
             Expanded(
               flex: 2,
-              child: _buildTextField(controller: controller.titleCtrl, label: 'Exam Title', textSub: textSub, inputBg: inputBg),
+              child: _buildTextField(controller: controller.titleCtrl, label: AppHelper.translate("exam_title"), textSub: textSub, inputBg: inputBg),
             ),
             const SizedBox(width: 16, height: 16),
             Expanded(
               flex: 1,
-              child: _buildTextField(controller: controller.codeCtrl, label: 'Exam Code', hint: 'Optional', textSub: textSub, inputBg: inputBg),
+              child: _buildTextField(controller: controller.codeCtrl, label: AppHelper.translate("exam_code"), hint: 'Optional', textSub: textSub, inputBg: inputBg),
             ),
           ],
         ),
@@ -245,8 +245,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                   () => Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        "Manage Pool",
+                      Text(AppHelper.translate("manage_pool"),
                         style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: textMain),
                       ),
                       const SizedBox(height: 2),
@@ -301,13 +300,13 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
             ),
             const SizedBox(width: 16, height: 16),
             Expanded(
-              child: _buildTokenField(controller: controller.endTokenCtrl, label: 'End Token', primaryColor: primaryColor, textSub: textSub, inputBg: inputBg),
+              child: _buildTokenField(controller: controller.endTokenCtrl, label: AppHelper.translate("end_token"), primaryColor: primaryColor, textSub: textSub, inputBg: inputBg),
             ),
             const SizedBox(width: 16, height: 16),
             Expanded(
               child: _buildTextField(
                 controller: controller.allowedTimeCtrl,
-                label: 'Allowed Submit Time',
+                label: AppHelper.translate("allowed_submit_time"),
                 hint: '0 for anytime',
                 isNumeric: true,
                 suffixText: "Mins",
@@ -340,7 +339,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
               Divider(height: 1, color: isDark ? Colors.white10 : Colors.grey.shade200, indent: 16, endIndent: 16),
               _buildFuturisticToggle(
                 title: 'Anti-Cheating',
-                subtitle: 'Detect suspicious activities',
+                subtitle: AppHelper.translate("detect_suspicious_activities"),
                 obsValue: controller.isSuspicionProtectionEnabled,
                 expandedInputCtrl: controller.suspiciousTolCtrl,
                 expandedInputHint: 'Tolerance (e.g. 5)',
@@ -351,8 +350,8 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
               ),
               Divider(height: 1, color: isDark ? Colors.white10 : Colors.grey.shade200, indent: 16, endIndent: 16),
               _buildFuturisticToggle(
-                title: 'AI Proctoring',
-                subtitle: 'Face & activity tracking via camera',
+                title: AppHelper.translate("ai_proctoring"),
+                subtitle: AppHelper.translate("face_activity_tracking_camera"),
                 obsValue: controller.isAiProctoringEnabled,
                 expandedInputCtrl: controller.aiProctoringTolCtrl,
                 expandedInputHint: 'Tolerance (e.g. 2)',
@@ -370,17 +369,17 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
         const SizedBox(height: 32),
 
         // 4. SCHEDULING
-        _buildSectionHeader('Scheduling & Assignments', 'Dates, durations, and targeted classes', Remix.calendar_event_line, primaryColor, textMain, textSub),
+        _buildSectionHeader('Scheduling & Assignments', AppHelper.translate("dates_durations_targeted_classes"), Remix.calendar_event_line, primaryColor, textMain, textSub),
         const SizedBox(height: 24),
         _buildResponsiveRow(
           isMobile: isMobile,
           children: [
             Expanded(
-              child: _buildDatePicker(obsDate: controller.startDate, label: 'Default Start Date', textSub: textSub, textMain: textMain, inputBg: inputBg),
+              child: _buildDatePicker(obsDate: controller.startDate, label: AppHelper.translate("default_start_date"), textSub: textSub, textMain: textMain, inputBg: inputBg),
             ),
             const SizedBox(width: 16, height: 16),
             Expanded(
-              child: _buildDatePicker(obsDate: controller.endDate, label: 'Default End Date', textSub: textSub, textMain: textMain, inputBg: inputBg),
+              child: _buildDatePicker(obsDate: controller.endDate, label: AppHelper.translate("default_end_date"), textSub: textSub, textMain: textMain, inputBg: inputBg),
             ),
             const SizedBox(width: 16, height: 16),
             Expanded(
@@ -397,12 +396,12 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
         ),
         const SizedBox(height: 32),
 
-        _labelWidget('Assigned Classes', textSub),
+        _labelWidget(AppHelper.translate("assigned_classes"), textSub),
         const SizedBox(height: 12),
         _buildClassChips(primaryColor, isDark, inputBg, borderColor, textSub),
         const SizedBox(height: 32),
 
-        _labelWidget('Class Configuration (Overrides)', textSub),
+        _labelWidget(AppHelper.translate("class_configuration_overrides"), textSub),
         const SizedBox(height: 12),
         _buildClassConfigList(primaryColor, isDark, inputBg, textMain, textSub),
 
@@ -557,7 +556,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                   style: TextStyle(letterSpacing: 1.5, fontWeight: FontWeight.w600, fontSize: 13, color: Theme.of(context).colorScheme.onSurface),
                   decoration: AppDecoration.customInputDecoration(
                     context,
-                    hintText: 'Empty to auto-gen',
+                    hintText: AppHelper.translate("empty_to_autogen"),
                     borderRadius: 8,
                     bgColor: inputBg,
                   ),
@@ -709,7 +708,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
 
   // --- MODERN PLATFORM CHIPS ---
   Widget _buildPlatformChips(Color primaryColor, Color inputBg) {
-    final platforms = ['Web Browser', 'Android App', 'iOS App', 'Windows App'];
+    final platforms = ['Web Browser', AppHelper.translate("android_app"), 'iOS App', 'Windows App'];
     return Obx(
       () => Wrap(
         spacing: 10,
@@ -929,8 +928,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        "Assigned Staff",
+                      Text(AppHelper.translate("assigned_staff"),
                         style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontWeight: FontWeight.w600, letterSpacing: 0.5),
                       ),
                       const SizedBox(height: 4),
@@ -949,8 +947,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                 Center(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 24),
-                    child: Text(
-                      "No roles assigned for this class.",
+                    child: Text(AppHelper.translate("no_roles_assigned"),
                       style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontStyle: FontStyle.italic),
                     ),
                   ),
@@ -1025,8 +1022,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
             title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  "Configure Class Roles",
+                Text(AppHelper.translate("configure_class_roles"),
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontWeight: FontWeight.w500),
                 ),
                 const SizedBox(height: 4),
@@ -1041,8 +1037,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const SizedBox(height: 12),
-                    Text(
-                      "SCHEDULE OVERRIDE",
+                    Text(AppHelper.translate("schedule_override"),
                       style: TextStyle(fontSize: 10, letterSpacing: 0.8, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
                     ),
                     const SizedBox(height: 10),
@@ -1173,8 +1168,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                   controller.removeClassConfig(classId);
                   Navigator.pop(context);
                 },
-                child: Text(
-                  "Reset",
+                child: Text(AppHelper.translate("reset_label"),
                   style: TextStyle(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.w600, fontSize: 13),
                 ),
               ),

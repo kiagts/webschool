@@ -120,7 +120,7 @@ class OnlineExamFormController extends GetxController {
       }
     } catch (e) {
       debugPrint('Error initializing exam form: $e');
-      AppSnackbar.error(context, 'Failed to load initial data');
+      AppSnackbar.error(context, AppHelper.translate("failed_load_initial_data"));
     } finally {
       isLoading.value = false;
     }
@@ -328,7 +328,7 @@ class OnlineExamFormController extends GetxController {
   // --- SAVE DATA WITH MANUAL VALIDATION ---
   Future<void> saveData() async {
     if (titleCtrl.text.trim().isEmpty) {
-      AppSnackbar.error(context, 'Exam Title is required');
+      AppSnackbar.error(context, AppHelper.translate("exam_title_is_required"));
       return;
     }
     if (selectedSubject.value == null || selectedSubject.value!.isEmpty) {
@@ -340,11 +340,11 @@ class OnlineExamFormController extends GetxController {
       return;
     }
     if (endDate.value!.isBefore(startDate.value!)) {
-      AppSnackbar.error(context, 'End date cannot be before start date');
+      AppSnackbar.error(context, AppHelper.translate("end_date_cannot_be_before_start"));
       return;
     }
     if (durationCtrl.text.trim().isEmpty) {
-      AppSnackbar.error(context, 'Duration is required');
+      AppSnackbar.error(context, AppHelper.translate("duration_is_required"));
       return;
     }
 

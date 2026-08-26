@@ -10,6 +10,7 @@ import 'package:intl/intl.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import '../../../institution_attendance/views/attendance_records_screen.dart';
 
 import 'package:skulhub/controller/institution_setting_controller.dart';
@@ -395,7 +396,7 @@ class _StaffTodayAttendanceOverviewCardState extends State<StaffTodayAttendanceO
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  "Kehadiran Hari Ini",
+                  AppHelper.translate("today_attendance_label"),
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
                 ),
                 const SizedBox(height: 4),
@@ -544,8 +545,8 @@ class _StaffTodayAttendanceOverviewCardState extends State<StaffTodayAttendanceO
               children: [
                 const Icon(EvaIcons.smilingFaceOutline, size: 26, color: Color(0xFF51C790)),
                 const SizedBox(height: 8),
-                const Text(
-                  "Today is Free!",
+                Text(
+                  AppHelper.translate("today_is_free"),
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF51C790)),
                 ),
                 Text(controller.holidayMessageState.value.isNotEmpty ? controller.holidayMessageState.value : "Tidak ada absensi yang perlu dipantau hari ini.", style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor)),
@@ -555,9 +556,9 @@ class _StaffTodayAttendanceOverviewCardState extends State<StaffTodayAttendanceO
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                _buildStatItem(context, "Hadir", controller.presentCount.value, const Color(0xFF51C790)),
-                _buildStatItem(context, "Terlambat", controller.lateCount.value, const Color(0xFFF9AC53)),
-                _buildStatItem(context, "Belum", controller.absentCount, const Color(0xFFFF7E84)),
+                _buildStatItem(context, AppHelper.translate("present_status"), controller.presentCount.value, const Color(0xFF51C790)),
+                _buildStatItem(context, AppHelper.translate("late_status"), controller.lateCount.value, const Color(0xFFF9AC53)),
+                _buildStatItem(context, AppHelper.translate("absent_status"), controller.absentCount, const Color(0xFFFF7E84)),
               ],
             ),
     );

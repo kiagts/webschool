@@ -82,7 +82,7 @@ class _SubjectiveQuestionCompetitionPlayerState extends State<SubjectiveQuestion
         setState(() {
           fileImage = null; // Hapus file lokal, gunakan URL
         });
-        if (mounted) AppSnackbar.success(context, 'Data fragment uploaded securely.');
+        if (mounted) AppSnackbar.success(context, AppHelper.translate("data_fragment_uploaded_securely"));
       }
     } catch (e) {
       if (mounted) AppSnackbar.error(context, 'Upload sequence failed.');
@@ -193,7 +193,7 @@ class _SubjectiveQuestionCompetitionPlayerState extends State<SubjectiveQuestion
             Divider(height: 1, color: Theme.of(context).dividerColor.withOpacity(0.5)),
             const SizedBox(height: 24),
             Text(
-              "Input Data Parameters:",
+              AppHelper.translate("input_data_parameters"),
               style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 11, fontStyle: FontStyle.italic),
             ),
             const SizedBox(height: 12),
@@ -204,7 +204,7 @@ class _SubjectiveQuestionCompetitionPlayerState extends State<SubjectiveQuestion
               onChanged: (value) => _onTextChanged(),
               style: const TextStyle(fontSize: 13),
               decoration: InputDecoration(
-                hintText: "Enter your tactical findings here...",
+                hintText: AppHelper.translate("enter_tactical_findings_hint"),
                 hintStyle: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13),
                 filled: true,
                 fillColor: isDark ? Colors.black.withOpacity(0.2) : _primarySoft.withOpacity(0.03),
@@ -226,7 +226,7 @@ class _SubjectiveQuestionCompetitionPlayerState extends State<SubjectiveQuestion
             if (widget.question.subjectiveAllowFileUpload ?? false) ...[
               const SizedBox(height: 32),
               Text(
-                "Evidence Attachment (Optional):",
+                AppHelper.translate("evidence_attachment_optional"),
                 style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 11, fontStyle: FontStyle.italic),
               ),
               const SizedBox(height: 12),
@@ -277,13 +277,13 @@ class _SubjectiveQuestionCompetitionPlayerState extends State<SubjectiveQuestion
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                             decoration: BoxDecoration(color: Colors.black.withOpacity(0.7), borderRadius: BorderRadius.circular(20)),
-                            child: const Row(
+                            child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(Remix.camera_switch_line, color: Colors.white, size: 12),
                                 SizedBox(width: 6),
                                 Text(
-                                  "REPLACE",
+                                  AppHelper.translate("replace_caps"),
                                   style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.5),
                                 ),
                               ],
@@ -304,7 +304,7 @@ class _SubjectiveQuestionCompetitionPlayerState extends State<SubjectiveQuestion
                       Icon(Remix.upload_cloud_2_line, size: 40, color: Theme.of(context).disabledColor),
                       const SizedBox(height: 12),
                       Text(
-                        "Tap to transmit visual data",
+                        AppHelper.translate("tap_to_transmit_visual_data"),
                         style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12, fontWeight: FontWeight.w600),
                       ),
                     ],

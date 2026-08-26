@@ -85,7 +85,7 @@ class _OfflinePaymentStatusScreenState extends State<OfflinePaymentStatusScreen>
       }
     } catch (e) {
       debugPrint("Error fetching details: $e");
-      if (mounted) AppSnackbar.error(context, "Failed to load transaction details.");
+      if (mounted) AppSnackbar.error(context, AppHelper.translate("failed_load_transaction_details"));
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -114,7 +114,7 @@ class _OfflinePaymentStatusScreenState extends State<OfflinePaymentStatusScreen>
       );
     } catch (e) {
       debugPrint("PDF Error: $e");
-      if (mounted) AppSnackbar.error(context, "Failed to generate receipt.");
+      if (mounted) AppSnackbar.error(context, AppHelper.translate("failed_generate_receipt"));
     } finally {
       if (mounted) setState(() => _isGeneratingPdf = false);
     }
@@ -154,7 +154,7 @@ class _OfflinePaymentStatusScreenState extends State<OfflinePaymentStatusScreen>
       }
     } catch (e) {
       debugPrint("Cancel error: $e");
-      if (mounted) AppSnackbar.error(context, "Failed to cancel transaction");
+      if (mounted) AppSnackbar.error(context, AppHelper.translate("failed_cancel_transaction"));
       setState(() => _isLoading = false);
     }
   }
@@ -280,12 +280,12 @@ class _OfflinePaymentStatusScreenState extends State<OfflinePaymentStatusScreen>
                     onTap: _downloadReceipt,
                     builder: (_) => Row(
                       mainAxisAlignment: MainAxisAlignment.center,
-                      children: const [
-                        Icon(Icons.download_rounded, color: Colors.white, size: 20),
-                        SizedBox(width: 8),
+                      children: [
+                        const Icon(Icons.download_rounded, color: Colors.white, size: 20),
+                        const SizedBox(width: 8),
                         Text(
-                          "Download Receipt (PDF)",
-                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                          AppHelper.translate("download_receipt_pdf"),
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                         ),
                       ],
                     ),

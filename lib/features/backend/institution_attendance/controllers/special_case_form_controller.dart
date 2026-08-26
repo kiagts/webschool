@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/models/institution_attendance/attendance_special_case_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 import '../../../../utils/services/academy_service.dart';
@@ -165,12 +166,12 @@ class SpecialCaseFormController extends GetxController {
       await docRef.set(model.toFirestore(exceptNull: true), SetOptions(merge: true));
 
       if (context.mounted) {
-        AppSnackbar.success(context, 'Data special case berhasil disimpan.');
+        AppSnackbar.success(context, AppHelper.translate("special_case_data_saved"));
         Navigator.of(context).pop(true);
       }
     } catch (e) {
       debugPrint('Error saving special case: $e');
-      if (context.mounted) AppSnackbar.error(context, 'Gagal menyimpan data.');
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate("failed_to_save_data"));
     } finally {
       isSaving.value = false;
     }

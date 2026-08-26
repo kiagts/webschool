@@ -235,8 +235,7 @@ class _StudyYearManagementScreenState extends State<StudyYearManagementScreen> {
               const Icon(EvaIcons.plus, color: Colors.white, size: 16),
               if (!isMobile) ...[
                 const SizedBox(width: 6),
-                Text(
-                  "Add Level",
+                Text(AppHelper.translate("add_level"),
                   style: body?.copyWith(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
                 ),
               ],
@@ -338,8 +337,7 @@ class _StudyYearManagementScreenState extends State<StudyYearManagementScreen> {
                       Icon(EvaIcons.calendarOutline, size: 12, color: Theme.of(context).primaryColor),
                       const SizedBox(width: 4),
                       Flexible(
-                        child: Text(
-                          "Academic Level / Year",
+                        child: Text(AppHelper.translate("academic_level_year"),
                           style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: Theme.of(context).primaryColor),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

@@ -202,7 +202,7 @@ class PollingFormController extends GetxController {
       }
     } catch (e) {
       debugPrint('Error saving polling transaction: $e');
-      if (context.mounted) AppSnackbar.error(context, 'Gagal menyimpan polling.');
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate("failed_to_save_polling"));
     } finally {
       isLoading.value = false;
     }

@@ -62,7 +62,7 @@ class SlideDeckFormController extends GetxController {
   final TextEditingController additionalInstructionsController = TextEditingController();
   final TextEditingController noteController = TextEditingController();
 
-  final RxString slideCountRange = 'Below 10'.obs;
+  final RxString slideCountRange = AppHelper.translate("below_10").obs;
   final RxString outputLanguage = 'en'.obs;
   final selectedTheme = RxnString();
   final RxInt hoverIndex = (-1).obs;
@@ -91,7 +91,7 @@ class SlideDeckFormController extends GetxController {
   ];
 
   final List<String> slideCountRanges = [
-    'Below 10',
+    'below 10',
     '10 to 15',
     '16 to 20',
   ];
@@ -226,7 +226,7 @@ class SlideDeckFormController extends GetxController {
         noteController.text = localActivity.value!.lessonNote ?? '';
         additionalInstructionsController.text = localActivity.value!.slideDeckInstructions ?? '';
         outputLanguage.value = localActivity.value!.aiLanguage ?? 'en';
-        slideCountRange.value = localActivity.value!.slideCountRange ?? 'Below 10';
+        slideCountRange.value = localActivity.value!.slideCountRange ?? "below 10";
         selectedTheme.value = localActivity.value!.slideDeckTheme ?? (themes.isNotEmpty ? themes.first.id : 'minimalist');
         slides.assignAll(localActivity.value!.aiSlides ?? []);
 
@@ -437,7 +437,7 @@ class SlideDeckFormController extends GetxController {
 
   (int, int) getExpectedSlideCount() {
     switch (slideCountRange.value) {
-      case 'Below 10':
+      case 'below 10':
         return (5, 9);
       case '10 to 15':
         return (10, 15);

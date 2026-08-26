@@ -70,8 +70,7 @@ class _CompetitionMonitoringScreenState extends State<CompetitionMonitoringScree
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              'LIVE MONITORING',
+            Text(AppHelper.translate("live_monitoring"),
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.0, color: _textMain),
             ),
             const SizedBox(width: 8),
@@ -255,8 +254,7 @@ class _CompetitionMonitoringScreenState extends State<CompetitionMonitoringScree
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              'Daftar Operative',
+                            Text(AppHelper.translate("operative_list"),
                               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
                             ),
                             _buildSortDropdown(),
@@ -284,8 +282,7 @@ class _CompetitionMonitoringScreenState extends State<CompetitionMonitoringScree
           children: [
             Icon(Remix.search_line, size: 48, color: _textSub.withOpacity(0.3)),
             const SizedBox(height: 12),
-            Text(
-              'Tidak ada operative sesuai filter.',
+            Text(AppHelper.translate("no_operative_match_filter"),
               style: TextStyle(color: _textSub, fontWeight: FontWeight.w500, fontSize: 12),
             ),
           ],
@@ -307,8 +304,7 @@ class _CompetitionMonitoringScreenState extends State<CompetitionMonitoringScree
             decoration: const BoxDecoration(color: AppTheme.red, shape: BoxShape.circle),
           ).animate(onPlay: (c) => c.repeat(reverse: true)).fade(duration: 800.ms),
           const SizedBox(width: 4),
-          const Text(
-            "LIVE",
+          Text(AppHelper.translate("live_caps"),
             style: TextStyle(color: AppTheme.red, fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 0.5),
           ),
         ],
@@ -613,8 +609,7 @@ class _ModernMonitoringCard extends StatelessWidget {
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _textMain, letterSpacing: -0.5),
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                    'PTS',
+                  Text(AppHelper.translate("pts_caps"),
                     style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: _textSub, letterSpacing: 0.5),
                   ),
                 ],
@@ -1165,8 +1160,7 @@ class CompetitionActionMenuBottomSheet {
                     decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.2), borderRadius: BorderRadius.circular(10)),
                   ),
                 ),
-                Text(
-                  "Kelola Peserta",
+                Text(AppHelper.translate("manage_participants_id"),
                   style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6), fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 4),
@@ -1498,8 +1492,7 @@ class CompetitionActionMenuBottomSheet {
                         Navigator.pop(ctx);
                         controller.sendParticipantMessage(context, participantId, '');
                       },
-                      child: const Text(
-                        "Hapus Pesan",
+                      child: Text(AppHelper.translate("delete_message"),
                         style: TextStyle(color: AppTheme.red, fontWeight: FontWeight.w600, fontSize: 12),
                       ),
                     ),

@@ -90,7 +90,7 @@ class _StripePaymentStatusScreenState extends State<StripePaymentStatusScreen> {
       }
     } catch (e) {
       debugPrint("Error in verifyAndFetch: $e");
-      if (mounted) AppSnackbar.error(context, "Failed to load transaction details.");
+      if (mounted) AppSnackbar.error(context, AppHelper.translate("failed_load_transaction_details"));
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -130,7 +130,7 @@ class _StripePaymentStatusScreenState extends State<StripePaymentStatusScreen> {
       }
     } catch (e) {
       debugPrint("Cancel error: $e");
-      if (mounted) AppSnackbar.error(context, "Failed to cancel transaction");
+      if (mounted) AppSnackbar.error(context, AppHelper.translate("failed_cancel_transaction"));
       setState(() => _isLoading = false);
     }
   }
@@ -252,8 +252,7 @@ class _StripePaymentStatusScreenState extends State<StripePaymentStatusScreen> {
             children: [
               Icon(Icons.lock_outline, size: 14, color: Colors.grey[500]),
               const SizedBox(width: 4),
-              Text(
-                "Secured by Stripe",
+              Text(AppHelper.translate("secured_by_stripe"),
                 style: TextStyle(color: Colors.grey[500], fontSize: 12),
               ),
             ],

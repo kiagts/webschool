@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:universal_platform/universal_platform.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image/image.dart' as img;
@@ -463,7 +464,7 @@ class ProctoringHelper {
       if (_multipleFaceSince == null) {
         _multipleFaceSince = now;
       } else if (now.difference(_multipleFaceSince!).inSeconds >= 30) {
-        _triggerViolation("MULTIPLE_FACES", "Aktivitas Mencurigakan", "Sistem mendeteksi kehadiran orang lain. Harap kerjakan ujian Anda sendiri.");
+        _triggerViolation("MULTIPLE_FACES", AppHelper.translate("suspicious_activity"), "Sistem mendeteksi kehadiran orang lain. Harap kerjakan ujian Anda sendiri.");
         _multipleFaceSince = null;
       }
     } else {

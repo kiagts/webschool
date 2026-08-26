@@ -9,6 +9,7 @@ import 'package:skulhub/features/frontend/constants.dart';
 import 'package:skulhub/models/setting/institution_setting_model.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class Footer extends StatelessWidget {
@@ -57,8 +58,8 @@ class DesktopFooter extends StatelessWidget {
                             height: 50,
                           )
                         else
-                          const Text(
-                            "SkulHub",
+                          Text(
+                            AppHelper.translate("skulhub_brand"),
                             style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white),
                           ),
                         const SizedBox(height: 16),
@@ -71,8 +72,8 @@ class DesktopFooter extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        const Text(
-                          'Empowering education through digital sovereignty. Building the smart schools of tomorrow.',
+                        Text(
+                          AppHelper.translate("empowering_education_digital_sovereignty"),
                           style: TextStyle(
                             fontSize: 13,
                             color: Colors.white70,
@@ -90,14 +91,14 @@ class DesktopFooter extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          "Quick Links",
+                        Text(
+                          AppHelper.translate("quick_links"),
                           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
                         ),
                         const SizedBox(height: 20),
                         _FooterLink(title: "Home", onTap: () => context.go(AppUrl.home)),
                         _FooterLink(title: "Features", onTap: () => context.go(AppUrl.feature)),
-                        _FooterLink(title: "About Us", onTap: () => context.go(AppUrl.about)),
+                        _FooterLink(title: AppHelper.translate("about_us"), onTap: () => context.go(AppUrl.about)),
                         _FooterLink(title: "Contact", onTap: () => context.go(AppUrl.contact)),
                       ],
                     ),
@@ -109,8 +110,8 @@ class DesktopFooter extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          "Contact Us",
+                        Text(
+                          AppHelper.translate("contact_us"),
                           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
                         ),
                         const SizedBox(height: 20),
@@ -127,8 +128,8 @@ class DesktopFooter extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          "Follow Us",
+                        Text(
+                          AppHelper.translate("follow_us"),
                           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
                         ),
                         const SizedBox(height: 20),
@@ -187,8 +188,8 @@ class MobileFooter extends StatelessWidget {
             if (setting?.logo != null && setting!.logo!.isNotEmpty)
               ImageWidget(imageUrl: setting.logo!, height: 40)
             else
-              const Text(
-                "SkulHub",
+              Text(
+                AppHelper.translate("skulhub_brand"),
                 style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white),
               ),
 
@@ -198,8 +199,8 @@ class MobileFooter extends StatelessWidget {
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Smart School · Digital Sovereignty',
+            Text(
+              AppHelper.translate("smart_school_digital_sovereignty"),
               style: TextStyle(fontSize: 13, color: Colors.white70),
             ),
 
@@ -208,8 +209,8 @@ class MobileFooter extends StatelessWidget {
             const SizedBox(height: 32),
 
             // Contact
-            const Text(
-              "Contact",
+            Text(
+              AppHelper.translate("contact_label"),
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
             ),
             const SizedBox(height: 16),
@@ -220,8 +221,8 @@ class MobileFooter extends StatelessWidget {
             const SizedBox(height: 32),
 
             // Socials
-            const Text(
-              "Follow Us",
+            Text(
+              AppHelper.translate("follow_us"),
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
             ),
             const SizedBox(height: 16),

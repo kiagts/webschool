@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 class LessonPlanDetailScreen extends StatefulWidget {
   final Activity activity;
@@ -125,7 +126,7 @@ class _LessonPlanDetailScreenState extends State<LessonPlanDetailScreen> {
         icon: Icon(Remix.arrow_left_s_line, size: 22, color: _textMain),
       ),
       title: Text(
-        "LESSON PLAN",
+        AppHelper.translate("lesson_plan"),
         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textSub, letterSpacing: 1.2),
       ),
     );
@@ -143,7 +144,7 @@ class _LessonPlanDetailScreenState extends State<LessonPlanDetailScreen> {
             border: Border.all(color: _primarySoft.withOpacity(0.2)),
           ),
           child: Text(
-            "LESSON PLAN",
+            AppHelper.translate("lesson_plan"),
             style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: _primarySoft, letterSpacing: 0.5),
           ),
         ),
@@ -216,7 +217,7 @@ class _LessonPlanDetailScreenState extends State<LessonPlanDetailScreen> {
               ),
               const SizedBox(width: 12),
               Text(
-                "Learning Objectives",
+                AppHelper.translate("learning_objectives"),
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textMain, letterSpacing: -0.2),
               ),
             ],
@@ -255,7 +256,7 @@ class _LessonPlanDetailScreenState extends State<LessonPlanDetailScreen> {
         Padding(
           padding: const EdgeInsets.only(left: 4, bottom: 16),
           child: Text(
-            "Procedure",
+            AppHelper.translate("procedure_label"),
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _textMain, letterSpacing: -0.2),
           ),
         ),

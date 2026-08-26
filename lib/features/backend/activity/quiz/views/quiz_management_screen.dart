@@ -144,7 +144,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
 
     final nameStyle = baseStyle.copyWith(horizontalAlignVal: excel_package.HorizontalAlign.Left);
 
-    List<String> columns = ['No', 'Student Name', 'Mark (%)', 'Status', 'Start Time', 'Finish Time', 'Duration (Min)', 'Flags', 'Attempts'];
+    List<String> columns = ['No', 'Student Name', 'Mark (%)', 'Status', 'Start Time', AppHelper.translate("finish_time"), AppHelper.translate("duration_min"), 'Flags', 'Attempts'];
     int colCount = columns.length;
 
     sheet.merge(excel_package.CellIndex.indexByString("A1"), excel_package.CellIndex.indexByColumnRow(columnIndex: colCount - 1, rowIndex: 0));
@@ -433,7 +433,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
             Container(width: 1, height: 40, color: _borderColor, margin: const EdgeInsets.symmetric(horizontal: 16)),
             Expanded(child: _buildStatItem("Passed", passedCount.toString(), Remix.check_double_line, _emeraldSoft)),
             Container(width: 1, height: 40, color: _borderColor, margin: const EdgeInsets.symmetric(horizontal: 16)),
-            Expanded(child: _buildStatItem("Avg Mark", avgMark, Remix.percent_line, _orangeSoft)),
+            Expanded(child: _buildStatItem(AppHelper.translate("avg_mark"), avgMark, Remix.percent_line, _orangeSoft)),
           ],
         ),
       );
@@ -452,7 +452,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
             children: [
               Expanded(child: _buildStatItem("Passed", passedCount.toString(), Remix.check_double_line, _emeraldSoft, isCard: true)),
               const SizedBox(width: 12),
-              Expanded(child: _buildStatItem("Avg Mark", avgMark, Remix.percent_line, _orangeSoft, isCard: true)),
+              Expanded(child: _buildStatItem(AppHelper.translate("avg_mark"), avgMark, Remix.percent_line, _orangeSoft, isCard: true)),
             ],
           ),
         ],
@@ -516,8 +516,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(color: _textSub.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
-        child: Text(
-          "UNATTEMPTED",
+        child: Text(AppHelper.translate("unattempted_caps"),
           style: TextStyle(color: _textSub, fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 0.5),
         ),
       );
@@ -1006,7 +1005,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
           _buildInfoRow("Total Mark", "${(result.totalMark ?? 0).toStringAsFixed(1)} / ${(result.maxMark ?? 0).toStringAsFixed(1)}"),
           _buildInfoRow("Time Spent", AppHelper.formatCountDown(result.timeSpent ?? 0)),
           _buildInfoRow("Start Time", AppHelper.dateFormat(timestamp: result.startAt, format: 'dd MMM yyyy, HH:mm')),
-          if (result.finishAt != null) _buildInfoRow("Finish Time", AppHelper.dateFormat(timestamp: result.finishAt, format: 'dd MMM yyyy, HH:mm')),
+          if (result.finishAt != null) _buildInfoRow(AppHelper.translate("finish_time"), AppHelper.dateFormat(timestamp: result.finishAt, format: 'dd MMM yyyy, HH:mm')),
           _buildInfoRow("Questions", "${result.answers?.length ?? 0} answered"),
           _buildInfoRow("Suspicious", "${result.suspiciousAttempted ?? 0} flags"),
 

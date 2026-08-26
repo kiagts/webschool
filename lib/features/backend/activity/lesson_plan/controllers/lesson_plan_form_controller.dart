@@ -135,7 +135,7 @@ class LessonPlanFormController extends GetxController {
         }
 
         if (fileBytes == null) {
-          AppSnackbar.error(context, 'Data file kosong atau gagal dibaca.');
+          AppSnackbar.error(context, AppHelper.translate("data_file_empty_or_failed"));
           isExtractingPdf.value = false;
           return;
         }
@@ -155,7 +155,7 @@ class LessonPlanFormController extends GetxController {
       }
     } catch (e) {
       debugPrint('Error extracting PDF: $e');
-      AppSnackbar.error(context, 'Gagal membaca file PDF.');
+      AppSnackbar.error(context, AppHelper.translate("failed_to_read_pdf"));
       aiPdfFileName.value = null;
       aiPdfContextText.value = '';
     } finally {
@@ -365,7 +365,7 @@ class LessonPlanFormController extends GetxController {
       procedureDurationControllers.removeAt(index);
       procedureSteps.refresh();
     } else {
-      AppSnackbar.warning(context, 'At least one procedure step is required.');
+      AppSnackbar.warning(context, AppHelper.translate("at_least_one_procedure_step"));
     }
   }
 
@@ -546,7 +546,7 @@ class LessonPlanFormController extends GetxController {
       return;
     }
     if (procedureSteps.isEmpty || procedureSteps.any((step) => step.title.isEmpty || step.description.isEmpty)) {
-      AppSnackbar.error(context, 'At least one procedure step with a title and description is required.');
+      AppSnackbar.error(context, AppHelper.translate("at_least_one_procedure_with_title"));
       return;
     }
 

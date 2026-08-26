@@ -421,7 +421,7 @@ class _AiQuestionCreationScreenState extends State<AiQuestionCreationScreen> {
                                               IconButton(
                                                 icon: Icon(isEditing ? Icons.check_circle : Icons.edit_note),
                                                 color: isEditing ? Colors.green : Theme.of(context).colorScheme.primary,
-                                                tooltip: isEditing ? 'Save Changes' : 'Edit Question',
+                                                tooltip: isEditing ? AppHelper.translate("save_changes") : 'Edit Question',
                                                 onPressed: () => controller.toggleEditMode(question.id!),
                                               ),
                                           ],

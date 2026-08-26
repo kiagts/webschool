@@ -240,8 +240,7 @@ class _TrackMajorManagementScreenState extends State<TrackMajorManagementScreen>
               const Icon(EvaIcons.plus, color: Colors.white, size: 16),
               if (!isMobile) ...[
                 const SizedBox(width: 6),
-                Text(
-                  "Add Major",
+                Text(AppHelper.translate("add_major"),
                   style: body?.copyWith(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
                 ),
               ],

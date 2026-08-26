@@ -258,8 +258,7 @@ class _ShareStudyProgramBottomSheetState extends State<ShareStudyProgramBottomSh
           const SizedBox(height: 16),
 
           // 3. Pilih Kelas
-          Text(
-            "KELAS YANG DIAJAR",
+          Text(AppHelper.translate("taught_classes"),
             style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: theme.disabledColor),
           ),
           const SizedBox(height: 8),
@@ -339,8 +338,7 @@ class _ShareStudyProgramBottomSheetState extends State<ShareStudyProgramBottomSh
                     },
               backgroundColor: theme.primaryColor,
               borderRadius: BorderRadius.circular(10),
-              builder: (isHovered) => const Text(
-                'Bagikan Sekarang',
+              builder: (isHovered) => Text(AppHelper.translate("share_now"),
                 style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
               ),
             ),

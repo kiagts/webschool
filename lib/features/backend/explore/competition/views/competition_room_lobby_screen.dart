@@ -72,8 +72,7 @@ class _CompetitionRoomLobbyScreenState extends State<CompetitionRoomLobbyScreen>
           icon: const Icon(Remix.arrow_left_s_line, size: 22),
           onPressed: () => context.pop(),
         ),
-        title: Text(
-          'ARENA DEPLOYMENT',
+        title: Text(AppHelper.translate("arena_deployment"),
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.5, color: _isDark ? Colors.white : Colors.black87),
         ),
       ),
@@ -101,8 +100,7 @@ class _CompetitionRoomLobbyScreenState extends State<CompetitionRoomLobbyScreen>
                     const SizedBox(height: 32),
                     _buildJoinCodeSection(),
                     const SizedBox(height: 32),
-                    Text(
-                      'AVAILABLE ARENAS',
+                    Text(AppHelper.translate("available_arenas"),
                       style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).disabledColor, letterSpacing: 1.0),
                     ),
                     const SizedBox(height: 12),
@@ -132,8 +130,7 @@ class _CompetitionRoomLobbyScreenState extends State<CompetitionRoomLobbyScreen>
           child: Icon(Remix.radar_line, color: _accentColor.withOpacity(0.8), size: 28),
         ),
         const SizedBox(height: 16),
-        const Text(
-          'ARENA SELECTION',
+        Text(AppHelper.translate("arena_selection"),
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.3),
           textAlign: TextAlign.center,
         ),
@@ -158,8 +155,7 @@ class _CompetitionRoomLobbyScreenState extends State<CompetitionRoomLobbyScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'JOIN VIA CODE',
+          Text(AppHelper.translate("join_via_code"),
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w800,
@@ -250,13 +246,11 @@ class _CompetitionRoomLobbyScreenState extends State<CompetitionRoomLobbyScreen>
               children: [
                 Icon(Remix.radar_line, size: 48, color: Theme.of(context).disabledColor.withOpacity(0.5)),
                 const SizedBox(height: 16),
-                Text(
-                  'TIDAK ADA ARENA TERBUKA',
+                Text(AppHelper.translate("no_open_arenas"),
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Theme.of(context).disabledColor, letterSpacing: 0.5),
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  'Silakan tunggu Admin meng-generate Arena baru, atau masukkan kode secara manual jika Anda memiliki akses privat.',
+                Text(AppHelper.translate("wait_admin_generate_arena"),
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor, height: 1.5),
                 ),

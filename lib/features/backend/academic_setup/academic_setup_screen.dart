@@ -60,8 +60,7 @@ class _AcademicSetupScreenState extends State<AcademicSetupScreen> with SingleTi
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Academic Setup',
+                Text(AppHelper.translate("academic_setup"),
                   style: TextStyle(
                     fontSize: ResponsiveBuilder.isDesktop(context) ? 20 : 18,
                     fontWeight: FontWeight.bold,
@@ -69,8 +68,7 @@ class _AcademicSetupScreenState extends State<AcademicSetupScreen> with SingleTi
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  'Manage your academic structures and configurations',
+                Text(AppHelper.translate("manage_academic_structures"),
                   style: TextStyle(
                     fontSize: 13,
                     color: Theme.of(context).disabledColor,

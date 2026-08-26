@@ -511,13 +511,11 @@ class _StudentPromotionScreenState extends State<StudentPromotionScreen> {
             children: [
               Icon(Remix.school_line, size: 48, color: Theme.of(context).dividerColor.withOpacity(0.2)),
               const SizedBox(height: 16),
-              Text(
-                "Kelas Target Kosong",
+              Text(AppHelper.translate("empty_target_class"),
                 style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
               ),
               const SizedBox(height: 4),
-              Text(
-                "Pilih kelas target untuk melihat\ndaftar siswa di dalamnya.",
+              Text(AppHelper.translate("select_target_class_to_see_students"),
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
               ),
@@ -791,8 +789,7 @@ class PromotionResultDialog extends StatelessWidget {
                     const SizedBox(height: 16),
                   ],
                   if (skips.isNotEmpty) ...[
-                    const Text(
-                      "Dilewati (Tidak Diproses)",
+                    Text(AppHelper.translate("skipped_not_processed"),
                       style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.orange),
                     ),
                     const SizedBox(height: 8),
@@ -819,8 +816,7 @@ class PromotionResultDialog extends StatelessWidget {
                   elevation: 0,
                 ),
                 onPressed: onClose,
-                child: const Text(
-                  'Selesai & Tutup',
+                child: Text(AppHelper.translate("done_and_close"),
                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                 ),
               ),

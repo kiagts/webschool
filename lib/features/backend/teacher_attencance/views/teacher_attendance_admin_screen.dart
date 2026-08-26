@@ -411,7 +411,7 @@ class _TeacherAttendanceAdminScreenState extends State<TeacherAttendanceAdminScr
                 child: Icon(Remix.lock_unlock_line, size: 48, color: _dangerSoft),
               ),
               const SizedBox(height: 16),
-              const Text("Access Denied", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
+              Text(AppHelper.translate("access_denied"), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
               const SizedBox(height: 8),
               Text(AppHelper.translate("only_admin_can_access"), style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13)),
             ],
@@ -509,8 +509,7 @@ class _TeacherAttendanceAdminScreenState extends State<TeacherAttendanceAdminScr
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Teacher Attendance',
+                  Text(AppHelper.translate("teacher_attendance"),
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
                   ),
                   const SizedBox(height: 4),
@@ -537,7 +536,7 @@ class _TeacherAttendanceAdminScreenState extends State<TeacherAttendanceAdminScr
                 const SizedBox(width: 8),
                 _buildHeaderIconButton(icon: Remix.refresh_line, tooltip: "Reset Local Changes", onTap: () => _confirmReset(context), isDanger: true),
                 const SizedBox(width: 8),
-                _buildHeaderIconButton(icon: Remix.magic_line, tooltip: "Auto Mark All", onTap: () => controller.autoMarkAttendance(context), isWarning: true),
+                _buildHeaderIconButton(icon: Remix.magic_line, tooltip: AppHelper.translate("auto_mark_all"), onTap: () => controller.autoMarkAttendance(context), isWarning: true),
                 const SizedBox(width: 8),
                 _buildSaveButton(isMobile: false),
               ],
@@ -556,8 +555,7 @@ class _TeacherAttendanceAdminScreenState extends State<TeacherAttendanceAdminScr
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Teacher Attendance',
+        Text(AppHelper.translate("teacher_attendance"),
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
         ),
         const SizedBox(height: 2),
@@ -591,7 +589,7 @@ class _TeacherAttendanceAdminScreenState extends State<TeacherAttendanceAdminScr
               const SizedBox(width: 8),
               _buildHeaderIconButton(icon: Remix.refresh_line, tooltip: "Reset", onTap: () => _confirmReset(context), isDanger: true),
               const SizedBox(width: 8),
-              _buildHeaderIconButton(icon: Remix.magic_line, tooltip: "Auto Mark", onTap: () => controller.autoMarkAttendance(context), isWarning: true),
+              _buildHeaderIconButton(icon: Remix.magic_line, tooltip: AppHelper.translate("auto_mark"), onTap: () => controller.autoMarkAttendance(context), isWarning: true),
             ],
           ),
         ),

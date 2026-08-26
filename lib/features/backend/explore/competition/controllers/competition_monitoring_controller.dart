@@ -637,7 +637,7 @@ class CompetitionMonitoringController extends GetxController {
       });
 
       await _refreshAllLocalParticipants();
-      _showSnackBar(context, 'Finalisasi berhasil diterapkan.');
+      _showSnackBar(context, AppHelper.translate("finalization_applied_successfully"));
     } catch (e) {
       _showSnackBar(context, 'Gagal melakukan finalisasi: $e', isError: true);
     } finally {
@@ -702,7 +702,7 @@ class CompetitionMonitoringController extends GetxController {
       });
 
       await _refreshLocalParticipant(userId);
-      _showSnackBar(context, 'Data operasi dihapus. Operative dapat memulai dari awal.');
+      _showSnackBar(context, AppHelper.translate("operation_data_deleted_start_over"));
     } catch (e) {
       _showSnackBar(context, 'Gagal mereset operasi: $e', isError: true);
     }
@@ -792,7 +792,7 @@ class CompetitionMonitoringController extends GetxController {
           'status': stageResultStatusRequest(StageResultStatus.playing),
           'finishAt': FieldValue.delete(),
           'isPaused': false,
-          'proctorMessage': "Akses misi dibuka kembali. Silakan lanjutkan.",
+          'proctorMessage': AppHelper.translate("mission_access_reopened"),
         });
 
         if (partSnap.docs.isNotEmpty) {
@@ -814,7 +814,7 @@ class CompetitionMonitoringController extends GetxController {
       });
 
       await _refreshLocalParticipant(userId);
-      _showSnackBar(context, 'Akses berhasil dibuka kembali.');
+      _showSnackBar(context, AppHelper.translate("access_reopened_successfully"));
     } catch (e) {
       _showSnackBar(context, 'Gagal membuka akses: $e', isError: true);
     }

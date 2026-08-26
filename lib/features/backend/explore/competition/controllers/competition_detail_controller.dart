@@ -210,13 +210,11 @@ class CompetitionDetailController extends GetxController {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
-                                      'ARENA TERMINAL',
+                                    Text(AppHelper.translate("arena_terminal"),
                                       style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: 0.5, color: textColor),
                                     ),
                                     const SizedBox(height: 2),
-                                    Text(
-                                      'System initialized. Select stage.',
+                                    Text(AppHelper.translate("system_initialized_select_stage"),
                                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: subTextColor),
                                     ),
                                   ],
@@ -446,7 +444,7 @@ class CompetitionDetailController extends GetxController {
     final comp = competition.value;
 
     if (user == null || user.id == null) {
-      showFuturisticDialog(context: context, title: 'Access Denied', message: 'You must be logged in to join this competition.', isSuccess: false);
+      showFuturisticDialog(context: context, title: AppHelper.translate("access_denied"), message: 'You must be logged in to join this competition.', isSuccess: false);
       return;
     }
 
@@ -471,7 +469,7 @@ class CompetitionDetailController extends GetxController {
     }
 
     if (hasRegistered.value) {
-      showFuturisticDialog(context: context, title: 'Already Registered', message: 'You are already registered and ready for this competition.', isSuccess: true);
+      showFuturisticDialog(context: context, title: AppHelper.translate("already_registered"), message: 'You are already registered and ready for this competition.', isSuccess: true);
       return;
     }
 

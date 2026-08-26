@@ -126,7 +126,6 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
     Get.delete<StudentIdCardPrintController>();
   }
 
-  // --- DIALOG PILIH SPESIFIK SISWA ---
   void _showStudentSelectionDialog() {
     controller.searchStudentQuery.value = '';
     showDialog(
@@ -285,7 +284,6 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
     );
   }
 
-  // --- DIALOG PILIH SPESIFIK GURU & STAFF ---
   void _showStaffSelectionDialog(String roleLabel) {
     controller.searchStaffQuery.value = '';
     showDialog(
@@ -554,7 +552,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
         if (snapshot != null) {
           final url = await snapshot.ref.getDownloadURL();
           controller.activeLayout.customImages.add(IdCardElement(imageUrl: url, x: 10, y: 10, w: 50, h: 50, zIndex: 5));
-          controller.selectedElement.value = 'Gambar Kustom ${controller.activeLayout.customImages.length}';
+          controller.selectedElement.value = 'custom_image_${controller.activeLayout.customImages.length}';
           controller.refreshTemplate();
         }
       } catch (e) {
@@ -668,7 +666,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final instName = controller.setting.schoolSetting.value?.name ?? "NAMA SEKOLAH";
+    final instName = controller.setting.schoolSetting.value?.name ?? AppHelper.translate("school_name_placeholder");
     final instLogo = controller.setting.schoolSetting.value?.logo;
     bool isDesktop = MediaQuery.of(context).size.width > 850;
 
@@ -714,44 +712,41 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                     String sel = controller.selectedElement.value;
                     IdCardLayoutModel layout = controller.activeLayout;
 
-                    if (sel.startsWith('Label Kustom')) {
-                      int idx = int.tryParse(sel.replaceAll('Label Kustom ', '')) ?? 1;
+                    if (sel.startsWith('custom_label_')) {
+                      int idx = int.tryParse(sel.replaceAll('custom_label_', '')) ?? 1;
                       if (idx - 1 >= 0 && idx - 1 < layout.customLabels.length) currentElement = layout.customLabels[idx - 1];
-                    } else if (sel.startsWith('Gambar Kustom')) {
-                      int idx = int.tryParse(sel.replaceAll('Gambar Kustom ', '')) ?? 1;
+                    } else if (sel.startsWith('custom_image_')) {
+                      int idx = int.tryParse(sel.replaceAll('custom_image_', '')) ?? 1;
                       if (idx - 1 >= 0 && idx - 1 < layout.customImages.length) currentElement = layout.customImages[idx - 1];
                     } else {
                       switch (sel) {
-                        case 'Foto':
+                        case 'photo_element':
                           currentElement = layout.photo;
                           break;
-                        case 'QR Code':
+                        case 'qr_code_element':
                           currentElement = layout.qrCode;
                           break;
-                        case 'Nama':
-                        case 'Nama Siswa':
+                        case 'name_element':
                           currentElement = layout.name;
                           break;
-                        case 'NISN / NIP':
-                        case 'NISN':
+                        case 'nisn_nip_element':
                           currentElement = layout.nisn;
                           break;
-                        case 'Kelas / Jabatan':
-                        case 'Kelas':
+                        case 'class_position_element':
                           currentElement = layout.className;
                           break;
-                        case 'Logo Sekolah':
+                        case 'school_logo_element':
                           currentElement = layout.schoolLogo;
                           break;
-                        case 'Nama Sekolah':
+                        case 'school_name_element':
                           currentElement = layout.schoolName;
                           break;
                       }
                     }
 
-                    List<String> elementOptions = ['Pilih Elemen...', 'Foto', 'QR Code', 'Nama', 'NISN / NIP', 'Kelas / Jabatan', 'Logo Sekolah', 'Nama Sekolah'];
-                    for (int i = 0; i < layout.customLabels.length; i++) elementOptions.add('Label Kustom ${i + 1}');
-                    for (int i = 0; i < layout.customImages.length; i++) elementOptions.add('Gambar Kustom ${i + 1}');
+                    List<String> elementOptions = ['select_element_placeholder', 'photo_element', 'qr_code_element', 'name_element', 'nisn_nip_element', 'class_position_element', 'school_logo_element', 'school_name_element'];
+                    for (int i = 0; i < layout.customLabels.length; i++) elementOptions.add('custom_label_${i + 1}');
+                    for (int i = 0; i < layout.customImages.length; i++) elementOptions.add('custom_image_${i + 1}');
 
                     return isDesktop
                         ? Row(
@@ -881,7 +876,6 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
     );
   }
 
-  // --- TOOLBAR POSISIKAN CEPAT (CENTER HORIZONTAL & VERTICAL) ---
   Widget _buildQuickAlignToolbar(IdCardElement el, double realWidth, double realHeight) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -975,10 +969,9 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
     );
   }
 
-  // --- EDITOR PANEL ---
   Widget _editorPanel(IdCardElement? currentElement, List<String> elementOptions, double realWidth, double realHeight) {
-    bool isImage = ['Foto', 'Logo Sekolah'].contains(controller.selectedElement.value) || controller.selectedElement.value.startsWith('Gambar Kustom');
-    bool isQR = controller.selectedElement.value == 'QR Code';
+    bool isImage = ['photo_element', 'school_logo_element'].contains(controller.selectedElement.value) || controller.selectedElement.value.startsWith('custom_image_');
+    bool isQR = controller.selectedElement.value == 'qr_code_element';
     bool isText = !isImage && !isQR;
 
     return Container(
@@ -999,7 +992,6 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                   ),
                   const SizedBox(height: 16),
 
-                  // --- TARGET KATEGORI CETAK (SISWA / GURU / STAFF) ---
                   Text(AppHelper.translate("card_category"), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
                   const SizedBox(height: 6),
                   Obx(() {
@@ -1062,7 +1054,6 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                   ),
                   const SizedBox(height: 16),
 
-                  // --- SECTION SUMBER DATA SESUAI KATEGORI AKTIF ---
                   Obx(() {
                     if (controller.targetCategory.value == 'student') {
                       return Column(
@@ -1250,7 +1241,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                     children: [
                       Expanded(
                         child: DropdownButtonFormField<String>(
-                          value: elementOptions.contains(controller.selectedElement.value) ? controller.selectedElement.value : 'Pilih Elemen...',
+                          value: elementOptions.contains(controller.selectedElement.value) ? controller.selectedElement.value : 'select_element_placeholder',
                           icon: const Icon(EvaIcons.chevronDownOutline, size: 16),
                           decoration:
                               AppDecoration.customInputDecoration(
@@ -1262,7 +1253,18 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                                 isDense: true,
                               ),
                           style: AppDecoration.inputTextStyle(context)?.copyWith(fontWeight: FontWeight.w500, fontSize: 12),
-                          items: elementOptions.map((e) => DropdownMenuItem(value: e, child: Text(e == 'Pilih Elemen...' ? AppHelper.translate("choose_element") : e))).toList(),
+                          items: elementOptions
+                              .map(
+                                (e) => DropdownMenuItem(
+                                  value: e,
+                                  child: Text(
+                                    e == 'select_element_placeholder'
+                                        ? AppHelper.translate("choose_element")
+                                        : (e.startsWith('custom_label_') ? '${AppHelper.translate("custom_label")} ${e.split('_').last}' : (e.startsWith('custom_image_') ? '${AppHelper.translate("custom_image")} ${e.split('_').last}' : AppHelper.translate(e))),
+                                  ),
+                                ),
+                              )
+                              .toList(),
                           onChanged: (val) {
                             controller.selectedElement.value = val!;
                             controller.refreshTemplate();
@@ -1278,8 +1280,8 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                         ),
                         onSelected: (value) {
                           if (value == 'text') {
-                            controller.activeLayout.customLabels.add(IdCardElement(label: 'Teks Baru', x: 10, y: 10, w: 100, zIndex: 10));
-                            controller.selectedElement.value = 'Label Kustom ${controller.activeLayout.customLabels.length}';
+                            controller.activeLayout.customLabels.add(IdCardElement(label: AppHelper.translate("new_text"), x: 10, y: 10, w: 100, zIndex: 10));
+                            controller.selectedElement.value = 'custom_label_${controller.activeLayout.customLabels.length}';
                             controller.refreshTemplate();
                           } else if (value == 'image') {
                             _addCustomImage();
@@ -1326,10 +1328,9 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                     ),
                     const SizedBox(height: 8),
                     if (currentElement.isVisible) ...[
-                      // --- TOMBOL POSISIKAN CEPAT (CENTERING) ---
                       _buildQuickAlignToolbar(currentElement, realWidth, realHeight),
 
-                      if (controller.selectedElement.value.startsWith('Label Kustom')) ...[
+                      if (controller.selectedElement.value.startsWith('custom_label_')) ...[
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -1348,7 +1349,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                                   borderRadius: 8,
                                 ).copyWith(isDense: true, contentPadding: const EdgeInsets.all(10)),
                                 onChanged: (v) {
-                                  currentElement.label = v;
+                                  currentElement!.label = v;
                                   controller.refreshTemplate();
                                 },
                               ),
@@ -1359,9 +1360,9 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                               child: IconButton(
                                 icon: const Icon(EvaIcons.trash2Outline, color: Colors.redAccent, size: 18),
                                 onPressed: () {
-                                  int idx = int.tryParse(controller.selectedElement.value.replaceAll('Label Kustom ', '')) ?? 1;
+                                  int idx = int.tryParse(controller.selectedElement.value.replaceAll('custom_label_', '')) ?? 1;
                                   controller.activeLayout.customLabels.removeAt(idx - 1);
-                                  controller.selectedElement.value = 'Pilih Elemen...';
+                                  controller.selectedElement.value = 'select_element_placeholder';
                                   controller.refreshTemplate();
                                 },
                               ),
@@ -1371,16 +1372,16 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                         const SizedBox(height: 8),
                       ],
 
-                      if (controller.selectedElement.value.startsWith('Gambar Kustom')) ...[
+                      if (controller.selectedElement.value.startsWith('custom_image_')) ...[
                         Align(
                           alignment: Alignment.centerRight,
                           child: TextButton.icon(
                             icon: const Icon(EvaIcons.trash2Outline, color: Colors.redAccent, size: 14),
                             label: Text(AppHelper.translate("delete_image"), style: const TextStyle(color: Colors.redAccent, fontSize: 11)),
                             onPressed: () {
-                              int idx = int.tryParse(controller.selectedElement.value.replaceAll('Gambar Kustom ', '')) ?? 1;
+                              int idx = int.tryParse(controller.selectedElement.value.replaceAll('custom_image_', '')) ?? 1;
                               controller.activeLayout.customImages.removeAt(idx - 1);
-                              controller.selectedElement.value = 'Pilih Elemen...';
+                              controller.selectedElement.value = 'select_element_placeholder';
                               controller.refreshTemplate();
                             },
                           ),
@@ -1697,7 +1698,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                   fit: BoxFit.contain,
                   child: GestureDetector(
                     onTap: () {
-                      controller.selectedElement.value = 'Pilih Elemen...';
+                      controller.selectedElement.value = 'select_element_placeholder';
                       controller.refreshTemplate();
                     },
                     child: Container(
@@ -1737,7 +1738,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
       'z': layout.photo.zIndex,
       'w': _wrapSelectable(
         layout.photo,
-        'Foto',
+        'photo_element',
         Container(
           decoration: BoxDecoration(
             color: Colors.grey.shade200,
@@ -1754,7 +1755,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
       'z': layout.schoolLogo.zIndex,
       'w': _wrapSelectable(
         layout.schoolLogo,
-        'Logo Sekolah',
+        'school_logo_element',
         Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(layout.schoolLogo.borderRadius),
@@ -1770,7 +1771,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
       'z': layout.qrCode.zIndex,
       'w': _wrapSelectable(
         layout.qrCode,
-        'QR Code',
+        'qr_code_element',
         Container(
           decoration: BoxDecoration(border: Border.all(color: Colors.black45, width: 0.5)),
           child: FittedBox(
@@ -1781,25 +1782,25 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
       ),
     });
 
-    String sampleName = "JOHN DOE";
+    String sampleName = AppHelper.translate("john_doe_placeholder");
     String sampleId = "123456789";
-    String sampleSub = "Grade 10 - A";
+    String sampleSub = AppHelper.translate("grade_10_a_placeholder");
 
     if (controller.targetCategory.value == 'teacher') {
-      sampleName = "DRA. SITI AMINAH, M.PD";
+      sampleName = AppHelper.translate("siti_aminah_placeholder");
       sampleId = "19750812 200003 2 001";
-      sampleSub = "Guru Matematika";
+      sampleSub = AppHelper.translate("math_teacher");
     } else if (controller.targetCategory.value == 'staff') {
-      sampleName = "BUDI SANTOSO";
+      sampleName = AppHelper.translate("budi_santoso_placeholder");
       sampleId = "19880415 201201 1 002";
-      sampleSub = "Staff Administrasi & TU";
+      sampleSub = AppHelper.translate("admin_tu_staff_placeholder");
     }
 
     var textItems = [
-      {'el': layout.schoolName, 'name': 'Nama Sekolah', 'text': instName.toUpperCase()},
-      {'el': layout.name, 'name': 'Nama', 'text': sampleName},
-      {'el': layout.nisn, 'name': 'NISN / NIP', 'text': sampleId},
-      {'el': layout.className, 'name': 'Kelas / Jabatan', 'text': sampleSub},
+      {'el': layout.schoolName, 'name': 'school_name_element', 'text': instName.toUpperCase()},
+      {'el': layout.name, 'name': 'name_element', 'text': sampleName},
+      {'el': layout.nisn, 'name': 'nisn_nip_element', 'text': sampleId},
+      {'el': layout.className, 'name': 'class_position_element', 'text': sampleSub},
     ];
 
     for (var item in textItems) {
@@ -1825,7 +1826,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
         'z': el.zIndex,
         'w': _wrapSelectable(
           el,
-          'Label Kustom ${i + 1}',
+          'custom_label_${i + 1}',
           Text(
             el.label,
             textAlign: el.textAlign == 'center' ? TextAlign.center : (el.textAlign == 'right' ? TextAlign.right : TextAlign.left),
@@ -1842,7 +1843,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
         'z': el.zIndex,
         'w': _wrapSelectable(
           el,
-          'Gambar Kustom ${i + 1}',
+          'custom_image_${i + 1}',
           Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(el.borderRadius),
@@ -1852,7 +1853,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
             child: Image.network(
               el.imageUrl,
               fit: BoxFit.fill,
-              errorBuilder: (_, __, ___) => Center(child: Text(AppHelper.translate("err"), style: TextStyle(fontSize: 8))),
+              errorBuilder: (_, __, ___) => Center(child: Text(AppHelper.translate("err"), style: const TextStyle(fontSize: 8))),
             ),
           ),
         ),
@@ -1868,7 +1869,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
           child: Image.network(
             layout.backgroundUrl,
             fit: BoxFit.fill,
-            errorBuilder: (_, __, ___) => Center(child: Text(AppHelper.translate("bg_err"), style: TextStyle(fontSize: 8))),
+            errorBuilder: (_, __, ___) => Center(child: Text(AppHelper.translate("bg_err"), style: const TextStyle(fontSize: 8))),
           ),
         ),
       );

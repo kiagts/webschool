@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:skulhub/models/institution_attendance/attendance_officer_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class AttendanceOfficerController extends GetxController {
@@ -123,7 +124,7 @@ class AttendanceOfficerController extends GetxController {
         userId: user.id!,
         officerName: user.name ?? 'No Name',
         officerImage: user.image,
-        assignedGate: gateController.text.trim().isEmpty ? 'Gerbang Utama' : gateController.text.trim(),
+        assignedGate: gateController.text.trim().isEmpty ? AppHelper.translate("main_gate") : gateController.text.trim(),
         canScanStudent: canScanStudent.value,
         canScanTeacher: canScanTeacher.value,
         canScanStaff: canScanStaff.value,
@@ -156,7 +157,7 @@ class AttendanceOfficerController extends GetxController {
       final ref = dbRefs.attendanceOfficerRef.doc(officerId);
 
       await ref.update({
-        'assigned_gate': gateController.text.trim().isEmpty ? 'Gerbang Utama' : gateController.text.trim(),
+        'assigned_gate': gateController.text.trim().isEmpty ? AppHelper.translate("main_gate") : gateController.text.trim(),
         'can_scan_student': canScanStudent.value,
         'can_scan_teacher': canScanTeacher.value,
         'can_scan_staff': canScanStaff.value,
@@ -185,7 +186,7 @@ class AttendanceOfficerController extends GetxController {
       fetchOfficers();
       if (context.mounted) AppSnackbar.success(context, 'Petugas berhasil dihapus');
     } catch (e) {
-      if (context.mounted) AppSnackbar.error(context, 'Gagal menghapus petugas');
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate("failed_to_delete_officer"));
     }
   }
 }

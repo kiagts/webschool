@@ -144,7 +144,7 @@ class _DepartmentManagementScreenState extends State<DepartmentManagementScreen>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              "Departments Overview",
+                              AppHelper.translate("departments_overview"),
                               style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600, fontSize: 18),
                             ),
                             const SizedBox(height: 4),
@@ -238,8 +238,7 @@ class _DepartmentManagementScreenState extends State<DepartmentManagementScreen>
               const Icon(EvaIcons.plus, color: Colors.white, size: 16),
               if (!isMobile) ...[
                 const SizedBox(width: 6),
-                Text(
-                  "Add Dept",
+                Text(AppHelper.translate("add_dept"),
                   style: body?.copyWith(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
                 ),
               ],

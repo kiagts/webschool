@@ -19,13 +19,12 @@ import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
 
-// Model Universal untuk Data Siap Cetak
 class IdCardPrintItem {
   final String id;
   final String userId;
   final String name;
-  final String idNumber; // NISN / NIP / NUPTK / RegID
-  final String subLabel; // Kelas / Jabatan / Role
+  final String idNumber;
+  final String subLabel;
   final String? imageUrl;
 
   IdCardPrintItem({
@@ -44,19 +43,18 @@ class StudentIdCardPrintController extends GetxController {
 
   final template = Rxn<IdCardTemplateModel>();
   final activeSide = 'front'.obs;
-  final selectedElement = 'Pilih Elemen...'.obs;
 
-  // --- TARGET KATEGORI (student / teacher / staff) ---
-  final targetCategory = 'student'.obs; // 'student' | 'teacher' | 'staff'
+  // State internal identifier for element selection
+  final selectedElement = 'select_element_placeholder'.obs;
 
-  // --- STATE SELEKSI SISWA ---
+  final targetCategory = 'student'.obs;
+
   final selectedClassIdsToPrint = <String>[].obs;
   final availableStudentsForPrint = <StudentAdmissionModel>[].obs;
   final selectedStudentIdsToPrint = <String>[].obs;
   final isFetchingStudents = false.obs;
   final searchStudentQuery = ''.obs;
 
-  // --- STATE SELEKSI GURU & STAFF ---
   final availableStaffForPrint = <UserModel>[].obs;
   final selectedStaffIdsToPrint = <String>[].obs;
   final isFetchingStaff = false.obs;
@@ -142,7 +140,7 @@ class StudentIdCardPrintController extends GetxController {
   }
 
   void _resetSelectedElementIfOutOfBounds() {
-    selectedElement.value = 'Pilih Elemen...';
+    selectedElement.value = 'select_element_placeholder';
   }
 
   Future<void> fetchGlobalTemplates() async {
@@ -166,7 +164,6 @@ class StudentIdCardPrintController extends GetxController {
     }
   }
 
-  // --- LOGIKA FETCH & FILTER GURU / STAFF ---
   Future<void> fetchStaffForPrint(String roleType) async {
     isFetchingStaff.value = true;
     searchStaffQuery.value = '';
@@ -186,7 +183,6 @@ class StudentIdCardPrintController extends GetxController {
     }
   }
 
-  // --- LOGIKA FETCH & FILTER SISWA ---
   void toggleClassroomSelection(String classId, bool isSelected) {
     if (isSelected) {
       selectedClassIdsToPrint.add(classId);
@@ -246,16 +242,16 @@ class StudentIdCardPrintController extends GetxController {
     if (template.value == null) return;
     try {
       await dbRefs.settingRef.collection('settings').doc('id_card_template').set(template.value!.toMap());
-      AppSnackbar.success(context, "Pengaturan desain berhasil disimpan");
+      AppSnackbar.success(context, AppHelper.translate("design_settings_saved_successfully"));
     } catch (e) {
-      AppSnackbar.error(context, "Gagal menyimpan: $e");
+      AppSnackbar.error(context, "${AppHelper.translate("failed_to_save")}: $e");
     }
   }
 
   Future<void> saveTemplateAndPrintIdCards(BuildContext context) async {
     if (isPrinting.value || template.value == null) return;
     if (!printFront.value && !printBack.value) {
-      if (context.mounted) AppSnackbar.error(context, "Pilih minimal satu sisi kartu untuk dicetak.");
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate("select_at_least_one_side_to_print"));
       return;
     }
 
@@ -264,14 +260,14 @@ class StudentIdCardPrintController extends GetxController {
 
       if (targetCategory.value == 'student') {
         if (selectedClassIdsToPrint.isEmpty) {
-          if (context.mounted) AppSnackbar.error(context, "Pilih minimal satu kelas untuk dicetak.");
+          if (context.mounted) AppSnackbar.error(context, AppHelper.translate("select_at_least_one_class_to_print"));
           return;
         }
 
         List<StudentAdmissionModel> targetAdmissions = availableStudentsForPrint.where((s) => s.id != null && selectedStudentIdsToPrint.contains(s.id)).toList();
 
         if (targetAdmissions.isEmpty) {
-          if (context.mounted) AppSnackbar.error(context, "Tidak ada siswa yang dipilih untuk dicetak.");
+          if (context.mounted) AppSnackbar.error(context, AppHelper.translate("no_student_selected_for_print"));
           return;
         }
 
@@ -293,17 +289,16 @@ class StudentIdCardPrintController extends GetxController {
           );
         }
       } else {
-        // Mode Guru & Staff
         List<UserModel> targetStaff = availableStaffForPrint.where((u) => u.id != null && selectedStaffIdsToPrint.contains(u.id)).toList();
 
         if (targetStaff.isEmpty) {
-          String roleLabel = targetCategory.value == 'teacher' ? 'guru' : 'staff';
-          if (context.mounted) AppSnackbar.error(context, "Tidak ada $roleLabel yang dipilih untuk dicetak.");
+          String roleLabel = targetCategory.value == 'teacher' ? AppHelper.translate("teacher") : AppHelper.translate("staff_tu");
+          if (context.mounted) AppSnackbar.error(context, AppHelper.translate("no_role_selected_for_print", args: [roleLabel]));
           return;
         }
 
         for (var u in targetStaff) {
-          String fallbackRole = targetCategory.value == 'teacher' ? 'GURU' : 'STAFF';
+          String fallbackRole = targetCategory.value == 'teacher' ? AppHelper.translate("teacher").toUpperCase() : AppHelper.translate("staff_tu").toUpperCase();
           printItems.add(
             IdCardPrintItem(
               id: u.id ?? '',
@@ -337,7 +332,7 @@ class StudentIdCardPrintController extends GetxController {
                 children: [
                   const LoadingAnimationWidget(),
                   const SizedBox(height: 24),
-                  Text(AppHelper.translate("preparing_pdf_document"), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  Text(AppHelper.translate("preparing_pdf_document"), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                   const SizedBox(height: 8),
                   Obx(
                     () => Text(
@@ -357,7 +352,7 @@ class StudentIdCardPrintController extends GetxController {
       if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
     } catch (e) {
       if (context.mounted) {
-        AppSnackbar.error(context, 'Gagal mencetak kartu: $e');
+        AppSnackbar.error(context, '${AppHelper.translate("failed_to_print_card")}: $e');
         if (isPrinting.value) Navigator.of(context, rootNavigator: true).pop();
       }
     } finally {
@@ -427,7 +422,7 @@ class StudentIdCardPrintController extends GetxController {
       } catch (_) {}
     }
 
-    String schoolName = setting.schoolSetting.value?.name ?? "NAMA SEKOLAH";
+    String schoolName = setting.schoolSetting.value?.name ?? AppHelper.translate("school_name_placeholder");
     pw.ImageProvider? sLogo;
     if (setting.schoolSetting.value?.logo != null && setting.schoolSetting.value!.logo!.isNotEmpty) {
       try {
@@ -534,7 +529,7 @@ class StudentIdCardPrintController extends GetxController {
               ? pw.Image(img, fit: fit)
               : ((isPhoto || isLogo)
                     ? pw.Center(
-                        child: pw.Text(isPhoto ? "FOTO" : "LOGO", style: const pw.TextStyle(fontSize: 6, color: PdfColors.white)),
+                        child: pw.Text(isPhoto ? AppHelper.translate("photo") : AppHelper.translate("logo_label"), style: const pw.TextStyle(fontSize: 6, color: PdfColors.white)),
                       )
                     : pw.SizedBox()),
         ),

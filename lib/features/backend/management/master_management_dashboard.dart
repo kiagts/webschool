@@ -77,13 +77,11 @@ class MasterManagementDashboard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'Master Management',
+                        Text(AppHelper.translate("master_management"),
                           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
                         ),
                         const SizedBox(height: 4),
-                        Text(
-                          'Centralized dashboard for all institutional configurations',
+                        Text(AppHelper.translate("centralized_dashboard_institutional_configs"),
                           style: TextStyle(fontSize: 12, color: theme.disabledColor),
                         ),
                       ],
@@ -322,7 +320,7 @@ final List<MenuCategory> _managementCategories = [
     ],
   ),
   MenuCategory(
-    title: 'Academic Setup',
+    title: AppHelper.translate("academic_setup"),
     icon: EvaIcons.bookOpenOutline,
     items: [
       MenuItem(key: 'faculty', icon: EvaIcons.gridOutline, color: _purpleSoft, targetScreen: const FacultyManagementScreen()),
@@ -342,7 +340,7 @@ final List<MenuCategory> _managementCategories = [
     ],
   ),
   MenuCategory(
-    title: 'Finance Management',
+    title: AppHelper.translate("finance_management"),
     icon: EvaIcons.creditCardOutline,
     items: [
       MenuItem(key: 'institution_invoices', icon: EvaIcons.fileTextOutline, color: _greenSoft, targetScreen: const InstitutionInvoiceManagementScreen()),
@@ -360,7 +358,7 @@ final List<MenuCategory> _managementCategories = [
     ],
   ),
   MenuCategory(
-    title: 'Content Management',
+    title: AppHelper.translate("content_management_label"),
     icon: EvaIcons.fileTextOutline,
     items: [
       MenuItem(key: 'event', icon: EvaIcons.calendarOutline, color: _pinkSoft, targetScreen: const EventManagementScreen()),
@@ -371,7 +369,7 @@ final List<MenuCategory> _managementCategories = [
     ],
   ),
   MenuCategory(
-    title: 'Frontend Setting',
+    title: AppHelper.translate("frontend_setting"),
     icon: EvaIcons.browserOutline,
     items: [
       MenuItem(key: 'home_page', icon: EvaIcons.homeOutline, color: _orangeSoft, targetScreen: const HomeSettingScreen()),

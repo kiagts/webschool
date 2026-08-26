@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/online_exam/exam_event_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 import '../../../../utils/services/academy_service.dart';
@@ -65,7 +66,7 @@ class OnlineExamEventFormController extends GetxController {
       }
     } catch (e) {
       debugPrint('Error initializing form: $e');
-      AppSnackbar.error(context, 'Failed to load data');
+      AppSnackbar.error(context, AppHelper.translate("failed_load_data"));
     } finally {
       isLoading.value = false;
     }
@@ -167,7 +168,7 @@ class OnlineExamEventFormController extends GetxController {
       final DateTime start = formData['startDate'];
       final DateTime end = formData['endDate'];
       if (end.isBefore(start)) {
-        AppSnackbar.error(context, 'End date cannot be before start date');
+        AppSnackbar.error(context, AppHelper.translate("end_date_cannot_be_before_start"));
         isSaving.value = false;
         return;
       }
@@ -191,13 +192,13 @@ class OnlineExamEventFormController extends GetxController {
         final docRef = dbRefs.onlineExamEventRef.doc();
         final newModel = model.copyWith(id: docRef.id, createdAt: DateTime.now());
         await docRef.set(newModel.toMap());
-        AppSnackbar.success(context, 'Exam Event created successfully');
+        AppSnackbar.success(context, AppHelper.translate("exam_event_created_successfully"));
       } else {
         final updateData = model.toMap();
         updateData.remove('createdAt');
         updateData['updatedAt'] = Timestamp.now();
         await dbRefs.onlineExamEventRef.doc(eventId).update(updateData);
-        AppSnackbar.success(context, 'Exam Event updated successfully');
+        AppSnackbar.success(context, AppHelper.translate("exam_event_updated_successfully"));
       }
 
       if (context.mounted) {

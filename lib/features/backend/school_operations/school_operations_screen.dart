@@ -98,8 +98,7 @@ class _SchoolOperationsScreenState extends State<SchoolOperationsScreen> with Si
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'School Operations',
+        Text(AppHelper.translate("school_operations"),
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w600,
@@ -107,8 +106,7 @@ class _SchoolOperationsScreenState extends State<SchoolOperationsScreen> with Si
           ),
         ),
         const SizedBox(height: 2),
-        Text(
-          'Manage timetable, community, and attendance',
+        Text(AppHelper.translate("manage_timetable_community_attendance"),
           style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
         ),
       ],
@@ -161,8 +159,7 @@ class _SchoolOperationsScreenState extends State<SchoolOperationsScreen> with Si
           children: [
             Icon(Icons.construction_rounded, size: 48, color: Colors.grey.shade300),
             const SizedBox(height: 12),
-            Text(
-              'Attendance Module Coming Soon',
+            Text(AppHelper.translate("attendance_module_coming_soon"),
               style: TextStyle(color: Colors.grey.shade400, fontSize: 13, fontWeight: FontWeight.w500),
             ),
           ],

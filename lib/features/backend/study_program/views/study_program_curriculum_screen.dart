@@ -117,8 +117,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
           children: [
             Icon(Remix.magic_line, color: _primarySoft, size: 20),
             const SizedBox(width: 8),
-            Text(
-              'Generate Kurikulum AI',
+            Text(AppHelper.translate("generate_ai_curriculum"),
               style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: _textMain),
             ),
           ],
@@ -129,8 +128,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'AI akan membuat kerangka Modul dan Unit secara otomatis berdasarkan data Program Studi.',
+              Text(AppHelper.translate("ai_will_create_module_unit_framework_automatically"),
                 style: TextStyle(color: _textSub, fontSize: 12),
               ),
               const SizedBox(height: 16),
@@ -153,8 +151,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
                             children: [
                               const Icon(Remix.file_pdf_line, color: Colors.redAccent, size: 18),
                               const SizedBox(width: 8),
-                              Text(
-                                'Gunakan Silabus Terlampir',
+                              Text(AppHelper.translate("use_attached_syllabus"),
                                 style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: _textMain),
                               ),
                             ],
@@ -205,8 +202,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
                       const Icon(Remix.information_line, color: Colors.orange, size: 16),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: Text(
-                          'Tidak ada silabus PDF yang terlampir pada program studi ini. AI akan menggunakan detail program studi saja.',
+                        child: Text(AppHelper.translate("no_pdf_syllabus_attached_ai_use_details"),
                           style: TextStyle(fontSize: 11, color: _textMain),
                         ),
                       ),
@@ -269,8 +265,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
                         children: [
                           const Icon(Remix.sparkling_line, color: Colors.white, size: 14),
                           const SizedBox(width: 6),
-                          const Text(
-                            'Generate',
+                          Text(AppHelper.translate("generate_label"),
                             style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
                           ),
                         ],
@@ -293,8 +288,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
         backgroundColor: _cardBg,
         surfaceTintColor: _cardBg,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(
-          'Preview Hasil Ekstrak Silabus',
+        title: Text(AppHelper.translate("preview_extracted_syllabus"),
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: _textMain),
         ),
         content: ConstrainedBox(
@@ -347,14 +341,12 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
               child: const Icon(Remix.check_line, color: Colors.green, size: 28),
             ),
             const SizedBox(height: 12),
-            Text(
-              'Kurikulum Berhasil Dibuat',
+            Text(AppHelper.translate("curriculum_successfully_created"),
               style: TextStyle(fontWeight: FontWeight.w600, fontSize: 18, color: _textMain),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 4),
-            Text(
-              'Tinjau struktur kurikulum sebelum menyimpan ke database.',
+            Text(AppHelper.translate("review_curriculum_structure_before_saving"),
               style: TextStyle(color: _textSub, fontSize: 12),
               textAlign: TextAlign.center,
             ),
@@ -431,8 +423,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
               backgroundColor: _primarySoft,
               borderRadius: BorderRadius.circular(8),
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              builder: (isHovered) => const Text(
-                'Simpan ke Kurikulum',
+              builder: (isHovered) => Text(AppHelper.translate("save_to_curriculum"),
                 style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
               ),
             ),

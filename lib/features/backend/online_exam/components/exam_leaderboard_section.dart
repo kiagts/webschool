@@ -108,8 +108,7 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Text(
-                    'Hall of Fame',
+                  Text(AppHelper.translate("hall_of_fame"),
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
@@ -119,8 +118,7 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
                   ),
                 ],
               ),
-              Text(
-                'Top 10',
+              Text(AppHelper.translate("top_10"),
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
@@ -179,8 +177,7 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
                   backgroundColor: Theme.of(context).primaryColor.withOpacity(0.08),
                 ),
                 onPressed: () => _showFullLeaderboardBottomSheet(context, allItems),
-                child: Text(
-                  'Lihat Peringkat Lengkap',
+                child: Text(AppHelper.translate("view_full_rankings"),
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: 13,
@@ -233,7 +230,7 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
     final Color medalColor = _getMedalColor(rank);
 
     final String actualName = item.result.studentName.isNotEmpty ? item.result.studentName : 'Unknown';
-    final String displayName = isMe ? "You" : actualName.split(' ').first;
+    final String displayName = isMe ? AppHelper.translate("you_label") : actualName.split(' ').first;
 
     // Ukuran disesuaikan agar compact
     final double avatarSize = isFirst ? 56 : 44;
@@ -394,7 +391,7 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
 
     final String actualName = item.result.studentName.isNotEmpty ? item.result.studentName : 'Unknown';
     final String actualClass = item.result.classroomName.isNotEmpty ? item.result.classroomName : widget.controller.getClassName(item.result.classroomId);
-    final String displayName = isMe ? "You" : actualName;
+    final String displayName = isMe ? AppHelper.translate("you_label") : actualName;
 
     return Material(
       color: Colors.transparent,
@@ -523,8 +520,7 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
                   ],
                 ),
                 const SizedBox(height: 24),
-                Text(
-                  'Ringkasan Performa',
+                Text(AppHelper.translate("performance_summary"),
                   style: TextStyle(color: Theme.of(context).disabledColor, fontWeight: FontWeight.w600, fontSize: 12, letterSpacing: 0.5),
                 ),
                 const SizedBox(height: 12),
@@ -543,7 +539,7 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         child: Divider(height: 1, color: Theme.of(context).dividerColor.withOpacity(0.05)),
                       ),
-                      _buildDetailRow(context, 'Durasi Pengerjaan', '${timeMins}m ${timeSecs}s', EvaIcons.clock, Colors.orange.shade600),
+                      _buildDetailRow(context, AppHelper.translate("working_duration"), '${timeMins}m ${timeSecs}s', EvaIcons.clock, Colors.orange.shade600),
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         child: Divider(height: 1, color: Theme.of(context).dividerColor.withOpacity(0.05)),
@@ -631,8 +627,7 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
                   padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
                   child: Row(
                     children: [
-                      Text(
-                        "Peringkat Ujian",
+                      Text(AppHelper.translate("exam_ranking"),
                         style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface),
                       ),
                       const Spacer(),

@@ -227,8 +227,7 @@ class _CalendarComponentState extends State<CalendarComponent> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          "Up Next",
+        Text(AppHelper.translate("up_next"),
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).disabledColor, letterSpacing: 0.5),
         ),
         const SizedBox(height: 12),
@@ -261,8 +260,7 @@ class _CalendarComponentState extends State<CalendarComponent> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              "Schedule",
+            Text(AppHelper.translate("schedule_label"),
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).disabledColor, letterSpacing: 0.5),
             ),
             if (_selectedDay != null)
@@ -297,8 +295,7 @@ class _CalendarComponentState extends State<CalendarComponent> {
               children: [
                 Icon(Remix.calendar_2_line, size: 24, color: Theme.of(context).disabledColor.withOpacity(0.5)),
                 const SizedBox(height: 8),
-                Text(
-                  "No events for this date",
+                Text(AppHelper.translate("no_events_for_date"),
                   style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 11, fontWeight: FontWeight.w400),
                 ),
               ],

@@ -64,8 +64,7 @@ class _GlobalCheckoutScreenState extends State<GlobalCheckoutScreen> {
           onPressed: () => Navigator.pop(context),
           icon: Icon(Remix.arrow_left_s_line, size: 22, color: textMain),
         ),
-        title: Text(
-          'SECURE CHECKOUT',
+        title: Text(AppHelper.translate("secure_checkout"),
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.2),
         ),
       ),
@@ -122,8 +121,7 @@ class _GlobalCheckoutScreenState extends State<GlobalCheckoutScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            "Order Summary",
+          Text(AppHelper.translate("order_summary"),
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: textMain),
           ),
           const SizedBox(height: 16),
@@ -151,8 +149,7 @@ class _GlobalCheckoutScreenState extends State<GlobalCheckoutScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                "Total Amount",
+              Text(AppHelper.translate("total_amount"),
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: textMain),
               ),
               Text(
@@ -196,8 +193,7 @@ class _GlobalCheckoutScreenState extends State<GlobalCheckoutScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          "Select Payment Method",
+        Text(AppHelper.translate("select_payment_method_global"),
           style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: textMain),
         ),
         const SizedBox(height: 16),
@@ -232,8 +228,7 @@ class _GlobalCheckoutScreenState extends State<GlobalCheckoutScreen> {
                     activeColor: accentColor,
                     title: Row(
                       children: [
-                        Text(
-                          "My E-Wallet",
+                        Text(AppHelper.translate("my_ewallet"),
                           style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: textMain),
                         ),
                         if (!isEnough) ...[
@@ -241,8 +236,7 @@ class _GlobalCheckoutScreenState extends State<GlobalCheckoutScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(color: Colors.red.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
-                            child: const Text(
-                              "Insufficient",
+                            child: Text(AppHelper.translate("insufficient_funds"),
                               style: TextStyle(fontSize: 9, color: Colors.red, fontWeight: FontWeight.bold),
                             ),
                           ),
@@ -287,8 +281,7 @@ class _GlobalCheckoutScreenState extends State<GlobalCheckoutScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    "Select Bank Account",
+                  Text(AppHelper.translate("select_bank_account"),
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: textMain),
                   ),
                   const SizedBox(height: 8),
@@ -348,7 +341,7 @@ class _GlobalCheckoutScreenState extends State<GlobalCheckoutScreen> {
       case 'paypal':
         return 'Pay securely using your PayPal account';
       case 'bank_transfer':
-        return 'Direct manual transfer to corporate account';
+        return AppHelper.translate("direct_manual_transfer_corporate");
       default:
         return 'Standard online payment method';
     }

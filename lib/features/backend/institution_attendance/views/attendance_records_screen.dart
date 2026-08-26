@@ -165,12 +165,12 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                         Icon(Remix.information_line, size: 48, color: _colorLate.withOpacity(0.8)),
                         const SizedBox(height: 16),
                         Text(
-                          "Hanya Tersedia Hari Ini",
+                          AppHelper.translate("only_available_today"),
                           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _textPrimary),
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          "Alat absensi operasional hanya dapat diakses pada tanggal hari ini.",
+                          AppHelper.translate("operational_attendance_tool_only_today"),
                           textAlign: TextAlign.center,
                           style: TextStyle(color: _textSecondary, fontSize: 12),
                         ),
@@ -182,7 +182,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          "Pilih Metode Absensi",
+                          AppHelper.translate("select_attendance_method"),
                           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _textPrimary),
                         ),
                         const SizedBox(height: 4),
@@ -193,7 +193,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                           icon: Remix.qr_scan_2_line,
                           color: _primarySoft,
                           title: "Stasiun Scanner",
-                          subtitle: "Admin memindai ID Card atau Barcode Siswa",
+                          subtitle: AppHelper.translate("admin_scans_id_card"),
                           onTap: () {
                             Navigator.pop(ctx);
                             final sessionTitle = controller.availableSessions.firstWhereOrNull((s) => s.id == controller.selectedSessionId.value)?.title;
@@ -210,7 +210,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                           icon: Remix.computer_line,
                           color: _colorPresent,
                           title: "Kiosk QR Code (Siswa Scan)",
-                          subtitle: "Buka layar penuh QR Code. Siswa memindai dari HP",
+                          subtitle: AppHelper.translate("open_fullscreen_qr_scan"),
                           onTap: () {
                             Navigator.pop(ctx);
                             AppRoutes.pushGlobalScreen(child: DynamicQrAttendanceScreen());
@@ -338,7 +338,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          "REKAMAN KEHADIRAN",
+          AppHelper.translate("attendance_records_caps"),
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textSecondary, letterSpacing: 1.5),
         ),
       ),
@@ -356,12 +356,12 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
             backgroundColor: _primarySoft,
             elevation: 4,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            label: const Row(
+            label: Row(
               children: [
                 Icon(Remix.scan_2_line, color: Colors.white, size: 18),
                 SizedBox(width: 6),
                 Text(
-                  "Metode Absen",
+                  AppHelper.translate("attendance_method"),
                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
                 ),
               ],
@@ -437,7 +437,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
 
                             if (controller.availableSessions.length > 1) ...[
                               Text(
-                                "Jadwal Sesi & Event",
+                                AppHelper.translate("session_event_schedule"),
                                 style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: _textPrimary),
                               ),
                               const SizedBox(height: 12),
@@ -510,13 +510,13 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                                     spacing: spacing,
                                     runSpacing: spacing,
                                     children: [
-                                      _buildCompactStatCard(width, "Check In", controller.inPresentCount.value, Remix.login_circle_line, _colorPresent, 'in_present'),
+                                      _buildCompactStatCard(width, AppHelper.translate("check_in_verb"), controller.inPresentCount.value, Remix.login_circle_line, _colorPresent, 'in_present'),
                                       _buildCompactStatCard(width, "In Telat", controller.inLateCount.value, Remix.time_line, _colorLate, 'in_late'),
-                                      _buildCompactStatCard(width, "Alpa In", controller.inAbsentCount.value, Remix.close_circle_line, _colorAbsent, 'in_absent'),
+                                      _buildCompactStatCard(width, AppHelper.translate("absent_in"), controller.inAbsentCount.value, Remix.close_circle_line, _colorAbsent, 'in_absent'),
 
-                                      _buildCompactStatCard(width, "Check Out", controller.outPresentCount.value, Remix.logout_circle_line, _primarySoft, 'out_present'),
+                                      _buildCompactStatCard(width, AppHelper.translate("check_out_verb"), controller.outPresentCount.value, Remix.logout_circle_line, _primarySoft, 'out_present'),
                                       _buildCompactStatCard(width, "Out Cepat", controller.outEarlyCount.value, Remix.history_line, _colorSick, 'out_early'),
-                                      _buildCompactStatCard(width, "Alpa Out", controller.outAbsentCount.value, Remix.close_circle_line, _colorAbsent, 'out_absent'),
+                                      _buildCompactStatCard(width, AppHelper.translate("absent_out"), controller.outAbsentCount.value, Remix.close_circle_line, _colorAbsent, 'out_absent'),
                                     ],
                                   );
                                 },
@@ -541,7 +541,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                                 Row(
                                   children: [
                                     Text(
-                                      "Daftar Siswa",
+                                      AppHelper.translate("student_list"),
                                       style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: _textPrimary),
                                     ),
                                     const SizedBox(width: 10),
@@ -576,7 +576,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                                                 Icon(Remix.close_circle_line, size: 12, color: _colorAbsent),
                                                 const SizedBox(width: 4),
                                                 Text(
-                                                  "Reset Filter",
+                                                  AppHelper.translate("reset_filter"),
                                                   style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: _colorAbsent),
                                                 ),
                                               ],
@@ -598,7 +598,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                                           onChanged: (val) => controller.searchQuery.value = val,
                                           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
                                           decoration: InputDecoration(
-                                            hintText: "Cari nama siswa...",
+                                            hintText: AppHelper.translate("search_student_name"),
                                             hintStyle: TextStyle(fontSize: 11, color: _textSecondary),
                                             prefixIcon: Icon(Remix.search_line, size: 16, color: _textSecondary),
                                             filled: true,

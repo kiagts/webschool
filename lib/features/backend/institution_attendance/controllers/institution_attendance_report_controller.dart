@@ -461,12 +461,12 @@ class InstitutionAttendanceReportController extends GetxController {
       sheet.cell(excel_package.CellIndex.indexByString("A3")).cellStyle = metaLabelStyle;
 
       // Info Filter Kelas
-      sheet.cell(excel_package.CellIndex.indexByString("A4")).value = excel_package.TextCellValue("Filter Kelas");
+      sheet.cell(excel_package.CellIndex.indexByString("A4")).value = excel_package.TextCellValue(AppHelper.translate("filter_class"));
       sheet.cell(excel_package.CellIndex.indexByString("B4")).value = excel_package.TextCellValue(": ${selectedClassroom.value}");
       sheet.cell(excel_package.CellIndex.indexByString("A4")).cellStyle = metaLabelStyle;
 
       // Info Waktu Cetak
-      sheet.cell(excel_package.CellIndex.indexByString("A5")).value = excel_package.TextCellValue("Dicetak Pada");
+      sheet.cell(excel_package.CellIndex.indexByString("A5")).value = excel_package.TextCellValue(AppHelper.translate("printed_on_label"));
       sheet.cell(excel_package.CellIndex.indexByString("B5")).value = excel_package.TextCellValue(": ${DateFormat('dd MMM yyyy HH:mm').format(DateTime.now())}");
       sheet.cell(excel_package.CellIndex.indexByString("A5")).cellStyle = metaLabelStyle;
 

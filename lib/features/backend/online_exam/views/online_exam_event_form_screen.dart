@@ -65,7 +65,7 @@ class _OnlineExamEventFormScreenState extends State<OnlineExamEventFormScreen> {
         iconTheme: IconThemeData(color: textMain),
         centerTitle: true,
         title: Text(
-          (widget.eventId == null ? 'Create Event' : 'Edit Event').toUpperCase(),
+          (widget.eventId == null ? AppHelper.translate("create_event") : AppHelper.translate("edit_event_en")).toUpperCase(),
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.5),
         ),
         leading: IconButton(
@@ -148,12 +148,12 @@ class _OnlineExamEventFormScreenState extends State<OnlineExamEventFormScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // 1. GENERAL INFO SECTION
-        _buildSectionHeader('General Info', 'Event details and academic configuration', Remix.information_line, primaryColor, textMain, textSub),
+        _buildSectionHeader(AppHelper.translate("general_info"), AppHelper.translate("event_details_academic_config"), Remix.information_line, primaryColor, textMain, textSub),
         const SizedBox(height: 24),
 
         _buildTextField(
           name: 'title',
-          label: 'Event Title',
+          label: AppHelper.translate("event_title"),
           hint: 'e.g. Final Exam Semester 1 2024',
           validators: [FormBuilderValidators.required()],
           textSub: textSub,
@@ -179,7 +179,7 @@ class _OnlineExamEventFormScreenState extends State<OnlineExamEventFormScreen> {
             Expanded(
               child: Obx(
                 () => _buildDropdownWrapper(
-                  label: 'Academic Year',
+                  label: AppHelper.translate("academic_year"),
                   textSub: textSub,
                   child: FormBuilderDropdown<String>(
                     name: 'running_year',
@@ -215,7 +215,7 @@ class _OnlineExamEventFormScreenState extends State<OnlineExamEventFormScreen> {
             const SizedBox(width: 16, height: 16),
             Expanded(
               child: _buildDropdownWrapper(
-                label: 'Event Type',
+                label: AppHelper.translate("event_type"),
                 textSub: textSub,
                 child: DropdownSearchFieldWidget<String>(
                   hintText: 'Select',
@@ -254,7 +254,7 @@ class _OnlineExamEventFormScreenState extends State<OnlineExamEventFormScreen> {
             Expanded(
               child: _buildDatePicker(
                 name: 'endDate',
-                label: 'End Date',
+                label: AppHelper.translate("end_date"),
                 textSub: textSub,
                 inputBg: inputBg,
                 borderColor: borderColor,

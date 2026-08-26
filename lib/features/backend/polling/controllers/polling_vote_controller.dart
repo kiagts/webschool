@@ -92,7 +92,7 @@ class PollingVoteController extends GetxController {
       debugPrint("Berhasil cache ${cachedVotersMap.length} pemilih aktif.");
     } catch (e) {
       debugPrint("Error caching users: $e");
-      if (context.mounted) AppSnackbar.error(context, "Gagal memuat data pemilih. Pastikan koneksi stabil.");
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate("failed_to_load_voter_data"));
     } finally {
       isCachingVoters.value = false;
     }
@@ -132,7 +132,7 @@ class PollingVoteController extends GetxController {
     } catch (e) {
       debugPrint("Error validating voter: $e");
       _playBeep(isSuccess: false); // Error Beep
-      AppSnackbar.error(context, "Gagal memverifikasi ID.");
+      AppSnackbar.error(context, AppHelper.translate("failed_to_verify_id"));
       _resumeScanner();
     }
   }
@@ -237,8 +237,7 @@ class PollingVoteController extends GetxController {
                 children: [
                   Icon(Remix.shield_check_fill, color: primaryColor, size: 18),
                   const SizedBox(width: 8),
-                  Text(
-                    "IDENTITAS TERVERIFIKASI",
+                  Text(AppHelper.translate("identity_verified"),
                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: primaryColor, letterSpacing: 2.0),
                   ),
                 ],
@@ -252,8 +251,7 @@ class PollingVoteController extends GetxController {
                 overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: 12),
-              Text(
-                "Kertas Suara Digital. Sentuh paslon untuk mencoblos.",
+              Text(AppHelper.translate("digital_ballot_touch_to_vote"),
                 style: TextStyle(fontSize: 13, color: textSub),
                 textAlign: TextAlign.center,
               ),
@@ -436,13 +434,11 @@ class PollingVoteController extends GetxController {
         children: [
           LoadingAnimationWidget(),
           const SizedBox(height: 24),
-          Text(
-            "Mengamankan Suara...",
+          Text(AppHelper.translate("securing_vote"),
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: textMain),
           ),
           const SizedBox(height: 8),
-          Text(
-            "Memverifikasi ke dalam sistem.",
+          Text(AppHelper.translate("verifying_into_system"),
             style: TextStyle(fontSize: 12, color: textSub),
             textAlign: TextAlign.center,
           ),
@@ -479,13 +475,11 @@ class PollingVoteController extends GetxController {
             },
           ),
           const SizedBox(height: 32),
-          Text(
-            "SUARA SAH",
+          Text(AppHelper.translate("valid_vote"),
             style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: successColor, letterSpacing: 2.0),
           ),
           const SizedBox(height: 12),
-          Text(
-            "Terima kasih telah berpartisipasi.\nPilihan Anda berhasil masuk ke dalam tabulasi.",
+          Text(AppHelper.translate("thanks_for_participating_vote_counted"),
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 14, color: textSub, height: 1.5),
           ),
@@ -562,7 +556,7 @@ class PollingVoteController extends GetxController {
       }
     } catch (e) {
       debugPrint("Error submit vote: $e");
-      String msg = "Gagal menyimpan suara.";
+      String msg = AppHelper.translate("failed_to_save_vote");
       if (e.toString().contains("VOTER_EXISTS")) msg = "Siswa ini sudah pernah memberikan suara!";
 
       _playBeep(isSuccess: false); // Error Beep

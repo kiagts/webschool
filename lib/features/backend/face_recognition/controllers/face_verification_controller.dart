@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import 'package:skulhub/utils/isolate/frame_request.dart';
 import 'package:skulhub/utils/isolate/isolate_helper.dart';
@@ -185,7 +186,7 @@ class FaceVerificationController extends GetxController {
       statusMessage.value = "Posisikan wajah Anda di layar";
     } else if (livenessStep.value == LivenessStep.smiling) {
       livenessProgress.value = 0.25;
-      statusMessage.value = "Bagus! Sekarang berikan senyum tipis.";
+      statusMessage.value = AppHelper.translate("good_smile_slightly");
     } else if (livenessStep.value == LivenessStep.blinking) {
       livenessProgress.value = 0.50;
       statusMessage.value = "Tahan... Silakan berkedip.";

@@ -204,7 +204,7 @@ class CompetitionRoomLobbyController extends GetxController {
       }
     } catch (e) {
       if (context.mounted) {
-        _showCustomDialog(context, 'Access Denied', e.toString().replaceAll('Exception: ', ''));
+        _showCustomDialog(context, AppHelper.translate("access_denied"), e.toString().replaceAll('Exception: ', ''));
       }
     } finally {
       isLoading.value = false;

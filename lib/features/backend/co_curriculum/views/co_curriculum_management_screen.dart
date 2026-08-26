@@ -586,7 +586,7 @@ class CategoryPickerDialog extends StatelessWidget {
               ),
               RadioListTile<String>(
                 title: Text(AppHelper.translate("clubs_societies")),
-                value: 'Clubs & Societies',
+                value: AppHelper.translate("clubs_societies"),
                 groupValue: selectedCategory.value,
                 activeColor: Theme.of(context).primaryColor,
                 onChanged: (value) {

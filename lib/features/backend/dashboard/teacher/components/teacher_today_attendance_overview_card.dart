@@ -10,6 +10,7 @@ import 'package:intl/intl.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import '../../../institution_attendance/views/attendance_records_screen.dart';
 
 import 'package:skulhub/controller/institution_setting_controller.dart';
@@ -98,8 +99,8 @@ class TeacherTodayAttendanceOverviewController extends GetxController {
       List<TeacherTodaySessionTab> tabs = [];
 
       bool isHoliday = false;
-      String dailyTitle = 'Absensi Harian';
-      String holidayMessage = 'Today is Free!';
+      String dailyTitle = AppHelper.translate("daily_attendance");
+      String holidayMessage = AppHelper.translate("today_is_free");
 
       final specialSnap = await dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get();
 
@@ -115,10 +116,10 @@ class TeacherTodayAttendanceOverviewController extends GetxController {
       if (validSpecialCase != null) {
         if (!validSpecialCase.allowDailyAttendance) {
           isHoliday = true;
-          dailyTitle = validSpecialCase.title ?? 'Holiday';
-          holidayMessage = validSpecialCase.note ?? validSpecialCase.description ?? 'Today is Free!';
+          dailyTitle = validSpecialCase.title ?? AppHelper.translate("holiday_title");
+          holidayMessage = validSpecialCase.note ?? validSpecialCase.description ?? AppHelper.translate("today_is_free");
         } else {
-          dailyTitle = validSpecialCase.title ?? 'Absensi Harian (Khusus)';
+          dailyTitle = validSpecialCase.title ?? AppHelper.translate("special_daily_attendance");
         }
       } else {
         final rulesSnap = await dbRefs.attendanceRuleRef.get();
@@ -129,8 +130,8 @@ class TeacherTodayAttendanceOverviewController extends GetxController {
 
           if (ruleForToday == null || !ruleForToday.isActive) {
             isHoliday = true;
-            dailyTitle = 'Libur Akhir Pekan';
-            holidayMessage = 'Jadwal rutin sekolah tutup di hari libur.';
+            dailyTitle = AppHelper.translate("weekend_holiday");
+            holidayMessage = AppHelper.translate("regular_schedule_closed_on_holidays");
           }
         }
       }
@@ -391,7 +392,7 @@ class _TeacherTodayAttendanceOverviewCardState extends State<TeacherTodayAttenda
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  "Pemantauan Absensi",
+                  AppHelper.translate("attendance_monitoring"),
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
                 ),
                 const SizedBox(height: 4),
@@ -419,7 +420,7 @@ class _TeacherTodayAttendanceOverviewCardState extends State<TeacherTodayAttenda
                     Icon(EvaIcons.fileTextOutline, size: 12, color: softAccent),
                     const SizedBox(width: 4),
                     Text(
-                      "Records",
+                      AppHelper.translate("records_label"),
                       style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: softAccent),
                     ),
                   ],
@@ -540,20 +541,20 @@ class _TeacherTodayAttendanceOverviewCardState extends State<TeacherTodayAttenda
               children: [
                 const Icon(EvaIcons.smilingFaceOutline, size: 26, color: Color(0xFF51C790)),
                 const SizedBox(height: 8),
-                const Text(
-                  "Today is Free!",
+                Text(
+                  AppHelper.translate("today_is_free"),
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF51C790)),
                 ),
-                Text(controller.holidayMessageState.value.isNotEmpty ? controller.holidayMessageState.value : "Tidak ada absensi murid yang perlu dipantau.", style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor)),
+                Text(controller.holidayMessageState.value.isNotEmpty ? controller.holidayMessageState.value : AppHelper.translate("no_student_attendance_to_monitor"), style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor)),
               ],
             )
           : Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                _buildStatItem(context, "Hadir", controller.presentCount.value, const Color(0xFF51C790)),
-                _buildStatItem(context, "Terlambat", controller.lateCount.value, const Color(0xFFF9AC53)),
-                _buildStatItem(context, "Belum", controller.absentCount, const Color(0xFFFF7E84)),
+                _buildStatItem(context, AppHelper.translate("present_status"), controller.presentCount.value, const Color(0xFF51C790)),
+                _buildStatItem(context, AppHelper.translate("late_status"), controller.lateCount.value, const Color(0xFFF9AC53)),
+                _buildStatItem(context, AppHelper.translate("absent_status"), controller.absentCount, const Color(0xFFFF7E84)),
               ],
             ),
     );

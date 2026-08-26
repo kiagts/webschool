@@ -172,8 +172,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  "Detail Perijinan",
+                Text(AppHelper.translate("permission_detail"),
                   style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: _textPrimary),
                 ),
                 Container(
@@ -261,8 +260,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                     ),
                     const SizedBox(height: 24),
 
-                    Text(
-                      "Alasan & Keterangan",
+                    Text(AppHelper.translate("reason_and_description"),
                       style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: _textSecondary),
                     ),
                     const SizedBox(height: 8),
@@ -293,8 +291,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                     const SizedBox(height: 32),
 
                     if (permission.attachment != null && permission.attachment!.isNotEmpty) ...[
-                      Text(
-                        "Lampiran Surat",
+                      Text(AppHelper.translate("letter_attachment"),
                         style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: _textSecondary),
                       ),
                       const SizedBox(height: 10),
@@ -306,8 +303,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                     ],
 
                     if (permission.signature != null && permission.signature!.isNotEmpty) ...[
-                      Text(
-                        "Tanda Tangan",
+                      Text(AppHelper.translate("signature_label"),
                         style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: _textSecondary),
                       ),
                       const SizedBox(height: 10),
@@ -384,7 +380,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
               ),
             ),
             Text(
-              permission == null ? "Tambah Perijinan Baru" : "Edit Perijinan Siswa",
+              permission == null ? "Tambah Perijinan Baru" : AppHelper.translate("edit_student_permission"),
               style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: _textPrimary),
             ),
             const SizedBox(height: 20),
@@ -396,8 +392,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      "Rentang Tanggal Perijinan",
+                    Text(AppHelper.translate("permission_date_range"),
                       style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: _textPrimary),
                     ),
                     const SizedBox(height: 10),
@@ -444,8 +439,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
-                                      "Kelas",
+                                    Text(AppHelper.translate("class_label"),
                                       style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: _textPrimary),
                                     ),
                                     const SizedBox(height: 8),
@@ -537,8 +531,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                     }),
                     const SizedBox(height: 16),
 
-                    Text(
-                      "Kategori",
+                    Text(AppHelper.translate("category_label"),
                       style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: _textPrimary),
                     ),
                     const SizedBox(height: 8),
@@ -557,8 +550,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    Text(
-                      "Status Absensi",
+                    Text(AppHelper.translate("attendance_status"),
                       style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: _textPrimary),
                     ),
                     const SizedBox(height: 8),
@@ -576,8 +568,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    Text(
-                      "Alasan & Keterangan",
+                    Text(AppHelper.translate("reason_and_description"),
                       style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: _textPrimary),
                     ),
                     const SizedBox(height: 8),
@@ -617,8 +608,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            "Lampiran / Foto Surat (Opsional)",
+                          Text(AppHelper.translate("attachment_photo_letter_optional"),
                             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: _textPrimary),
                           ),
                           const SizedBox(height: 8),
@@ -640,8 +630,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                               onTap: () {
                                 controller.attachmentFile.value = null;
                               },
-                              child: Text(
-                                "Batal Pilih Lampiran",
+                              child: Text(AppHelper.translate("cancel_select_attachment"),
                                 style: TextStyle(fontSize: 11, color: _dangerSoft, fontWeight: FontWeight.w600),
                               ),
                             ),
@@ -656,8 +645,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                                 controller.attachmentUrl.value = null;
                                 controller.attachmentFile.value = null;
                               },
-                              child: Text(
-                                "Hapus/Ganti Lampiran",
+                              child: Text(AppHelper.translate("delete_replace_attachment"),
                                 style: TextStyle(fontSize: 11, color: _dangerSoft, fontWeight: FontWeight.w600),
                               ),
                             ),
@@ -696,8 +684,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(
-                                "Tanda Tangan (Opsional)",
+                              Text(AppHelper.translate("signature_optional"),
                                 style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: _textPrimary),
                               ),
                               if (sigUrl != null && sigUrl.isNotEmpty)
@@ -706,16 +693,14 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                                     controller.signatureUrl.value = null;
                                     controller.signatureController.clear();
                                   },
-                                  child: Text(
-                                    "Buat Ulang Tanda Tangan",
+                                  child: Text(AppHelper.translate("recreate_signature"),
                                     style: TextStyle(fontSize: 11, color: _dangerSoft, fontWeight: FontWeight.w600),
                                   ),
                                 )
                               else
                                 InkWell(
                                   onTap: () => controller.signatureController.clear(),
-                                  child: Text(
-                                    "Hapus Coretan",
+                                  child: Text(AppHelper.translate("clear_strokes"),
                                     style: TextStyle(fontSize: 11, color: _dangerSoft, fontWeight: FontWeight.w600),
                                   ),
                                 ),
@@ -1038,8 +1023,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                "Daftar Perijinan Siswa",
+              Text(AppHelper.translate("student_permission_list"),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
               ),
               const SizedBox(height: 4),
@@ -1072,8 +1056,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(
-                      "Perijinan Siswa",
+                    Text(AppHelper.translate("student_permission"),
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
                     ),
                     const SizedBox(height: 2),
@@ -1120,7 +1103,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                           controller: _searchTextController,
                           onChanged: _onSearchTextChanged,
                           decoration: InputDecoration(
-                            hintText: "Cari nama atau kelas...",
+                            hintText: AppHelper.translate("search_name_class"),
                             border: InputBorder.none,
                             isDense: true,
                             hintStyle: TextStyle(fontSize: 12, color: theme.disabledColor),
@@ -1222,7 +1205,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                       child: Icon(EvaIcons.closeCircle, size: 14, color: theme.disabledColor),
                     )
                   : null,
-              hintText: "Cari nama atau kelas...",
+              hintText: AppHelper.translate("search_name_class"),
             ),
             style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 12),
           ),
@@ -1258,7 +1241,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
           children: [
             Expanded(
               flex: 3,
-              child: Padding(padding: const EdgeInsets.only(right: 16.0), child: _tableCellHeader("DATA SISWA")),
+              child: Padding(padding: const EdgeInsets.only(right: 16.0), child: _tableCellHeader(AppHelper.translate("student_data_caps"))),
             ),
             Expanded(
               flex: 1,
@@ -1474,7 +1457,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                           onTap: () => _showPermissionBottomSheet(permission: permission),
                         ),
                         const SizedBox(width: 6),
-                        _buildActionButton(icon: EvaIcons.trashOutline, color: Colors.redAccent, tooltip: "Hapus", onTap: () => _showDeleteDialog(permission)),
+                        _buildActionButton(icon: EvaIcons.trashOutline, color: Colors.redAccent, tooltip: AppHelper.translate("delete_id"), onTap: () => _showDeleteDialog(permission)),
                       ],
                     ],
                   ),
@@ -1635,7 +1618,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                               child: const Icon(EvaIcons.trashOutline, size: 14, color: Colors.redAccent),
                             ),
                             const SizedBox(width: 10),
-                            const Text("Hapus", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                            Text(AppHelper.translate("delete_id"), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
                           ],
                         ),
                       ),
@@ -1745,8 +1728,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
             backgroundColor: Colors.redAccent,
             borderRadius: BorderRadius.circular(10),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            builder: (_) => const Text(
-              "Hapus",
+            builder: (_) => Text(AppHelper.translate("delete_id"),
               style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
             ),
           ),
@@ -1764,8 +1746,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
           children: [
             Icon(EvaIcons.inboxOutline, size: 48, color: Theme.of(context).disabledColor.withOpacity(0.3)),
             const SizedBox(height: 12),
-            Text(
-              "Belum ada riwayat perijinan siswa.",
+            Text(AppHelper.translate("no_student_permission_history_yet"),
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).disabledColor),
             ),
           ],

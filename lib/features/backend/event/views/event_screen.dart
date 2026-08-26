@@ -29,8 +29,7 @@ class _EventScreenState extends State<EventScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Events',
+                Text(AppHelper.translate("events_label"),
                   style: TextStyle(
                     fontSize: ResponsiveBuilder.isDesktop(context) ? 20 : 18,
                     fontWeight: FontWeight.bold,
@@ -38,8 +37,7 @@ class _EventScreenState extends State<EventScreen> {
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  'Explore institutional upcoming activities and schedule events',
+                Text(AppHelper.translate("discover_public_events"),
                   style: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor),
                 ),
               ],

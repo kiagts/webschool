@@ -16,6 +16,7 @@ import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 class StudentPermissionController extends GetxController {
   final BuildContext context;
@@ -121,7 +122,7 @@ class StudentPermissionController extends GetxController {
     isLoading.value = true;
     try {
       await dbRefs.studentPermissionRef.doc(id).delete();
-      AppSnackbar.success(context, "Data perizinan berhasil dihapus");
+      AppSnackbar.success(context, AppHelper.translate("permission_data_deleted"));
       await fetchPermissions();
     } catch (e) {
       AppSnackbar.error(context, "Gagal menghapus data: $e");
@@ -185,7 +186,7 @@ class StudentPermissionController extends GetxController {
       students.sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));
       availableStudents.assignAll(students);
     } catch (e) {
-      errorMessage.value = "Gagal memuat daftar siswa.";
+      errorMessage.value = AppHelper.translate("failed_to_load_student_list");
     } finally {
       isLoadingStudents.value = false;
     }
@@ -199,7 +200,7 @@ class StudentPermissionController extends GetxController {
       return;
     }
     if (notesController.text.trim().isEmpty) {
-      errorMessage.value = "Alasan perijinan wajib diisi dengan jelas.";
+      errorMessage.value = AppHelper.translate("permission_reason_required");
       return;
     }
     if (selectedDateRange.value == null) {
@@ -290,7 +291,7 @@ class StudentPermissionController extends GetxController {
         startDate: Timestamp.fromDate(startDate),
         endDate: Timestamp.fromDate(endDate),
         issuerId: admin?.id ?? 'sys',
-        issuerName: admin?.name ?? 'Admin / BK',
+        issuerName: admin?.name ?? AppHelper.translate("admin_counselor"),
         createdAt: Timestamp.now(),
         // Masukkan hasil URL dari proses Upload
         attachment: attachmentUrl.value,
@@ -318,7 +319,7 @@ class StudentPermissionController extends GetxController {
       }
     } catch (e) {
       debugPrint("Error submit permission: $e");
-      errorMessage.value = "Gagal menyimpan data. Silakan coba lagi.";
+      errorMessage.value = AppHelper.translate("failed_to_save_data_try_again");
     } finally {
       isSubmitting.value = false;
     }

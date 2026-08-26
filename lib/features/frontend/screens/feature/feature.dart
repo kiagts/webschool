@@ -5,6 +5,7 @@ import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/features/frontend/constants.dart';
 import 'package:skulhub/models/fronted/feature_block_model.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../components/feature_component.dart';
@@ -55,10 +56,10 @@ class _FeatureScreenState extends State<FeatureScreen> with SingleTickerProvider
         FeatureBlockModel(
           id: 'placeholder_1',
           blocks: [
-            BlockItem(id: '1', title: 'Interactive Learning', description: 'Engaging digital content that adapts to student needs.', image: ''),
+            BlockItem(id: '1', title: 'Interactive Learning', description: AppHelper.translate("engaging_digital_content_adapts"), image: ''),
             BlockItem(id: '2', title: 'Performance Tracking', description: 'Real-time analytics to help teachers and parents track progress.', image: ''),
-            BlockItem(id: '3', title: 'Secure Environment', description: 'A safe and monitored digital space for all students.', image: ''),
-            BlockItem(id: '4', title: 'Global Connectivity', description: 'Connecting students with peers and resources worldwide.', image: ''),
+            BlockItem(id: '3', title: 'Secure Environment', description: AppHelper.translate("safe_monitored_digital_space"), image: ''),
+            BlockItem(id: '4', title: AppHelper.translate("global_connectivity"), description: AppHelper.translate("connecting_students_worldwide"), image: ''),
           ],
         ),
       ];
@@ -127,7 +128,7 @@ class _FeatureScreenState extends State<FeatureScreen> with SingleTickerProvider
                           border: Border.all(color: Colors.white.withOpacity(0.2)),
                         ),
                         child: Text(
-                          "FEATURES",
+                          AppHelper.translate("features_caps"),
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,

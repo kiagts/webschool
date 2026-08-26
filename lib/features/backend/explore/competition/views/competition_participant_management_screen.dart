@@ -545,14 +545,14 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
                       ],
                     ),
                   ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'delete',
                   child: Row(
                     children: [
                       Icon(Remix.delete_bin_line, size: 14, color: Colors.red),
                       SizedBox(width: 10),
                       Text(
-                        'Hapus Permanen',
+                        AppHelper.translate("delete_permanent"),
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Colors.red),
                       ),
                     ],
@@ -781,8 +781,8 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
                                 },
                           child: controller.isLoading.value
                               ? const LoadingAnimationWidget()
-                              : const Text(
-                                  'Simpan',
+                              : Text(
+                                  AppHelper.translate("save_id"),
                                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
                                 ),
                         ),
@@ -914,8 +914,8 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
                                 },
                           child: controller.isLoading.value
                               ? const LoadingAnimationWidget()
-                              : const Text(
-                                  'Simpan',
+                              : Text(
+                                  AppHelper.translate("save_id"),
                                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
                                 ),
                         ),
@@ -953,7 +953,7 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
                   Icon(Remix.delete_bin_fill, color: AppTheme.red),
                   const SizedBox(width: 10),
                   Text(
-                    'Hapus Permanen',
+                    AppHelper.translate("delete_permanent"),
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _textMain),
                   ),
                 ],
@@ -982,8 +982,8 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
                       Navigator.pop(ctx);
                       controller.deleteParticipant(context, p.id!);
                     },
-                    child: const Text(
-                      'Hapus Permanen',
+                    child: Text(
+                      AppHelper.translate("delete_permanent"),
                       style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
                     ),
                   ),

@@ -128,13 +128,11 @@ class _PaymentTransactionScreenState extends State<PaymentTransactionScreen> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              "Transactions Overview",
+                            Text(AppHelper.translate("transactions_overview"),
                               style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, fontSize: 20),
                             ),
                             const SizedBox(height: 4),
-                            Text(
-                              "Monitor and verify student payments",
+                            Text(AppHelper.translate("monitor_verify_student_payments"),
                               style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 13),
                             ),
                           ],
@@ -279,8 +277,7 @@ class _PaymentTransactionScreenState extends State<PaymentTransactionScreen> {
                 child: Icon(EvaIcons.swapOutline, size: 48, color: Theme.of(context).primaryColor.withOpacity(0.5)),
               ),
               const SizedBox(height: 16),
-              Text(
-                "No transactions found",
+              Text(AppHelper.translate("no_transactions_found"),
                 style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
               ),
             ],
@@ -411,8 +408,7 @@ class _PaymentTransactionScreenState extends State<PaymentTransactionScreen> {
                           children: [
                             Icon(Icons.info_outline, size: 10, color: Colors.orange[800]),
                             const SizedBox(width: 4),
-                            Text(
-                              "Needs Review",
+                            Text(AppHelper.translate("needs_review"),
                               style: TextStyle(fontSize: 9, color: Colors.orange[800], fontWeight: FontWeight.bold),
                             ),
                           ],

@@ -15,6 +15,7 @@ import 'package:skulhub/models/institution_attendance/custom_attendance_session_
 import 'package:skulhub/models/institution_attendance/institution_attendance_model.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/app_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
@@ -700,7 +701,7 @@ class BarcodeAttendanceController extends GetxController {
         AppSnackbar.success(context, "${successfullySyncedIds.length} data berhasil disinkron.");
       }
     } catch (e) {
-      if (showNotification && context.mounted) AppSnackbar.error(context, "Gagal sinkron. Periksa jaringan.");
+      if (showNotification && context.mounted) AppSnackbar.error(context, AppHelper.translate("failed_to_sync_check_network"));
     } finally {
       isSyncing.value = false;
     }

@@ -125,8 +125,7 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
             ),
           ),
           const SizedBox(width: 8),
-          const Text(
-            "TIMETABLE",
+          Text(AppHelper.translate("timetable_caps"),
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w700,
@@ -235,7 +234,7 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
                   _buildFab(
                     context,
                     icon: EvaIcons.collapseOutline,
-                    tooltip: 'Fit to Screen',
+                    tooltip: AppHelper.translate("fit_to_screen"),
                     onTap: () {
                       _horizontalScrollController.animateTo(0, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
                       _verticalScrollController.animateTo(0, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
@@ -645,8 +644,7 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
             ),
           ),
           const SizedBox(width: 8),
-          Text(
-            "TEACHER POOL",
+          Text(AppHelper.translate("teacher_pool"),
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
               fontSize: 11,
               fontWeight: FontWeight.w700,

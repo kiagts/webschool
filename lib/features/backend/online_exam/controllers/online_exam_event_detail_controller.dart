@@ -154,7 +154,7 @@ class OnlineExamEventDetailController extends GetxController {
 
   String getExamTimeRangeText(OnlineExamModel exam) {
     final relevantClasses = getRelevantClassIds(exam);
-    if (relevantClasses.isEmpty || exam.classSchedules.isEmpty) return "Belum diatur";
+    if (relevantClasses.isEmpty || exam.classSchedules.isEmpty) return AppHelper.translate("not_set");
 
     DateTime? earliestStart;
     DateTime? latestEnd;
@@ -994,7 +994,7 @@ class OnlineExamEventDetailController extends GetxController {
   String getSubjectName(String subjectId) => subjectsMap[subjectId]?.name ?? subjectId;
 
   String getClassNames(List<String> classIds) {
-    if (classIds.isEmpty) return 'Belum dialokasikan';
+    if (classIds.isEmpty) return AppHelper.translate("not_allocated");
     List<String> classNames = classIds.map((id) => classroomsMap[id]?.name ?? 'Kelas').toList();
     classNames.sort((a, b) => a.compareTo(b));
     return classNames.join(', ');

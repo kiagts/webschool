@@ -233,7 +233,7 @@ class _PaypalPaymentScreenState extends State<PaypalPaymentScreen> {
                     Text(AppHelper.translate("payment_details"), style: Theme.of(context).textTheme.titleMedium),
                     Divider(height: 32, color: Theme.of(context).dividerColor),
 
-                    _buildRow('Amount Due', AppHelper.formatCurrency(widget.amount, widget.invoice.currency), isBold: true),
+                    _buildRow(AppHelper.translate("amount_due"), AppHelper.formatCurrency(widget.amount, widget.invoice.currency), isBold: true),
 
                     if (isConverting)
                       Container(

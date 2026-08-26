@@ -88,7 +88,7 @@ class _BankTransferPaymentScreenState extends State<BankTransferPaymentScreen> {
       if (task != null) {
         proofUrl = await task.ref.getDownloadURL();
       } else {
-        throw "Failed to upload receipt image.";
+        throw AppHelper.translate("failed_upload_receipt_image");
       }
 
       final result = await bankTransferSubmitPayment.call({
@@ -189,8 +189,7 @@ class _BankTransferPaymentScreenState extends State<BankTransferPaymentScreen> {
                   const SizedBox(height: 24),
 
                   // 2. Bank Accounts
-                  Text(
-                    "Available Accounts",
+                  Text(AppHelper.translate("available_accounts"),
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 12),
@@ -201,8 +200,7 @@ class _BankTransferPaymentScreenState extends State<BankTransferPaymentScreen> {
                   const SizedBox(height: 24),
 
                   // 3. Proof Upload Form
-                  Text(
-                    "Payment Confirmation",
+                  Text(AppHelper.translate("payment_confirmation"),
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 4),
@@ -218,7 +216,7 @@ class _BankTransferPaymentScreenState extends State<BankTransferPaymentScreen> {
                     child: DynamicButton(
                       onTap: _isSubmitting ? null : _submitConfirmation,
                       builder: (_) => Text(
-                        _isSubmitting ? "Processing..." : "Confirm Payment",
+                        _isSubmitting ? "Processing..." : AppHelper.translate("confirm_payment"),
                         style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
                       ),
                     ),
@@ -255,8 +253,7 @@ class _BankTransferPaymentScreenState extends State<BankTransferPaymentScreen> {
               color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
               borderRadius: BorderRadius.circular(20),
             ),
-            child: Text(
-              "Please transfer exact amount",
+            child: Text(AppHelper.translate("please_transfer_exact_amount"),
               style: TextStyle(
                 fontSize: 12,
                 color: Theme.of(context).colorScheme.primary,
@@ -322,8 +319,7 @@ class _BankTransferPaymentScreenState extends State<BankTransferPaymentScreen> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        "Account Number",
+                      Text(AppHelper.translate("account_number"),
                         style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor),
                       ),
                       const SizedBox(height: 4),
@@ -334,9 +330,9 @@ class _BankTransferPaymentScreenState extends State<BankTransferPaymentScreen> {
                     ],
                   ),
                   IconButton(
-                    onPressed: () => _copyToClipboard(account.accountNumber, "Account Number"),
+                    onPressed: () => _copyToClipboard(account.accountNumber, AppHelper.translate("account_number_label")),
                     icon: Icon(Icons.copy_rounded, color: Theme.of(context).colorScheme.primary),
-                    tooltip: "Copy to clipboard",
+                    tooltip: AppHelper.translate("copy_to_clipboard"),
                     style: IconButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary.withOpacity(0.1),
                     ),
@@ -408,16 +404,14 @@ class _BankTransferPaymentScreenState extends State<BankTransferPaymentScreen> {
                       children: [
                         Icon(Icons.cloud_upload_outlined, size: 40, color: Theme.of(context).hintColor),
                         const SizedBox(height: 12),
-                        Text(
-                          "Click to upload image",
+                        Text(AppHelper.translate("click_to_upload_image"),
                           style: TextStyle(
                             color: Theme.of(context).colorScheme.primary,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                         const SizedBox(height: 4),
-                        Text(
-                          "JPG or PNG",
+                        Text(AppHelper.translate("jpg_or_png"),
                           style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).hintColor),
                         ),
                       ],
@@ -460,7 +454,7 @@ class _BankTransferPaymentScreenState extends State<BankTransferPaymentScreen> {
             maxLines: 2,
             decoration: InputDecoration(
               labelText: "Notes (Optional)",
-              hintText: "Add reference number or details...",
+              hintText: AppHelper.translate("add_reference_number_hint"),
               alignLabelWithHint: true,
               filled: true,
               fillColor: isDark ? Colors.grey[900] : Colors.grey[50],

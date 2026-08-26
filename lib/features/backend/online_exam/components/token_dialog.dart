@@ -73,9 +73,9 @@ class TokenDialog {
                         indicatorColor: theme.colorScheme.primary,
                         indicatorWeight: 2.5,
                         labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                        tabs: const [
-                          Tab(text: "Start Token"),
-                          Tab(text: "End Token"),
+                        tabs: [
+                          Tab(text: AppHelper.translate("start_token")),
+                          Tab(text: AppHelper.translate("end_token")),
                         ],
                       ),
                       SizedBox(
@@ -112,7 +112,7 @@ class TokenDialog {
             ),
             const SizedBox(height: 12),
             Text(
-              "Token Belum Diatur",
+              AppHelper.translate("token_not_set"),
               style: TextStyle(color: theme.disabledColor, fontWeight: FontWeight.w500, fontSize: 14),
             ),
           ],

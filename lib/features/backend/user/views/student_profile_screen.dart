@@ -174,7 +174,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
 
                 // --- 3. Parent Information Section (Only for Teachers/Admins) ---
                 if (user?.role == 'teacher' || user?.role == 'admin') ...[
-                  _buildSectionHeader(context, "Family Information"),
+                  _buildSectionHeader(context, AppHelper.translate("family_information")),
                   if ((widget.userData.fatherDetail?['name'] ?? '') != '') ...[
                     const SizedBox(height: 12),
                     _buildParentCard(context, title: 'Father', type: 'father', data: widget.userData.fatherDetail),

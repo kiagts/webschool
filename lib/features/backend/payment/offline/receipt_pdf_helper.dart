@@ -170,7 +170,7 @@ class ReceiptPdfHelper {
                         ),
                         pw.SizedBox(height: 4),
                         pw.Text(
-                          schoolSettings?.address ?? "Administration Office",
+                          schoolSettings?.address ?? AppHelper.translate("administration_office"),
                           style: pw.TextStyle(font: fontRegular, fontSize: 8, color: PdfColors.grey700),
                         ),
                         pw.Text(
@@ -189,8 +189,7 @@ class ReceiptPdfHelper {
                     child: pw.Column(
                       crossAxisAlignment: pw.CrossAxisAlignment.end,
                       children: [
-                        pw.Text(
-                          "OFFICIAL RECEIPT",
+                        pw.Text(AppHelper.translate("official_receipt"),
                           style: pw.TextStyle(font: fontBold, fontSize: 10, color: primaryColor),
                         ),
                         pw.SizedBox(height: 2),
@@ -217,8 +216,7 @@ class ReceiptPdfHelper {
                     child: pw.Column(
                       crossAxisAlignment: pw.CrossAxisAlignment.start,
                       children: [
-                        pw.Text(
-                          "RECEIVED FROM",
+                        pw.Text(AppHelper.translate("received_from"),
                           style: pw.TextStyle(font: fontBold, fontSize: 8, color: PdfColors.grey600),
                         ),
                         pw.SizedBox(height: 4),
@@ -234,8 +232,7 @@ class ReceiptPdfHelper {
                     child: pw.Column(
                       crossAxisAlignment: pw.CrossAxisAlignment.start,
                       children: [
-                        pw.Text(
-                          "PAYMENT METHOD",
+                        pw.Text(AppHelper.translate("payment_method"),
                           style: pw.TextStyle(font: fontBold, fontSize: 8, color: PdfColors.grey600),
                         ),
                         pw.SizedBox(height: 4),
@@ -334,8 +331,7 @@ class ReceiptPdfHelper {
                         ),
                       ),
                       pw.SizedBox(height: 4),
-                      pw.Text(
-                        "Scan ID",
+                      pw.Text(AppHelper.translate("scan_id"),
                         style: pw.TextStyle(font: fontRegular, fontSize: 6, color: PdfColors.grey600),
                       ),
                     ],
@@ -350,8 +346,7 @@ class ReceiptPdfHelper {
                         if (isDigitallySigned) ...[
                           pw.Text(AppHelper.translate("digital_validation"), style: pw.TextStyle(font: fontBold, fontSize: 8)),
                           pw.SizedBox(height: 2),
-                          pw.Text(
-                            "This receipt is digitally signed and valid without a wet signature.",
+                          pw.Text(AppHelper.translate("receipt_digitally_signed"),
                             style: pw.TextStyle(font: fontRegular, fontSize: 7, color: PdfColors.grey600),
                           ),
                           if (verifiedAt != null)
@@ -361,8 +356,7 @@ class ReceiptPdfHelper {
                             ),
                         ] else ...[
                           pw.Text(AppHelper.translate("notes_label"), style: pw.TextStyle(font: fontBold, fontSize: 8)),
-                          pw.Text(
-                            "Thank you for your payment.",
+                          pw.Text(AppHelper.translate("thank_you_for_payment"),
                             style: pw.TextStyle(font: fontRegular, fontSize: 7, color: PdfColors.grey600),
                           ),
                         ],
@@ -392,7 +386,7 @@ class ReceiptPdfHelper {
                       pw.SizedBox(height: 4),
                       pw.Text(AppHelper.translate("authorized_signature"), style: pw.TextStyle(font: fontBold, fontSize: 8)),
                       pw.Text(
-                        isDigitallySigned ? "(Digitally Signed)" : "Finance Department",
+                        isDigitallySigned ? "(Digitally Signed)" : AppHelper.translate("finance_department"),
                         style: pw.TextStyle(font: fontRegular, fontSize: 7, color: PdfColors.grey600),
                       ),
                     ],
@@ -403,8 +397,7 @@ class ReceiptPdfHelper {
               pw.SizedBox(height: 20),
               pw.Divider(thickness: 1, color: accentColor),
               pw.SizedBox(height: 5),
-              pw.Text(
-                "TERMS & CONDITIONS: This receipt acts as proof of payment. For any discrepancies, please contact the school administration.",
+              pw.Text(AppHelper.translate("terms_conditions_receipt"),
                 style: pw.TextStyle(font: fontRegular, fontSize: 6, color: PdfColors.grey500),
                 textAlign: pw.TextAlign.justify,
               ),
@@ -424,8 +417,7 @@ class ReceiptPdfHelper {
                   border: pw.Border.all(color: PdfColors.red, width: 3),
                   borderRadius: const pw.BorderRadius.all(pw.Radius.circular(8)),
                 ),
-                child: pw.Text(
-                  "PAID",
+                child: pw.Text(AppHelper.translate("paid_caps"),
                   style: pw.TextStyle(
                     fontSize: 44,
                     font: fontBold,

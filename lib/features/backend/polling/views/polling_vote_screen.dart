@@ -106,12 +106,12 @@ class _PollingVoteScreenState extends State<PollingVoteScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          "Otentikasi Pemilih",
+          AppHelper.translate("voter_authentication"),
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: _textMain, letterSpacing: -0.3),
         ),
         const SizedBox(height: 6),
         Text(
-          "Arahkan QR/Barcode pada Kartu Pelajar atau ID Card Anda ke area kamera di bawah ini untuk memulai.",
+          AppHelper.translate("point_qr_student_card_camera"),
           style: TextStyle(fontSize: 12, color: _textSub, height: 1.5),
         ),
         const SizedBox(height: 24),
@@ -159,12 +159,12 @@ class _PollingVoteScreenState extends State<PollingVoteScreen> {
                     child: Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
-                        children: const [
-                          LoadingAnimationWidget(),
-                          SizedBox(height: 16),
+                        children: [
+                          const LoadingAnimationWidget(),
+                          const SizedBox(height: 16),
                           Text(
-                            "Menyiapkan data pemilih...",
-                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12, letterSpacing: 1.0),
+                            AppHelper.translate("preparing_voter_data"),
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12, letterSpacing: 1.0),
                           ),
                         ],
                       ),
@@ -176,12 +176,12 @@ class _PollingVoteScreenState extends State<PollingVoteScreen> {
                     child: Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
-                        children: const [
-                          LoadingAnimationWidget(),
-                          SizedBox(height: 16),
+                        children: [
+                          const LoadingAnimationWidget(),
+                          const SizedBox(height: 16),
                           Text(
-                            "Memverifikasi ID...",
-                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
+                            AppHelper.translate("verifying_id"),
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
                           ),
                         ],
                       ),
@@ -220,12 +220,12 @@ class _PollingVoteScreenState extends State<PollingVoteScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          "Kandidat Pemilihan",
+          AppHelper.translate("election_candidates"),
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _textMain, letterSpacing: -0.2),
         ),
         const SizedBox(height: 6),
         Text(
-          "Daftar kandidat yang tersedia sebagai referensi. Proses voting akan dilakukan setelah ID Pemilih dipindai.",
+          AppHelper.translate("candidate_list_reference_voting_after_scan"),
           style: TextStyle(fontSize: 12, color: _textSub, height: 1.5),
         ),
         const SizedBox(height: 20),

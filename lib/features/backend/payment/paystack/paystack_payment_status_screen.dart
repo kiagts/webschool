@@ -90,7 +90,7 @@ class _PaystackPaymentStatusScreenState extends State<PaystackPaymentStatusScree
       }
     } catch (e) {
       debugPrint("Error in verifyAndFetch: $e");
-      if (mounted) AppSnackbar.error(context, "Failed to load transaction details.");
+      if (mounted) AppSnackbar.error(context, AppHelper.translate("failed_load_transaction_details"));
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -130,7 +130,7 @@ class _PaystackPaymentStatusScreenState extends State<PaystackPaymentStatusScree
       }
     } catch (e) {
       debugPrint("Cancel error: $e");
-      if (mounted) AppSnackbar.error(context, "Failed to cancel transaction");
+      if (mounted) AppSnackbar.error(context, AppHelper.translate("failed_cancel_transaction"));
       setState(() => _isLoading = false);
     }
   }

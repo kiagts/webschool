@@ -143,11 +143,11 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      isEdit ? "Edit Acara" : "Buat Sesi Absensi Acara",
+                      isEdit ? AppHelper.translate("edit_event") : AppHelper.translate("create_event_attendance_session"),
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: textMain),
                     ),
                     Text(
-                      "Buat sesi absensi khusus untuk acara, seminar, ekskul, atau kegiatan luar kelas.",
+                      AppHelper.translate("create_special_attendance_session"),
                       style: TextStyle(fontSize: 12, color: textSub),
                     ),
                   ],
@@ -158,14 +158,14 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
           const SizedBox(height: 32),
 
           // === INFORMASI ACARA ===
-          _futuristicInputField("Judul Acara", controller.titleController, hint: "Contoh: Seminar Anti Narkoba", textSub: textSub, inputBg: inputBg),
+          _futuristicInputField("Judul Acara", controller.titleController, hint: AppHelper.translate("example_seminar"), textSub: textSub, inputBg: inputBg),
           const SizedBox(height: 16),
-          _futuristicInputField("Deskripsi Singkat", controller.descriptionController, maxLines: 3, hint: "Lokasi acara, instruksi, dll...", textSub: textSub, inputBg: inputBg),
+          _futuristicInputField(AppHelper.translate("short_description"), controller.descriptionController, maxLines: 3, hint: "Lokasi acara, instruksi, dll...", textSub: textSub, inputBg: inputBg),
           const SizedBox(height: 16),
 
           // Tanggal Acara
           Text(
-            "Tanggal Acara",
+            AppHelper.translate("event_date"),
             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.3),
           ),
           const SizedBox(height: 6),
@@ -227,7 +227,7 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
               children: [
                 const SizedBox(height: 16),
                 Text(
-                  "Pilih Kelas Terlibat",
+                  AppHelper.translate("select_involved_classes"),
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.3),
                 ),
                 const SizedBox(height: 8),
@@ -290,7 +290,7 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      "Jam Mulai",
+                      AppHelper.translate("start_time"),
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.3),
                     ),
                     const SizedBox(height: 6),
@@ -304,7 +304,7 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      "Jam Selesai",
+                      AppHelper.translate("end_time"),
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.3),
                     ),
                     const SizedBox(height: 6),
@@ -321,7 +321,7 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
 
           // === TOLERANSI KHUSUS EVENT ===
           Text(
-            "Toleransi Waktu Khusus Event (Opsional)",
+            AppHelper.translate("special_event_time_tolerance"),
             style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textMain),
           ),
           const SizedBox(height: 2),
@@ -339,12 +339,12 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Row(
+                Row(
                   children: [
                     Icon(Remix.login_circle_line, size: 18, color: Color(0xFF38B2AC)),
                     SizedBox(width: 8),
                     Text(
-                      "Toleransi Absen Masuk",
+                      AppHelper.translate("check_in_tolerance"),
                       style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF38B2AC), fontSize: 13),
                     ),
                   ],
@@ -354,11 +354,11 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: _buildNumberField("Buka Mesin Awal", controller.checkInEarlyToleranceCtrl, inputBg: inputBg, borderColor: borderColor, textSub: textSub),
+                      child: _buildNumberField(AppHelper.translate("open_initial_engine"), controller.checkInEarlyToleranceCtrl, inputBg: inputBg, borderColor: borderColor, textSub: textSub),
                     ),
                     const SizedBox(width: 16),
                     Expanded(
-                      child: _buildNumberField("Batas Terlambat", controller.checkInLateToleranceCtrl, inputBg: inputBg, borderColor: borderColor, textSub: textSub),
+                      child: _buildNumberField(AppHelper.translate("late_boundary"), controller.checkInLateToleranceCtrl, inputBg: inputBg, borderColor: borderColor, textSub: textSub),
                     ),
                   ],
                 ),
@@ -378,13 +378,13 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Row(
+                Row(
                   children: [
-                    Icon(Remix.logout_circle_line, size: 18, color: Color(0xFFFF7E84)),
-                    SizedBox(width: 8),
+                    const Icon(Remix.logout_circle_line, size: 18, color: Color(0xFFFF7E84)),
+                    const SizedBox(width: 8),
                     Text(
-                      "Toleransi Absen Pulang",
-                      style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFFF7E84), fontSize: 13),
+                      AppHelper.translate("check_out_tolerance"),
+                      style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFFF7E84), fontSize: 13),
                     ),
                   ],
                 ),
@@ -393,11 +393,11 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: _buildNumberField("Batas Pulang Cepat", controller.checkOutEarlyToleranceCtrl, inputBg: inputBg, borderColor: borderColor, textSub: textSub),
+                      child: _buildNumberField(AppHelper.translate("early_leave_boundary"), controller.checkOutEarlyToleranceCtrl, inputBg: inputBg, borderColor: borderColor, textSub: textSub),
                     ),
                     const SizedBox(width: 16),
                     Expanded(
-                      child: _buildNumberField("Batas Akhir Mesin", controller.checkOutLateToleranceCtrl, inputBg: inputBg, borderColor: borderColor, textSub: textSub),
+                      child: _buildNumberField(AppHelper.translate("machine_deadline"), controller.checkOutLateToleranceCtrl, inputBg: inputBg, borderColor: borderColor, textSub: textSub),
                     ),
                   ],
                 ),
@@ -423,7 +423,7 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          "Tutup Sesi Absensi",
+                          AppHelper.translate("close_attendance_session"),
                           style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textMain),
                         ),
                         const SizedBox(height: 2),
@@ -501,7 +501,7 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          (isEdit ? "Edit Acara" : "Buat Sesi Absensi Acara").toUpperCase(),
+          (isEdit ? AppHelper.translate("edit_event") : AppHelper.translate("create_event_attendance_session")).toUpperCase(),
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.5),
         ),
       ),
@@ -655,7 +655,7 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
                   suffixIcon: Padding(
                     padding: const EdgeInsets.all(12.0),
                     child: Text(
-                      "min",
+                      AppHelper.translate("min_label"),
                       style: TextStyle(color: textSub, fontWeight: FontWeight.bold, fontSize: 10),
                     ),
                   ),

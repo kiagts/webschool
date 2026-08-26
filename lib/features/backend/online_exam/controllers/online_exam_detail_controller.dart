@@ -9,6 +9,7 @@ import 'package:skulhub/models/online_exam/exam_result_model.dart';
 import 'package:skulhub/models/online_exam/online_exam_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/services/app_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
@@ -143,7 +144,7 @@ class OnlineExamDetailController extends GetxController {
       }
     } catch (e) {
       debugPrint("Error loading exam details: $e");
-      errorMessage.value = "Gagal memuat detail ujian.";
+      errorMessage.value = AppHelper.translate("failed_to_load_exam_details");
     } finally {
       isLoading.value = false;
     }
@@ -219,7 +220,7 @@ class OnlineExamDetailController extends GetxController {
     if (currentExam == null) return false;
 
     if (activeResult == null && examResults.length >= currentExam.maxAttempts) {
-      AppSnackbar.error(context, 'Batas maksimal percobaan ujian telah tercapai.');
+      AppSnackbar.error(context, AppHelper.translate("max_exam_attempts_reached"));
       return false;
     }
 

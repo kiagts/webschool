@@ -112,7 +112,7 @@ class _ParentAttendanceReportScreenState extends State<ParentAttendanceReportScr
                         _buildGlobalStatsGrid(isMobile),
                         const SizedBox(height: 24),
                         Text(
-                          "Attendance History",
+                          AppHelper.translate("attendance_history"),
                           style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
                         ),
                         const SizedBox(height: 12),
@@ -146,8 +146,7 @@ class _ParentAttendanceReportScreenState extends State<ParentAttendanceReportScr
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Child Attendance',
+              Text(AppHelper.translate("child_attendance"),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
               ),
               const SizedBox(height: 2),
@@ -176,8 +175,7 @@ class _ParentAttendanceReportScreenState extends State<ParentAttendanceReportScr
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Child Attendance',
+              Text(AppHelper.translate("child_attendance"),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
               ),
               const SizedBox(height: 2),
@@ -349,8 +347,7 @@ class _ParentAttendanceReportScreenState extends State<ParentAttendanceReportScr
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      "Attendance Rate",
+                    Text(AppHelper.translate("attendance_rate"),
                       style: TextStyle(fontSize: 11, color: theme.disabledColor, fontWeight: FontWeight.w500),
                     ),
                     const SizedBox(height: 2),
@@ -467,8 +464,7 @@ class _ParentAttendanceReportScreenState extends State<ParentAttendanceReportScr
                       child: Icon(Remix.parent_line, size: 40, color: _primarySoft.withOpacity(0.5)),
                     ),
                     const SizedBox(height: 16),
-                    Text(
-                      "No student data linked to your account.",
+                    Text(AppHelper.translate("no_student_data_linked"),
                       style: TextStyle(color: theme.disabledColor, fontSize: 13, fontWeight: FontWeight.w500),
                     ),
                   ],

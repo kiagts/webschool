@@ -91,7 +91,7 @@ class _BankTransferPaymentStatusScreenState extends State<BankTransferPaymentSta
         });
       }
     } catch (e) {
-      if (mounted) AppSnackbar.error(context, "Failed to pick image");
+      if (mounted) AppSnackbar.error(context, AppHelper.translate("failed_pick_image"));
     }
   }
 
@@ -126,7 +126,7 @@ class _BankTransferPaymentStatusScreenState extends State<BankTransferPaymentSta
       }
     } catch (e) {
       debugPrint("Cancel error: $e");
-      if (mounted) AppSnackbar.error(context, "Failed to cancel transaction");
+      if (mounted) AppSnackbar.error(context, AppHelper.translate("failed_cancel_transaction"));
       setState(() => _isLoading = false);
     }
   }
@@ -147,7 +147,7 @@ class _BankTransferPaymentStatusScreenState extends State<BankTransferPaymentSta
         if (task != null) {
           downloadUrl = await task.ref.getDownloadURL();
         } else {
-          throw "Failed to upload receipt image.";
+          throw AppHelper.translate("failed_upload_receipt_image");
         }
       }
 
@@ -173,7 +173,7 @@ class _BankTransferPaymentStatusScreenState extends State<BankTransferPaymentSta
     } catch (e) {
       debugPrint("Update error: $e");
       if (mounted) {
-        AppSnackbar.error(context, "Failed to update details. Please try again.");
+        AppSnackbar.error(context, AppHelper.translate("failed_update_details_try_again"));
       }
     } finally {
       if (mounted) setState(() => _isUploading = false);
@@ -319,7 +319,7 @@ class _BankTransferPaymentStatusScreenState extends State<BankTransferPaymentSta
       default:
         color = Colors.orange;
         icon = Icons.access_time;
-        title = "Awaiting Confirmation";
+        title = AppHelper.translate("awaiting_confirmation");
         message = "Your transfer is being reviewed.";
         break;
     }
@@ -370,7 +370,7 @@ class _BankTransferPaymentStatusScreenState extends State<BankTransferPaymentSta
         _buildInfoRow(context, "Date", DateFormat('dd MMM yyyy, HH:mm').format(_transaction!.createdAt.toDate())),
         if (confirmedAt != null) ...[
           const SizedBox(height: 16),
-          _buildInfoRow(context, "Confirmed At", DateFormat('dd MMM yyyy, HH:mm').format(confirmedAt)),
+          _buildInfoRow(context, AppHelper.translate("confirmed_at"), DateFormat('dd MMM yyyy, HH:mm').format(confirmedAt)),
         ],
 
         const SizedBox(height: 24),
@@ -478,8 +478,7 @@ class _BankTransferPaymentStatusScreenState extends State<BankTransferPaymentSta
             if (canEdit)
               GestureDetector(
                 onTap: _pickImage,
-                child: Text(
-                  "Change",
+                child: Text(AppHelper.translate("change_label"),
                   style: TextStyle(
                     color: Theme.of(context).primaryColor,
                     fontWeight: FontWeight.bold,
@@ -527,8 +526,7 @@ class _BankTransferPaymentStatusScreenState extends State<BankTransferPaymentSta
                       child: DynamicButton(
                         onTap: _submitUpdate,
                         isLoading: _isUploading,
-                        builder: (h) => const Text(
-                          "Update Receipt",
+                        builder: (h) => Text(AppHelper.translate("update_receipt"),
                           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                         ),
                       ),
@@ -541,8 +539,7 @@ class _BankTransferPaymentStatusScreenState extends State<BankTransferPaymentSta
                     DynamicButton(
                       onTap: _submitUpdate,
                       isLoading: _isUploading,
-                      builder: (h) => const Text(
-                        "Update Receipt",
+                      builder: (h) => Text(AppHelper.translate("update_receipt"),
                         style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                       ),
                     ),

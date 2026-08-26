@@ -1,113 +1,108 @@
 import 'dart:io';
+import 'dart:convert';
 
 void main() async {
-  // Hanya mencari di dalam folder lib/
   final directory = Directory('lib');
+  final outputFile = File('daftar_text_global_array.txt');
 
-  // File tempat menyimpan hasil output
-  final outputFile = File('daftar_text_hardcode.txt');
+  // Regex menangkap semua string di dalam kutip tunggal ('...') atau ganda ("...")
+  final stringRegex = RegExp(r"""(['"])(.*?)\1""");
 
-  // Regex 1: Untuk menangkap pola Text("..."), Text('...'), atau Text(r"...")
-  final regex = RegExp(r"""Text\(\s*r?['"](.*?)['"]""");
-
-  // Regex 2: Untuk memastikan string yang ditangkap mengandung SETIDAKNYA satu abjad (a-z atau A-Z)
+  // Pastikan string mengandung huruf abjad
   final alphabetRegex = RegExp(r'[a-zA-Z]');
 
-  // Pengecekan awal keberadaan folder
   if (!directory.existsSync()) {
-    print('❌ Folder lib/ tidak ditemukan. Pastikan Anda menjalankan skrip ini di root project Flutter.');
+    print('❌ Folder lib/ tidak ditemukan. Pastikan Anda menjalankan skrip ini di root project.');
     return;
   }
 
-  // Map untuk menyimpan hasil { 'path_file': ['Teks 1', 'Teks 2', ...] }
-  final Map<String, List<String>> fileResults = {};
+  final Set<String> allUniqueStrings = {};
+  int totalFilesScanned = 0;
 
-  int totalMatchCount = 0;
-  int totalFilesWithHardcode = 0;
-
-  print('🔍 Mulai mencari Text hardcode (berisi kata/huruf) per file...');
+  print('🔍 Mulai menyisir teks global (Wajib 2 Kata, Wajib Spasi, Tanpa Underscore)...');
 
   try {
-    // Looping semua file di dalam folder lib dan sub-foldernya secara asinkron
     for (var entity in directory.listSync(recursive: true)) {
       if (entity is File && entity.path.endsWith('.dart')) {
+        totalFilesScanned++;
         try {
-          // Membaca baris secara aman
           final lines = entity.readAsLinesSync();
-          final List<String> capturedTextsInFile = [];
 
           for (final line in lines) {
-            // Abaikan baris jika sudah menggunakan AppHelper.translate
-            if (line.contains('AppHelper.translate')) continue;
+            final trimmedLine = line.trim();
 
-            // Cari SEMUA kecocokan Text() dalam satu baris
-            final matches = regex.allMatches(line);
+            // 1. FILTER BARIS: Abaikan import, print, atau yang sudah ditranslate
+            if (trimmedLine.startsWith('import ') ||
+                trimmedLine.startsWith('export ') ||
+                trimmedLine.startsWith('part ') ||
+                trimmedLine.contains('AppHelper.translate') ||
+                trimmedLine.contains('print(') ||
+                trimmedLine.contains('debugPrint(') ||
+                trimmedLine.contains('throw Exception') ||
+                trimmedLine.contains('Logger(')) {
+              continue;
+            }
+
+            final matches = stringRegex.allMatches(line);
 
             for (final match in matches) {
-              // Ambil teks yang ada di dalam tanda kutip
-              final capturedText = match.group(1) ?? '';
+              final capturedText = match.group(2) ?? '';
+              final trimmedText = capturedText.trim();
 
-              // BULLET-PROOF: Pastikan teks yang ditangkap memiliki setidaknya 1 huruf abjad.
-              if (alphabetRegex.hasMatch(capturedText)) {
-                capturedTextsInFile.add(capturedText);
+              // 2. FILTER SPASI: Wajib ada spasi
+              if (!trimmedText.contains(' ')) continue;
+
+              // 3. FILTER 2 KATA: Pecah berdasarkan spasi dan pastikan minimal ada 2 kata
+              final words = trimmedText.split(RegExp(r'\s+'));
+              if (words.length < 2) continue;
+
+              // 4. FILTER ANTI-KEY: Tidak boleh mengandung underscore '_' (membuang key/variabel)
+              if (trimmedText.contains('_')) continue;
+
+              // 5. FILTER ABJAD: Harus mengandung huruf abjad (bukan sekadar simbol/angka)
+              if (!alphabetRegex.hasMatch(trimmedText)) continue;
+
+              // 6. FILTER FORMAT: Abaikan path asset atau URL
+              if (trimmedText.startsWith('assets/') || trimmedText.startsWith('/') || trimmedText.startsWith('http://') || trimmedText.startsWith('https://')) {
+                continue;
               }
+
+              // Jika lolos semua filter super ketat di atas, masukkan ke Array Global
+              allUniqueStrings.add(capturedText);
             }
           }
-
-          // Jika ditemukan hardcode abjad, simpan Array-nya ke dalam Map
-          if (capturedTextsInFile.isNotEmpty) {
-            // Normalisasi path agar menggunakan '/' sebagai pemisah (cross-platform)
-            final normalizedPath = entity.path.replaceAll(r'\', '/');
-
-            fileResults[normalizedPath] = capturedTextsInFile;
-            totalMatchCount += capturedTextsInFile.length;
-            totalFilesWithHardcode++;
-          }
         } catch (e) {
-          print('⚠️ Gagal membaca file (Mungkin encoding bukan UTF-8): ${entity.path}\nError: $e');
+          print('⚠️ Gagal membaca file: ${entity.path}\nError: $e');
         }
       }
     }
   } catch (e) {
-    print('❌ Terjadi kesalahan saat membaca direktori lib: $e');
+    print('❌ Terjadi kesalahan: $e');
     return;
   }
 
-  // Mengurutkan hasil berdasarkan PATH FILE secara alfabetis (A-Z)
-  final sortedResults = fileResults.entries.toList()..sort((a, b) => a.key.compareTo(b.key));
-
-  print('📝 Menyimpan hasil ke ${outputFile.path}...');
+  print('📝 Menyimpan array ke ${outputFile.path}...');
 
   try {
-    // Buka stream untuk menulis ke file .txt
     final sink = outputFile.openWrite();
-    sink.writeln('=== DAFTAR FILE & TEXT HARDCODE (DIURUTKAN BERDASARKAN PATH) ===');
-    sink.writeln('Waktu scan: ${DateTime.now()}\n');
 
-    // Menulis data yang sudah diurutkan ke dalam file
-    for (var entry in sortedResults) {
-      final path = entry.key;
-      final textArray = entry.value;
+    // Ubah ke List dan urutkan sesuai abjad (A-Z) agar rapi
+    final sortedList = allUniqueStrings.toList()..sort();
 
-      // Menulis path file dan jumlahnya
-      sink.writeln('$path -> ${textArray.length} widget');
+    // Menggunakan JsonEncoder agar langsung berformat Array JSON murni ["...", "..."]
+    final encoder = JsonEncoder.withIndent('  ');
+    final arrayString = encoder.convert(sortedList);
 
-      // Menulis array kata tepat di bawah path-nya
-      final arrayFormatted = textArray.map((text) => '"$text"').join(', ');
-      sink.writeln('  [$arrayFormatted]\n'); // Tambahan spasi indentasi dan enter kosong agar mudah dibaca
-    }
+    // Tulis murni HANYA array-nya ke dalam file
+    sink.writeln(arrayString);
 
-    // Tulis rekapitulasi di akhir file
-    sink.writeln('=== KESIMPULAN ===');
-    sink.writeln('Total File: $totalFilesWithHardcode file');
-    sink.writeln('Total Hardcode: $totalMatchCount widget Text');
-
-    // Tutup file stream
     await sink.close();
 
     print('✅ Selesai!');
-    print('📊 Ditemukan $totalMatchCount widget Text (berisi kata/huruf) yang masih hardcode di $totalFilesWithHardcode file.');
+    print('Total file di-scan: $totalFilesScanned');
+    print('Ditemukan ${sortedList.length} teks unik (Min. 2 kata).');
+    print('Silakan buka "daftar_text_global_array.txt", copy semua isinya, dan kirimkan ke sini!');
   } catch (e) {
-    print('❌ Gagal menulis atau menyimpan ke file output: $e');
+    print('❌ Gagal menulis file output: $e');
   }
 }

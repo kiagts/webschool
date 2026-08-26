@@ -129,13 +129,11 @@ class _InstitutionInvoiceManagementScreenState extends State<InstitutionInvoiceM
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              "Invoices Overview",
+                            Text(AppHelper.translate("invoices_overview"),
                               style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, fontSize: 20),
                             ),
                             const SizedBox(height: 4),
-                            Text(
-                              "Manage all institutional bills and recurring invoices",
+                            Text(AppHelper.translate("manage_all_institutional_bills"),
                               style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 13),
                             ),
                           ],

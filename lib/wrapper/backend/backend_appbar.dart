@@ -245,8 +245,7 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
                     children: [
                       Icon(EvaIcons.bellOffOutline, size: 36, color: Theme.of(context).disabledColor),
                       const SizedBox(height: 10),
-                      Text(
-                        'No notifications',
+                      Text(AppHelper.translate("no_notifications"),
                         style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12),
                       ),
                     ],

@@ -85,8 +85,7 @@ class _SubjectSelectBottomSheetState extends State<SubjectSelectBottomSheet> {
             child: Row(
               children: [
                 Expanded(
-                  child: Text(
-                    "Select Subject",
+                  child: Text(AppHelper.translate("select_subject"),
                     style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
                   ),
                 ),
@@ -100,8 +99,7 @@ class _SubjectSelectBottomSheetState extends State<SubjectSelectBottomSheet> {
                     borderRadius: BorderRadius.circular(8),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      child: Text(
-                        "Reset",
+                      child: Text(AppHelper.translate("reset_label"),
                         style: TextStyle(color: Colors.redAccent, fontSize: 13, fontWeight: FontWeight.w600),
                       ),
                     ),

@@ -1,4 +1,3 @@
-import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -8,7 +7,6 @@ import 'package:skulhub/features/backend/co_curriculum/views/co_curriculum_detai
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
-import 'package:skulhub/utils/helpers/capitalize.dart';
 import '../controllers/co_curriculum_dashboard_controller.dart';
 
 class CoCurriculumDashboardScreen extends StatefulWidget {
@@ -109,7 +107,7 @@ class _CoCurriculumDashboardScreenState extends State<CoCurriculumDashboardScree
 
   Widget _buildHeader() {
     final theme = Theme.of(context);
-    String title = 'Co-Curriculum Overview';
+    String title = AppHelper.translate("cocurriculum_overview");
     if (controller.userRole.value == 'teacher' || controller.userRole.value == 'staff') title = 'Teacher - Co-Curriculum';
     if (controller.userRole.value == 'student') title = 'Student - Co-Curriculum';
 
@@ -136,14 +134,14 @@ class _CoCurriculumDashboardScreenState extends State<CoCurriculumDashboardScree
       stats = [
         _StatData("Total Activities", controller.totalActivities.value.toString(), Remix.award_line, const Color(0xFF6C91F2)),
         _StatData("Total Participants", controller.totalParticipants.value.toString(), Remix.group_line, const Color(0xFF51C790)),
-        _StatData("Active Activities", controller.activeActivitiesCount.value.toString(), Remix.check_double_line, const Color(0xFFFF7E84)),
+        _StatData(AppHelper.translate("active_activities"), controller.activeActivitiesCount.value.toString(), Remix.check_double_line, const Color(0xFFFF7E84)),
         _StatData("Total Achievements", controller.totalAchievements.value.toString(), Remix.trophy_line, const Color(0xFFA17AF2)),
       ];
     } else if (controller.userRole.value == 'teacher' || controller.userRole.value == 'staff') {
       stats = [
         _StatData("My Activities", controller.myActivitiesCount.value.toString(), Remix.award_line, const Color(0xFF6C91F2)),
         _StatData("My Participants", controller.myParticipantsCount.value.toString(), Remix.group_line, const Color(0xFF51C790)),
-        _StatData("Attendance Rate", "${controller.teacherAttendanceRate.value}%", Remix.calendar_check_line, const Color(0xFFF9AC53)),
+        _StatData(AppHelper.translate("attendance_rate"), "${controller.teacherAttendanceRate.value}%", Remix.calendar_check_line, const Color(0xFFF9AC53)),
       ];
     } else {
       stats = [
@@ -350,7 +348,7 @@ class _CoCurriculumDashboardScreenState extends State<CoCurriculumDashboardScree
     );
   }
 
-  Widget _buildActiveActivitiesList({String title = "Active Activities"}) {
+  Widget _buildActiveActivitiesList({String title = "active_activities"}) {
     final theme = Theme.of(context);
     bool isDesktop = ResponsiveBuilder.isDesktop(context);
 
@@ -409,7 +407,10 @@ class _CoCurriculumDashboardScreenState extends State<CoCurriculumDashboardScree
                                   style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: theme.colorScheme.onSurface),
                                 ),
                                 const SizedBox(height: 2),
-                                Text(AppHelper.translate("category_participants_count", args: [item.category.toString(), item.participantsCount.toString()]), style: TextStyle(color: theme.disabledColor, fontSize: 11)),
+                                Text(
+                                  AppHelper.translate("category_participants_count", args: [item.category.toString(), item.participantsCount.toString()]),
+                                  style: TextStyle(color: theme.disabledColor, fontSize: 11),
+                                ),
                               ],
                             ),
                           ),
@@ -785,7 +786,7 @@ class _CoCurriculumDashboardScreenState extends State<CoCurriculumDashboardScree
     );
   }
 
-  Widget _buildAttendanceGaugeCard({String title = "Attendance Overview", double? value}) {
+  Widget _buildAttendanceGaugeCard({String title = "attendance_overview", double? value}) {
     final theme = Theme.of(context);
     bool isDesktop = ResponsiveBuilder.isDesktop(context);
     double displayValue = value ?? controller.teacherAttendanceRate.value;

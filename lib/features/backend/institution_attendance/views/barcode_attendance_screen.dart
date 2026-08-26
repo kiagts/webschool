@@ -85,8 +85,7 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                           padding: const EdgeInsets.all(14.0),
                           child: controller.isSyncing.value
                               ? const SizedBox(height: 18, width: 18, child: LoadingAnimationWidget())
-                              : const Text(
-                                  "Sync Sekarang",
+                              : Text(AppHelper.translate("sync_now"),
                                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                                 ),
                         ),
@@ -100,7 +99,7 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                         : () => AppDialog.show(
                             context: context,
                             title: "Hapus Semua Antrean?",
-                            content: "Data absensi yang belum disinkron akan hilang permanen.",
+                            content: AppHelper.translate("unsynced_attendance_data_lost"),
                             confirmText: "Hapus Semua",
                             onConfirm: () => controller.clearAllQueue(),
                           ),
@@ -267,7 +266,7 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                   IconButton(
                     icon: const Icon(Remix.camera_switch_fill),
                     onPressed: () => controller.switchScannerCamera(),
-                    tooltip: "Ganti Kamera (Depan/Belakang)",
+                    tooltip: AppHelper.translate("switch_camera_front_back"),
                   ),
                 ],
               );
@@ -287,8 +286,7 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                 children: [
                   const LoadingAnimationWidget(),
                   const SizedBox(height: 24),
-                  Text(
-                    "Menyiapkan Database Siswa...\nMohon tunggu sebentar agar proses scanning lebih cepat.",
+                  Text(AppHelper.translate("preparing_student_db"),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Theme.of(context).disabledColor, fontWeight: FontWeight.w600, height: 1.4),
                   ),
@@ -351,7 +349,7 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
           children: [
             Expanded(
               child: _buildToggleButton(
-                title: "Absen Masuk",
+                title: AppHelper.translate("check_in_label"),
                 icon: EvaIcons.logInOutline,
                 isSelected: !isOut,
                 activeColor: Colors.green,
@@ -360,7 +358,7 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
             ),
             Expanded(
               child: _buildToggleButton(
-                title: "Absen Pulang",
+                title: AppHelper.translate("check_out_label"),
                 icon: EvaIcons.logOutOutline,
                 isSelected: isOut,
                 activeColor: Colors.orange,
@@ -489,8 +487,7 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                     children: [
                       Icon(Icons.qr_code_scanner_rounded, size: 64, color: Theme.of(context).primaryColor.withOpacity(0.3)),
                       const SizedBox(height: 16),
-                      Text(
-                        "Pastikan kursor berada di kotak ini sebelum memindai ID Card.",
+                      Text(AppHelper.translate("ensure_cursor_in_box"),
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
                       ),
@@ -502,7 +499,7 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                         textAlign: TextAlign.center,
                         style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, letterSpacing: 2),
                         decoration: InputDecoration(
-                          hintText: "Fokuskan ketikan di sini...",
+                          hintText: AppHelper.translate("focus_typing_here"),
                           hintStyle: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13, letterSpacing: 0),
                           filled: true,
                           fillColor: Theme.of(context).dividerColor.withOpacity(0.05),
@@ -574,7 +571,7 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
             child: TextField(
               onChanged: (val) => controller.searchQuery.value = val,
               decoration: InputDecoration(
-                hintText: "Cari nama siswa...",
+                hintText: AppHelper.translate("search_student_name"),
                 hintStyle: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor),
                 prefixIcon: Icon(EvaIcons.searchOutline, size: 18, color: Theme.of(context).disabledColor),
                 isDense: true,
@@ -652,7 +649,7 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                         statusText = "Terlambat Pulang";
                         statusColor = Colors.purple;
                       } else if (widget.eventId != null) {
-                        statusText = "Event Valid";
+                        statusText = AppHelper.translate("event_valid");
                         statusColor = Colors.blue;
                       }
 

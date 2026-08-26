@@ -7,6 +7,7 @@ import 'package:skulhub/models/marketplace/competition/competition_stage_model.d
 import 'package:skulhub/models/marketplace/competition/competition_stage_result_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_team_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 // 🔹 Sub-Model untuk Data Individu Anggota Regu
 class StreamRacerMember {
@@ -225,7 +226,7 @@ class CompetitionStageStreamController extends GetxController {
 
     for (var p in participants.values) {
       String rId = 'GLOBAL';
-      String rName = 'Global Operations';
+      String rName = AppHelper.translate("global_operations");
 
       if (isMulti) {
         final assignedRoom = p.assignedRooms?.firstWhereOrNull((r) => r.stageId == stageId);

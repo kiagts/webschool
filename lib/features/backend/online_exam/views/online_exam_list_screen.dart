@@ -78,8 +78,7 @@ class _OnlineExamListScreenState extends State<OnlineExamListScreen> {
       appBar: AppBar(
         title: Column(
           children: [
-            Text(
-              "EXAMS LIST",
+            Text(AppHelper.translate("exams_list"),
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.5),
             ),
             if (widget.eventTitle != null) ...[
@@ -140,8 +139,7 @@ class _OnlineExamListScreenState extends State<OnlineExamListScreen> {
                                     Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Text(
-                                          "Manage Exams",
+                                        Text(AppHelper.translate("manage_exams"),
                                           style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: textMain),
                                         ),
                                         const SizedBox(height: 4),
@@ -222,13 +220,11 @@ class _OnlineExamListScreenState extends State<OnlineExamListScreen> {
             child: Icon(Remix.inbox_line, size: 48, color: Theme.of(context).primaryColor.withOpacity(0.4)),
           ),
           const SizedBox(height: 16),
-          Text(
-            'No Exams Found',
+          Text(AppHelper.translate("no_exams_found"),
             style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: textMain),
           ),
           const SizedBox(height: 4),
-          Text(
-            'Create your first exam to get started',
+          Text(AppHelper.translate("create_first_exam_to_start"),
             style: TextStyle(fontSize: 12, color: textSub),
           ),
           const SizedBox(height: 80),
@@ -295,8 +291,7 @@ class _OnlineExamListScreenState extends State<OnlineExamListScreen> {
           const Icon(Remix.add_line, color: Colors.white, size: 16),
           if (!isMobile) ...[
             const SizedBox(width: 6),
-            const Text(
-              'Add Exam',
+            Text(AppHelper.translate("add_exam"),
               style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
             ),
           ],
@@ -591,8 +586,8 @@ class _OnlineExamListScreenState extends State<OnlineExamListScreen> {
   void _confirmDelete(String examId) {
     AppDialog.show(
       context: context,
-      title: 'Delete Exam',
-      content: 'Are you sure you want to delete this exam?',
+      title: AppHelper.translate("delete_exam"),
+      content: AppHelper.translate("confirm_delete_exam"),
       confirmText: 'Delete',
       cancelText: 'Cancel',
       onConfirm: () => controller.deleteExam(examId),

@@ -6,6 +6,7 @@ import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/online_exam/exam_event_model.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 import '../../../../controller/institution_setting_controller.dart';
@@ -93,7 +94,7 @@ class OnlineExamEventViewController extends GetxController {
       updateDisplayItems(); // Initial display (no search filter)
     } catch (e) {
       debugPrint("Error fetching student exam events: $e");
-      AppSnackbar.error(context, "Failed to load exam schedule.");
+      AppSnackbar.error(context, AppHelper.translate("failed_load_exam_schedule"));
     } finally {
       isLoading.value = false;
     }

@@ -174,7 +174,7 @@ class _PollingDetailScreenState extends State<PollingDetailScreen> {
       title: Obx(() {
         if (controller.isLoading.value) return const SizedBox.shrink();
         return Text(
-          "POLLING DETAIL",
+          AppHelper.translate("polling_detail_caps"),
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textSub, letterSpacing: 1.2),
         );
       }),
@@ -211,12 +211,12 @@ class _PollingDetailScreenState extends State<PollingDetailScreen> {
                   ),
                   const SizedBox(height: 24),
                   Text(
-                    "Akses Terbatas",
+                    AppHelper.translate("limited_access"),
                     style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: _textMain, letterSpacing: -0.5),
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    "Otorisasi kredensial diperlukan. Silakan masuk ke akun Anda untuk berpartisipasi dalam pemilihan ini.",
+                    AppHelper.translate("credential_authorization_required"),
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 13, color: _textSub, height: 1.5),
                   ),
@@ -247,10 +247,10 @@ class _PollingDetailScreenState extends State<PollingDetailScreen> {
                           backgroundColor: _primarySoft,
                           borderRadius: BorderRadius.circular(16),
                           padding: const EdgeInsets.symmetric(vertical: 16),
-                          builder: (isHovered) => const Center(
+                          builder: (isHovered) => Center(
                             child: Text(
-                              "Masuk",
-                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13),
+                              AppHelper.translate("login_id"),
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13),
                             ),
                           ),
                         ),
@@ -447,12 +447,12 @@ class _PollingDetailScreenState extends State<PollingDetailScreen> {
                 borderRadius: BorderRadius.circular(12),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 builder: (isHovered) => Row(
-                  children: const [
-                    Icon(Remix.tv_2_line, color: Colors.white, size: 16),
-                    SizedBox(width: 8),
+                  children: [
+                    const Icon(Remix.tv_2_line, color: Colors.white, size: 16),
+                    const SizedBox(width: 8),
                     Text(
-                      "Details",
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                      AppHelper.translate("details_label"),
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
                     ),
                   ],
                 ),
@@ -463,7 +463,7 @@ class _PollingDetailScreenState extends State<PollingDetailScreen> {
         const SizedBox(height: 40),
 
         Text(
-          "Daftar Paslon",
+          AppHelper.translate("candidate_list"),
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: _textMain),
         ),
         const SizedBox(height: 4),
@@ -691,8 +691,8 @@ class _LiveActiveBlindViewerState extends State<_LiveActiveBlindViewer> with Tic
                   children: [
                     const Icon(Remix.broadcast_line, color: Colors.greenAccent, size: 20),
                     const SizedBox(width: 8),
-                    const Text(
-                      "LIVE: PEMILIHAN SEDANG BERLANGSUNG",
+                    Text(
+                      AppHelper.translate("live_election_ongoing"),
                       style: TextStyle(color: Colors.greenAccent, fontWeight: FontWeight.bold, fontSize: 13, letterSpacing: 1.5),
                     ),
                   ],
@@ -713,8 +713,8 @@ class _LiveActiveBlindViewerState extends State<_LiveActiveBlindViewer> with Tic
                     ),
                     child: Column(
                       children: [
-                        const Text(
-                          "TOTAL SUARA MASUK",
+                        Text(
+                          AppHelper.translate("total_votes_in"),
                           style: TextStyle(color: Colors.white54, fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: 3.0),
                         ),
                         const SizedBox(height: 12),
@@ -1139,16 +1139,16 @@ class _LiveTabulationViewerState extends State<_LiveTabulationViewer> {
                     children: [
                       const Icon(EvaIcons.clockOutline, color: Colors.amberAccent, size: 20),
                       const SizedBox(width: 8),
-                      const Text(
-                        "MENUNGGU WAKTU TABULASI",
+                      Text(
+                        AppHelper.translate("waiting_for_tabulation_time"),
                         style: TextStyle(color: Colors.amberAccent, fontWeight: FontWeight.bold, fontSize: 13, letterSpacing: 1.5),
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 32),
-                const Text(
-                  "PERHITUNGAN SUARA DIMULAI DALAM",
+                Text(
+                  AppHelper.translate("vote_counting_starts_in"),
                   style: TextStyle(color: Colors.white54, fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: 3.0),
                 ),
                 const SizedBox(height: 12),
@@ -1371,8 +1371,8 @@ class _LiveTabulationViewerState extends State<_LiveTabulationViewer> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text(
-                                      "TOTAL SUARA",
+                                    Text(
+                                      AppHelper.translate("total_votes"),
                                       style: TextStyle(fontSize: 12, color: Colors.white54, fontWeight: FontWeight.w600, letterSpacing: 1.0),
                                     ),
                                     const SizedBox(height: 4),
@@ -1409,8 +1409,8 @@ class _LiveTabulationViewerState extends State<_LiveTabulationViewer> {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      const Text(
-                                        "PEMENANG",
+                                      Text(
+                                        AppHelper.translate("winner_caps"),
                                         style: TextStyle(fontSize: 12, color: Colors.white54, fontWeight: FontWeight.w600, letterSpacing: 1.0),
                                       ),
                                       const SizedBox(height: 4),
@@ -1432,7 +1432,7 @@ class _LiveTabulationViewerState extends State<_LiveTabulationViewer> {
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      "TABULASI LENGKAP",
+                      AppHelper.translate("complete_tabulation"),
                       style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: Colors.white.withOpacity(0.5)),
                     ),
                   ),

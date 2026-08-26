@@ -246,11 +246,11 @@ class TaskSubmissionController extends GetxController {
       context: context,
       builder: (BuildContext dialogContext) => AlertDialog(
         title: Text(
-          'Confirm Deletion',
+          AppHelper.translate("confirm_deletion"),
           style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 18, fontWeight: FontWeight.bold),
         ),
         content: Text(
-          'Are you sure you want to delete all submissions for this task?',
+          AppHelper.translate("confirm_delete_all_submissions"),
           style: Theme.of(context).textTheme.bodySmall,
         ),
         actions: [
@@ -283,7 +283,7 @@ class TaskSubmissionController extends GetxController {
       await batch.commit();
       submissions.clear();
       if (context.mounted) {
-        AppSnackbar.success(context, 'All submissions deleted');
+        AppSnackbar.success(context, AppHelper.translate("all_submissions_deleted"));
       }
     } catch (e) {
       errorMessage.value = 'Error deleting submissions: $e';

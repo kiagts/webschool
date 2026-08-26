@@ -219,7 +219,7 @@ class TaskFormController extends GetxController {
     final path = 'task_attachments/$studyProgramId/${DateTime.now().millisecondsSinceEpoch}_${file.name}';
     final taskSnapshot = await StorageService.uploadDocumentFile(path: path, file: file);
     if (taskSnapshot == null) {
-      AppSnackbar.error(context, 'Error uploading attachment');
+      AppSnackbar.error(context, AppHelper.translate("error_uploading_attachment"));
       return null;
     }
     final downloadUrl = await taskSnapshot.ref.getDownloadURL();
@@ -502,7 +502,7 @@ class TaskFormController extends GetxController {
         }
 
         if (fileBytes == null) {
-          AppSnackbar.error(context, 'Data file kosong atau gagal dibaca.');
+          AppSnackbar.error(context, AppHelper.translate("data_file_empty_or_failed"));
           isExtractingPdf.value = false;
           return;
         }
@@ -524,7 +524,7 @@ class TaskFormController extends GetxController {
       }
     } catch (e) {
       debugPrint('Error extracting PDF: $e');
-      AppSnackbar.error(context, 'Gagal membaca file PDF.');
+      AppSnackbar.error(context, AppHelper.translate("failed_to_read_pdf"));
       aiPdfFileName.value = null;
       aiPdfContextText.value = '';
     } finally {

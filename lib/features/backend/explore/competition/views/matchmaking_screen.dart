@@ -89,8 +89,7 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
               const SizedBox(height: 32),
 
               // 🔹 Judul
-              Text(
-                'LIVE MATCHMAKING',
+              Text(AppHelper.translate("live_matchmaking"),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: isDark ? Colors.white : Colors.black87, letterSpacing: 1.5),
               ),
               const SizedBox(height: 12),
@@ -122,8 +121,7 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
                         style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: primaryColor),
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        'OPERATIVES',
+                      Text(AppHelper.translate("operatives_caps"),
                         style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Theme.of(context).disabledColor),
                       ),
                     ],

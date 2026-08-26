@@ -323,7 +323,7 @@ class _CrosswordQuestionExamPlayerState extends State<CrosswordQuestionExamPlaye
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                "Find Words",
+                AppHelper.translate("find_words"),
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
               Row(
@@ -431,8 +431,7 @@ class _CrosswordQuestionExamPlayerState extends State<CrosswordQuestionExamPlaye
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                "Your Answers:",
+              Text(AppHelper.translate("your_answers"),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
               ),
               Text(

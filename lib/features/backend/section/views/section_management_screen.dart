@@ -242,8 +242,7 @@ class _SectionManagementScreenState extends State<SectionManagementScreen> {
               const Icon(EvaIcons.plus, color: Colors.white, size: 16),
               if (!isMobile) ...[
                 const SizedBox(width: 6),
-                Text(
-                  "Add Section",
+                Text(AppHelper.translate("add_section"),
                   style: body?.copyWith(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
                 ),
               ],

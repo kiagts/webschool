@@ -163,8 +163,7 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  "Graduation Management",
+                                Text(AppHelper.translate("graduation_management"),
                                   style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600, fontSize: 18), // Font soft, ukuran proporsional
                                 ),
                                 const SizedBox(height: 4),
@@ -498,8 +497,7 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
                       child: const Icon(Remix.refresh_line, size: 16, color: Colors.redAccent),
                     ),
                     const SizedBox(width: 12),
-                    const Text(
-                      "Reset Filters",
+                    Text(AppHelper.translate("reset_filters"),
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Colors.redAccent),
                     ),
                   ],
@@ -682,8 +680,7 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
                             color: Colors.blue.withOpacity(0.08),
                             borderRadius: BorderRadius.circular(4),
                           ),
-                          child: const Text(
-                            'ALUMNI',
+                          child: Text(AppHelper.translate("alumni_caps"),
                             style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: Colors.blue),
                           ),
                         ),
@@ -712,7 +709,7 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
                         AppDialog.show(
                           context: context,
                           title: 'Revert Graduation',
-                          content: 'Are you sure you want to revert this student to Active status?',
+                          content: AppHelper.translate("confirm_revert_student_active"),
                           confirmText: 'Revert to Active',
                           cancelText: 'Cancel',
                           onConfirm: () async {
@@ -728,8 +725,7 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
                           children: [
                             const Icon(Remix.arrow_go_back_line, size: 16, color: Colors.orange),
                             const SizedBox(width: 10),
-                            const Text(
-                              'Revert to Active',
+                            Text(AppHelper.translate("revert_to_active"),
                               style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12, color: Colors.orange),
                             ),
                           ],
@@ -802,8 +798,7 @@ class _RunningYearPickerDialog extends StatelessWidget {
                   final isSelected = selectedRunningYear.value == null;
                   return ListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-                    title: Text(
-                      "All Years",
+                    title: Text(AppHelper.translate("all_years"),
                       style: TextStyle(fontSize: 13, fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500, color: isSelected ? Theme.of(context).primaryColor : null),
                     ),
                     trailing: isSelected ? Icon(EvaIcons.checkmarkCircle2, size: 20, color: Theme.of(context).primaryColor) : null,

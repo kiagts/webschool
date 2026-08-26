@@ -197,7 +197,7 @@ class SubjectListController extends GetxController {
       }
     } catch (e) {
       debugPrint('Error duplicating subjects: $e');
-      if (context.mounted) AppSnackbar.error(context, 'Gagal menduplikasi mata pelajaran.');
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate("failed_to_duplicate_subject"));
     } finally {
       isDuplicating.value = false;
     }

@@ -2,11 +2,10 @@ import 'dart:async';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/shared_components/backend/widget/custom_content_widget.dart';
-import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class TextLessonDetailScreen extends StatefulWidget {
@@ -255,8 +254,8 @@ class _TextLessonDetailScreenState extends State<TextLessonDetailScreen> with Wi
               ] else ...[
                 const Icon(EvaIcons.checkmarkCircle2, color: Colors.white, size: 18),
                 const SizedBox(width: 6),
-                const Text(
-                  "Done",
+                Text(
+                  AppHelper.translate("done_label"),
                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                 ),
               ],
@@ -304,7 +303,7 @@ class _TextLessonDetailScreenState extends State<TextLessonDetailScreen> with Wi
                                       border: Border.all(color: theme.primaryColor.withOpacity(0.2)),
                                     ),
                                     child: Text(
-                                      "TEXT LESSON",
+                                      AppHelper.translate("text_lesson"),
                                       style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: theme.primaryColor, letterSpacing: 1.2),
                                     ),
                                   ),

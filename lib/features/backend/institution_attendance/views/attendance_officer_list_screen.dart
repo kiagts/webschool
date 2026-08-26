@@ -59,7 +59,7 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          "PETUGAS ABSENSI",
+          AppHelper.translate("attendance_officers"),
           style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: textSub, letterSpacing: 1.2),
         ),
         actions: [
@@ -73,12 +73,12 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
                 },
                 backgroundColor: softAccent,
                 borderRadius: BorderRadius.circular(8),
-                builder: (isHovered) => const Row(
+                builder: (isHovered) => Row(
                   children: [
                     Icon(Remix.add_line, color: Colors.white, size: 14),
                     SizedBox(width: 4),
                     Text(
-                      "Tambah Petugas",
+                      AppHelper.translate("add_officer"),
                       style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 11),
                     ),
                   ],
@@ -99,8 +99,8 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
                 elevation: 2,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 icon: const Icon(Remix.add_line, color: Colors.white, size: 16),
-                label: const Text(
-                  "Tambah Petugas",
+                label: Text(
+                  AppHelper.translate("add_officer"),
                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 11),
                 ),
               ),
@@ -226,8 +226,8 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
                 AppDialog.show(
                   context: context,
                   title: "Hapus Petugas",
-                  content: "Apakah Anda yakin ingin menghapus petugas ini?",
-                  confirmText: "Hapus",
+                  content: AppHelper.translate("confirm_delete_officer"),
+                  confirmText: AppHelper.translate("delete_id"),
                   onConfirm: () => controller.deleteOfficer(context, officer.id),
                 );
               }
@@ -244,7 +244,7 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
                   ],
                 ),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'delete',
                 height: 36,
                 child: Row(
@@ -252,7 +252,7 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
                     Icon(Remix.delete_bin_line, size: 14, color: Colors.redAccent),
                     SizedBox(width: 10),
                     Text(
-                      "Hapus",
+                      AppHelper.translate("delete_id"),
                       style: TextStyle(color: Colors.redAccent, fontSize: 11, fontWeight: FontWeight.w500),
                     ),
                   ],
@@ -334,8 +334,8 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
               const SizedBox(height: 16),
 
               // Form Lokasi
-              const Text(
-                "Lokasi Pos Penjagaan",
+              Text(
+                AppHelper.translate("guard_post_location"),
                 style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Colors.grey),
               ),
               const SizedBox(height: 6),
@@ -346,7 +346,7 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
                   decoration: AppDecoration.customInputDecoration(
                     context,
-                    hintText: "Contoh: Gerbang Utama",
+                    hintText: AppHelper.translate("example_main_gate"),
                     borderRadius: 8,
                     bgColor: inputBg,
                   ).copyWith(contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10)),
@@ -355,8 +355,8 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
               const SizedBox(height: 16),
 
               // Permissions
-              const Text(
-                "Izin Melakukan Scan:",
+              Text(
+                AppHelper.translate("permission_to_scan"),
                 style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Colors.grey),
               ),
               const SizedBox(height: 6),
@@ -373,8 +373,8 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
               ),
               const SizedBox(height: 16),
 
-              const Text(
-                "Izin Manajemen Data:",
+              Text(
+                AppHelper.translate("permission_data_management"),
                 style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Colors.grey),
               ),
               const SizedBox(height: 6),
@@ -383,7 +383,7 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
                   spacing: 10,
                   runSpacing: 6,
                   children: [
-                    _buildCheckboxTile("Akses Laporan & Rekap", controller.canRecapAttendance),
+                    _buildCheckboxTile(AppHelper.translate("report_recap_access"), controller.canRecapAttendance),
                   ],
                 ),
               ),
@@ -444,8 +444,8 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
               Text(AppHelper.translate("add_new_officer"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
               const SizedBox(height: 16),
 
-              const Text(
-                'Pilih Guru / Staf*',
+              Text(
+                AppHelper.translate("select_teacher_staff"),
                 style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Colors.grey),
               ),
               const SizedBox(height: 6),
@@ -466,7 +466,7 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
                       Expanded(
                         child: Obx(
                           () => Text(
-                            controller.selectedUser.value?.name ?? 'Cari nama pegawai...',
+                            controller.selectedUser.value?.name ?? AppHelper.translate("search_employee_name"),
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: controller.selectedUser.value == null ? FontWeight.normal : FontWeight.w500,
@@ -484,8 +484,8 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
               ),
               const SizedBox(height: 16),
 
-              const Text(
-                "Lokasi Pos Penjagaan",
+              Text(
+                AppHelper.translate("guard_post_location"),
                 style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Colors.grey),
               ),
               const SizedBox(height: 6),
@@ -496,7 +496,7 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
                   decoration: AppDecoration.customInputDecoration(
                     context,
-                    hintText: "Contoh: Gerbang Utama",
+                    hintText: AppHelper.translate("example_main_gate"),
                     borderRadius: 8,
                     bgColor: inputBg,
                   ).copyWith(contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10)),
@@ -504,8 +504,8 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
               ),
               const SizedBox(height: 16),
 
-              const Text(
-                "Izin Melakukan Scan:",
+              Text(
+                AppHelper.translate("permission_to_scan"),
                 style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Colors.grey),
               ),
               const SizedBox(height: 6),
@@ -522,8 +522,8 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
               ),
               const SizedBox(height: 16),
 
-              const Text(
-                "Izin Manajemen Data:",
+              Text(
+                AppHelper.translate("permission_data_management"),
                 style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Colors.grey),
               ),
               const SizedBox(height: 6),
@@ -532,7 +532,7 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
                   spacing: 10,
                   runSpacing: 6,
                   children: [
-                    _buildCheckboxTile("Akses Laporan & Rekap", controller.canRecapAttendance),
+                    _buildCheckboxTile(AppHelper.translate("report_recap_access"), controller.canRecapAttendance),
                   ],
                 ),
               ),
@@ -548,8 +548,8 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
                     borderRadius: BorderRadius.circular(8),
                     builder: (_) => controller.isSaving.value
                         ? const SizedBox(width: 16, height: 16, child: LoadingAnimationWidget())
-                        : const Text(
-                            "Simpan Petugas",
+                        : Text(
+                            AppHelper.translate("save_officer"),
                             style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
                           ),
                   ),
@@ -600,7 +600,7 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
                   autofocus: true,
                   style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
                   decoration: InputDecoration(
-                    hintText: "Cari nama pegawai...",
+                    hintText: AppHelper.translate("search_employee_name"),
                     hintStyle: TextStyle(color: Colors.grey.shade500, fontSize: 12),
                     prefixIcon: Icon(Remix.search_line, color: Colors.grey.shade500, size: 16),
                     filled: true,

@@ -118,7 +118,7 @@ class _ExamResultStatisticScreenState extends State<ExamResultStatisticScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(color: theme.primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
                         child: Text(
-                          "Detailed Breakdown",
+                          AppHelper.translate("detailed_breakdown_label"),
                           style: TextStyle(color: theme.primaryColor, fontWeight: FontWeight.bold, fontSize: 13),
                         ),
                       ),
@@ -212,8 +212,7 @@ class _ExamResultStatisticScreenState extends State<ExamResultStatisticScreen> {
                                 "${score.toStringAsFixed(0)}%",
                                 style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: isPassed ? Colors.green : Colors.redAccent),
                               ),
-                              Text(
-                                "Total Score",
+                              Text(AppHelper.translate("total_score_label"),
                                 style: TextStyle(fontSize: 10, color: Colors.grey.shade500),
                               ),
                             ],
@@ -499,8 +498,7 @@ class _ExamResultStatisticScreenState extends State<ExamResultStatisticScreen> {
               if (isCorrectOption && !isStudentSelected)
                 Padding(
                   padding: const EdgeInsets.only(left: 8.0, top: 2.0),
-                  child: Text(
-                    "Correct Answer",
+                  child: Text(AppHelper.translate("correct_answer_label"),
                     style: TextStyle(fontSize: 10, color: Colors.green.shade700, fontStyle: FontStyle.italic),
                   ),
                 ),
@@ -515,7 +513,7 @@ class _ExamResultStatisticScreenState extends State<ExamResultStatisticScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildAnswerLabel("Correct Answers"),
+        _buildAnswerLabel(AppHelper.translate("correct_answers_label")),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,

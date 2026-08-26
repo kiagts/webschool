@@ -371,7 +371,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
         controller.showWarningDialog(
           "CAMERA_REVOKED",
           "Pelanggaran Fatal",
-          "Anda mencabut izin kamera di tengah ujian. Ini adalah pelanggaran serius terhadap integritas pengawasan.",
+          AppHelper.translate("camera_permission_revoked_mid_exam"),
           isAiViolation: true,
         );
 
@@ -699,8 +699,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        "Pesan dari Pengawas",
+                      Text(AppHelper.translate("message_from_supervisor"),
                         style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue, fontSize: 13),
                       ),
                       Tooltip(
@@ -955,7 +954,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                     child: TextField(
                       controller: tokenController,
                       decoration: InputDecoration(
-                        hintText: 'Enter End Token',
+                        hintText: AppHelper.translate("enter_end_token"),
                         filled: true,
                         fillColor: isDark ? Colors.grey.shade800 : Colors.grey.shade100,
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
@@ -1063,8 +1062,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                 Icon(EvaIcons.infoOutline, size: 18, color: Theme.of(context).iconTheme.color),
                 if (!isMobile) ...[
                   const SizedBox(width: 4),
-                  Text(
-                    "Info",
+                  Text(AppHelper.translate("info_label"),
                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).textTheme.bodySmall?.color),
                   ),
                 ],
@@ -1278,8 +1276,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                                   child: const Icon(EvaIcons.pauseCircleOutline, size: 64, color: Colors.orange),
                                 ),
                                 const SizedBox(height: 24),
-                                Text(
-                                  "Ujian Dihentikan Sementara",
+                                Text(AppHelper.translate("exam_paused"),
                                   style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
                                   textAlign: TextAlign.center,
                                 ),

@@ -111,8 +111,7 @@ class _GlobalWrapperState extends State<GlobalWrapper> {
                   repeat: true,
                 ),
                 const SizedBox(height: 20),
-                Text(
-                  "Find Your School",
+                Text(AppHelper.translate("find_your_school"),
                   style: theme.textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: colorScheme.onSurface,
@@ -130,7 +129,7 @@ class _GlobalWrapperState extends State<GlobalWrapper> {
                 TextField(
                   controller: codeText,
                   style: AppDecoration.inputTextStyle(context),
-                  decoration: AppDecoration.customInputDecoration(context, hintText: 'Enter your school unique ID'),
+                  decoration: AppDecoration.customInputDecoration(context, hintText: AppHelper.translate("enter_school_unique_id")),
                 ),
                 const SizedBox(height: 24),
                 SizedBox(

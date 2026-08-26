@@ -69,8 +69,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> with SingleTicker
           icon: Icon(Remix.arrow_left_s_line, size: 24, color: _textMain),
         ),
         centerTitle: true,
-        title: Text(
-          'USER PROFILE',
+        title: Text(AppHelper.translate("user_profile_caps"),
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w700,
@@ -222,8 +221,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> with SingleTicker
                 children: [
                   Icon(Remix.edit_box_line, size: 16, color: _textMain),
                   const SizedBox(width: 8),
-                  Text(
-                    "Edit Profile",
+                  Text(AppHelper.translate("edit_profile"),
                     style: TextStyle(color: _textMain, fontSize: 13, fontWeight: FontWeight.w600),
                   ),
                 ],
@@ -258,10 +256,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> with SingleTicker
       padding: EdgeInsets.all(padding),
       physics: const NeverScrollableScrollPhysics(),
       children: [
-        _buildBorderlessTile(Remix.mail_line, "Email Address", user.email ?? '-'),
+        _buildBorderlessTile(Remix.mail_line, AppHelper.translate("email_address"), user.email ?? '-'),
         _buildBorderlessTile(Remix.phone_line, "Phone Number", user.phone ?? '-'),
         _buildBorderlessTile(Remix.user_smile_line, "Gender", (user.gender ?? 'Unknown').toTitleCase()),
-        _buildBorderlessTile(Remix.calendar_event_line, "Date of Birth", user.birthdate != null ? dateFormat.format(user.birthdate!.toDate()) : '-'),
+        _buildBorderlessTile(Remix.calendar_event_line, AppHelper.translate("date_of_birth"), user.birthdate != null ? dateFormat.format(user.birthdate!.toDate()) : '-'),
         _buildBorderlessTile(Remix.briefcase_4_line, "Occupation", (user.occupation ?? '-').toTitleCase()),
         _buildBorderlessTile(Remix.map_pin_line, "Address", user.address ?? '-'),
       ],
@@ -292,7 +290,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> with SingleTicker
                 children: [
                   Expanded(
                     child: Text(
-                      isFree ? "FREE TIER" : sub.packageName.toUpperCase(),
+                      isFree ? AppHelper.translate("free_tier_caps") : sub.packageName.toUpperCase(),
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: !isFree ? accentColor : _textMain),
                     ),
                   ),
@@ -313,13 +311,12 @@ class _UserProfileScreenState extends State<UserProfileScreen> with SingleTicker
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          "Tier",
+                        Text(AppHelper.translate("tier_label"),
                           style: TextStyle(color: _textSub, fontSize: 11, fontWeight: FontWeight.w500),
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          isFree ? "Basic Access" : sub.tier.toTitleCase(),
+                          isFree ? AppHelper.translate("basic_access") : sub.tier.toTitleCase(),
                           style: TextStyle(color: _textMain, fontSize: 14, fontWeight: FontWeight.w600),
                         ),
                       ],
@@ -329,8 +326,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> with SingleTicker
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          "Valid Until",
+                        Text(AppHelper.translate("valid_until"),
                           style: TextStyle(color: _textSub, fontSize: 11, fontWeight: FontWeight.w500),
                         ),
                         const SizedBox(height: 4),
@@ -358,21 +354,20 @@ class _UserProfileScreenState extends State<UserProfileScreen> with SingleTicker
       padding: EdgeInsets.all(padding),
       physics: const NeverScrollableScrollPhysics(),
       children: [
-        Text(
-          "Access Configurations",
+        Text(AppHelper.translate("access_configurations"),
           style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textSub, letterSpacing: 0.5),
         ),
         const SizedBox(height: 16),
         _buildBorderlessTile(
           Remix.fingerprint_line,
-          "Face Authentication",
-          "Configured for self-attendance",
+          AppHelper.translate("face_authentication"),
+          AppHelper.translate("configured_for_self_attendance"),
           trailingIcon: Remix.checkbox_circle_fill,
           trailingColor: Colors.green,
         ),
         _buildBorderlessTile(
           Remix.shield_user_line,
-          "Counselor Access",
+          AppHelper.translate("counselor_access"),
           isCounselor ? "Enabled" : "Disabled",
           trailingIcon: isCounselor ? Remix.checkbox_circle_fill : Remix.close_circle_fill,
           trailingColor: isCounselor ? Colors.green : _textSub.withOpacity(0.3),
@@ -380,7 +375,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> with SingleTicker
         _buildBorderlessTile(
           Remix.file_chart_line,
           "Report Visibility",
-          user.canShowTeacherAttendaceReport ? "Can view attendance reports" : "Standard visibility",
+          user.canShowTeacherAttendaceReport ? AppHelper.translate("can_view_attendance_reports") : "Standard visibility",
         ),
       ],
     );
@@ -431,8 +426,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> with SingleTicker
         children: [
           Icon(Remix.error_warning_line, size: 40, color: _textSub.withOpacity(0.3)),
           const SizedBox(height: 16),
-          Text(
-            "User Not Found",
+          Text(AppHelper.translate("user_not_found"),
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _textMain),
           ),
         ],

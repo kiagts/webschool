@@ -148,7 +148,7 @@ class _CustomAttendanceListScreenState extends State<CustomAttendanceListScreen>
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          "EVENT ATTENDANCE",
+          AppHelper.translate("event_attendance_caps"),
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.5),
         ),
         actions: [
@@ -162,13 +162,13 @@ class _CustomAttendanceListScreenState extends State<CustomAttendanceListScreen>
                 },
                 backgroundColor: softAccent,
                 borderRadius: BorderRadius.circular(8),
-                builder: (isHovered) => const Row(
+                builder: (isHovered) => Row(
                   children: [
-                    Icon(Remix.add_line, color: Colors.white, size: 16),
-                    SizedBox(width: 6),
+                    const Icon(Remix.add_line, color: Colors.white, size: 16),
+                    const SizedBox(width: 6),
                     Text(
-                      "Tambah Acara",
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                      AppHelper.translate("add_event"),
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
                     ),
                   ],
                 ),
@@ -188,8 +188,8 @@ class _CustomAttendanceListScreenState extends State<CustomAttendanceListScreen>
                 elevation: 4,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 icon: const Icon(Remix.add_line, color: Colors.white, size: 18),
-                label: const Text(
-                  "Tambah Acara",
+                label: Text(
+                  AppHelper.translate("add_event"),
                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                 ),
               ),
@@ -282,8 +282,8 @@ class _CustomAttendanceListScreenState extends State<CustomAttendanceListScreen>
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(color: Colors.red.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
-                        child: const Text(
-                          "TUTUP",
+                        child: Text(
+                          AppHelper.translate("close_caps"),
                           style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.red),
                         ),
                       ),
@@ -370,8 +370,8 @@ class _CustomAttendanceListScreenState extends State<CustomAttendanceListScreen>
                 AppDialog.show(
                   context: context,
                   title: "Hapus Acara",
-                  content: "Apakah Anda yakin ingin menghapus sesi absensi acara ini?",
-                  confirmText: "Hapus",
+                  content: AppHelper.translate("confirm_delete_event_attendance"),
+                  confirmText: AppHelper.translate("delete_id"),
                   onConfirm: () => controller.deleteEvent(event.id),
                 );
               }
@@ -397,14 +397,14 @@ class _CustomAttendanceListScreenState extends State<CustomAttendanceListScreen>
                   ],
                 ),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'delete',
                 child: Row(
                   children: [
                     Icon(Remix.delete_bin_line, size: 16, color: Colors.redAccent),
                     SizedBox(width: 12),
                     Text(
-                      "Hapus",
+                      AppHelper.translate("delete_id"),
                       style: TextStyle(color: Colors.redAccent, fontSize: 12, fontWeight: FontWeight.w600),
                     ),
                   ],

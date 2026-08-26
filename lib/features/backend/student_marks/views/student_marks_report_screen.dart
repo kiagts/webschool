@@ -500,16 +500,14 @@ class _StudentMarksReportScreenState extends State<StudentMarksReportScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       flex: 3,
-                      child: Text(
-                        'SUBJECT',
+                      child: Text(AppHelper.translate("subject_caps"),
                         style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: theme.disabledColor, letterSpacing: 0.8),
                       ),
                     ),
                     Expanded(
                       flex: 1,
                       child: Center(
-                        child: Text(
-                          'AVERAGE',
+                        child: Text(AppHelper.translate("average_caps"),
                           style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: theme.disabledColor),
                         ),
                       ),
@@ -517,8 +515,7 @@ class _StudentMarksReportScreenState extends State<StudentMarksReportScreen> {
                     Expanded(
                       flex: 1,
                       child: Center(
-                        child: Text(
-                          'TOTAL MARKS',
+                        child: Text(AppHelper.translate("total_marks_caps"),
                           style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: theme.disabledColor),
                         ),
                       ),
@@ -526,8 +523,7 @@ class _StudentMarksReportScreenState extends State<StudentMarksReportScreen> {
                     Expanded(
                       flex: 2,
                       child: Center(
-                        child: Text(
-                          'PERFORMANCE TREND',
+                        child: Text(AppHelper.translate("performance_trend_caps"),
                           style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: theme.disabledColor, letterSpacing: 0.8),
                         ),
                       ),
@@ -535,8 +531,7 @@ class _StudentMarksReportScreenState extends State<StudentMarksReportScreen> {
                     SizedBox(
                       width: 110,
                       child: Center(
-                        child: Text(
-                          'ACTION',
+                        child: Text(AppHelper.translate("action_caps"),
                           style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: theme.disabledColor),
                         ),
                       ),

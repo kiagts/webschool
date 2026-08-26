@@ -144,8 +144,7 @@ class _PollingManagementScreenState extends State<PollingManagementScreen> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              "Manage Elections",
+                            Text(AppHelper.translate("manage_elections"),
                               style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600, fontSize: 18),
                             ),
                             const SizedBox(height: 4),
@@ -222,8 +221,7 @@ class _PollingManagementScreenState extends State<PollingManagementScreen> {
               const Icon(EvaIcons.plus, color: Colors.white, size: 18),
               if (!isMobile) ...[
                 const SizedBox(width: 6),
-                const Text(
-                  "Create Poll",
+                Text(AppHelper.translate("create_poll"),
                   style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
                 ),
               ],
@@ -293,8 +291,7 @@ class _PollingManagementScreenState extends State<PollingManagementScreen> {
                       ),
                       const SizedBox(height: 24),
 
-                      Text(
-                        "PILIH STATUS BARU",
+                      Text(AppHelper.translate("choose_new_status"),
                         style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.0),
                       ),
                       const SizedBox(height: 8),
@@ -335,8 +332,7 @@ class _PollingManagementScreenState extends State<PollingManagementScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   const SizedBox(height: 16),
-                                  Text(
-                                    "MULAI TABULASI (COUNTED AT)",
+                                  Text(AppHelper.translate("start_tabulation_counted_at"),
                                     style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.0),
                                   ),
                                   const SizedBox(height: 8),
@@ -420,8 +416,7 @@ class _PollingManagementScreenState extends State<PollingManagementScreen> {
                                 padding: const EdgeInsets.symmetric(vertical: 16),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                               ),
-                              child: const Text(
-                                "Simpan",
+                              child: Text(AppHelper.translate("save_id"),
                                 style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
                               ),
                             ),
@@ -511,14 +506,14 @@ class _PollingManagementScreenState extends State<PollingManagementScreen> {
                         } else if (val == 'delete') {
                           AppDialog.show(
                             context: context,
-                            title: 'Delete Polling',
-                            content: 'Apakah Anda yakin ingin menghapus polling ini secara permanen?',
-                            confirmText: 'Hapus',
+                            title: AppHelper.translate("delete_polling"),
+                            content: AppHelper.translate("confirm_delete_polling"),
+                            confirmText: AppHelper.translate("delete_id"),
                             cancelText: 'Batal',
                             onConfirm: () async {
                               bool success = await controller.deleteData(data: poll, context: context);
                               if (success) {
-                                AppSnackbar.success(context, 'Berhasil dihapus');
+                                AppSnackbar.success(context, AppHelper.translate("successfully_deleted"));
                                 await controller.refreshData();
                               }
                             },

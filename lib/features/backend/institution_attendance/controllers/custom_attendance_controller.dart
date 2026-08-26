@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 import '../../../../models/institution_attendance/custom_attendance_session_model.dart';
@@ -51,7 +52,7 @@ class CustomAttendanceController extends GetxController {
     } catch (e) {
       debugPrint('Error fetching events: $e');
       if (context.mounted) {
-        AppSnackbar.error(context, 'Gagal memuat daftar acara.');
+        AppSnackbar.error(context, AppHelper.translate("failed_to_load_event_list"));
       }
     } finally {
       firstLoading.value = false;
@@ -63,9 +64,9 @@ class CustomAttendanceController extends GetxController {
     try {
       await dbRefs.customAttendancesRef.doc(id).delete();
       items.removeWhere((element) => element.id == id);
-      if (context.mounted) AppSnackbar.success(context, 'Acara berhasil dihapus.');
+      if (context.mounted) AppSnackbar.success(context, AppHelper.translate("event_deleted_successfully"));
     } catch (e) {
-      if (context.mounted) AppSnackbar.error(context, 'Gagal menghapus acara.');
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate("failed_to_delete_event"));
     }
   }
 }

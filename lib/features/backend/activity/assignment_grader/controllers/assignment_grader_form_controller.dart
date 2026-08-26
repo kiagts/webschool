@@ -103,7 +103,7 @@ class AssignmentGraderFormController extends GetxController {
       rubricItems.refresh();
       updateFormState(); // Patch value to FormBuilder
     } else {
-      AppSnackbar.warning(context, 'At least one rubric item is required.');
+      AppSnackbar.warning(context, AppHelper.translate("at_least_one_rubric_item"));
     }
   }
 
@@ -302,11 +302,11 @@ class AssignmentGraderFormController extends GetxController {
     }).toList();
 
     if (parsedRubrics.isEmpty || parsedRubrics.any((item) => item.content.isEmpty || item.description.isEmpty || item.score == 0)) {
-      AppSnackbar.error(context, 'At least one rubric item with content, description, and valid score is required.');
+      AppSnackbar.error(context, AppHelper.translate("at_least_one_rubric_item_valid"));
       return;
     }
     if (assignmentDetailsController.text.isEmpty || gradingInstructionsController.text.isEmpty) {
-      AppSnackbar.error(context, 'Assignment details and grading instructions are required.');
+      AppSnackbar.error(context, AppHelper.translate("assignment_details_required"));
       return;
     }
     final invalidClassIds = classSchedules.keys.where((classId) => !classes.any((c) => c.id == classId)).toList();
@@ -394,7 +394,7 @@ class AssignmentGraderFormController extends GetxController {
         }
 
         if (fileBytes == null) {
-          AppSnackbar.error(context, 'Data file kosong atau gagal dibaca.');
+          AppSnackbar.error(context, AppHelper.translate("data_file_empty_or_failed"));
           isExtractingPdf.value = false;
           return;
         }
@@ -413,7 +413,7 @@ class AssignmentGraderFormController extends GetxController {
       }
     } catch (e) {
       debugPrint('Error extracting PDF: $e');
-      AppSnackbar.error(context, 'Gagal membaca file PDF.');
+      AppSnackbar.error(context, AppHelper.translate("failed_to_read_pdf"));
       aiPdfFileName.value = null;
       aiPdfContextText.value = '';
     } finally {

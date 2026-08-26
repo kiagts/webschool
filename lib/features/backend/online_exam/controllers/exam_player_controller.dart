@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kiosk_mode/kiosk_mode.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
 
 import 'package:skulhub/controller/institution_setting_controller.dart';
@@ -124,8 +125,8 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       _lastControllerViolationTime = now;
       showWarningDialog(
         'APP_SWITCH',
-        'Aktivitas Mencurigakan',
-        'Dilarang melakukan aktivitas di luar aplikasi ujian selama ujian berlangsung, termasuk membuka aplikasi lain atau menggunakan fitur yang dapat mengganggu integritas ujian. Pelanggaran berulang dapat menyebabkan ujian didiskualifikasi',
+        AppHelper.translate("suspicious_activity"),
+        AppHelper.translate("exam_integrity_warning_long"),
       );
     }
   }
@@ -171,7 +172,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
 
       final examDoc = await dbRefs.onlineExamRef.doc(examId).get();
       if (!examDoc.exists) {
-        AppSnackbar.error(context, 'Exam does not exist');
+        AppSnackbar.error(context, AppHelper.translate("exam_does_not_exist"));
         await Future.delayed(const Duration(seconds: 3));
         if (context.mounted) context.pop();
         return;
@@ -194,7 +195,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       final endTime = exam.value?.classSchedules[classroomId]?.end;
 
       if (startTime == null || endTime == null || now.isBefore(startTime) || now.isAfter(endTime)) {
-        AppSnackbar.error(context, 'Exam is not available at this time');
+        AppSnackbar.error(context, AppHelper.translate("exam_not_available_at_this_time"));
         await Future.delayed(const Duration(seconds: 3));
         if (context.mounted) context.pop();
         return;
@@ -203,7 +204,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       if (examResultId != null) {
         final examResultDoc = await dbRefs.examResultsRef.doc(examResultId).get();
         if (!examResultDoc.exists) {
-          AppSnackbar.error(context, 'Exam result not found');
+          AppSnackbar.error(context, AppHelper.translate("exam_result_not_found"));
           await Future.delayed(const Duration(seconds: 3));
           if (context.mounted) context.pop();
           return;
@@ -318,7 +319,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       );
 
       if (listQuestion.isEmpty) {
-        AppSnackbar.error(context, 'Exam has no questions');
+        AppSnackbar.error(context, AppHelper.translate("exam_has_no_questions"));
         await Future.delayed(const Duration(seconds: 3));
         if (context.mounted) context.pop();
         return;
@@ -426,7 +427,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
                             onDialogClosed();
                           }
                         },
-                        child: const Text('Saya Mengerti', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, letterSpacing: 0.5)),
+                        child: Text(AppHelper.translate("i_understand_id"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, letterSpacing: 0.5)),
                       ),
                     ),
                   ],
@@ -495,7 +496,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       } else {
         timer?.cancel();
         loading.value = true;
-        AppSnackbar.error(context, 'Data ujian Anda dihapus oleh pengawas.');
+        AppSnackbar.error(context, AppHelper.translate("exam_data_deleted_by_proctor"));
         Future.delayed(const Duration(seconds: 1), () {
           if (context.mounted) context.pop();
         });
@@ -514,7 +515,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     final endTime = activeExamResult.value?.endAt?.toDate();
     if (endTime == null) return;
     if (internetTime.isAfter(endTime) && activeExamResult.value?.isPaused == false) {
-      AppSnackbar.error(context, 'Exam has ended');
+      AppSnackbar.error(context, AppHelper.translate("exam_has_ended"));
       await submitExam(force: true);
       return;
     }

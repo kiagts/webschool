@@ -263,7 +263,7 @@ class UserAccountController extends GetxController {
         userFaceData.value = newFace;
 
         if (context.mounted) {
-          AppSnackbar.success(context, "Data wajah biometrik berhasil diperbarui!");
+          AppSnackbar.success(context, AppHelper.translate("biometric_face_data_updated"));
         }
       } catch (e) {
         if (context.mounted) {
@@ -283,7 +283,7 @@ class UserAccountController extends GetxController {
 
     // Pastikan data vektor (embedding) sudah ada sebelum mengetes
     if (faceData == null || faceData.embedding == null) {
-      if (context.mounted) AppSnackbar.error(context, "Data wajah tidak ditemukan.");
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate("face_data_not_found"));
       return;
     }
 

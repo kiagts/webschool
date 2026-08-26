@@ -98,8 +98,7 @@ class _TeacherSelectBottomSheetState extends State<TeacherSelectBottomSheet> {
             child: Row(
               children: [
                 Expanded(
-                  child: Text(
-                    "Select Teacher",
+                  child: Text(AppHelper.translate("select_teacher"),
                     style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
                   ),
                 ),
@@ -113,8 +112,7 @@ class _TeacherSelectBottomSheetState extends State<TeacherSelectBottomSheet> {
                     borderRadius: BorderRadius.circular(8),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      child: Text(
-                        "Reset",
+                      child: Text(AppHelper.translate("reset_label"),
                         style: TextStyle(color: Colors.redAccent, fontSize: 13, fontWeight: FontWeight.w600),
                       ),
                     ),

@@ -4,8 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
-import 'package:skulhub/config/themes/app_decoration.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/question/question_group_model.dart';
 import 'package:skulhub/models/question/question_model.dart';
@@ -120,7 +118,7 @@ class _OnlineExamQuestionManagementScreenState extends State<OnlineExamQuestionM
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text(
-          "Manage Exam Questions",
+          AppHelper.translate("manage_exam_questions"),
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
         ),
         centerTitle: true,
@@ -246,7 +244,7 @@ class _OnlineExamQuestionManagementScreenState extends State<OnlineExamQuestionM
             Expanded(
               child: _buildTabItem(
                 index: 1,
-                title: 'Browse Bank',
+                title: AppHelper.translate("browse_bank"),
                 icon: Remix.folder_open_line,
                 isActive: _activeTabIndex.value == 1,
               ),
@@ -428,7 +426,7 @@ class _OnlineExamQuestionManagementScreenState extends State<OnlineExamQuestionM
                     Icon(Remix.delete_bin_line, size: 14, color: _dangerSoft),
                     const SizedBox(width: 6),
                     Text(
-                      "Remove All Added",
+                      AppHelper.translate("remove_all_added"),
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _dangerSoft),
                     ),
                   ],
@@ -459,7 +457,7 @@ class _OnlineExamQuestionManagementScreenState extends State<OnlineExamQuestionM
                     Icon(Remix.add_line, size: 14, color: _primarySoft),
                     const SizedBox(width: 6),
                     Text(
-                      "Add All Loaded",
+                      AppHelper.translate("add_all_loaded"),
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _primarySoft),
                     ),
                   ],
@@ -481,7 +479,7 @@ class _OnlineExamQuestionManagementScreenState extends State<OnlineExamQuestionM
     }
 
     if (_controller.displayAddedQuestions.isEmpty) {
-      return _buildEmptyState(icon: Remix.inbox_line, title: "No Questions Added", subtitle: "Switch to 'Browse Bank' to add some.");
+      return _buildEmptyState(icon: Remix.inbox_line, title: "No Questions Added", subtitle: "Switch to browse bank to add some.");
     }
 
     return Column(
@@ -516,7 +514,8 @@ class _OnlineExamQuestionManagementScreenState extends State<OnlineExamQuestionM
               padding: const EdgeInsets.all(16.0),
               child: DynamicButton(
                 onTap: () => _controller.loadMoreAddedQuestions(),
-                builder: (isHovered) => Text(AppHelper.translate("load_more"),
+                builder: (isHovered) => Text(
+                  AppHelper.translate("load_more"),
                   style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
                 ),
                 minimumSize: const Size(100, 36),
@@ -538,7 +537,7 @@ class _OnlineExamQuestionManagementScreenState extends State<OnlineExamQuestionM
     }
 
     if (_controller.currentGroups.isEmpty && _controller.displayQuestions.isEmpty && _controller.searchQuery.value.isEmpty) {
-      return _buildEmptyState(icon: Remix.folder_open_line, title: "Empty Folder", subtitle: "There are no questions here.");
+      return _buildEmptyState(icon: Remix.folder_open_line, title: AppHelper.translate("empty_folder"), subtitle: "There are no questions here.");
     }
 
     return Column(
@@ -572,7 +571,7 @@ class _OnlineExamQuestionManagementScreenState extends State<OnlineExamQuestionM
 
         if (_controller.displayQuestions.isNotEmpty) ...[
           Text(
-            "Questions",
+            AppHelper.translate("questions_label"),
             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: theme.colorScheme.onSurface),
           ),
           const SizedBox(height: 12),
@@ -612,7 +611,8 @@ class _OnlineExamQuestionManagementScreenState extends State<OnlineExamQuestionM
               padding: const EdgeInsets.all(16.0),
               child: DynamicButton(
                 onTap: () => _controller.loadMore(),
-                builder: (isHovered) => Text(AppHelper.translate("load_more"),
+                builder: (isHovered) => Text(
+                  AppHelper.translate("load_more"),
                   style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
                 ),
                 minimumSize: const Size(100, 36),
@@ -775,7 +775,7 @@ class _OnlineExamQuestionManagementScreenState extends State<OnlineExamQuestionM
                       if (item.explanation != null && item.explanation!.trim().isNotEmpty) ...[
                         const SizedBox(height: 24),
                         Text(
-                          "Explanation:",
+                          AppHelper.translate("explanation_label"),
                           style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: greyShade600),
                         ),
                         const SizedBox(height: 8),

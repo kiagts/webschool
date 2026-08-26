@@ -19,7 +19,7 @@ class CoCurriculumFormController extends GetxController {
   TextEditingController scheduleController = TextEditingController();
   TextEditingController locationController = TextEditingController();
 
-  final categoryOptions = ['Sports', 'Clubs & Societies', 'Uniform Bodies', 'Others'];
+  final categoryOptions = ['Sports', AppHelper.translate("clubs_societies"), 'Uniform Bodies', 'Others'];
   final selectedCategory = Rx<String?>(null);
   final isActive = RxBool(true);
 

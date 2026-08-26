@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/models/user/badge_model.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import '../../main.dart';
 
 class GamificationService extends GetxService {
@@ -194,8 +195,8 @@ class GamificationService extends GetxService {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  "New Badge Unlocked! 🏆",
+                Text(
+                  AppHelper.translate("new_badge_unlocked"),
                   style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Colors.white),
                 ),
                 const SizedBox(height: 4),

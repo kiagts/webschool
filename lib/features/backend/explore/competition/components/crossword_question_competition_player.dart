@@ -351,8 +351,7 @@ class _CrosswordQuestionCompetitionPlayerState extends State<CrosswordQuestionCo
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                "DECODE MATRIX",
+              Text(AppHelper.translate("decode_matrix"),
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: Colors.grey),
               ),
               Row(
@@ -425,8 +424,7 @@ class _CrosswordQuestionCompetitionPlayerState extends State<CrosswordQuestionCo
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                "EXTRACTED DATA:",
+              Text(AppHelper.translate("extracted_data"),
                 style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.grey),
               ),
               Text(
@@ -487,8 +485,7 @@ class _CrosswordQuestionCompetitionPlayerState extends State<CrosswordQuestionCo
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(color: _primarySoft.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
-              child: const Text(
-                'CROSSWORD MATRIX',
+              child: Text(AppHelper.translate("crossword_matrix"),
                 style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF6A82FB), letterSpacing: 0.5),
               ),
             ),

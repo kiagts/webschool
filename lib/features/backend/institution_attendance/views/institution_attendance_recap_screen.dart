@@ -674,8 +674,7 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
                                                 children: [
                                                   Icon(Remix.close_circle_line, size: 12, color: _colorAbsent),
                                                   const SizedBox(width: 4),
-                                                  Text(
-                                                    "Reset Filter",
+                                                  Text(AppHelper.translate("reset_filter"),
                                                     style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: _colorAbsent),
                                                   ),
                                                 ],
@@ -1046,7 +1045,7 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
 
             if (slotDetail.isManualOverride) ...[
               const SizedBox(height: 12),
-              _buildDetailRow(Remix.user_settings_line, 'Diedit Oleh', slotDetail.editedByName ?? 'Admin'),
+              _buildDetailRow(Remix.user_settings_line, AppHelper.translate("edited_by_label"), slotDetail.editedByName ?? 'Admin'),
             ],
 
             if (slotDetail.notes != null && slotDetail.notes!.isNotEmpty) ...[
@@ -1351,8 +1350,7 @@ class _EditStatusBottomSheetState extends State<_EditStatusBottomSheet> {
                         children: [
                           Icon(Remix.edit_2_fill, size: 8, color: _primarySoft),
                           const SizedBox(width: 4),
-                          Text(
-                            "Manual Override", // Lebih generik, tidak membingungkan saat guru switch
+                          Text(AppHelper.translate("manual_override"), // Lebih generik, tidak membingungkan saat guru switch
                             style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: _primarySoft),
                           ),
                         ],
@@ -1382,8 +1380,7 @@ class _EditStatusBottomSheetState extends State<_EditStatusBottomSheet> {
                             borderRadius: BorderRadius.circular(10),
                           ),
                           alignment: Alignment.center,
-                          child: Text(
-                            "Status Harian",
+                          child: Text(AppHelper.translate("daily_status"),
                             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: currentTab == 0 ? Colors.white : textSecondary),
                           ),
                         ),
@@ -1399,8 +1396,7 @@ class _EditStatusBottomSheetState extends State<_EditStatusBottomSheet> {
                             borderRadius: BorderRadius.circular(10),
                           ),
                           alignment: Alignment.center,
-                          child: Text(
-                            "Per Slot Mapel",
+                          child: Text(AppHelper.translate("per_subject_slot"),
                             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: currentTab == 1 ? Colors.white : textSecondary),
                           ),
                         ),
@@ -1500,8 +1496,7 @@ class _EditStatusBottomSheetState extends State<_EditStatusBottomSheet> {
                                 children: [
                                   Icon(Remix.refresh_line, size: 14, color: _colorAbsent),
                                   const SizedBox(width: 8),
-                                  Text(
-                                    "Preview Reset ke Original",
+                                  Text(AppHelper.translate("preview_reset_original"),
                                     style: TextStyle(color: _colorAbsent, fontSize: 11, fontWeight: FontWeight.bold),
                                   ),
                                 ],
@@ -1570,8 +1565,7 @@ class _EditStatusBottomSheetState extends State<_EditStatusBottomSheet> {
                                                     children: [
                                                       Icon(Remix.refresh_line, size: 10, color: _colorAbsent),
                                                       const SizedBox(width: 4),
-                                                      Text(
-                                                        "Preview Reset",
+                                                      Text(AppHelper.translate("preview_reset"),
                                                         style: TextStyle(color: _colorAbsent, fontSize: 9, fontWeight: FontWeight.bold),
                                                       ),
                                                     ],
@@ -1627,7 +1621,7 @@ class _EditStatusBottomSheetState extends State<_EditStatusBottomSheet> {
                                             onChanged: (_) => setState(() => localSlotOverrides[slot.slotNumber] = true),
                                             style: const TextStyle(fontSize: 11),
                                             decoration: InputDecoration(
-                                              hintText: "Catatan slot ini (opsional)...",
+                                              hintText: AppHelper.translate("slot_notes_optional"),
                                               hintStyle: TextStyle(fontSize: 10, color: textSecondary),
                                               filled: true,
                                               fillColor: cardBg,

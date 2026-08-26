@@ -68,7 +68,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
       _tabController!.addListener(() {
         if (!_tabController!.indexIsChanging) {
           final selectedTabName = tabs[_tabController!.index];
-          controller.updateClassFilter(selectedTabName == 'All Classes' ? 'Semua Kelas' : selectedTabName);
+          controller.updateClassFilter(selectedTabName == AppHelper.translate("all_classes") ? 'Semua Kelas' : selectedTabName);
         }
       });
 
@@ -151,8 +151,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      "Attendance Sheets",
+                    Text(AppHelper.translate("attendance_sheets"),
                       style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: theme.colorScheme.onSurface),
                     ),
                     InkWell(
@@ -215,8 +214,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
                             children: [
                               SizedBox(
                                 width: 50,
-                                child: Text(
-                                  "Global",
+                                child: Text(AppHelper.translate("global_label"),
                                   style: TextStyle(fontSize: 10, color: theme.disabledColor, fontWeight: FontWeight.bold),
                                 ),
                               ),
@@ -246,8 +244,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
                               children: [
                                 SizedBox(
                                   width: 50,
-                                  child: Text(
-                                    "Slot",
+                                  child: Text(AppHelper.translate("slot_label"),
                                     style: TextStyle(fontSize: 10, color: theme.disabledColor, fontWeight: FontWeight.bold),
                                   ),
                                 ),
@@ -403,8 +400,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Attendance Report',
+              Text(AppHelper.translate("attendance_report_label"),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
               ),
               const SizedBox(height: 4),
@@ -417,9 +413,9 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
           children: [
             _buildSearchField(),
             const SizedBox(width: 8),
-            _buildHeaderIconButton(icon: Remix.calendar_line, onTap: _showDateRangePicker, tooltip: "Filter Date"),
+            _buildHeaderIconButton(icon: Remix.calendar_line, onTap: _showDateRangePicker, tooltip: AppHelper.translate("filter_date")),
             const SizedBox(width: 8),
-            _buildHeaderIconButton(icon: Remix.file_list_3_line, onTap: _showSessionsBottomSheet, tooltip: "Attendance Sheets"),
+            _buildHeaderIconButton(icon: Remix.file_list_3_line, onTap: _showSessionsBottomSheet, tooltip: AppHelper.translate("attendance_sheets")),
             const SizedBox(width: 8),
             _buildExportButton(isMobile: false),
           ],
@@ -442,8 +438,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Expanded(
-                child: Text(
-                  'Attendance Report',
+                child: Text(AppHelper.translate("attendance_report_label"),
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
                 ),
               ),
@@ -624,8 +619,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
                     const Icon(Remix.file_excel_2_line, color: Colors.white, size: 16),
                     if (!isMobile) ...[
                       const SizedBox(width: 6),
-                      const Text(
-                        'Export',
+                      Text(AppHelper.translate("export_label"),
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
                       ),
                     ],
@@ -678,7 +672,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
             () => Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _buildToggleTab("Global Daily", false),
+                _buildToggleTab(AppHelper.translate("global_daily"), false),
                 _buildToggleTab("Per-Slot Mapel", true),
               ],
             ),
@@ -865,8 +859,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
                       child: Icon(Remix.folder_user_line, size: 40, color: _primarySoft.withOpacity(0.5)),
                     ),
                     const SizedBox(height: 16),
-                    Text(
-                      "No students found",
+                    Text(AppHelper.translate("no_students_found_2"),
                       style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13, fontWeight: FontWeight.w500),
                     ),
                   ],
@@ -1022,8 +1015,7 @@ class _StudentCompactCardState extends State<_StudentCompactCard> {
                   children: [
                     SizedBox(
                       width: 50,
-                      child: Text(
-                        "Global",
+                      child: Text(AppHelper.translate("global_label"),
                         style: TextStyle(fontSize: 10, color: theme.disabledColor, fontWeight: FontWeight.bold),
                       ),
                     ),
@@ -1056,8 +1048,7 @@ class _StudentCompactCardState extends State<_StudentCompactCard> {
                     children: [
                       SizedBox(
                         width: 50,
-                        child: Text(
-                          "Slot",
+                        child: Text(AppHelper.translate("slot_label"),
                           style: TextStyle(fontSize: 10, color: theme.disabledColor, fontWeight: FontWeight.bold),
                         ),
                       ),

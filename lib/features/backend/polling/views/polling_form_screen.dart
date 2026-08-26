@@ -66,7 +66,7 @@ class _PollingFormScreenState extends State<PollingFormScreen> {
         iconTheme: IconThemeData(color: textMain),
         centerTitle: true,
         title: Text(
-          (widget.polling == null ? 'Create Polling' : 'Edit Polling').toUpperCase(),
+          (widget.polling == null ? AppHelper.translate("create_polling") : AppHelper.translate("edit_polling")).toUpperCase(),
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.5),
         ),
         leading: IconButton(
@@ -145,7 +145,7 @@ class _PollingFormScreenState extends State<PollingFormScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionHeader('General Info', 'Informasi utama polling dan pemilihan', Remix.information_line, primaryColor, textMain, textSub),
+        _buildSectionHeader(AppHelper.translate("general_info"), 'Informasi utama polling dan pemilihan', Remix.information_line, primaryColor, textMain, textSub),
         const SizedBox(height: 24),
 
         _buildResponsiveRow(
@@ -154,7 +154,7 @@ class _PollingFormScreenState extends State<PollingFormScreen> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _labelWidget('Banner (1:1)', textSub),
+                _labelWidget(AppHelper.translate("banner_1_1"), textSub),
                 const SizedBox(height: 6),
                 Container(
                   width: 160,
@@ -199,7 +199,7 @@ class _PollingFormScreenState extends State<PollingFormScreen> {
                   _buildTextField(
                     name: 'description',
                     controller: controller.descriptionController,
-                    label: 'Deskripsi Singkat',
+                    label: AppHelper.translate("short_description"),
                     hint: 'Tuliskan peraturan atau detail singkat...',
                     maxLines: 3,
                     textSub: textSub,
@@ -259,7 +259,7 @@ class _PollingFormScreenState extends State<PollingFormScreen> {
                 suffixIcon: IconButton(
                   icon: Icon(Remix.refresh_line, color: primaryColor, size: 18),
                   onPressed: controller.generateToken,
-                  tooltip: 'Generate Random Token',
+                  tooltip: AppHelper.translate("generate_random_token"),
                 ),
               ),
             ),
@@ -275,7 +275,7 @@ class _PollingFormScreenState extends State<PollingFormScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: _buildSectionHeader('Daftar Kandidat', 'Kelola opsi atau paslon yang dapat dipilih', Remix.group_line, primaryColor, textMain, textSub),
+              child: _buildSectionHeader(AppHelper.translate("candidate_list_label"), 'Kelola opsi atau paslon yang dapat dipilih', Remix.group_line, primaryColor, textMain, textSub),
             ),
             const SizedBox(width: 16),
             DynamicButton(
@@ -284,12 +284,12 @@ class _PollingFormScreenState extends State<PollingFormScreen> {
               borderRadius: BorderRadius.circular(8),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               builder: (isHovered) => Row(
-                children: const [
-                  Icon(Remix.add_line, size: 16, color: Colors.white),
-                  SizedBox(width: 6),
+                children: [
+                  const Icon(Remix.add_line, size: 16, color: Colors.white),
+                  const SizedBox(width: 6),
                   Text(
-                    "Add Option",
-                    style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                    AppHelper.translate("add_option"),
+                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                   ),
                 ],
               ),

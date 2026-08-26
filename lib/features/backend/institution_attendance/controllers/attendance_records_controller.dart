@@ -9,6 +9,7 @@ import 'package:skulhub/models/institution_attendance/attendance_special_case_mo
 import 'package:skulhub/models/institution_attendance/institution_attendance_model.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import 'package:skulhub/utils/services/academy_service.dart';
 
@@ -160,7 +161,7 @@ class AttendanceRecordsController extends GetxController {
       final startOfDay = Timestamp.fromDate(DateTime(selectedDate.value.year, selectedDate.value.month, selectedDate.value.day));
       final endOfDay = Timestamp.fromDate(DateTime(selectedDate.value.year, selectedDate.value.month, selectedDate.value.day, 23, 59, 59));
 
-      String dailyTitle = 'Absensi Harian Rutin';
+      String dailyTitle = AppHelper.translate("routine_daily_attendance");
 
       final specialSnap = await dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get();
 
@@ -179,7 +180,7 @@ class AttendanceRecordsController extends GetxController {
           dailyTitle = validSpecialCase.title ?? 'Libur Nasional';
           holidayMessageState.value = validSpecialCase.note ?? validSpecialCase.description ?? 'Today is Free!';
         } else {
-          dailyTitle = 'Harian: ${validSpecialCase.title ?? 'Aturan Khusus'}';
+          dailyTitle = 'Harian: ${validSpecialCase.title ?? AppHelper.translate("special_rules")}';
         }
       } else {
         final rulesSnap = await dbRefs.attendanceRuleRef.get();

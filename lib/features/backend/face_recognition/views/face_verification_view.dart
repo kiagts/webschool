@@ -27,7 +27,7 @@ class _FaceVerificationViewState extends State<FaceVerificationView> {
     ever(ctrl.verificationStatus, (VerifStatus status) {
       if (status == VerifStatus.success) {
         _showResultDialog(
-          title: "Akses Diberikan",
+          title: AppHelper.translate("access_granted"),
           message: "Liveness Check & Identitas Valid.\nKecocokan Wajah: ${ctrl.finalScore.toStringAsFixed(1)}%",
           icon: Icons.check_circle_rounded,
           color: Colors.green,
@@ -41,11 +41,11 @@ class _FaceVerificationViewState extends State<FaceVerificationView> {
         );
       } else if (status == VerifStatus.failed) {
         _showResultDialog(
-          title: "Akses Ditolak",
+          title: AppHelper.translate("access_denied"),
           message: "Wajah tidak dikenali atau berbeda dari pemilik akun.\nKecocokan Maksimal: ${ctrl.finalScore.toStringAsFixed(1)}%",
           icon: Icons.cancel_rounded,
           color: Colors.redAccent,
-          buttonText: "Coba Lagi",
+          buttonText: AppHelper.translate("try_again"),
           onButtonPressed: () {
             Navigator.of(context).pop();
             ctrl.startVerificationStream();

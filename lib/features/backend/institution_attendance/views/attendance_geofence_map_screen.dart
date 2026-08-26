@@ -129,7 +129,7 @@ class _AttendanceGeofenceMapScreenState extends State<AttendanceGeofenceMapScree
                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                 decoration: InputDecoration(
                   labelText: "Latitude",
-                  hintText: "Contoh: -6.200000",
+                  hintText: AppHelper.translate("example_lat"),
                   filled: true,
                   fillColor: Theme.of(context).scaffoldBackgroundColor,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
@@ -142,7 +142,7 @@ class _AttendanceGeofenceMapScreenState extends State<AttendanceGeofenceMapScree
                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                 decoration: InputDecoration(
                   labelText: "Longitude",
-                  hintText: "Contoh: 106.816666",
+                  hintText: AppHelper.translate("example_lng"),
                   filled: true,
                   fillColor: Theme.of(context).scaffoldBackgroundColor,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
@@ -169,11 +169,10 @@ class _AttendanceGeofenceMapScreenState extends State<AttendanceGeofenceMapScree
                   Navigator.pop(context); // Tutup dialog
                   _moveToLocation(LatLng(lat, lng)); // Pindah peta
                 } else {
-                  AppSnackbar.error(context, "Format kordinat yang dimasukkan tidak valid.");
+                  AppSnackbar.error(context, AppHelper.translate("invalid_coordinate_format"));
                 }
               },
-              child: const Text(
-                "Pindahkan Peta",
+              child: Text(AppHelper.translate("move_map"),
                 style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
               ),
             ),
@@ -264,7 +263,7 @@ class _AttendanceGeofenceMapScreenState extends State<AttendanceGeofenceMapScree
                       controller: _searchController,
                       style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
                       decoration: InputDecoration(
-                        hintText: "Cari Kordinat (Lat, Lng)...",
+                        hintText: AppHelper.translate("search_coordinates_hint"),
                         hintStyle: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
                         border: InputBorder.none,
                       ),
@@ -294,8 +293,7 @@ class _AttendanceGeofenceMapScreenState extends State<AttendanceGeofenceMapScree
                 });
               },
               backgroundColor: Colors.redAccent,
-              label: const Text(
-                "Reset Area",
+              label: Text(AppHelper.translate("reset_area"),
                 style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
               ),
               icon: const Icon(EvaIcons.refreshOutline, color: Colors.white, size: 18),

@@ -124,13 +124,13 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   label: controller.isSaving.value
                       ? const SizedBox(width: 20, height: 20, child: LoadingAnimationWidget())
-                      : const Row(
+                      : Row(
                           children: [
-                            Icon(Remix.save_3_line, size: 18, color: Colors.white),
-                            SizedBox(width: 8),
+                            const Icon(Remix.save_3_line, size: 18, color: Colors.white),
+                            const SizedBox(width: 8),
                             Text(
-                              "Simpan",
-                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                              AppHelper.translate("save_id"),
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                             ),
                           ],
                         ),
@@ -149,9 +149,9 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
               padding: const EdgeInsets.all(kSpacing),
               physics: const BouncingScrollPhysics(),
               children: [
-                _buildSection(title: "Jadwal Absensi Siswa", description: "Atur jadwal jam masuk dan pulang per hari.", isTeacher: false),
+                _buildSection(title: "Jadwal Absensi Siswa", description: AppHelper.translate("set_daily_in_out_schedule"), isTeacher: false),
                 const SizedBox(height: 16),
-                _buildSection(title: "Jadwal Guru & Staf", description: "Atur kehadiran khusus untuk staf pengajar.", isTeacher: true),
+                _buildSection(title: "Jadwal Guru & Staf", description: AppHelper.translate("set_special_attendance_staff"), isTeacher: true),
                 const SizedBox(height: 80),
               ],
             ),
@@ -238,13 +238,13 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Row(
+                Row(
                   children: [
-                    Icon(Remix.login_circle_line, size: 18, color: Color(0xFF38B2AC)),
-                    SizedBox(width: 8),
+                    const Icon(Remix.login_circle_line, size: 18, color: Color(0xFF38B2AC)),
+                    const SizedBox(width: 8),
                     Text(
-                      "Toleransi Absen Masuk",
-                      style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF38B2AC), fontSize: 13),
+                      AppHelper.translate("check_in_tolerance"),
+                      style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF38B2AC), fontSize: 13),
                     ),
                   ],
                 ),
@@ -252,9 +252,9 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(child: _buildNumberField("Buka Mesin Awal", isTeacher ? controller.teacherCheckInEarlyTolerance : controller.studentCheckInEarlyTolerance)),
+                    Expanded(child: _buildNumberField(AppHelper.translate("open_initial_engine"), isTeacher ? controller.teacherCheckInEarlyTolerance : controller.studentCheckInEarlyTolerance)),
                     const SizedBox(width: 16),
-                    Expanded(child: _buildNumberField("Batas Terlambat", isTeacher ? controller.teacherCheckInLateTolerance : controller.studentCheckInLateTolerance)),
+                    Expanded(child: _buildNumberField(AppHelper.translate("late_boundary"), isTeacher ? controller.teacherCheckInLateTolerance : controller.studentCheckInLateTolerance)),
                   ],
                 ),
               ],
@@ -274,13 +274,13 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Row(
+                Row(
                   children: [
-                    Icon(Remix.logout_circle_line, size: 18, color: Color(0xFFFF7E84)),
-                    SizedBox(width: 8),
+                    const Icon(Remix.logout_circle_line, size: 18, color: Color(0xFFFF7E84)),
+                    const SizedBox(width: 8),
                     Text(
-                      "Toleransi Absen Pulang",
-                      style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFFF7E84), fontSize: 13),
+                      AppHelper.translate("check_out_tolerance"),
+                      style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFFF7E84), fontSize: 13),
                     ),
                   ],
                 ),
@@ -288,9 +288,9 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(child: _buildNumberField("Batas Pulang Cepat", isTeacher ? controller.teacherCheckOutEarlyTolerance : controller.studentCheckOutEarlyTolerance)),
+                    Expanded(child: _buildNumberField(AppHelper.translate("early_leave_boundary"), isTeacher ? controller.teacherCheckOutEarlyTolerance : controller.studentCheckOutEarlyTolerance)),
                     const SizedBox(width: 16),
-                    Expanded(child: _buildNumberField("Batas Akhir Mesin", isTeacher ? controller.teacherCheckOutLateTolerance : controller.studentCheckOutLateTolerance)),
+                    Expanded(child: _buildNumberField(AppHelper.translate("machine_deadline"), isTeacher ? controller.teacherCheckOutLateTolerance : controller.studentCheckOutLateTolerance)),
                   ],
                 ),
               ],
@@ -365,8 +365,8 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(color: Colors.red.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
-                        child: const Text(
-                          "LIBUR",
+                        child: Text(
+                          AppHelper.translate("holiday_caps"),
                           style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.red),
                         ),
                       ),
@@ -437,7 +437,7 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
             suffixIcon: Padding(
               padding: const EdgeInsets.all(10.0),
               child: Text(
-                "min",
+                AppHelper.translate("min_label"),
                 style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.3), fontWeight: FontWeight.bold, fontSize: 10),
               ),
             ),

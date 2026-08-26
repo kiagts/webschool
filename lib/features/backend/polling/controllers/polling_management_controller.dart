@@ -88,7 +88,7 @@ class PollingManagementController extends GetxController {
       }
     } catch (e) {
       debugPrint('Error fetching pollings: $e');
-      if (context.mounted) AppSnackbar.error(context, 'Gagal mengambil data polling');
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate("failed_to_fetch_polling_data"));
     } finally {
       firstLoading.value = false;
       isLoading.value = false;
@@ -139,7 +139,7 @@ class PollingManagementController extends GetxController {
       return true;
     } catch (e) {
       debugPrint('Error deleting polling: $e');
-      if (context.mounted) AppSnackbar.error(context, 'Gagal menghapus data');
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate("failed_to_delete_data_id"));
       return false;
     }
   }
@@ -173,7 +173,7 @@ class PollingManagementController extends GetxController {
       var excel = Excel.createExcel();
       Sheet sheet = excel[excel.getDefaultSheet()!];
 
-      List<String> headers = ['Title', 'Start Date', 'End Date', 'Status', 'Total Candidates'];
+      List<String> headers = ['Title', 'Start Date', AppHelper.translate("end_date"), 'Status', 'Total Candidates'];
       for (var i = 0; i < headers.length; i++) {
         var cell = sheet.cell(CellIndex.indexByColumnRow(columnIndex: i, rowIndex: 0));
         cell.cellStyle = CellStyle(backgroundColorHex: ExcelColor.fromHexString('#D2D2D2'), fontSize: 10, bold: true);
@@ -203,7 +203,7 @@ class PollingManagementController extends GetxController {
         } else {
           await FileSaver.instance.saveAs(name: fileName, bytes: uint8list, fileExtension: 'xlsx', mimeType: MimeType.microsoftExcel);
         }
-        if (context.mounted) AppSnackbar.success(context, 'Berhasil export ke Excel');
+        if (context.mounted) AppSnackbar.success(context, AppHelper.translate("successfully_exported_excel"));
       }
     } catch (e) {
       if (context.mounted) AppSnackbar.error(context, '$e');

@@ -10,6 +10,7 @@ import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 class ClassStatisticController extends GetxController {
   final String classroomId;
@@ -198,7 +199,7 @@ class _ClassStatisticComponentState extends State<ClassStatisticComponent> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      "Aktivitas Kelas",
+                      AppHelper.translate("class_activity"),
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,

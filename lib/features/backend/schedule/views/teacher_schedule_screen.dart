@@ -130,8 +130,7 @@ class _TeacherScheduleScreenState extends State<TeacherScheduleScreen> {
                     children: [
                       const SizedBox(height: 100),
                       Center(
-                        child: Text(
-                          "No active days configured.",
+                        child: Text(AppHelper.translate("no_active_days_configured"),
                           style: TextStyle(color: theme.disabledColor),
                         ),
                       ),
@@ -381,8 +380,7 @@ class _TeacherScheduleScreenState extends State<TeacherScheduleScreen> {
             ),
           ),
           const SizedBox(width: 8),
-          Text(
-            "WEEKLY SCHEDULE",
+          Text(AppHelper.translate("weekly_schedule"),
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w700,

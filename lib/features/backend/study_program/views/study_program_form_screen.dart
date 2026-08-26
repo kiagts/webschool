@@ -328,8 +328,7 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Unggah File Silabus (Opsional, PDF disarankan untuk AI)',
+        Text(AppHelper.translate("upload_syllabus_file_optional_pdf_recommended"),
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.3),
         ),
         const SizedBox(height: 6),
@@ -391,8 +390,7 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
             children: [
               Icon(Remix.magic_line, color: primaryColor, size: 18),
               const SizedBox(width: 8),
-              Text(
-                'Generate dengan AI',
+              Text(AppHelper.translate("generate_with_ai"),
                 style: TextStyle(color: primaryColor, fontWeight: FontWeight.bold, fontSize: 13),
               ),
             ],
@@ -450,8 +448,7 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
                     children: [
                       const Icon(Remix.sparkling_line, color: Colors.white, size: 14),
                       const SizedBox(width: 6),
-                      const Text(
-                        'Generate',
+                      Text(AppHelper.translate("generate_label"),
                         style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
                       ),
                     ],

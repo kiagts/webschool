@@ -4,6 +4,7 @@ import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/shared_components/backend/widget/youtube_video_player.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 class YoutubeVideoDetailScreen extends StatefulWidget {
   final Activity activity;
@@ -43,7 +44,7 @@ class _YoutubeVideoDetailScreenState extends State<YoutubeVideoDetailScreen> {
           icon: const Icon(Remix.arrow_left_s_line, size: 22),
         ),
         title: Text(
-          "VIDEO LESSON",
+          AppHelper.translate("video_lesson"),
           style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w600,

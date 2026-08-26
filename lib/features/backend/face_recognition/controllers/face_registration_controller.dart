@@ -2,6 +2,7 @@ import 'package:camera/camera.dart';
 import 'package:get/get.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:flutter/material.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import 'package:skulhub/utils/services/face_recognition_services/camera_service.dart';
 import 'package:skulhub/utils/services/face_recognition_services/face_detector_service.dart';
@@ -98,7 +99,7 @@ class FaceRegistrationController extends GetxController {
         switch (currentStep.value) {
           case RegStep.positioning:
             if (face.headEulerAngleY! > -10 && face.headEulerAngleY! < 10 && face.headEulerAngleX! > -10 && face.headEulerAngleX! < 10) {
-              _moveToNextStep(RegStep.smiling, "Bagus! Sekarang senyum tipis", 0.25);
+              _moveToNextStep(RegStep.smiling, AppHelper.translate("good_smile_slightly_short"), 0.25);
             } else {
               statusMessage.value = "Tatap lurus dan posisikan ke tengah";
             }

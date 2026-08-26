@@ -149,8 +149,7 @@ class _SubjectAttendanceDetailScreenState extends State<SubjectAttendanceDetailS
         onPressed: () => Navigator.pop(context),
         icon: const Icon(Remix.arrow_left_s_line, size: 22),
       ),
-      title: Text(
-        "DETAIL KEHADIRAN".toUpperCase(),
+      title: Text(AppHelper.translate("attendance_detail_caps").toUpperCase(),
         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textSub, letterSpacing: 1.2),
       ),
     );
@@ -377,8 +376,7 @@ class _SubjectAttendanceDetailScreenState extends State<SubjectAttendanceDetailS
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  "Catatan",
+                Text(AppHelper.translate("notes_label"),
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.blueGrey),
                 ),
                 const SizedBox(height: 4),
@@ -398,8 +396,7 @@ class _SubjectAttendanceDetailScreenState extends State<SubjectAttendanceDetailS
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          "Daftar Siswa",
+        Text(AppHelper.translate("student_list"),
           style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: _textMain),
         ),
         Container(

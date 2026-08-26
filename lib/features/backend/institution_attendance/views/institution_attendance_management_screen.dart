@@ -119,13 +119,11 @@ class InstitutionAttendanceManagementScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          "Pengaturan Absensi",
+        Text(AppHelper.translate("attendance_settings_id"),
           style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, fontSize: 20),
         ),
         const SizedBox(height: 6),
-        Text(
-          "Kelola aturan jam masuk, hari libur, metode absensi, dan acara khusus institusi.",
+        Text(AppHelper.translate("manage_attendance_rules"),
           style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 13),
         ),
       ],
@@ -143,8 +141,8 @@ class InstitutionAttendanceManagementScreen extends StatelessWidget {
     // Menu Data dengan Remix Icons & Warna Baru
     final List<Map<String, dynamic>> menus = [
       {
-        'title': 'Aturan & Jam Kerja',
-        'subtitle': 'Atur jam masuk, jam pulang, dan toleransi keterlambatan',
+        'title': AppHelper.translate("rules_working_hours"),
+        'subtitle': AppHelper.translate("set_in_out_late_tolerance"),
         'icon': Remix.settings_3_line,
         'color': blueSoft,
         'onTap': () => AppRoutes.pushGlobalScreen(
@@ -154,7 +152,7 @@ class InstitutionAttendanceManagementScreen extends StatelessWidget {
       },
       {
         'title': 'Metode & Perangkat',
-        'subtitle': 'Atur pemindai barcode, fingerprint, geofencing lokasi, dan absensi wajah',
+        'subtitle': AppHelper.translate("set_attendance_scanners"),
         'icon': Remix.smartphone_line,
         'color': tealSoft,
         'onTap': () {
@@ -172,8 +170,8 @@ class InstitutionAttendanceManagementScreen extends StatelessWidget {
         ),
       },
       {
-        'title': 'Event Attendance',
-        'subtitle': 'Buat sesi absensi custom untuk acara, seminar, atau ekskul',
+        'title': AppHelper.translate("event_attendance"),
+        'subtitle': AppHelper.translate("create_custom_attendance_desc"),
         'icon': Remix.star_line,
         'color': purpleSoft,
         'onTap': () {

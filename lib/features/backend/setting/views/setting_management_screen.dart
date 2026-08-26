@@ -205,8 +205,7 @@ class _SettingManagementScreenState extends State<SettingManagementScreen> with 
                 // Section label
                 Padding(
                   padding: const EdgeInsets.only(left: 6, bottom: 10),
-                  child: Text(
-                    'PREFERENCES',
+                  child: Text(AppHelper.translate("preferences_caps"),
                     style: TextStyle(
                       fontSize: 9.5,
                       fontWeight: FontWeight.bold,

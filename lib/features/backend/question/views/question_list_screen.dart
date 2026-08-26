@@ -685,8 +685,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                     children: [
                       const Icon(Remix.add_line, color: Colors.white, size: 16),
                       const SizedBox(width: 6),
-                      const Text(
-                        'Create',
+                      Text(AppHelper.translate("create_label"),
                         style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(width: 4),
@@ -876,8 +875,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
             child: Icon(Remix.inbox_archive_line, size: 48, color: _primarySoft.withOpacity(0.5)),
           ),
           const SizedBox(height: 20),
-          const Text(
-            "Empty Folder",
+          Text(AppHelper.translate("empty_folder"),
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black87),
           ),
           const SizedBox(height: 8),
@@ -1148,8 +1146,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
 
                       if (item.explanation != null && item.explanation!.isNotEmpty) ...[
                         const SizedBox(height: 24),
-                        Text(
-                          "Explanation:",
+                        Text(AppHelper.translate("explanation_label"),
                           style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Colors.grey.shade600),
                         ),
                         const SizedBox(height: 8),

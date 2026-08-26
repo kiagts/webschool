@@ -147,11 +147,11 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      isEdit ? "Edit Special Case" : "Tambah Special Case",
+                      isEdit ? AppHelper.translate("edit_special_case") : "Tambah Special Case",
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: textMain),
                     ),
                     Text(
-                      "Kelola hari libur nasional, izin khusus, atau penyesuaian jam masuk.",
+                      AppHelper.translate("manage_holidays_special_leaves"),
                       style: TextStyle(fontSize: 12, color: textSub),
                     ),
                   ],
@@ -162,14 +162,14 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
           const SizedBox(height: 32),
 
           // === INFORMASI UMUM ===
-          _futuristicInputField("Judul Kasus / Acara", controller.titleController, hint: "Contoh: Libur Nasional Kemerdekaan", textSub: textSub, inputBg: inputBg),
+          _futuristicInputField("Judul Kasus / Acara", controller.titleController, hint: AppHelper.translate("example_national_holiday"), textSub: textSub, inputBg: inputBg),
           const SizedBox(height: 16),
-          _futuristicInputField("Deskripsi Singkat", controller.descriptionController, maxLines: 3, hint: "Jelaskan alasan pengecualian jadwal ini...", textSub: textSub, inputBg: inputBg),
+          _futuristicInputField(AppHelper.translate("short_description"), controller.descriptionController, maxLines: 3, hint: "Jelaskan alasan pengecualian jadwal ini...", textSub: textSub, inputBg: inputBg),
           const SizedBox(height: 16),
 
           // Tanggal Acara
           Text(
-            "Tanggal Acara",
+            AppHelper.translate("event_date"),
             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.3),
           ),
           const SizedBox(height: 6),
@@ -318,7 +318,7 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      "Jam Masuk (Opsional)",
+                      AppHelper.translate("check_in_time_optional"),
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.3),
                     ),
                     const SizedBox(height: 6),
@@ -332,7 +332,7 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      "Jam Pulang (Opsional)",
+                      AppHelper.translate("check_out_time_optional"),
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.3),
                     ),
                     const SizedBox(height: 6),
@@ -349,7 +349,7 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
 
           // === TOLERANSI KHUSUS (OVERRIDE) ===
           Text(
-            "Pengecualian Toleransi Waktu (Opsional)",
+            AppHelper.translate("time_tolerance_exception"),
             style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textMain),
           ),
           const SizedBox(height: 2),
@@ -367,13 +367,13 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Row(
+                Row(
                   children: [
-                    Icon(Remix.login_circle_line, size: 18, color: Color(0xFF38B2AC)),
-                    SizedBox(width: 8),
+                    const Icon(Remix.login_circle_line, size: 18, color: Color(0xFF38B2AC)),
+                    const SizedBox(width: 8),
                     Text(
-                      "Toleransi Absen Masuk",
-                      style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF38B2AC), fontSize: 13),
+                      AppHelper.translate("check_in_tolerance"),
+                      style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF38B2AC), fontSize: 13),
                     ),
                   ],
                 ),
@@ -382,11 +382,11 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: _buildNumberField("Buka Mesin Awal", controller.checkInEarlyToleranceCtrl, inputBg: inputBg, borderColor: borderColor, textSub: textSub),
+                      child: _buildNumberField(AppHelper.translate("open_initial_engine"), controller.checkInEarlyToleranceCtrl, inputBg: inputBg, borderColor: borderColor, textSub: textSub),
                     ),
                     const SizedBox(width: 16),
                     Expanded(
-                      child: _buildNumberField("Batas Terlambat", controller.checkInLateToleranceCtrl, inputBg: inputBg, borderColor: borderColor, textSub: textSub),
+                      child: _buildNumberField(AppHelper.translate("late_boundary"), controller.checkInLateToleranceCtrl, inputBg: inputBg, borderColor: borderColor, textSub: textSub),
                     ),
                   ],
                 ),
@@ -406,13 +406,13 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Row(
+                Row(
                   children: [
-                    Icon(Remix.logout_circle_line, size: 18, color: Color(0xFFFF7E84)),
-                    SizedBox(width: 8),
+                    const Icon(Remix.logout_circle_line, size: 18, color: Color(0xFFFF7E84)),
+                    const SizedBox(width: 8),
                     Text(
-                      "Toleransi Absen Pulang",
-                      style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFFF7E84), fontSize: 13),
+                      AppHelper.translate("check_out_tolerance"),
+                      style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFFF7E84), fontSize: 13),
                     ),
                   ],
                 ),
@@ -421,11 +421,11 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: _buildNumberField("Batas Pulang Cepat", controller.checkOutEarlyToleranceCtrl, inputBg: inputBg, borderColor: borderColor, textSub: textSub),
+                      child: _buildNumberField(AppHelper.translate("early_leave_boundary"), controller.checkOutEarlyToleranceCtrl, inputBg: inputBg, borderColor: borderColor, textSub: textSub),
                     ),
                     const SizedBox(width: 16),
                     Expanded(
-                      child: _buildNumberField("Batas Akhir Mesin", controller.checkOutLateToleranceCtrl, inputBg: inputBg, borderColor: borderColor, textSub: textSub),
+                      child: _buildNumberField(AppHelper.translate("machine_deadline"), controller.checkOutLateToleranceCtrl, inputBg: inputBg, borderColor: borderColor, textSub: textSub),
                     ),
                   ],
                 ),
@@ -450,7 +450,7 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        "Izinkan Absensi Harian",
+                        AppHelper.translate("allow_daily_attendance"),
                         style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textMain),
                       ),
                       const SizedBox(height: 2),
@@ -527,7 +527,7 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          (isEdit ? "Edit Special Case" : "Tambah Special Case").toUpperCase(),
+          (isEdit ? AppHelper.translate("edit_special_case") : "Tambah Special Case").toUpperCase(),
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.5),
         ),
       ),
@@ -683,7 +683,7 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
                   suffixIcon: Padding(
                     padding: const EdgeInsets.all(12.0),
                     child: Text(
-                      "min",
+                      AppHelper.translate("min_label"),
                       style: TextStyle(color: textSub, fontWeight: FontWeight.bold, fontSize: 10),
                     ),
                   ),

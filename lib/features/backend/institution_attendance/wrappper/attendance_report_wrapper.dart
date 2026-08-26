@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import '../views/institution_attendance_report_screen.dart';
 import '../views/parent_attendance_report_screen.dart';
 import '../views/student_attendance_report_screen.dart';
@@ -33,10 +34,10 @@ class AttendanceReportWrapper extends StatelessWidget {
           return const ParentAttendanceReportScreen();
 
         default:
-          return const Scaffold(
+          return Scaffold(
             body: Center(
               child: Text(
-                'Akses Ditolak atau Role Tidak Dikenal',
+                AppHelper.translate("access_denied_or_unknown_role"),
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
             ),

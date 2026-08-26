@@ -314,8 +314,7 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
                   children: [
                     Icon(Remix.pie_chart_2_fill, size: 16, color: _primarySoft),
                     const SizedBox(width: 8),
-                    Text(
-                      "STATISTICS & TREND",
+                    Text(AppHelper.translate("statistics_and_trend"),
                       style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: _textSecondary, letterSpacing: 0.8),
                     ),
                   ],

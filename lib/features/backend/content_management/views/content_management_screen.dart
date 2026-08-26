@@ -56,8 +56,7 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> with 
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Content Management',
+                Text(AppHelper.translate("content_management"),
                   style: TextStyle(
                     fontSize: ResponsiveBuilder.isDesktop(context) ? 20 : 18,
                     fontWeight: FontWeight.bold,
@@ -65,8 +64,7 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> with 
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  'Create, modify, and monitor your institutional public events, articles and announcement boards',
+                Text(AppHelper.translate("desc_content_management"),
                   style: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor),
                 ),
               ],

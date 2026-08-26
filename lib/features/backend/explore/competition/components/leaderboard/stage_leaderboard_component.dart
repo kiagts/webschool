@@ -73,8 +73,7 @@ class _StageLeaderboardComponentState extends State<StageLeaderboardComponent> {
                 child: Icon(Remix.radar_line, size: 48, color: _primaryColor.withOpacity(0.5)),
               ),
               const SizedBox(height: 20),
-              Text(
-                'AWAITING COMBAT DATA',
+              Text(AppHelper.translate("awaiting_combat_data"),
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _textSub, letterSpacing: 1.0),
               ),
               const SizedBox(height: 8),
@@ -107,8 +106,7 @@ class _StageLeaderboardComponentState extends State<StageLeaderboardComponent> {
                   children: [
                     Icon(Remix.bar_chart_box_line, color: _primaryColor, size: 18),
                     const SizedBox(width: 8),
-                    Text(
-                      'GLOBAL RANKINGS',
+                    Text(AppHelper.translate("global_rankings"),
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1.0, color: _textMain),
                     ),
                     const SizedBox(width: 16),
@@ -364,8 +362,7 @@ class _StageLeaderboardComponentState extends State<StageLeaderboardComponent> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(color: _primaryColor, borderRadius: BorderRadius.circular(4)),
-                            child: const Text(
-                              'YOU',
+                            child: Text(AppHelper.translate("you_caps"),
                               style: TextStyle(fontSize: 8, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 0.5),
                             ),
                           ),
@@ -407,8 +404,7 @@ class _StageLeaderboardComponentState extends State<StageLeaderboardComponent> {
                           style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: isMe ? _primaryColor : _textMain),
                         ),
                         const SizedBox(width: 4),
-                        Text(
-                          'PTS',
+                        Text(AppHelper.translate("pts_caps"),
                           style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: isMe ? _primaryColor : _textSub),
                         ),
                       ],
@@ -444,7 +440,7 @@ class _StageLeaderboardComponentState extends State<StageLeaderboardComponent> {
     if (isTeamBased)
       modeLabel = "Squad Performance";
     else if (isMultiplayer)
-      modeLabel = "Arena Combatant";
+      modeLabel = AppHelper.translate("arena_combatant");
 
     showDialog(
       context: context,
@@ -508,7 +504,7 @@ class _StageLeaderboardComponentState extends State<StageLeaderboardComponent> {
                     Divider(height: 32, color: _borderColor),
 
                     if (!isTeamBased) ...[
-                      _buildDetailRow('Combat Score', '${score.toStringAsFixed(score.truncateToDouble() == score ? 0 : 1)} %'),
+                      _buildDetailRow(AppHelper.translate("combat_score"), '${score.toStringAsFixed(score.truncateToDouble() == score ? 0 : 1)} %'),
                       _buildDetailRow('Time Log', _formatTimeLog(p)),
                     ] else ...[
                       _buildTeamDetailContent(p, score, stage),

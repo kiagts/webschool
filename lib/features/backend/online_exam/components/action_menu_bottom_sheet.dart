@@ -60,8 +60,7 @@ class ActionMenuBottomSheet {
                     decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
                   ),
                 ),
-                Text(
-                  "MANAGE EXAM",
+                Text(AppHelper.translate("manage_exam"),
                   style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor, fontWeight: FontWeight.bold, letterSpacing: 1.0),
                 ),
                 const SizedBox(height: 4),
@@ -151,11 +150,11 @@ class ActionMenuBottomSheet {
                     context,
                     icon: EvaIcons.unlockOutline,
                     color: const Color(0xFF10B981),
-                    title: "Buka Akses (Lanjutkan Ujian)",
+                    title: AppHelper.translate("open_access_continue_exam"),
                     subtitle: "Reset status selesai tanpa mereset waktu siswa",
                     onTap: () {
                       Navigator.pop(bottomContext);
-                      _confirmAction(context, "Buka Akses", "Siswa dapat melanjutkan ujian dengan sisa waktu yang dimilikinya. Yakin?", const Color(0xFF10B981), () => controller.reactivateStudentExam(context, liveData.id));
+                      _confirmAction(context, AppHelper.translate("open_access"), "Siswa dapat melanjutkan ujian dengan sisa waktu yang dimilikinya. Yakin?", const Color(0xFF10B981), () => controller.reactivateStudentExam(context, liveData.id));
                     },
                   ),
                   const SizedBox(height: 10),
@@ -168,7 +167,7 @@ class ActionMenuBottomSheet {
                     icon: EvaIcons.pieChartOutline,
                     color: const Color(0xFF3B82F6),
                     title: "Lihat Statistik",
-                    subtitle: "Analisa hasil pekerjaan",
+                    subtitle: AppHelper.translate("analyze_work_results"),
                     onTap: () {
                       Navigator.pop(bottomContext);
                       AppRoutes.pushGlobalScreen(
@@ -228,7 +227,7 @@ class ActionMenuBottomSheet {
                     isDestructive: true,
                     onTap: () {
                       Navigator.pop(bottomContext);
-                      _confirmAction(context, "Hapus Permanen", "Data tidak dapat dikembalikan. Lanjutkan?", const Color(0xFFEF4444), () => controller.deleteStudentExam(context, liveData.id, classId));
+                      _confirmAction(context, "Hapus Permanen", AppHelper.translate("data_cannot_be_restored_continue"), const Color(0xFFEF4444), () => controller.deleteStudentExam(context, liveData.id, classId));
                     },
                   ),
                 ],
@@ -360,7 +359,7 @@ class ActionMenuBottomSheet {
                 controller: txtCtrl,
                 style: const TextStyle(fontSize: 13),
                 decoration: InputDecoration(
-                  hintText: "Alasan pause...",
+                  hintText: AppHelper.translate("pause_reason_hint"),
                   hintStyle: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor),
                   filled: true,
                   fillColor: Theme.of(context).scaffoldBackgroundColor,
@@ -386,7 +385,7 @@ class ActionMenuBottomSheet {
                       Navigator.pop(ctx);
                       controller.toggleStudentPause(context, liveData, pauseMessage: txtCtrl.text);
                     },
-                    child: const Text("Pause", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                    child: Text(AppHelper.translate("pause_label"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                   ),
                 ],
               ),
@@ -435,8 +434,7 @@ class ActionMenuBottomSheet {
                       Navigator.pop(ctx);
                       controller.sendStudentMessage(context, liveData.id, '');
                     },
-                    child: const Text(
-                      "Hapus Pesan",
+                    child: Text(AppHelper.translate("delete_message"),
                       style: TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.w600, fontSize: 12),
                     ),
                   ),

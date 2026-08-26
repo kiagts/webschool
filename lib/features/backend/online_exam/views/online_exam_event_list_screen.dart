@@ -104,8 +104,7 @@ class _OnlineExamEventListScreenState extends State<OnlineExamEventListScreen> {
     return Scaffold(
       backgroundColor: scaffoldBg,
       appBar: AppBar(
-        title: Text(
-          "EXAM EVENTS OVERVIEW",
+        title: Text(AppHelper.translate("exam_events_overview"),
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.5),
         ),
         elevation: 0,
@@ -153,8 +152,7 @@ class _OnlineExamEventListScreenState extends State<OnlineExamEventListScreen> {
                                     Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Text(
-                                          "Event List",
+                                        Text(AppHelper.translate("event_list"),
                                           style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: textMain),
                                         ),
                                         const SizedBox(height: 4),
@@ -258,8 +256,7 @@ class _OnlineExamEventListScreenState extends State<OnlineExamEventListScreen> {
           const Icon(Remix.add_line, color: Colors.white, size: 16),
           if (!isMobile) ...[
             const SizedBox(width: 6),
-            const Text(
-              "New Event",
+            Text(AppHelper.translate("new_event"),
               style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
             ),
           ],
@@ -283,8 +280,7 @@ class _OnlineExamEventListScreenState extends State<OnlineExamEventListScreen> {
                 child: Icon(Remix.calendar_event_line, size: 48, color: Theme.of(context).primaryColor.withOpacity(0.4)),
               ),
               const SizedBox(height: 16),
-              Text(
-                "No Exam Events found.",
+              Text(AppHelper.translate("no_exam_events_found"),
                 style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
               ),
             ],

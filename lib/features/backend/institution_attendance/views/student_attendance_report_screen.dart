@@ -106,7 +106,7 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
                         _buildGlobalStatsGrid(isMobile),
                         const SizedBox(height: 24),
                         Text(
-                          "Attendance History",
+                          AppHelper.translate("attendance_history"),
                           style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
                         ),
                         const SizedBox(height: 12),
@@ -140,8 +140,7 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'My Attendance',
+              Text(AppHelper.translate("my_attendance"),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
               ),
               const SizedBox(height: 2),
@@ -166,12 +165,11 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'My Attendance',
+        Text(AppHelper.translate("my_attendance"),
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
         ),
         const SizedBox(height: 2),
-        Text('Monitor your attendance records', style: TextStyle(fontSize: 12, color: theme.disabledColor)),
+        Text(AppHelper.translate("monitor_attendance_records"), style: TextStyle(fontSize: 12, color: theme.disabledColor)),
         const SizedBox(height: 16),
         _buildFilterChip(
           hint: _formatDateRange(short: true),
@@ -253,8 +251,7 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      "Attendance Rate",
+                    Text(AppHelper.translate("attendance_rate"),
                       style: TextStyle(fontSize: 11, color: theme.disabledColor, fontWeight: FontWeight.w500),
                     ),
                     const SizedBox(height: 2),

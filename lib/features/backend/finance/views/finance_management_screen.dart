@@ -53,8 +53,7 @@ class _FinanceManagementScreenState extends State<FinanceManagementScreen> with 
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Finance Management',
+                Text(AppHelper.translate("finance_management"),
                   style: TextStyle(
                     fontSize: ResponsiveBuilder.isDesktop(context) ? 20 : 18,
                     fontWeight: FontWeight.bold,
@@ -62,8 +61,7 @@ class _FinanceManagementScreenState extends State<FinanceManagementScreen> with 
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  'Manage institutional invoices and monitor all payment transactions',
+                Text(AppHelper.translate("manage_institutional_invoices"),
                   style: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor),
                 ),
               ],

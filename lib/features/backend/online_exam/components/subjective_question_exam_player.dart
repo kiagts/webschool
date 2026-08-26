@@ -13,6 +13,7 @@ import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_field_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/view_question_content.dart' show ViewQuestionContent;
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
@@ -111,7 +112,7 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                "Upload Image",
+                AppHelper.translate("upload_image"),
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 24),
@@ -190,7 +191,7 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
 
             // --- Answer Input ---
             Text(
-              "Type your answer:",
+              AppHelper.translate("type_your_answer"),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: Colors.grey,
                 fontStyle: FontStyle.italic,
@@ -218,7 +219,7 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
             if (widget.question.subjectiveAllowFileUpload ?? false) ...[
               const SizedBox(height: 32),
               Text(
-                "Attachment (Optional):",
+                AppHelper.translate("attachment_optional"),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: Colors.grey,
                   fontStyle: FontStyle.italic,
@@ -282,14 +283,14 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
                               color: Colors.black.withOpacity(0.6),
                               borderRadius: BorderRadius.circular(20),
                             ),
-                            child: const Row(
+                            child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Remix.camera_switch_line, color: Colors.white, size: 14),
-                                SizedBox(width: 6),
+                                const Icon(Remix.camera_switch_line, color: Colors.white, size: 14),
+                                const SizedBox(width: 6),
                                 Text(
-                                  "Change",
-                                  style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                                  AppHelper.translate("change_label"),
+                                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                                 ),
                               ],
                             ),
@@ -312,7 +313,7 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
                       Icon(Remix.upload_cloud_2_line, size: 48, color: Colors.grey.shade400),
                       const SizedBox(height: 12),
                       Text(
-                        "Tap to upload image",
+                        AppHelper.translate("tap_to_upload_image"),
                         style: TextStyle(color: Colors.grey.shade600, fontWeight: FontWeight.w600),
                       ),
                     ],
@@ -334,7 +335,7 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
                   const Icon(Remix.upload_2_line, color: Colors.white, size: 20),
                   const SizedBox(width: 8),
                   Text(
-                    "Upload Image",
+                    AppHelper.translate("upload_image"),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
                   ),
                 ],

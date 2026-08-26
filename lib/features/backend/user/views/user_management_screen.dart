@@ -155,13 +155,11 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  "Users Overview",
+                                Text(AppHelper.translate("users_overview"),
                                   style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600, fontSize: 18), // Font weight lebih soft, ukuran proporsional
                                 ),
                                 const SizedBox(height: 4),
-                                Text(
-                                  "Manage all students, teachers, parents, and staff",
+                                Text(AppHelper.translate("manage_all_students_teachers_parents_staff"),
                                   style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 12), // Ukuran diperhalus
                                 ),
                               ],
@@ -279,7 +277,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
         physics: const BouncingScrollPhysics(),
         child: Row(
           children: [
-            _buildFilterChip('all', 'All Users'),
+            _buildFilterChip('all', AppHelper.translate("all_users")),
             _buildFilterChip('teacher', 'Teachers'),
             _buildFilterChip('student', 'Students'),
             _buildFilterChip('parent', 'Parents'),
@@ -410,8 +408,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
               const Icon(EvaIcons.uploadOutline, color: Colors.white, size: 16),
               if (!isMobile) ...[
                 const SizedBox(width: 6),
-                Text(
-                  "Import",
+                Text(AppHelper.translate("import_label"),
                   style: body?.copyWith(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
                 ),
               ],
@@ -434,8 +431,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
               const Icon(EvaIcons.plus, color: Colors.white, size: 16),
               if (!isMobile) ...[
                 const SizedBox(width: 6),
-                Text(
-                  "Add User",
+                Text(AppHelper.translate("add_user"),
                   style: body?.copyWith(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
                 ),
               ],
@@ -612,7 +608,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                 } else if (value == 'delete') {
                   AppDialog.show(
                     context: context,
-                    title: 'Delete User',
+                    title: AppHelper.translate("delete_user"),
                     content: 'Are you sure you want to delete ${user.name}?',
                     confirmText: 'Delete',
                     cancelText: 'Cancel',
@@ -672,7 +668,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
   void _showBulkDeleteDialog() {
     AppDialog.show(
       context: context,
-      title: 'Delete Selected',
+      title: AppHelper.translate("delete_selected"),
       content: 'Are you sure you want to delete ${controller.selectedUsers.length} users?',
       confirmText: 'Delete',
       cancelText: 'Cancel',

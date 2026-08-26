@@ -474,8 +474,7 @@ class _OnlineExamEventViewScreenState extends State<OnlineExamEventViewScreen> {
           children: [
             Icon(EvaIcons.calendarOutline, size: 48, color: theme.disabledColor.withOpacity(0.3)),
             const SizedBox(height: 12),
-            Text(
-              'No exams scheduled',
+            Text(AppHelper.translate("no_exams_scheduled"),
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: theme.disabledColor),
             ),
           ],

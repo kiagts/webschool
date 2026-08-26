@@ -4,6 +4,7 @@ import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/backend/widget/custom_card_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 class MidtransCancelScreen extends StatelessWidget {
   const MidtransCancelScreen({super.key});
@@ -32,14 +33,14 @@ class MidtransCancelScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 20),
                     Text(
-                      "Payment Incomplete",
+                      AppHelper.translate("payment_incomplete"),
                       style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                     const SizedBox(height: 10),
-                    const Text(
-                      "The payment process was not completed. If this was a mistake, please try again.",
+                    Text(
+                      AppHelper.translate("payment_process_not_completed"),
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.grey),
                     ),
@@ -49,8 +50,8 @@ class MidtransCancelScreen extends StatelessWidget {
                       child: DynamicButton(
                         backgroundColor: Colors.grey[800],
                         onTap: () => context.go(AppUrl.billing),
-                        builder: (_) => const Text(
-                          "Return to Billing",
+                        builder: (_) => Text(
+                          AppHelper.translate("return_to_billing"),
                           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                         ),
                       ),

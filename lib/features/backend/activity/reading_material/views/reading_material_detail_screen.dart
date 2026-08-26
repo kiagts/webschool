@@ -9,6 +9,7 @@ import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 
 class ReadingMaterialDetailScreen extends StatefulWidget {
@@ -347,7 +348,7 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
               controller: _searchController,
               style: const TextStyle(color: Colors.white, fontSize: 13),
               decoration: InputDecoration(
-                hintText: "Find in document...",
+                hintText: AppHelper.translate("find_in_document_hint"),
                 hintStyle: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 13),
                 border: InputBorder.none,
                 isDense: true,

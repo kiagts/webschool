@@ -7,6 +7,7 @@ import 'package:skulhub/models/institution_attendance/attendance_special_case_mo
 import 'package:skulhub/models/institution_attendance/custom_attendance_session_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import '../views/barcode_attendance_screen.dart';
 import '../views/dynamic_qr_attendance_screen.dart';
@@ -111,14 +112,14 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // Mengubah judul agar lebih global mencakup metode & sesi
-                      const Text(
-                        "Opsi Absensi Siswa",
+                      Text(
+                        AppHelper.translate("student_attendance_options"),
                         style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.5),
                       ),
                       const SizedBox(height: 4),
                       // Mengubah sub-judul agar lebih relevan dengan isi menu
                       Text(
-                        "Pilih metode pemindaian atau jadwal hari ini.",
+                        AppHelper.translate("choose_scan_method_or_schedule"),
                         style: TextStyle(
                           fontSize: 11,
                           color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
@@ -155,7 +156,7 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
                 icon: EvaIcons.monitorOutline,
                 color: Colors.teal,
                 title: "Kiosk QR Code",
-                subtitle: "Buka layar penuh. Siswa memindai dari HP",
+                subtitle: AppHelper.translate("open_fullscreen_scan"),
                 onTap: () {
                   Navigator.pop(context);
                   AppRoutes.pushGlobalScreen(
@@ -172,7 +173,7 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
               if (todayEvents.isNotEmpty) ...[
                 const SizedBox(height: 24),
                 Text(
-                  "Acara / Event Hari Ini",
+                  AppHelper.translate("todays_event"),
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -196,7 +197,7 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
     return _buildOptionItem(
       icon: EvaIcons.calendarOutline,
       color: Theme.of(context).primaryColor,
-      title: "Absensi Harian Rutin",
+      title: AppHelper.translate("routine_daily_attendance"),
       subtitle: "Pindai kartu siswa untuk absen masuk/pulang.",
       isDisabled: isHoliday,
       disabledNote: "Ditutup: $holidayNote",

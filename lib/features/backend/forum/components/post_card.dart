@@ -10,7 +10,6 @@ import 'package:skulhub/models/forum/forum_post_model.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
-import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:timeago/timeago.dart' as timeago;
 
 class PostCard extends StatefulWidget {
@@ -155,11 +154,11 @@ class _PostCardState extends State<PostCard> {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(color: Colors.teal.withOpacity(0.08), borderRadius: BorderRadius.circular(8)),
                 child: Row(
-                  children: const [
+                  children: [
                     Icon(EvaIcons.checkmarkCircle2, size: 14, color: Colors.teal),
                     SizedBox(width: 4),
                     Text(
-                      'Solved',
+                      AppHelper.translate("solved_label"),
                       style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.teal),
                     ),
                   ],

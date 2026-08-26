@@ -5,6 +5,7 @@ import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/backend/widget/custom_card_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 class PaypalCancelScreen extends StatelessWidget {
   const PaypalCancelScreen({super.key});
@@ -38,12 +39,12 @@ class PaypalCancelScreen extends StatelessWidget {
                     const SizedBox(height: 20),
 
                     Text(
-                      "Payment Cancelled",
+                      AppHelper.translate("payment_cancelled"),
                       style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold, color: Colors.black87),
                     ),
                     const SizedBox(height: 10),
-                    const Text(
-                      "You have cancelled the PayPal transaction. No charges were made to your account.",
+                    Text(
+                      AppHelper.translate("paypal_transaction_cancelled"),
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.grey),
                     ),
@@ -58,8 +59,8 @@ class PaypalCancelScreen extends StatelessWidget {
                           // Redirect back to the main billing page to try again or choose another method
                           context.go(AppUrl.billing);
                         },
-                        builder: (_) => const Text(
-                          "Return to Billing",
+                        builder: (_) => Text(
+                          AppHelper.translate("return_to_billing"),
                           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                         ),
                       ),

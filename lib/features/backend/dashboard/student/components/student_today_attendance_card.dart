@@ -14,6 +14,7 @@ import 'package:skulhub/models/institution_attendance/institution_attendance_mod
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
 
 class StudentTodaySessionTab {
@@ -45,7 +46,7 @@ class StudentTodayAttendanceController extends GetxController {
   final selectedSessionId = RxString('');
 
   final activeSessionTitle = ''.obs;
-  final todayAttendanceStatus = 'Belum Absen'.obs;
+  final todayAttendanceStatus = AppHelper.translate("not_yet_attended").obs;
   final todayCheckInTime = RxnString();
   final todayCheckOutTime = RxnString();
 
@@ -84,8 +85,8 @@ class StudentTodayAttendanceController extends GetxController {
       List<StudentTodaySessionTab> tabs = [];
 
       bool isHoliday = false;
-      String dailyTitle = 'Absensi Harian';
-      String holidayMessage = 'Today is Free!';
+      String dailyTitle = AppHelper.translate("daily_attendance");
+      String holidayMessage = AppHelper.translate("today_is_free");
 
       final specialSnap = await dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get();
 
@@ -106,10 +107,10 @@ class StudentTodayAttendanceController extends GetxController {
       if (validSpecialCase != null) {
         if (!validSpecialCase.allowDailyAttendance) {
           isHoliday = true;
-          dailyTitle = validSpecialCase.title ?? 'Holiday';
-          holidayMessage = validSpecialCase.note ?? validSpecialCase.description ?? 'Today is Free!';
+          dailyTitle = validSpecialCase.title ?? AppHelper.translate("holiday_title");
+          holidayMessage = validSpecialCase.note ?? validSpecialCase.description ?? AppHelper.translate("today_is_free");
         } else {
-          dailyTitle = validSpecialCase.title ?? 'Absensi Harian (Khusus)';
+          dailyTitle = validSpecialCase.title ?? AppHelper.translate("special_daily_attendance");
         }
       } else {
         final rulesSnap = await dbRefs.attendanceRuleRef.get();
@@ -120,8 +121,8 @@ class StudentTodayAttendanceController extends GetxController {
 
           if (ruleForToday == null || !ruleForToday.isActive) {
             isHoliday = true;
-            dailyTitle = 'Libur Akhir Pekan';
-            holidayMessage = 'Jadwal rutin sekolah tutup di hari libur.';
+            dailyTitle = AppHelper.translate("weekend_holiday");
+            holidayMessage = AppHelper.translate("regular_schedule_closed_on_holidays");
           }
         }
       }
@@ -210,7 +211,7 @@ class StudentTodayAttendanceController extends GetxController {
       }
 
       if (isHolidayState.value) {
-        todayAttendanceStatus.value = 'Libur';
+        todayAttendanceStatus.value = AppHelper.translate("holiday_title");
         todayAttendanceColor.value = const Color(0xFF51C790);
         todayCheckInTime.value = null;
         todayCheckOutTime.value = null;
@@ -229,19 +230,19 @@ class StudentTodayAttendanceController extends GetxController {
             final record = AttendanceRecordModel.fromFirestore(doc as DocumentSnapshot<Map<String, dynamic>>);
 
             if (record.status == 'present') {
-              todayAttendanceStatus.value = 'Tepat Waktu';
+              todayAttendanceStatus.value = AppHelper.translate("on_time");
               todayAttendanceColor.value = const Color(0xFF51C790);
             } else if (record.status == 'late' || record.status == 'late_and_early') {
-              todayAttendanceStatus.value = 'Terlambat';
+              todayAttendanceStatus.value = AppHelper.translate("late_status");
               todayAttendanceColor.value = const Color(0xFFF9AC53);
             } else if (record.status == 'absent') {
-              todayAttendanceStatus.value = 'Alpa (Belum Hadir)';
+              todayAttendanceStatus.value = AppHelper.translate("absent_not_attended");
               todayAttendanceColor.value = const Color(0xFFFF7E84);
             } else if (record.status == 'early') {
-              todayAttendanceStatus.value = 'Pulang Cepat';
+              todayAttendanceStatus.value = AppHelper.translate("early_leave");
               todayAttendanceColor.value = const Color(0xFFF9AC53);
             } else if (record.status == 'late_checkout') {
-              todayAttendanceStatus.value = 'Lembur';
+              todayAttendanceStatus.value = AppHelper.translate("overtime");
               todayAttendanceColor.value = const Color(0xFFA17AF2);
             } else {
               todayAttendanceStatus.value = record.status.toUpperCase();
@@ -251,7 +252,7 @@ class StudentTodayAttendanceController extends GetxController {
             todayCheckInTime.value = record.checkInTime != null ? DateFormat('HH:mm').format(record.checkInTime!.toDate()) : null;
             todayCheckOutTime.value = record.checkOutTime != null ? DateFormat('HH:mm').format(record.checkOutTime!.toDate()) : null;
           } else {
-            todayAttendanceStatus.value = 'Belum Absen';
+            todayAttendanceStatus.value = AppHelper.translate("not_yet_attended");
             todayAttendanceColor.value = Colors.grey;
             todayCheckInTime.value = null;
             todayCheckOutTime.value = null;
@@ -382,7 +383,7 @@ class _StudentTodayAttendanceCardState extends State<StudentTodayAttendanceCard>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            "Kehadiran Hari Ini",
+            AppHelper.translate("today_attendance_label"),
             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
           ),
           const SizedBox(height: 4),
@@ -503,20 +504,20 @@ class _StudentTodayAttendanceCardState extends State<StudentTodayAttendanceCard>
               children: [
                 const Icon(EvaIcons.smilingFaceOutline, size: 26, color: Color(0xFF51C790)),
                 const SizedBox(height: 8),
-                const Text(
-                  "Today is Free!",
+                Text(
+                  AppHelper.translate("today_is_free"),
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF51C790)),
                 ),
-                Text(controller.holidayMessageState.value.isNotEmpty ? controller.holidayMessageState.value : "Tidak ada jadwal absensi.", style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor)),
+                Text(controller.holidayMessageState.value.isNotEmpty ? controller.holidayMessageState.value : AppHelper.translate("no_attendance_schedule"), style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor)),
               ],
             )
           : Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                _buildStatItem(context, "Jam Masuk", controller.todayCheckInTime.value ?? '--:--', Colors.green),
-                _buildStatItem(context, "Status", controller.todayAttendanceStatus.value, controller.todayAttendanceColor.value, isStatus: true),
-                _buildStatItem(context, "Jam Pulang", controller.todayCheckOutTime.value ?? '--:--', Colors.orange),
+                _buildStatItem(context, AppHelper.translate("check_in_time"), controller.todayCheckInTime.value ?? '--:--', Colors.green),
+                _buildStatItem(context, AppHelper.translate("status_label_short"), controller.todayAttendanceStatus.value, controller.todayAttendanceColor.value, isStatus: true),
+                _buildStatItem(context, AppHelper.translate("check_out_time"), controller.todayCheckOutTime.value ?? '--:--', Colors.orange),
               ],
             ),
     );

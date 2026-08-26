@@ -144,7 +144,7 @@ class _FacultyManagementScreenState extends State<FacultyManagementScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              "Faculties Overview",
+                              AppHelper.translate("faculties_overview"),
                               style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600, fontSize: 18),
                             ),
                             const SizedBox(height: 4),
@@ -238,8 +238,7 @@ class _FacultyManagementScreenState extends State<FacultyManagementScreen> {
               const Icon(EvaIcons.plus, color: Colors.white, size: 16),
               if (!isMobile) ...[
                 const SizedBox(width: 6),
-                Text(
-                  "Add Faculty",
+                Text(AppHelper.translate("add_faculty"),
                   style: body?.copyWith(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
                 ),
               ],

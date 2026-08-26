@@ -143,7 +143,7 @@ class _SpecialCaseListScreenState extends State<SpecialCaseListScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          "SPECIAL CASES",
+          AppHelper.translate("special_cases_caps"),
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.5),
         ),
         actions: [
@@ -157,13 +157,13 @@ class _SpecialCaseListScreenState extends State<SpecialCaseListScreen> {
                 },
                 backgroundColor: softAccent,
                 borderRadius: BorderRadius.circular(8),
-                builder: (isHovered) => const Row(
+                builder: (isHovered) => Row(
                   children: [
-                    Icon(Remix.add_line, color: Colors.white, size: 16),
-                    SizedBox(width: 6),
+                    const Icon(Remix.add_line, color: Colors.white, size: 16),
+                    const SizedBox(width: 6),
                     Text(
-                      "Tambah Case",
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                      AppHelper.translate("add_case"),
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
                     ),
                   ],
                 ),
@@ -183,8 +183,8 @@ class _SpecialCaseListScreenState extends State<SpecialCaseListScreen> {
                 elevation: 4,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 icon: const Icon(Remix.add_line, color: Colors.white, size: 18),
-                label: const Text(
-                  "Tambah Case",
+                label: Text(
+                  AppHelper.translate("add_case"),
                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                 ),
               ),
@@ -348,8 +348,8 @@ class _SpecialCaseListScreenState extends State<SpecialCaseListScreen> {
                 AppDialog.show(
                   context: context,
                   title: 'Hapus Case',
-                  content: 'Apakah Anda yakin ingin menghapus special case ini?',
-                  confirmText: 'Hapus',
+                  content: AppHelper.translate("confirm_delete_special_case"),
+                  confirmText: AppHelper.translate("delete_id"),
                   cancelText: 'Batal',
                   onConfirm: () => controller.deleteCase(item.id),
                 );
@@ -366,14 +366,14 @@ class _SpecialCaseListScreenState extends State<SpecialCaseListScreen> {
                   ],
                 ),
               ),
-              const PopupMenuItem<String>(
+              PopupMenuItem<String>(
                 value: 'delete',
                 child: Row(
                   children: [
                     Icon(Remix.delete_bin_line, size: 16, color: Colors.redAccent),
                     SizedBox(width: 12),
                     Text(
-                      'Hapus',
+                      AppHelper.translate("delete_id"),
                       style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Colors.redAccent),
                     ),
                   ],

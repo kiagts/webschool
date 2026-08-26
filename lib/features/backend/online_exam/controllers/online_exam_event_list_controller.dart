@@ -5,6 +5,7 @@ import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/online_exam/exam_event_model.dart'; // Make sure this path exists
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_dialog.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
@@ -57,7 +58,7 @@ class OnlineExamEventListController extends GetxController {
     } catch (e) {
       debugPrint('Error fetching exam events: $e');
       if (context.mounted) {
-        AppSnackbar.error(context, 'Failed to fetch exam events');
+        AppSnackbar.error(context, AppHelper.translate("failed_fetch_exam_events"));
       }
     } finally {
       firstLoading.value = false; // <-- Matikan skeleton/spinner pertama
@@ -115,8 +116,8 @@ class OnlineExamEventListController extends GetxController {
   Future<void> deleteEvent(String eventId, BuildContext context) async {
     AppDialog.show(
       context: context,
-      title: 'Confirm Deletion',
-      content: 'Do you really want to delete this Exam Event?',
+      title: AppHelper.translate("confirm_deletion"),
+      content: AppHelper.translate("confirm_delete_exam_event"),
       confirmText: 'Yes, Delete',
       cancelText: 'Cancel',
       onConfirm: () async {
@@ -129,7 +130,7 @@ class OnlineExamEventListController extends GetxController {
           if (associatedCount > 0) {
             isLoading.value = false;
             if (context.mounted) {
-              AppSnackbar.error(context, 'Cannot delete Event. It contains active exams/questions. Please delete the exams inside it first.');
+              AppSnackbar.error(context, AppHelper.translate("cannot_delete_event_contains_exams"));
             }
             return;
           }
@@ -142,7 +143,7 @@ class OnlineExamEventListController extends GetxController {
           await refreshData();
 
           if (context.mounted) {
-            AppSnackbar.success(context, 'Exam Event deleted successfully.');
+            AppSnackbar.success(context, AppHelper.translate("exam_event_deleted_successfully"));
           }
         } catch (e) {
           isLoading.value = false;

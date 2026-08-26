@@ -117,8 +117,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Center(
-                    child: Text(
-                      'Arahkan QR ke sini',
+                    child: Text(AppHelper.translate("point_qr_here"),
                       style: TextStyle(color: Colors.white.withOpacity(0.7), fontWeight: FontWeight.w600, fontSize: 13),
                     ),
                   ),
@@ -214,7 +213,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
     final relevantClasses = controller.myRelevantClassIds;
 
     if (relevantClasses.isEmpty) {
-      AppSnackbar.error(context, 'Anda tidak terdaftar di kelas untuk ujian ini.');
+      AppSnackbar.error(context, AppHelper.translate("not_registered_in_class_for_exam"));
       return;
     }
 
@@ -278,8 +277,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
         onPressed: () => context.pop(),
         icon: const Icon(Remix.arrow_left_s_line, size: 22),
       ),
-      title: Text(
-        'DETAIL UJIAN',
+      title: Text(AppHelper.translate("exam_detail_caps"),
         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textSub, letterSpacing: 1.2),
       ),
     );
@@ -420,8 +418,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // KARTU RULES & SECURITY
-          Text(
-            'Aturan & Keamanan',
+          Text(AppHelper.translate("rules_and_security"),
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: _textMain),
           ),
           const SizedBox(height: 10),
@@ -431,9 +428,9 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildSecurityRule(context, EvaIcons.cameraOutline, 'Proctoring Aktif', 'Scan QR Code atau masukkan token.', Colors.blue),
-                if (exam.enableSuspiciousProtection) _buildSecurityRule(context, EvaIcons.shieldOutline, 'Anti Kecurangan', 'Berpindah aplikasi akan dicatat. Diskualifikasi setelah ${exam.suspiciousTolerance} kali.', Colors.orange),
-                if (exam.disableScreenCapture) _buildSecurityRule(context, EvaIcons.videoOffOutline, 'Blokir Screenshot', 'Tangkapan layar dan perekaman dilarang.', Colors.red),
-                if (exam.isRandomQuestion) _buildSecurityRule(context, EvaIcons.shuffle2Outline, 'Acak Soal', 'Urutan soal diacak untuk mencegah menyontek.', Colors.purple),
+                if (exam.enableSuspiciousProtection) _buildSecurityRule(context, EvaIcons.shieldOutline, AppHelper.translate("anti_cheating"), 'Berpindah aplikasi akan dicatat. Diskualifikasi setelah ${exam.suspiciousTolerance} kali.', Colors.orange),
+                if (exam.disableScreenCapture) _buildSecurityRule(context, EvaIcons.videoOffOutline, AppHelper.translate("block_screenshot"), 'Tangkapan layar dan perekaman dilarang.', Colors.red),
+                if (exam.isRandomQuestion) _buildSecurityRule(context, EvaIcons.shuffle2Outline, AppHelper.translate("randomize_questions"), 'Urutan soal diacak untuk mencegah menyontek.', Colors.purple),
 
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
@@ -455,8 +452,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
 
           // KARTU HISTORY (STUDENT ONLY)
           if (controller.isStudent) ...[
-            Text(
-              "Riwayat Ujian Anda",
+            Text(AppHelper.translate("your_exam_history"),
               style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: _textMain),
             ),
             const SizedBox(height: 10),
@@ -476,8 +472,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
                     children: [
                       Icon(EvaIcons.inboxOutline, size: 36, color: _textSub.withOpacity(0.5)),
                       const SizedBox(height: 8),
-                      Text(
-                        "Anda belum pernah mencoba ujian ini.",
+                      Text(AppHelper.translate("you_never_attempted_this_exam"),
                         style: TextStyle(fontSize: 12, color: _textSub, fontWeight: FontWeight.w500),
                       ),
                     ],
@@ -518,7 +513,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
       physics: const NeverScrollableScrollPhysics(),
       children: [
         _buildMetricBox(EvaIcons.clockOutline, '${exam.durationMinutes} Menit', 'Durasi'),
-        _buildMetricBox(EvaIcons.percentOutline, '${exam.passingGrade}%', 'Batas Lulus'),
+        _buildMetricBox(EvaIcons.percentOutline, '${exam.passingGrade}%', AppHelper.translate("passing_boundary")),
         _buildMetricBox(EvaIcons.fileTextOutline, '${exam.questions?.length ?? exam.numberOfQuestions ?? 0}', 'Soal'),
         _buildMetricBox(EvaIcons.repeatOutline, '${exam.maxAttempts}', 'Max Ujian'),
       ],
@@ -680,8 +675,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
                       '${result.markPercentage.toStringAsFixed(0)}%',
                       style: TextStyle(fontWeight: FontWeight.w700, fontSize: 20, color: _primarySoft),
                     ),
-                    Text(
-                      'Skor Akhir',
+                    Text(AppHelper.translate("final_score"),
                       style: TextStyle(fontSize: 10, color: _textSub, fontWeight: FontWeight.w500),
                     ),
                   ],
@@ -788,7 +782,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
       );
     }
 
-    if (!controller.canStartNew) return _buildInfoBox(EvaIcons.alertCircleOutline, Colors.red, "Batas percobaan telah habis.");
+    if (!controller.canStartNew) return _buildInfoBox(EvaIcons.alertCircleOutline, Colors.red, AppHelper.translate("attempts_exhausted"));
 
     if (relevantClasses.isNotEmpty) {
       final now = controller.trueTimeNow;
@@ -842,7 +836,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
         ],
       );
     } else {
-      return _buildInfoBox(EvaIcons.slashOutline, Colors.grey.shade600, "Anda tidak terdaftar di ujian ini.");
+      return _buildInfoBox(EvaIcons.slashOutline, Colors.grey.shade600, AppHelper.translate("not_registered_in_this_exam"));
     }
   }
 
@@ -856,8 +850,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
       ),
       onPressed: () => AppRoutes.pushGlobalScreen(child: ExamMonitorScreen(examId: widget.examId)),
       icon: const Icon(EvaIcons.gridOutline, color: Colors.white, size: 16),
-      label: const Text(
-        'Monitor Ujian',
+      label: Text(AppHelper.translate("monitor_exam"),
         style: TextStyle(fontWeight: FontWeight.w600, color: Colors.white, fontSize: 12),
       ),
     );

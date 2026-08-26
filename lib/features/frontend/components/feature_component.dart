@@ -6,6 +6,7 @@ import 'package:skulhub/features/frontend/constants.dart';
 import 'package:skulhub/models/fronted/feature_block_model.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 class FeatureComponent extends StatefulWidget {
   final bool isVisible;
@@ -548,7 +549,7 @@ class _FeatureComponentState extends State<FeatureComponent> with TickerProvider
             borderRadius: BorderRadius.circular(4),
           ),
           child: Text(
-            "FEATURE",
+            AppHelper.translate("feature_caps"),
             style: TextStyle(
               color: kPrimaryColor,
               fontWeight: FontWeight.bold,
@@ -560,7 +561,7 @@ class _FeatureComponentState extends State<FeatureComponent> with TickerProvider
         const SizedBox(height: 16),
 
         Text(
-          block.title ?? 'Feature Title',
+          block.title ?? AppHelper.translate("feature_title"),
           textAlign: align,
           style: TextStyle(
             fontSize: ResponsiveBuilder.isDesktop(context) ? 36 : 28,
@@ -584,7 +585,7 @@ class _FeatureComponentState extends State<FeatureComponent> with TickerProvider
         const SizedBox(height: 24),
 
         Text(
-          block.description ?? 'Description goes here...',
+          block.description ?? AppHelper.translate("description_goes_here_hint"),
           textAlign: align,
           style: TextStyle(
             fontSize: 16,

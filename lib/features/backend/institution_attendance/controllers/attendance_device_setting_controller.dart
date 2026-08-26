@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
@@ -109,7 +110,7 @@ class AttendanceDeviceSettingController extends GetxController {
       if (context.mounted) AppSnackbar.success(context, 'Pengaturan perangkat berhasil disimpan.');
     } catch (e) {
       debugPrint('Error saving device settings: $e');
-      if (context.mounted) AppSnackbar.error(context, 'Gagal menyimpan pengaturan.');
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate("failed_to_save_settings"));
     } finally {
       isSaving.value = false;
     }

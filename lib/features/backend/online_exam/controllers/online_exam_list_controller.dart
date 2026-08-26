@@ -43,7 +43,7 @@ class OnlineExamListController extends GetxController {
       updateDisplayItems();
     } catch (e) {
       debugPrint('Error fetching exams: $e');
-      AppSnackbar.error(context, 'Failed to load exams');
+      AppSnackbar.error(context, AppHelper.translate("failed_load_exams"));
     } finally {
       isLoading.value = false;
     }
@@ -118,7 +118,7 @@ class OnlineExamListController extends GetxController {
         AppSnackbar.success(context, 'Exam and ${resultDocs.length} results deleted successfully');
       } catch (e) {
         debugPrint('Error deleting exam and results: $e');
-        AppSnackbar.error(context, 'Failed to delete exam and results');
+        AppSnackbar.error(context, AppHelper.translate("failed_delete_exam_results"));
       } finally {
         isLoading.value = false; // Stop loading
       }

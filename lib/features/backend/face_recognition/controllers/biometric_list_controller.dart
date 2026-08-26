@@ -173,7 +173,7 @@ class BiometricListController extends GetxController {
       applyFilters();
     } catch (e) {
       debugPrint('Error fetching biometric data: $e');
-      if (context.mounted) AppSnackbar.error(context, 'Gagal mengambil data biometrik');
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate("failed_to_fetch_biometric_data"));
     } finally {
       firstLoading.value = false;
       isLoading.value = false;
@@ -286,7 +286,7 @@ class BiometricListController extends GetxController {
       }
       return true;
     } catch (e) {
-      if (context.mounted) AppSnackbar.error(context, 'Gagal menghapus data wajah');
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate("failed_to_delete_face_data"));
       return false;
     }
   }

@@ -78,8 +78,7 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
           icon: const Icon(Remix.arrow_left_s_line, size: 22),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text(
-          'TEAM MANAGEMENT',
+        title: Text(AppHelper.translate("team_management"),
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.0, color: _textMain),
         ),
         actions: [
@@ -88,8 +87,7 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
             return TextButton.icon(
               onPressed: isProcessing ? null : () => _showBulkApproveDialog(),
               icon: Icon(Remix.check_double_line, size: 18, color: isProcessing ? _textSub : _primaryColor),
-              label: Text(
-                'Bulk Approve',
+              label: Text(AppHelper.translate("bulk_approve"),
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isProcessing ? _textSub : _primaryColor),
               ),
             );
@@ -423,8 +421,7 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(color: _warningColor.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
-            child: Text(
-              'Unassigned',
+            child: Text(AppHelper.translate("unassigned_label"),
               style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: _warningColor),
             ),
           ),
@@ -460,8 +457,7 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Generate Squads',
+                Text(AppHelper.translate("generate_squads"),
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _textMain),
                 ),
                 const SizedBox(height: 8),
@@ -532,8 +528,7 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
                       value: controller.isAutoAssign.value,
                       activeColor: _primaryColor,
                       controlAffinity: ListTileControlAffinity.leading,
-                      title: Text(
-                        'Auto-Assign Participants',
+                      title: Text(AppHelper.translate("auto_assign_participants"),
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _textMain),
                       ),
                       subtitle: Text(AppHelper.translate("auto_distribute_participants_squad"), style: TextStyle(fontSize: 11, color: _textSub)),
@@ -564,8 +559,7 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
                         Navigator.pop(ctx);
                         controller.batchGenerateTeams(context, teamCount, capacity, controller.isAutoAssign.value);
                       },
-                      child: const Text(
-                        'Generate',
+                      child: Text(AppHelper.translate("generate_label"),
                         style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
                       ),
                     ),
@@ -600,8 +594,7 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
                 children: [
                   Icon(Remix.check_double_fill, color: _primaryColor),
                   const SizedBox(width: 10),
-                  Text(
-                    'Bulk Approve Teams',
+                  Text(AppHelper.translate("bulk_approve_teams"),
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _textMain),
                   ),
                 ],
@@ -630,8 +623,7 @@ class _CompetitionTeamManagementScreenState extends State<CompetitionTeamManagem
                       Navigator.pop(ctx);
                       controller.bulkApproveTeams(context);
                     },
-                    child: const Text(
-                      'Approve Semua',
+                    child: Text(AppHelper.translate("approve_all_id"),
                       style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
                     ),
                   ),
@@ -781,8 +773,7 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
                                 children: [
                                   Icon(Remix.delete_bin_line, size: 14, color: _dangerColor),
                                   const SizedBox(width: 10),
-                                  Text(
-                                    'Delete Team',
+                                  Text(AppHelper.translate("delete_team"),
                                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: _dangerColor),
                                   ),
                                 ],
@@ -834,8 +825,7 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
                           children: [
                             Icon(Remix.user_add_line, size: 10, color: _primaryColor),
                             const SizedBox(width: 4),
-                            Text(
-                              'Assign',
+                            Text(AppHelper.translate("assign_label"),
                               style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: _primaryColor),
                             ),
                           ],
@@ -854,8 +844,7 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
                 ? Container(
                     padding: const EdgeInsets.only(left: 16, right: 16, bottom: 8),
                     child: memberCount == 0
-                        ? Text(
-                            'Regu kosong. Silakan assign anggota.',
+                        ? Text(AppHelper.translate("empty_squad_assign_members"),
                             style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: _textSub),
                           )
                         : Obx(() {
@@ -920,8 +909,7 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
                 children: [
                   Icon(Remix.vip_crown_fill, size: 8, color: _warningColor),
                   const SizedBox(width: 4),
-                  Text(
-                    'LEADER',
+                  Text(AppHelper.translate("leader_caps"),
                     style: TextStyle(fontSize: 8, fontWeight: FontWeight.w700, color: _warningColor, letterSpacing: 0.5),
                   ),
                 ],
@@ -963,8 +951,7 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
                   children: [
                     Icon(Remix.logout_circle_r_line, size: 14, color: _dangerColor),
                     const SizedBox(width: 10),
-                    Text(
-                      'Keluarkan',
+                    Text(AppHelper.translate("kick_out_id"),
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: _dangerColor),
                     ),
                   ],
@@ -998,8 +985,7 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
                 children: [
                   Icon(Remix.delete_bin_fill, color: _dangerColor),
                   const SizedBox(width: 10),
-                  Text(
-                    'Delete Squad',
+                  Text(AppHelper.translate("delete_squad"),
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _textMain),
                   ),
                 ],
@@ -1028,8 +1014,7 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
                       Navigator.pop(ctx);
                       widget.controller.deleteTeam(context, team);
                     },
-                    child: const Text(
-                      'Bongkar Regu',
+                    child: Text(AppHelper.translate("disassemble_squad"),
                       style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
                     ),
                   ),
@@ -1063,8 +1048,7 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
                 children: [
                   Icon(Remix.alert_fill, color: _dangerColor),
                   const SizedBox(width: 10),
-                  Text(
-                    'Kick Member',
+                  Text(AppHelper.translate("kick_member"),
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _textMain),
                   ),
                 ],
@@ -1093,8 +1077,7 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
                       Navigator.pop(ctx);
                       widget.controller.removeTeamMember(context, teamId, memberId);
                     },
-                    child: const Text(
-                      'Keluarkan',
+                    child: Text(AppHelper.translate("kick_out_id"),
                       style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
                     ),
                   ),
@@ -1169,8 +1152,7 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Update Status',
+              Text(AppHelper.translate("update_status"),
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _textMain),
               ),
               const SizedBox(height: 16),
@@ -1200,8 +1182,7 @@ class _TeamCardWidgetState extends State<_TeamCardWidget> {
                       Navigator.pop(ctx);
                       widget.controller.updateTeamRegistrationStatus(context, teamId, newStatus);
                     },
-                    child: const Text(
-                      'Konfirmasi',
+                    child: Text(AppHelper.translate("confirm_id"),
                       style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
                     ),
                   ),
@@ -1313,8 +1294,7 @@ class _AddMemberBottomSheetState extends State<_AddMemberBottomSheet> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Assign Personnel',
+                Text(AppHelper.translate("assign_personnel"),
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _textMain),
                 ),
                 IconButton(icon: const Icon(Remix.close_line, size: 20), onPressed: () => Navigator.pop(context)),

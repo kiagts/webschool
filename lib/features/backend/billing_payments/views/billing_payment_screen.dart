@@ -288,7 +288,7 @@ class _BillingPaymentScreenState extends State<BillingPaymentScreen> {
     if (status == 'unpaid') label = AppHelper.translate("unpaid");
 
     return PopupMenuButton<String>(
-      tooltip: "Filter Status",
+      tooltip: AppHelper.translate("filter_status"),
       onSelected: (value) => controller.setFilter(value),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       offset: const Offset(0, 40),

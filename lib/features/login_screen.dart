@@ -172,8 +172,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             children: [
                               Icon(Icons.add_circle_outline, color: Theme.of(context).primaryColor, size: 18),
                               const SizedBox(width: 8),
-                              Text(
-                                "Connect Another School",
+                              Text(AppHelper.translate("connect_another_school"),
                                 style: TextStyle(color: Theme.of(context).primaryColor, fontWeight: FontWeight.w600, fontSize: 13),
                               ),
                             ],
@@ -407,8 +406,7 @@ class _LoginScreenState extends State<LoginScreen> {
               children: [
                 SizedBox(height: 400, child: Image.asset('assets/images/raster/login-image.png')),
                 const SizedBox(height: 30),
-                Text(
-                  "Empowering Education",
+                Text(AppHelper.translate("empowering_education"),
                   style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
                 ),
                 const SizedBox(height: 10),
@@ -457,8 +455,7 @@ class _LoginScreenState extends State<LoginScreen> {
         const SizedBox(height: 10),
 
         // Welcome Text
-        Text(
-          "Welcome Back!",
+        Text(AppHelper.translate("welcome_back"),
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
             fontWeight: FontWeight.bold,
             fontSize: isMobile ? 22 : 26,
@@ -466,8 +463,7 @@ class _LoginScreenState extends State<LoginScreen> {
           textAlign: isMobile ? TextAlign.left : TextAlign.center,
         ),
         const SizedBox(height: 8),
-        Text(
-          "Please sign in to access your dashboard.",
+        Text(AppHelper.translate("please_sign_in_access_dashboard"),
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
             color: Colors.grey,
             fontSize: 12,

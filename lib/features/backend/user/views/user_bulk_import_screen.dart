@@ -383,8 +383,7 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
                                                 Row(
                                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                                   children: [
-                                                    Text(
-                                                      'Memproses...',
+                                                    Text(AppHelper.translate("processing_id"),
                                                       style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
                                                     ),
                                                     Text(

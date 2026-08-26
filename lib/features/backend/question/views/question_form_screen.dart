@@ -183,7 +183,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
                                     Text(AppHelper.translate('explanation').toTitleCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold)),
                                     IconButton(
                                       icon: Icon(isEditing ? Icons.check_circle : Icons.edit_outlined, color: isEditing ? Colors.green : Theme.of(context).colorScheme.primary),
-                                      tooltip: isEditing ? 'Save Changes' : 'Edit Explanation',
+                                      tooltip: isEditing ? AppHelper.translate("save_changes") : 'Edit Explanation',
                                       onPressed: () => formController.toggleEditExplanation(),
                                       iconSize: 20,
                                     ),
@@ -503,7 +503,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
                     const SizedBox(width: 8),
                     IconButton(
                       visualDensity: VisualDensity.compact,
-                      tooltip: isEditing ? 'Save Changes' : 'Edit Option',
+                      tooltip: isEditing ? AppHelper.translate("save_changes") : 'Edit Option',
                       icon: Icon(isEditing ? Icons.check_circle : Icons.edit_outlined, color: isEditing ? Colors.green : Theme.of(context).colorScheme.primary, size: 24),
                       onPressed: () => formController.toggleEditOption(option.id!),
                       iconSize: 20,
@@ -575,8 +575,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
           min: 5,
           max: 20,
         ),
-        Text(
-          'Choose appropriate grid number for difficulty purposes, number of character in answer must not > grid number',
+        Text(AppHelper.translate("choose_appropriate_grid_number"),
           style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontStyle: FontStyle.italic),
         ),
         const SizedBox(height: 20),
@@ -734,8 +733,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    "⚠️ Missing words:",
+                  Text(AppHelper.translate("missing_words_warning"),
                     style: TextStyle(fontWeight: FontWeight.bold, color: Colors.orange, fontSize: 12),
                   ),
                   const SizedBox(height: 4),

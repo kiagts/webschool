@@ -117,8 +117,7 @@ class _SubjectManagementScreenState extends State<SubjectManagementScreen> {
                         Navigator.pop(context);
                         controller.duplicateToYear(targetYear!);
                       },
-                      child: const Text(
-                        'Jalankan Duplikasi',
+                      child: Text(AppHelper.translate("run_duplication"),
                         style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                       ),
                     ),
@@ -233,8 +232,7 @@ class _SubjectManagementScreenState extends State<SubjectManagementScreen> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              "Subjects Overview",
+                            Text(AppHelper.translate("subjects_overview"),
                               style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, fontSize: 16),
                             ),
                             const SizedBox(height: 2),
@@ -420,8 +418,7 @@ class _SubjectManagementScreenState extends State<SubjectManagementScreen> {
               const Icon(EvaIcons.plus, color: Colors.white, size: 16),
               if (!isMobile) ...[
                 const SizedBox(width: 6),
-                const Text(
-                  "Add Subject",
+                Text(AppHelper.translate("add_subject"),
                   style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                 ),
               ],

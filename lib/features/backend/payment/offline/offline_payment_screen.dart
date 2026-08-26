@@ -89,7 +89,7 @@ class _OfflinePaymentScreenState extends State<OfflinePaymentScreen> {
       }
     } catch (e) {
       debugPrint("Error initializing offline payment screen: $e");
-      if (mounted) AppSnackbar.error(context, "Failed to load payment details");
+      if (mounted) AppSnackbar.error(context, AppHelper.translate("failed_load_payment_details"));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -116,7 +116,7 @@ class _OfflinePaymentScreenState extends State<OfflinePaymentScreen> {
       );
     } catch (e) {
       debugPrint("Error downloading receipt: $e");
-      if (mounted) AppSnackbar.error(context, "Failed to download receipt.");
+      if (mounted) AppSnackbar.error(context, AppHelper.translate("failed_download_receipt"));
     } finally {
       if (mounted) setState(() => _isGeneratingPdf = false);
     }
@@ -194,15 +194,13 @@ class _OfflinePaymentScreenState extends State<OfflinePaymentScreen> {
 
                   const SizedBox(height: 24),
 
-                  const Text(
-                    "Secure Payment Voucher",
+                  Text(AppHelper.translate("secure_payment_voucher"),
                     style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                   ),
 
                   const SizedBox(height: 12),
 
-                  Text(
-                    "Generate the official receipt below. Please ensure details are correct before downloading.",
+                  Text(AppHelper.translate("generate_official_receipt_ensure_details"),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.grey[600], fontSize: 13),
                   ),
@@ -211,8 +209,7 @@ class _OfflinePaymentScreenState extends State<OfflinePaymentScreen> {
                   _buildDashedDivider(context, isDark),
                   const SizedBox(height: 32),
 
-                  Text(
-                    "TOTAL DUE",
+                  Text(AppHelper.translate("total_due_caps"),
                     style: TextStyle(color: Colors.grey[600], fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.2),
                   ),
                   const SizedBox(height: 8),
@@ -229,8 +226,7 @@ class _OfflinePaymentScreenState extends State<OfflinePaymentScreen> {
 
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: Text(
-                      "Payer Details",
+                    child: Text(AppHelper.translate("payer_details"),
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
@@ -243,7 +239,7 @@ class _OfflinePaymentScreenState extends State<OfflinePaymentScreen> {
                     controller: _payerNameController,
                     decoration: InputDecoration(
                       labelText: "Paid By (Name)",
-                      hintText: "Enter Full Name",
+                      hintText: AppHelper.translate("enter_full_name"),
                       filled: true,
                       fillColor: isDark ? Colors.grey[900] : Colors.grey[50],
                       border: OutlineInputBorder(

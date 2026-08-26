@@ -123,8 +123,7 @@ class _ExamResultValidationScreenState extends State<ExamResultValidationScreen>
                     children: [
                       Icon(Remix.file_list_3_line, size: 18, color: theme.primaryColor),
                       const SizedBox(width: 8),
-                      Text(
-                        "Answer Sheet",
+                      Text(AppHelper.translate("answer_sheet_label"),
                         style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: theme.textTheme.bodyLarge?.color),
                       ),
                       const Spacer(),
@@ -405,7 +404,7 @@ class _ExamResultValidationScreenState extends State<ExamResultValidationScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _label("Correct Answers"),
+        _label(AppHelper.translate("correct_answers_label")),
         Wrap(
           spacing: 8,
           children: (question.crosswordAnswers ?? []).map((e) => _chip(e, Colors.green)).toList(),
@@ -549,8 +548,7 @@ class _ExamResultValidationScreenState extends State<ExamResultValidationScreen>
         backgroundColor: Theme.of(context).primaryColor,
         hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
         isLoading: isLoading,
-        builder: (hovered) => const Text(
-          'COMPLETE VALIDATION',
+        builder: (hovered) => Text(AppHelper.translate("complete_validation_caps"),
           style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white, letterSpacing: 1),
         ),
       ),
@@ -630,8 +628,8 @@ class _ExamResultValidationScreenState extends State<ExamResultValidationScreen>
               backgroundColor: Theme.of(context).primaryColor,
               hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
               isLoading: isLoading,
-              builder: (hovered) => const Text(
-                "Confirm Score",
+              builder: (hovered) => Text(
+                AppHelper.translate("confirm_score"),
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
               ),
             ),

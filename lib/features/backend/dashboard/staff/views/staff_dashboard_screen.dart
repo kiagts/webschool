@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 // --- IMPORT KOMPONEN ABSENSI ---
 import '../../../../../utils/services/app_service.dart';
@@ -109,7 +110,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Staff Dashboard',
+          AppHelper.translate("staff_dashboard"),
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w600,
@@ -119,7 +120,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         ),
         const SizedBox(height: 4),
         Text(
-          'Manage your daily tasks and monitor overall attendance',
+          AppHelper.translate("manage_daily_tasks"),
           style: TextStyle(fontSize: 12, color: theme.disabledColor, height: 1.4),
         ),
       ],
@@ -259,7 +260,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                   Icon(EvaIcons.clockOutline, color: softAccent, size: 10),
                   const SizedBox(width: 4),
                   Text(
-                    "WAKTU SISTEM",
+                    AppHelper.translate("system_time_label"),
                     style: TextStyle(color: softAccent, fontSize: 9, fontWeight: FontWeight.w600, letterSpacing: 0.5),
                   ),
                 ],
@@ -307,7 +308,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
               Icon(Icons.qr_code_scanner_rounded, color: softAccent, size: 14),
               const SizedBox(width: 6),
               Text(
-                "Buka Scanner",
+                AppHelper.translate("open_scanner"),
                 style: TextStyle(color: softAccent, fontWeight: FontWeight.w500, fontSize: 11),
               ),
             ],

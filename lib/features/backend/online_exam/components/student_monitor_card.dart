@@ -46,7 +46,7 @@ class StudentMonitorCard extends StatelessWidget {
       } else if (status == ExamResultStatus.auto_submitted) {
         sColor = Colors.teal;
         sIcon = EvaIcons.doneAllOutline;
-        sText = 'Auto Submit';
+        sText = AppHelper.translate("auto_submit");
       } else if (status == ExamResultStatus.disconnected) {
         sColor = const Color(0xFFEF4444);
         sIcon = EvaIcons.wifiOffOutline;
@@ -142,8 +142,7 @@ class StudentMonitorCard extends StatelessWidget {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(color: const Color(0xFFF59E0B).withOpacity(0.08), borderRadius: BorderRadius.circular(4)),
-                              child: const Text(
-                                "Menunggu Validasi",
+                              child: Text(AppHelper.translate("waiting_for_validation"),
                                 style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFFF59E0B)),
                               ),
                             ),
@@ -153,8 +152,7 @@ class StudentMonitorCard extends StatelessWidget {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            "Progress",
+                          Text(AppHelper.translate("progress_label"),
                             style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: Theme.of(context).disabledColor),
                           ),
                           RichText(

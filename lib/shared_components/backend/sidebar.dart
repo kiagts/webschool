@@ -253,8 +253,7 @@ class _SidebarState extends State<Sidebar> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        "Plan & Billing",
+                      Text(AppHelper.translate("plan_and_billing"),
                         style: TextStyle(
                           fontSize: 9,
                           color: textInactive.withOpacity(0.7),

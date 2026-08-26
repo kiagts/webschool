@@ -84,8 +84,7 @@ class _CompetitionStageStreamScreenState extends State<CompetitionStageStreamScr
               children: [
                 const LoadingAnimationWidget(),
                 const SizedBox(height: 16),
-                Text(
-                  'SINKRONISASI DATA SATELLITE...',
+                Text(AppHelper.translate("satellite_data_sync"),
                   style: TextStyle(color: _textSub, fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 1.0),
                 ),
               ],
@@ -257,8 +256,7 @@ class _CompetitionStageStreamScreenState extends State<CompetitionStageStreamScr
                               children: [
                                 _buildMinimalistLiveBadge(),
                                 const SizedBox(width: 8),
-                                Text(
-                                  'Live Telemetry',
+                                Text(AppHelper.translate("live_telemetry"),
                                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _textSub),
                                 ),
                               ],

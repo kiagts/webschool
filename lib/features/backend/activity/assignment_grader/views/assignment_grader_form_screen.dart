@@ -564,7 +564,7 @@ class _AssignmentGraderFormScreenState extends State<AssignmentGraderFormScreen>
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            controller.aiPdfFileName.value ?? 'Attach PDF as reference (Optional)',
+                            controller.aiPdfFileName.value ?? AppHelper.translate("attach_pdf_reference"),
                             style: TextStyle(fontSize: 11, color: controller.aiPdfFileName.value != null ? primaryColor : textSub),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,

@@ -137,7 +137,7 @@ class TextLessonFormController extends GetxController {
         }
 
         if (fileBytes == null) {
-          AppSnackbar.error(context, 'Data file kosong atau gagal dibaca.');
+          AppSnackbar.error(context, AppHelper.translate("data_file_empty_or_failed"));
           isExtractingPdf.value = false;
           return;
         }
@@ -156,7 +156,7 @@ class TextLessonFormController extends GetxController {
       }
     } catch (e) {
       debugPrint('Error extracting PDF: $e');
-      AppSnackbar.error(context, 'Gagal membaca file PDF.');
+      AppSnackbar.error(context, AppHelper.translate("failed_to_read_pdf"));
       aiPdfFileName.value = null;
       aiPdfContextText.value = '';
     } finally {
@@ -478,7 +478,7 @@ class TextLessonFormController extends GetxController {
     }
 
     if (lessonTextContent.isEmpty) {
-      AppSnackbar.error(context, 'Content cannot be empty. Please add text or media.');
+      AppSnackbar.error(context, AppHelper.translate("content_cannot_be_empty"));
       return;
     }
 

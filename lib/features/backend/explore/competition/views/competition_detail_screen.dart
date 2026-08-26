@@ -901,8 +901,7 @@ class _TimelineStageCard extends StatelessWidget {
                                           children: [
                                             Icon(Remix.lock_2_fill, size: 10, color: textSub),
                                             const SizedBox(width: 4),
-                                            Text(
-                                              'LOCKED',
+                                            Text(AppHelper.translate("locked_caps"),
                                               style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, letterSpacing: 0.5, color: textSub),
                                             ),
                                           ],

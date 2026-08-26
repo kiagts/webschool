@@ -139,8 +139,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Student Dashboard',
+        Text(AppHelper.translate("student_dashboard"),
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w600,
@@ -149,8 +148,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           ),
         ),
         const SizedBox(height: 4),
-        Text(
-          'Manage your academic activities and view daily progress',
+        Text(AppHelper.translate("manage_academic_activities"),
           style: TextStyle(fontSize: 12, color: theme.disabledColor, height: 1.4),
         ),
       ],
@@ -350,8 +348,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                 children: [
                   Icon(EvaIcons.clockOutline, color: softAccent, size: 10),
                   const SizedBox(width: 4),
-                  Text(
-                    "WAKTU SISTEM",
+                  Text(AppHelper.translate("system_time_label"),
                     style: TextStyle(color: softAccent, fontSize: 9, fontWeight: FontWeight.w600, letterSpacing: 0.5),
                   ),
                 ],
@@ -395,8 +392,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
             children: [
               Icon(Icons.qr_code_scanner_rounded, color: softAccent, size: 14),
               const SizedBox(width: 6),
-              Text(
-                "Scan QR Absensi",
+              Text(AppHelper.translate("scan_qr_attendance"),
                 style: TextStyle(color: softAccent, fontWeight: FontWeight.w500, fontSize: 11),
               ),
             ],
@@ -426,8 +422,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              "Quick Menu",
+            Text(AppHelper.translate("quick_menu"),
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
             ),
             const SizedBox(height: 12),
@@ -607,8 +602,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                "Performance Overview",
+              Text(AppHelper.translate("performance_overview"),
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
               ),
               Icon(EvaIcons.barChart2Outline, color: Theme.of(context).primaryColor, size: 16),
@@ -743,8 +737,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                "My Due Work",
+              Text(AppHelper.translate("my_due_work"),
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
               ),
               Icon(EvaIcons.listOutline, color: Theme.of(context).primaryColor, size: 16),
@@ -922,8 +915,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                "Monthly Attendance",
+              Text(AppHelper.translate("monthly_attendance"),
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
               ),
               InkWell(
@@ -1253,8 +1245,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                "Academic Calendar",
+              Text(AppHelper.translate("academic_calendar"),
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
               ),
               Icon(EvaIcons.calendarOutline, color: Theme.of(context).primaryColor, size: 16),
@@ -1451,8 +1442,7 @@ class _MoreMenuSheetState extends State<_MoreMenuSheet> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                "All Menus",
+              Text(AppHelper.translate("all_menus"),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface),
               ),
               TextButton.icon(

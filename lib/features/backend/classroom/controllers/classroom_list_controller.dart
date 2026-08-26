@@ -226,7 +226,7 @@ class ClassroomListController extends GetxController {
       }
     } catch (e) {
       debugPrint('Error duplicating classrooms: $e');
-      if (context.mounted) AppSnackbar.error(context, 'Gagal menduplikasi kelas.');
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate("failed_to_duplicate_class"));
     } finally {
       isDuplicating.value = false;
     }

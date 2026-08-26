@@ -23,12 +23,12 @@ class CompetitionTeamLobbyController extends GetxController {
   final isLoading = false.obs;
   final joinCodeController = TextEditingController();
 
-  // 🔹 Stream untuk mengambil daftar Regu yang tersedia (Hanya yang berstatus Open)
+  // 隼 Stream untuk mengambil daftar Regu yang tersedia (Hanya yang berstatus Open)
   Stream<List<CompetitionTeamModel>> getAvailableTeamsStream() {
     return dbRefs.competitionTeamRef(competitionId, stageId).where('registration_status', isEqualTo: CompetitionTeamModel.teamRegistrationStatusString(TeamRegistrationStatus.open)).snapshots().map((snapshot) {
       final teams = snapshot.docs.map((doc) => CompetitionTeamModel.fromFirestore(doc)).toList();
 
-      // 🔹 PERBAIKAN: Mengubah rooms.sort menjadi teams.sort
+      // 隼 PERBAIKAN: Mengubah rooms.sort menjadi teams.sort
       teams.sort((a, b) {
         final timeA = a.createdAt?.millisecondsSinceEpoch ?? 0;
         final timeB = b.createdAt?.millisecondsSinceEpoch ?? 0;
@@ -38,12 +38,12 @@ class CompetitionTeamLobbyController extends GetxController {
     });
   }
 
-  // 🔹 Fungsi Join Regu (Bisa lewat input kode ATAU klik dari list)
+  // 隼 Fungsi Join Regu (Bisa lewat input kode ATAU klik dari list)
   Future<void> joinTeam(BuildContext context, {String? targetTeamCode}) async {
     final code = targetTeamCode ?? joinCodeController.text.trim().toUpperCase();
 
     if (code.isEmpty || code.length < 6) {
-      _showCustomDialog(context, 'Invalid Code', 'Masukkan 6 digit kode regu yang valid.');
+      _showCustomDialog(context, AppHelper.translate('invalid_code'), AppHelper.translate('enter_valid_6_digit_squad_code'));
       return;
     }
 
@@ -51,11 +51,11 @@ class CompetitionTeamLobbyController extends GetxController {
     try {
       final participantDocRef = dbRefs.competitionParticipantRef(competitionId).doc(participantId);
 
-      // 🔹 Lakukan query untuk mencari regu berdasarkan kode (Dilakukan DI LUAR transaksi)
+      // 隼 Lakukan query untuk mencari regu berdasarkan kode (Dilakukan DI LUAR transaksi)
       final teamQuery = await dbRefs.competitionTeamRef(competitionId, stageId).where('join_code', isEqualTo: code).limit(1).get();
 
       if (teamQuery.docs.isEmpty) {
-        _showCustomDialog(context, 'Not Found', 'Regu tidak ditemukan.');
+        _showCustomDialog(context, AppHelper.translate('not_found'), AppHelper.translate('squad_not_found'));
         isLoading.value = false;
         return;
       }
@@ -76,7 +76,7 @@ class CompetitionTeamLobbyController extends GetxController {
         // FASE 2: VALIDASI
         // ==========================================
         if (!partSnap.exists) {
-          transactionError = 'Profil peserta tidak ditemukan.';
+          transactionError = AppHelper.translate('participant_profile_not_found');
           return;
         }
         final participant = CompetitionParticipantModel.fromFirestore(partSnap);
@@ -95,7 +95,7 @@ class CompetitionTeamLobbyController extends GetxController {
 
         final regStatus = team.registrationStatus ?? TeamRegistrationStatus.open;
         if (regStatus == TeamRegistrationStatus.locked || regStatus == TeamRegistrationStatus.approved) {
-          transactionError = 'Pendaftaran untuk regu ini telah ditutup oleh admin atau karena kapasitas penuh.';
+          transactionError = AppHelper.translate('squad_registration_closed');
           return;
         }
 
@@ -103,7 +103,7 @@ class CompetitionTeamLobbyController extends GetxController {
         final maxMembers = team.maxMembers ?? 5;
 
         if (members.length >= maxMembers) {
-          transactionError = 'Regu ini telah mencapai kapasitas maksimum ($maxMembers anggota).';
+          transactionError = AppHelper.translate('squad_capacity_reached', args: [maxMembers.toString()]);
           return;
         }
         if (members.contains(participantId)) {
@@ -114,7 +114,7 @@ class CompetitionTeamLobbyController extends GetxController {
         // ==========================================
         // FASE 3: WRITE
         // ==========================================
-        final teamName = team.name ?? 'Squad $code';
+        final teamName = team.name ?? AppHelper.translate('squad_with_code', args: [code]);
         final isFull = (members.length + 1) >= maxMembers;
 
         List<String> updatedMembers = List.from(members);
@@ -146,7 +146,7 @@ class CompetitionTeamLobbyController extends GetxController {
 
       if (context.mounted) {
         context.pop();
-        _showCustomDialog(context, 'SQUAD JOINED', AppHelper.translate("successfully_joined_squad"), isSuccess: true);
+        _showCustomDialog(context, AppHelper.translate('squad_joined'), AppHelper.translate("successfully_joined_squad"), isSuccess: true);
       }
     } catch (e) {
       if (context.mounted) {
@@ -199,7 +199,7 @@ class CompetitionTeamLobbyController extends GetxController {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),
                     onPressed: () => Navigator.pop(ctx),
-                    child: Text(AppHelper.translate("dismiss"), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                    child: Text(AppHelper.translate("dismiss"), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
                   ),
                 ),
               ],

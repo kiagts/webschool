@@ -232,10 +232,10 @@ class CompetitionStageStreamController extends GetxController {
         final assignedRoom = p.assignedRooms?.firstWhereOrNull((r) => r.stageId == stageId);
         if (assignedRoom != null && assignedRoom.roomId != null) {
           rId = assignedRoom.roomId!;
-          rName = assignedRoom.roomName ?? 'Arena ${rId.substring(0, 4).toUpperCase()}';
+          rName = assignedRoom.roomName ?? AppHelper.translate('arena_prefix', args: [rId.substring(0, 4).toUpperCase()]);
         } else {
           rId = 'UNASSIGNED';
-          rName = 'Unassigned Operatives';
+          rName = AppHelper.translate('unassigned_operatives');
         }
       }
 
@@ -275,7 +275,7 @@ class CompetitionStageStreamController extends GetxController {
             squadMembers.add(
               StreamRacerMember(
                 id: m.userId!,
-                name: m.name ?? 'Anonim',
+                name: m.name ?? AppHelper.translate('anonymous'),
                 avatarUrl: m.avatarUrl ?? '',
                 progress: pProg,
                 score: pScore,
@@ -321,7 +321,7 @@ class CompetitionStageStreamController extends GetxController {
           roomRacers.add(
             StreamRacer(
               id: teamId,
-              name: teams[teamId]?.name ?? 'Unknown Squad',
+              name: teams[teamId]?.name ?? AppHelper.translate('unknown_squad'),
               progress: totalProgress / count,
               previousProgress: _progressHistory[teamId] ?? (totalProgress / count),
               score: finalScore,
@@ -349,7 +349,7 @@ class CompetitionStageStreamController extends GetxController {
           roomRacers.add(
             StreamRacer(
               id: p.userId!,
-              name: p.name ?? 'Anonim',
+              name: p.name ?? AppHelper.translate('anonymous'),
               progress: prog,
               previousProgress: _progressHistory[p.userId!] ?? prog,
               score: r?.totalMark ?? 0.0,

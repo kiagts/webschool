@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_stage_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class CompetitionParticipantManagementController extends GetxController {
@@ -81,10 +82,10 @@ class CompetitionParticipantManagementController extends GetxController {
       });
 
       if (context.mounted) {
-        AppSnackbar.success(context, 'Status peserta berhasil diubah menjadi ${newStatus.name.toUpperCase()}');
+        AppSnackbar.success(context, AppHelper.translate("participant_status_changed_success", args: [newStatus.name.toUpperCase()]));
       }
     } catch (e) {
-      if (context.mounted) AppSnackbar.error(context, 'Gagal mengubah status: $e');
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate("failed_change_status", args: [e.toString()]));
     } finally {
       isLoading.value = false;
     }
@@ -98,7 +99,7 @@ class CompetitionParticipantManagementController extends GetxController {
         final ref = dbRefs.competitionParticipantRef(competitionId).doc(participantId);
         final snap = await transaction.get(ref);
 
-        if (!snap.exists) throw Exception('Peserta tidak ditemukan.');
+        if (!snap.exists) throw Exception(AppHelper.translate("participant_not_found"));
 
         final pData = CompetitionParticipantModel.fromFirestore(snap);
         List<ParticipantStageLogModel> logs = List.from(pData.stageLogs ?? []);
@@ -114,7 +115,7 @@ class CompetitionParticipantManagementController extends GetxController {
       });
 
       if (context.mounted) {
-        AppSnackbar.success(context, 'Log panggung berhasil diperbarui.');
+        AppSnackbar.success(context, AppHelper.translate("stage_log_updated_successfully"));
       }
     } catch (e) {
       debugPrint('Error updating stage status: $e');
@@ -129,10 +130,10 @@ class CompetitionParticipantManagementController extends GetxController {
     try {
       await dbRefs.competitionParticipantRef(competitionId).doc(participantId).delete();
       if (context.mounted) {
-        AppSnackbar.success(context, 'Data peserta berhasil dihapus secara permanen.');
+        AppSnackbar.success(context, AppHelper.translate("participant_data_deleted_permanently"));
       }
     } catch (e) {
-      if (context.mounted) AppSnackbar.error(context, 'Gagal menghapus peserta: $e');
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate("failed_delete_participant", args: [e.toString()]));
     } finally {
       isLoading.value = false;
     }

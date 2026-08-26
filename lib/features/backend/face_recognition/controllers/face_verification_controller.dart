@@ -26,7 +26,7 @@ class FaceVerificationController extends GetxController {
 
   // --- Observables State UI ---
   var isReady = false.obs;
-  var statusMessage = "Menyiapkan Kamera...".obs;
+  var statusMessage = AppHelper.translate("preparing_camera").obs;
   var verificationStatus = VerifStatus.idle.obs;
   var hasError = false.obs;
 
@@ -59,7 +59,7 @@ class FaceVerificationController extends GetxController {
       await cameraService.initialize();
       faceDetectorService.initialize();
 
-      statusMessage.value = "Memuat Mesin AI Latar Belakang...";
+      statusMessage.value = AppHelper.translate("loading_background_ai_engine");
 
       final modelData = await rootBundle.load('assets/models/mobilefacenet.tflite');
       final interpreterBytes = modelData.buffer.asUint8List();
@@ -77,7 +77,7 @@ class FaceVerificationController extends GetxController {
       startVerificationStream();
     } catch (e) {
       hasError.value = true;
-      statusMessage.value = "Gagal memuat sistem: $e";
+      statusMessage.value = AppHelper.translate("failed_to_load_system", args: [e.toString()]);
     }
   }
 
@@ -106,7 +106,7 @@ class FaceVerificationController extends GetxController {
           _lockedTrackingId = face.trackingId;
         } else if (_lockedTrackingId != null && face.trackingId != _lockedTrackingId) {
           _resetVerificationState();
-          statusMessage.value = "Terlalu banyak guncangan! Mohon kurangi pergerakan.";
+          statusMessage.value = AppHelper.translate("too_much_shake_reduce_movement");
           _isProcessingFrame = false;
           return;
         }
@@ -171,7 +171,7 @@ class FaceVerificationController extends GetxController {
             _updateUIInstruction();
           }
         } else {
-          statusMessage.value = "Tahan guncangan sebentar...";
+          statusMessage.value = AppHelper.translate("hold_steady_moment");
         }
         break;
 
@@ -183,20 +183,20 @@ class FaceVerificationController extends GetxController {
   void _updateUIInstruction() {
     if (livenessStep.value == LivenessStep.positioning) {
       livenessProgress.value = 0.0;
-      statusMessage.value = "Posisikan wajah Anda di layar";
+      statusMessage.value = AppHelper.translate("position_your_face_on_screen");
     } else if (livenessStep.value == LivenessStep.smiling) {
       livenessProgress.value = 0.25;
       statusMessage.value = AppHelper.translate("good_smile_slightly");
     } else if (livenessStep.value == LivenessStep.blinking) {
       livenessProgress.value = 0.50;
-      statusMessage.value = "Tahan... Silakan berkedip.";
+      statusMessage.value = AppHelper.translate("hold_please_blink");
     } else if (livenessStep.value == LivenessStep.holding) {
       livenessProgress.value = 0.75;
-      statusMessage.value = "Sempurna! Buka mata dan tahan wajah Anda...";
+      statusMessage.value = AppHelper.translate("perfect_open_eyes_hold_face");
     } else if (livenessStep.value == LivenessStep.done) {
       livenessProgress.value = 1.0;
       if (!isIdentityMatched) {
-        statusMessage.value = "Liveness sukses. Memastikan identitas...";
+        statusMessage.value = AppHelper.translate("liveness_success_verifying_identity");
       }
     }
   }
@@ -248,7 +248,7 @@ class FaceVerificationController extends GetxController {
     livenessProgress.value = 0.0;
     currentFace.value = null;
     proofImageBytes = null;
-    statusMessage.value = "Posisikan wajah Anda di layar";
+    statusMessage.value = AppHelper.translate("position_your_face_on_screen");
   }
 
   @override

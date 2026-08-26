@@ -41,7 +41,7 @@ class CompetitionRoomLobbyController extends GetxController {
     final code = targetRoomId ?? joinCodeController.text.trim().toUpperCase();
 
     if (code.isEmpty || code.length < 6) {
-      _showCustomDialog(context, 'Invalid Code', 'Masukkan 6 digit kode arena yang valid.');
+      _showCustomDialog(context, AppHelper.translate('invalid_code'), AppHelper.translate('enter_valid_6_digit_arena_code'));
       return;
     }
 
@@ -62,7 +62,7 @@ class CompetitionRoomLobbyController extends GetxController {
         final participantDoc = await transaction.get(participantRef);
 
         if (!roomDoc.exists) {
-          transactionError = 'Arena dengan kode $code tidak ditemukan.';
+          transactionError = AppHelper.translate('arena_with_code_not_found', args: [code]);
           return;
         }
 
@@ -99,11 +99,11 @@ class CompetitionRoomLobbyController extends GetxController {
         final room = StageRoomModel.fromFirestore(roomDoc);
 
         if (room.registrationStatus == RoomRegistrationStatus.locked || room.registrationStatus == RoomRegistrationStatus.approved) {
-          transactionError = 'Pintu masuk Arena ini sudah ditutup (Locked/Approved).';
+          transactionError = AppHelper.translate('arena_entrance_closed');
           return;
         }
         if (room.status != RoomStatus.waiting) {
-          transactionError = 'Pertempuran di Arena ini sudah dimulai atau telah selesai.';
+          transactionError = AppHelper.translate('arena_battle_started_or_finished');
           return;
         }
 
@@ -111,7 +111,7 @@ class CompetitionRoomLobbyController extends GetxController {
         final capacityLimit = room.roomCapacity ?? (isTeamBased ? 2 : 10);
 
         if (currentParticipants.length >= capacityLimit) {
-          transactionError = 'Kapasitas Arena sudah penuh.';
+          transactionError = AppHelper.translate('arena_capacity_full');
           return;
         }
 
@@ -122,12 +122,12 @@ class CompetitionRoomLobbyController extends GetxController {
 
         if (isTeamBased) {
           if (teamData == null) {
-            transactionError = 'Anda belum memiliki regu/tim untuk tahapan ini, atau data regu tidak ditemukan.';
+            transactionError = AppHelper.translate('no_squad_for_this_stage');
             return;
           }
 
           if (teamData.registrationStatus != TeamRegistrationStatus.approved) {
-            transactionError = 'Regu Anda belum di-Approve oleh Admin. Anda belum diizinkan masuk ke Arena.';
+            transactionError = AppHelper.translate('squad_not_approved_yet');
             return;
           }
 
@@ -138,7 +138,7 @@ class CompetitionRoomLobbyController extends GetxController {
         }
 
         if (currentParticipants.any((cp) => cp.participantId == entityId)) {
-          transactionError = isTeamBased ? 'Regu Anda sudah berada di dalam Arena ini.' : 'Anda sudah berada di dalam Arena ini.';
+          transactionError = isTeamBased ? AppHelper.translate('squad_already_in_arena') : AppHelper.translate('you_already_in_arena');
           return;
         }
 
@@ -200,7 +200,7 @@ class CompetitionRoomLobbyController extends GetxController {
 
       if (context.mounted) {
         context.pop();
-        _showCustomDialog(context, 'DEPLOYMENT SUCCESS', 'Berhasil menyusup ke Arena $code.', isSuccess: true);
+        _showCustomDialog(context, AppHelper.translate('deployment_success'), AppHelper.translate('successfully_infiltrated_arena', args: [code]), isSuccess: true);
       }
     } catch (e) {
       if (context.mounted) {

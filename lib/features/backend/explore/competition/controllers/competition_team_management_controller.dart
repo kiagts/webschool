@@ -1,4 +1,4 @@
-import 'dart:async'; // 🔹 Tambahkan import ini untuk StreamSubscription
+import 'dart:async'; // 隼 Tambahkan import ini untuk StreamSubscription
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -31,7 +31,7 @@ class CompetitionTeamManagementController extends GetxController {
 
   final participantsMap = <String, CompetitionParticipantModel>{}.obs;
 
-  // 🔹 Variabel untuk menyimpan subscription agar bisa dibatalkan (mencegah memory leak)
+  // 隼 Variabel untuk menyimpan subscription agar bisa dibatalkan (mencegah memory leak)
   StreamSubscription? _participantsSubscription;
 
   @override
@@ -41,7 +41,7 @@ class CompetitionTeamManagementController extends GetxController {
     _listenToParticipants();
   }
 
-  // 🔹 Membersihkan subscription saat controller dihapus dari memori
+  // 隼 Membersihkan subscription saat controller dihapus dari memori
   @override
   void onClose() {
     _participantsSubscription?.cancel();
@@ -68,14 +68,14 @@ class CompetitionTeamManagementController extends GetxController {
       final bool requirePrev = currentStage.requirePreviousStage ?? false;
       final String? prevStageId = currentStage.prerequisiteStageId;
 
-      // 🔹 Simpan listener ke dalam variabel _participantsSubscription
+      // 隼 Simpan listener ke dalam variabel _participantsSubscription
       _participantsSubscription = dbRefs.competitionParticipantRef(competitionId).snapshots().listen((snapshot) {
         final map = <String, CompetitionParticipantModel>{};
 
         for (var doc in snapshot.docs) {
           final p = CompetitionParticipantModel.fromFirestore(doc);
 
-          // ❌ FILTER STATUS ALIVE DIHAPUS DARI SINI (agar nama anggota yang gugur tetap muncul di regu)
+          // 笶FILTER STATUS ALIVE DIHAPUS DARI SINI (agar nama anggota yang gugur tetap muncul di regu)
           // if (p.survivalStatus != SurvivalStatus.alive) continue;
 
           if (requirePrev && prevStageId != null && prevStageId.isNotEmpty) {
@@ -114,7 +114,7 @@ class CompetitionTeamManagementController extends GetxController {
   List<CompetitionParticipantModel> get unassignedParticipants {
     return participantsMap.values.where((p) {
       final existingTeam = p.assignedTeams?.firstWhereOrNull((t) => t.stageId == stageId);
-      // 🔹 Pastikan hanya menghitung/mengambil peserta yang masih alive untuk unassigned/auto-assign
+      // 隼 Pastikan hanya menghitung/mengambil peserta yang masih alive untuk unassigned/auto-assign
       return existingTeam == null && p.survivalStatus == SurvivalStatus.alive;
     }).toList();
   }
@@ -127,7 +127,7 @@ class CompetitionTeamManagementController extends GetxController {
       });
 
       if (context.mounted) {
-        AppSnackbar.success(context, 'Status regu berhasil diubah.');
+        AppSnackbar.success(context, AppHelper.translate('team_status_successfully_changed'));
       }
     } catch (e) {
       if (context.mounted) {
@@ -155,7 +155,7 @@ class CompetitionTeamManagementController extends GetxController {
       }
 
       if (isAssignedToRoom) {
-        throw Exception('Regu ini sudah ditugaskan ke dalam Arena. Harap keluarkan regu dari Arena terlebih dahulu sebelum membongkarnya.');
+        throw Exception(AppHelper.translate('team_already_assigned_to_arena_remove_first'));
       }
 
       final members = team.memberIds ?? [];
@@ -184,7 +184,7 @@ class CompetitionTeamManagementController extends GetxController {
       });
 
       if (context.mounted) {
-        AppSnackbar.success(context, 'Regu berhasil dibongkar.');
+        AppSnackbar.success(context, AppHelper.translate('team_successfully_disbanded'));
       }
     } catch (e) {
       debugPrint('Error deleting team: $e');
@@ -297,14 +297,14 @@ class CompetitionTeamManagementController extends GetxController {
 
       if (context.mounted) {
         if (teamCount == 1) {
-          AppSnackbar.success(context, '1 Regu berhasil dibentuk.');
+          AppSnackbar.success(context, AppHelper.translate('one_team_successfully_formed'));
         } else {
-          AppSnackbar.success(context, '$teamCount regu berhasil di-generate.');
+          AppSnackbar.success(context, AppHelper.translate('mass_teams_successfully_generated', args: [teamCount.toString()]));
         }
       }
     } catch (e) {
       if (context.mounted) {
-        AppSnackbar.error(context, 'Gagal memproses regu: $e');
+        AppSnackbar.error(context, AppHelper.translate('failed_to_process_team', args: [e.toString()]));
       }
     } finally {
       isLoading.value = false;
@@ -321,7 +321,7 @@ class CompetitionTeamManagementController extends GetxController {
         final partSnap = await transaction.get(participantRef);
         final teamSnap = await transaction.get(teamRef);
 
-        if (!teamSnap.exists) throw Exception('Regu tidak ditemukan');
+        if (!teamSnap.exists) throw Exception(AppHelper.translate('team_not_found'));
         final currentTeamData = CompetitionTeamModel.fromFirestore(teamSnap);
 
         List<String> currentMembers = List.from(currentTeamData.memberIds ?? []);
@@ -351,7 +351,7 @@ class CompetitionTeamManagementController extends GetxController {
       });
 
       if (context.mounted) {
-        AppSnackbar.success(context, 'Peserta dikeluarkan dari regu.');
+        AppSnackbar.success(context, AppHelper.translate('participant_removed_from_team'));
       }
     } catch (e) {
       debugPrint('Error removing member: $e');
@@ -371,7 +371,7 @@ class CompetitionTeamManagementController extends GetxController {
       });
 
       if (context.mounted) {
-        AppSnackbar.success(context, 'Ketua regu diubah.');
+        AppSnackbar.success(context, AppHelper.translate('team_leader_changed'));
       }
     } catch (e) {
       if (context.mounted) {
@@ -389,18 +389,18 @@ class CompetitionTeamManagementController extends GetxController {
         final targetTeamRef = dbRefs.competitionTeamRef(competitionId, stageId).doc(targetTeamId);
         final targetTeamSnap = await transaction.get(targetTeamRef);
 
-        if (!targetTeamSnap.exists) throw Exception('Regu tujuan tidak ditemukan.');
+        if (!targetTeamSnap.exists) throw Exception(AppHelper.translate('destination_team_not_found'));
         final targetTeam = CompetitionTeamModel.fromFirestore(targetTeamSnap);
 
         final currentCount = targetTeam.memberIds?.length ?? 0;
         final maxCapacity = targetTeam.maxMembers ?? 5;
         if (currentCount >= maxCapacity) {
-          throw Exception('Regu penuh.');
+          throw Exception(AppHelper.translate('team_is_full'));
         }
 
         final participantRef = dbRefs.competitionParticipantRef(competitionId).doc(participantId);
         final partSnap = await transaction.get(participantRef);
-        if (!partSnap.exists) throw Exception('Peserta tidak ditemukan.');
+        if (!partSnap.exists) throw Exception(AppHelper.translate('participant_not_found'));
 
         final pData = CompetitionParticipantModel.fromFirestore(partSnap);
         List<ParticipantTeamModel> pTeams = List.from(pData.assignedTeams ?? []);
@@ -408,7 +408,7 @@ class CompetitionTeamManagementController extends GetxController {
         final existingTeamRef = pTeams.firstWhereOrNull((t) => t.stageId == stageId);
 
         if (existingTeamRef != null) {
-          throw Exception('Akses ditolak. Peserta ini sudah bergabung di regu lain.');
+          throw Exception(AppHelper.translate('access_denied_participant_in_other_team'));
         }
 
         List<String> newMembers = List.from(targetTeam.memberIds ?? []);
@@ -443,7 +443,7 @@ class CompetitionTeamManagementController extends GetxController {
       });
 
       if (context.mounted) {
-        AppSnackbar.success(context, 'Peserta ditugaskan.');
+        AppSnackbar.success(context, AppHelper.translate('participant_assigned'));
       }
     } catch (e) {
       debugPrint('Error assigning member: $e');
@@ -464,7 +464,7 @@ class CompetitionTeamManagementController extends GetxController {
 
       if (teamDocs.isEmpty) {
         if (context.mounted) {
-          AppSnackbar.error(context, 'Tidak ada regu untuk diproses.');
+          AppSnackbar.error(context, AppHelper.translate('no_teams_to_process'));
         }
         isLoading.value = false;
         return;
@@ -504,7 +504,7 @@ class CompetitionTeamManagementController extends GetxController {
       });
 
       if (context.mounted) {
-        AppSnackbar.success(context, 'Regu berstatus OPEN dan LOCKED berhasil di-approve.');
+        AppSnackbar.success(context, AppHelper.translate('open_and_locked_teams_approved'));
       }
     } catch (e) {
       if (context.mounted) {
@@ -516,7 +516,7 @@ class CompetitionTeamManagementController extends GetxController {
   }
 
   List<CompetitionParticipantModel> getAllAvailableParticipants() {
-    // 🔹 Filter diletakkan di sini: Hanya Operative yang masih berstatus ALIVE
+    // 隼 Filter diletakkan di sini: Hanya Operative yang masih berstatus ALIVE
     // yang akan muncul di daftar menu "Assign Personnel".
     return participantsMap.values.where((p) => p.survivalStatus == SurvivalStatus.alive).toList();
   }

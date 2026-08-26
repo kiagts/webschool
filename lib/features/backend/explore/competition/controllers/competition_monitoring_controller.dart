@@ -52,10 +52,8 @@ class MonitoringData {
     return result!.totalTimeSeconds - result!.remainingSeconds;
   }
 
-  // 🔹 LOGIKA BARU: Murni mengambil jumlah answers dari Result
   int get answeredCount => result?.answers.length ?? 0;
 
-  // 🔹 LOGIKA BARU: Mengambil totalQuestions yang sudah difilter dari Stage
   int get totalCount => totalQuestions > 0 ? totalQuestions : 1;
 
   double get progress => (answeredCount / totalCount).clamp(0.0, 1.0);
@@ -68,7 +66,6 @@ class MonitoringGroup {
   final List<MonitoringData> members;
   final TeamScoringMethod scoringMethod;
 
-  // State Animasi & Ranking
   int rank = 0;
   int previousRank = 0;
   double previousProgress = 0.0;
@@ -140,7 +137,6 @@ class CompetitionMonitoringController extends GetxController {
     super.onClose();
   }
 
-  // 🔹 FUNGSI HELPER BARU: Penentu Total Soal Berdasarkan Aturan Stage
   int _getStageTotalQuestions(CompetitionStageModel? stageData) {
     if (stageData == null) return 1;
 
@@ -149,10 +145,8 @@ class CompetitionMonitoringController extends GetxController {
 
     int total = 1;
     if (numQ == 0) {
-      // Jika numberOfQuestion 0 atau null -> ambil questionIds.length
       total = qLen;
     } else if (qLen > 0) {
-      // Hanya bandingkan panjang jika array questionIds memang ada isinya
       if (qLen > numQ) {
         total = numQ;
       } else if (qLen < numQ) {
@@ -161,11 +155,9 @@ class CompetitionMonitoringController extends GetxController {
         total = numQ;
       }
     } else {
-      // Jika array questionIds kosong sama sekali, asumsikan total = numberOfQuestion
       total = numQ;
     }
 
-    // Safety fallback untuk menghindari error division by zero di ProgressBar
     return total > 0 ? total : 1;
   }
 
@@ -239,7 +231,6 @@ class CompetitionMonitoringController extends GetxController {
   void setViewMode(String mode) => viewMode.value = mode;
 
   List<MonitoringData> get processedData {
-    // Terapkan Total Soal Final ke Semua Peserta
     final finalTotalQ = _getStageTotalQuestions(stage.value);
 
     List<MonitoringData> combinedData = participants.values.map((p) {
@@ -300,13 +291,13 @@ class CompetitionMonitoringController extends GetxController {
 
     List<MonitoringGroup> result = [];
     tempMap.forEach((key, members) {
-      String title = 'Unassigned / Lobby';
+      String title = AppHelper.translate("unassigned_lobby");
       if (key != 'unassigned') {
         if (viewMode.value == 'team')
-          title = teams[key]?.name ?? 'Squad $key';
+          title = teams[key]?.name ?? AppHelper.translate("squad_name_placeholder", args: [key]);
         else {
           final roomData = members.first.participant.assignedRooms?.firstWhereOrNull((r) => r.roomId == key);
-          title = roomData?.roomName ?? 'Arena / Room $key';
+          title = roomData?.roomName ?? AppHelper.translate("arena_room_placeholder", args: [key]);
         }
       }
 
@@ -501,7 +492,7 @@ class CompetitionMonitoringController extends GetxController {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        "Berikut simulasi kelulusan berdasarkan kriteria: ${s.passingCriteriaType?.name.toUpperCase().replaceAll('_', ' ') ?? 'SCORE'}. Harap tinjau kembali sebelum dikunci ke database.",
+                        AppHelper.translate("passing_simulation_criteria_warning", args: [s.passingCriteriaType?.name.toUpperCase().replaceAll('_', ' ') ?? 'SCORE']),
                         style: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor, height: 1.5),
                       ),
                       const SizedBox(height: 20),
@@ -521,7 +512,7 @@ class CompetitionMonitoringController extends GetxController {
                                 Padding(
                                   padding: const EdgeInsets.only(left: 4, bottom: 8),
                                   child: Text(
-                                    "Memenuhi Syarat (${passedEntities.length} ${s.isTeamBased == true ? 'Regu' : 'Operative'})",
+                                    AppHelper.translate("meet_requirements_count", args: [passedEntities.length.toString(), AppHelper.translate(s.isTeamBased == true ? "squad_label" : "operative_label")]),
                                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: Color(0xFF10B981)),
                                   ),
                                 ),
@@ -530,7 +521,7 @@ class CompetitionMonitoringController extends GetxController {
                                     entity: e,
                                     isPassed: true,
                                     isTeamBased: s.isTeamBased ?? false,
-                                    title: s.isTeamBased == true ? (teams[e.id]?.name ?? 'Squad ${e.id.substring(0, 4)}') : (e.members.first.participant.name ?? 'Anonim'),
+                                    title: s.isTeamBased == true ? (teams[e.id]?.name ?? AppHelper.translate("squad_name_placeholder", args: [e.id.substring(0, 4)])) : (e.members.first.participant.name ?? AppHelper.translate("anonymous")),
                                   ),
                                 ),
                                 const SizedBox(height: 16),
@@ -539,7 +530,7 @@ class CompetitionMonitoringController extends GetxController {
                                 Padding(
                                   padding: const EdgeInsets.only(left: 4, bottom: 8),
                                   child: Text(
-                                    "Tereliminasi (${failedEntities.length} ${s.isTeamBased == true ? 'Regu' : 'Operative'})",
+                                    AppHelper.translate("eliminated_count", args: [failedEntities.length.toString(), AppHelper.translate(s.isTeamBased == true ? "squad_label" : "operative_label")]),
                                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: Color(0xFFEF4444)),
                                   ),
                                 ),
@@ -548,7 +539,7 @@ class CompetitionMonitoringController extends GetxController {
                                     entity: e,
                                     isPassed: false,
                                     isTeamBased: s.isTeamBased ?? false,
-                                    title: s.isTeamBased == true ? (teams[e.id]?.name ?? 'Squad ${e.id.substring(0, 4)}') : (e.members.first.participant.name ?? 'Anonim'),
+                                    title: s.isTeamBased == true ? (teams[e.id]?.name ?? AppHelper.translate("squad_name_placeholder", args: [e.id.substring(0, 4)])) : (e.members.first.participant.name ?? AppHelper.translate("anonymous")),
                                   ),
                                 ),
                               ],
@@ -620,9 +611,9 @@ class CompetitionMonitoringController extends GetxController {
           final nStatus = newStageStatus[uId] ?? ParticipantStageStatus.failed;
 
           if (logIdx != -1) {
-            logs[logIdx] = logs[logIdx].copyWith(status: nStatus, note: 'Evaluated & Finalized by System');
+            logs[logIdx] = logs[logIdx].copyWith(status: nStatus, note: AppHelper.translate("evaluated_finalized_system"));
           } else {
-            logs.add(ParticipantStageLogModel(stageId: stageId, status: nStatus, note: 'Evaluated & Finalized by System'));
+            logs.add(ParticipantStageLogModel(stageId: stageId, status: nStatus, note: AppHelper.translate("evaluated_finalized_system")));
           }
 
           updateOperations[snap.reference] = {
@@ -639,7 +630,7 @@ class CompetitionMonitoringController extends GetxController {
       await _refreshAllLocalParticipants();
       _showSnackBar(context, AppHelper.translate("finalization_applied_successfully"));
     } catch (e) {
-      _showSnackBar(context, 'Gagal melakukan finalisasi: $e', isError: true);
+      _showSnackBar(context, AppHelper.translate("failed_to_finalize", args: [e.toString()]), isError: true);
     } finally {
       isLoading.value = false;
     }
@@ -648,11 +639,11 @@ class CompetitionMonitoringController extends GetxController {
   Future<void> sendParticipantMessage(BuildContext context, String userId, String message) async {
     try {
       String finalMessage = '';
-      if (message.trim().isNotEmpty) finalMessage = '[Commander]: $message';
+      if (message.trim().isNotEmpty) finalMessage = AppHelper.translate("commander_message_prefix", args: [message]);
       await dbRefs.competitionStageResultRef(competitionId, stageId).doc(userId).update({'proctorMessage': finalMessage});
-      _showSnackBar(context, 'Pesan berhasil dikirim.');
+      _showSnackBar(context, AppHelper.translate("message_sent_successfully"));
     } catch (e) {
-      _showSnackBar(context, 'Gagal mengirim pesan: $e', isError: true);
+      _showSnackBar(context, AppHelper.translate("failed_to_send_message", args: [e.toString()]), isError: true);
     }
   }
 
@@ -664,19 +655,19 @@ class CompetitionMonitoringController extends GetxController {
           'status': stageResultStatusRequest(StageResultStatus.playing),
           'proctorMessage': '',
         });
-        _showSnackBar(context, 'Operasi dilanjutkan.');
+        _showSnackBar(context, AppHelper.translate("operation_resumed"));
       } else {
         String finalMessage = '';
-        if (pauseMessage != null && pauseMessage.isNotEmpty) finalMessage = '[Commander]: $pauseMessage';
+        if (pauseMessage != null && pauseMessage.isNotEmpty) finalMessage = AppHelper.translate("commander_message_prefix", args: [pauseMessage]);
         await dbRefs.competitionStageResultRef(competitionId, stageId).doc(result.userId).update({
           'isPaused': true,
           'status': stageResultStatusRequest(StageResultStatus.paused),
           if (finalMessage.isNotEmpty) 'proctorMessage': finalMessage,
         });
-        _showSnackBar(context, 'Operasi dijeda.');
+        _showSnackBar(context, AppHelper.translate("operation_paused"));
       }
     } catch (e) {
-      _showSnackBar(context, 'Gagal menjeda/melanjutkan: $e', isError: true);
+      _showSnackBar(context, AppHelper.translate("failed_pause_resume", args: [e.toString()]), isError: true);
     }
   }
 
@@ -704,7 +695,7 @@ class CompetitionMonitoringController extends GetxController {
       await _refreshLocalParticipant(userId);
       _showSnackBar(context, AppHelper.translate("operation_data_deleted_start_over"));
     } catch (e) {
-      _showSnackBar(context, 'Gagal mereset operasi: $e', isError: true);
+      _showSnackBar(context, AppHelper.translate("failed_reset_operation", args: [e.toString()]), isError: true);
     }
   }
 
@@ -717,7 +708,7 @@ class CompetitionMonitoringController extends GetxController {
         transaction.update(resultRef, {
           'status': stageResultStatusRequest(StageResultStatus.suspended),
           'finishAt': FieldValue.serverTimestamp(),
-          'proctorMessage': 'Misi dihentikan paksa oleh Commander (Pelanggaran).',
+          'proctorMessage': AppHelper.translate("mission_force_stopped_violation"),
         });
 
         if (partSnap.docs.isNotEmpty) {
@@ -727,7 +718,7 @@ class CompetitionMonitoringController extends GetxController {
           List<ParticipantStageLogModel> updatedLogs = List.from(pData.stageLogs ?? []);
           final idx = updatedLogs.indexWhere((log) => log.stageId == stageId);
 
-          final note = 'Suspended in Live Monitoring by Admin.';
+          final note = AppHelper.translate("suspended_live_monitoring_admin");
           if (idx != -1) {
             updatedLogs[idx] = updatedLogs[idx].copyWith(status: ParticipantStageStatus.eliminated, note: note);
           } else {
@@ -739,9 +730,9 @@ class CompetitionMonitoringController extends GetxController {
       });
 
       await _refreshLocalParticipant(userId);
-      _showSnackBar(context, 'Operative berhasil disuspend.');
+      _showSnackBar(context, AppHelper.translate("operative_suspended_successfully"));
     } catch (e) {
-      _showSnackBar(context, 'Gagal melakukan suspend: $e', isError: true);
+      _showSnackBar(context, AppHelper.translate("failed_to_suspend", args: [e.toString()]), isError: true);
     }
   }
 
@@ -754,7 +745,7 @@ class CompetitionMonitoringController extends GetxController {
         transaction.update(resultRef, {
           'status': stageResultStatusRequest(StageResultStatus.submitted),
           'finishAt': FieldValue.serverTimestamp(),
-          'proctorMessage': 'Misi diselesaikan manual oleh Commander.',
+          'proctorMessage': AppHelper.translate("mission_completed_manually_commander"),
         });
 
         if (partSnap.docs.isNotEmpty) {
@@ -764,7 +755,7 @@ class CompetitionMonitoringController extends GetxController {
           List<ParticipantStageLogModel> updatedLogs = List.from(pData.stageLogs ?? []);
           final idx = updatedLogs.indexWhere((log) => log.stageId == stageId);
 
-          final note = 'Marked as Done in Live Monitoring by Admin.';
+          final note = AppHelper.translate("marked_done_live_monitoring");
           if (idx != -1) {
             updatedLogs[idx] = updatedLogs[idx].copyWith(status: ParticipantStageStatus.waiting, note: note);
           } else {
@@ -776,9 +767,9 @@ class CompetitionMonitoringController extends GetxController {
       });
 
       await _refreshLocalParticipant(userId);
-      _showSnackBar(context, 'Operasi ditandai selesai.');
+      _showSnackBar(context, AppHelper.translate("operation_marked_completed"));
     } catch (e) {
-      _showSnackBar(context, 'Gagal menandai selesai: $e', isError: true);
+      _showSnackBar(context, AppHelper.translate("failed_mark_completed", args: [e.toString()]), isError: true);
     }
   }
 
@@ -802,7 +793,7 @@ class CompetitionMonitoringController extends GetxController {
           List<ParticipantStageLogModel> updatedLogs = List.from(pData.stageLogs ?? []);
           final idx = updatedLogs.indexWhere((log) => log.stageId == stageId);
 
-          final note = 'Reactivated in Live Monitoring by Admin.';
+          final note = AppHelper.translate("reactivated_live_monitoring");
           if (idx != -1) {
             updatedLogs[idx] = updatedLogs[idx].copyWith(status: ParticipantStageStatus.in_progress, note: note);
           } else {
@@ -816,7 +807,7 @@ class CompetitionMonitoringController extends GetxController {
       await _refreshLocalParticipant(userId);
       _showSnackBar(context, AppHelper.translate("access_reopened_successfully"));
     } catch (e) {
-      _showSnackBar(context, 'Gagal membuka akses: $e', isError: true);
+      _showSnackBar(context, AppHelper.translate("failed_open_access", args: [e.toString()]), isError: true);
     }
   }
 }
@@ -912,7 +903,7 @@ class _PreviewEntityCardState extends State<_PreviewEntityCard> {
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
-                                  m.participant.name ?? 'Anonim',
+                                  m.participant.name ?? AppHelper.translate("anonymous"),
                                   style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,

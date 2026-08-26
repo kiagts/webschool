@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/models/marketplace/competition/stage_room_model.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart'; // 🔹 Import ditambahkan
 
 class MatchmakingController extends GetxController {
   final String competitionId;
@@ -12,7 +13,7 @@ class MatchmakingController extends GetxController {
   MatchmakingController({required this.competitionId, required this.stageId, required this.participantId});
 
   final currentRoom = Rxn<StageRoomModel>();
-  final matchmakingStatus = 'Initializing secure connection...'.obs;
+  final matchmakingStatus = AppHelper.translate('initializing_secure_connection').obs; // 🔹 Translasi diinisialisasi
   final isError = false.obs;
 
   StreamSubscription? _roomSubscription;
@@ -32,7 +33,7 @@ class MatchmakingController extends GetxController {
   Future<void> startMatchmaking() async {
     isError.value = false;
     try {
-      matchmakingStatus.value = 'Searching for available arenas...';
+      matchmakingStatus.value = AppHelper.translate('searching_for_available_arenas');
 
       // Panggil Cloud Function
       final HttpsCallable callable = FirebaseFunctions.instance.httpsCallable('joinMatchmakingRoom');
@@ -43,7 +44,7 @@ class MatchmakingController extends GetxController {
       });
 
       final String roomId = result.data['roomId'];
-      matchmakingStatus.value = 'Arena located. Awaiting other operatives...';
+      matchmakingStatus.value = AppHelper.translate('arena_located_awaiting_operatives');
 
       // Listen stream
       _roomSubscription = FirebaseFirestore.instance.collection('competitions').doc(competitionId).collection('stages').doc(stageId).collection('rooms').doc(roomId).snapshots().listen((snapshot) {
@@ -53,7 +54,7 @@ class MatchmakingController extends GetxController {
       });
     } catch (e) {
       isError.value = true;
-      matchmakingStatus.value = 'Matchmaking failed: $e';
+      matchmakingStatus.value = AppHelper.translate('matchmaking_failed', args: [e.toString()]);
     }
   }
 }

@@ -542,7 +542,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
     if (isStarting.value) return;
 
     if (!canInteractWithStage) {
-      _showWarning(context, AppHelper.translate("access_denied"), 'Otorisasi ditolak. Anda tidak berhak melakukan deployment di operasi ini.');
+      _showWarning(context, AppHelper.translate("access_denied"), AppHelper.translate('auth_denied_no_deployment_right'));
       return;
     }
 
@@ -559,7 +559,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
 
       if (currentStage.isTeamBased == true && currentTeam != null && currentTeam.teamId != null && currentTeam.teamId!.isNotEmpty) {
         if (fullCurrentTeam.value != null && fullCurrentTeam.value!.registrationStatus != TeamRegistrationStatus.approved) {
-          _showWarning(context, 'Deployment Blocked', 'Otorisasi ditolak. Skuad/Regu Anda belum disetujui (APPROVED) oleh panitia.');
+          _showWarning(context, AppHelper.translate('deployment_blocked'), AppHelper.translate('auth_denied_squad_not_approved'));
           isStarting.value = false;
           return;
         }
@@ -567,7 +567,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
 
       if (currentStage.isMultiplayer == true && currentRoomId != null && currentRoomId.isNotEmpty) {
         if (fullCurrentRoom.value != null && fullCurrentRoom.value!.registrationStatus != RoomRegistrationStatus.approved) {
-          _showWarning(context, 'Deployment Blocked', 'Otorisasi ditolak. Arena pertempuran belum disetujui (APPROVED) oleh panitia.');
+          _showWarning(context, AppHelper.translate('deployment_blocked'), AppHelper.translate('auth_denied_arena_not_approved'));
           isStarting.value = false;
           return;
         }
@@ -579,11 +579,11 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
       final end = currentStage.endDate?.toDate();
 
       if (start != null && now.isBefore(start)) {
-        _showWarning(context, 'Mission Restricted', 'Terminal misi ini belum diotorisasi untuk dibuka.');
+        _showWarning(context, AppHelper.translate('mission_restricted'), AppHelper.translate('mission_terminal_not_authorized_to_open'));
         return;
       }
       if (end != null && now.isAfter(end)) {
-        _showWarning(context, 'Mission Expired', 'Jendela waktu pengerjaan untuk operasi ini telah ditutup.');
+        _showWarning(context, AppHelper.translate('mission_expired'), AppHelper.translate('operation_time_window_closed'));
         return;
       }
 
@@ -616,7 +616,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
       if (currentStage.isMultiplayer == true && currentStage.roomAssignmentMethod == RoomAssignmentMethod.auto) {
         if (currentRoomId == null || currentRoomId.isEmpty) {
           if (currentStage.isTeamBased == true && !isLeader) {
-            _showWarning(context, 'Deployment Blocked', 'Hanya Ketua Regu yang berhak mencari atau membuat Arena baru.');
+            _showWarning(context, AppHelper.translate('deployment_blocked'), AppHelper.translate('only_squad_leader_can_search_or_create_arena'));
             isStarting.value = false;
             return;
           }
@@ -650,7 +650,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
             createNewRoomFlag = true;
             targetRoomIdToJoin = dbRefs.publicStageRoomRef(competitionId, stageId).doc().id;
           } else {
-            _showWarning(context, 'Arena Penuh', 'Kapasitas maksimal Arena untuk tahap ini telah tercapai ($maxRooms ruangan). Silakan tunggu ronde berikutnya.');
+            _showWarning(context, AppHelper.translate('arena_full'), AppHelper.translate('max_arena_capacity_reached_wait_next_round', args: [maxRooms.toString()]));
             return;
           }
         }
@@ -659,7 +659,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
       if (currentStage.isTeamBased == true) {
         if (currentStage.teamAssignmentMethod == TeamAssignmentMethod.self_select) {
           if (currentTeam == null || currentTeam.teamId == null || currentTeam.teamId!.isEmpty) {
-            _showWarning(context, 'Deployment Blocked', 'Misi ini mewajibkan formasi regu. Silakan bergabung atau buat tim terlebih dahulu melalui panel SQUAD STATUS.');
+            _showWarning(context, AppHelper.translate('deployment_blocked'), AppHelper.translate('mission_requires_squad_formation'));
             return;
           }
         } else {
@@ -678,7 +678,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
 
       await FirebaseFirestore.instance.runTransaction((transaction) async {
         final partSnap = await transaction.get(participantDocRef);
-        if (!partSnap.exists) throw Exception('Sistem gagal memverifikasi identitas profil peserta Anda.');
+        if (!partSnap.exists) throw Exception(AppHelper.translate('system_failed_to_verify_participant_identity'));
 
         DocumentSnapshot? targetRoomSnap;
         if (currentStage.isMultiplayer == true && requiresAutoMatchmaking && targetRoomIdToJoin != null && !createNewRoomFlag) {
@@ -710,12 +710,12 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
         final pData = CompetitionParticipantModel.fromFirestore(partSnap);
 
         if (pData.survivalStatus == SurvivalStatus.eliminated) {
-          throw Exception('Akses ditolak. Anda telah tereliminasi secara global.');
+          throw Exception(AppHelper.translate('access_denied_globally_eliminated'));
         }
 
         final currentLog = pData.stageLogs?.firstWhereOrNull((log) => log.stageId == stageId);
         if (currentLog != null && (currentLog.status == ParticipantStageStatus.passed || currentLog.status == ParticipantStageStatus.failed || currentLog.status == ParticipantStageStatus.eliminated || currentLog.status == ParticipantStageStatus.waiting)) {
-          throw Exception('Operasi diblokir. Anda sudah menyelesaikan sesi pada terminal misi ini.');
+          throw Exception(AppHelper.translate('operation_blocked_session_completed'));
         }
 
         String? finalRoomName;
@@ -726,7 +726,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
         if (currentStage.isMultiplayer == true) {
           if (currentStage.roomAssignmentMethod == RoomAssignmentMethod.self_select) {
             if (currentRoomId == null || currentRoomId.isEmpty) {
-              throw Exception('Misi ini mewajibkan Anda untuk memasuki Arena secara mandiri. Silakan join/buat Arena pada panel ARENA STATUS.');
+              throw Exception(AppHelper.translate('mission_requires_manual_arena_entry'));
             }
           } else if (requiresAutoMatchmaking && targetRoomIdToJoin != null) {
             roomDocRefTarget = dbRefs.publicStageRoomRef(competitionId, stageId).doc(targetRoomIdToJoin);
@@ -774,19 +774,19 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
               ).toFirestore();
             } else {
               if (targetRoomSnap == null || !targetRoomSnap.exists) {
-                throw Exception('Arena tujuan tidak ditemukan.');
+                throw Exception(AppHelper.translate('destination_arena_not_found'));
               }
               final roomData = StageRoomModel.fromFirestore(targetRoomSnap);
               finalRoomName = roomData.roomName;
 
               if (roomData.registrationStatus == RoomRegistrationStatus.locked || roomData.registrationStatus == RoomRegistrationStatus.approved) {
-                throw Exception('Arena $targetRoomIdToJoin sudah dikunci secara otomatis atau oleh Admin. Harap deploy ulang untuk matchmaking baru.');
+                throw Exception(AppHelper.translate('arena_locked_automatically_or_by_admin', args: [targetRoomIdToJoin!]));
               }
 
               final currentParticipants = roomData.participants ?? [];
 
               if (currentParticipants.length >= capacityLimit && !currentParticipants.any((cp) => cp.participantId == entityId)) {
-                throw Exception('Arena tujuan sudah terisi penuh saat Anda mencoba masuk. Silakan deploy ulang.');
+                throw Exception(AppHelper.translate('destination_arena_full_please_redeploy'));
               }
 
               if (!currentParticipants.any((cp) => cp.participantId == entityId)) {
@@ -890,7 +890,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
     } catch (e) {
       debugPrint('Start execution error: $e');
       if (context.mounted) {
-        _showWarning(context, 'Deployment Failed', e.toString().replaceAll('Exception: ', ''));
+        _showWarning(context, AppHelper.translate('deployment_failed'), e.toString().replaceAll('Exception: ', ''));
       }
     } finally {
       isStarting.value = false;
@@ -1039,13 +1039,13 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                           const SizedBox(height: 20),
 
                           Text(
-                            isApproved ? 'SQUAD SYNCHRONIZATION' : 'AWAITING ADMIN APPROVAL',
+                            isApproved ? AppHelper.translate('squad_synchronization') : AppHelper.translate('awaiting_admin_approval'),
                             textAlign: TextAlign.center,
                             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: textColor, letterSpacing: 1.0),
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            isApproved ? 'Menunggu konfirmasi deployment dari seluruh personel regu...' : 'Regu Anda telah terbentuk. Menunggu otorisasi panitia sebelum bertempur.',
+                            isApproved ? AppHelper.translate('waiting_for_deployment_confirmation_from_all_squad_personnel') : AppHelper.translate('squad_formed_waiting_for_committee_authorization'),
                             textAlign: TextAlign.center,
                             style: TextStyle(fontSize: 10, color: mutedColor, height: 1.5),
                           ),
@@ -1056,7 +1056,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                               return SizedBox(
                                 height: 80,
                                 child: Center(
-                                  child: Text(AppHelper.translate("establishing_link"), style: TextStyle(color: Colors.grey, fontSize: 10)),
+                                  child: Text(AppHelper.translate("establishing_link"), style: const TextStyle(color: Colors.grey, fontSize: 10)),
                                 ),
                               );
                             }
@@ -1154,14 +1154,14 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                                     ),
                                     child: Column(
                                       children: [
-                                        const Row(
+                                        Row(
                                           children: [
-                                            Icon(Remix.error_warning_fill, color: Color(0xFFF59E0B), size: 16),
-                                            SizedBox(width: 8),
+                                            const Icon(Remix.error_warning_fill, color: Color(0xFFF59E0B), size: 16),
+                                            const SizedBox(width: 8),
                                             Expanded(
                                               child: Text(
-                                                "Status PENDING: Aplikasi di-minimize. Anda tidak akan ditarik ke dalam pertempuran otomatis.",
-                                                style: TextStyle(fontSize: 10, color: Color(0xFFF59E0B), fontWeight: FontWeight.w600),
+                                                AppHelper.translate("pending_status_app_minimized_no_auto_pull"),
+                                                style: const TextStyle(fontSize: 10, color: Color(0xFFF59E0B), fontWeight: FontWeight.w600),
                                               ),
                                             ),
                                           ],
@@ -1181,9 +1181,9 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                                             child: Row(
                                               mainAxisAlignment: MainAxisAlignment.center,
                                               children: [
-                                                Icon(Remix.refresh_line, size: 14),
-                                                SizedBox(width: 8),
-                                                Text(AppHelper.translate("restart_to_ready"), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.0)),
+                                                const Icon(Remix.refresh_line, size: 14),
+                                                const SizedBox(width: 8),
+                                                Text(AppHelper.translate("restart_to_ready"), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.0)),
                                               ],
                                             ),
                                           ),
@@ -1223,23 +1223,23 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                                       child: Row(
                                         mainAxisAlignment: MainAxisAlignment.center,
                                         children: [
-                                          Icon(Remix.rocket_line, size: 16),
-                                          SizedBox(width: 8),
-                                          Text(AppHelper.translate("force_deploy"), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.0)),
+                                          const Icon(Remix.rocket_line, size: 16),
+                                          const SizedBox(width: 8),
+                                          Text(AppHelper.translate("force_deploy"), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.0)),
                                         ],
                                       ),
                                     ),
                                   ),
                                   const SizedBox(height: 8),
                                   Text(
-                                    'Klik tombol di atas untuk masuk duluan (Khusus Leader).',
+                                    AppHelper.translate('click_button_above_to_enter_first_leader_only'),
                                     textAlign: TextAlign.center,
                                     style: TextStyle(fontSize: 9, color: mutedColor),
                                   ),
                                 ] else if (!isLeader && amIStillReady && isApproved && readyCount < memberIds.length && !amIPending) ...[
                                   const SizedBox(height: 16),
                                   Text(
-                                    'Menunggu Leader untuk memulai Force Deploy atau menunggu rekan lain siap...',
+                                    AppHelper.translate('waiting_for_leader_to_force_deploy_or_others_to_be_ready'),
                                     textAlign: TextAlign.center,
                                     style: TextStyle(fontSize: 10, color: mutedColor, fontStyle: FontStyle.italic),
                                   ),
@@ -1260,7 +1260,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                               onPressed: () {
                                 _cancelDeploymentSync(dialogCtx);
                               },
-                              child: Text(AppHelper.translate("abort_deployment"), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.0)),
+                              child: Text(AppHelper.translate("abort_deployment"), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.0)),
                             ),
                           ),
                         ],
@@ -1381,7 +1381,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                           const SizedBox(height: 24),
 
                           Text(
-                            room.registrationStatus == RoomRegistrationStatus.locked ? 'AWAITING ADMIN APPROVAL' : 'ARENA MATCHMAKING',
+                            room.registrationStatus == RoomRegistrationStatus.locked ? AppHelper.translate('awaiting_admin_approval') : AppHelper.translate('arena_matchmaking'),
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 16,
@@ -1392,7 +1392,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            room.registrationStatus == RoomRegistrationStatus.locked ? 'Arena terkunci. Menunggu otorisasi panitia untuk memulai pertempuran...' : 'SCANNING COMBAT GRID...',
+                            room.registrationStatus == RoomRegistrationStatus.locked ? AppHelper.translate('arena_locked_waiting_for_committee_authorization') : AppHelper.translate('scanning_combat_grid'),
                             textAlign: TextAlign.center,
                             style: TextStyle(fontSize: 10, color: room.registrationStatus == RoomRegistrationStatus.locked ? mutedColor : neonCyan, fontWeight: FontWeight.w700, letterSpacing: 1.0, height: 1.5),
                           ),
@@ -1412,7 +1412,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(
-                                      'DETECTED ENTITIES',
+                                      AppHelper.translate('detected_entities'),
                                       style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: mutedColor, letterSpacing: 1.0),
                                     ),
                                     Container(
@@ -1458,7 +1458,8 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                                           ),
                                         ),
                                         if (isMe)
-                                          Text(AppHelper.translate("you_caps"),
+                                          Text(
+                                            AppHelper.translate("you_caps"),
                                             style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: neonCyan, letterSpacing: 1.0),
                                           ),
                                       ],
@@ -1475,7 +1476,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                                         SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 1.5, color: mutedColor)),
                                         const SizedBox(width: 10),
                                         Text(
-                                          'AWAITING SIGNAL...',
+                                          AppHelper.translate('awaiting_signal'),
                                           style: TextStyle(fontSize: 10, fontStyle: FontStyle.italic, color: mutedColor, letterSpacing: 0.5),
                                         ),
                                       ],
@@ -1502,14 +1503,14 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                                 ),
                                 child: Column(
                                   children: [
-                                    const Row(
+                                    Row(
                                       children: [
-                                        Icon(Remix.error_warning_fill, color: Color(0xFFF59E0B), size: 16),
-                                        SizedBox(width: 8),
+                                        const Icon(Remix.error_warning_fill, color: Color(0xFFF59E0B), size: 16),
+                                        const SizedBox(width: 8),
                                         Expanded(
                                           child: Text(
-                                            "Status PENDING: Aplikasi di-minimize. Anda tidak akan ditarik ke dalam pertempuran otomatis.",
-                                            style: TextStyle(fontSize: 10, color: Color(0xFFF59E0B), fontWeight: FontWeight.w600),
+                                            AppHelper.translate("pending_status_app_minimized_no_auto_pull"),
+                                            style: const TextStyle(fontSize: 10, color: Color(0xFFF59E0B), fontWeight: FontWeight.w600),
                                           ),
                                         ),
                                       ],
@@ -1529,9 +1530,9 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                                         child: Row(
                                           mainAxisAlignment: MainAxisAlignment.center,
                                           children: [
-                                            Icon(Remix.refresh_line, size: 14),
-                                            SizedBox(width: 8),
-                                            Text(AppHelper.translate("restart_to_ready"), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.0)),
+                                            const Icon(Remix.refresh_line, size: 14),
+                                            const SizedBox(width: 8),
+                                            Text(AppHelper.translate("restart_to_ready"), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.0)),
                                           ],
                                         ),
                                       ),
@@ -1556,7 +1557,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                               onPressed: () {
                                 _cancelDeploymentSync(dialogCtx);
                               },
-                              child: Text(AppHelper.translate("abort_sequence"), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
+                              child: Text(AppHelper.translate("abort_sequence"), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
                             ),
                           ),
                         ],
@@ -1644,7 +1645,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
       if (dialogCtx != null && Navigator.canPop(dialogCtx)) {
         Navigator.pop(dialogCtx);
       }
-      if (screenContext.mounted) _showWarning(screenContext, 'Initialization Failed', e.toString());
+      if (screenContext.mounted) _showWarning(screenContext, AppHelper.translate('initialization_failed'), e.toString());
     }
   }
 
@@ -1691,7 +1692,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
                       onPressed: () => Navigator.pop(ctx),
-                      child: Text(AppHelper.translate("dismiss"), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                      child: Text(AppHelper.translate("dismiss"), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
                     ),
                   ),
                 ],

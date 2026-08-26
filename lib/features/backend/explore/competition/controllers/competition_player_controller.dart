@@ -85,8 +85,8 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
       _lastControllerViolationTime = now;
       showWarningDialog(
         'APP_SWITCH',
-        'Aktivitas Mencurigakan',
-        'Dilarang melakukan aktivitas di luar terminal misi selama deployment berlangsung. Pelanggaran berulang akan mengeliminasi Anda secara otomatis.',
+        AppHelper.translate("suspicious_activity_title"),
+        AppHelper.translate("mission_terminal_violation_warning"),
       );
     }
   }
@@ -106,7 +106,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
         activeResult.value = CompetitionStageResultModel.fromFirestore(resQuery.docs.first);
         listAnswer.value = [...(activeResult.value?.answers ?? [])];
       } else {
-        throw Exception("Sesi ujian tidak ditemukan.");
+        throw Exception(AppHelper.translate("exam_session_not_found"));
       }
 
       List<String> qIds = activeResult.value!.questionIds.map((e) => e.toString()).toList();
@@ -128,7 +128,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
     } catch (e) {
       loading.value = false;
       if (_globalContext != null) {
-        AppSnackbar.error(_globalContext!, 'Initial sequence failed: $e');
+        AppSnackbar.error(_globalContext!, AppHelper.translate("initial_sequence_failed", args: [e.toString()]));
         await Future.delayed(const Duration(seconds: 2));
         if (_globalContext!.canPop()) _globalContext!.pop();
       }
@@ -161,7 +161,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
         if (!isSubmitting.value && (updated.status == StageResultStatus.submitted || updated.status == StageResultStatus.auto_submitted || updated.status == StageResultStatus.suspended)) {
           timer?.cancel();
           if (_globalContext != null) {
-            AppSnackbar.error(_globalContext!, "Sesi dihentikan oleh sistem/pengawas.");
+            AppSnackbar.error(_globalContext!, AppHelper.translate("session_stopped_by_system"));
             if (_globalContext!.canPop()) _globalContext!.pop();
           }
         }
@@ -298,7 +298,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
     final tolerance = stage.value?.suspiciousTolerance ?? 0;
     final userAttempted = activeResult.value?.suspiciousAttempts ?? 0;
 
-    await _logViolation('APP_SWITCH', 'Operative keluar dari antarmuka terminal misi.');
+    await _logViolation('APP_SWITCH', AppHelper.translate("operative_left_terminal_interface"));
 
     if (tolerance < 1) return;
 
@@ -400,7 +400,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
                         warningDialogOpen.value = false;
                         if (onDialogClosed != null) onDialogClosed();
                       },
-                      child: Text(AppHelper.translate("i_understand"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, letterSpacing: 0.5)),
+                      child: Text(AppHelper.translate("i_understand"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, letterSpacing: 0.5)),
                     ),
                   ),
                 ],
@@ -517,7 +517,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
     } catch (e) {
       debugPrint('Error submit: $e');
       isSubmitting.value = false;
-      if (_globalContext != null) AppSnackbar.error(_globalContext!, 'Failed to transmit data: $e');
+      if (_globalContext != null) AppSnackbar.error(_globalContext!, AppHelper.translate("failed_to_transmit_data", args: [e.toString()]));
     }
   }
 
@@ -537,19 +537,19 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
     if (status == ParticipantStageStatus.passed) {
       color = const Color(0xFF10B981);
       icon = EvaIcons.checkmarkCircle2;
-      title = 'MISSION ACCOMPLISHED';
-      message = 'You secured a score of $displayScore%.';
+      title = AppHelper.translate("mission_accomplished_caps");
+      message = AppHelper.translate("secured_score_message", args: [displayScore.toString()]);
     } else if (status == ParticipantStageStatus.failed) {
       color = const Color(0xFFE56A63);
       icon = EvaIcons.closeCircle;
-      title = 'MISSION FAILED';
-      message = 'You secured a score of $displayScore%.';
+      title = AppHelper.translate("mission_failed_caps");
+      message = AppHelper.translate("secured_score_message", args: [displayScore.toString()]);
     } else {
       // Menangani status 'waiting' (Untuk mode kuota/arena)
       color = const Color(0xFFF59E0B); // Amber / Orange
       icon = EvaIcons.clockOutline;
-      title = 'AWAITING EVALUATION';
-      message = 'You secured a score of $displayScore%. The final ranking evaluation is in progress.';
+      title = AppHelper.translate("awaiting_evaluation_caps");
+      message = AppHelper.translate("secured_score_evaluating_message", args: [displayScore.toString()]);
     }
 
     showDialog(
@@ -606,7 +606,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
                           Navigator.pop(ctx);
                           if (_globalContext!.canPop()) _globalContext!.pop();
                         },
-                        child: Text(AppHelper.translate("return_to_hub"), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, letterSpacing: 1.0)),
+                        child: Text(AppHelper.translate("return_to_hub"), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, letterSpacing: 1.0)),
                       ),
                     ),
                   ],

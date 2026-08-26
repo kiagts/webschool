@@ -19,7 +19,7 @@ class FaceRegistrationController extends GetxController {
   // --- Observables State ---
   var isReady = false.obs;
   var currentStep = RegStep.positioning.obs;
-  var statusMessage = "Menyiapkan AI...".obs;
+  var statusMessage = AppHelper.translate("preparing_ai").obs;
   var livenessProgress = 0.0.obs;
   var hasError = false.obs;
 
@@ -53,7 +53,7 @@ class FaceRegistrationController extends GetxController {
       _startRegistrationStream();
     } catch (e) {
       hasError.value = true;
-      statusMessage.value = "Error Kamera/AI: $e";
+      statusMessage.value = AppHelper.translate("camera_ai_error", args: [e.toString()]);
     }
   }
 
@@ -62,7 +62,7 @@ class FaceRegistrationController extends GetxController {
     livenessProgress.value = 0.0;
     _lockedTrackingId = null;
     _holdingFrameCount = 0;
-    statusMessage.value = "Posisikan wajah tepat di dalam frame oval";
+    statusMessage.value = AppHelper.translate("position_face_in_oval");
   }
 
   void _startRegistrationStream() {
@@ -88,7 +88,7 @@ class FaceRegistrationController extends GetxController {
         } else if (_lockedTrackingId != null && face.trackingId != _lockedTrackingId) {
           // Ada wajah yang ditukar di tengah proses pendaftaran!
           _resetState();
-          statusMessage.value = "Pergantian wajah terdeteksi! Mengulang dari awal...";
+          statusMessage.value = AppHelper.translate("face_swap_detected_restarting");
           _isProcessingFrame = false;
           return;
         }
@@ -101,19 +101,19 @@ class FaceRegistrationController extends GetxController {
             if (face.headEulerAngleY! > -10 && face.headEulerAngleY! < 10 && face.headEulerAngleX! > -10 && face.headEulerAngleX! < 10) {
               _moveToNextStep(RegStep.smiling, AppHelper.translate("good_smile_slightly_short"), 0.25);
             } else {
-              statusMessage.value = "Tatap lurus dan posisikan ke tengah";
+              statusMessage.value = AppHelper.translate("look_straight_position_center");
             }
             break;
 
           case RegStep.smiling:
             if (face.smilingProbability != null && face.smilingProbability! > 0.5) {
-              _moveToNextStep(RegStep.blinking, "Tahan... Sekarang silakan berkedip", 0.50);
+              _moveToNextStep(RegStep.blinking, AppHelper.translate("hold_now_blink"), 0.50);
             }
             break;
 
           case RegStep.blinking:
             if (face.leftEyeOpenProbability != null && face.leftEyeOpenProbability! < 0.2 && face.rightEyeOpenProbability != null && face.rightEyeOpenProbability! < 0.2) {
-              _moveToNextStep(RegStep.holding, "Sempurna! Buka mata dan tahan posisi...", 0.75);
+              _moveToNextStep(RegStep.holding, AppHelper.translate("perfect_open_eyes_hold_position"), 0.75);
             }
             break;
 
@@ -128,14 +128,14 @@ class FaceRegistrationController extends GetxController {
               // Wajib diam selama 5 frame untuk menghindari motion blur
               if (_holdingFrameCount >= 5) {
                 livenessProgress.value = 1.0;
-                statusMessage.value = "Menyimpan data biometrik...";
+                statusMessage.value = AppHelper.translate("saving_biometric_data");
                 currentStep.value = RegStep.processing;
 
                 await _extractFaceAndFinish(image, face);
               }
             } else {
               _holdingFrameCount = 0; // Reset jika goyang/merem
-              statusMessage.value = "Tahan... Pastikan mata terbuka dan diam.";
+              statusMessage.value = AppHelper.translate("hold_keep_eyes_open_still");
             }
             break;
 
@@ -200,11 +200,11 @@ class FaceRegistrationController extends GetxController {
 
     try {
       isReady.value = false;
-      statusMessage.value = "Mengganti lensa kamera...";
+      statusMessage.value = AppHelper.translate("switching_camera_lens");
 
       final cameras = await availableCameras();
       if (cameras.length < 2) {
-        statusMessage.value = "Hanya 1 kamera yang tersedia";
+        statusMessage.value = AppHelper.translate("only_one_camera_available");
         isReady.value = true;
         return;
       }
@@ -230,7 +230,7 @@ class FaceRegistrationController extends GetxController {
       _resetState();
       isReady.value = true;
     } catch (e) {
-      statusMessage.value = "Gagal mengganti kamera: $e";
+      statusMessage.value = AppHelper.translate("failed_to_switch_camera", args: [e.toString()]);
       isReady.value = true;
     }
   }

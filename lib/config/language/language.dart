@@ -12,8 +12,10 @@ class Language {
     return <Language>[
       Language(1, "🇬🇧", "English", "en"),
       Language(2, "🇮🇩", "Indonesia", "id"),
-      Language(3, "🇸🇦", "Arabic", "ar"),
-      Language(4, "🇫🇷", "French", "fr"),
+      //Language(3, "🇲🇾", "Malaysia", "ms"),
+
+      // Language(4, "🇸🇦", "Arabic", "ar"),
+      // Language(5, "🇫🇷", "French", "fr"),
     ];
   }
 

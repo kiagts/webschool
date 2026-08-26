@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import 'package:skulhub/utils/isolate/frame_request.dart';
 import 'package:skulhub/utils/isolate/isolate_helper.dart';
@@ -24,7 +25,7 @@ class FastFaceVerificationController extends GetxController {
   final IsolateHelper isolateHelper = IsolateHelper();
 
   var isReady = false.obs;
-  var statusMessage = "Memindai wajah...".obs;
+  var statusMessage = AppHelper.translate("scanning_face").obs;
   var verificationStatus = FastVerifStatus.processing.obs;
 
   late RxBool isFrontCamera;
@@ -61,7 +62,7 @@ class FastFaceVerificationController extends GetxController {
       isReady.value = true;
       _startStream();
     } catch (e) {
-      statusMessage.value = "Error kamera: $e";
+      statusMessage.value = AppHelper.translate("camera_error", args: [e.toString()]);
     }
   }
 

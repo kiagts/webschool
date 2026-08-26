@@ -36,7 +36,6 @@ class CompetitionDetailController extends GetxController {
   final isRegistering = false.obs;
   final hasRegistered = false.obs;
 
-  // 🔹 Menyimpan semua subscription untuk di-dispose agar tidak memory leak
   StreamSubscription? _participantSubscription;
   StreamSubscription? _competitionSubscription;
   StreamSubscription? _stagesSubscription;
@@ -49,7 +48,6 @@ class CompetitionDetailController extends GetxController {
 
   @override
   void onClose() {
-    // 🔹 Batalkan semua langganan stream saat controller dihancurkan
     _participantSubscription?.cancel();
     _competitionSubscription?.cancel();
     _stagesSubscription?.cancel();
@@ -59,20 +57,16 @@ class CompetitionDetailController extends GetxController {
   Future<void> _initializeData() async {
     isLoading.value = true;
 
-    // Tarik data statis (popular competitions)
     await fetchPopularCompetitions();
 
-    // 🔹 Mulai mendengarkan (listen) perubahan data secara real-time
     _listenToCompetitionDetail();
     _listenToStages();
     _listenToCurrentParticipant();
 
-    // Beri sedikit jeda agar listener sempat memuat data pertama kali
     await Future.delayed(const Duration(milliseconds: 300));
     isLoading.value = false;
   }
 
-  // 🔹 1. Listener untuk Status Kepesertaan
   void _listenToCurrentParticipant() {
     if (userId == null) return;
 
@@ -98,7 +92,6 @@ class CompetitionDetailController extends GetxController {
         );
   }
 
-  // 🔹 2. Listener untuk Detail Kompetisi (Reaktif terhadap Perubahan Kuota/Total Registered)
   void _listenToCompetitionDetail() {
     _competitionSubscription?.cancel();
     _competitionSubscription = dbRefs.publicCompetitionRef
@@ -116,7 +109,6 @@ class CompetitionDetailController extends GetxController {
         );
   }
 
-  // 🔹 3. Listener untuk Daftar Stages (Jika admin menambah/mengubah stage secara real-time)
   void _listenToStages() {
     _stagesSubscription?.cancel();
     _stagesSubscription = dbRefs
@@ -210,11 +202,13 @@ class CompetitionDetailController extends GetxController {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(AppHelper.translate("arena_terminal"),
+                                    Text(
+                                      AppHelper.translate("arena_terminal"),
                                       style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: 0.5, color: textColor),
                                     ),
                                     const SizedBox(height: 2),
-                                    Text(AppHelper.translate("system_initialized_select_stage"),
+                                    Text(
+                                      AppHelper.translate("system_initialized_select_stage"),
                                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: subTextColor),
                                     ),
                                   ],
@@ -301,7 +295,7 @@ class CompetitionDetailController extends GetxController {
                                           ),
                                           const SizedBox(height: 6),
                                           Text(
-                                            stage.title ?? 'Unknown Stage',
+                                            stage.title ?? AppHelper.translate("unknown_stage"),
                                             style: TextStyle(
                                               fontSize: 13,
                                               fontWeight: FontWeight.w600,
@@ -316,7 +310,7 @@ class CompetitionDetailController extends GetxController {
                                               Icon(Remix.time_line, size: 10, color: subTextColor),
                                               const SizedBox(width: 4),
                                               Text(
-                                                stage.startDate != null ? DateFormat('dd MMM, HH:mm').format(stage.startDate!.toDate()) : 'TBA',
+                                                stage.startDate != null ? DateFormat('dd MMM, HH:mm').format(stage.startDate!.toDate()) : AppHelper.translate("tba_fallback"),
                                                 style: TextStyle(fontSize: 10, fontWeight: FontWeight.w400, color: subTextColor),
                                               ),
                                             ],
@@ -335,7 +329,7 @@ class CompetitionDetailController extends GetxController {
                                           borderRadius: BorderRadius.circular(8),
                                         ),
                                         child: Text(
-                                          isLocked ? 'VIEW' : 'ENTER',
+                                          isLocked ? AppHelper.translate("view_caps") : AppHelper.translate("enter_caps"),
                                           style: TextStyle(
                                             fontWeight: FontWeight.w600,
                                             fontSize: 11,
@@ -444,7 +438,7 @@ class CompetitionDetailController extends GetxController {
     final comp = competition.value;
 
     if (user == null || user.id == null) {
-      showFuturisticDialog(context: context, title: AppHelper.translate("access_denied"), message: 'You must be logged in to join this competition.', isSuccess: false);
+      showFuturisticDialog(context: context, title: AppHelper.translate("access_denied"), message: AppHelper.translate("must_be_logged_in_to_join"), isSuccess: false);
       return;
     }
 
@@ -454,7 +448,12 @@ class CompetitionDetailController extends GetxController {
     if (comp.targetAudience != null && comp.targetAudience!.isNotEmpty) {
       final isAllowed = comp.targetAudience!.any((audience) => audience.toLowerCase() == userRole.toLowerCase());
       if (!isAllowed) {
-        showFuturisticDialog(context: context, title: 'Registration Failed', message: 'This competition is exclusively tailored and not available for your role (${userRole.capitalizeFirst}).', isSuccess: false);
+        showFuturisticDialog(
+          context: context,
+          title: AppHelper.translate("registration_failed_title"),
+          message: AppHelper.translate("competition_exclusive_role_warning", args: [userRole.capitalizeFirst ?? ""]),
+          isSuccess: false,
+        );
         return;
       }
     }
@@ -463,13 +462,13 @@ class CompetitionDetailController extends GetxController {
       final userSchoolId = user.schoolId;
       final allowedSchools = comp.allowedSchoolIds ?? [];
       if (userSchoolId == null || !allowedSchools.contains(userSchoolId)) {
-        showFuturisticDialog(context: context, title: 'Restricted Event', message: 'This competition is highly restricted and not available for your institution.', isSuccess: false);
+        showFuturisticDialog(context: context, title: AppHelper.translate("restricted_event_title"), message: AppHelper.translate("competition_restricted_institution_warning"), isSuccess: false);
         return;
       }
     }
 
     if (hasRegistered.value) {
-      showFuturisticDialog(context: context, title: AppHelper.translate("already_registered"), message: 'You are already registered and ready for this competition.', isSuccess: true);
+      showFuturisticDialog(context: context, title: AppHelper.translate("already_registered"), message: AppHelper.translate("already_registered_ready_competition"), isSuccess: true);
       return;
     }
 
@@ -499,14 +498,14 @@ class CompetitionDetailController extends GetxController {
 
       await FirebaseFirestore.instance.runTransaction((transaction) async {
         final compDoc = await transaction.get(compRef);
-        if (!compDoc.exists) throw Exception("Competition no longer exists.");
+        if (!compDoc.exists) throw Exception(AppHelper.translate("competition_no_longer_exists"));
 
         final compData = PublicCompetitionModel.fromFirestore(compDoc);
         final maxParts = compData.maxParticipants ?? 0;
         final currentReg = compData.totalRegistered ?? 0;
 
         if (maxParts > 0 && currentReg >= maxParts) {
-          throw Exception("Registration failed. The quota is already full.");
+          throw Exception(AppHelper.translate("registration_failed_quota_full"));
         }
 
         transaction.set(participantRef, participant.toFirestore());
@@ -516,21 +515,18 @@ class CompetitionDetailController extends GetxController {
         });
       });
 
-      // 🔹 Tidak ada lagi update competition secara lokal karena _listenToCompetitionDetail()
-      // yang akan mendeteksi peningkatan jumlah pendaftar secara real-time.
-
       if (context.mounted) {
         showFuturisticDialog(
           context: context,
-          title: 'Registration Successful!',
-          message: 'Welcome aboard! You are officially registered for this competition.',
+          title: AppHelper.translate("registration_successful_title"),
+          message: AppHelper.translate("welcome_officially_registered"),
           isSuccess: true,
         );
       }
     } catch (e) {
       debugPrint('Registration failed: $e');
       if (context.mounted) {
-        showFuturisticDialog(context: context, title: 'Registration Failed', message: e.toString().replaceAll('Exception: ', ''), isSuccess: false);
+        showFuturisticDialog(context: context, title: AppHelper.translate("registration_failed_title"), message: e.toString().replaceAll('Exception: ', ''), isSuccess: false);
       }
     } finally {
       isRegistering.value = false;

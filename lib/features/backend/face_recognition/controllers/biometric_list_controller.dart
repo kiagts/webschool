@@ -138,7 +138,7 @@ class BiometricListController extends GetxController {
           _allItems.add(
             UserBiometricItem(
               userId: adm.userId!,
-              name: adm.name ?? 'Unknown',
+              name: adm.name ?? AppHelper.translate("unknown_name_fallback"),
               role: 'student',
               classId: adm.classroomId,
               className: adm.className,
@@ -157,7 +157,7 @@ class BiometricListController extends GetxController {
           _allItems.add(
             UserBiometricItem(
               userId: usr.id!,
-              name: usr.name ?? 'Unknown',
+              name: usr.name ?? AppHelper.translate("unknown_name_fallback"),
               role: usr.role!,
               imageUrl: usr.image,
               faceData: faceMap[usr.id!],
@@ -268,10 +268,10 @@ class BiometricListController extends GetxController {
         'status': newStatus.name,
         'updated_at': FieldValue.serverTimestamp(),
       });
-      if (context.mounted) AppSnackbar.success(context, 'Status wajah berhasil diperbarui');
+      if (context.mounted) AppSnackbar.success(context, AppHelper.translate("face_status_updated_successfully"));
       await refreshData();
     } catch (e) {
-      if (context.mounted) AppSnackbar.error(context, 'Gagal memperbarui status');
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate("failed_to_update_status"));
     }
   }
 
@@ -323,13 +323,13 @@ class BiometricListController extends GetxController {
 
       if (updateCount > 0) {
         await batch.commit();
-        if (context.mounted) AppSnackbar.success(context, '$updateCount data berhasil disetujui');
+        if (context.mounted) AppSnackbar.success(context, AppHelper.translate("data_approved_count", args: [updateCount.toString()]));
         await refreshData();
       } else {
-        if (context.mounted) AppSnackbar.success(context, 'Tidak ada data yang membutuhkan persetujuan');
+        if (context.mounted) AppSnackbar.success(context, AppHelper.translate("no_data_needs_approval"));
       }
     } catch (e) {
-      if (context.mounted) AppSnackbar.error(context, 'Gagal update massal: $e');
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate("failed_bulk_update", args: [e.toString()]));
     } finally {
       isBulkActionLoading.value = false;
       clearSelection(); // Otomatis hilangkan centang setelah proses
@@ -383,12 +383,12 @@ class BiometricListController extends GetxController {
         await dbRefs.userFacesRef.doc(userId).set(newFace.toFirestore());
 
         Navigator.pop(context); // Tutup Loading
-        if (context.mounted) AppSnackbar.success(context, 'Wajah ${item.name} berhasil direkam & diverifikasi!');
+        if (context.mounted) AppSnackbar.success(context, AppHelper.translate("face_recorded_verified", args: [item.name]));
 
         await refreshData(); // Refresh UI List
       } catch (e) {
         Navigator.pop(context); // Tutup Loading
-        if (context.mounted) AppSnackbar.error(context, 'Gagal menyimpan wajah: $e');
+        if (context.mounted) AppSnackbar.error(context, AppHelper.translate("failed_to_save_face", args: [e.toString()]));
       }
     }
   }
@@ -423,11 +423,11 @@ class BiometricListController extends GetxController {
 
       if (deleteCount > 0) {
         await batch.commit();
-        if (context.mounted) AppSnackbar.success(context, '$deleteCount data wajah berhasil dihapus');
+        if (context.mounted) AppSnackbar.success(context, AppHelper.translate("face_data_deleted_count", args: [deleteCount.toString()]));
         await refreshData();
       }
     } catch (e) {
-      if (context.mounted) AppSnackbar.error(context, 'Gagal menghapus massal: $e');
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate("failed_bulk_delete", args: [e.toString()]));
     } finally {
       isBulkActionLoading.value = false;
       clearSelection();
@@ -455,13 +455,13 @@ class BiometricListController extends GetxController {
 
       if (updateCount > 0) {
         await batch.commit();
-        if (context.mounted) AppSnackbar.success(context, '$updateCount data wajah berhasil dipindahkan ke tahun $targetYear');
+        if (context.mounted) AppSnackbar.success(context, AppHelper.translate("face_data_moved_year_count", args: [updateCount.toString(), targetYear]));
         await refreshData();
       } else {
-        if (context.mounted) AppSnackbar.success(context, 'Semua data yang dipilih sudah berada di tahun $targetYear');
+        if (context.mounted) AppSnackbar.success(context, AppHelper.translate("all_selected_data_already_in_year", args: [targetYear]));
       }
     } catch (e) {
-      if (context.mounted) AppSnackbar.error(context, 'Gagal memindahkan tahun ajaran: $e');
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate("failed_to_move_academic_year", args: [e.toString()]));
     } finally {
       isBulkActionLoading.value = false;
       clearSelection();

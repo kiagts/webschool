@@ -7,6 +7,7 @@ import 'package:skulhub/models/marketplace/competition/competition_stage_model.d
 import 'package:skulhub/models/marketplace/competition/competition_team_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart'; // IMPORT DITAMBAHKAN
 import 'dart:math';
 
 class CompetitionRoomManagementController extends GetxController {
@@ -134,7 +135,7 @@ class CompetitionRoomManagementController extends GetxController {
       });
 
       if (context.mounted) {
-        AppSnackbar.success(context, 'Akses arena berhasil diubah menjadi ${newStatus.name.toUpperCase()}');
+        AppSnackbar.success(context, AppHelper.translate('arena_access_changed_to', args: [newStatus.name.toUpperCase()]));
       }
     } catch (e) {
       if (context.mounted) AppSnackbar.error(context, e.toString());
@@ -161,7 +162,7 @@ class CompetitionRoomManagementController extends GetxController {
       await dbRefs.publicStageRoomRef(competitionId, stageId).doc(roomId).update(updateData);
 
       if (context.mounted) {
-        AppSnackbar.success(context, 'Status pertempuran diubah menjadi ${newStatus.name.toUpperCase()}');
+        AppSnackbar.success(context, AppHelper.translate('battle_status_changed_to', args: [newStatus.name.toUpperCase()]));
       }
     } catch (e) {
       if (context.mounted) AppSnackbar.error(context, e.toString());
@@ -202,13 +203,13 @@ class CompetitionRoomManagementController extends GetxController {
 
       if (context.mounted) {
         if (totalUpdated > 0) {
-          AppSnackbar.success(context, '$totalUpdated Arena berhasil di-approve.');
+          AppSnackbar.success(context, AppHelper.translate('arena_successfully_approved', args: [totalUpdated.toString()]));
         } else {
-          AppSnackbar.success(context, 'Semua arena sudah berstatus APPROVED.');
+          AppSnackbar.success(context, AppHelper.translate('all_arenas_already_approved'));
         }
       }
     } catch (e) {
-      if (context.mounted) AppSnackbar.error(context, 'Gagal melakukan batch approve: $e');
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate('failed_batch_approve', args: [e.toString()]));
     } finally {
       isLoading.value = false;
     }
@@ -263,10 +264,10 @@ class CompetitionRoomManagementController extends GetxController {
         transaction.delete(roomRef);
       });
 
-      if (context.mounted) AppSnackbar.success(context, 'Arena berhasil dihapus.');
+      if (context.mounted) AppSnackbar.success(context, AppHelper.translate('arena_successfully_deleted'));
     } catch (e) {
       debugPrint('Error deleting room: $e');
-      if (context.mounted) AppSnackbar.error(context, 'Gagal menghapus arena.');
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate('failed_to_delete_arena'));
     } finally {
       isLoading.value = false;
     }
@@ -420,13 +421,13 @@ class CompetitionRoomManagementController extends GetxController {
 
       if (context.mounted) {
         if (roomCount == 1) {
-          AppSnackbar.success(context, '1 Arena berhasil dibuat.');
+          AppSnackbar.success(context, AppHelper.translate('one_arena_successfully_created'));
         } else {
-          AppSnackbar.success(context, '$roomCount arena berhasil di-generate secara massal.');
+          AppSnackbar.success(context, AppHelper.translate('mass_arenas_successfully_generated', args: [roomCount.toString()]));
         }
       }
     } catch (e) {
-      if (context.mounted) AppSnackbar.error(context, 'Gagal memproses arena: $e');
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate('failed_to_process_arena', args: [e.toString()]));
     } finally {
       isLoading.value = false;
     }
@@ -439,7 +440,7 @@ class CompetitionRoomManagementController extends GetxController {
         final roomRef = dbRefs.publicStageRoomRef(competitionId, stageId).doc(roomId);
         final roomSnap = await transaction.get(roomRef);
 
-        if (!roomSnap.exists) throw Exception('Arena tidak ditemukan');
+        if (!roomSnap.exists) throw Exception(AppHelper.translate('arena_not_found'));
         final roomData = StageRoomModel.fromFirestore(roomSnap);
 
         List<DocumentReference> refsToUpdate = [];
@@ -488,10 +489,10 @@ class CompetitionRoomManagementController extends GetxController {
         }
       });
 
-      if (context.mounted) AppSnackbar.success(context, 'Entitas berhasil dikeluarkan dari arena.');
+      if (context.mounted) AppSnackbar.success(context, AppHelper.translate('entity_successfully_removed_from_arena'));
     } catch (e) {
       debugPrint('Error removing entity: $e');
-      if (context.mounted) AppSnackbar.error(context, 'Gagal mengeluarkan entitas.');
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate('failed_to_remove_entity'));
     } finally {
       isLoading.value = false;
     }
@@ -504,13 +505,13 @@ class CompetitionRoomManagementController extends GetxController {
         final targetRoomRef = dbRefs.publicStageRoomRef(competitionId, stageId).doc(targetRoomId);
         final targetRoomSnap = await transaction.get(targetRoomRef);
 
-        if (!targetRoomSnap.exists) throw Exception('Arena tujuan tidak ditemukan.');
+        if (!targetRoomSnap.exists) throw Exception(AppHelper.translate('destination_arena_not_found'));
         final targetRoom = StageRoomModel.fromFirestore(targetRoomSnap);
 
         final currentCount = targetRoom.participants?.length ?? 0;
         final maxCapacity = targetRoom.roomCapacity ?? 2;
         if (currentCount >= maxCapacity) {
-          throw Exception('Arena tujuan sudah penuh.');
+          throw Exception(AppHelper.translate('destination_arena_full'));
         }
 
         final isTeamBased = stage.value?.isTeamBased ?? false;
@@ -524,9 +525,9 @@ class CompetitionRoomManagementController extends GetxController {
 
         if (isTeamBased) {
           final tModel = teamsMap[entityId];
-          if (tModel == null) throw Exception('Regu tidak ditemukan.');
+          if (tModel == null) throw Exception(AppHelper.translate('squad_not_found'));
           if (tModel.registrationStatus != TeamRegistrationStatus.approved) {
-            throw Exception('Regu belum di-approve. Arena hanya menerima regu yang berstatus APPROVED.');
+            throw Exception(AppHelper.translate('squad_not_approved_arena_only_accepts_approved'));
           }
 
           entityName = tModel.name ?? 'Squad';
@@ -534,7 +535,7 @@ class CompetitionRoomManagementController extends GetxController {
           memberIdsToUpdate = tModel.memberIds ?? [];
         } else {
           final pModel = participantsMap[entityId];
-          if (pModel == null) throw Exception('Peserta tidak ditemukan.');
+          if (pModel == null) throw Exception(AppHelper.translate('participant_not_found'));
 
           entityName = pModel.name ?? 'Unknown';
           entityAvatar = pModel.avatarUrl;
@@ -544,7 +545,7 @@ class CompetitionRoomManagementController extends GetxController {
         }
 
         if (targetRoom.participants?.any((p) => p.participantId == resolvedEntityId) == true) {
-          throw Exception('Entitas sudah berada di arena ini.');
+          throw Exception(AppHelper.translate('entity_already_in_this_arena'));
         }
 
         List<DocumentReference> refsToGet = memberIdsToUpdate.map((id) => dbRefs.competitionParticipantRef(competitionId).doc(id)).toList();
@@ -623,7 +624,7 @@ class CompetitionRoomManagementController extends GetxController {
       });
 
       if (context.mounted) {
-        AppSnackbar.success(context, 'Entitas berhasil diterjunkan ke arena.');
+        AppSnackbar.success(context, AppHelper.translate('entity_successfully_deployed_to_arena'));
       }
     } catch (e) {
       debugPrint('Error assigning entity: $e');

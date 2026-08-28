@@ -192,7 +192,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                         _buildBottomSheetOption(
                           icon: Remix.qr_scan_2_line,
                           color: _primarySoft,
-                          title: "Stasiun Scanner",
+                          title: AppHelper.translate("scanner_station"),
                           subtitle: AppHelper.translate("admin_scans_id_card"),
                           onTap: () {
                             Navigator.pop(ctx);
@@ -209,7 +209,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                         _buildBottomSheetOption(
                           icon: Remix.computer_line,
                           color: _colorPresent,
-                          title: "Kiosk QR Code (Siswa Scan)",
+                          title: AppHelper.translate("qr_kiosk"),
                           subtitle: AppHelper.translate("open_fullscreen_qr_scan"),
                           onTap: () {
                             Navigator.pop(ctx);
@@ -297,17 +297,17 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
   Widget _buildStatusChip(String? rawStatus) {
     if (rawStatus == null) return Text("-", style: TextStyle(fontSize: 10, color: _textSecondary));
 
-    String text = "Tepat";
+    String text = AppHelper.translate("on_time");
     Color color = _colorPresent;
 
     if (rawStatus == 'late') {
-      text = "Telat";
+      text = AppHelper.translate("late_status");
       color = _colorLate;
     } else if (rawStatus == 'early') {
-      text = "Cepat";
+      text = AppHelper.translate("early_leave_status");
       color = _colorSick;
     } else if (rawStatus == 'late_checkout') {
-      text = "Lembur";
+      text = AppHelper.translate("overtime_status");
       color = _colorPerm;
     }
 
@@ -422,7 +422,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                                     if (isAdmin || (isOfficer && canRecap)) {
                                       return _buildPillFilter(
                                         icon: Remix.file_list_3_line,
-                                        text: "Rekap Institusi",
+                                        text: AppHelper.translate("institution_recap"),
                                         isPrimary: true,
                                         customColor: _colorLate,
                                         onTap: () => AppRoutes.pushGlobalScreen(child: InstitutionAttendanceRecapScreen()),
@@ -492,7 +492,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                                     ),
                                     const SizedBox(height: 8),
                                     Text(
-                                      controller.holidayMessageState.value.isNotEmpty ? controller.holidayMessageState.value : "Tidak ada catatan absensi harian untuk hari libur ini.",
+                                      controller.holidayMessageState.value.isNotEmpty ? controller.holidayMessageState.value : AppHelper.translate("no_daily_attendance_holiday"),
                                       textAlign: TextAlign.center,
                                       style: TextStyle(fontSize: 12, color: _textSecondary, fontWeight: FontWeight.w500),
                                     ),
@@ -511,11 +511,11 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                                     runSpacing: spacing,
                                     children: [
                                       _buildCompactStatCard(width, AppHelper.translate("check_in_verb"), controller.inPresentCount.value, Remix.login_circle_line, _colorPresent, 'in_present'),
-                                      _buildCompactStatCard(width, "In Telat", controller.inLateCount.value, Remix.time_line, _colorLate, 'in_late'),
+                                      _buildCompactStatCard(width, AppHelper.translate("in_late"), controller.inLateCount.value, Remix.time_line, _colorLate, 'in_late'),
                                       _buildCompactStatCard(width, AppHelper.translate("absent_in"), controller.inAbsentCount.value, Remix.close_circle_line, _colorAbsent, 'in_absent'),
 
                                       _buildCompactStatCard(width, AppHelper.translate("check_out_verb"), controller.outPresentCount.value, Remix.logout_circle_line, _primarySoft, 'out_present'),
-                                      _buildCompactStatCard(width, "Out Cepat", controller.outEarlyCount.value, Remix.history_line, _colorSick, 'out_early'),
+                                      _buildCompactStatCard(width, AppHelper.translate("out_early"), controller.outEarlyCount.value, Remix.history_line, _colorSick, 'out_early'),
                                       _buildCompactStatCard(width, AppHelper.translate("absent_out"), controller.outAbsentCount.value, Remix.close_circle_line, _colorAbsent, 'out_absent'),
                                     ],
                                   );
@@ -552,7 +552,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                                         borderRadius: BorderRadius.circular(20),
                                       ),
                                       child: Text(
-                                        "${controller.totalStudents.value} Total",
+                                        "${controller.totalStudents.value} ${AppHelper.translate("total_label")}",
                                         style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: _primarySoft),
                                       ),
                                     ),
@@ -614,7 +614,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                                       onTap: _showClassFilterBottomSheet,
                                       borderRadius: BorderRadius.circular(10),
                                       child: Obx(() {
-                                        final isFiltered = controller.selectedClassFilter.value != 'Semua Kelas';
+                                        final isFiltered = controller.selectedClassFilter.value != controller.allClassesLabel;
                                         return Container(
                                           height: 38,
                                           width: 38,
@@ -749,7 +749,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
     final hasCheckedOut = data['check_out_time'] != null;
     final isNoCheckout = hasCheckedIn && !hasCheckedOut;
 
-    final outTimeStr = hasCheckedOut ? DateFormat('HH:mm').format((data['check_out_time'] as Timestamp).toDate()) : (isNoCheckout ? 'Belum' : '--:--');
+    final outTimeStr = hasCheckedOut ? DateFormat('HH:mm').format((data['check_out_time'] as Timestamp).toDate()) : (isNoCheckout ? AppHelper.translate("not_yet") : '--:--');
 
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -785,7 +785,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                       const SizedBox(width: 6),
                       Icon(Remix.user_location_line, size: 10, color: _textSecondary),
                       const SizedBox(width: 2),
-                      Text("via ${data['scanned_by']}", style: TextStyle(fontSize: 9, color: _textSecondary)),
+                      Text("${AppHelper.translate("via_label")} ${data['scanned_by']}", style: TextStyle(fontSize: 9, color: _textSecondary)),
                     ],
                   ],
                 ),

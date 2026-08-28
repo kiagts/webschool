@@ -99,8 +99,9 @@ class StaffTodayAttendanceOverviewController extends GetxController {
       List<StaffTodaySessionTab> tabs = [];
 
       bool isHoliday = false;
-      String dailyTitle = 'Jadwal Harian';
-      String holidayMessage = 'Today is Free!';
+      String dailyTitle = AppHelper.translate('daily_schedule');
+      // UPDATE: Hardcoded text diubah
+      String holidayMessage = AppHelper.translate("today_is_free");
 
       // 1. CEK LIBUR NASIONAL / ACARA KHUSUS DARI SPECIAL CASES
       final specialSnap = await dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get();
@@ -117,10 +118,12 @@ class StaffTodayAttendanceOverviewController extends GetxController {
       if (validSpecialCase != null) {
         if (!validSpecialCase.allowDailyAttendance) {
           isHoliday = true;
-          dailyTitle = validSpecialCase.title ?? 'Libur Nasional';
-          holidayMessage = validSpecialCase.note ?? validSpecialCase.description ?? 'Today is Free!';
+          // UPDATE: Hardcoded text diubah
+          dailyTitle = validSpecialCase.title ?? AppHelper.translate("holiday_title");
+          holidayMessage = validSpecialCase.note ?? validSpecialCase.description ?? AppHelper.translate("today_is_free");
         } else {
-          dailyTitle = validSpecialCase.title ?? 'Aturan Khusus';
+          // UPDATE: Hardcoded text diubah
+          dailyTitle = validSpecialCase.title ?? AppHelper.translate("special_daily_attendance");
         }
       } else {
         // 2. JIKA TIDAK ADA SPECIAL CASE, CEK JADWAL RUTIN SEKOLAH (AKHIR PEKAN)
@@ -133,8 +136,9 @@ class StaffTodayAttendanceOverviewController extends GetxController {
 
           if (ruleForToday == null || !ruleForToday.isActive) {
             isHoliday = true;
-            dailyTitle = 'Libur Akhir Pekan';
-            holidayMessage = 'Jadwal rutin sekolah tutup di hari libur.';
+            // UPDATE: Hardcoded text diubah
+            dailyTitle = AppHelper.translate("weekend_holiday");
+            holidayMessage = AppHelper.translate("regular_schedule_closed_on_holidays");
           }
         }
       }
@@ -424,7 +428,8 @@ class _StaffTodayAttendanceOverviewCardState extends State<StaffTodayAttendanceO
                     Icon(EvaIcons.fileTextOutline, size: 12, color: softAccent),
                     const SizedBox(width: 4),
                     Text(
-                      "Records",
+                      // UPDATE: Hardcoded text diubah
+                      AppHelper.translate("records_label"),
                       style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: softAccent),
                     ),
                   ],
@@ -549,7 +554,8 @@ class _StaffTodayAttendanceOverviewCardState extends State<StaffTodayAttendanceO
                   AppHelper.translate("today_is_free"),
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF51C790)),
                 ),
-                Text(controller.holidayMessageState.value.isNotEmpty ? controller.holidayMessageState.value : "Tidak ada absensi yang perlu dipantau hari ini.", style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor)),
+                // UPDATE: Hardcoded text diubah
+                Text(controller.holidayMessageState.value.isNotEmpty ? controller.holidayMessageState.value : AppHelper.translate("no_attendance_to_monitor"), style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor)),
               ],
             )
           : Row(

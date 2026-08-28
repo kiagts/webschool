@@ -155,7 +155,7 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
               _buildOptionItem(
                 icon: EvaIcons.monitorOutline,
                 color: Colors.teal,
-                title: "Kiosk QR Code",
+                title: AppHelper.translate("qr_code_kiosk"),
                 subtitle: AppHelper.translate("open_fullscreen_scan"),
                 onTap: () {
                   Navigator.pop(context);
@@ -192,15 +192,15 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
 
   Widget _buildDailyOption() {
     bool isHoliday = todaySpecialCase?.isHoliday == true && todaySpecialCase?.allowDailyAttendance == false;
-    String holidayNote = todaySpecialCase?.title ?? "Hari Libur Nasional";
+    String holidayNote = todaySpecialCase?.title ?? AppHelper.translate("national_holiday");
 
     return _buildOptionItem(
       icon: EvaIcons.calendarOutline,
       color: Theme.of(context).primaryColor,
       title: AppHelper.translate("routine_daily_attendance"),
-      subtitle: "Pindai kartu siswa untuk absen masuk/pulang.",
+      subtitle: AppHelper.translate("scan_student_card_for_in_out"),
       isDisabled: isHoliday,
-      disabledNote: "Ditutup: $holidayNote",
+      disabledNote: "${AppHelper.translate("closed_label")}: $holidayNote",
       onTap: isHoliday ? null : () => _launchScanner(),
     );
   }
@@ -210,9 +210,9 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
       icon: EvaIcons.starOutline,
       color: Colors.blue,
       title: event.title,
-      subtitle: "Jam: ${event.startTime} - ${event.endTime}",
+      subtitle: "${AppHelper.translate("time_label")}: ${event.startTime} - ${event.endTime}",
       isDisabled: event.isClosed,
-      disabledNote: "Sesi telah ditutup",
+      disabledNote: AppHelper.translate("session_closed_note"),
       onTap: event.isClosed ? null : () => _launchScanner(eventId: event.id, eventTitle: event.title),
     );
   }

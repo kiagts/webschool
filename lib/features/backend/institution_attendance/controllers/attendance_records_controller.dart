@@ -43,10 +43,12 @@ class AttendanceRecordsController extends GetxController {
   final holidayMessageState = ''.obs;
 
   // --- FITUR FILTER & SEARCH ---
+  String get allClassesLabel => AppHelper.translate("all_classes");
+
   final activeFilters = <String>{}.obs;
   final searchQuery = ''.obs;
-  final selectedClassFilter = 'Semua Kelas'.obs;
-  final availableClasses = RxList<String>(['Semua Kelas']);
+  final selectedClassFilter = ''.obs;
+  final availableClasses = RxList<String>([]);
 
   final totalStudents = 0.obs;
 
@@ -63,6 +65,9 @@ class AttendanceRecordsController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    selectedClassFilter.value = allClassesLabel;
+    availableClasses.assignAll([allClassesLabel]);
+
     _fetchClasses();
     _fetchSessionsAndRecords();
   }
@@ -73,7 +78,7 @@ class AttendanceRecordsController extends GetxController {
       List<String> classNames = classModels.map((c) => c.name ?? '-').toSet().toList();
       classNames.sort();
 
-      availableClasses.assignAll(['Semua Kelas', ...classNames]);
+      availableClasses.assignAll([allClassesLabel, ...classNames]);
     } catch (e) {
       debugPrint("Error fetching classes: $e");
     }
@@ -89,7 +94,7 @@ class AttendanceRecordsController extends GetxController {
     selectedSessionId.value = sessionId;
     activeFilters.clear();
     searchQuery.value = '';
-    selectedClassFilter.value = 'Semua Kelas';
+    selectedClassFilter.value = allClassesLabel;
     _fetchRecordsOnly();
   }
 
@@ -140,7 +145,7 @@ class AttendanceRecordsController extends GetxController {
     }
 
     // 2. Filter by Kelas
-    if (selectedClassFilter.value != 'Semua Kelas') {
+    if (selectedClassFilter.value != allClassesLabel) {
       list = list.where((r) => r['class_name'] == selectedClassFilter.value).toList();
     }
 
@@ -177,10 +182,10 @@ class AttendanceRecordsController extends GetxController {
       if (validSpecialCase != null) {
         if (!validSpecialCase.allowDailyAttendance) {
           isHolidayState.value = true;
-          dailyTitle = validSpecialCase.title ?? 'Libur Nasional';
-          holidayMessageState.value = validSpecialCase.note ?? validSpecialCase.description ?? 'Today is Free!';
+          dailyTitle = validSpecialCase.title ?? AppHelper.translate("holiday_title");
+          holidayMessageState.value = validSpecialCase.note ?? validSpecialCase.description ?? AppHelper.translate("today_is_free");
         } else {
-          dailyTitle = 'Harian: ${validSpecialCase.title ?? AppHelper.translate("special_rules")}';
+          dailyTitle = '${AppHelper.translate("daily_prefix")}: ${validSpecialCase.title ?? AppHelper.translate("special_rules")}';
         }
       } else {
         final rulesSnap = await dbRefs.attendanceRuleRef.get();
@@ -192,8 +197,8 @@ class AttendanceRecordsController extends GetxController {
 
           if (ruleForToday == null || !ruleForToday.isActive) {
             isHolidayState.value = true;
-            dailyTitle = 'Libur Akhir Pekan';
-            holidayMessageState.value = 'Jadwal rutin sekolah tutup di hari libur.';
+            dailyTitle = AppHelper.translate("weekend_holiday");
+            holidayMessageState.value = AppHelper.translate("regular_schedule_closed_on_holidays");
           }
         }
       }
@@ -213,7 +218,7 @@ class AttendanceRecordsController extends GetxController {
       selectedSessionId.value = null;
       activeFilters.clear();
       searchQuery.value = '';
-      selectedClassFilter.value = 'Semua Kelas';
+      selectedClassFilter.value = allClassesLabel;
 
       await _fetchRecordsOnly();
     } catch (e) {
@@ -308,7 +313,7 @@ class AttendanceRecordsController extends GetxController {
 
         combinedList.add({
           'student_id': student.userId,
-          'name': student.name ?? 'Unknown',
+          'name': student.name ?? AppHelper.translate("unknown_label"),
           'class_name': student.className ?? '-',
           'status': status,
           'check_in_time': checkInTime,

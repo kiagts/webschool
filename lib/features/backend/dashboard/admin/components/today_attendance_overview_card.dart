@@ -94,8 +94,8 @@ class TodayAttendanceOverviewController extends GetxController {
       List<TodaySessionTab> tabs = [];
 
       bool isHoliday = false;
-      String dailyTitle = 'Jadwal Harian';
-      String holidayMessage = 'Today is Free!';
+      String dailyTitle = AppHelper.translate("daily_attendance");
+      String holidayMessage = AppHelper.translate("today_is_free");
 
       final specialSnap = await dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get();
 
@@ -111,10 +111,10 @@ class TodayAttendanceOverviewController extends GetxController {
       if (validSpecialCase != null) {
         if (!validSpecialCase.allowDailyAttendance) {
           isHoliday = true;
-          dailyTitle = validSpecialCase.title ?? 'Libur Nasional';
-          holidayMessage = validSpecialCase.note ?? validSpecialCase.description ?? 'Today is Free!';
+          dailyTitle = validSpecialCase.title ?? AppHelper.translate("holiday_title");
+          holidayMessage = validSpecialCase.note ?? validSpecialCase.description ?? AppHelper.translate("today_is_free");
         } else {
-          dailyTitle = validSpecialCase.title ?? 'Aturan Khusus';
+          dailyTitle = validSpecialCase.title ?? AppHelper.translate("special_daily_attendance");
         }
       } else {
         final rulesSnap = await dbRefs.attendanceRuleRef.get();
@@ -126,8 +126,9 @@ class TodayAttendanceOverviewController extends GetxController {
 
           if (ruleForToday == null || !ruleForToday.isActive) {
             isHoliday = true;
-            dailyTitle = 'Libur Akhir Pekan';
-            holidayMessage = 'Jadwal rutin sekolah tutup di hari libur.';
+            // UPDATE: Hardcoded text dirubah menjadi AppHelper.translate
+            dailyTitle = AppHelper.translate("weekend_holiday");
+            holidayMessage = AppHelper.translate("regular_schedule_closed_on_holidays");
           }
         }
       }
@@ -413,7 +414,8 @@ class _TodayAttendanceOverviewCardState extends State<TodayAttendanceOverviewCar
                     Icon(Icons.receipt_long_outlined, size: 12, color: softAccent),
                     const SizedBox(width: 4),
                     Text(
-                      "Records",
+                      // UPDATE: Hardcoded text "Records" dirubah
+                      AppHelper.translate("records_label"),
                       style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: softAccent),
                     ),
                   ],
@@ -538,7 +540,8 @@ class _TodayAttendanceOverviewCardState extends State<TodayAttendanceOverviewCar
                   AppHelper.translate("today_is_free"),
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF51C790)),
                 ),
-                Text(controller.holidayMessageState.value.isNotEmpty ? controller.holidayMessageState.value : "Tidak ada absensi.", style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor)),
+                // UPDATE: Hardcoded text "Tidak ada absensi." dirubah
+                Text(controller.holidayMessageState.value.isNotEmpty ? controller.holidayMessageState.value : AppHelper.translate("no_attendance_to_monitor"), style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor)),
               ],
             )
           : Row(

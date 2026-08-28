@@ -140,7 +140,8 @@ class _DynamicQrAttendanceScreenState extends State<DynamicQrAttendanceScreen> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: isLandscape ? CrossAxisAlignment.start : CrossAxisAlignment.center,
       children: [
-        Text(AppHelper.translate("scan_for_attendance"),
+        Text(
+          AppHelper.translate("scan_for_attendance"),
           textAlign: isLandscape ? TextAlign.left : TextAlign.center,
           style: TextStyle(
             fontSize: isLandscape ? 48 : 40,
@@ -151,7 +152,8 @@ class _DynamicQrAttendanceScreenState extends State<DynamicQrAttendanceScreen> {
           ),
         ),
         const SizedBox(height: 16),
-        Text(AppHelper.translate("point_camera_to_qr"),
+        Text(
+          AppHelper.translate("point_camera_to_qr"),
           textAlign: isLandscape ? TextAlign.left : TextAlign.center,
           style: TextStyle(
             color: Theme.of(context).disabledColor,
@@ -203,7 +205,7 @@ class _DynamicQrAttendanceScreenState extends State<DynamicQrAttendanceScreen> {
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(
-                "Diperbarui dalam ${controller.countdown.value} detik",
+                AppHelper.translate('refresh_in_second', args: [controller.countdown.value.toString()]),
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,

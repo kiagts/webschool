@@ -8,9 +8,6 @@ import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 import '../../../../utils/services/academy_service.dart';
 
-// TODO: Sesuaikan path import AcademyService ini
-// import 'package:skulhub/features/backend/.../academy_service.dart';
-
 class CustomAttendanceFormController extends GetxController {
   final BuildContext context;
   final CustomAttendanceSessionModel? existingSession;
@@ -21,24 +18,20 @@ class CustomAttendanceFormController extends GetxController {
   final isSaving = false.obs;
   final isFetchingClasses = false.obs;
 
-  // Form
   final titleController = TextEditingController();
   final descriptionController = TextEditingController();
 
-  // --- 4 FORM CONTROLLERS BARU UNTUK TOLERANSI ---
   final checkInEarlyToleranceCtrl = TextEditingController();
   final checkInLateToleranceCtrl = TextEditingController();
   final checkOutEarlyToleranceCtrl = TextEditingController();
   final checkOutLateToleranceCtrl = TextEditingController();
 
-  // State
   final selectedDate = Rxn<DateTime>();
   final startTime = Rxn<TimeOfDay>();
   final endTime = Rxn<TimeOfDay>();
   final selectedParticipant = 'all'.obs;
   final isClose = RxBool(false);
 
-  // Classes
   final availableClasses = RxList<Map<String, dynamic>>([]);
   final selectedClassIds = <String>[].obs;
 
@@ -69,7 +62,7 @@ class CustomAttendanceFormController extends GetxController {
       final classes = classModels.map((cls) {
         return {
           'id': cls.id,
-          'name': cls.name ?? 'Unknown Class',
+          'name': cls.name ?? AppHelper.translate("unknown_class"),
         };
       }).toList();
 
@@ -106,7 +99,6 @@ class CustomAttendanceFormController extends GetxController {
     selectedParticipant.value = data.targetParticipants;
     isClose.value = data.isClosed;
 
-    // Populasikan 4 Toleransi (Biarkan kosong jika null)
     checkInEarlyToleranceCtrl.text = data.checkInEarlyTolerance?.toString() ?? '';
     checkInLateToleranceCtrl.text = data.checkInLateTolerance?.toString() ?? '';
     checkOutEarlyToleranceCtrl.text = data.checkOutEarlyTolerance?.toString() ?? '';
@@ -119,19 +111,19 @@ class CustomAttendanceFormController extends GetxController {
 
   Future<void> saveSession() async {
     if (titleController.text.trim().isEmpty) {
-      AppSnackbar.error(context, 'Judul acara tidak boleh kosong.');
+      AppSnackbar.error(context, AppHelper.translate("error_event_title_empty"));
       return;
     }
     if (selectedDate.value == null) {
-      AppSnackbar.error(context, 'Silakan pilih tanggal acara.');
+      AppSnackbar.error(context, AppHelper.translate("error_event_date_empty"));
       return;
     }
     if (startTime.value == null || endTime.value == null) {
-      AppSnackbar.error(context, 'Silakan tentukan jam mulai dan selesai.');
+      AppSnackbar.error(context, AppHelper.translate("error_event_time_empty"));
       return;
     }
     if (selectedParticipant.value == 'selected_groups' && selectedClassIds.isEmpty) {
-      AppSnackbar.error(context, 'Silakan pilih minimal satu kelas target.');
+      AppSnackbar.error(context, AppHelper.translate("error_target_class_empty"));
       return;
     }
 
@@ -154,7 +146,6 @@ class CustomAttendanceFormController extends GetxController {
         totalExpected: existingSession?.totalExpected ?? 0,
         presentCount: existingSession?.presentCount ?? 0,
 
-        // --- 4 PARAMETER TOLERANSI (Optional Override) ---
         checkInEarlyTolerance: int.tryParse(checkInEarlyToleranceCtrl.text.trim()),
         checkInLateTolerance: int.tryParse(checkInLateToleranceCtrl.text.trim()),
         checkOutEarlyTolerance: int.tryParse(checkOutEarlyToleranceCtrl.text.trim()),
@@ -164,7 +155,7 @@ class CustomAttendanceFormController extends GetxController {
       await docRef.set(model.toFirestore(exceptNull: true), SetOptions(merge: true));
 
       if (context.mounted) {
-        AppSnackbar.success(context, 'Sesi absensi acara berhasil disimpan.');
+        AppSnackbar.success(context, AppHelper.translate("success_event_saved"));
         Navigator.of(context).pop(true);
       }
     } catch (e) {

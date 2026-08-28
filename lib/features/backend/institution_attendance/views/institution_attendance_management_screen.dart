@@ -119,11 +119,13 @@ class InstitutionAttendanceManagementScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(AppHelper.translate("attendance_settings_id"),
+        Text(
+          AppHelper.translate("attendance_settings_id"),
           style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, fontSize: 20),
         ),
         const SizedBox(height: 6),
-        Text(AppHelper.translate("manage_attendance_rules"),
+        Text(
+          AppHelper.translate("manage_attendance_rules"),
           style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 13),
         ),
       ],
@@ -151,7 +153,7 @@ class InstitutionAttendanceManagementScreen extends StatelessWidget {
         ),
       },
       {
-        'title': 'Metode & Perangkat',
+        'title': AppHelper.translate("methods_and_devices"),
         'subtitle': AppHelper.translate("set_attendance_scanners"),
         'icon': Remix.smartphone_line,
         'color': tealSoft,
@@ -160,8 +162,8 @@ class InstitutionAttendanceManagementScreen extends StatelessWidget {
         },
       },
       {
-        'title': 'Special Cases & Libur',
-        'subtitle': 'Kelola hari libur nasional atau pengecualian jam masuk',
+        'title': AppHelper.translate("special_cases_holidays"),
+        'subtitle': AppHelper.translate("manage_holidays_exceptions"),
         'icon': Remix.calendar_event_line,
         'color': orangeSoft,
         'onTap': () => AppRoutes.pushGlobalScreen(
@@ -179,8 +181,8 @@ class InstitutionAttendanceManagementScreen extends StatelessWidget {
         },
       },
       {
-        'title': 'Petugas Absensi',
-        'subtitle': 'Tetapkan guru atau staf sebagai pemindai absensi',
+        'title': AppHelper.translate("attendance_officers"),
+        'subtitle': AppHelper.translate("assign_attendance_scanners"),
         'icon': Remix.group_line,
         'color': pinkSoft,
         'onTap': () => AppRoutes.pushGlobalScreen(

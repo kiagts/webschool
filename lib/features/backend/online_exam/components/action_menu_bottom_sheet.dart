@@ -60,12 +60,13 @@ class ActionMenuBottomSheet {
                     decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
                   ),
                 ),
-                Text(AppHelper.translate("manage_exam"),
+                Text(
+                  AppHelper.translate("manage_exam"),
                   style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor, fontWeight: FontWeight.bold, letterSpacing: 1.0),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  student.name ?? 'Unknown',
+                  student.name ?? AppHelper.translate("unknown_label"),
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                   textAlign: TextAlign.center,
                 ),
@@ -78,8 +79,8 @@ class ActionMenuBottomSheet {
                     context,
                     icon: EvaIcons.videoOutline,
                     color: const Color(0xFFEF4444),
-                    title: "Log Pelanggaran (${liveData.violationLogs.length})",
-                    subtitle: "Lihat foto bukti kecurangan",
+                    title: "${AppHelper.translate("violation_log")} (${liveData.violationLogs.length})",
+                    subtitle: AppHelper.translate("view_cheating_photo_evidence"),
                     onTap: () {
                       Navigator.pop(bottomContext);
                       _showViolationLogs(context, student, liveData);
@@ -91,8 +92,8 @@ class ActionMenuBottomSheet {
                   context,
                   icon: EvaIcons.messageCircleOutline,
                   color: const Color(0xFF3B82F6),
-                  title: "Kirim Pesan",
-                  subtitle: "Kirim pesan langsung ke layar siswa",
+                  title: AppHelper.translate("send_message"),
+                  subtitle: AppHelper.translate("send_message_directly_to_student_screen"),
                   onTap: () {
                     Navigator.pop(bottomContext);
                     _showDirectMessageDialog(context, liveData, controller);
@@ -106,8 +107,8 @@ class ActionMenuBottomSheet {
                     context,
                     icon: liveData.isPaused ? EvaIcons.playCircleOutline : EvaIcons.pauseCircleOutline,
                     color: const Color(0xFFF59E0B),
-                    title: liveData.isPaused ? "Resume Ujian" : "Pause Ujian",
-                    subtitle: liveData.isPaused ? "Lanjutkan waktu ujian" : "Jeda waktu ujian siswa",
+                    title: liveData.isPaused ? AppHelper.translate("resume_exam") : AppHelper.translate("pause_exam"),
+                    subtitle: liveData.isPaused ? AppHelper.translate("continue_exam_time") : AppHelper.translate("pause_student_exam_time"),
                     onTap: () {
                       Navigator.pop(bottomContext);
                       if (liveData.isPaused) {
@@ -122,11 +123,11 @@ class ActionMenuBottomSheet {
                     context,
                     icon: EvaIcons.checkmarkCircle2Outline,
                     color: const Color(0xFF10B981),
-                    title: "Tandai Selesai",
-                    subtitle: "Submit ujian secara manual",
+                    title: AppHelper.translate("mark_as_done"),
+                    subtitle: AppHelper.translate("submit_exam_manually"),
                     onTap: () {
                       Navigator.pop(bottomContext);
-                      _confirmAction(context, "Selesaikan Ujian", "Siswa akan disubmit paksa. Yakin?", const Color(0xFF10B981), () => controller.markExamAsDone(context, liveData.id));
+                      _confirmAction(context, AppHelper.translate("finish_exam"), AppHelper.translate("student_will_be_force_submitted_sure"), const Color(0xFF10B981), () => controller.markExamAsDone(context, liveData.id));
                     },
                   ),
                   const SizedBox(height: 10),
@@ -134,12 +135,12 @@ class ActionMenuBottomSheet {
                     context,
                     icon: EvaIcons.stopCircleOutline,
                     color: const Color(0xFFEF4444),
-                    title: "Suspend Ujian",
-                    subtitle: "Hentikan paksa ujian (Kecurangan)",
+                    title: AppHelper.translate("suspend_exam"),
+                    subtitle: AppHelper.translate("force_stop_exam_cheating"),
                     isDestructive: true,
                     onTap: () {
                       Navigator.pop(bottomContext);
-                      _confirmAction(context, "Suspend Ujian", "Hentikan paksa karena pelanggaran?", const Color(0xFFEF4444), () => controller.suspendStudentExam(context, liveData.id));
+                      _confirmAction(context, AppHelper.translate("suspend_exam"), AppHelper.translate("force_stop_due_to_violation"), const Color(0xFFEF4444), () => controller.suspendStudentExam(context, liveData.id));
                     },
                   ),
                 ],
@@ -151,10 +152,10 @@ class ActionMenuBottomSheet {
                     icon: EvaIcons.unlockOutline,
                     color: const Color(0xFF10B981),
                     title: AppHelper.translate("open_access_continue_exam"),
-                    subtitle: "Reset status selesai tanpa mereset waktu siswa",
+                    subtitle: AppHelper.translate("reset_completion_status_without_resetting_time"),
                     onTap: () {
                       Navigator.pop(bottomContext);
-                      _confirmAction(context, AppHelper.translate("open_access"), "Siswa dapat melanjutkan ujian dengan sisa waktu yang dimilikinya. Yakin?", const Color(0xFF10B981), () => controller.reactivateStudentExam(context, liveData.id));
+                      _confirmAction(context, AppHelper.translate("open_access"), AppHelper.translate("student_can_continue_exam_with_remaining_time_sure"), const Color(0xFF10B981), () => controller.reactivateStudentExam(context, liveData.id));
                     },
                   ),
                   const SizedBox(height: 10),
@@ -166,7 +167,7 @@ class ActionMenuBottomSheet {
                     context,
                     icon: EvaIcons.pieChartOutline,
                     color: const Color(0xFF3B82F6),
-                    title: "Lihat Statistik",
+                    title: AppHelper.translate("view_statistics"),
                     subtitle: AppHelper.translate("analyze_work_results"),
                     onTap: () {
                       Navigator.pop(bottomContext);
@@ -180,8 +181,8 @@ class ActionMenuBottomSheet {
                     context,
                     icon: EvaIcons.edit2Outline,
                     color: Colors.teal,
-                    title: "Validasi Nilai",
-                    subtitle: "Koreksi soal essay/isian",
+                    title: AppHelper.translate("validate_score"),
+                    subtitle: AppHelper.translate("correct_essay_fill_in_questions"),
                     onTap: () {
                       Navigator.pop(bottomContext);
                       AppRoutes.pushGlobalScreen(
@@ -194,8 +195,8 @@ class ActionMenuBottomSheet {
                     context,
                     icon: EvaIcons.syncOutline,
                     color: const Color(0xFFF59E0B),
-                    title: "Resynchronize",
-                    subtitle: "Hitung ulang nilai berdasar kunci baru",
+                    title: AppHelper.translate("resynchronize_label"),
+                    subtitle: AppHelper.translate("recalculate_score_based_on_new_key"),
                     onTap: () {
                       Navigator.pop(bottomContext);
                       controller.resyncStudentScore(context, liveData.id);
@@ -210,11 +211,11 @@ class ActionMenuBottomSheet {
                     context,
                     icon: EvaIcons.refreshOutline,
                     color: Colors.purple,
-                    title: "Reset Total Waktu",
-                    subtitle: "Waktu akan diulang dari awal",
+                    title: AppHelper.translate("reset_total_time"),
+                    subtitle: AppHelper.translate("time_will_be_restarted_from_beginning"),
                     onTap: () {
                       Navigator.pop(bottomContext);
-                      _confirmAction(context, "Reset Total Ujian", "Waktu siswa akan diulang dari awal (Jawaban aman). Yakin?", Colors.purple, () => controller.resetStudentExam(context, liveData.id, classId));
+                      _confirmAction(context, AppHelper.translate("reset_total_exam"), AppHelper.translate("student_time_will_be_restarted_from_beginning_safe_answers_sure"), Colors.purple, () => controller.resetStudentExam(context, liveData.id, classId));
                     },
                   ),
                   const SizedBox(height: 10),
@@ -222,12 +223,12 @@ class ActionMenuBottomSheet {
                     context,
                     icon: EvaIcons.trash2Outline,
                     color: const Color(0xFFEF4444),
-                    title: "Hapus Ujian",
-                    subtitle: "Hapus riwayat ujian secara permanen",
+                    title: AppHelper.translate("delete_exam"),
+                    subtitle: AppHelper.translate("delete_exam_history_permanently"),
                     isDestructive: true,
                     onTap: () {
                       Navigator.pop(bottomContext);
-                      _confirmAction(context, "Hapus Permanen", AppHelper.translate("data_cannot_be_restored_continue"), const Color(0xFFEF4444), () => controller.deleteStudentExam(context, liveData.id, classId));
+                      _confirmAction(context, AppHelper.translate("permanent_delete"), AppHelper.translate("data_cannot_be_restored_continue"), const Color(0xFFEF4444), () => controller.deleteStudentExam(context, liveData.id, classId));
                     },
                   ),
                 ],
@@ -418,7 +419,7 @@ class ActionMenuBottomSheet {
                 maxLines: 3,
                 style: const TextStyle(fontSize: 13),
                 decoration: InputDecoration(
-                  hintText: "Tulis pesan...",
+                  hintText: AppHelper.translate("write_message_hint"),
                   hintStyle: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor),
                   filled: true,
                   fillColor: Theme.of(context).scaffoldBackgroundColor,
@@ -434,7 +435,8 @@ class ActionMenuBottomSheet {
                       Navigator.pop(ctx);
                       controller.sendStudentMessage(context, liveData.id, '');
                     },
-                    child: Text(AppHelper.translate("delete_message"),
+                    child: Text(
+                      AppHelper.translate("delete_message"),
                       style: TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.w600, fontSize: 12),
                     ),
                   ),
@@ -507,7 +509,7 @@ class ActionMenuBottomSheet {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(AppHelper.translate("violation_log"), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
-                        Text(student.name ?? 'Student', style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12)),
+                        Text(student.name ?? AppHelper.translate("unknown_student"), style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12)),
                       ],
                     ),
                   ),

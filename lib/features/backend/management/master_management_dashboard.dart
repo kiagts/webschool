@@ -77,11 +77,13 @@ class MasterManagementDashboard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(AppHelper.translate("master_management"),
+                        Text(
+                          AppHelper.translate("master_management"),
                           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
                         ),
                         const SizedBox(height: 4),
-                        Text(AppHelper.translate("centralized_dashboard_institutional_configs"),
+                        Text(
+                          AppHelper.translate("centralized_dashboard_institutional_configs"),
                           style: TextStyle(fontSize: 12, color: theme.disabledColor),
                         ),
                       ],
@@ -307,7 +309,8 @@ const Color _pinkSoft = Color(0xFFF48FB1);
 
 final List<MenuCategory> _managementCategories = [
   MenuCategory(
-    title: 'User & Assignment',
+    // UPDATE: Gunakan AppHelper.translate
+    title: AppHelper.translate("user_and_assignment"),
     icon: EvaIcons.personOutline,
     items: [
       MenuItem(key: 'user_management', icon: EvaIcons.peopleOutline, color: _blueSoft, targetScreen: const UserManagementScreen()),
@@ -333,7 +336,8 @@ final List<MenuCategory> _managementCategories = [
     ],
   ),
   MenuCategory(
-    title: 'Online Exam',
+    // UPDATE: Gunakan AppHelper.translate
+    title: AppHelper.translate("online_exam_label"),
     icon: EvaIcons.edit2Outline,
     items: [
       MenuItem(key: 'online_exam_management', icon: EvaIcons.monitorOutline, color: _redSoft, targetScreen: const OnlineExamEventListScreen()),
@@ -348,7 +352,8 @@ final List<MenuCategory> _managementCategories = [
     ],
   ),
   MenuCategory(
-    title: 'School Operations',
+    // UPDATE: Gunakan AppHelper.translate
+    title: AppHelper.translate("school_operations"),
     icon: EvaIcons.settings2Outline,
     items: [
       MenuItem(key: 'timetable', icon: EvaIcons.clockOutline, color: _tealSoft, targetScreen: const ScheduleManagementScreen()),

@@ -101,7 +101,7 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
             style: AppDecoration.inputTextStyle(context),
             decoration: AppDecoration.customInputDecoration(
               context,
-              hintText: hint ?? 'Masukkan $title...',
+              hintText: hint ?? '${AppHelper.translate("enter_placeholder")} $title...',
               borderRadius: 8,
               bgColor: inputBg,
             ),
@@ -113,7 +113,6 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // === THEME ADAPTATION VARIABLES (Gaya StudyProgramForm) ===
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final bool isDesktop = ResponsiveBuilder.isDesktop(context);
     final Color primaryColor = Theme.of(context).primaryColor;
@@ -132,7 +131,6 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // === HEADER FORM ===
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -147,7 +145,7 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      isEdit ? AppHelper.translate("edit_special_case") : "Tambah Special Case",
+                      isEdit ? AppHelper.translate("edit_special_case") : AppHelper.translate("add_special_case"),
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: textMain),
                     ),
                     Text(
@@ -161,13 +159,11 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
           ),
           const SizedBox(height: 32),
 
-          // === INFORMASI UMUM ===
-          _futuristicInputField("Judul Kasus / Acara", controller.titleController, hint: AppHelper.translate("example_national_holiday"), textSub: textSub, inputBg: inputBg),
+          _futuristicInputField(AppHelper.translate("special_case_title"), controller.titleController, hint: AppHelper.translate("example_national_holiday"), textSub: textSub, inputBg: inputBg),
           const SizedBox(height: 16),
-          _futuristicInputField(AppHelper.translate("short_description"), controller.descriptionController, maxLines: 3, hint: "Jelaskan alasan pengecualian jadwal ini...", textSub: textSub, inputBg: inputBg),
+          _futuristicInputField(AppHelper.translate("short_description"), controller.descriptionController, maxLines: 3, hint: AppHelper.translate("special_case_desc_hint"), textSub: textSub, inputBg: inputBg),
           const SizedBox(height: 16),
 
-          // Tanggal Acara
           Text(
             AppHelper.translate("event_date"),
             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.3),
@@ -189,7 +185,7 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      controller.selectedDate.value != null ? DateFormat('EEEE, dd MMMM yyyy').format(controller.selectedDate.value!) : "Pilih Tanggal",
+                      controller.selectedDate.value != null ? DateFormat('EEEE, dd MMMM yyyy').format(controller.selectedDate.value!) : AppHelper.translate("select_date"),
                       style: TextStyle(
                         fontSize: 13,
                         color: controller.selectedDate.value != null ? textMain : textSub,
@@ -206,12 +202,11 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
           Divider(color: borderColor, height: 1),
           const SizedBox(height: 24),
 
-          // === ATURAN & WAKTU ===
           Row(
             children: [
               Expanded(
                 child: _buildDropdownField(
-                  "Tipe Pengecualian",
+                  AppHelper.translate("exception_type"),
                   controller.selectedType,
                   [
                     DropdownMenuItem(value: 'holiday', child: Text(AppHelper.translate("holiday_label"))),
@@ -229,7 +224,7 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
               const SizedBox(width: 16),
               Expanded(
                 child: _buildDropdownField(
-                  "Target Peserta",
+                  AppHelper.translate("target_participants"),
                   controller.selectedParticipant,
                   [
                     DropdownMenuItem(value: 'all', child: Text(AppHelper.translate("all_teachers_students"))),
@@ -246,7 +241,6 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
             ],
           ),
 
-          // PILIH KELAS
           Obx(() {
             if (controller.selectedParticipant.value != 'classroom') return const SizedBox.shrink();
 
@@ -310,7 +304,6 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
 
           const SizedBox(height: 16),
 
-          // JAM MASUK & PULANG
           Row(
             children: [
               Expanded(
@@ -347,7 +340,6 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
           Divider(color: borderColor, height: 1),
           const SizedBox(height: 24),
 
-          // === TOLERANSI KHUSUS (OVERRIDE) ===
           Text(
             AppHelper.translate("time_tolerance_exception"),
             style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textMain),
@@ -356,7 +348,6 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
           Text(AppHelper.translate("leave_blank_for_master_settings"), style: TextStyle(fontSize: 11, color: textSub)),
           const SizedBox(height: 16),
 
-          // Toleransi Absen Masuk
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -395,7 +386,6 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
           ),
           const SizedBox(height: 16),
 
-          // Toleransi Absen Pulang
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -435,7 +425,6 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
 
           const SizedBox(height: 24),
 
-          // ALLOW REGULAR ATTENDANCE SWITCH
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
@@ -483,7 +472,6 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
 
           const SizedBox(height: 40),
 
-          // === ACTION BUTTON ===
           SizedBox(
             width: double.infinity,
             height: 45,
@@ -499,7 +487,7 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        (isEdit ? "Update Special Case" : "Simpan Special Case").toUpperCase(),
+                        (isEdit ? AppHelper.translate("update_special_case") : AppHelper.translate("save_special_case")).toUpperCase(),
                         style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.2),
                       ),
                       const SizedBox(width: 8),
@@ -527,7 +515,7 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          (isEdit ? AppHelper.translate("edit_special_case") : "Tambah Special Case").toUpperCase(),
+          (isEdit ? AppHelper.translate("edit_special_case") : AppHelper.translate("add_special_case")).toUpperCase(),
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.5),
         ),
       ),
@@ -559,8 +547,6 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
       ),
     );
   }
-
-  // --- HELPERS ---
 
   Widget _buildDropdownField(
     String label,
@@ -676,7 +662,7 @@ class _SpecialCaseFormScreenState extends State<SpecialCaseFormScreen> {
             decoration:
                 AppDecoration.customInputDecoration(
                   context,
-                  hintText: "Default",
+                  hintText: AppHelper.translate("default_label"),
                   borderRadius: 8,
                   bgColor: inputBg,
                 ).copyWith(

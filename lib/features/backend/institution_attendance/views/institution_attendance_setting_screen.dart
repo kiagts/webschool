@@ -20,15 +20,15 @@ class InstitutionAttendanceSettingScreen extends StatefulWidget {
 class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendanceSettingScreen> {
   late AttendanceSettingController controller;
 
-  // Kamus terjemahan hari untuk UI
-  final Map<String, String> dayNames = {
-    'monday': 'Senin',
-    'tuesday': 'Selasa',
-    'wednesday': 'Rabu',
-    'thursday': 'Kamis',
-    'friday': 'Jumat',
-    'saturday': 'Sabtu',
-    'sunday': 'Minggu',
+  // Kamus terjemahan hari untuk UI dibuat dinamis menggunakan getter
+  Map<String, String> get dayNames => {
+    'monday': AppHelper.translate("monday"),
+    'tuesday': AppHelper.translate("tuesday"),
+    'wednesday': AppHelper.translate("wednesday"),
+    'thursday': AppHelper.translate("thursday"),
+    'friday': AppHelper.translate("friday"),
+    'saturday': AppHelper.translate("saturday"),
+    'sunday': AppHelper.translate("sunday"),
   };
 
   @override
@@ -149,9 +149,9 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
               padding: const EdgeInsets.all(kSpacing),
               physics: const BouncingScrollPhysics(),
               children: [
-                _buildSection(title: "Jadwal Absensi Siswa", description: AppHelper.translate("set_daily_in_out_schedule"), isTeacher: false),
+                _buildSection(title: AppHelper.translate("student_attendance_schedule"), description: AppHelper.translate("set_daily_in_out_schedule"), isTeacher: false),
                 const SizedBox(height: 16),
-                _buildSection(title: "Jadwal Guru & Staf", description: AppHelper.translate("set_special_attendance_staff"), isTeacher: true),
+                _buildSection(title: AppHelper.translate("teacher_staff_schedule"), description: AppHelper.translate("set_special_attendance_staff"), isTeacher: true),
                 const SizedBox(height: 80),
               ],
             ),
@@ -219,7 +219,7 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
           // Daftar Jadwal Harian
           ...controller.days.map((day) {
             final daySetting = schedules[day]!;
-            return _buildDailyScheduleRow(dayNames[day]!, daySetting);
+            return _buildDailyScheduleRow(dayNames[day] ?? day, daySetting);
           }),
 
           Padding(

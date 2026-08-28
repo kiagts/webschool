@@ -97,7 +97,7 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
             style: AppDecoration.inputTextStyle(context),
             decoration: AppDecoration.customInputDecoration(
               context,
-              hintText: hint ?? 'Masukkan $title...',
+              hintText: hint ?? '${AppHelper.translate("enter_placeholder")} $title...',
               borderRadius: 8,
               bgColor: inputBg,
             ),
@@ -109,7 +109,6 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
 
   @override
   Widget build(BuildContext context) {
-    // === THEME ADAPTATION VARIABLES (Gaya StudyProgramForm) ===
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final bool isDesktop = ResponsiveBuilder.isDesktop(context);
     final Color primaryColor = Theme.of(context).primaryColor;
@@ -128,7 +127,6 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // === HEADER FORM ===
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -157,13 +155,11 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
           ),
           const SizedBox(height: 32),
 
-          // === INFORMASI ACARA ===
-          _futuristicInputField("Judul Acara", controller.titleController, hint: AppHelper.translate("example_seminar"), textSub: textSub, inputBg: inputBg),
+          _futuristicInputField(AppHelper.translate("event_title"), controller.titleController, hint: AppHelper.translate("example_seminar"), textSub: textSub, inputBg: inputBg),
           const SizedBox(height: 16),
-          _futuristicInputField(AppHelper.translate("short_description"), controller.descriptionController, maxLines: 3, hint: "Lokasi acara, instruksi, dll...", textSub: textSub, inputBg: inputBg),
+          _futuristicInputField(AppHelper.translate("short_description"), controller.descriptionController, maxLines: 3, hint: AppHelper.translate("event_description_hint"), textSub: textSub, inputBg: inputBg),
           const SizedBox(height: 16),
 
-          // Tanggal Acara
           Text(
             AppHelper.translate("event_date"),
             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.3),
@@ -185,7 +181,7 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      controller.selectedDate.value != null ? DateFormat('EEEE, dd MMMM yyyy').format(controller.selectedDate.value!) : "Pilih Tanggal",
+                      controller.selectedDate.value != null ? DateFormat('EEEE, dd MMMM yyyy').format(controller.selectedDate.value!) : AppHelper.translate("select_date"),
                       style: TextStyle(
                         fontSize: 13,
                         color: controller.selectedDate.value != null ? textMain : textSub,
@@ -202,9 +198,8 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
           Divider(color: borderColor, height: 1),
           const SizedBox(height: 24),
 
-          // === WAKTU & PESERTA ===
           _buildDropdownField(
-            "Target Peserta",
+            AppHelper.translate("target_participants"),
             controller.selectedParticipant,
             [
               DropdownMenuItem(value: 'all', child: Text(AppHelper.translate("everyone_label"))),
@@ -218,7 +213,6 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
             textMain: textMain,
           ),
 
-          // PILIH KELAS TERLIBAT
           Obx(() {
             if (controller.selectedParticipant.value != 'selected_groups') return const SizedBox.shrink();
 
@@ -282,7 +276,6 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
 
           const SizedBox(height: 16),
 
-          // JAM MULAI & SELESAI
           Row(
             children: [
               Expanded(
@@ -319,7 +312,6 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
           Divider(color: borderColor, height: 1),
           const SizedBox(height: 24),
 
-          // === TOLERANSI KHUSUS EVENT ===
           Text(
             AppHelper.translate("special_event_time_tolerance"),
             style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textMain),
@@ -328,7 +320,6 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
           Text(AppHelper.translate("leave_blank_for_daily_hours"), style: TextStyle(fontSize: 11, color: textSub)),
           const SizedBox(height: 16),
 
-          // Toleransi Absen Masuk
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -367,7 +358,6 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
           ),
           const SizedBox(height: 16),
 
-          // Toleransi Absen Pulang
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -407,8 +397,6 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
 
           if (widget.existingSession != null) ...[
             const SizedBox(height: 24),
-
-            // OPSI TUTUP SESI ABSENSI
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
@@ -456,8 +444,6 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
           ],
 
           const SizedBox(height: 40),
-
-          // === ACTION BUTTON ===
           SizedBox(
             width: double.infinity,
             height: 45,
@@ -473,7 +459,7 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        (isEdit ? "Update Sesi Acara" : "Simpan Sesi Acara").toUpperCase(),
+                        (isEdit ? AppHelper.translate("update_event_session") : AppHelper.translate("save_event_session")).toUpperCase(),
                         style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.2),
                       ),
                       const SizedBox(width: 8),
@@ -533,8 +519,6 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
       ),
     );
   }
-
-  // --- HELPERS ---
 
   Widget _buildDropdownField(
     String label,
@@ -648,7 +632,7 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
             decoration:
                 AppDecoration.customInputDecoration(
                   context,
-                  hintText: "Default",
+                  hintText: AppHelper.translate("default_label"),
                   borderRadius: 8,
                   bgColor: inputBg,
                 ).copyWith(

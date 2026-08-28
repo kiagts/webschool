@@ -38,8 +38,8 @@ class _SpecialCaseListScreenState extends State<SpecialCaseListScreen> {
   void _showClassroomBottomSheet(List<String> classIds) {
     final sortedClassIds = List<String>.from(classIds)
       ..sort((a, b) {
-        final nameA = controller.classMap[a] ?? 'Kelas $a';
-        final nameB = controller.classMap[b] ?? 'Kelas $b';
+        final nameA = controller.classMap[a] ?? '${AppHelper.translate("class_prefix")} $a';
+        final nameB = controller.classMap[b] ?? '${AppHelper.translate("class_prefix")} $b';
         return nameA.compareTo(nameB);
       });
 
@@ -85,7 +85,7 @@ class _SpecialCaseListScreenState extends State<SpecialCaseListScreen> {
                       ),
                       itemBuilder: (context, index) {
                         final id = sortedClassIds[index];
-                        final className = controller.classMap[id] ?? 'Kelas $id';
+                        final className = controller.classMap[id] ?? '${AppHelper.translate("class_prefix")} $id';
 
                         return Container(
                           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
@@ -127,7 +127,6 @@ class _SpecialCaseListScreenState extends State<SpecialCaseListScreen> {
     final Color textSub = isDark ? Colors.white70 : Colors.grey.shade600;
     final Color borderColor = isDark ? const Color(0xFF35384B) : Colors.grey.shade200;
 
-    // Soft color khusus layar ini
     const Color softAccent = Color(0xFFF9AC53);
 
     return Scaffold(
@@ -240,7 +239,7 @@ class _SpecialCaseListScreenState extends State<SpecialCaseListScreen> {
   }
 
   Widget _buildCaseCard(AttendanceSpecialCaseModel item, bool isDark, Color cardBg, Color textMain, Color textSub, Color borderColor) {
-    final dateStr = item.date != null ? DateFormat('EEE, dd MMM yyyy').format(item.date!.toDate()) : 'Multiple Dates / Global';
+    final dateStr = item.date != null ? DateFormat('EEE, dd MMM yyyy').format(item.date!.toDate()) : AppHelper.translate("multiple_dates_global");
     final isClassroom = item.participantType == 'classroom';
     final classCount = item.participantIds?.length ?? 0;
     final inputBg = isDark ? const Color(0xFF1A1B22) : const Color(0xFFF9FAFB);
@@ -266,7 +265,7 @@ class _SpecialCaseListScreenState extends State<SpecialCaseListScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  item.title ?? 'Untitled Case',
+                  item.title ?? AppHelper.translate("untitled_case"),
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: textMain),
                 ),
                 const SizedBox(height: 4),
@@ -308,7 +307,7 @@ class _SpecialCaseListScreenState extends State<SpecialCaseListScreen> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
-                                  "Scope: $classCount Kelas",
+                                  "${AppHelper.translate("scope_label")}: $classCount ${AppHelper.translate("classes_label")}",
                                   style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.blue),
                                 ),
                                 const SizedBox(width: 4),
@@ -323,7 +322,7 @@ class _SpecialCaseListScreenState extends State<SpecialCaseListScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.08), borderRadius: BorderRadius.circular(6)),
                         child: Text(
-                          "Scope: ${item.participantType}",
+                          "${AppHelper.translate("scope_label")}: ${item.participantType}",
                           style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: textSub),
                         ),
                       ),
@@ -333,7 +332,6 @@ class _SpecialCaseListScreenState extends State<SpecialCaseListScreen> {
             ),
           ),
 
-          // --- POPUP MENU BUTTON ---
           PopupMenuButton<String>(
             icon: Icon(Remix.more_2_line, size: 20, color: textSub.withOpacity(0.6)),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -347,10 +345,10 @@ class _SpecialCaseListScreenState extends State<SpecialCaseListScreen> {
               } else if (value == 'delete') {
                 AppDialog.show(
                   context: context,
-                  title: 'Hapus Case',
+                  title: AppHelper.translate("delete_case_title"),
                   content: AppHelper.translate("confirm_delete_special_case"),
                   confirmText: AppHelper.translate("delete_id"),
-                  cancelText: 'Batal',
+                  cancelText: AppHelper.translate("cancel"),
                   onConfirm: () => controller.deleteCase(item.id),
                 );
               }

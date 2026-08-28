@@ -38,8 +38,8 @@ class _CustomAttendanceListScreenState extends State<CustomAttendanceListScreen>
   void _showClassroomBottomSheet(List<String> classIds) {
     final sortedClassIds = List<String>.from(classIds)
       ..sort((a, b) {
-        final nameA = controller.classMap[a] ?? 'Kelas $a';
-        final nameB = controller.classMap[b] ?? 'Kelas $b';
+        final nameA = controller.classMap[a] ?? '${AppHelper.translate("class_prefix")} $a';
+        final nameB = controller.classMap[b] ?? '${AppHelper.translate("class_prefix")} $b';
         return nameA.compareTo(nameB);
       });
 
@@ -86,7 +86,7 @@ class _CustomAttendanceListScreenState extends State<CustomAttendanceListScreen>
                       ),
                       itemBuilder: (context, index) {
                         final id = sortedClassIds[index];
-                        final className = controller.classMap[id] ?? 'Kelas $id';
+                        final className = controller.classMap[id] ?? '${AppHelper.translate("class_prefix")} $id';
 
                         return Container(
                           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
@@ -328,7 +328,7 @@ class _CustomAttendanceListScreenState extends State<CustomAttendanceListScreen>
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
-                                  "Scope: $classCount Kelas",
+                                  "${AppHelper.translate("scope_label")}: $classCount ${AppHelper.translate("classes_label")}",
                                   style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.blue),
                                 ),
                                 const SizedBox(width: 4),
@@ -343,7 +343,7 @@ class _CustomAttendanceListScreenState extends State<CustomAttendanceListScreen>
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.08), borderRadius: BorderRadius.circular(6)),
                         child: Text(
-                          "Scope: ${event.targetParticipants}",
+                          "${AppHelper.translate("scope_label")}: ${event.targetParticipants}",
                           style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: textSub),
                         ),
                       ),
@@ -369,7 +369,7 @@ class _CustomAttendanceListScreenState extends State<CustomAttendanceListScreen>
               } else if (val == 'delete') {
                 AppDialog.show(
                   context: context,
-                  title: "Hapus Acara",
+                  title: AppHelper.translate("delete_event_title"),
                   content: AppHelper.translate("confirm_delete_event_attendance"),
                   confirmText: AppHelper.translate("delete_id"),
                   onConfirm: () => controller.deleteEvent(event.id),

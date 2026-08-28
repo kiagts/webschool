@@ -23,7 +23,6 @@ class SpecialCaseFormController extends GetxController {
   final descriptionController = TextEditingController();
   final noteController = TextEditingController();
 
-  // --- 4 FORM CONTROLLERS BARU UNTUK TOLERANSI ---
   final checkInEarlyToleranceCtrl = TextEditingController();
   final checkInLateToleranceCtrl = TextEditingController();
   final checkOutEarlyToleranceCtrl = TextEditingController();
@@ -62,7 +61,6 @@ class SpecialCaseFormController extends GetxController {
     super.onClose();
   }
 
-  // --- MENGGUNAKAN ACADEMY SERVICE ---
   Future<void> _fetchClasses() async {
     isFetchingClasses.value = true;
     try {
@@ -71,7 +69,7 @@ class SpecialCaseFormController extends GetxController {
       final classes = classModels.map((cls) {
         return {
           'id': cls.id,
-          'name': cls.name ?? 'Unknown Class',
+          'name': cls.name ?? AppHelper.translate("unknown_class"),
         };
       }).toList();
 
@@ -93,7 +91,6 @@ class SpecialCaseFormController extends GetxController {
     selectedParticipant.value = data.participantType;
     allowDailyAttendance.value = data.allowDailyAttendance;
 
-    // Populasikan 4 Toleransi (Biarkan kosong jika null)
     checkInEarlyToleranceCtrl.text = data.checkInEarlyTolerance?.toString() ?? '';
     checkInLateToleranceCtrl.text = data.checkInLateTolerance?.toString() ?? '';
     checkOutEarlyToleranceCtrl.text = data.checkOutEarlyTolerance?.toString() ?? '';
@@ -122,16 +119,16 @@ class SpecialCaseFormController extends GetxController {
 
   Future<void> saveCase() async {
     if (titleController.text.trim().isEmpty) {
-      AppSnackbar.error(context, 'Judul kasus/acara tidak boleh kosong.');
+      AppSnackbar.error(context, AppHelper.translate("error_special_case_title_empty"));
       return;
     }
     if (selectedDate.value == null) {
-      AppSnackbar.error(context, 'Silakan pilih tanggal acara.');
+      AppSnackbar.error(context, AppHelper.translate("error_event_date_empty"));
       return;
     }
 
     if (selectedParticipant.value == 'classroom' && selectedClassIds.isEmpty) {
-      AppSnackbar.error(context, 'Silakan pilih minimal satu kelas.');
+      AppSnackbar.error(context, AppHelper.translate("error_target_class_empty"));
       return;
     }
 
@@ -152,8 +149,6 @@ class SpecialCaseFormController extends GetxController {
         endAt: _combineDateAndTime(selectedDate.value, endTime.value),
         allowDailyAttendance: allowDailyAttendance.value,
 
-        // --- 4 PARAMETER TOLERANSI ---
-        // Jika text kosong, hasilnya null. (Sistem akan mengikut aturan master).
         checkInEarlyTolerance: int.tryParse(checkInEarlyToleranceCtrl.text.trim()),
         checkInLateTolerance: int.tryParse(checkInLateToleranceCtrl.text.trim()),
         checkOutEarlyTolerance: int.tryParse(checkOutEarlyToleranceCtrl.text.trim()),

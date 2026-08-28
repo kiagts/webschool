@@ -96,7 +96,7 @@ class _AttendanceGeofenceMapScreenState extends State<AttendanceGeofenceMapScree
     }
 
     // Jika input bukan format kordinat (berupa teks alamat)
-    AppSnackbar.info(context, "Masukkan format koordinat (Lat, Lng) contoh: -6.200, 106.816. (Integrasi Geocoding diperlukan untuk pencarian nama jalan).");
+    AppSnackbar.info(context, AppHelper.translate("geofence_search_format_info"));
   }
 
   // --- DIALOG UNTUK INPUT LATITUDE LENGKAP ---
@@ -128,7 +128,7 @@ class _AttendanceGeofenceMapScreenState extends State<AttendanceGeofenceMapScree
                 keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                 decoration: InputDecoration(
-                  labelText: "Latitude",
+                  labelText: AppHelper.translate("latitude_label"),
                   hintText: AppHelper.translate("example_lat"),
                   filled: true,
                   fillColor: Theme.of(context).scaffoldBackgroundColor,
@@ -141,7 +141,7 @@ class _AttendanceGeofenceMapScreenState extends State<AttendanceGeofenceMapScree
                 keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                 decoration: InputDecoration(
-                  labelText: "Longitude",
+                  labelText: AppHelper.translate("longitude_label"),
                   hintText: AppHelper.translate("example_lng"),
                   filled: true,
                   fillColor: Theme.of(context).scaffoldBackgroundColor,
@@ -172,7 +172,8 @@ class _AttendanceGeofenceMapScreenState extends State<AttendanceGeofenceMapScree
                   AppSnackbar.error(context, AppHelper.translate("invalid_coordinate_format"));
                 }
               },
-              child: Text(AppHelper.translate("move_map"),
+              child: Text(
+                AppHelper.translate("move_map"),
                 style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
               ),
             ),
@@ -273,7 +274,7 @@ class _AttendanceGeofenceMapScreenState extends State<AttendanceGeofenceMapScree
                   Container(width: 1, height: 24, color: Theme.of(context).dividerColor.withOpacity(0.2)),
                   IconButton(
                     icon: Icon(EvaIcons.navigation2Outline, color: Theme.of(context).primaryColor),
-                    tooltip: "Set Kordinat Manual",
+                    tooltip: AppHelper.translate("set_manual_coordinate"),
                     onPressed: _showLatLngDialog,
                   ),
                 ],
@@ -293,7 +294,8 @@ class _AttendanceGeofenceMapScreenState extends State<AttendanceGeofenceMapScree
                 });
               },
               backgroundColor: Colors.redAccent,
-              label: Text(AppHelper.translate("reset_area"),
+              label: Text(
+                AppHelper.translate("reset_area"),
                 style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
               ),
               icon: const Icon(EvaIcons.refreshOutline, color: Colors.white, size: 18),

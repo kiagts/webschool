@@ -183,7 +183,7 @@ class AttendanceSettingController extends GetxController {
       );
 
       await dbRefs.attendanceRuleRef.set(updatedModel.toFirestore(), SetOptions(merge: true));
-      if (context.mounted) AppSnackbar.success(context, 'Pengaturan absensi berhasil disimpan!');
+      if (context.mounted) AppSnackbar.success(context, AppHelper.translate("attendance_settings_saved_successfully"));
     } catch (e) {
       debugPrint('Error saving rule: $e');
       if (context.mounted) AppSnackbar.error(context, AppHelper.translate("failed_to_save_settings"));

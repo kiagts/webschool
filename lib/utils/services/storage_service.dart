@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'dart:math';
+
 import 'package:image/image.dart' as img;
 
 import 'package:file_picker/file_picker.dart';
@@ -18,9 +18,9 @@ class StorageService {
     FilePickerResult? result;
 
     if ((allowedType ?? []).isEmpty) {
-      result = await FilePicker.platform.pickFiles(type: FileType.any, withData: true);
+      result = await FilePicker.pickFiles(type: FileType.any, withData: true);
     } else {
-      result = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: allowedType, withData: true);
+      result = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: allowedType, withData: true);
     }
 
     if (result != null) {

@@ -156,7 +156,7 @@ class _ReplaceImageDialogState extends State<ReplaceImageDialog> with SingleTick
         FormBuilderTextField(
           name: 'title',
           controller: widget.controller.imageSearchController,
-          decoration: AppDecoration.customInputDecoration(
+          decoration: AppDecoration.muiCustomInputDecoration(
             context,
             hintText: AppHelper.translate('search').toTitleCase(),
             suffixIcon: IconButton(

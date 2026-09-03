@@ -1,14 +1,15 @@
 import 'dart:convert';
+
 import 'package:http/http.dart' as http;
 import 'package:skulhub/constans/app_constants.dart';
 
 class ApiHelper {
-  static Future<String?> getVideoDuration({var videoUrl}) async {
+  static Future<String?> getVideoDuration({String? videoUrl}) async {
     const apiKey = youtubeApiKey;
     String? response;
 
     try {
-      String? videoId = convertYoutubeUrlToId(videoUrl);
+      String? videoId = convertYoutubeUrlToId(videoUrl ?? '');
       var data = await http.get(Uri.parse('https://www.googleapis.com/youtube/v3/videos?id=$videoId&part=snippet,contentDetails&key=$apiKey'));
       if (data.statusCode == 200) {
         var jom = json.decode(data.body);

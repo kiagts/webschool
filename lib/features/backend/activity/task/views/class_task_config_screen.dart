@@ -14,8 +14,9 @@ import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
-import 'package:skulhub/utils/ui/app_modal.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
+import 'package:material_ui/material_ui.dart' as mui;
+
 import '../controllers/class_task_config_controller.dart';
 
 class ClassTaskConfigScreen extends StatefulWidget {
@@ -237,7 +238,7 @@ class _ClassTaskConfigScreenState extends State<ClassTaskConfigScreen> {
             name: name,
             initialValue: initialValue,
             inputType: InputType.both,
-            decoration: AppDecoration.customInputDecoration(
+            decoration: AppDecoration.muiCustomInputDecoration(
               context,
               hintText: hintText,
               borderRadius: 8,
@@ -389,7 +390,7 @@ class _ClassTaskConfigScreenState extends State<ClassTaskConfigScreen> {
                   initialValue: controller.isGroupTask.value,
                   activeColor: primaryColor,
                   checkColor: Colors.white,
-                  decoration: const InputDecoration(border: InputBorder.none, contentPadding: EdgeInsets.zero),
+                  decoration: const mui.InputDecoration(border: mui.InputBorder.none, contentPadding: EdgeInsets.zero),
                   onChanged: (value) {
                     controller.isGroupTask.value = value ?? false;
                     if (!controller.isGroupTask.value) {
@@ -469,7 +470,7 @@ class _ClassTaskConfigScreenState extends State<ClassTaskConfigScreen> {
                         child: FormBuilderTextField(
                           name: 'group_count',
                           controller: controller.groupCountController,
-                          decoration: AppDecoration.customInputDecoration(
+                          decoration: AppDecoration.muiCustomInputDecoration(
                             context,
                             hintText: AppHelper.translate('enter_number_of_groups').toSentenceCase(),
                             borderRadius: 8,

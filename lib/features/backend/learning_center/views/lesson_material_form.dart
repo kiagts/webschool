@@ -60,7 +60,7 @@ class _LessonMaterialFormState extends State<LessonMaterialForm> {
                   name: 'material_title',
                   controller: widget.controller.materialTitleController,
                   style: AppDecoration.inputTextStyle(context),
-                  decoration: AppDecoration.customInputDecoration(context, hintText: AppHelper.translate('title').toSentenceCase()),
+                  decoration: AppDecoration.muiCustomInputDecoration(context, hintText: AppHelper.translate('title').toSentenceCase()),
                 ),
                 SizedBox(height: kSpacing),
                 ToggleSwitch(
@@ -87,7 +87,7 @@ class _LessonMaterialFormState extends State<LessonMaterialForm> {
                     name: 'material_url',
                     controller: widget.controller.materialUrlController,
                     style: AppDecoration.inputTextStyle(context),
-                    decoration: AppDecoration.customInputDecoration(context, hintText: AppHelper.translate('material_url').toSentenceCase()),
+                    decoration: AppDecoration.muiCustomInputDecoration(context, hintText: AppHelper.translate('material_url').toSentenceCase()),
                   ),
                   SizedBox(height: 16),
                   DynamicButton(
@@ -109,7 +109,7 @@ class _LessonMaterialFormState extends State<LessonMaterialForm> {
                           if (progress == null) ...[
                             DynamicButton(
                               onTap: () async {
-                                final result = await FilePicker.platform.pickFiles(
+                                final result = await FilePicker.pickFiles(
                                   type: FileType.custom,
                                   allowedExtensions: ['pdf'],
                                 );

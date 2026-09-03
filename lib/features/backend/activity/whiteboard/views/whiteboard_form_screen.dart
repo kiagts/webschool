@@ -15,6 +15,7 @@ import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
+
 import '../controllers/whiteboard_form_controller.dart';
 
 class WhiteboardFormScreen extends StatefulWidget {
@@ -77,7 +78,7 @@ class _WhiteboardFormScreenState extends State<WhiteboardFormScreen> {
             maxLines: maxLines,
             style: AppDecoration.inputTextStyle(context),
             validator: validator,
-            decoration: AppDecoration.customInputDecoration(
+            decoration: AppDecoration.muiCustomInputDecoration(
               context,
               hintText: hint ?? '${AppHelper.translate('enter')} ${title.toLowerCase()}...',
               borderRadius: 8,

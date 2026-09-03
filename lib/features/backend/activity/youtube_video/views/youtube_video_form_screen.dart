@@ -16,6 +16,7 @@ import 'package:skulhub/shared_components/backend/widget/youtube_video_player.da
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
+
 import '../controllers/youtube_video_form_controller.dart';
 
 class YoutubeVideoFormScreen extends StatefulWidget {
@@ -78,7 +79,7 @@ class _YoutubeVideoFormScreenState extends State<YoutubeVideoFormScreen> {
             maxLines: maxLines,
             style: AppDecoration.inputTextStyle(context),
             validator: validator,
-            decoration: AppDecoration.customInputDecoration(
+            decoration: AppDecoration.muiCustomInputDecoration(
               context,
               hintText: hint ?? '${AppHelper.translate('enter')} ${title.toLowerCase()}...',
               borderRadius: 8,
@@ -426,7 +427,7 @@ class _YoutubeVideoFormScreenState extends State<YoutubeVideoFormScreen> {
                 child: FormBuilderTextField(
                   name: 'videoUrl',
                   controller: controller.videoUrlController,
-                  decoration: AppDecoration.customInputDecoration(context, hintText: AppHelper.translate('enter_youtube_url').toTitleCase(), borderRadius: 8, bgColor: inputBg),
+                  decoration: AppDecoration.muiCustomInputDecoration(context, hintText: AppHelper.translate('enter_youtube_url').toTitleCase(), borderRadius: 8, bgColor: inputBg),
                   style: AppDecoration.inputTextStyle(context),
                   validator: FormBuilderValidators.compose([
                     FormBuilderValidators.required(errorText: AppHelper.translate('required')),

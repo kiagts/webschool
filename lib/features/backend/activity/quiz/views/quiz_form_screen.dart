@@ -176,7 +176,7 @@ class _QuizFormScreenState extends State<QuizFormScreen> {
             maxLines: maxLines,
             style: AppDecoration.inputTextStyle(context),
             validator: validator,
-            decoration: AppDecoration.customInputDecoration(
+            decoration: AppDecoration.muiCustomInputDecoration(
               context,
               hintText: hint ?? '${AppHelper.translate('enter')} ${title.toLowerCase()}...',
               borderRadius: 6,

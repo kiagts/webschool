@@ -11,6 +11,8 @@ import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/constans/app_constants.dart';
+import 'package:material_ui/material_ui.dart' as mui;
+
 import '../controllers/co_curriculum_form_controller.dart';
 
 class CoCurriculumFormScreen extends StatefulWidget {
@@ -71,7 +73,7 @@ class _CoCurriculumFormScreenState extends State<CoCurriculumFormScreen> {
                       child: FormBuilderTextField(
                         name: 'name',
                         controller: controller.nameController,
-                        decoration: AppDecoration.customInputDecoration(
+                        decoration: AppDecoration.muiCustomInputDecoration(
                           context,
                           labelText: '${AppHelper.translate('name').toTitleCase()}*',
                           hintText: AppHelper.translate('name').toTitleCase(),
@@ -89,7 +91,7 @@ class _CoCurriculumFormScreenState extends State<CoCurriculumFormScreen> {
                       child: FormBuilderTextField(
                         name: 'schedule',
                         controller: controller.scheduleController,
-                        decoration: AppDecoration.customInputDecoration(
+                        decoration: AppDecoration.muiCustomInputDecoration(
                           context,
                           labelText: AppHelper.translate('schedule').toTitleCase(),
                           hintText: AppHelper.translate('schedule_hint').toTitleCase(),
@@ -103,7 +105,7 @@ class _CoCurriculumFormScreenState extends State<CoCurriculumFormScreen> {
                       child: FormBuilderTextField(
                         name: 'location',
                         controller: controller.locationController,
-                        decoration: AppDecoration.customInputDecoration(
+                        decoration: AppDecoration.muiCustomInputDecoration(
                           context,
                           labelText: AppHelper.translate('location').toTitleCase(),
                           hintText: AppHelper.translate('location_hint').toTitleCase(),
@@ -127,8 +129,8 @@ class _CoCurriculumFormScreenState extends State<CoCurriculumFormScreen> {
                         initialValue: controller.isActive.value,
                         onChanged: (value) => controller.isActive.value = value ?? true,
                         activeColor: Theme.of(context).primaryColor,
-                        decoration: const InputDecoration(
-                          border: InputBorder.none,
+                        decoration: mui.InputDecoration(
+                          border: mui.InputBorder.none,
                           contentPadding: EdgeInsets.zero,
                         ),
                       ),
@@ -190,14 +192,14 @@ class _CoCurriculumFormScreenState extends State<CoCurriculumFormScreen> {
     () {
       return FormBuilderDropdown<String>(
         name: 'category',
-        decoration: AppDecoration.customInputDecoration(
+        decoration: AppDecoration.muiCustomInputDecoration(
           context,
           labelText: '${AppHelper.translate('category').toTitleCase()}*',
           hintText: AppHelper.translate('select_category').toSentenceCase(),
           prefixIcon: Icon(Remix.filter_3_line, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
         ),
         items: controller.categoryOptions.map((category) {
-          return DropdownMenuItem<String>(
+          return mui.DropdownMenuItem<String>(
             value: category,
             child: Text(category, style: AppDecoration.inputTextStyle(context)),
           );

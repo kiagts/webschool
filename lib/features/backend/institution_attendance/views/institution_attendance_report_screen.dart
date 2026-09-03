@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter_date_range_picker/flutter_date_range_picker.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
@@ -96,7 +97,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
     final initial =
         controller.selectedDateRange.value ??
         drp.DateRange(
-          DateTime.now().subtract(const Duration(days: 7)),
+          DateTime.now(),
           DateTime.now(),
         );
 
@@ -114,8 +115,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
     if (picked != null) controller.updateDateRange(picked);
   }
 
-  String _formatDateRange() {
-    final range = controller.selectedDateRange.value;
+  String _formatDateRange(DateRange? range) {
     if (range == null) return "Select Date";
     return "${DateFormat('d MMM').format(range.start)} - ${DateFormat('d MMM yyyy').format(range.end)}";
   }
@@ -151,7 +151,8 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(AppHelper.translate("attendance_sheets"),
+                    Text(
+                      AppHelper.translate("attendance_sheets"),
                       style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: theme.colorScheme.onSurface),
                     ),
                     InkWell(
@@ -214,7 +215,8 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
                             children: [
                               SizedBox(
                                 width: 50,
-                                child: Text(AppHelper.translate("global_label"),
+                                child: Text(
+                                  AppHelper.translate("global_label"),
                                   style: TextStyle(fontSize: 10, color: theme.disabledColor, fontWeight: FontWeight.bold),
                                 ),
                               ),
@@ -244,7 +246,8 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
                               children: [
                                 SizedBox(
                                   width: 50,
-                                  child: Text(AppHelper.translate("slot_label"),
+                                  child: Text(
+                                    AppHelper.translate("slot_label"),
                                     style: TextStyle(fontSize: 10, color: theme.disabledColor, fontWeight: FontWeight.bold),
                                   ),
                                 ),
@@ -400,7 +403,8 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(AppHelper.translate("attendance_report_label"),
+              Text(
+                AppHelper.translate("attendance_report_label"),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
               ),
               const SizedBox(height: 4),
@@ -438,7 +442,8 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Expanded(
-                child: Text(AppHelper.translate("attendance_report_label"),
+                child: Text(
+                  AppHelper.translate("attendance_report_label"),
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
                 ),
               ),
@@ -619,7 +624,8 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
                     const Icon(Remix.file_excel_2_line, color: Colors.white, size: 16),
                     if (!isMobile) ...[
                       const SizedBox(width: 6),
-                      Text(AppHelper.translate("export_label"),
+                      Text(
+                        AppHelper.translate("export_label"),
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
                       ),
                     ],
@@ -632,7 +638,9 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
 
   Widget _buildActiveRangeIndicator() {
     final theme = Theme.of(context);
+
     return Obx(() {
+      final range = controller.selectedDateRange.value;
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -645,7 +653,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
             Icon(Remix.time_line, size: 12, color: theme.disabledColor),
             const SizedBox(width: 6),
             Text(
-              "Active Range: ${_formatDateRange()}",
+              "Active Range: ${_formatDateRange(range)}",
               style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: theme.disabledColor.withOpacity(0.9)),
             ),
           ],
@@ -859,7 +867,8 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
                       child: Icon(Remix.folder_user_line, size: 40, color: _primarySoft.withOpacity(0.5)),
                     ),
                     const SizedBox(height: 16),
-                    Text(AppHelper.translate("no_students_found_2"),
+                    Text(
+                      AppHelper.translate("no_students_found_2"),
                       style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13, fontWeight: FontWeight.w500),
                     ),
                   ],
@@ -1015,7 +1024,8 @@ class _StudentCompactCardState extends State<_StudentCompactCard> {
                   children: [
                     SizedBox(
                       width: 50,
-                      child: Text(AppHelper.translate("global_label"),
+                      child: Text(
+                        AppHelper.translate("global_label"),
                         style: TextStyle(fontSize: 10, color: theme.disabledColor, fontWeight: FontWeight.bold),
                       ),
                     ),
@@ -1048,7 +1058,8 @@ class _StudentCompactCardState extends State<_StudentCompactCard> {
                     children: [
                       SizedBox(
                         width: 50,
-                        child: Text(AppHelper.translate("slot_label"),
+                        child: Text(
+                          AppHelper.translate("slot_label"),
                           style: TextStyle(fontSize: 10, color: theme.disabledColor, fontWeight: FontWeight.bold),
                         ),
                       ),
@@ -1168,7 +1179,10 @@ class _StudentCompactCardState extends State<_StudentCompactCard> {
                   children: [
                     Text(detail.title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                     const SizedBox(height: 2),
-                    Text(AppHelper.translate("attendance_in_out_format", args: [dateStr.toString(), inStr.toString(), outStr.toString()]), style: TextStyle(fontSize: 11, color: theme.disabledColor)),
+                    Text(
+                      AppHelper.translate("attendance_in_out_format", args: [dateStr.toString(), inStr.toString(), outStr.toString()]),
+                      style: TextStyle(fontSize: 11, color: theme.disabledColor),
+                    ),
                     if (detail.notes != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 4),

@@ -12,7 +12,7 @@ import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
-import 'package:easy_localization/easy_localization.dart';
+
 import '../components/admin_picker_dialog.dart';
 import '../controllers/faculty_form_controller.dart';
 
@@ -73,7 +73,7 @@ class _FacultyFormScreenState extends State<FacultyFormScreen> {
                             child: FormBuilderTextField(
                               name: 'name',
                               controller: controller.nameController,
-                              decoration: AppDecoration.customInputDecoration(
+                              decoration: AppDecoration.muiCustomInputDecoration(
                                 context,
                                 //labelText: '${AppHelper.translate('faculty_name').toTitleCase()}*',
                                 hintText: AppHelper.translate('faculty_name').toTitleCase(),

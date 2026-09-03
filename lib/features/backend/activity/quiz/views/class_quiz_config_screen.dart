@@ -11,6 +11,7 @@ import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/constans/app_constants.dart';
+
 import '../controllers/class_quiz_config_controller.dart';
 
 class ClassQuizConfigScreen extends StatefulWidget {
@@ -84,7 +85,7 @@ class _ClassQuizConfigScreenState extends State<ClassQuizConfigScreen> {
             name: name,
             initialValue: initialValue,
             inputType: InputType.both,
-            decoration: AppDecoration.customInputDecoration(
+            decoration: AppDecoration.muiCustomInputDecoration(
               context,
               hintText: hintText,
               borderRadius: 8,

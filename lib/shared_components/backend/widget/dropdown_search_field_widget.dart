@@ -47,7 +47,7 @@ class DropdownSearchFieldWidget<T> extends StatelessWidget {
         if (asyncItems == null) return [];
         return asyncItems!(filter);
       },
-      onChanged: onChanged,
+      onSelected: onChanged,
       itemAsString: itemAsString,
       selectedItem: selectedValue,
       enabled: enable,
@@ -122,7 +122,6 @@ class DropdownSearchFieldWidget<T> extends StatelessWidget {
         ),
         searchFieldProps: TextFieldProps(
           style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface),
-          padding: const EdgeInsets.all(8),
           decoration:
               AppDecoration.customInputDecoration(
                 context,

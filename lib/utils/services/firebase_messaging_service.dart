@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logging/logging.dart';
+
 import 'local_notification_service.dart';
 
 /// Service for handling Firebase Cloud Messaging (FCM) notifications
@@ -87,6 +88,9 @@ class FirebaseMessagingService {
           break;
         case AuthorizationStatus.notDetermined:
           _logger.warning('User has not yet made a choice regarding permission');
+          break;
+        case AuthorizationStatus.deniedPermanently:
+          _logger.warning('User denied permanently');
           break;
       }
     } catch (e, stackTrace) {

@@ -144,7 +144,7 @@ class InstitutionAttendanceReportController extends GetxController {
   void onInit() {
     super.onInit();
     final today = DateTime.now();
-    selectedDateRange.value = drp.DateRange(today.subtract(const Duration(days: 7)), today);
+    selectedDateRange.value = drp.DateRange(today, today);
     debounce(searchQuery, (_) => applyFilters(), time: const Duration(milliseconds: 300));
     _fetchInitialData();
   }

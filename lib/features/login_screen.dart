@@ -13,6 +13,7 @@ import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart' as mui;
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -172,7 +173,8 @@ class _LoginScreenState extends State<LoginScreen> {
                             children: [
                               Icon(Icons.add_circle_outline, color: Theme.of(context).primaryColor, size: 18),
                               const SizedBox(width: 8),
-                              Text(AppHelper.translate("connect_another_school"),
+                              Text(
+                                AppHelper.translate("connect_another_school"),
                                 style: TextStyle(color: Theme.of(context).primaryColor, fontWeight: FontWeight.w600, fontSize: 13),
                               ),
                             ],
@@ -406,7 +408,8 @@ class _LoginScreenState extends State<LoginScreen> {
               children: [
                 SizedBox(height: 400, child: Image.asset('assets/images/raster/login-image.png')),
                 const SizedBox(height: 30),
-                Text(AppHelper.translate("empowering_education"),
+                Text(
+                  AppHelper.translate("empowering_education"),
                   style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
                 ),
                 const SizedBox(height: 10),
@@ -455,7 +458,8 @@ class _LoginScreenState extends State<LoginScreen> {
         const SizedBox(height: 10),
 
         // Welcome Text
-        Text(AppHelper.translate("welcome_back"),
+        Text(
+          AppHelper.translate("welcome_back"),
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
             fontWeight: FontWeight.bold,
             fontSize: isMobile ? 22 : 26,
@@ -463,7 +467,8 @@ class _LoginScreenState extends State<LoginScreen> {
           textAlign: isMobile ? TextAlign.left : TextAlign.center,
         ),
         const SizedBox(height: 8),
-        Text(AppHelper.translate("please_sign_in_access_dashboard"),
+        Text(
+          AppHelper.translate("please_sign_in_access_dashboard"),
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
             color: Colors.grey,
             fontSize: 12,
@@ -553,30 +558,30 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  InputDecoration _inputDecoration(BuildContext context, String hint, IconData icon) {
+  mui.InputDecoration _inputDecoration(BuildContext context, String hint, IconData icon) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final borderColor = isDark ? Colors.white12 : Colors.black12;
 
-    return InputDecoration(
+    return mui.InputDecoration(
       hintText: hint,
       hintStyle: const TextStyle(fontSize: 13, color: Colors.grey),
       prefixIcon: Icon(icon, size: 20, color: Colors.grey),
       filled: true,
       fillColor: isDark ? Colors.white.withOpacity(0.05) : Colors.grey.withOpacity(0.05),
       contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 20),
-      enabledBorder: OutlineInputBorder(
+      enabledBorder: mui.OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: borderColor),
       ),
-      focusedBorder: OutlineInputBorder(
+      focusedBorder: mui.OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: Theme.of(context).primaryColor, width: 1.5),
       ),
-      errorBorder: OutlineInputBorder(
+      errorBorder: mui.OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: Colors.redAccent, width: 1),
       ),
-      focusedErrorBorder: OutlineInputBorder(
+      focusedErrorBorder: mui.OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: Colors.redAccent, width: 1.5),
       ),

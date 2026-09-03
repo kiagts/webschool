@@ -16,6 +16,7 @@ import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
 import 'package:skulhub/constans/app_constants.dart';
+import 'package:material_ui/material_ui.dart' as mui;
 
 import '../controllers/learning_center_form_controller.dart';
 
@@ -78,7 +79,7 @@ class _LearningCenterFormScreenState extends State<LearningCenterFormScreen> {
                       child: FormBuilderTextField(
                         name: 'name',
                         controller: controller.nameController,
-                        decoration: AppDecoration.customInputDecoration(
+                        decoration: AppDecoration.muiCustomInputDecoration(
                           context,
                           labelText: '${AppHelper.translate('name').toTitleCase()}*',
                           hintText: AppHelper.translate('name').toTitleCase(),
@@ -96,7 +97,7 @@ class _LearningCenterFormScreenState extends State<LearningCenterFormScreen> {
                       child: FormBuilderTextField(
                         name: 'description',
                         controller: controller.descriptionController,
-                        decoration: AppDecoration.customInputDecoration(
+                        decoration: AppDecoration.muiCustomInputDecoration(
                           context,
                           labelText: AppHelper.translate('description').toTitleCase(),
                           hintText: AppHelper.translate('description').toTitleCase(),
@@ -192,14 +193,14 @@ class _LearningCenterFormScreenState extends State<LearningCenterFormScreen> {
     () {
       return FormBuilderDropdown<String>(
         name: 'visibility',
-        decoration: AppDecoration.customInputDecoration(
+        decoration: AppDecoration.muiCustomInputDecoration(
           context,
           labelText: '${AppHelper.translate('visibility').toTitleCase()}*',
           hintText: AppHelper.translate('select_visibility').toSentenceCase(),
           prefixIcon: Icon(Remix.eye_line, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
         ),
         items: controller.visibilityOptions.map((visibility) {
-          return DropdownMenuItem<String>(
+          return mui.DropdownMenuItem<String>(
             value: visibility,
             child: Text(visibility.toTitleCase(), style: AppDecoration.inputTextStyle(context)),
           );

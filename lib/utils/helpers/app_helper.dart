@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+
 import 'package:file_saver/file_saver.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -139,7 +140,7 @@ class AppHelper {
     return match != null && int.parse(match.group(2)!) == int.parse(match.group(1)!) + 1;
   }
 
-  static jsonDecodeHelper(var data) {
+  static jsonDecodeHelper(dynamic data) {
     dynamic output;
     try {
       output = jsonDecode(data);
@@ -149,7 +150,7 @@ class AppHelper {
     return output;
   }
 
-  static jsonEncodeHelper(var data) {
+  static jsonEncodeHelper(dynamic data) {
     dynamic output;
     try {
       output = jsonEncode(data);

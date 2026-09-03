@@ -16,6 +16,7 @@ import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
 import 'package:skulhub/constans/app_constants.dart';
+import 'package:material_ui/material_ui.dart' as mui;
 
 import '../controllers/home_page_setting_controller.dart';
 
@@ -167,7 +168,7 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
             child: FormBuilderTextField(
               name: 'banner_title',
               controller: controller.titleController,
-              decoration: AppDecoration.customInputDecoration(
+              decoration: AppDecoration.muiCustomInputDecoration(
                 context,
                 labelText: '${AppHelper.translate('banner_title').toTitleCase()}*',
                 hintText: AppHelper.translate('banner_title').toTitleCase(),
@@ -181,7 +182,7 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
             child: FormBuilderTextField(
               name: 'banner_subtitle',
               controller: controller.subtitleController,
-              decoration: AppDecoration.customInputDecoration(
+              decoration: AppDecoration.muiCustomInputDecoration(
                 context,
                 labelText: '${AppHelper.translate('banner_subtitle').toTitleCase()}*',
                 hintText: AppHelper.translate('banner_subtitle').toTitleCase(),
@@ -195,7 +196,7 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
             child: FormBuilderTextField(
               name: 'banner_subtitle2',
               controller: controller.subtitle2Controller,
-              decoration: AppDecoration.customInputDecoration(
+              decoration: AppDecoration.muiCustomInputDecoration(
                 context,
                 labelText: '${AppHelper.translate('banner_subtitle2').toTitleCase()}*',
                 hintText: AppHelper.translate('banner_subtitle2').toTitleCase(),
@@ -256,14 +257,14 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
                     FormBuilderDropdown(
                       name: 'section_type_$sectionIndex',
                       initialValue: controller.sectionTypeControllers[sectionIndex].text,
-                      decoration: AppDecoration.customInputDecoration(
+                      decoration: AppDecoration.muiCustomInputDecoration(
                         context,
                         labelText: '${AppHelper.translate('section_type').toTitleCase()}*',
                         hintText: AppHelper.translate('section_type').toTitleCase(),
                       ),
                       items: ['flyer', 'carousel_card']
                           .map(
-                            (type) => DropdownMenuItem(
+                            (type) => mui.DropdownMenuItem(
                               value: type,
                               child: Text(AppHelper.translate(type).toTitleCase()),
                             ),
@@ -281,7 +282,7 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
                     FormBuilderTextField(
                       name: 'section_title_$sectionIndex',
                       controller: controller.sectionTitleControllers[sectionIndex],
-                      decoration: AppDecoration.customInputDecoration(
+                      decoration: AppDecoration.muiCustomInputDecoration(
                         context,
                         labelText: '${AppHelper.translate('section_title').toTitleCase()}*',
                         hintText: AppHelper.translate('section_title').toTitleCase(),
@@ -293,7 +294,7 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
                     FormBuilderTextField(
                       name: 'section_subtitle_$sectionIndex',
                       controller: controller.sectionSubtitleControllers[sectionIndex],
-                      decoration: AppDecoration.customInputDecoration(
+                      decoration: AppDecoration.muiCustomInputDecoration(
                         context,
                         labelText: '${AppHelper.translate('section_subtitle').toTitleCase()}*',
                         hintText: AppHelper.translate('section_subtitle').toTitleCase(),
@@ -306,7 +307,7 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
                       FormBuilderTextField(
                         name: 'section_description_$sectionIndex',
                         controller: controller.sectionDescriptionControllers[sectionIndex],
-                        decoration: AppDecoration.customInputDecoration(
+                        decoration: AppDecoration.muiCustomInputDecoration(
                           context,
                           labelText: AppHelper.translate('section_description').toTitleCase(),
                           hintText: AppHelper.translate('section_description').toTitleCase(),
@@ -318,7 +319,7 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
                     FormBuilderTextField(
                       name: 'section_background_color_$sectionIndex',
                       controller: controller.sectionBackgroundColorControllers[sectionIndex],
-                      decoration: AppDecoration.customInputDecoration(
+                      decoration: AppDecoration.muiCustomInputDecoration(
                         context,
                         labelText: AppHelper.translate('section_background_color').toTitleCase(),
                         hintText: '#FFFFFF',
@@ -329,7 +330,7 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
                     FormBuilderTextField(
                       name: 'section_stroke_color_$sectionIndex',
                       controller: controller.sectionStrokeColorControllers[sectionIndex],
-                      decoration: AppDecoration.customInputDecoration(
+                      decoration: AppDecoration.muiCustomInputDecoration(
                         context,
                         labelText: AppHelper.translate('section_stroke_color').toTitleCase(),
                         hintText: '#000000',
@@ -340,7 +341,7 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
                     FormBuilderTextField(
                       name: 'section_stroke_width_$sectionIndex',
                       controller: controller.sectionStrokeWidthControllers[sectionIndex],
-                      decoration: AppDecoration.customInputDecoration(
+                      decoration: AppDecoration.muiCustomInputDecoration(
                         context,
                         labelText: AppHelper.translate('section_stroke_width').toTitleCase(),
                         hintText: '1.0',
@@ -399,7 +400,7 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
                                 FormBuilderTextField(
                                   name: 'block_title_${sectionIndex}_$blockIndex',
                                   controller: controller.blockTitleControllers[sectionIndex][blockIndex],
-                                  decoration: AppDecoration.customInputDecoration(
+                                  decoration: AppDecoration.muiCustomInputDecoration(
                                     context,
                                     labelText: '${AppHelper.translate('block_title').toTitleCase()}*',
                                     hintText: AppHelper.translate('block_title').toTitleCase(),
@@ -411,7 +412,7 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
                                 FormBuilderTextField(
                                   name: 'block_description_${sectionIndex}_$blockIndex',
                                   controller: controller.blockDescriptionControllers[sectionIndex][blockIndex],
-                                  decoration: AppDecoration.customInputDecoration(
+                                  decoration: AppDecoration.muiCustomInputDecoration(
                                     context,
                                     labelText: '${AppHelper.translate('block_description').toTitleCase()}*',
                                     hintText: AppHelper.translate('block_description').toTitleCase(),
@@ -431,14 +432,14 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
                                 FormBuilderDropdown(
                                   name: 'block_image_shape_${sectionIndex}_$blockIndex',
                                   initialValue: controller.blockImageShapeControllers[sectionIndex][blockIndex].text,
-                                  decoration: AppDecoration.customInputDecoration(
+                                  decoration: AppDecoration.muiCustomInputDecoration(
                                     context,
                                     labelText: AppHelper.translate('block_image_shape').toTitleCase(),
                                     hintText: AppHelper.translate('block_image_shape').toTitleCase(),
                                   ),
                                   items: ImageShape.values
                                       .map(
-                                        (shape) => DropdownMenuItem(
+                                        (shape) => mui.DropdownMenuItem(
                                           value: BlockItem.imageShapeString(shape),
                                           child: Text(shape.toString().split('.').last.toTitleCase()),
                                         ),
@@ -451,7 +452,7 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
                                 FormBuilderTextField(
                                   name: 'block_image_stroke_width_${sectionIndex}_$blockIndex',
                                   controller: controller.blockImageStrokeWidthControllers[sectionIndex][blockIndex],
-                                  decoration: AppDecoration.customInputDecoration(
+                                  decoration: AppDecoration.muiCustomInputDecoration(
                                     context,
                                     labelText: AppHelper.translate('block_image_stroke_width').toTitleCase(),
                                     hintText: '1.0',
@@ -465,7 +466,7 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
                                 FormBuilderTextField(
                                   name: 'block_image_stroke_color_${sectionIndex}_$blockIndex',
                                   controller: controller.blockImageStrokeColorControllers[sectionIndex][blockIndex],
-                                  decoration: AppDecoration.customInputDecoration(
+                                  decoration: AppDecoration.muiCustomInputDecoration(
                                     context,
                                     labelText: AppHelper.translate('block_image_stroke_color').toTitleCase(),
                                     hintText: '#000000',

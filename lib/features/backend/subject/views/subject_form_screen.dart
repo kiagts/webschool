@@ -78,7 +78,7 @@ class _SubjectFormScreenState extends State<SubjectFormScreen> {
                       child: FormBuilderTextField(
                         name: 'name',
                         controller: controller.nameController,
-                        decoration: AppDecoration.customInputDecoration(
+                        decoration: AppDecoration.muiCustomInputDecoration(
                           context,
                           labelText: '${AppHelper.translate('name').toTitleCase()}*',
                           hintText: AppHelper.translate('name').toTitleCase(),
@@ -95,7 +95,7 @@ class _SubjectFormScreenState extends State<SubjectFormScreen> {
                       child: FormBuilderTextField(
                         name: 'code',
                         controller: controller.codeController,
-                        decoration: AppDecoration.customInputDecoration(
+                        decoration: AppDecoration.muiCustomInputDecoration(
                           context,
                           labelText: '${AppHelper.translate('code').toTitleCase()}*',
                           hintText: AppHelper.translate('code').toTitleCase(),

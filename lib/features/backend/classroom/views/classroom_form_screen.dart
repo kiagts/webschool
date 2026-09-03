@@ -23,6 +23,7 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
+import 'package:material_ui/material_ui.dart' as mui;
 
 import '../controllers/classroom_form_controller.dart';
 
@@ -86,7 +87,7 @@ class _ClassroomFormScreenState extends State<ClassroomFormScreen> {
                       child: FormBuilderTextField(
                         name: 'name',
                         controller: controller.nameController,
-                        decoration: AppDecoration.customInputDecoration(
+                        decoration: AppDecoration.muiCustomInputDecoration(
                           context,
                           labelText: '${AppHelper.translate('name').toTitleCase()}*',
                           hintText: AppHelper.translate('name').toTitleCase(),
@@ -103,7 +104,7 @@ class _ClassroomFormScreenState extends State<ClassroomFormScreen> {
                       child: FormBuilderTextField(
                         name: 'code',
                         controller: controller.codeController,
-                        decoration: AppDecoration.customInputDecoration(
+                        decoration: AppDecoration.muiCustomInputDecoration(
                           context,
                           labelText: '${AppHelper.translate('code').toTitleCase()}*',
                           hintText: AppHelper.translate('code').toTitleCase(),
@@ -304,14 +305,14 @@ class _ClassroomFormScreenState extends State<ClassroomFormScreen> {
   Widget _buildRunningYearField() => Obx(
     () => FormBuilderDropdown<String>(
       name: 'running_year',
-      decoration: AppDecoration.customInputDecoration(
+      decoration: AppDecoration.muiCustomInputDecoration(
         context,
         labelText: '${AppHelper.translate('running_year').toTitleCase()}*',
         hintText: AppHelper.translate('select_running_year').toSentenceCase(),
         prefixIcon: Icon(Remix.calendar_line, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
       ),
       items: controller.runningYears.map((year) {
-        return DropdownMenuItem<String>(
+        return mui.DropdownMenuItem<String>(
           value: year,
           child: Text(year, style: AppDecoration.inputTextStyle(context)),
         );

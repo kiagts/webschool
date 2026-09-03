@@ -11,7 +11,6 @@ import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/event/event_model.dart';
 import 'package:skulhub/shared_components/backend/widget/custom_text_area.dart';
-import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_field_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/imaget_picker_sheet.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
@@ -89,7 +88,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
                             child: FormBuilderTextField(
                               name: 'title',
                               controller: controller.titleController,
-                              decoration: AppDecoration.customInputDecoration(
+                              decoration: AppDecoration.muiCustomInputDecoration(
                                 context,
                                 labelText: '${AppHelper.translate('title').toTitleCase()}*',
                                 hintText: AppHelper.translate('title').toTitleCase(),
@@ -203,7 +202,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
       initialValue: controller.startAt.value?.toDate(),
       inputType: InputType.both,
       format: DateFormat('dd MMM yyyy, HH:mm'),
-      decoration: AppDecoration.customInputDecoration(
+      decoration: AppDecoration.muiCustomInputDecoration(
         context,
         labelText: '${AppHelper.translate('start_at').toTitleCase()}*',
         hintText: AppHelper.translate('select_start_at').toSentenceCase(),
@@ -227,7 +226,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
       initialValue: controller.endAt.value?.toDate(),
       inputType: InputType.both,
       format: DateFormat('dd MMM yyyy, HH:mm'),
-      decoration: AppDecoration.customInputDecoration(
+      decoration: AppDecoration.muiCustomInputDecoration(
         context,
         labelText: '${AppHelper.translate('end_at').toTitleCase()}*',
         hintText: AppHelper.translate('select_end_at').toSentenceCase(),

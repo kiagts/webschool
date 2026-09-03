@@ -18,6 +18,7 @@ import 'package:skulhub/utils/services/firebase_messaging_service.dart';
 import 'package:skulhub/utils/services/local_notification_service.dart';
 import 'package:universal_platform/universal_platform.dart';
 import 'package:url_strategy/url_strategy.dart';
+
 import 'config/language/language.dart';
 import 'config/themes/scroll_beahaviour.dart';
 import 'controller/global_controller.dart';
@@ -70,26 +71,15 @@ void main() async {
   Get.put(UserController(), permanent: true);
 
   EasyLocalization.logger.enableBuildModes = [];
-
+  DevicePreview.enable(enabled: !kReleaseMode && kIsWeb);
   runApp(
-    // EasyLocalization(
-    //   supportedLocales: Language.supportedLocales(),
-    //   saveLocale: true,
-    //   path: 'assets/languages',
-    //   useFallbackTranslations: true,
-    //   fallbackLocale: const Locale('en'),
-    //   child: const MyApp(),
-    // ),
-    DevicePreview(
-      enabled: !kReleaseMode && kIsWeb,
-      builder: (context) => EasyLocalization(
-        supportedLocales: Language.supportedLocales(),
-        saveLocale: true,
-        path: 'assets/languages',
-        useFallbackTranslations: true,
-        fallbackLocale: const Locale('en'),
-        child: const MyApp(),
-      ),
+    EasyLocalization(
+      supportedLocales: Language.supportedLocales(),
+      saveLocale: true,
+      path: 'assets/languages',
+      useFallbackTranslations: true,
+      fallbackLocale: const Locale('en'),
+      child: const MyApp(),
     ),
   );
 }

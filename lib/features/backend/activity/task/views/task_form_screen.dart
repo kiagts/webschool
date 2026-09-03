@@ -19,6 +19,7 @@ import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
+
 import '../controllers/task_form_controller.dart';
 import 'class_task_config_screen.dart';
 
@@ -198,7 +199,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
             maxLines: maxLines,
             style: AppDecoration.inputTextStyle(context),
             validator: validator,
-            decoration: AppDecoration.customInputDecoration(
+            decoration: AppDecoration.muiCustomInputDecoration(
               context,
               hintText: hint ?? '${AppHelper.translate('enter')} ${title.toLowerCase()}...',
               borderRadius: 6,
@@ -514,7 +515,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
                       child: FormBuilderTextField(
                         name: 'attachment',
                         controller: controller.attachmentController,
-                        decoration: AppDecoration.customInputDecoration(
+                        decoration: AppDecoration.muiCustomInputDecoration(
                           context,
                           hintText: AppHelper.translate('enter_attachment_url').toTitleCase(),
                           borderRadius: 6,

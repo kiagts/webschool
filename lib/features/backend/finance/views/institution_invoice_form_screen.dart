@@ -17,6 +17,7 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
+import 'package:material_ui/material_ui.dart' as mui;
 
 import '../controllers/institution_invoice_form_controller.dart';
 
@@ -176,8 +177,8 @@ class _InstitutionInvoiceFormScreenState extends State<InstitutionInvoiceFormScr
                                 child: FormBuilderDropdown<String>(
                                   name: 'currency',
                                   initialValue: controller.currency.value,
-                                  decoration: AppDecoration.customInputDecoration(context, labelText: 'Currency*'),
-                                  items: ['IDR', 'USD', 'NGN'].map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
+                                  decoration: AppDecoration.muiCustomInputDecoration(context, labelText: 'Currency*'),
+                                  items: ['IDR', 'USD', 'NGN'].map((c) => mui.DropdownMenuItem(value: c, child: Text(c))).toList(),
                                   onChanged: (v) => controller.currency.value = v ?? 'IDR',
                                 ),
                               ),
@@ -187,9 +188,9 @@ class _InstitutionInvoiceFormScreenState extends State<InstitutionInvoiceFormScr
                           Obx(
                             () => FormBuilderDropdown<String>(
                               name: 'running_year',
-                              decoration: AppDecoration.customInputDecoration(context, labelText: '${AppHelper.translate('running_year').toTitleCase()}*', prefixIcon: const Icon(EvaIcons.calendarOutline)),
+                              decoration: AppDecoration.muiCustomInputDecoration(context, labelText: '${AppHelper.translate('running_year').toTitleCase()}*', prefixIcon: const Icon(EvaIcons.calendarOutline)),
                               initialValue: controller.selectedRunningYear.value,
-                              items: controller.runningYears.map((y) => DropdownMenuItem(value: y, child: Text(y))).toList(),
+                              items: controller.runningYears.map((y) => mui.DropdownMenuItem(value: y, child: Text(y))).toList(),
                               onChanged: (v) => controller.selectedRunningYear.value = v,
                             ),
                           ),
@@ -364,7 +365,7 @@ class _InstitutionInvoiceFormScreenState extends State<InstitutionInvoiceFormScr
     return FormBuilderTextField(
       name: name,
       initialValue: initialValue,
-      decoration: AppDecoration.customInputDecoration(
+      decoration: AppDecoration.muiCustomInputDecoration(
         context,
         labelText: isRequired ? '$label*' : label,
         prefixIcon: icon != null ? Icon(icon, size: 20, color: Theme.of(context).hintColor) : null,
@@ -383,7 +384,7 @@ class _InstitutionInvoiceFormScreenState extends State<InstitutionInvoiceFormScr
       inputType: InputType.date,
       format: DateFormat('dd MMM yyyy'),
       initialValue: initialValue,
-      decoration: AppDecoration.customInputDecoration(
+      decoration: AppDecoration.muiCustomInputDecoration(
         context,
         labelText: isRequired ? '$label*' : label,
         suffixIcon: const Icon(EvaIcons.calendarOutline, size: 20),
@@ -481,7 +482,10 @@ class _InstitutionInvoiceFormScreenState extends State<InstitutionInvoiceFormScr
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(AppHelper.translate("selected_classrooms", args: [controller.selectedClassrooms.length.toString()]), style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text(
+              AppHelper.translate("selected_classrooms", args: [controller.selectedClassrooms.length.toString()]),
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
             TextButton.icon(
               onPressed: () => _showClassroomPicker(context),
               icon: const Icon(EvaIcons.plusCircleOutline, size: 16),
@@ -522,7 +526,10 @@ class _InstitutionInvoiceFormScreenState extends State<InstitutionInvoiceFormScr
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(AppHelper.translate("selected_students", args: [controller.selectedStudents.length.toString()]), style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text(
+              AppHelper.translate("selected_students", args: [controller.selectedStudents.length.toString()]),
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
             TextButton.icon(
               onPressed: () => _showStudentPicker(context),
               icon: const Icon(EvaIcons.plusCircleOutline, size: 16),
@@ -742,7 +749,8 @@ class _ClassroomMultiPickerDialogState extends State<ClassroomMultiPickerDialog>
                   widget.onSelectionChanged(selectedModels);
                   Navigator.pop(context);
                 },
-                builder: (_) => Text(AppHelper.translate("confirm"),
+                builder: (_) => Text(
+                  AppHelper.translate("confirm"),
                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                 ),
                 backgroundColor: Theme.of(context).primaryColor,
@@ -890,7 +898,8 @@ class _StudentPickerDialogState extends State<StudentPickerDialog> {
                   widget.onSelectionChanged(selectedModels);
                   Navigator.pop(context);
                 },
-                builder: (_) => Text(AppHelper.translate("confirm"),
+                builder: (_) => Text(
+                  AppHelper.translate("confirm"),
                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                 ),
                 backgroundColor: Theme.of(context).primaryColor,

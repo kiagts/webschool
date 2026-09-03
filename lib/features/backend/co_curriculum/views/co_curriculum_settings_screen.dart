@@ -91,7 +91,7 @@ class _CoCurriculumSettingsScreenState extends State<CoCurriculumSettingsScreen>
                 name: 'schedule',
                 controller: _scheduleController,
                 style: AppDecoration.inputTextStyle(context),
-                decoration: AppDecoration.customInputDecoration(
+                decoration: AppDecoration.muiCustomInputDecoration(
                   context,
                   hintText: AppHelper.translate('schedule_hint').toSentenceCase(),
                   prefixIcon: Icon(Remix.calendar_event_line, size: 18, color: Theme.of(context).disabledColor),
@@ -106,7 +106,7 @@ class _CoCurriculumSettingsScreenState extends State<CoCurriculumSettingsScreen>
                 name: 'location',
                 controller: _locationController,
                 style: AppDecoration.inputTextStyle(context),
-                decoration: AppDecoration.customInputDecoration(
+                decoration: AppDecoration.muiCustomInputDecoration(
                   context,
                   hintText: AppHelper.translate('location_hint').toSentenceCase(),
                   prefixIcon: Icon(Remix.map_pin_line, size: 18, color: Theme.of(context).disabledColor),
@@ -161,7 +161,7 @@ class _CoCurriculumSettingsScreenState extends State<CoCurriculumSettingsScreen>
                       name: 'invite_email',
                       controller: _inviteEmailController,
                       style: AppDecoration.inputTextStyle(context),
-                      decoration: AppDecoration.customInputDecoration(
+                      decoration: AppDecoration.muiCustomInputDecoration(
                         context,
                         hintText: "Student Email...",
                         prefixIcon: Icon(Remix.mail_line, size: 18, color: Theme.of(context).disabledColor),

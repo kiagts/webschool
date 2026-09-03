@@ -16,6 +16,7 @@ import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
 import 'package:skulhub/constans/app_constants.dart';
+import 'package:material_ui/material_ui.dart' as mui;
 
 import '../controllers/feature_page_setting_controller.dart';
 
@@ -213,14 +214,14 @@ class _FeatureSettingScreenState extends State<FeatureSettingScreen> {
                     FormBuilderDropdown(
                       name: 'section_type_$sectionIndex',
                       initialValue: controller.sectionTypeControllers[sectionIndex].text,
-                      decoration: AppDecoration.customInputDecoration(
+                      decoration: AppDecoration.muiCustomInputDecoration(
                         context,
                         labelText: '${AppHelper.translate('section_type').toTitleCase()}*',
                         hintText: AppHelper.translate('section_type').toTitleCase(),
                       ),
                       items: ['flyer', 'carousel_card']
                           .map(
-                            (type) => DropdownMenuItem(
+                            (type) => mui.DropdownMenuItem(
                               value: type,
                               child: Text(AppHelper.translate(type).toTitleCase()),
                             ),
@@ -234,7 +235,7 @@ class _FeatureSettingScreenState extends State<FeatureSettingScreen> {
                     FormBuilderTextField(
                       name: 'section_title_$sectionIndex',
                       controller: controller.sectionTitleControllers[sectionIndex],
-                      decoration: AppDecoration.customInputDecoration(
+                      decoration: AppDecoration.muiCustomInputDecoration(
                         context,
                         labelText: '${AppHelper.translate('section_title').toTitleCase()}*',
                         hintText: AppHelper.translate('section_title').toTitleCase(),
@@ -246,7 +247,7 @@ class _FeatureSettingScreenState extends State<FeatureSettingScreen> {
                     FormBuilderTextField(
                       name: 'section_subtitle_$sectionIndex',
                       controller: controller.sectionSubtitleControllers[sectionIndex],
-                      decoration: AppDecoration.customInputDecoration(
+                      decoration: AppDecoration.muiCustomInputDecoration(
                         context,
                         labelText: '${AppHelper.translate('section_subtitle').toTitleCase()}*',
                         hintText: AppHelper.translate('section_subtitle').toTitleCase(),
@@ -258,7 +259,7 @@ class _FeatureSettingScreenState extends State<FeatureSettingScreen> {
                     FormBuilderTextField(
                       name: 'section_description_$sectionIndex',
                       controller: controller.sectionDescriptionControllers[sectionIndex],
-                      decoration: AppDecoration.customInputDecoration(
+                      decoration: AppDecoration.muiCustomInputDecoration(
                         context,
                         labelText: AppHelper.translate('section_description').toTitleCase(),
                         hintText: AppHelper.translate('section_description').toTitleCase(),
@@ -270,7 +271,7 @@ class _FeatureSettingScreenState extends State<FeatureSettingScreen> {
                     FormBuilderTextField(
                       name: 'section_background_color_$sectionIndex',
                       controller: controller.sectionBackgroundColorControllers[sectionIndex],
-                      decoration: AppDecoration.customInputDecoration(
+                      decoration: AppDecoration.muiCustomInputDecoration(
                         context,
                         labelText: AppHelper.translate('section_background_color').toTitleCase(),
                         hintText: '#FFFFFF',
@@ -285,7 +286,7 @@ class _FeatureSettingScreenState extends State<FeatureSettingScreen> {
                     FormBuilderTextField(
                       name: 'section_stroke_color_$sectionIndex',
                       controller: controller.sectionStrokeColorControllers[sectionIndex],
-                      decoration: AppDecoration.customInputDecoration(
+                      decoration: AppDecoration.muiCustomInputDecoration(
                         context,
                         labelText: AppHelper.translate('section_stroke_color').toTitleCase(),
                         hintText: '#000000',
@@ -300,7 +301,7 @@ class _FeatureSettingScreenState extends State<FeatureSettingScreen> {
                     FormBuilderTextField(
                       name: 'section_stroke_width_$sectionIndex',
                       controller: controller.sectionStrokeWidthControllers[sectionIndex],
-                      decoration: AppDecoration.customInputDecoration(
+                      decoration: AppDecoration.muiCustomInputDecoration(
                         context,
                         labelText: AppHelper.translate('section_stroke_width').toTitleCase(),
                         hintText: '0',
@@ -363,7 +364,7 @@ class _FeatureSettingScreenState extends State<FeatureSettingScreen> {
                                 FormBuilderTextField(
                                   name: 'block_title_${sectionIndex}_$blockIndex',
                                   controller: controller.blockTitleControllers[sectionIndex][blockIndex],
-                                  decoration: AppDecoration.customInputDecoration(
+                                  decoration: AppDecoration.muiCustomInputDecoration(
                                     context,
                                     labelText: '${AppHelper.translate('block_title').toTitleCase()}*',
                                     hintText: AppHelper.translate('block_title').toTitleCase(),
@@ -375,7 +376,7 @@ class _FeatureSettingScreenState extends State<FeatureSettingScreen> {
                                 FormBuilderTextField(
                                   name: 'block_description_${sectionIndex}_$blockIndex',
                                   controller: controller.blockDescriptionControllers[sectionIndex][blockIndex],
-                                  decoration: AppDecoration.customInputDecoration(
+                                  decoration: AppDecoration.muiCustomInputDecoration(
                                     context,
                                     labelText: '${AppHelper.translate('block_description').toTitleCase()}*',
                                     hintText: AppHelper.translate('block_description').toTitleCase(),
@@ -395,14 +396,14 @@ class _FeatureSettingScreenState extends State<FeatureSettingScreen> {
                                 FormBuilderDropdown(
                                   name: 'block_image_shape_${sectionIndex}_$blockIndex',
                                   initialValue: controller.blockImageShapeControllers[sectionIndex][blockIndex].text,
-                                  decoration: AppDecoration.customInputDecoration(
+                                  decoration: AppDecoration.muiCustomInputDecoration(
                                     context,
                                     labelText: AppHelper.translate('block_image_shape').toTitleCase(),
                                     hintText: AppHelper.translate('block_image_shape').toTitleCase(),
                                   ),
                                   items: ImageShape.values
                                       .map(
-                                        (shape) => DropdownMenuItem(
+                                        (shape) => mui.DropdownMenuItem(
                                           value: BlockItem.imageShapeString(shape),
                                           child: Text(shape.toString().split('.').last.toTitleCase()),
                                         ),

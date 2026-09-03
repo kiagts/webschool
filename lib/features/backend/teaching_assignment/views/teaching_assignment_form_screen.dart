@@ -189,7 +189,7 @@ class _TeachingAssignmentFormScreenState extends State<TeachingAssignmentFormScr
               hintText: AppHelper.translate('select_classroom_multiple').toSentenceCase(),
             ),
           ),
-          popupProps: PopupPropsMultiSelection.menu(
+          popupProps: MultiSelectionPopupProps.menu(
             showSearchBox: true,
 
             searchFieldProps: TextFieldProps(
@@ -264,7 +264,7 @@ class _TeachingAssignmentFormScreenState extends State<TeachingAssignmentFormScr
     return FormBuilderTextField(
       name: 'weekly_meetings',
       controller: controller.weeklyMeetingTX,
-      decoration: AppDecoration.customInputDecoration(
+      decoration: AppDecoration.muiCustomInputDecoration(
         context,
         labelText: '${AppHelper.translate('weekly_meetings').toTitleCase()}*',
         hintText: AppHelper.translate('enter_weekly_meetings').toSentenceCase(),

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -46,7 +47,7 @@ class LocalNotificationService {
       );
 
       await _notificationsPlugin.initialize(
-        initializationSettings,
+        settings: initializationSettings,
         onDidReceiveNotificationResponse: _handleNotificationResponse,
         onDidReceiveBackgroundNotificationResponse: _notificationTapBackground,
       );
@@ -101,6 +102,11 @@ class LocalNotificationService {
           if (response.actionId == navigationActionId) {
             selectNotificationStream.add(response.payload);
           }
+          break;
+        case NotificationResponseType.notificationDismissed:
+          // Tambahkan case ini agar exhaustive.
+          // Anda bisa membiarkannya kosong dengan break, atau menambahkan log.
+          _logger.info('Notification dismissed: ${response.id}');
           break;
       }
     } catch (e, stackTrace) {
@@ -214,7 +220,7 @@ class LocalNotificationService {
   /// Cancels a scheduled notification
   static Future<void> cancelNotification(int id) async {
     try {
-      await _notificationsPlugin.cancel(id);
+      await _notificationsPlugin.cancel(id: id);
       _logger.info('Cancelled notification with id: $id');
     } catch (e, stackTrace) {
       _logger.warning('Failed to cancel notification $id', e, stackTrace);
@@ -256,21 +262,21 @@ class LocalNotificationService {
 
     if (scheduledTime != null) {
       await _notificationsPlugin.zonedSchedule(
-        id,
-        title,
-        body,
-        tz.TZDateTime.from(scheduledTime, tz.local),
-        notificationDetails,
+        id: id,
+        title: title,
+        body: body,
+        scheduledDate: tz.TZDateTime.from(scheduledTime, tz.local),
+        notificationDetails: notificationDetails,
         androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
         payload: payloadDataJsonString,
       );
       _logger.info('Scheduled notification $id for ${scheduledTime.toIso8601String()}');
     } else {
       await _notificationsPlugin.show(
-        id,
-        title,
-        body,
-        notificationDetails,
+        id: id,
+        title: title,
+        body: body,
+        notificationDetails: notificationDetails,
         payload: payloadDataJsonString,
       );
       _logger.info('Displayed notification $id');

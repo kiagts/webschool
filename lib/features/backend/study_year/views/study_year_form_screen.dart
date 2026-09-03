@@ -11,6 +11,7 @@ import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
+
 import '../controllers/study_year_form_controller.dart';
 
 class StudyYearFormScreen extends StatefulWidget {
@@ -67,7 +68,7 @@ class _StudyYearFormScreenState extends State<StudyYearFormScreen> {
                       FormBuilderTextField(
                         name: 'name',
                         controller: controller.nameController,
-                        decoration: AppDecoration.customInputDecoration(
+                        decoration: AppDecoration.muiCustomInputDecoration(
                           context,
                           hintText: AppHelper.translate('study_year_name').toTitleCase(),
                           prefixIcon: Icon(

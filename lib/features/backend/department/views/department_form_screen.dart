@@ -14,6 +14,7 @@ import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
+
 import '../components/admin_picker_dialog.dart';
 import '../controllers/department_form_controller.dart';
 
@@ -74,7 +75,7 @@ class _DepartmentFormScreenState extends State<DepartmentFormScreen> {
                             child: FormBuilderTextField(
                               name: 'name',
                               controller: controller.nameController,
-                              decoration: AppDecoration.customInputDecoration(
+                              decoration: AppDecoration.muiCustomInputDecoration(
                                 context,
                                 //labelText: '${AppHelper.translate('department_name').toTitleCase()}*',
                                 hintText: AppHelper.translate('department_name').toTitleCase(),

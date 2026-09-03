@@ -1,4 +1,3 @@
-import 'package:easy_localization/easy_localization.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -18,6 +17,7 @@ import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
+import 'package:material_ui/material_ui.dart' as mui;
 
 import '../controllers/topics_controller.dart';
 
@@ -302,7 +302,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
                           FormBuilderTextField(
                             name: 'topic_name',
                             controller: nameController,
-                            decoration: AppDecoration.customInputDecoration(
+                            decoration: AppDecoration.muiCustomInputDecoration(
                               context,
                               hintText: AppHelper.translate('topic_name').toSentenceCase(),
                               labelText: AppHelper.translate('topic_name').toSentenceCase(),
@@ -317,7 +317,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
                           FormBuilderTextField(
                             name: 'description',
                             controller: descriptionController,
-                            decoration: AppDecoration.customInputDecoration(
+                            decoration: AppDecoration.muiCustomInputDecoration(
                               context,
                               hintText: AppHelper.translate('description').toSentenceCase(),
                               labelText: AppHelper.translate('description').toSentenceCase(),
@@ -331,7 +331,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
                           FormBuilderDropdown<String>(
                             name: 'status',
                             initialValue: status,
-                            decoration: AppDecoration.customInputDecoration(
+                            decoration: AppDecoration.muiCustomInputDecoration(
                               context,
                               hintText: AppHelper.translate('status').toSentenceCase(),
                               labelText: AppHelper.translate('status').toSentenceCase(),
@@ -339,7 +339,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
 
                             style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
                             items: ['active', 'inactive'].map((value) {
-                              return DropdownMenuItem<String>(
+                              return mui.DropdownMenuItem<String>(
                                 value: value,
                                 child: Text(
                                   value.capitalizeFirst!,
@@ -465,7 +465,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
                   FormBuilderTextField(
                     name: 'search_teachers',
                     controller: searchController,
-                    decoration: AppDecoration.customInputDecoration(
+                    decoration: AppDecoration.muiCustomInputDecoration(
                       context,
                       hintText: AppHelper.translate('search_teachers').toSentenceCase(),
                       prefixIcon: Icon(

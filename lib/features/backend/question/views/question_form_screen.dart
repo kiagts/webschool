@@ -135,7 +135,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
                           child: FormBuilderTextField(
                             name: 'mark',
                             controller: formController.mark,
-                            decoration: AppDecoration.customInputDecoration(
+                            decoration: AppDecoration.muiCustomInputDecoration(
                               context,
                               hintText: AppHelper.translate('mark').toSentenceCase(),
                               labelText: AppHelper.translate('mark').toTitleCase(),
@@ -153,7 +153,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
                           child: FormBuilderTextField(
                             name: 'timer',
                             controller: formController.timer,
-                            decoration: AppDecoration.customInputDecoration(
+                            decoration: AppDecoration.muiCustomInputDecoration(
                               context,
                               hintText: '${AppHelper.translate('timer').toSentenceCase()} in second',
                               labelText: AppHelper.translate('timer').toTitleCase(),
@@ -195,7 +195,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
                                     name: 'explanation',
                                     controller: formController.explanation,
                                     maxLines: null,
-                                    decoration: AppDecoration.customInputDecoration(
+                                    decoration: AppDecoration.muiCustomInputDecoration(
                                       context,
                                       hintText: '${AppHelper.translate('explanation').toSentenceCase()} (Markdown & LaTeX)',
                                     ),
@@ -475,7 +475,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
                               name: 'option_${option.id}',
                               controller: textCtrl,
                               maxLines: null,
-                              decoration: AppDecoration.customInputDecoration(
+                              decoration: AppDecoration.muiCustomInputDecoration(
                                 context,
                                 hintText: '${AppHelper.translate('option').toSentenceCase()} #${index + 1} (Markdown & LaTeX)',
                               ),
@@ -575,7 +575,8 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
           min: 5,
           max: 20,
         ),
-        Text(AppHelper.translate("choose_appropriate_grid_number"),
+        Text(
+          AppHelper.translate("choose_appropriate_grid_number"),
           style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontStyle: FontStyle.italic),
         ),
         const SizedBox(height: 20),
@@ -733,7 +734,8 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(AppHelper.translate("missing_words_warning"),
+                  Text(
+                    AppHelper.translate("missing_words_warning"),
                     style: TextStyle(fontWeight: FontWeight.bold, color: Colors.orange, fontSize: 12),
                   ),
                   const SizedBox(height: 4),

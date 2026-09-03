@@ -84,7 +84,7 @@ class _NoticeboardFormScreenState extends State<NoticeboardFormScreen> {
                             child: FormBuilderTextField(
                               name: 'title',
                               controller: controller.titleController,
-                              decoration: AppDecoration.customInputDecoration(
+                              decoration: AppDecoration.muiCustomInputDecoration(
                                 context,
                                 labelText: '${AppHelper.translate('title').toTitleCase()}*',
                                 hintText: AppHelper.translate('title').toTitleCase(),
@@ -102,7 +102,7 @@ class _NoticeboardFormScreenState extends State<NoticeboardFormScreen> {
                               name: 'description',
                               controller: controller.descriptionController,
                               maxLines: 5,
-                              decoration: AppDecoration.customInputDecoration(
+                              decoration: AppDecoration.muiCustomInputDecoration(
                                 context,
                                 labelText: '${AppHelper.translate('description').toTitleCase()}*',
                                 hintText: AppHelper.translate('type_your_description_here').toSentenceCase(),

@@ -16,6 +16,7 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart' as mui;
 
 import '../controllers/polling_form_controller.dart';
 
@@ -419,7 +420,7 @@ class _PollingFormScreenState extends State<PollingFormScreen> {
                   child: TextFormField(
                     controller: cand.nameCtrl,
                     style: AppDecoration.inputTextStyle(context),
-                    decoration: _cleanInputDecoration(hint: 'e.g. Paslon 01', inputBg: Theme.of(context).cardColor, borderColor: borderColor),
+                    decoration: _legacyCleanInputDecoration(hint: 'e.g. Paslon 01', inputBg: Theme.of(context).cardColor, borderColor: borderColor),
                     validator: (val) => val == null || val.isEmpty ? 'Required' : null,
                   ),
                 ),
@@ -430,7 +431,7 @@ class _PollingFormScreenState extends State<PollingFormScreen> {
                   controller: cand.descCtrl,
                   maxLines: 2,
                   style: AppDecoration.inputTextStyle(context),
-                  decoration: _cleanInputDecoration(hint: 'Tuliskan visi misi singkat...', inputBg: Theme.of(context).cardColor, borderColor: borderColor),
+                  decoration: _legacyCleanInputDecoration(hint: 'Tuliskan visi misi singkat...', inputBg: Theme.of(context).cardColor, borderColor: borderColor),
                 ),
               ],
             ),
@@ -591,7 +592,7 @@ class _PollingFormScreenState extends State<PollingFormScreen> {
     );
   }
 
-  InputDecoration _cleanInputDecoration({String? hint, Widget? suffixIcon, required Color inputBg, required Color borderColor}) {
+  InputDecoration _legacyCleanInputDecoration({String? hint, Widget? suffixIcon, required Color inputBg, required Color borderColor}) {
     return InputDecoration(
       hintText: hint,
       hintStyle: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
@@ -612,6 +613,33 @@ class _PollingFormScreenState extends State<PollingFormScreen> {
         borderSide: BorderSide(color: Theme.of(context).colorScheme.primary.withOpacity(0.5)),
       ),
       errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide(color: Theme.of(context).colorScheme.error.withOpacity(0.5)),
+      ),
+    );
+  }
+
+  mui.InputDecoration _cleanInputDecoration({String? hint, Widget? suffixIcon, required Color inputBg, required Color borderColor}) {
+    return mui.InputDecoration(
+      hintText: hint,
+      hintStyle: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+      filled: true,
+      fillColor: inputBg,
+      suffixIcon: suffixIcon,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      border: mui.OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide(color: borderColor),
+      ),
+      enabledBorder: mui.OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide(color: borderColor),
+      ),
+      focusedBorder: mui.OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide(color: Theme.of(context).colorScheme.primary.withOpacity(0.5)),
+      ),
+      errorBorder: mui.OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
         borderSide: BorderSide(color: Theme.of(context).colorScheme.error.withOpacity(0.5)),
       ),

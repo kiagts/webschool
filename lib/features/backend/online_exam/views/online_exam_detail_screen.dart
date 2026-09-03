@@ -117,7 +117,8 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Center(
-                    child: Text(AppHelper.translate("point_qr_here"),
+                    child: Text(
+                      AppHelper.translate("point_qr_here"),
                       style: TextStyle(color: Colors.white.withOpacity(0.7), fontWeight: FontWeight.w600, fontSize: 13),
                     ),
                   ),
@@ -277,7 +278,8 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
         onPressed: () => context.pop(),
         icon: const Icon(Remix.arrow_left_s_line, size: 22),
       ),
-      title: Text(AppHelper.translate("exam_detail_caps"),
+      title: Text(
+        AppHelper.translate("exam_detail_caps"),
         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textSub, letterSpacing: 1.2),
       ),
     );
@@ -366,7 +368,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
   // WIDGET & SLIVER HELPERS
   // ==========================================
 
-  Widget _buildHeaderInfo(var exam) {
+  Widget _buildHeaderInfo(dynamic exam) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -404,7 +406,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
     );
   }
 
-  Widget _buildCurrentTabSliver(var exam) {
+  Widget _buildCurrentTabSliver(dynamic exam) {
     if (_tabController.index == 0) {
       return _buildOverviewSliver(exam);
     } else {
@@ -412,13 +414,14 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
     }
   }
 
-  Widget _buildOverviewSliver(var exam) {
+  Widget _buildOverviewSliver(dynamic exam) {
     return SliverToBoxAdapter(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // KARTU RULES & SECURITY
-          Text(AppHelper.translate("rules_and_security"),
+          Text(
+            AppHelper.translate("rules_and_security"),
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: _textMain),
           ),
           const SizedBox(height: 10),
@@ -452,7 +455,8 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
 
           // KARTU HISTORY (STUDENT ONLY)
           if (controller.isStudent) ...[
-            Text(AppHelper.translate("your_exam_history"),
+            Text(
+              AppHelper.translate("your_exam_history"),
               style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: _textMain),
             ),
             const SizedBox(height: 10),
@@ -472,7 +476,8 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
                     children: [
                       Icon(EvaIcons.inboxOutline, size: 36, color: _textSub.withOpacity(0.5)),
                       const SizedBox(height: 8),
-                      Text(AppHelper.translate("you_never_attempted_this_exam"),
+                      Text(
+                        AppHelper.translate("you_never_attempted_this_exam"),
                         style: TextStyle(fontSize: 12, color: _textSub, fontWeight: FontWeight.w500),
                       ),
                     ],
@@ -675,7 +680,8 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
                       '${result.markPercentage.toStringAsFixed(0)}%',
                       style: TextStyle(fontWeight: FontWeight.w700, fontSize: 20, color: _primarySoft),
                     ),
-                    Text(AppHelper.translate("final_score"),
+                    Text(
+                      AppHelper.translate("final_score"),
                       style: TextStyle(fontSize: 10, color: _textSub, fontWeight: FontWeight.w500),
                     ),
                   ],
@@ -850,7 +856,8 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
       ),
       onPressed: () => AppRoutes.pushGlobalScreen(child: ExamMonitorScreen(examId: widget.examId)),
       icon: const Icon(EvaIcons.gridOutline, color: Colors.white, size: 16),
-      label: Text(AppHelper.translate("monitor_exam"),
+      label: Text(
+        AppHelper.translate("monitor_exam"),
         style: TextStyle(fontWeight: FontWeight.w600, color: Colors.white, fontSize: 12),
       ),
     );

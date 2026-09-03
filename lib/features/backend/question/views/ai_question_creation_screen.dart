@@ -18,6 +18,7 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/utils/services/user_service.dart';
+
 import '../controllers/ai_question_creation_controller.dart';
 
 class AiQuestionCreationScreen extends StatefulWidget {
@@ -170,7 +171,7 @@ class _AiQuestionCreationScreenState extends State<AiQuestionCreationScreen> {
                         name: 'topic',
                         controller: controller.topicController,
                         maxLines: 4,
-                        decoration: AppDecoration.customInputDecoration(
+                        decoration: AppDecoration.muiCustomInputDecoration(
                           context,
                           hintText: AppHelper.translate('enter_your_prompt').toSentenceCase(),
                         ),

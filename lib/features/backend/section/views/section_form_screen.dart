@@ -18,6 +18,7 @@ import 'package:skulhub/shared_components/backend/widget/loading_animation_widge
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
+
 import '../controllers/section_form_controller.dart';
 
 class SectionFormScreen extends StatefulWidget {
@@ -81,7 +82,7 @@ class _SectionFormScreenState extends State<SectionFormScreen> {
                             child: FormBuilderTextField(
                               name: 'name',
                               controller: controller.nameController,
-                              decoration: AppDecoration.customInputDecoration(
+                              decoration: AppDecoration.muiCustomInputDecoration(
                                 context,
                                 hintText: AppHelper.translate('section_name').toTitleCase(),
                                 prefixIcon: Icon(
@@ -100,7 +101,7 @@ class _SectionFormScreenState extends State<SectionFormScreen> {
                             child: FormBuilderTextField(
                               name: 'study_duration',
                               controller: controller.studyDurationController,
-                              decoration: AppDecoration.customInputDecoration(
+                              decoration: AppDecoration.muiCustomInputDecoration(
                                 context,
                                 hintText: AppHelper.translate('study_duration_years').toSentenceCase(),
                                 prefixIcon: Icon(

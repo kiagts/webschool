@@ -78,7 +78,7 @@ class _LearningUnitFormScreenState extends State<LearningUnitFormScreen> {
             maxLines: maxLines,
             style: AppDecoration.inputTextStyle(context),
             validator: validator,
-            decoration: AppDecoration.customInputDecoration(
+            decoration: AppDecoration.muiCustomInputDecoration(
               context,
               hintText: hint ?? '${AppHelper.translate('enter')} $title...',
               borderRadius: 8,

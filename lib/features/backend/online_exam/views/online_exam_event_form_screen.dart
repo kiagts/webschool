@@ -10,6 +10,7 @@ import 'package:skulhub/shared_components/backend/widget/dropdown_search_field_w
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:material_ui/material_ui.dart' as mui;
 
 import '../controllers/online_exam_event_form_controller.dart';
 
@@ -185,7 +186,7 @@ class _OnlineExamEventFormScreenState extends State<OnlineExamEventFormScreen> {
                     name: 'running_year',
                     decoration: _cleanInputDecoration(hint: 'Select Year', inputBg: inputBg, borderColor: borderColor),
                     items: controller.runningYears.map((year) {
-                      return DropdownMenuItem<String>(
+                      return mui.DropdownMenuItem<String>(
                         value: year,
                         child: Text(year, style: AppDecoration.inputTextStyle(context)),
                       );
@@ -493,7 +494,7 @@ class _OnlineExamEventFormScreenState extends State<OnlineExamEventFormScreen> {
                       ),
                     )
                     .toList(),
-                decoration: const InputDecoration(border: InputBorder.none, isDense: true, contentPadding: EdgeInsets.zero),
+                decoration: const mui.InputDecoration(border: mui.InputBorder.none, isDense: true, contentPadding: EdgeInsets.zero),
                 validator: FormBuilderValidators.required(errorText: "Select at least one class"),
                 wrapDirection: Axis.horizontal,
                 wrapRunSpacing: 12,
@@ -509,27 +510,27 @@ class _OnlineExamEventFormScreenState extends State<OnlineExamEventFormScreen> {
   }
 
   // --- Styling Helpers ---
-  InputDecoration _cleanInputDecoration({String? hint, Widget? suffixIcon, required Color inputBg, required Color borderColor}) {
-    return InputDecoration(
+  mui.InputDecoration _cleanInputDecoration({String? hint, Widget? suffixIcon, required Color inputBg, required Color borderColor}) {
+    return mui.InputDecoration(
       hintText: hint,
       hintStyle: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
       filled: true,
       fillColor: inputBg,
       suffixIcon: suffixIcon,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      border: OutlineInputBorder(
+      border: mui.OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
         borderSide: BorderSide(color: borderColor),
       ),
-      enabledBorder: OutlineInputBorder(
+      enabledBorder: mui.OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
         borderSide: BorderSide(color: borderColor),
       ),
-      focusedBorder: OutlineInputBorder(
+      focusedBorder: mui.OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
         borderSide: BorderSide(color: Theme.of(context).colorScheme.primary.withOpacity(0.5)),
       ),
-      errorBorder: OutlineInputBorder(
+      errorBorder: mui.OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
         borderSide: BorderSide(color: Theme.of(context).colorScheme.error.withOpacity(0.5)),
       ),

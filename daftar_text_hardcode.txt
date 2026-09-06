@@ -1,0 +1,483 @@
+=== DAFTAR FILE & TEXT HARDCODE (DIURUTKAN BERDASARKAN PATH) ===
+Waktu scan: 2026-08-26 06:49:53.176100
+
+lib/features/backend/activity/assignment_grader/views/assignment_grader_management_screen.dart -> 3 widget
+  ["CSV", "${item.score} pts", "${submission.grade?.toStringAsFixed(1)}"]
+
+lib/features/backend/activity/lesson_plan/views/lesson_plan_detail_screen.dart -> 1 widget
+  ["${idx + 1}"]
+
+lib/features/backend/activity/quiz/views/quiz_detail_screen.dart -> 4 widget
+  ["${result.totalMark?.toStringAsFixed(1) ?? 0} / ${result.maxMark?.toStringAsFixed(1) ?? 0}", "${result.markPercentage?.toStringAsFixed(0)}%", "${result.markPercentage?.toStringAsFixed(0)}%", "${result.totalMark?.toStringAsFixed(1) ?? 0} / ${result.maxMark?.toStringAsFixed(1) ?? 0}"]
+
+lib/features/backend/activity/quiz/views/quiz_management_screen.dart -> 6 widget
+  ["${mark.toStringAsFixed(1)}%", "Attempt $attemptNumber", "$attempts Attempts", "$index", "ATTEMPT $attemptNumber", "${res.suspiciousAttempted} Flags"]
+
+lib/features/backend/activity/quiz/views/quiz_question_management_screen.dart -> 2 widget
+  ["$letter.", "#${widget.index + 1}"]
+
+lib/features/backend/activity/quiz/views/quiz_result_statistic_screen.dart -> 2 widget
+  ["${score.toStringAsFixed(0)}%", "Q${questions.indexOf(q) + 1}"]
+
+lib/features/backend/activity/quiz/views/quiz_result_validation_screen.dart -> 3 widget
+  ["${percentage.toStringAsFixed(1)}%", "Q${questions.indexOf(q) + 1}", "${earned.toStringAsFixed(1)} / ${max.toStringAsFixed(1)}"]
+
+lib/features/backend/activity/quiz/views/quiz_taking_screen.dart -> 3 widget
+  ["ID: ${user.regId ?? ", "${index + 1}", "Q ${controller.activePage.value + 1} / ${(controller.activeQuizResult.value?.questions ?? []).length}"]
+
+lib/features/backend/activity/reading_material/views/reading_material_detail_screen.dart -> 5 widget
+  ["MATERIAL VIEW", "${_searchResult.value.currentInstanceIndex} / ${_searchResult.value.totalInstanceCount}", "PAGE", "OF ${_totalPages.value}", "PAGE ${_currentPage.value} OF ${_totalPages.value}"]
+
+lib/features/backend/activity/slide_deck/components/slide_deck_preview_component.dart -> 1 widget
+  ["${index + 1}"]
+
+lib/features/backend/activity/slide_deck/views/slide_deck_detail_screen.dart -> 4 widget
+  ["SLIDE DECK", "${controller.currentSlideIndex.value + 1} / ${controller.activity.aiSlides?.length ?? 0}", "No slides available", "SLIDE ${controller.currentSlideIndex.value + 1} OF $slidesCount"]
+
+lib/features/backend/activity/task/controllers/task_management_controller.dart -> 2 widget
+  ["Confirm Deletion", "Are you sure you want to delete all submissions for this task?"]
+
+lib/features/backend/activity/task/controllers/task_submission_controller.dart -> 2 widget
+  ["Confirm Deletion", "Are you sure you want to delete all submissions for this task?"]
+
+lib/features/backend/activity/task/views/class_task_config_screen.dart -> 1 widget
+  ["${(controller.groups[groupIndex]["]
+
+lib/features/backend/activity/task/views/task_form_screen.dart -> 1 widget
+  ["${entry.value["]
+
+lib/features/backend/activity/task/views/task_management_screen.dart -> 5 widget
+  ["${item[", "${item[", "$percent%", "${item[", "G$groupIndex"]
+
+lib/features/backend/activity/task/views/task_review_screen.dart -> 4 widget
+  ["$current", "/ $max", "$percentage%", "/$maxScore"]
+
+lib/features/backend/activity/task/views/task_submission_screen.dart -> 1 widget
+  ["+${r["]
+
+lib/features/backend/activity/text_lesson/views/text_lesson_detail_screen.dart -> 3 widget
+  ["Text Size", "Wait ${_requiredSeconds - _secondsElapsed}s", "${(_totalWordCount / 200).ceil()} min read"]
+
+lib/features/backend/activity/whiteboard/views/whiteboard_detail_screen.dart -> 3 widget
+  ["${controller.currentSlideIndex.value + 1} / ${controller.whiteboard.value?.slides.length ?? 1}", "${(controller.colorOpacity.value * 100).toInt()}%", "${sortedAccessedBy.length}"]
+
+lib/features/backend/article/views/article_management_screen.dart -> 1 widget
+  ["+${imageCount - 4} more"]
+
+lib/features/backend/billing_payments/views/billing_payment_detail_screen.dart -> 2 widget
+  ["$paidCount / $totalStudents", "-${AppHelper.formatCurrency(remaining, invoice.currency)}"]
+
+lib/features/backend/billing_payments/views/billing_payment_screen.dart -> 2 widget
+  ["${(percentage * 100).toStringAsFixed(0)}%", "${(percentage * 100).toStringAsFixed(0)}%"]
+
+lib/features/backend/classroom/components/class_active_task_quiz_component.dart -> 1 widget
+  ["${details.submittedCount}/${details.totalStudents}"]
+
+lib/features/backend/classroom/components/class_statistic_component.dart -> 4 widget
+  ["${controller.activeQuizCount.value + controller.activeTaskCount.value}", "Aktivitas Kelas", "${controller.activeQuizCount.value + controller.activeTaskCount.value}", "Active"]
+
+lib/features/backend/classroom/components/class_study_program.dart -> 1 widget
+  ["$displayPercent%"]
+
+lib/features/backend/classroom/components/class_today_slots.dart -> 4 widget
+  ["${entry.timeRange!.startTime.format(context)} - ${entry.timeRange!.endTime.format(context)}", "${(progress * 100).toStringAsFixed(1)}%", "${slot.timeRange.startTime.format(context)} - ${slot.timeRange.endTime.format(context)}", "$count"]
+
+lib/features/backend/classroom/views/class_routine_screen.dart -> 3 widget
+  ["${entry.slotNumber}", "$slotNum", "$slotNum"]
+
+lib/features/backend/classroom/views/classroom_detail_parent_screen.dart -> 1 widget
+  ["Viewing for ${currentChild?.name ?? "]
+
+lib/features/backend/co_curriculum/views/co_curriculum_dashboard_screen.dart -> 4 widget
+  ["Manage and track co-curricular activities, participation, and achievements", "${e[", "$displayValue%", "View PAJSK Calculator"]
+
+lib/features/backend/co_curriculum/views/co_curriculum_detail_screen.dart -> 4 widget
+  [" +${controller.supervisors.length - 1}", "Add Learning Material", "${(member[", "${((progress.isNaN ? 0 : progress) * 100).toInt()}%"]
+
+lib/features/backend/co_curriculum/views/co_curriculum_manage_admin_screen.dart -> 1 widget
+  ["${widget.data.name} Supervisor"]
+
+lib/features/backend/co_curriculum/views/co_curriculum_management_screen.dart -> 1 widget
+  ["${activity.category} • ${activity.participantsCount} Members"]
+
+lib/features/backend/co_curriculum/views/co_curriculum_settings_screen.dart -> 1 widget
+  ["Class: ${member["]
+
+lib/features/backend/dashboard/admin/components/today_attendance_overview_card.dart -> 1 widget
+  ["Records"]
+
+lib/features/backend/dashboard/admin/views/admin_dashboard_screen.dart -> 4 widget
+  ["$dayString • $timeString", "${e.value.toInt()}", "${e.value.toInt()}", "${value.toInt()}%"]
+
+lib/features/backend/dashboard/parent/views/parent_dashboard_screen.dart -> 2 widget
+  ["Monitor your children\", "${value.toStringAsFixed(1)}%"]
+
+lib/features/backend/dashboard/polling_tile_component.dart -> 3 widget
+  ["+${options.length - 2} lainnya", "Vote", "KANDIDAT / PILIHAN (${data.options!.length})"]
+
+lib/features/backend/dashboard/staff/components/staff_today_attendance_overview_cards.dart -> 1 widget
+  ["Records"]
+
+lib/features/backend/dashboard/staff/views/staff_dashboard_screen.dart -> 1 widget
+  ["$dayString • $timeString"]
+
+lib/features/backend/dashboard/student/views/student_dashboard_screen.dart -> 4 widget
+  ["$dayString • $timeString", "${value.toStringAsFixed(1)}%", "You", "${DateFormat("]
+
+lib/features/backend/dashboard/teacher/components/teacher_today_attendance_overview_card.dart -> 2 widget
+  ["Pemantauan Absensi", "Records"]
+
+lib/features/backend/dashboard/teacher/views/teacher_dashboard_screen.dart -> 2 widget
+  ["$dayString • $timeString", "${activity.classroomName} • ${activity.subjectName.value}"]
+
+lib/features/backend/department/views/department_management_screen.dart -> 3 widget
+  ["Total ${controller.displayItems.length} Departments", "Departments Overview", "Showing ${controller.displayItems.length} active departments"]
+
+lib/features/backend/event/views/event_management_screen.dart -> 1 widget
+  ["${AppHelper.dateFormat(timestamp: event.startAt, format: "]
+
+lib/features/backend/explore/competition/components/crossword_question_competition_player.dart -> 1 widget
+  ["${widget.question.mark?.toInt() ?? 10}"]
+
+lib/features/backend/explore/competition/components/leaderboard/stage_leaderboard_component.dart -> 9 widget
+  ["$rank", "$rank", "#$rank", "${finalScore.toStringAsFixed(finalScore.truncateToDouble() == finalScore ? 0 : 1)} %", "Operative Contributions:", "Menunggu data dari anggota...", "- ${m.name}", "${mScore.toStringAsFixed(mScore.truncateToDouble() == mScore ? 0 : 1)} %", "⏱ $mTimeStr"]
+
+lib/features/backend/explore/competition/components/mcq_question_competition_player.dart -> 1 widget
+  ["${question.mark?.toInt() ?? 10}"]
+
+lib/features/backend/explore/competition/components/subjective_question_competition_player.dart -> 1 widget
+  ["${widget.question.mark?.toInt() ?? 10}"]
+
+lib/features/backend/explore/competition/controllers/competition_detail_controller.dart -> 1 widget
+  ["STAGE 0${i + 1}"]
+
+lib/features/backend/explore/competition/controllers/competition_monitoring_controller.dart -> 5 widget
+  ["Berikut simulasi kelulusan berdasarkan kriteria: ${s.passingCriteriaType?.name.toUpperCase().replaceAll(", "Memenuhi Syarat (${passedEntities.length} ${s.isTeamBased == true ? ", "Tereliminasi (${failedEntities.length} ${s.isTeamBased == true ? ", "${widget.entity.score.toStringAsFixed(1)} %", "${m.score.toStringAsFixed(1)} %"]
+
+lib/features/backend/explore/competition/controllers/competition_stage_detail_controller.dart -> 7 widget
+  ["Status PENDING: Aplikasi di-minimize. Anda tidak akan ditarik ke dalam pertempuran otomatis.", "Klik tombol di atas untuk masuk duluan (Khusus Leader).", "Menunggu Leader untuk memulai Force Deploy atau menunggu rekan lain siap...", "DETECTED ENTITIES", "${participants.length} / $capacity", "AWAITING SIGNAL...", "Status PENDING: Aplikasi di-minimize. Anda tidak akan ditarik ke dalam pertempuran otomatis."]
+
+lib/features/backend/explore/competition/views/competition_detail_screen.dart -> 14 widget
+  ["Organized by ${comp.organizer ?? ", "About this Competition", "Who can join?", "PRIZE POOL", "Rp ${_formatNumber(comp.prizePool)}", "Enrollment Status", "Entry Fee", "Participants Filled", "$registered / $maxParts", "Current Warriors", "$registered (No Limit)", "INITIALIZE ARENA", "STAGE 0${index + 1}", "${stage.startDate != null ? DateFormat("]
+
+lib/features/backend/explore/competition/views/competition_monitoring_screen.dart -> 7 widget
+  ["${group.members.length} KOMBATAN AKTIF", "${data.answeredCount}/${data.totalCount}", "${data.warningCount}", "${(data.progress * 100).toStringAsFixed(0)}%", "${data.members.length} Anggota", "${(data.calculatedProgress * 100).toStringAsFixed(0)}%", "${(m.progress * 100).toStringAsFixed(0)}%"]
+
+lib/features/backend/explore/competition/views/competition_participant_management_screen.dart -> 8 widget
+  ["Belum ada data peserta yang tersedia.", "${p.accumulativeScore?.toStringAsFixed(1) ?? ", "ID: ${p.participantNumber ?? ", "Belum ada histori panggung (stage).", "Belum ada interaksi pada panggung ini.", "STATUS: ${st.name.toUpperCase()}", "Score: ${log.score?.toStringAsFixed(1) ?? ", "Data peserta "]
+
+lib/features/backend/explore/competition/views/competition_player_screen.dart -> 2 widget
+  ["DATA ${controller.activePage.value + 1} / ${(controller.activeResult.value?.questionIds ?? []).length}", "${index + 1}"]
+
+lib/features/backend/explore/competition/views/competition_room_lobby_screen.dart -> 2 widget
+  ["Pilih Arena yang tersedia di bawah ini, atau masukkan 6-Digit Kode Arena secara manual untuk bergabung ke dalam pertempuran.", "$currentCount / $capacity Entities"]
+
+lib/features/backend/explore/competition/views/competition_room_management_screen.dart -> 7 widget
+  ["Tidak ada arena yang tersedia.", "Code: ${room.id ?? ", "$participantCount / $capacity Entities", "COMBATANTS ($participantCount)", "${p.score ?? 0} PTS", "Anda yakin ingin membongkar arena ", "Keluarkan Entitas "]
+
+lib/features/backend/explore/competition/views/competition_stage_detail_screen.dart -> 4 widget
+  ["Stage 0${stage.stageOrder}", "Status: $statusText", "${members.length}/${fullTeam?.maxMembers ?? stage.teamSize ?? 5}", "${score.toStringAsFixed(score.truncateToDouble() == score ? 0 : 1)} %"]
+
+lib/features/backend/explore/competition/views/competition_stage_stream_screen.dart -> 8 widget
+  ["Belum ada data analitik yang tersedia.", "${group.racers.length} KOMBATAN AKTIF", "${controller.totalActiveRacers} ${isTeam ? ", "Active", "${data.answeredCount}/${data.totalCount}", "${data.warningCount}", "${(data.progress * 100).toStringAsFixed(0)}%", "${(m.progress * 100).toStringAsFixed(0)}%"]
+
+lib/features/backend/explore/competition/views/competition_team_lobby_screen.dart -> 1 widget
+  ["$currentCount / $capacity Personnel"]
+
+lib/features/backend/explore/competition/views/competition_team_management_screen.dart -> 5 widget
+  ["Code: ${team.joinCode ?? ", "$memberCount / $maxMembers Members", "PERSONNEL ($memberCount)", "Anda yakin ingin membongkar regu ", "Keluarkan Operative "]
+
+lib/features/backend/explore/competition/views/matchmaking_screen.dart -> 1 widget
+  ["${(room.participants ?? []).length} / ${room.roomCapacity ?? 0}"]
+
+lib/features/backend/explore/views/explore_screen.dart -> 5 widget
+  ["${category.toTitleCase()} Feature is Coming Soon!", "No items found in this section", "${index + 1}", "PRIZE POOL", "Rp ${_formatNumber(item.prizePool)}"]
+
+lib/features/backend/faculty/views/faculty_management_screen.dart -> 3 widget
+  ["Total ${controller.displayItems.length} Faculties", "Faculties Overview", "Showing ${controller.displayItems.length} active faculties and their admins"]
+
+lib/features/backend/finance/components/transaction_detail_modal.dart -> 3 widget
+  ["Ref: ${_transaction.referenceId ?? _transaction.id}", "Status: ${_transaction.status.name.toUpperCase()}", "Processed on ${_formatToSchoolTime(_transaction.completedAt)}"]
+
+lib/features/backend/finance/views/institution_invoice_form_screen.dart -> 2 widget
+  ["${_selectedIds.length} selected", "${_selectedIds.length} selected"]
+
+lib/features/backend/finance/views/institution_invoice_management_screen.dart -> 2 widget
+  ["ID: ${student?.regId}", "Page ${controller.currentPage.value}"]
+
+lib/features/backend/forum/components/answer_card.dart -> 1 widget
+  ["+${imageCount - 4}"]
+
+lib/features/backend/forum/components/answer_item.dart -> 3 widget
+  ["${widget.reply.upvotes - widget.reply.downvotes}", "Show ${commentController.totalComments.value - commentController.comments.length} more comments", "Add a comment..."]
+
+lib/features/backend/forum/components/post_card.dart -> 3 widget
+  ["#$tag", "$netVotes", "+$remainingCount"]
+
+lib/features/backend/forum/views/forum_detail_screen.dart -> 3 widget
+  ["${post.upvotes - post.downvotes}", "#$tag", "#${tagData["]
+
+lib/features/backend/forum/views/forum_screen.dart -> 2 widget
+  ["${index + 1}", "#${t["]
+
+lib/features/backend/forum/views/tag_post_screen.dart -> 2 widget
+  ["Posts tagged with ", "Page ${controller.currentPage.value} of ${controller.totalPages.value}"]
+
+lib/features/backend/forum/views/topics_screen.dart -> 1 widget
+  ["${teacher.name}"]
+
+lib/features/backend/global_finance/views/global_checkout_screen.dart -> 2 widget
+  ["Balance: ${NumberFormat.currency(locale: ", "${bank.bankCode.toUpperCase()} - ${bank.accountNumber}"]
+
+lib/features/backend/graduation/views/graduation_management_screen.dart -> 3 widget
+  ["Total ${controller.totalStudents.value} ${controller.currentTab.value == ", "Total ${controller.totalStudents.value} ${controller.currentTab.value == ", "Graduate (${controller.selectedStudents.length})"]
+
+lib/features/backend/id_card_generator/views/student_id_card_print_screen.dart -> 3 widget
+  ["${controller.selectedStudentIdsToPrint.length} / ${controller.availableStudentsForPrint.length}", "${controller.selectedStaffIdsToPrint.length} / ${controller.availableStaffForPrint.length}", "${controller.selectedStaffIdsToPrint.length} / ${controller.availableStaffForPrint.length}"]
+
+lib/features/backend/institution_attendance/views/attendance_records_screen.dart -> 2 widget
+  ["${controller.totalStudents.value} Total", "via ${data["]
+
+lib/features/backend/institution_attendance/views/custom_attendance_list_screen.dart -> 2 widget
+  ["Scope: $classCount Kelas", "Scope: ${event.targetParticipants}"]
+
+lib/features/backend/institution_attendance/views/dynamic_qr_attendance_screen.dart -> 1 widget
+  ["Diperbarui dalam ${controller.countdown.value} detik"]
+
+lib/features/backend/institution_attendance/views/institution_attendance_recap_screen.dart -> 1 widget
+  ["📝 ${detail.notes}"]
+
+lib/features/backend/institution_attendance/views/institution_attendance_report_screen.dart -> 4 widget
+  ["Active Range: ${_formatDateRange()}", "📝 ${detail.notes}", "$subjName (Slot ${slotDetail.slotNumber})", "${percent.toStringAsFixed(0)}%"]
+
+lib/features/backend/institution_attendance/views/parent_attendance_report_screen.dart -> 4 widget
+  ["Attendance History", "Monitor your child\", "${percent.toStringAsFixed(1)}%", "No attendance records found."]
+
+lib/features/backend/institution_attendance/views/special_case_list_screen.dart -> 2 widget
+  ["Scope: $classCount Kelas", "Scope: ${item.participantType}"]
+
+lib/features/backend/institution_attendance/views/student_attendance_report_screen.dart -> 3 widget
+  ["Attendance History", "${percent.toStringAsFixed(1)}%", "No attendance records found."]
+
+lib/features/backend/learning_center/views/learning_center_screen.dart -> 1 widget
+  ["${unreadCount > 99 ? "]
+
+lib/features/backend/learning_center/views/post_quiz_detail_screen.dart -> 4 widget
+  ["$rank", "${result.score} / $totalQuestions", "${result.score} / $totalQuestions", "${result.userName}\"]
+
+lib/features/backend/notification_screen.dart -> 1 widget
+  ["We"]
+
+lib/features/backend/online_exam/components/crossword_question_exam_player.dart -> 3 widget
+  ["Do you want to remove ", "Find Words", "Questions / Clues"]
+
+lib/features/backend/online_exam/components/exam_leaderboard_section.dart -> 5 widget
+  ["${item.result.markPercentage.toStringAsFixed(0)}%", "#${item.rank}", "${item.result.markPercentage.toStringAsFixed(0)}%", "Peringkat #${item.rank}", "${items.length} Peserta"]
+
+lib/features/backend/online_exam/components/student_monitor_card.dart -> 1 widget
+  ["Indikasi Kecurangan: $totalSuspicious"]
+
+lib/features/backend/online_exam/controllers/exam_monitor_controller.dart -> 2 widget
+  ["Start Token: ${currentExam.startToken?.isNotEmpty == true ? currentExam.startToken : ", "End Token: ${currentExam.endToken?.isNotEmpty == true ? currentExam.endToken : "]
+
+lib/features/backend/online_exam/controllers/online_exam_event_detail_controller.dart -> 1 widget
+  ["3 x 4\nFOTO"]
+
+lib/features/backend/online_exam/views/exam_player_screen.dart -> 4 widget
+  ["Ujian ini menggunakan sistem Pengawasan AI berstandar tinggi. Anda wajib memberikan izin akses kamera untuk dapat melanjutkan ujian.\n\nJika Anda memilih ", "ID: ${user.regId ?? ", "${index + 1}", "Q ${controller.activePage.value + 1} / ${(controller.activeExamResult.value?.questions ?? []).length}"]
+
+lib/features/backend/online_exam/views/exam_result_statistic_screen.dart -> 6 widget
+  ["Detailed Breakdown", "Attempted on ${AppHelper.dateFormat(timestamp: examResult?.startAt, format: ", "${score.toStringAsFixed(0)}%", "Q${questions.indexOf(q) + 1}", "${earned.toStringAsFixed(1)} / ${max.toStringAsFixed(1)} Marks", "View Attachment"]
+
+lib/features/backend/online_exam/views/exam_result_validation_screen.dart -> 6 widget
+  ["${percentage.toStringAsFixed(1)}%", "${total.toStringAsFixed(1)} / ${max.toStringAsFixed(1)} Marks", "Q${questions.indexOf(q) + 1}", "${earned.toStringAsFixed(1)} / ${max.toStringAsFixed(1)}", "No answer provided", "Confirm Score"]
+
+lib/features/backend/online_exam/views/online_exam_detail_screen.dart -> 1 widget
+  ["${result.markPercentage.toStringAsFixed(0)}%"]
+
+lib/features/backend/online_exam/views/online_exam_event_form_screen.dart -> 1 widget
+  ["No classes available."]
+
+lib/features/backend/online_exam/views/online_exam_event_list_screen.dart -> 4 widget
+  ["Year: ${event.academicYear} • Sem ${event.semester}", "${dateFormat.format(event.startDate)}  -  ${dateFormat.format(event.endDate)}", "Year: ${event.academicYear} • Sem ${event.semester}", "${dateFormat.format(event.startDate)} - ${dateFormat.format(event.endDate)}"]
+
+lib/features/backend/online_exam/views/online_exam_event_view_screen.dart -> 2 widget
+  ["${event.targetClassIds.length} Classes", "${event.academicYear} • Sem ${event.semester}"]
+
+lib/features/backend/online_exam/views/online_exam_form_screen.dart -> 1 widget
+  ["${controller.examQuestions.length} Questions Added"]
+
+lib/features/backend/online_exam/views/online_exam_list_screen.dart -> 1 widget
+  ["Total ${controller.displayExams.length} exams created for this event"]
+
+lib/features/backend/online_exam/views/online_exam_question_management_screen.dart -> 8 widget
+  ["Root", "Folders", "Question Detail", "${item.mark} Marks", "Options:", "$letter.", "#${widget.index + 1}", "${widget.question.mark} Marks"]
+
+lib/features/backend/payment/bank_transfer/bank_transfer_payment_screen.dart -> 1 widget
+  ["Please upload the transfer receipt and enter the sender"]
+
+lib/features/backend/payment/offline/receipt_pdf_helper.dart -> 4 widget
+  ["${schoolSettings?.phone ?? ", "(On behalf of Student: $studentName)", "Ref: $invoiceRef", "Timestamp: ${_formatDate(verifiedAt, gmtOffset)}"]
+
+lib/features/backend/payment/paypal/paypal_payment_screen.dart -> 1 widget
+  ["Payment will be processed as ~\$${usdAmount.toStringAsFixed(2)} USD."]
+
+lib/features/backend/payment/stripe/stripe_payment_screen.dart -> 1 widget
+  ["Converted to approx \$${convertedAmt.toStringAsFixed(2)} USD for processing"]
+
+lib/features/backend/payment_setting/views/payment_gateway_setting_screen.dart -> 1 widget
+  ["Account #${idx + 1}"]
+
+lib/features/backend/polling/controllers/polling_detail_controller.dart -> 1 widget
+  ["Kandidat #$paslonNumber"]
+
+lib/features/backend/polling/controllers/polling_vote_controller.dart -> 1 widget
+  ["PASLON 0${index + 1}"]
+
+lib/features/backend/polling/views/polling_detail_screen.dart -> 9 widget
+  ["Vote", "#${index + 1}", "Tabulasi selesai pada: ${DateFormat(", "SUARA TERHITUNG: $_currentCountedVotes / $_totalFinalVotes", "#${idx + 1}", "${(perc * 100).toStringAsFixed(1)}%", "$candVotes Suara", "${widget.percentage.toStringAsFixed(1)}%", "${NumberFormat.compact(locale: "]
+
+lib/features/backend/polling/views/polling_management_screen.dart -> 2 widget
+  ["Showing ${controller.totalPollings.value} active polls", "${poll.options?.length ?? 0} Candidates"]
+
+lib/features/backend/polling/views/polling_vote_screen.dart -> 1 widget
+  ["#${index + 1}"]
+
+lib/features/backend/question/views/ai_question_creation_screen.dart -> 3 widget
+  ["${controller.progress.value} / ${controller.numQuestions.value}", "Q${index + 1}", "${question.mark ?? 1}"]
+
+lib/features/backend/question/views/question_form_screen.dart -> 1 widget
+  ["${formController.crossWordGrid.value.toInt()} x ${formController.crossWordGrid.value.toInt()}"]
+
+lib/features/backend/question/views/question_import_screen.dart -> 2 widget
+  ["$letter.", "Possible Answers: ${q.subjectivePossibleAnswers!.join("]
+
+lib/features/backend/question/views/question_list_screen.dart -> 8 widget
+  ["Root", "Delete (${controller.selectedQuestions.length})", "Showing ${controller.displayItems.length} questions in this view", "Question Detail", "${item.mark} Marks", "Options:", "$letter.", "#${widget.index + 1}"]
+
+lib/features/backend/report/views/student_report_view_screen.dart -> 8 widget
+  ["${dailyAtt.toStringAsFixed(0)}%", "${overall.toStringAsFixed(0)}%", "${v.toInt()}", "${report.finalGrade.toStringAsFixed(1)}%", "${value.toStringAsFixed(0)}%", "${finalGrade.toStringAsFixed(0)}%", "${_radarValueForIndex(_touchedRadarIndex).toStringAsFixed(1)}%", "#${e.key + 1}: ${attempt.toStringAsFixed(0)}%"]
+
+lib/features/backend/report/views/student_subject_report_screen.dart -> 9 widget
+  ["${value.toInt()}", "${index + 1}", "${rawAvg.toStringAsFixed(1)}%", "$label: ", "${value.toStringAsFixed(0)}%", "${value.toStringAsFixed(0)}%", "${avg.toStringAsFixed(0)}%", "${_getValueForIndex(touchedRadarIndex).toStringAsFixed(1)}%", "#${e.key + 1}: ${attempt.toStringAsFixed(0)}%"]
+
+lib/features/backend/schedule/views/schedule_management_screen.dart -> 7 widget
+  ["${slotIndex + 1}", "BREAK: ${breakConfig.name.toUpperCase()}", "${teacherTotal - teacherRemaining} / $teacherTotal hrs", "$shortDay-$slotNum", "Conflict: ${controller.teachers[data.teacherId]?.name ?? ", "${controller.teachers[assignment.teacherId]?.name ?? ", "${totalHours - remainingHours}/$totalHours"]
+
+lib/features/backend/schedule/views/schedule_management_screen_full.dart -> 1 widget
+  ["${controller.teachers[assignment.teacherId]?.name ?? "]
+
+lib/features/backend/section/views/section_management_screen.dart -> 3 widget
+  ["Total ${controller.displayItems.length} Sections", "Sections Overview", "Total ${controller.displayItems.length} active sections/cohorts"]
+
+lib/features/backend/student_admission/views/student_admission_management_screen.dart -> 4 widget
+  ["Perbarui data untuk ${controller.selectedAdmissions.length} siswa.", "${controller.totalAdmissions.value} Records", "Showing ${controller.totalAdmissions.value} student admissions", "${controller.selectedAdmissions.length}"]
+
+lib/features/backend/student_marks/views/student_marks_form_screen.dart -> 2 widget
+  ["${index + 1}.", "${index + 1}"]
+
+lib/features/backend/student_marks/views/student_marks_management_screen.dart -> 9 widget
+  ["${mark.title} (Max: ${mark.maxScore.toInt()})", "TEACHER", "(${s.toStringAsFixed(1)} / ${max.toInt()}) × ${w.toInt()}%", "${totalWeightAttempted.toStringAsFixed(1)}%", "/ ${mark.maxScore.toInt()}", "${finalClassAvg.toStringAsFixed(0)}", "${index + 1}", "${i + 1}", "${percent.toStringAsFixed(0)}%"]
+
+lib/features/backend/student_marks/views/student_marks_report_screen.dart -> 3 widget
+  ["${index + 1}", "/ ${mark.maxScore.toInt()}", "${percent.toStringAsFixed(0)}%"]
+
+lib/features/backend/student_permission/views/student_permission_screen.dart -> 1 widget
+  ["Penerbit: ${permission.issuerName}"]
+
+lib/features/backend/student_promotion/components/classroom_picker_dialog.dart -> 1 widget
+  ["Tidak ada kelas untuk tahun ajaran ${widget.runningYear ?? "]
+
+lib/features/backend/student_promotion/views/student_promotion_screen.dart -> 2 widget
+  ["Promote (${controller.selectedAdmissions.length})", "${controller.selectedAdmissions.length} Selected"]
+
+lib/features/backend/study_program/components/share_study_program_bottom_sheet.dart -> 1 widget
+  ["Tahun Ajaran Aktif: $activeRunningYear"]
+
+lib/features/backend/study_program/views/study_program_detail_screen.dart -> 3 widget
+  ["${((progress.isNaN ? 0 : progress) * 100).toInt()}%", "${((completed / total) * 100).toInt()}%", "${meta["]
+
+lib/features/backend/study_program/views/study_program_list_screen.dart -> 1 widget
+  ["$validPage / $totalPages"]
+
+lib/features/backend/study_year/views/study_year_management_screen.dart -> 3 widget
+  ["Total ${controller.displayItems.length} Study Years", "Study Years Overview", "Showing ${controller.displayItems.length} active study years/levels"]
+
+lib/features/backend/subject/views/subject_management_screen.dart -> 6 widget
+  ["Pilih tahun ajaran tujuan untuk ${controller.selectedSubjects.length} subject terpilih.", "${controller.displayItems.length} Mapel • Thn ${controller.selectedRunningYear.value}", "Tahun Ajaran: ${controller.selectedRunningYear.value}  •  ${controller.displayItems.length} Subject", "Copy (${controller.selectedSubjects.length})", "Tidak ada mata pelajaran di tahun ${controller.selectedRunningYear.value}", "Year: ${subject.runningYear ?? "]
+
+lib/features/backend/subject_attendance/views/subject_attendance_admin_view_screen.dart -> 5 widget
+  ["$label: $value", " (${percentage.toStringAsFixed(1)}%)", "$percentageInt%", "${index + 1}", "${index + 1}"]
+
+lib/features/backend/subject_attendance/views/subject_attendance_detail_screen.dart -> 2 widget
+  ["Instruktur: ${controller.teacher.value?.name ?? ", "${controller.studentList.length} Siswa"]
+
+lib/features/backend/subject_attendance/views/subject_attendance_form_screen.dart -> 2 widget
+  ["${index + 1}.", "${index + 1}"]
+
+lib/features/backend/subject_attendance/views/subject_attendance_student_report_screen.dart -> 3 widget
+  ["${percentage.toInt()}%", "${index + 1}", "${percent.toStringAsFixed(0)}%"]
+
+lib/features/backend/subject_attendance/views/subject_attendance_student_view_screen.dart -> 5 widget
+  ["$label: $value", " (${percentage.toStringAsFixed(1)}%)", "$percentageInt%", "$day", "${AppHelper.dateFormat(timestamp: attendance.dateTime, format: "]
+
+lib/features/backend/subject_attendance/views/subject_attendance_teacher_report_screen.dart -> 1 widget
+  ["${percentage.toInt()}%"]
+
+lib/features/backend/support/views/support_ticket_detail_screen.dart -> 1 widget
+  ["${activeTicket.userName} • ${activeTicket.userRole.toTitleCase()}"]
+
+lib/features/backend/support/views/support_ticket_list_screen.dart -> 1 widget
+  ["${department.name} | ${topic.name}"]
+
+lib/features/backend/teacher_attencance/views/teacher_attendance_admin_screen.dart -> 4 widget
+  ["${entry.subjectName} • ${DateFormat(", "SLOT ${index + 1}", "$label:", "${entry.classroomName} • ${entry.timeRange.format(context)}"]
+
+lib/features/backend/teacher_attencance/views/teacher_attendance_view_screen.dart -> 2 widget
+  ["${percentage.toInt()}%", "$day"]
+
+lib/features/backend/teaching_assignment/views/teaching_assignment_management_screen.dart -> 4 widget
+  ["${controller.totalAssignments.value} Records", "Assignments Overview", "Showing ${controller.totalAssignments.value} teaching records", "${assignment.weeklyMeetings ?? 0} Hrs"]
+
+lib/features/backend/track_major/views/track_major_management_screen.dart -> 3 widget
+  ["Total ${controller.displayItems.length} Records", "Tracks & Majors Overview", "Showing ${controller.displayItems.length} active tracks or majors"]
+
+lib/features/backend/user/views/user_bulk_import_screen.dart -> 2 widget
+  ["${controller.currentIndex.value} / ${controller.importedData.length - 1}", "Sedang menyimpan: ${controller.currentProcessingName.value}"]
+
+lib/features/backend/user/views/user_management_screen.dart -> 1 widget
+  ["${controller.selectedUsers.length} Selected"]
+
+lib/features/frontend/components/article_card.dart -> 1 widget
+  ["+${count - 3}"]
+
+lib/features/frontend/components/footer.dart -> 2 widget
+  ["© ${DateTime.now().year} ${setting?.name ?? ", "© ${DateTime.now().year} ${setting?.name}. All Rights Reserved."]
+
+lib/features/frontend/screens/contact/contact.dart -> 1 widget
+  ["We"]
+
+lib/features/login_screen.dart -> 2 widget
+  ["Code: ${school[", "Are you sure you want to remove ${school["]
+
+lib/shared_components/backend/sidebar_header.dart -> 1 widget
+  ["AY $runningYear"]
+
+lib/shared_components/backend/widget/TextEditing/character_count_pill.dart -> 1 widget
+  ["$count / $maxCount"]
+
+lib/shared_components/progress_report_card.dart -> 1 widget
+  ["${percent * 100} %"]
+
+lib/utils/services/gamification_service.dart -> 1 widget
+  ["You earned the "]
+
+lib/wrapper/backend/backend_appbar.dart -> 2 widget
+  ["$unreadCount", "$unreadCount New"]
+
+lib/wrapper/global_wrapper.dart -> 1 widget
+  ["Please enter your school"]
+
+=== KESIMPULAN ===
+Total File: 159 file
+Total Hardcode: 452 widget Text

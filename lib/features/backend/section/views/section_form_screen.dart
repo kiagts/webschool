@@ -82,7 +82,7 @@ class _SectionFormScreenState extends State<SectionFormScreen> {
                             child: FormBuilderTextField(
                               name: 'name',
                               controller: controller.nameController,
-                              decoration: AppDecoration.muiCustomInputDecoration(
+                              decoration: AppDecoration.customInputDecoration(
                                 context,
                                 hintText: AppHelper.translate('section_name').toTitleCase(),
                                 prefixIcon: Icon(
@@ -101,7 +101,7 @@ class _SectionFormScreenState extends State<SectionFormScreen> {
                             child: FormBuilderTextField(
                               name: 'study_duration',
                               controller: controller.studyDurationController,
-                              decoration: AppDecoration.muiCustomInputDecoration(
+                              decoration: AppDecoration.customInputDecoration(
                                 context,
                                 hintText: AppHelper.translate('study_duration_years').toSentenceCase(),
                                 prefixIcon: Icon(

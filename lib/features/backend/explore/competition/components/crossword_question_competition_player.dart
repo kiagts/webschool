@@ -13,6 +13,7 @@ import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:word_search_safety/word_search_safety.dart';
+
 import '../controllers/competition_player_controller.dart';
 
 class CrosswordQuestionCompetitionPlayer extends StatefulWidget {
@@ -351,7 +352,8 @@ class _CrosswordQuestionCompetitionPlayerState extends State<CrosswordQuestionCo
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(AppHelper.translate("decode_matrix"),
+              Text(
+                AppHelper.translate("decode_matrix"),
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: Colors.grey),
               ),
               Row(
@@ -424,7 +426,8 @@ class _CrosswordQuestionCompetitionPlayerState extends State<CrosswordQuestionCo
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(AppHelper.translate("extracted_data"),
+              Text(
+                AppHelper.translate("extracted_data"),
                 style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.grey),
               ),
               Text(
@@ -485,7 +488,8 @@ class _CrosswordQuestionCompetitionPlayerState extends State<CrosswordQuestionCo
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(color: _primarySoft.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
-              child: Text(AppHelper.translate("crossword_matrix"),
+              child: Text(
+                AppHelper.translate("crossword_matrix"),
                 style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF6A82FB), letterSpacing: 0.5),
               ),
             ),

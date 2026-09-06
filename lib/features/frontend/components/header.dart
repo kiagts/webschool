@@ -11,6 +11,7 @@ import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
+
 import '../constants.dart';
 import '../text_style.dart';
 
@@ -92,7 +93,8 @@ class _HeaderState extends State<Header> {
               ? ImageWidget(
                   imageUrl: schoolSettingController.schoolSetting.value!.textLogo!,
                 )
-              : Text(AppHelper.translate("skulhub_brand"),
+              : Text(
+                  AppHelper.translate("skulhub_brand"),
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w900,

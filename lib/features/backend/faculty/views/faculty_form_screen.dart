@@ -73,7 +73,7 @@ class _FacultyFormScreenState extends State<FacultyFormScreen> {
                             child: FormBuilderTextField(
                               name: 'name',
                               controller: controller.nameController,
-                              decoration: AppDecoration.muiCustomInputDecoration(
+                              decoration: AppDecoration.customInputDecoration(
                                 context,
                                 //labelText: '${AppHelper.translate('faculty_name').toTitleCase()}*',
                                 hintText: AppHelper.translate('faculty_name').toTitleCase(),

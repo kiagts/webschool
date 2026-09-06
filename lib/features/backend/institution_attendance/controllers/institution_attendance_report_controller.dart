@@ -82,7 +82,6 @@ class StudentInstStats {
   }
 
   void incrementSlot(String status) {
-    // Memetakan status turunan (jika late/early dihitung sebagai hadir dalam slot)
     if (status == 'present' || status == 'late' || status == 'early' || status == 'late_and_early') {
       slotPresent++;
     } else if (status == 'sick') {
@@ -149,7 +148,6 @@ class InstitutionAttendanceReportController extends GetxController {
     _fetchInitialData();
   }
 
-  // Helper fungsi untuk ToTitleCase
   String _toTitleCase(String text) {
     if (text.isEmpty) return text;
     return text
@@ -236,8 +234,14 @@ class InstitutionAttendanceReportController extends GetxController {
 
   void _calculateStats() {
     rawStudentStats.clear();
+
+    // 🔥 PERBAIKAN PERFORMA: Buat Map(O(1) lookup) agar tidak menggunakan firstWhereOrNull (O(N)) di dalam loop
+    final Map<String, StudentAdmissionModel> studentMap = {};
     for (var student in activeStudents) {
       rawStudentStats[student] = StudentInstStats();
+      if (student.userId != null) {
+        studentMap[student.userId!] = student;
+      }
     }
 
     var sessions = <Map<String, dynamic>>[];
@@ -246,22 +250,18 @@ class InstitutionAttendanceReportController extends GetxController {
       int p = 0, e = 0, l = 0, le = 0, s = 0, perm = 0, a = 0;
       int sp = 0, ss = 0, sperm = 0, sa = 0;
 
-      // Konversi title menjadi Title Case
       String formattedTitle = _toTitleCase(recap.title);
 
       recap.attendanceData.forEach((studentId, detail) {
-        final studentModel = activeStudents.firstWhereOrNull((st) => st.userId == studentId);
+        // Menggunakan pencarian berdasarkan Map untuk mencegah query lambat di UI/Device
+        final studentModel = studentMap[studentId];
 
         if (studentModel != null) {
-          // 1. Increment Global
           rawStudentStats[studentModel]?.incrementGlobal(detail.finalStatus);
 
-          // 2. Increment Slot
           if (detail.slots.isNotEmpty) {
             for (var slot in detail.slots.values) {
               String effectiveSlotStatus = slot.status;
-
-              // JIKA SLOT KOSONG (none/not_set), MAKA IKUTI STATUS GLOBAL UNTUK STATISTIK
               if (effectiveSlotStatus == 'none' || effectiveSlotStatus == 'not_set' || effectiveSlotStatus.trim().isEmpty) {
                 effectiveSlotStatus = detail.finalStatus;
               }
@@ -283,13 +283,13 @@ class InstitutionAttendanceReportController extends GetxController {
           rawStudentStats[studentModel]?.history.add(
             SessionAttendanceDetail(
               date: recap.date.toDate(),
-              title: formattedTitle, // Menggunakan title case
+              title: formattedTitle,
               type: recap.attendanceType,
               finalStatus: detail.finalStatus,
               notes: detail.notes,
               inTime: detail.checkIn.time?.toDate(),
               outTime: detail.checkOut.time?.toDate(),
-              slots: detail.slots, // Data aslinya tetap 'none', sehingga di UI tetap abu-abu
+              slots: detail.slots,
               slotMetadata: recap.slotMetadata,
             ),
           );
@@ -313,7 +313,7 @@ class InstitutionAttendanceReportController extends GetxController {
 
       sessions.add({
         'date': DateFormat('dd MMM yyyy').format(recap.date.toDate()),
-        'title': formattedTitle, // Menggunakan title case
+        'title': formattedTitle,
         'type': recap.attendanceType,
         'stats': {'present': p, 'early': e, 'late': l, 'late_and_early': le, 'sick': s, 'permission': perm, 'absent': a},
         'slot_stats': {'present': sp, 'sick': ss, 'permission': sperm, 'absent': sa},
@@ -371,7 +371,6 @@ class InstitutionAttendanceReportController extends GetxController {
     if (activeFilters.isNotEmpty) {
       finalResults = baseResults.where((entry) {
         bool match = false;
-        // Global Filters
         if (activeFilters.contains('present') && entry.value.present > 0) match = true;
         if (activeFilters.contains('early') && entry.value.early > 0) match = true;
         if (activeFilters.contains('late') && entry.value.late > 0) match = true;
@@ -380,7 +379,6 @@ class InstitutionAttendanceReportController extends GetxController {
         if (activeFilters.contains('sick') && entry.value.sick > 0) match = true;
         if (activeFilters.contains('absent') && entry.value.absent > 0) match = true;
 
-        // Slot Filters
         if (activeFilters.contains('slot_present') && entry.value.slotPresent > 0) match = true;
         if (activeFilters.contains('slot_permission') && entry.value.slotPermit > 0) match = true;
         if (activeFilters.contains('slot_sick') && entry.value.slotSick > 0) match = true;
@@ -407,73 +405,36 @@ class InstitutionAttendanceReportController extends GetxController {
       excel.setDefaultSheet(sheetName);
       if (excel.tables.keys.contains('Sheet1')) excel.delete('Sheet1');
 
-      // ==========================================
-      // 1. SETUP STYLING MODERN
-      // ==========================================
-      excel_package.CellStyle titleStyle = excel_package.CellStyle(
-        bold: true,
-        fontSize: 16,
-        fontColorHex: excel_package.ExcelColor.blue,
-      );
+      excel_package.CellStyle titleStyle = excel_package.CellStyle(bold: true, fontSize: 16, fontColorHex: excel_package.ExcelColor.blue);
+      excel_package.CellStyle metaLabelStyle = excel_package.CellStyle(bold: true, fontColorHex: excel_package.ExcelColor.grey800);
+      excel_package.CellStyle headerStyle = excel_package.CellStyle(bold: true, horizontalAlign: excel_package.HorizontalAlign.Center, backgroundColorHex: excel_package.ExcelColor.blue, fontColorHex: excel_package.ExcelColor.white);
+      excel_package.CellStyle centerDataStyle = excel_package.CellStyle(horizontalAlign: excel_package.HorizontalAlign.Center);
+      excel_package.CellStyle leftDataStyle = excel_package.CellStyle(horizontalAlign: excel_package.HorizontalAlign.Left);
 
-      excel_package.CellStyle metaLabelStyle = excel_package.CellStyle(
-        bold: true,
-        fontColorHex: excel_package.ExcelColor.grey800,
-      );
-
-      excel_package.CellStyle headerStyle = excel_package.CellStyle(
-        bold: true,
-        horizontalAlign: excel_package.HorizontalAlign.Center,
-        backgroundColorHex: excel_package.ExcelColor.blue,
-        fontColorHex: excel_package.ExcelColor.white,
-      );
-
-      excel_package.CellStyle centerDataStyle = excel_package.CellStyle(
-        horizontalAlign: excel_package.HorizontalAlign.Center,
-      );
-
-      excel_package.CellStyle leftDataStyle = excel_package.CellStyle(
-        horizontalAlign: excel_package.HorizontalAlign.Left,
-      );
-
-      // ==========================================
-      // 2. SETUP LEBAR KOLOM (COLUMN WIDTH)
-      // ==========================================
-      sheet.setColumnWidth(0, 5.0); // No
-      sheet.setColumnWidth(1, 35.0); // Nama Siswa (Diperlebar)
-      sheet.setColumnWidth(2, 15.0); // Kelas
+      sheet.setColumnWidth(0, 5.0);
+      sheet.setColumnWidth(1, 35.0);
+      sheet.setColumnWidth(2, 15.0);
       for (int i = 3; i <= 14; i++) {
-        sheet.setColumnWidth(i, 13.0); // Kolom Angka/Statistik
+        sheet.setColumnWidth(i, 13.0);
       }
 
-      // ==========================================
-      // 3. TULIS METADATA (HEADER INFO)
-      // ==========================================
-      // Judul Laporan
       sheet.cell(excel_package.CellIndex.indexByString("A1")).value = excel_package.TextCellValue("LAPORAN KEHADIRAN INSTITUSI");
       sheet.cell(excel_package.CellIndex.indexByString("A1")).cellStyle = titleStyle;
 
-      // Info Tanggal (Time Range)
       String dateRangeStr = selectedDateRange.value != null ? "${DateFormat('dd MMM yyyy').format(selectedDateRange.value!.start)} - ${DateFormat('dd MMM yyyy').format(selectedDateRange.value!.end)}" : "Semua Waktu";
-
       sheet.cell(excel_package.CellIndex.indexByString("A3")).value = excel_package.TextCellValue("Periode");
       sheet.cell(excel_package.CellIndex.indexByString("B3")).value = excel_package.TextCellValue(": $dateRangeStr");
       sheet.cell(excel_package.CellIndex.indexByString("A3")).cellStyle = metaLabelStyle;
 
-      // Info Filter Kelas
       sheet.cell(excel_package.CellIndex.indexByString("A4")).value = excel_package.TextCellValue(AppHelper.translate("filter_class"));
       sheet.cell(excel_package.CellIndex.indexByString("B4")).value = excel_package.TextCellValue(": ${selectedClassroom.value}");
       sheet.cell(excel_package.CellIndex.indexByString("A4")).cellStyle = metaLabelStyle;
 
-      // Info Waktu Cetak
       sheet.cell(excel_package.CellIndex.indexByString("A5")).value = excel_package.TextCellValue(AppHelper.translate("printed_on_label"));
       sheet.cell(excel_package.CellIndex.indexByString("B5")).value = excel_package.TextCellValue(": ${DateFormat('dd MMM yyyy HH:mm').format(DateTime.now())}");
       sheet.cell(excel_package.CellIndex.indexByString("A5")).cellStyle = metaLabelStyle;
 
-      // ==========================================
-      // 4. TULIS HEADER TABEL
-      // ==========================================
-      int startRow = 7; // Tabel data dimulai dari baris ke-7 (index 6) agar ada spasi
+      int startRow = 7;
       List<String> headers = ['No', 'Nama Siswa', 'Kelas', 'Hadir', 'Cepat', 'Telat', 'Telat & Cepat', 'Izin', 'Sakit', 'Alpa', '% Kehadiran', 'Slot Hadir', 'Slot Izin', 'Slot Sakit', 'Slot Alpa'];
 
       for (int i = 0; i < headers.length; i++) {
@@ -482,9 +443,6 @@ class InstitutionAttendanceReportController extends GetxController {
         cell.cellStyle = headerStyle;
       }
 
-      // ==========================================
-      // 5. MASUKKAN DATA SISWA
-      // ==========================================
       int rowIndex = startRow + 1;
       int no = 1;
 
@@ -513,17 +471,12 @@ class InstitutionAttendanceReportController extends GetxController {
         for (int colIndex = 0; colIndex < rowData.length; colIndex++) {
           var cell = sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: colIndex, rowIndex: rowIndex));
           cell.value = excel_package.TextCellValue(rowData[colIndex].toString());
-
-          // Format rata kiri untuk Nama Siswa, sisanya rata tengah
           cell.cellStyle = (colIndex == 1) ? leftDataStyle : centerDataStyle;
         }
         rowIndex++;
         no++;
       }
 
-      // ==========================================
-      // 6. SIMPAN & DOWNLOAD FILE
-      // ==========================================
       final fileBytes = excel.save();
       if (fileBytes != null) {
         String safeClassName = selectedClassroom.value.replaceAll(' ', '_');

@@ -16,7 +16,6 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
-import 'package:material_ui/material_ui.dart' as mui;
 
 import '../controllers/general_setting_controller.dart';
 
@@ -237,7 +236,7 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
           name: 'gmt_offset',
           style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface),
           decoration:
-              AppDecoration.muiCustomInputDecoration(
+              AppDecoration.customInputDecoration(
                 context,
                 labelText: 'Timezone / GMT Offset*',
                 prefixIcon: Icon(Remix.global_line, size: 18, color: _softBlue.withOpacity(0.7)),
@@ -247,7 +246,7 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
                 contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
               ),
           items: controller.timezoneList.map((tz) {
-            return mui.DropdownMenuItem<int>(
+            return DropdownMenuItem<int>(
               value: tz['offset'] as int,
               child: Text(tz['name'] as String, maxLines: 1),
             );
@@ -290,7 +289,7 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
               style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12),
             ),
           ),
-          decoration: AppDecoration.muiCustomInputDecoration(context),
+          decoration: AppDecoration.customInputDecoration(context),
           initialValue: controller.supportsDualPaths.value,
           onChanged: (val) => controller.supportsDualPaths.value = val ?? false,
           activeColor: _softBlue,
@@ -413,7 +412,7 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
       maxLines: maxLines,
       enabled: enabled,
       decoration:
-          AppDecoration.muiCustomInputDecoration(
+          AppDecoration.customInputDecoration(
             context,
             labelText: isRequired ? '$label*' : label,
             hintText: hint ?? label,
@@ -446,7 +445,7 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
       name: name,
       style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface),
       decoration:
-          AppDecoration.muiCustomInputDecoration(
+          AppDecoration.customInputDecoration(
             context,
             labelText: '$label*',
             prefixIcon: Icon(icon, size: 18, color: iconColor.withOpacity(0.7)),
@@ -456,7 +455,7 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
           ),
       items: items.map((item) {
-        return mui.DropdownMenuItem<String>(
+        return DropdownMenuItem<String>(
           value: item,
           child: Text(AppHelper.translate(item).toTitleCase()),
         );

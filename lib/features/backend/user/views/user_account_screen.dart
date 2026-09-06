@@ -1,5 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
@@ -14,6 +14,7 @@ import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
 import 'package:skulhub/models/user/user_face_model.dart';
+
 import '../controllers/user_account_controller.dart';
 
 class UserAccountScreen extends StatefulWidget {
@@ -276,15 +277,18 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                                 _buildStatusBadge(faceData.status),
                                 const SizedBox(height: 8),
                                 if (isConfirmed)
-                                  Text(AppHelper.translate("confirmed_by_admin_cannot_change"),
+                                  Text(
+                                    AppHelper.translate("confirmed_by_admin_cannot_change"),
                                     style: TextStyle(fontSize: 11, color: const Color(0xFF51C790), fontWeight: FontWeight.w500),
                                   )
                                 else if (faceData.status == FaceStatus.rejected)
-                                  Text(AppHelper.translate("registration_rejected_please_rerecord"),
+                                  Text(
+                                    AppHelper.translate("registration_rejected_please_rerecord"),
                                     style: TextStyle(fontSize: 11, color: Colors.redAccent, fontWeight: FontWeight.w500),
                                   )
                                 else
-                                  Text(AppHelper.translate("waiting_for_admin_review"),
+                                  Text(
+                                    AppHelper.translate("waiting_for_admin_review"),
                                     style: TextStyle(fontSize: 11, color: textSub, fontWeight: FontWeight.w500),
                                   ),
                               ],
@@ -311,7 +315,8 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                               children: [
                                 Icon(Remix.scan_2_line, color: isDark ? Colors.blueAccent : Colors.blue.shade700, size: 16),
                                 const SizedBox(width: 8),
-                                Text(AppHelper.translate("trial_label"),
+                                Text(
+                                  AppHelper.translate("trial_label"),
                                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: isDark ? Colors.blueAccent : Colors.blue.shade700),
                                 ),
                               ],
@@ -350,7 +355,8 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                                   children: [
                                     Icon(Remix.lock_line, color: textSub, size: 16),
                                     const SizedBox(width: 8),
-                                    Text(AppHelper.translate("locked_label"),
+                                    Text(
+                                      AppHelper.translate("locked_label"),
                                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textSub),
                                     ),
                                   ],

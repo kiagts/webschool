@@ -308,7 +308,8 @@ class _PaymentGatewaySettingScreenState extends State<PaymentGatewaySettingScree
               children: [
                 Icon(Remix.add_line, size: 14, color: _bankColor),
                 const SizedBox(width: 6),
-                Text(AppHelper.translate("add_bank_account"),
+                Text(
+                  AppHelper.translate("add_bank_account"),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -552,14 +553,16 @@ class _TestModeRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(AppHelper.translate("sandbox_test_mode"),
+                  Text(
+                    AppHelper.translate("sandbox_test_mode"),
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
                       color: theme.colorScheme.onSurface,
                     ),
                   ),
-                  Text(AppHelper.translate("no_real_charges_applied"),
+                  Text(
+                    AppHelper.translate("no_real_charges_applied"),
                     style: TextStyle(fontSize: 10, color: theme.disabledColor),
                   ),
                 ],

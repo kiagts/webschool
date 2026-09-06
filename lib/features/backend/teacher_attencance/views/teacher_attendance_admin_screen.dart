@@ -509,7 +509,8 @@ class _TeacherAttendanceAdminScreenState extends State<TeacherAttendanceAdminScr
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(AppHelper.translate("teacher_attendance"),
+                  Text(
+                    AppHelper.translate("teacher_attendance"),
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
                   ),
                   const SizedBox(height: 4),
@@ -555,7 +556,8 @@ class _TeacherAttendanceAdminScreenState extends State<TeacherAttendanceAdminScr
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(AppHelper.translate("teacher_attendance"),
+        Text(
+          AppHelper.translate("teacher_attendance"),
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
         ),
         const SizedBox(height: 2),
@@ -683,7 +685,8 @@ class _TeacherAttendanceAdminScreenState extends State<TeacherAttendanceAdminScr
                     const Icon(Remix.save_3_line, color: Colors.white, size: 16),
                     if (!isMobile) ...[
                       const SizedBox(width: 6),
-                      Text(AppHelper.translate("save_label"),
+                      Text(
+                        AppHelper.translate("save_label"),
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
                       ),
                     ],

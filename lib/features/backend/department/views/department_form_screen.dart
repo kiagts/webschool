@@ -75,7 +75,7 @@ class _DepartmentFormScreenState extends State<DepartmentFormScreen> {
                             child: FormBuilderTextField(
                               name: 'name',
                               controller: controller.nameController,
-                              decoration: AppDecoration.muiCustomInputDecoration(
+                              decoration: AppDecoration.customInputDecoration(
                                 context,
                                 //labelText: '${AppHelper.translate('department_name').toTitleCase()}*',
                                 hintText: AppHelper.translate('department_name').toTitleCase(),

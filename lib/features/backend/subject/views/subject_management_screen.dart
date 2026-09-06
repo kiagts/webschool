@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -15,6 +16,7 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/ui/app_dialog.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
+
 import '../controllers/subject_list_controller.dart';
 
 class SubjectManagementScreen extends StatefulWidget {
@@ -117,7 +119,8 @@ class _SubjectManagementScreenState extends State<SubjectManagementScreen> {
                         Navigator.pop(context);
                         controller.duplicateToYear(targetYear!);
                       },
-                      child: Text(AppHelper.translate("run_duplication"),
+                      child: Text(
+                        AppHelper.translate("run_duplication"),
                         style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                       ),
                     ),
@@ -232,7 +235,8 @@ class _SubjectManagementScreenState extends State<SubjectManagementScreen> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(AppHelper.translate("subjects_overview"),
+                            Text(
+                              AppHelper.translate("subjects_overview"),
                               style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, fontSize: 16),
                             ),
                             const SizedBox(height: 2),
@@ -418,7 +422,8 @@ class _SubjectManagementScreenState extends State<SubjectManagementScreen> {
               const Icon(EvaIcons.plus, color: Colors.white, size: 16),
               if (!isMobile) ...[
                 const SizedBox(width: 6),
-                Text(AppHelper.translate("add_subject"),
+                Text(
+                  AppHelper.translate("add_subject"),
                   style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                 ),
               ],
@@ -626,7 +631,8 @@ class _SubjectManagementScreenState extends State<SubjectManagementScreen> {
                             children: [
                               const Icon(EvaIcons.trashOutline, size: 16, color: Colors.redAccent),
                               const SizedBox(width: 10),
-                              Text(AppHelper.translate("delete_label"),
+                              Text(
+                                AppHelper.translate("delete_label"),
                                 style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Colors.redAccent),
                               ),
                             ],

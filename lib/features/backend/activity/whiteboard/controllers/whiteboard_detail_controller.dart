@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:ui' as ui;
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
@@ -372,15 +373,13 @@ class WhiteboardDetailController extends GetxController {
       slides[currentSlide] = slides[currentSlide].copyWith(drawingData: rawDrawingData);
 
       // 3. Prepare the update map.
-      final updateMap =
-          {
-                'slides': slides.map((s) => s.toMap()).toList(),
-                'timestamp': now,
-                'lastUpdatedBy': LastUpdatedBy(
-                  userId: currentUserId,
-                ).toMap(),
-              }
-              as Map<String, dynamic>;
+      final updateMap = {
+        'slides': slides.map((s) => s.toMap()).toList(),
+        'timestamp': now,
+        'lastUpdatedBy': LastUpdatedBy(
+          userId: currentUserId,
+        ).toMap(),
+      } as Map<String, dynamic>;
 
       // 4. Perform the fast, direct set (merge).
       await presentationRef.set(updateMap, SetOptions(merge: true));
@@ -407,15 +406,13 @@ class WhiteboardDetailController extends GetxController {
       final slides = List<Slide>.from(whiteboard.value!.slides);
       slides[currentSlideIndex.value] = slides[currentSlideIndex.value].copyWith(drawingData: <Map<String, dynamic>>[]);
 
-      final updateMap =
-          {
-                'slides': slides.map((s) => s.toMap()).toList(),
-                'timestamp': now,
-                'lastUpdatedBy': LastUpdatedBy(
-                  userId: currentUserId,
-                ).toMap(),
-              }
-              as Map<String, dynamic>;
+      final updateMap = {
+        'slides': slides.map((s) => s.toMap()).toList(),
+        'timestamp': now,
+        'lastUpdatedBy': LastUpdatedBy(
+          userId: currentUserId,
+        ).toMap(),
+      } as Map<String, dynamic>;
 
       await presentationRef.set(updateMap, SetOptions(merge: true));
     } catch (e) {
@@ -439,16 +436,14 @@ class WhiteboardDetailController extends GetxController {
       final slides = List<Slide>.from(whiteboard.value!.slides)..add(newSlide);
       final newIndex = slides.length - 1;
 
-      final updateMap =
-          {
-                'slides': slides.map((s) => s.toMap()).toList(),
-                'currentSlideIndex': newIndex,
-                'timestamp': now,
-                'lastUpdatedBy': LastUpdatedBy(
-                  userId: currentUserId,
-                ).toMap(),
-              }
-              as Map<String, dynamic>;
+      final updateMap = {
+        'slides': slides.map((s) => s.toMap()).toList(),
+        'currentSlideIndex': newIndex,
+        'timestamp': now,
+        'lastUpdatedBy': LastUpdatedBy(
+          userId: currentUserId,
+        ).toMap(),
+      } as Map<String, dynamic>;
 
       await presentationRef.set(updateMap, SetOptions(merge: true));
     } catch (e) {
@@ -468,16 +463,14 @@ class WhiteboardDetailController extends GetxController {
       if (newIndex >= slides.length) newIndex = slides.length - 1;
       if (newIndex > index) newIndex--;
 
-      final updateMap =
-          {
-                'slides': slides.map((s) => s.toMap()).toList(),
-                'currentSlideIndex': newIndex,
-                'timestamp': now,
-                'lastUpdatedBy': LastUpdatedBy(
-                  userId: currentUserId,
-                ).toMap(),
-              }
-              as Map<String, dynamic>;
+      final updateMap = {
+        'slides': slides.map((s) => s.toMap()).toList(),
+        'currentSlideIndex': newIndex,
+        'timestamp': now,
+        'lastUpdatedBy': LastUpdatedBy(
+          userId: currentUserId,
+        ).toMap(),
+      } as Map<String, dynamic>;
 
       await presentationRef.set(updateMap, SetOptions(merge: true));
     } catch (e) {
@@ -505,16 +498,14 @@ class WhiteboardDetailController extends GetxController {
       // Update the old slide's data locally
       slides[currentSlideIndex.value] = slides[currentSlideIndex.value].copyWith(drawingData: currentData);
 
-      final updateMap =
-          {
-                'currentSlideIndex': newIndex,
-                'slides': slides.map((s) => s.toMap()).toList(),
-                'timestamp': now,
-                'lastUpdatedBy': LastUpdatedBy(
-                  userId: currentUserId,
-                ).toMap(),
-              }
-              as Map<String, dynamic>;
+      final updateMap = {
+        'currentSlideIndex': newIndex,
+        'slides': slides.map((s) => s.toMap()).toList(),
+        'timestamp': now,
+        'lastUpdatedBy': LastUpdatedBy(
+          userId: currentUserId,
+        ).toMap(),
+      } as Map<String, dynamic>;
 
       try {
         await presentationRef.set(updateMap, SetOptions(merge: true));
@@ -525,15 +516,13 @@ class WhiteboardDetailController extends GetxController {
       }
     } else {
       // If cannot draw, only update the index
-      final updateMap =
-          {
-                'currentSlideIndex': newIndex,
-                'timestamp': now,
-                'lastUpdatedBy': LastUpdatedBy(
-                  userId: currentUserId,
-                ).toMap(),
-              }
-              as Map<String, dynamic>;
+      final updateMap = {
+        'currentSlideIndex': newIndex,
+        'timestamp': now,
+        'lastUpdatedBy': LastUpdatedBy(
+          userId: currentUserId,
+        ).toMap(),
+      } as Map<String, dynamic>;
 
       await presentationRef.set(updateMap, SetOptions(merge: true));
     }
@@ -600,15 +589,13 @@ class WhiteboardDetailController extends GetxController {
       final slides = List<Slide>.from(whiteboard.value!.slides);
       slides[currentSlide] = slides[currentSlide].copyWith(backgroundUrl: url);
 
-      final updateMap =
-          {
-                'slides': slides.map((s) => s.toMap()).toList(),
-                'timestamp': now,
-                'lastUpdatedBy': LastUpdatedBy(
-                  userId: currentUserId,
-                ).toMap(),
-              }
-              as Map<String, dynamic>;
+      final updateMap = {
+        'slides': slides.map((s) => s.toMap()).toList(),
+        'timestamp': now,
+        'lastUpdatedBy': LastUpdatedBy(
+          userId: currentUserId,
+        ).toMap(),
+      } as Map<String, dynamic>;
 
       await presentationRef.set(updateMap, SetOptions(merge: true));
     } catch (e) {
@@ -629,15 +616,13 @@ class WhiteboardDetailController extends GetxController {
       final slides = List<Slide>.from(whiteboard.value!.slides);
       slides[currentSlide] = slides[currentSlide].copyWith(backgroundUrl: '');
 
-      final updateMap =
-          {
-                'slides': slides.map((s) => s.toMap()).toList(),
-                'timestamp': now,
-                'lastUpdatedBy': LastUpdatedBy(
-                  userId: currentUserId,
-                ).toMap(),
-              }
-              as Map<String, dynamic>;
+      final updateMap = {
+        'slides': slides.map((s) => s.toMap()).toList(),
+        'timestamp': now,
+        'lastUpdatedBy': LastUpdatedBy(
+          userId: currentUserId,
+        ).toMap(),
+      } as Map<String, dynamic>;
 
       await presentationRef.set(updateMap, SetOptions(merge: true));
     } catch (e) {

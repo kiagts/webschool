@@ -58,7 +58,8 @@ class NotificationsScreen extends StatelessWidget {
                   child: Icon(EvaIcons.bellOffOutline, size: 40, color: Theme.of(context).primaryColor),
                 ),
                 const SizedBox(height: 16),
-                Text(AppHelper.translate("no_notifications_yet"),
+                Text(
+                  AppHelper.translate("no_notifications_yet"),
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),

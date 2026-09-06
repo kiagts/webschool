@@ -1,5 +1,6 @@
 // forum_screen.dart
 import 'dart:ui';
+
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
@@ -191,7 +192,8 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(AppHelper.translate("community_forum"),
+                                Text(
+                                  AppHelper.translate("community_forum"),
                                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: -0.5, color: theme.colorScheme.onSurface),
                                 ),
                                 const SizedBox(height: 4),

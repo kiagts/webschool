@@ -146,7 +146,8 @@ class _ParentAttendanceReportScreenState extends State<ParentAttendanceReportScr
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(AppHelper.translate("child_attendance"),
+              Text(
+                AppHelper.translate("child_attendance"),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
               ),
               const SizedBox(height: 2),
@@ -175,7 +176,8 @@ class _ParentAttendanceReportScreenState extends State<ParentAttendanceReportScr
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(AppHelper.translate("child_attendance"),
+              Text(
+                AppHelper.translate("child_attendance"),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
               ),
               const SizedBox(height: 2),
@@ -347,7 +349,8 @@ class _ParentAttendanceReportScreenState extends State<ParentAttendanceReportScr
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(AppHelper.translate("attendance_rate"),
+                    Text(
+                      AppHelper.translate("attendance_rate"),
                       style: TextStyle(fontSize: 11, color: theme.disabledColor, fontWeight: FontWeight.w500),
                     ),
                     const SizedBox(height: 2),
@@ -464,7 +467,8 @@ class _ParentAttendanceReportScreenState extends State<ParentAttendanceReportScr
                       child: Icon(Remix.parent_line, size: 40, color: _primarySoft.withOpacity(0.5)),
                     ),
                     const SizedBox(height: 16),
-                    Text(AppHelper.translate("no_student_data_linked"),
+                    Text(
+                      AppHelper.translate("no_student_data_linked"),
                       style: TextStyle(color: theme.disabledColor, fontSize: 13, fontWeight: FontWeight.w500),
                     ),
                   ],
@@ -566,7 +570,10 @@ class _ParentAttendanceReportScreenState extends State<ParentAttendanceReportScr
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
-                Text(AppHelper.translate("attendance_in_out_format", args: [dateStr.toString(), inStr.toString(), outStr.toString()]), style: TextStyle(fontSize: 11, color: theme.disabledColor)),
+                Text(
+                  AppHelper.translate("attendance_in_out_format", args: [dateStr.toString(), inStr.toString(), outStr.toString()]),
+                  style: TextStyle(fontSize: 11, color: theme.disabledColor),
+                ),
 
                 if (detail.notes != null)
                   Padding(

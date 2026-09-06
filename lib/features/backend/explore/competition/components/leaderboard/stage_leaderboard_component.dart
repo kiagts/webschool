@@ -1,4 +1,5 @@
 import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
@@ -73,7 +74,8 @@ class _StageLeaderboardComponentState extends State<StageLeaderboardComponent> {
                 child: Icon(Remix.radar_line, size: 48, color: _primaryColor.withOpacity(0.5)),
               ),
               const SizedBox(height: 20),
-              Text(AppHelper.translate("awaiting_combat_data"),
+              Text(
+                AppHelper.translate("awaiting_combat_data"),
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _textSub, letterSpacing: 1.0),
               ),
               const SizedBox(height: 8),
@@ -106,7 +108,8 @@ class _StageLeaderboardComponentState extends State<StageLeaderboardComponent> {
                   children: [
                     Icon(Remix.bar_chart_box_line, color: _primaryColor, size: 18),
                     const SizedBox(width: 8),
-                    Text(AppHelper.translate("global_rankings"),
+                    Text(
+                      AppHelper.translate("global_rankings"),
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1.0, color: _textMain),
                     ),
                     const SizedBox(width: 16),
@@ -362,7 +365,8 @@ class _StageLeaderboardComponentState extends State<StageLeaderboardComponent> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(color: _primaryColor, borderRadius: BorderRadius.circular(4)),
-                            child: Text(AppHelper.translate("you_caps"),
+                            child: Text(
+                              AppHelper.translate("you_caps"),
                               style: TextStyle(fontSize: 8, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 0.5),
                             ),
                           ),
@@ -404,7 +408,8 @@ class _StageLeaderboardComponentState extends State<StageLeaderboardComponent> {
                           style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: isMe ? _primaryColor : _textMain),
                         ),
                         const SizedBox(width: 4),
-                        Text(AppHelper.translate("pts_caps"),
+                        Text(
+                          AppHelper.translate("pts_caps"),
                           style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: isMe ? _primaryColor : _textSub),
                         ),
                       ],

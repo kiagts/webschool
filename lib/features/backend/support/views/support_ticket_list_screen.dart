@@ -17,6 +17,7 @@ import 'package:skulhub/shared_components/backend/widget/loading_animation_widge
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
+
 import '../components/create_ticket_dialog.dart';
 import '../components/department_filter_dialog.dart';
 import '../components/topics_dialog.dart';

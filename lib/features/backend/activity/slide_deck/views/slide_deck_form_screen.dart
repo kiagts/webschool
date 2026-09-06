@@ -1,5 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:form_builder_validators/form_builder_validators.dart';
@@ -18,7 +18,6 @@ import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart' as la;
-import 'package:material_ui/material_ui.dart' as mui;
 
 import '../controllers/slide_deck_form_controller.dart';
 
@@ -152,7 +151,7 @@ class _SlideDeckFormScreenState extends State<SlideDeckFormScreen> {
             maxLines: maxLines,
             style: AppDecoration.inputTextStyle(context),
             validator: validator,
-            decoration: AppDecoration.muiCustomInputDecoration(
+            decoration: AppDecoration.customInputDecoration(
               context,
               hintText: hint ?? '${AppHelper.translate('enter')} ${title.toLowerCase()}...',
               borderRadius: 8,
@@ -249,8 +248,8 @@ class _SlideDeckFormScreenState extends State<SlideDeckFormScreen> {
                         child: FormBuilderDropdown<String>(
                           name: 'output_language',
                           style: AppDecoration.inputTextStyle(context),
-                          decoration: AppDecoration.muiCustomInputDecoration(context),
-                          items: controller.languages.map((lang) => mui.DropdownMenuItem<String>(value: lang['code'], child: Text(lang['name']!))).toList(),
+                          decoration: AppDecoration.customInputDecoration(context),
+                          items: controller.languages.map((lang) => DropdownMenuItem<String>(value: lang['code'], child: Text(lang['name']!))).toList(),
                           initialValue: controller.outputLanguage.value,
                           onChanged: controller.isGenerating.value ? null : controller.setOutputLanguage,
                           validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
@@ -274,8 +273,8 @@ class _SlideDeckFormScreenState extends State<SlideDeckFormScreen> {
                         child: FormBuilderDropdown<String>(
                           name: 'number_slide',
                           style: AppDecoration.inputTextStyle(context),
-                          decoration: AppDecoration.muiCustomInputDecoration(context),
-                          items: controller.slideCountRanges.map((range) => mui.DropdownMenuItem<String>(value: range, child: Text(range))).toList(),
+                          decoration: AppDecoration.customInputDecoration(context),
+                          items: controller.slideCountRanges.map((range) => DropdownMenuItem<String>(value: range, child: Text(range))).toList(),
                           initialValue: controller.slideCountRange.value,
                           onChanged: controller.isGenerating.value ? null : controller.setSlideCountRange,
                           validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),

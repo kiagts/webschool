@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:form_builder_validators/form_builder_validators.dart';
@@ -10,7 +10,6 @@ import 'package:skulhub/shared_components/backend/widget/dropdown_search_field_w
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
-import 'package:material_ui/material_ui.dart' as mui;
 
 import '../controllers/online_exam_event_form_controller.dart';
 
@@ -186,7 +185,7 @@ class _OnlineExamEventFormScreenState extends State<OnlineExamEventFormScreen> {
                     name: 'running_year',
                     decoration: _cleanInputDecoration(hint: 'Select Year', inputBg: inputBg, borderColor: borderColor),
                     items: controller.runningYears.map((year) {
-                      return mui.DropdownMenuItem<String>(
+                      return DropdownMenuItem<String>(
                         value: year,
                         child: Text(year, style: AppDecoration.inputTextStyle(context)),
                       );
@@ -494,7 +493,7 @@ class _OnlineExamEventFormScreenState extends State<OnlineExamEventFormScreen> {
                       ),
                     )
                     .toList(),
-                decoration: const mui.InputDecoration(border: mui.InputBorder.none, isDense: true, contentPadding: EdgeInsets.zero),
+                decoration: const InputDecoration(border: InputBorder.none, isDense: true, contentPadding: EdgeInsets.zero),
                 validator: FormBuilderValidators.required(errorText: "Select at least one class"),
                 wrapDirection: Axis.horizontal,
                 wrapRunSpacing: 12,
@@ -510,27 +509,27 @@ class _OnlineExamEventFormScreenState extends State<OnlineExamEventFormScreen> {
   }
 
   // --- Styling Helpers ---
-  mui.InputDecoration _cleanInputDecoration({String? hint, Widget? suffixIcon, required Color inputBg, required Color borderColor}) {
-    return mui.InputDecoration(
+  InputDecoration _cleanInputDecoration({String? hint, Widget? suffixIcon, required Color inputBg, required Color borderColor}) {
+    return InputDecoration(
       hintText: hint,
       hintStyle: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
       filled: true,
       fillColor: inputBg,
       suffixIcon: suffixIcon,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      border: mui.OutlineInputBorder(
+      border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
         borderSide: BorderSide(color: borderColor),
       ),
-      enabledBorder: mui.OutlineInputBorder(
+      enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
         borderSide: BorderSide(color: borderColor),
       ),
-      focusedBorder: mui.OutlineInputBorder(
+      focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
         borderSide: BorderSide(color: Theme.of(context).colorScheme.primary.withOpacity(0.5)),
       ),
-      errorBorder: mui.OutlineInputBorder(
+      errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
         borderSide: BorderSide(color: Theme.of(context).colorScheme.error.withOpacity(0.5)),
       ),

@@ -6,6 +6,7 @@ import 'package:skulhub/utils/helpers/capitalize.dart';
 // Screens
 import 'package:skulhub/features/backend/schedule/views/schedule_management_screen.dart';
 import 'package:skulhub/features/backend/learning_center/views/learning_center_management_screen.dart';
+
 // import 'package:skulhub/features/backend/attendance/views/attendance_management_screen.dart';
 
 class SchoolOperationsScreen extends StatefulWidget {
@@ -98,7 +99,8 @@ class _SchoolOperationsScreenState extends State<SchoolOperationsScreen> with Si
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(AppHelper.translate("school_operations"),
+        Text(
+          AppHelper.translate("school_operations"),
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w600,
@@ -106,7 +108,8 @@ class _SchoolOperationsScreenState extends State<SchoolOperationsScreen> with Si
           ),
         ),
         const SizedBox(height: 2),
-        Text(AppHelper.translate("manage_timetable_community_attendance"),
+        Text(
+          AppHelper.translate("manage_timetable_community_attendance"),
           style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
         ),
       ],
@@ -159,7 +162,8 @@ class _SchoolOperationsScreenState extends State<SchoolOperationsScreen> with Si
           children: [
             Icon(Icons.construction_rounded, size: 48, color: Colors.grey.shade300),
             const SizedBox(height: 12),
-            Text(AppHelper.translate("attendance_module_coming_soon"),
+            Text(
+              AppHelper.translate("attendance_module_coming_soon"),
               style: TextStyle(color: Colors.grey.shade400, fontSize: 13, fontWeight: FontWeight.w500),
             ),
           ],

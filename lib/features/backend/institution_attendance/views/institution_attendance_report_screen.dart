@@ -15,9 +15,9 @@ import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
-import 'package:skulhub/utils/services/academy_service.dart';
 
 import '../controllers/institution_attendance_report_controller.dart';
+
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/models/institution_attendance/institution_attendance_recap_model.dart';
 
@@ -28,18 +28,12 @@ class InstitutionAttendanceReportScreen extends StatefulWidget {
   State<InstitutionAttendanceReportScreen> createState() => _InstitutionAttendanceReportScreenState();
 }
 
-class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanceReportScreen> with TickerProviderStateMixin {
+class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanceReportScreen> {
   late final InstitutionAttendanceReportController controller;
   late TextEditingController _searchCtrl;
 
-  TabController? _tabController;
-  List<String> _classTabs = [];
-  bool _isTabsLoaded = false;
-
   final RxBool _isSearchExpanded = false.obs;
   final ValueNotifier<bool> _isFabVisible = ValueNotifier(true);
-
-  // TOGGLE UNTUK GLOBAL VS SLOT STATS DI GRID
   final RxBool _isSlotMode = false.obs;
 
   final Color _primarySoft = const Color(0xFF5B8DEF);
@@ -55,39 +49,12 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
     super.initState();
     controller = Get.put(InstitutionAttendanceReportController(context: context));
     _searchCtrl = TextEditingController(text: controller.searchQuery.value);
-    _loadClassrooms();
-  }
-
-  Future<void> _loadClassrooms() async {
-    try {
-      List<ClassroomModel> classrooms = await AcademyService.getClassroom();
-      classrooms.sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
-
-      final tabs = ['All', ...classrooms.map((c) => c.name ?? '').where((name) => name.isNotEmpty)];
-
-      _tabController = TabController(length: tabs.length, vsync: this);
-      _tabController!.addListener(() {
-        if (!_tabController!.indexIsChanging) {
-          final selectedTabName = tabs[_tabController!.index];
-          controller.updateClassFilter(selectedTabName == AppHelper.translate("all_classes") ? 'Semua Kelas' : selectedTabName);
-        }
-      });
-
-      if (mounted) {
-        setState(() {
-          _classTabs = tabs;
-          _isTabsLoaded = true;
-        });
-      }
-    } catch (e) {
-      debugPrint("Error loading classroom tabs: $e");
-    }
+    // HAPUS pemanggilan manual kelas di sini karena Controller sudah mengerjakannya.
   }
 
   @override
   void dispose() {
     _searchCtrl.dispose();
-    _tabController?.dispose();
     _isFabVisible.dispose();
     Get.delete<InstitutionAttendanceReportController>();
     super.dispose();
@@ -347,15 +314,16 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
                         children: [
                           isMobile ? _buildMobileHeader() : _buildDesktopHeader(),
                           const SizedBox(height: 24),
-                          // --- PANEL STATISTIK (DENGAN TOGGLE MODE) ---
                           _buildGlobalStatsGrid(isMobile),
                         ],
                       ),
                     ),
                   ),
 
-                  if (_isTabsLoaded && _classTabs.isNotEmpty)
-                    SliverPersistentHeader(
+                  // Menerapkan Obx untuk melacak State dari Controller langsung tanpa TabController State berlebih
+                  Obx(() {
+                    if (controller.availableClassrooms.isEmpty) return const SliverToBoxAdapter(child: SizedBox());
+                    return SliverPersistentHeader(
                       pinned: true,
                       delegate: _StickyHeaderDelegate(
                         height: 48.0,
@@ -370,7 +338,8 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
                           ),
                         ),
                       ),
-                    ),
+                    );
+                  }),
 
                   SliverToBoxAdapter(
                     child: Padding(
@@ -523,26 +492,32 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
     );
   }
 
+  // Menggunakan DefaultTabController untuk handling mapping tab reaktif dari controller
   Widget _buildClassTabBar() {
     final theme = Theme.of(context);
-
-    return Container(
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: theme.dividerColor.withOpacity(0.06), width: 1.5)),
-      ),
-      child: TabBar(
-        controller: _tabController,
-        isScrollable: true,
-        tabAlignment: TabAlignment.start,
-        labelColor: theme.primaryColor,
-        unselectedLabelColor: theme.disabledColor,
-        indicatorColor: theme.primaryColor,
-        indicatorWeight: 2.5,
-        dividerColor: Colors.transparent,
-        physics: const BouncingScrollPhysics(),
-        labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-        unselectedLabelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-        tabs: _classTabs.map((className) => Tab(text: className)).toList(),
+    return DefaultTabController(
+      length: controller.availableClassrooms.length,
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: theme.dividerColor.withOpacity(0.06), width: 1.5)),
+        ),
+        child: TabBar(
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          labelColor: theme.primaryColor,
+          unselectedLabelColor: theme.disabledColor,
+          indicatorColor: theme.primaryColor,
+          indicatorWeight: 2.5,
+          dividerColor: Colors.transparent,
+          physics: const BouncingScrollPhysics(),
+          labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          unselectedLabelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+          onTap: (index) {
+            final selectedTabName = controller.availableClassrooms[index];
+            controller.updateClassFilter(selectedTabName);
+          },
+          tabs: controller.availableClassrooms.map((className) => Tab(text: className)).toList(),
+        ),
       ),
     );
   }
@@ -669,7 +644,6 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // -> TOGGLE SWITCH
         Container(
           decoration: BoxDecoration(
             color: Theme.of(context).scaffoldBackgroundColor,
@@ -687,8 +661,6 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
           ),
         ),
         const SizedBox(height: 16),
-
-        // -> GRID CONTENT
         LayoutBuilder(
           builder: (context, constraints) {
             if (isMobile) {
@@ -771,7 +743,6 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
     return GestureDetector(
       onTap: () {
         _isSlotMode.value = isSlotTab;
-        // Bersihkan filter ketika berpindah mode agar UX rapi
         controller.activeFilters.clear();
         controller.applyFilters();
       },
@@ -1316,8 +1287,6 @@ class _StudentCompactCardState extends State<_StudentCompactCard> {
                     const SizedBox(height: 2),
                     Text(widget.student.className ?? '-', style: TextStyle(fontSize: 11, color: theme.disabledColor)),
                     const SizedBox(height: 8),
-
-                    // DAFTAR BADGE GLOBAL
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
@@ -1331,8 +1300,6 @@ class _StudentCompactCardState extends State<_StudentCompactCard> {
                         if (widget.stats.absent > 0) _buildMicroBadge("A", widget.stats.absent, const Color(0xFFE56A63)),
                       ],
                     ),
-
-                    // DAFTAR BADGE SLOT (HANYA MUNCUL JIKA ADA)
                     if (widget.stats.slotPresent > 0 || widget.stats.slotSick > 0 || widget.stats.slotPermit > 0 || widget.stats.slotAbsent > 0) ...[
                       const SizedBox(height: 4),
                       Wrap(
@@ -1400,9 +1367,6 @@ class _PercentBadge extends StatelessWidget {
   }
 }
 
-// =============================================================================
-// DELEGATE UNTUK NATIVE STICKY HEADER
-// =============================================================================
 class _StickyHeaderDelegate extends SliverPersistentHeaderDelegate {
   final Widget child;
   final double height;

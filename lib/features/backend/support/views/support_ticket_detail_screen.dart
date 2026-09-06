@@ -15,7 +15,9 @@ import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
+
 import '../controllers/support_ticket_detail_controller.dart';
+
 import 'package:skulhub/models/user/user_model.dart';
 
 class SupportTicketDetailScreen extends StatefulWidget {

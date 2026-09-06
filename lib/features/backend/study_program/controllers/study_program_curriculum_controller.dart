@@ -15,6 +15,7 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
+
 import '../../../../models/curriculum/curriculum_entity.dart';
 
 class StudyProgramCurriculumController extends GetxController {

@@ -7,6 +7,7 @@ import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+
 import '../../../../models/schedule/academic_schedule_model.dart';
 
 class TeacherScheduleController extends GetxController {

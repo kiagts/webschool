@@ -12,6 +12,7 @@ import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+
 import '../../../../models/schedule/academic_schedule_model.dart';
 
 // --- MODELS ---

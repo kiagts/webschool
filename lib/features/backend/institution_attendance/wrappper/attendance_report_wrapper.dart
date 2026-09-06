@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+
 import '../views/institution_attendance_report_screen.dart';
 import '../views/parent_attendance_report_screen.dart';
 import '../views/student_attendance_report_screen.dart';

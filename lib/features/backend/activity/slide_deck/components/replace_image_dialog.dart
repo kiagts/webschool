@@ -1,4 +1,3 @@
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
@@ -156,7 +155,7 @@ class _ReplaceImageDialogState extends State<ReplaceImageDialog> with SingleTick
         FormBuilderTextField(
           name: 'title',
           controller: widget.controller.imageSearchController,
-          decoration: AppDecoration.muiCustomInputDecoration(
+          decoration: AppDecoration.customInputDecoration(
             context,
             hintText: AppHelper.translate('search').toTitleCase(),
             suffixIcon: IconButton(

@@ -189,7 +189,8 @@ class _BankTransferPaymentScreenState extends State<BankTransferPaymentScreen> {
                   const SizedBox(height: 24),
 
                   // 2. Bank Accounts
-                  Text(AppHelper.translate("available_accounts"),
+                  Text(
+                    AppHelper.translate("available_accounts"),
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 12),
@@ -200,7 +201,8 @@ class _BankTransferPaymentScreenState extends State<BankTransferPaymentScreen> {
                   const SizedBox(height: 24),
 
                   // 3. Proof Upload Form
-                  Text(AppHelper.translate("payment_confirmation"),
+                  Text(
+                    AppHelper.translate("payment_confirmation"),
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 4),
@@ -253,7 +255,8 @@ class _BankTransferPaymentScreenState extends State<BankTransferPaymentScreen> {
               color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
               borderRadius: BorderRadius.circular(20),
             ),
-            child: Text(AppHelper.translate("please_transfer_exact_amount"),
+            child: Text(
+              AppHelper.translate("please_transfer_exact_amount"),
               style: TextStyle(
                 fontSize: 12,
                 color: Theme.of(context).colorScheme.primary,
@@ -319,7 +322,8 @@ class _BankTransferPaymentScreenState extends State<BankTransferPaymentScreen> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(AppHelper.translate("account_number"),
+                      Text(
+                        AppHelper.translate("account_number"),
                         style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor),
                       ),
                       const SizedBox(height: 4),
@@ -404,14 +408,16 @@ class _BankTransferPaymentScreenState extends State<BankTransferPaymentScreen> {
                       children: [
                         Icon(Icons.cloud_upload_outlined, size: 40, color: Theme.of(context).hintColor),
                         const SizedBox(height: 12),
-                        Text(AppHelper.translate("click_to_upload_image"),
+                        Text(
+                          AppHelper.translate("click_to_upload_image"),
                           style: TextStyle(
                             color: Theme.of(context).colorScheme.primary,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                         const SizedBox(height: 4),
-                        Text(AppHelper.translate("jpg_or_png"),
+                        Text(
+                          AppHelper.translate("jpg_or_png"),
                           style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).hintColor),
                         ),
                       ],

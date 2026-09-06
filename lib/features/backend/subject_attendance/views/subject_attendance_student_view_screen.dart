@@ -314,7 +314,8 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
                   children: [
                     Icon(Remix.pie_chart_2_fill, size: 16, color: _primarySoft),
                     const SizedBox(width: 8),
-                    Text(AppHelper.translate("statistics_and_trend"),
+                    Text(
+                      AppHelper.translate("statistics_and_trend"),
                       style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: _textSecondary, letterSpacing: 0.8),
                     ),
                   ],
@@ -627,7 +628,10 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
                           children: [
                             Icon(Remix.time_line, size: 10, color: _textSecondary),
                             const SizedBox(width: 4),
-                            Text(AppHelper.translate("slot_format", args: [slots.toString()]), style: TextStyle(fontSize: 10, color: _textSecondary)),
+                            Text(
+                              AppHelper.translate("slot_format", args: [slots.toString()]),
+                              style: TextStyle(fontSize: 10, color: _textSecondary),
+                            ),
                           ],
                         ),
                       ],

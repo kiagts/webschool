@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -18,6 +19,7 @@ import 'package:skulhub/utils/ui/app_dialog.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:badges/badges.dart' as badges;
+
 import '../components/classroom_picker_dialog.dart';
 import '../components/subject_picker_dialog.dart';
 import '../components/teacher_picker_dialog.dart';
@@ -375,7 +377,8 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
                             child: Icon(EvaIcons.layoutOutline, size: 16, color: controller.selectedClassroom.value != null ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
                           ),
                           const SizedBox(width: 12),
-                          Text(AppHelper.translate("filter_by_class"),
+                          Text(
+                            AppHelper.translate("filter_by_class"),
                             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: controller.selectedClassroom.value != null ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
                           ),
                         ],
@@ -392,7 +395,8 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
                             child: Icon(EvaIcons.bookOpenOutline, size: 16, color: controller.selectedSubject.value != null ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
                           ),
                           const SizedBox(width: 12),
-                          Text(AppHelper.translate("filter_by_subject"),
+                          Text(
+                            AppHelper.translate("filter_by_subject"),
                             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: controller.selectedSubject.value != null ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
                           ),
                         ],
@@ -409,7 +413,8 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
                             child: Icon(EvaIcons.personOutline, size: 16, color: controller.selectedTeacher.value != null ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
                           ),
                           const SizedBox(width: 12),
-                          Text(AppHelper.translate("filter_by_teacher"),
+                          Text(
+                            AppHelper.translate("filter_by_teacher"),
                             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: controller.selectedTeacher.value != null ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
                           ),
                         ],
@@ -427,7 +432,8 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
                             child: const Icon(EvaIcons.refreshOutline, size: 16, color: Colors.redAccent),
                           ),
                           const SizedBox(width: 12),
-                          Text(AppHelper.translate("reset_filters"),
+                          Text(
+                            AppHelper.translate("reset_filters"),
                             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.redAccent),
                           ),
                         ],
@@ -467,7 +473,8 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
               const Icon(EvaIcons.plus, color: Colors.white, size: 16),
               if (!isMobile) ...[
                 const SizedBox(width: 6),
-                Text(AppHelper.translate("add_assign"),
+                Text(
+                  AppHelper.translate("add_assign"),
                   style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                 ),
               ],
@@ -681,7 +688,8 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
                           children: [
                             const Icon(EvaIcons.trashOutline, size: 16, color: Colors.redAccent),
                             const SizedBox(width: 10),
-                            Text(AppHelper.translate("delete_label"),
+                            Text(
+                              AppHelper.translate("delete_label"),
                               style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Colors.redAccent),
                             ),
                           ],

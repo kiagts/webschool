@@ -260,8 +260,7 @@ class TreeDraggable<T extends Object> extends StatefulWidget {
   State<TreeDraggable<T>> createState() => _TreeDraggableState<T>();
 }
 
-class _TreeDraggableState<T extends Object> extends State<TreeDraggable<T>>
-    with AutomaticKeepAliveClientMixin {
+class _TreeDraggableState<T extends Object> extends State<TreeDraggable<T>> with AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => isDragging;
 
@@ -586,9 +585,9 @@ class TreeDragTarget<T extends Object> extends StatefulWidget {
     this.onMove,
     this.hitTestBehavior = HitTestBehavior.translucent,
   }) : assert(
-          onWillAccept == null || onWillAcceptWithDetails == null,
-          "Don't pass both onWillAccept and onWillAcceptWithDetails.",
-        );
+         onWillAccept == null || onWillAcceptWithDetails == null,
+         "Don't pass both onWillAccept and onWillAcceptWithDetails.",
+       );
 
   /// The tree node that is going to receive the drop of a [TreeDraggable].
   final T node;
@@ -830,16 +829,17 @@ class _TreeDragTargetState<T extends Object> extends State<TreeDragTarget<T>> {
       onLeave: _onLeave,
       onMove: _onMove,
       hitTestBehavior: widget.hitTestBehavior,
-      builder: (
-        BuildContext context,
-        List<T?> candidateData,
-        List<dynamic> rejectedData,
-      ) {
-        return widget.builder(
-          context,
-          _details?._applyData(candidateData, rejectedData),
-        );
-      },
+      builder:
+          (
+            BuildContext context,
+            List<T?> candidateData,
+            List<dynamic> rejectedData,
+          ) {
+            return widget.builder(
+              context,
+              _details?._applyData(candidateData, rejectedData),
+            );
+          },
     );
   }
 }

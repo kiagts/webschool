@@ -157,7 +157,8 @@ class _MidtransPaymentScreenState extends State<MidtransPaymentScreen> {
                   children: [
                     const Icon(Icons.error_outline, color: Colors.red, size: 48),
                     const SizedBox(height: 16),
-                    Text(AppHelper.translate("payment_initialization_failed"),
+                    Text(
+                      AppHelper.translate("payment_initialization_failed"),
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 8),

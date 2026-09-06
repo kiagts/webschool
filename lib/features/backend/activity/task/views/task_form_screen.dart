@@ -199,7 +199,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
             maxLines: maxLines,
             style: AppDecoration.inputTextStyle(context),
             validator: validator,
-            decoration: AppDecoration.muiCustomInputDecoration(
+            decoration: AppDecoration.customInputDecoration(
               context,
               hintText: hint ?? '${AppHelper.translate('enter')} ${title.toLowerCase()}...',
               borderRadius: 6,
@@ -515,7 +515,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
                       child: FormBuilderTextField(
                         name: 'attachment',
                         controller: controller.attachmentController,
-                        decoration: AppDecoration.muiCustomInputDecoration(
+                        decoration: AppDecoration.customInputDecoration(
                           context,
                           hintText: AppHelper.translate('enter_attachment_url').toTitleCase(),
                           borderRadius: 6,

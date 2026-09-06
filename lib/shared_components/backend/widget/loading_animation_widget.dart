@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart' as loading;
 
 class LoadingAnimationWidget extends StatelessWidget {

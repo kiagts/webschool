@@ -1,5 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
@@ -14,6 +14,7 @@ import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
+
 import '../controllers/text_lesson_form_controller.dart';
 
 class TextLessonFormScreen extends StatefulWidget {
@@ -591,7 +592,8 @@ class _TextLessonFormScreenState extends State<TextLessonFormScreen> {
                   children: [
                     Icon(Remix.translate_2, size: 16, color: primaryColor),
                     const SizedBox(width: 8),
-                    Text(AppHelper.translate("smart_translation"),
+                    Text(
+                      AppHelper.translate("smart_translation"),
                       style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: textMain),
                     ),
                   ],

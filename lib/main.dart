@@ -28,7 +28,14 @@ import 'firebase_options.dart';
 final GlobalKey<ScaffoldMessengerState> globalMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
 void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  // Menghapus WidgetsFlutterBinding.ensureInitialized();
+  // Gunakan DevicePreview.enable() yang sudah mencakup fungsi ensureInitialized.
+  if (kDebugMode && kIsWeb) {
+    DevicePreview.enable();
+  } else {
+    WidgetsFlutterBinding.ensureInitialized();
+  }
+
   setPathUrlStrategy();
   await EasyLocalization.ensureInitialized();
   await FullScreen.ensureInitialized();
@@ -71,7 +78,7 @@ void main() async {
   Get.put(UserController(), permanent: true);
 
   EasyLocalization.logger.enableBuildModes = [];
-  DevicePreview.enable(enabled: !kReleaseMode && kIsWeb);
+
   runApp(
     EasyLocalization(
       supportedLocales: Language.supportedLocales(),

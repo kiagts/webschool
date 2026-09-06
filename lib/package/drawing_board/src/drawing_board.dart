@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // Added for TextInputFormatter
@@ -20,11 +20,10 @@ import 'paint_contents/straight_line.dart';
 import 'painter.dart';
 
 /// Default tools builder
-typedef DefaultToolsBuilder =
-    List<DefToolItem> Function(
-      Type currType,
-      DrawingController controller,
-    );
+typedef DefaultToolsBuilder = List<DefToolItem> Function(
+  Type currType,
+  DrawingController controller,
+);
 
 class DrawingBoard extends StatefulWidget {
   const DrawingBoard({

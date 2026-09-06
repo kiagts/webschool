@@ -551,7 +551,7 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
               minLines: 4,
               validator: FormBuilderValidators.required(),
               style: AppDecoration.inputTextStyle(context),
-              decoration: AppDecoration.muiCustomInputDecoration(
+              decoration: AppDecoration.customInputDecoration(
                 context,
                 hintText: AppHelper.translate("type_your_answer_hint"),
                 bgColor: _scaffoldBg,

@@ -478,7 +478,8 @@ class _BankTransferPaymentStatusScreenState extends State<BankTransferPaymentSta
             if (canEdit)
               GestureDetector(
                 onTap: _pickImage,
-                child: Text(AppHelper.translate("change_label"),
+                child: Text(
+                  AppHelper.translate("change_label"),
                   style: TextStyle(
                     color: Theme.of(context).primaryColor,
                     fontWeight: FontWeight.bold,
@@ -526,7 +527,8 @@ class _BankTransferPaymentStatusScreenState extends State<BankTransferPaymentSta
                       child: DynamicButton(
                         onTap: _submitUpdate,
                         isLoading: _isUploading,
-                        builder: (h) => Text(AppHelper.translate("update_receipt"),
+                        builder: (h) => Text(
+                          AppHelper.translate("update_receipt"),
                           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                         ),
                       ),
@@ -539,7 +541,8 @@ class _BankTransferPaymentStatusScreenState extends State<BankTransferPaymentSta
                     DynamicButton(
                       onTap: _submitUpdate,
                       isLoading: _isUploading,
-                      builder: (h) => Text(AppHelper.translate("update_receipt"),
+                      builder: (h) => Text(
+                        AppHelper.translate("update_receipt"),
                         style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                       ),
                     ),

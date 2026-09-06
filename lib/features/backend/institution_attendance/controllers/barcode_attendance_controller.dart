@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -22,6 +23,7 @@ import 'package:skulhub/utils/ui/app_snackbar.dart';
 // 🔹 IMPORT MODEL & VIEW UNTUK FACE VERIFICATION (FAST VERSI)
 import 'package:skulhub/models/institution_attendance/attendance_device_setting_model.dart';
 import 'package:skulhub/models/user/user_face_model.dart';
+
 import '../../face_recognition/views/fast_face_verification_view.dart'; // Sesuaikan path jika berbeda
 
 class BarcodeAttendanceController extends GetxController {

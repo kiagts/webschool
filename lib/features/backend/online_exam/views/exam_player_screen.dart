@@ -699,7 +699,8 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(AppHelper.translate("message_from_supervisor"),
+                      Text(
+                        AppHelper.translate("message_from_supervisor"),
                         style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue, fontSize: 13),
                       ),
                       Tooltip(
@@ -1062,7 +1063,8 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                 Icon(EvaIcons.infoOutline, size: 18, color: Theme.of(context).iconTheme.color),
                 if (!isMobile) ...[
                   const SizedBox(width: 4),
-                  Text(AppHelper.translate("info_label"),
+                  Text(
+                    AppHelper.translate("info_label"),
                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).textTheme.bodySmall?.color),
                   ),
                 ],
@@ -1276,7 +1278,8 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                                   child: const Icon(EvaIcons.pauseCircleOutline, size: 64, color: Colors.orange),
                                 ),
                                 const SizedBox(height: 24),
-                                Text(AppHelper.translate("exam_paused"),
+                                Text(
+                                  AppHelper.translate("exam_paused"),
                                   style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
                                   textAlign: TextAlign.center,
                                 ),

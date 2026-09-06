@@ -252,7 +252,8 @@ class _StripePaymentStatusScreenState extends State<StripePaymentStatusScreen> {
             children: [
               Icon(Icons.lock_outline, size: 14, color: Colors.grey[500]),
               const SizedBox(width: 4),
-              Text(AppHelper.translate("secured_by_stripe"),
+              Text(
+                AppHelper.translate("secured_by_stripe"),
                 style: TextStyle(color: Colors.grey[500], fontSize: 12),
               ),
             ],

@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:skulhub/models/setting/institution_setting_model.dart';
 import 'package:universal_web/js_interop.dart';

@@ -35,7 +35,7 @@ dependencies:
   badges: ^3.1.2
   url_strategy: ^0.3.0
   universal_web: ^1.1.1
-  flutter_form_builder: ^11.0.0
+  flutter_form_builder: ^10.3.0+2
   form_builder_validators: ^11.2.0
   awesome_snackbar_content: ^0.1.7
   enum_to_string: ^2.2.1
@@ -148,9 +148,11 @@ dependencies:
   geolocator:
   safe_device: ^1.4.1
   signature: ^6.4.0
-  material_ui: ^1.1.1
   
-  
+  uuid: any
+  cupertino_ui: any
+  flutter_math_fork: any
+  google_mlkit_commons: any
 dependency_overrides:
   intl: ^0.20.2  # Forces intl to 0.20.2, overriding all other constraints
   flutter_lints: ^5.0.0

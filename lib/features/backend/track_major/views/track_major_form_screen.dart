@@ -19,8 +19,6 @@ import 'package:skulhub/utils/helpers/capitalize.dart';
 
 import '../controllers/track_major_form_controller.dart';
 
-import 'package:material_ui/material_ui.dart' as mui;
-
 class TrackMajorFormScreen extends StatefulWidget {
   final TrackMajorModel? trackMajor;
   const TrackMajorFormScreen({super.key, this.trackMajor});
@@ -82,7 +80,7 @@ class _TrackMajorFormScreenState extends State<TrackMajorFormScreen> {
                             child: FormBuilderTextField(
                               name: 'name',
                               controller: controller.nameController,
-                              decoration: AppDecoration.muiCustomInputDecoration(
+                              decoration: AppDecoration.customInputDecoration(
                                 context,
                                 hintText: AppHelper.translate('track_major_name').toTitleCase(),
                               ),
@@ -139,12 +137,12 @@ class _TrackMajorFormScreenState extends State<TrackMajorFormScreen> {
                                 AppHelper.translate('select_learning_mode').toSentenceCase(),
                                 style: AppDecoration.inputTextStyle(context),
                               ),
-                              decoration: AppDecoration.muiCustomInputDecoration(
+                              decoration: AppDecoration.customInputDecoration(
                                 context,
                                 //hintText: AppHelper.translate('select_learning_mode').toSentenceCase(),
                               ),
                               items: ['inPerson', 'remote'].map((mode) {
-                                return mui.DropdownMenuItem<String>(
+                                return DropdownMenuItem<String>(
                                   value: mode,
                                   child: Text(AppHelper.translate(mode).toSentenceCase(), style: AppDecoration.inputTextStyle(context)),
                                 );

@@ -106,7 +106,8 @@ class _ArticleNewsComponentState extends State<ArticleNewsComponent> {
                       // Shortened, punchy subtitle
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 600),
-                        child: Text(AppHelper.translate("discover_latest_stories_updates"),
+                        child: Text(
+                          AppHelper.translate("discover_latest_stories_updates"),
                           style: TextStyle(
                             fontSize: 16,
                             height: 1.5,

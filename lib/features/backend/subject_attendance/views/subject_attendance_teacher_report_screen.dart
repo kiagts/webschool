@@ -179,7 +179,8 @@ class _SubjectAttendanceTeacherReportScreenState extends State<SubjectAttendance
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(AppHelper.translate("subject_attendance_report"),
+              Text(
+                AppHelper.translate("subject_attendance_report"),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
               ),
               const SizedBox(height: 2),
@@ -224,7 +225,8 @@ class _SubjectAttendanceTeacherReportScreenState extends State<SubjectAttendance
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(AppHelper.translate("subject_attendance"),
+        Text(
+          AppHelper.translate("subject_attendance"),
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
         ),
         const SizedBox(height: 2),
@@ -486,7 +488,8 @@ class _SubjectAttendanceTeacherReportScreenState extends State<SubjectAttendance
                     "${percentage.toInt()}%",
                     style: TextStyle(fontSize: isMobile ? 13 : 16, fontWeight: FontWeight.w700, color: _successSoft),
                   ),
-                  Text(AppHelper.translate("present_label_id"),
+                  Text(
+                    AppHelper.translate("present_label_id"),
                     style: TextStyle(fontSize: isMobile ? 8 : 10, fontWeight: FontWeight.w600, color: theme.disabledColor),
                   ),
                 ],
@@ -499,7 +502,8 @@ class _SubjectAttendanceTeacherReportScreenState extends State<SubjectAttendance
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center, // Otomatis ke tengah saat di-stretch
               children: [
-                Text(AppHelper.translate("distribution_label"),
+                Text(
+                  AppHelper.translate("distribution_label"),
                   style: TextStyle(fontSize: isMobile ? 11 : 12, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface.withOpacity(0.8)),
                 ),
                 SizedBox(height: isMobile ? 8 : 12),
@@ -560,7 +564,8 @@ class _SubjectAttendanceTeacherReportScreenState extends State<SubjectAttendance
                 children: [
                   Icon(Remix.file_list_3_line, size: 40, color: Theme.of(context).disabledColor.withOpacity(0.3)),
                   const SizedBox(height: 12),
-                  Text(AppHelper.translate("no_attendance_data_found"),
+                  Text(
+                    AppHelper.translate("no_attendance_data_found"),
                     style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12, fontWeight: FontWeight.w500),
                   ),
                 ],

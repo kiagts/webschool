@@ -51,7 +51,8 @@ class _LearningManagementScreenState extends State<LearningManagementScreen> wit
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(AppHelper.translate("learning_management"),
+                Text(
+                  AppHelper.translate("learning_management"),
                   style: TextStyle(
                     fontSize: ResponsiveBuilder.isDesktop(context) ? 20 : 18,
                     fontWeight: FontWeight.bold,

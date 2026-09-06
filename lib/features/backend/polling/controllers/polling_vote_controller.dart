@@ -237,7 +237,8 @@ class PollingVoteController extends GetxController {
                 children: [
                   Icon(Remix.shield_check_fill, color: primaryColor, size: 18),
                   const SizedBox(width: 8),
-                  Text(AppHelper.translate("identity_verified"),
+                  Text(
+                    AppHelper.translate("identity_verified"),
                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: primaryColor, letterSpacing: 2.0),
                   ),
                 ],
@@ -251,7 +252,8 @@ class PollingVoteController extends GetxController {
                 overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: 12),
-              Text(AppHelper.translate("digital_ballot_touch_to_vote"),
+              Text(
+                AppHelper.translate("digital_ballot_touch_to_vote"),
                 style: TextStyle(fontSize: 13, color: textSub),
                 textAlign: TextAlign.center,
               ),
@@ -387,7 +389,8 @@ class PollingVoteController extends GetxController {
                     padding: const EdgeInsets.symmetric(vertical: 18),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
-                  child: Text(AppHelper.translate("cancel_id"),
+                  child: Text(
+                    AppHelper.translate("cancel_id"),
                     style: TextStyle(color: textSub, fontWeight: FontWeight.w700, fontSize: 13),
                   ),
                 ),
@@ -434,11 +437,13 @@ class PollingVoteController extends GetxController {
         children: [
           LoadingAnimationWidget(),
           const SizedBox(height: 24),
-          Text(AppHelper.translate("securing_vote"),
+          Text(
+            AppHelper.translate("securing_vote"),
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: textMain),
           ),
           const SizedBox(height: 8),
-          Text(AppHelper.translate("verifying_into_system"),
+          Text(
+            AppHelper.translate("verifying_into_system"),
             style: TextStyle(fontSize: 12, color: textSub),
             textAlign: TextAlign.center,
           ),
@@ -475,11 +480,13 @@ class PollingVoteController extends GetxController {
             },
           ),
           const SizedBox(height: 32),
-          Text(AppHelper.translate("valid_vote"),
+          Text(
+            AppHelper.translate("valid_vote"),
             style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: successColor, letterSpacing: 2.0),
           ),
           const SizedBox(height: 12),
-          Text(AppHelper.translate("thanks_for_participating_vote_counted"),
+          Text(
+            AppHelper.translate("thanks_for_participating_vote_counted"),
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 14, color: textSub, height: 1.5),
           ),

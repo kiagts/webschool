@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+
 import '../../../constants.dart';
 
 class Jumbotron extends StatefulWidget {

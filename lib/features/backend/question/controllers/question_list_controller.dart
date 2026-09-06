@@ -383,7 +383,8 @@ class QuestionListController extends GetxController {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogCtx),
-              child: Text(AppHelper.translate("cancel"),
+              child: Text(
+                AppHelper.translate("cancel"),
                 style: TextStyle(color: Colors.grey.shade600, fontWeight: FontWeight.bold),
               ),
             ),
@@ -414,7 +415,8 @@ class QuestionListController extends GetxController {
                 backgroundColor: Colors.redAccent,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
-              child: Text(AppHelper.translate("delete_label"),
+              child: Text(
+                AppHelper.translate("delete_label"),
                 style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
               ),
             ),
@@ -512,11 +514,15 @@ class QuestionListController extends GetxController {
         backgroundColor: Theme.of(context).cardColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(AppHelper.translate('delete_confirmation').toSentenceCase(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-        content: Text(AppHelper.translate("delete_selected_questions_confirm", args: [selectedQuestions.length.toString()]), style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurface)),
+        content: Text(
+          AppHelper.translate("delete_selected_questions_confirm", args: [selectedQuestions.length.toString()]),
+          style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurface),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogCtx),
-            child: Text(AppHelper.translate("cancel"),
+            child: Text(
+              AppHelper.translate("cancel"),
               style: TextStyle(color: Colors.grey.shade600, fontWeight: FontWeight.bold),
             ),
           ),
@@ -547,7 +553,8 @@ class QuestionListController extends GetxController {
               backgroundColor: Colors.redAccent,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
-            child: Text(AppHelper.translate("delete_label"),
+            child: Text(
+              AppHelper.translate("delete_label"),
               style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
             ),
           ),
@@ -587,7 +594,8 @@ class QuestionListController extends GetxController {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogCtx),
-            child: Text(AppHelper.translate("cancel"),
+            child: Text(
+              AppHelper.translate("cancel"),
               style: TextStyle(color: Colors.grey.shade600, fontWeight: FontWeight.bold),
             ),
           ),
@@ -605,7 +613,8 @@ class QuestionListController extends GetxController {
               backgroundColor: Colors.redAccent,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
-            child: Text(AppHelper.translate("delete_label"),
+            child: Text(
+              AppHelper.translate("delete_label"),
               style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
             ),
           ),

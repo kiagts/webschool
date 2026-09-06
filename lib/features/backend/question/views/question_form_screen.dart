@@ -135,7 +135,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
                           child: FormBuilderTextField(
                             name: 'mark',
                             controller: formController.mark,
-                            decoration: AppDecoration.muiCustomInputDecoration(
+                            decoration: AppDecoration.customInputDecoration(
                               context,
                               hintText: AppHelper.translate('mark').toSentenceCase(),
                               labelText: AppHelper.translate('mark').toTitleCase(),
@@ -153,7 +153,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
                           child: FormBuilderTextField(
                             name: 'timer',
                             controller: formController.timer,
-                            decoration: AppDecoration.muiCustomInputDecoration(
+                            decoration: AppDecoration.customInputDecoration(
                               context,
                               hintText: '${AppHelper.translate('timer').toSentenceCase()} in second',
                               labelText: AppHelper.translate('timer').toTitleCase(),
@@ -195,7 +195,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
                                     name: 'explanation',
                                     controller: formController.explanation,
                                     maxLines: null,
-                                    decoration: AppDecoration.muiCustomInputDecoration(
+                                    decoration: AppDecoration.customInputDecoration(
                                       context,
                                       hintText: '${AppHelper.translate('explanation').toSentenceCase()} (Markdown & LaTeX)',
                                     ),
@@ -475,7 +475,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
                               name: 'option_${option.id}',
                               controller: textCtrl,
                               maxLines: null,
-                              decoration: AppDecoration.muiCustomInputDecoration(
+                              decoration: AppDecoration.customInputDecoration(
                                 context,
                                 hintText: '${AppHelper.translate('option').toSentenceCase()} #${index + 1} (Markdown & LaTeX)',
                               ),

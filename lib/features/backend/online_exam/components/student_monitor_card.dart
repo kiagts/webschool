@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:skulhub/models/online_exam/exam_result_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+
 import '../controllers/exam_monitor_controller.dart';
 import 'action_menu_bottom_sheet.dart';
 
@@ -142,7 +143,8 @@ class StudentMonitorCard extends StatelessWidget {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(color: const Color(0xFFF59E0B).withOpacity(0.08), borderRadius: BorderRadius.circular(4)),
-                              child: Text(AppHelper.translate("waiting_for_validation"),
+                              child: Text(
+                                AppHelper.translate("waiting_for_validation"),
                                 style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFFF59E0B)),
                               ),
                             ),
@@ -152,7 +154,8 @@ class StudentMonitorCard extends StatelessWidget {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(AppHelper.translate("progress_label"),
+                          Text(
+                            AppHelper.translate("progress_label"),
                             style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: Theme.of(context).disabledColor),
                           ),
                           RichText(

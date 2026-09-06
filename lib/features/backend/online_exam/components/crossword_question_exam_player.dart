@@ -431,7 +431,8 @@ class _CrosswordQuestionExamPlayerState extends State<CrosswordQuestionExamPlaye
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(AppHelper.translate("your_answers"),
+              Text(
+                AppHelper.translate("your_answers"),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
               ),
               Text(

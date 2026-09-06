@@ -10,6 +10,7 @@ import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import '../controllers/institution_attendance_recap_controller.dart';
+
 import 'package:skulhub/models/institution_attendance/institution_attendance_recap_model.dart';
 
 class InstitutionAttendanceRecapScreen extends StatefulWidget {
@@ -674,7 +675,8 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
                                                 children: [
                                                   Icon(Remix.close_circle_line, size: 12, color: _colorAbsent),
                                                   const SizedBox(width: 4),
-                                                  Text(AppHelper.translate("reset_filter"),
+                                                  Text(
+                                                    AppHelper.translate("reset_filter"),
                                                     style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: _colorAbsent),
                                                   ),
                                                 ],
@@ -1350,7 +1352,8 @@ class _EditStatusBottomSheetState extends State<_EditStatusBottomSheet> {
                         children: [
                           Icon(Remix.edit_2_fill, size: 8, color: _primarySoft),
                           const SizedBox(width: 4),
-                          Text(AppHelper.translate("manual_override"), // Lebih generik, tidak membingungkan saat guru switch
+                          Text(
+                            AppHelper.translate("manual_override"), // Lebih generik, tidak membingungkan saat guru switch
                             style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: _primarySoft),
                           ),
                         ],
@@ -1380,7 +1383,8 @@ class _EditStatusBottomSheetState extends State<_EditStatusBottomSheet> {
                             borderRadius: BorderRadius.circular(10),
                           ),
                           alignment: Alignment.center,
-                          child: Text(AppHelper.translate("daily_status"),
+                          child: Text(
+                            AppHelper.translate("daily_status"),
                             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: currentTab == 0 ? Colors.white : textSecondary),
                           ),
                         ),
@@ -1396,7 +1400,8 @@ class _EditStatusBottomSheetState extends State<_EditStatusBottomSheet> {
                             borderRadius: BorderRadius.circular(10),
                           ),
                           alignment: Alignment.center,
-                          child: Text(AppHelper.translate("per_subject_slot"),
+                          child: Text(
+                            AppHelper.translate("per_subject_slot"),
                             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: currentTab == 1 ? Colors.white : textSecondary),
                           ),
                         ),
@@ -1496,7 +1501,8 @@ class _EditStatusBottomSheetState extends State<_EditStatusBottomSheet> {
                                 children: [
                                   Icon(Remix.refresh_line, size: 14, color: _colorAbsent),
                                   const SizedBox(width: 8),
-                                  Text(AppHelper.translate("preview_reset_original"),
+                                  Text(
+                                    AppHelper.translate("preview_reset_original"),
                                     style: TextStyle(color: _colorAbsent, fontSize: 11, fontWeight: FontWeight.bold),
                                   ),
                                 ],
@@ -1565,7 +1571,8 @@ class _EditStatusBottomSheetState extends State<_EditStatusBottomSheet> {
                                                     children: [
                                                       Icon(Remix.refresh_line, size: 10, color: _colorAbsent),
                                                       const SizedBox(width: 4),
-                                                      Text(AppHelper.translate("preview_reset"),
+                                                      Text(
+                                                        AppHelper.translate("preview_reset"),
                                                         style: TextStyle(color: _colorAbsent, fontSize: 9, fontWeight: FontWeight.bold),
                                                       ),
                                                     ],

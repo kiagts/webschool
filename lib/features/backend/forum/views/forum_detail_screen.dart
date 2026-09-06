@@ -1,5 +1,6 @@
 // forum_detail_screen.dart
 import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
@@ -22,6 +23,7 @@ import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
+
 import '../components/answer_item.dart';
 import '../controllers/discussion_controller.dart';
 import '../controllers/reply_controller.dart';
@@ -520,7 +522,10 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
                 style: body.copyWith(fontSize: 13, fontWeight: FontWeight.w700, color: Theme.of(context).textTheme.bodyLarge?.color),
               ),
               const SizedBox(height: 2),
-              Text(AppHelper.translate("asked_date", args: [formatDate(post.createdAt ?? Timestamp.now()).toString()]), style: body.copyWith(fontSize: 11, color: textMuted)),
+              Text(
+                AppHelper.translate("asked_date", args: [formatDate(post.createdAt ?? Timestamp.now()).toString()]),
+                style: body.copyWith(fontSize: 11, color: textMuted),
+              ),
             ],
           ),
           const SizedBox(width: 12),
@@ -547,7 +552,12 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
           children: [
             Padding(
               padding: EdgeInsets.only(left: isMobile ? 12.0 : 0),
-              child: Obx(() => Text(AppHelper.translate("answers_count", args: [replyController.totalAnswers.value.toString()]), style: body.copyWith(fontSize: 18, fontWeight: FontWeight.bold))),
+              child: Obx(
+                () => Text(
+                  AppHelper.translate("answers_count", args: [replyController.totalAnswers.value.toString()]),
+                  style: body.copyWith(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+              ),
             ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),

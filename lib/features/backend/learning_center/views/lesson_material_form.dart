@@ -60,7 +60,7 @@ class _LessonMaterialFormState extends State<LessonMaterialForm> {
                   name: 'material_title',
                   controller: widget.controller.materialTitleController,
                   style: AppDecoration.inputTextStyle(context),
-                  decoration: AppDecoration.muiCustomInputDecoration(context, hintText: AppHelper.translate('title').toSentenceCase()),
+                  decoration: AppDecoration.customInputDecoration(context, hintText: AppHelper.translate('title').toSentenceCase()),
                 ),
                 SizedBox(height: kSpacing),
                 ToggleSwitch(
@@ -87,7 +87,7 @@ class _LessonMaterialFormState extends State<LessonMaterialForm> {
                     name: 'material_url',
                     controller: widget.controller.materialUrlController,
                     style: AppDecoration.inputTextStyle(context),
-                    decoration: AppDecoration.muiCustomInputDecoration(context, hintText: AppHelper.translate('material_url').toSentenceCase()),
+                    decoration: AppDecoration.customInputDecoration(context, hintText: AppHelper.translate('material_url').toSentenceCase()),
                   ),
                   SizedBox(height: 16),
                   DynamicButton(

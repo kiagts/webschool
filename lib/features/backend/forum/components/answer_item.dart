@@ -19,7 +19,6 @@ import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/ui/app_dialog.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
-import 'package:material_ui/material_ui.dart' as mui;
 
 class AnswerItem extends StatefulWidget {
   final ForumAnswerModel reply;
@@ -131,12 +130,12 @@ class _AnswerItemState extends State<AnswerItem> {
                   child: FormBuilderTextField(
                     name: 'comment',
                     initialValue: existingComment,
-                    decoration: mui.InputDecoration(
+                    decoration: InputDecoration(
                       hintText: AppHelper.translate('enter_your_comment').toSentenceCase(),
                       hintStyle: bodyStyle.copyWith(color: onSurface.withOpacity(0.4)),
                       filled: true,
                       fillColor: Theme.of(context).scaffoldBackgroundColor,
-                      border: mui.OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                       contentPadding: const EdgeInsets.all(16),
                     ),
                     maxLines: 5,

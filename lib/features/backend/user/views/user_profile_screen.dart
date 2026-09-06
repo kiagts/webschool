@@ -69,7 +69,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> with SingleTicker
           icon: Icon(Remix.arrow_left_s_line, size: 24, color: _textMain),
         ),
         centerTitle: true,
-        title: Text(AppHelper.translate("user_profile_caps"),
+        title: Text(
+          AppHelper.translate("user_profile_caps"),
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w700,
@@ -221,7 +222,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> with SingleTicker
                 children: [
                   Icon(Remix.edit_box_line, size: 16, color: _textMain),
                   const SizedBox(width: 8),
-                  Text(AppHelper.translate("edit_profile"),
+                  Text(
+                    AppHelper.translate("edit_profile"),
                     style: TextStyle(color: _textMain, fontSize: 13, fontWeight: FontWeight.w600),
                   ),
                 ],
@@ -311,7 +313,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> with SingleTicker
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(AppHelper.translate("tier_label"),
+                        Text(
+                          AppHelper.translate("tier_label"),
                           style: TextStyle(color: _textSub, fontSize: 11, fontWeight: FontWeight.w500),
                         ),
                         const SizedBox(height: 4),
@@ -326,7 +329,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> with SingleTicker
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(AppHelper.translate("valid_until"),
+                        Text(
+                          AppHelper.translate("valid_until"),
                           style: TextStyle(color: _textSub, fontSize: 11, fontWeight: FontWeight.w500),
                         ),
                         const SizedBox(height: 4),
@@ -354,7 +358,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> with SingleTicker
       padding: EdgeInsets.all(padding),
       physics: const NeverScrollableScrollPhysics(),
       children: [
-        Text(AppHelper.translate("access_configurations"),
+        Text(
+          AppHelper.translate("access_configurations"),
           style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textSub, letterSpacing: 0.5),
         ),
         const SizedBox(height: 16),
@@ -426,7 +431,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> with SingleTicker
         children: [
           Icon(Remix.error_warning_line, size: 40, color: _textSub.withOpacity(0.3)),
           const SizedBox(height: 16),
-          Text(AppHelper.translate("user_not_found"),
+          Text(
+            AppHelper.translate("user_not_found"),
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _textMain),
           ),
         ],

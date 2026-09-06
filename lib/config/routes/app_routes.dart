@@ -12,6 +12,8 @@ import 'package:skulhub/features/backend/event/views/event_screen.dart';
 import 'package:skulhub/features/backend/explore/competition/views/competition_detail_screen.dart';
 import 'package:skulhub/features/backend/explore/competition/views/competition_stage_detail_screen.dart';
 import 'package:skulhub/features/backend/explore/competition/views/competition_stage_stream_screen.dart';
+import 'package:skulhub/features/backend/explore/ebook/views/public_ebook_detail_screen.dart';
+import 'package:skulhub/features/backend/explore/online_course/views/public_course_detail_screen.dart';
 import 'package:skulhub/features/backend/explore/views/explore_screen.dart';
 import 'package:skulhub/features/backend/institution_attendance/wrappper/attendance_report_wrapper.dart';
 import 'package:skulhub/features/backend/management/master_management_dashboard.dart';
@@ -529,6 +531,30 @@ class AppRoutes {
                       stageId: stageId,
                       key: Key('${compId}_$stageId'),
                     ),
+                    state,
+                    type: TransitionType.slideFromRight,
+                  );
+                },
+              ),
+              GoRoute(
+                path: 'course',
+                parentNavigatorKey: rootNavigatorKey,
+                pageBuilder: (context, state) {
+                  final String? id = state.uri.queryParameters['id'];
+                  return buildPageWithTransition(
+                    PublicCourseDetailScreen(courseId: id ?? '', key: Key(id ?? '')),
+                    state,
+                    type: TransitionType.slideFromRight,
+                  );
+                },
+              ),
+              GoRoute(
+                path: 'ebook',
+                parentNavigatorKey: rootNavigatorKey,
+                pageBuilder: (context, state) {
+                  final String? id = state.uri.queryParameters['id'];
+                  return buildPageWithTransition(
+                    PublicEbookDetailScreen(ebookId: id ?? '', key: Key(id ?? '')),
                     state,
                     type: TransitionType.slideFromRight,
                   );

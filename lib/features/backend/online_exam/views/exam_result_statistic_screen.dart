@@ -18,6 +18,7 @@ import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_markdown_plus_latex/flutter_markdown_plus_latex.dart';
 import 'package:markdown/markdown.dart' as md;
+
 // ----------------------------------------------
 
 class ExamResultStatisticScreen extends StatefulWidget {
@@ -123,7 +124,10 @@ class _ExamResultStatisticScreenState extends State<ExamResultStatisticScreen> {
                         ),
                       ),
                       const Spacer(),
-                      Text(AppHelper.translate("questions_count", args: [questions.length.toString()]), style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
+                      Text(
+                        AppHelper.translate("questions_count", args: [questions.length.toString()]),
+                        style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 16),
@@ -212,7 +216,8 @@ class _ExamResultStatisticScreenState extends State<ExamResultStatisticScreen> {
                                 "${score.toStringAsFixed(0)}%",
                                 style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: isPassed ? Colors.green : Colors.redAccent),
                               ),
-                              Text(AppHelper.translate("total_score_label"),
+                              Text(
+                                AppHelper.translate("total_score_label"),
                                 style: TextStyle(fontSize: 10, color: Colors.grey.shade500),
                               ),
                             ],
@@ -498,7 +503,8 @@ class _ExamResultStatisticScreenState extends State<ExamResultStatisticScreen> {
               if (isCorrectOption && !isStudentSelected)
                 Padding(
                   padding: const EdgeInsets.only(left: 8.0, top: 2.0),
-                  child: Text(AppHelper.translate("correct_answer_label"),
+                  child: Text(
+                    AppHelper.translate("correct_answer_label"),
                     style: TextStyle(fontSize: 10, color: Colors.green.shade700, fontStyle: FontStyle.italic),
                   ),
                 ),

@@ -108,7 +108,8 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Text(AppHelper.translate("hall_of_fame"),
+                  Text(
+                    AppHelper.translate("hall_of_fame"),
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
@@ -118,7 +119,8 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
                   ),
                 ],
               ),
-              Text(AppHelper.translate("top_10"),
+              Text(
+                AppHelper.translate("top_10"),
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
@@ -177,7 +179,8 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
                   backgroundColor: Theme.of(context).primaryColor.withOpacity(0.08),
                 ),
                 onPressed: () => _showFullLeaderboardBottomSheet(context, allItems),
-                child: Text(AppHelper.translate("view_full_rankings"),
+                child: Text(
+                  AppHelper.translate("view_full_rankings"),
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: 13,
@@ -520,7 +523,8 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
                   ],
                 ),
                 const SizedBox(height: 24),
-                Text(AppHelper.translate("performance_summary"),
+                Text(
+                  AppHelper.translate("performance_summary"),
                   style: TextStyle(color: Theme.of(context).disabledColor, fontWeight: FontWeight.w600, fontSize: 12, letterSpacing: 0.5),
                 ),
                 const SizedBox(height: 12),
@@ -627,7 +631,8 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
                   padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
                   child: Row(
                     children: [
-                      Text(AppHelper.translate("exam_ranking"),
+                      Text(
+                        AppHelper.translate("exam_ranking"),
                         style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface),
                       ),
                       const Spacer(),

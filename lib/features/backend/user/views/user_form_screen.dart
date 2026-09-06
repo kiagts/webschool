@@ -30,7 +30,6 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
-import 'package:material_ui/material_ui.dart' as mui;
 
 import '../controllers/user_form_controller.dart';
 
@@ -97,7 +96,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
                             child: FormBuilderTextField(
                               name: 'name',
                               controller: controller.nameController,
-                              decoration: AppDecoration.muiCustomInputDecoration(
+                              decoration: AppDecoration.customInputDecoration(
                                 context,
                                 labelText: '${AppHelper.translate('name').toTitleCase()}*',
                                 hintText: AppHelper.translate('name').toTitleCase(),
@@ -114,7 +113,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
                                 name: 'email',
                                 controller: controller.emailController,
                                 enabled: widget.user == null,
-                                decoration: AppDecoration.muiCustomInputDecoration(
+                                decoration: AppDecoration.customInputDecoration(
                                   context,
                                   labelText: '${AppHelper.translate('email').toTitleCase()}*',
                                   hintText: AppHelper.translate('email').toTitleCase(),
@@ -133,7 +132,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
                               child: FormBuilderTextField(
                                 name: 'password',
                                 controller: controller.passwordController,
-                                decoration: AppDecoration.muiCustomInputDecoration(
+                                decoration: AppDecoration.customInputDecoration(
                                   context,
                                   labelText: '${AppHelper.translate('password').toTitleCase()}*',
                                   hintText: AppHelper.translate('enter_your_password').toSentenceCase(),
@@ -151,7 +150,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
                             child: FormBuilderTextField(
                               name: 'phone',
                               controller: controller.phoneController,
-                              decoration: AppDecoration.muiCustomInputDecoration(
+                              decoration: AppDecoration.customInputDecoration(
                                 context,
                                 labelText: AppHelper.translate('phone').toTitleCase(),
                                 hintText: AppHelper.translate('phone').toTitleCase(),
@@ -167,7 +166,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
                             child: FormBuilderTextField(
                               name: 'address',
                               controller: controller.addressController,
-                              decoration: AppDecoration.muiCustomInputDecoration(
+                              decoration: AppDecoration.customInputDecoration(
                                 context,
                                 labelText: AppHelper.translate('address').toTitleCase(),
                                 hintText: AppHelper.translate('address').toTitleCase(),
@@ -188,7 +187,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
                                   child: FormBuilderTextField(
                                     name: 'update_email',
                                     controller: controller.updateEmailController,
-                                    decoration: AppDecoration.muiCustomInputDecoration(
+                                    decoration: AppDecoration.customInputDecoration(
                                       context,
                                       labelText: AppHelper.translate('update_email').toTitleCase(),
                                       hintText: AppHelper.translate('enter_new_email').toSentenceCase(),
@@ -235,7 +234,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
                                   child: FormBuilderTextField(
                                     name: 'update_password',
                                     controller: controller.updatePasswordController,
-                                    decoration: AppDecoration.muiCustomInputDecoration(
+                                    decoration: AppDecoration.customInputDecoration(
                                       context,
                                       labelText: AppHelper.translate('update_password').toTitleCase(),
                                       hintText: AppHelper.translate('enter_new_password').toSentenceCase(),
@@ -404,14 +403,14 @@ class _UserFormScreenState extends State<UserFormScreen> {
       AppHelper.translate('select_gender').toSentenceCase(),
       style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
     ),
-    decoration: AppDecoration.muiCustomInputDecoration(
+    decoration: AppDecoration.customInputDecoration(
       context,
       labelText: AppHelper.translate('gender').toTitleCase(),
 
       prefixIcon: Icon(Remix.genderless_line, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
     ),
     items: ['male', 'female', 'other'].map((gender) {
-      return mui.DropdownMenuItem<String>(
+      return DropdownMenuItem<String>(
         value: gender,
         child: Text(AppHelper.translate(gender).toSentenceCase(), style: AppDecoration.inputTextStyle(context)),
       );
@@ -425,7 +424,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
     initialValue: controller.birthdate.value != null ? controller.birthdate.value!.toDate() : null,
     inputType: InputType.date,
     format: DateFormat('dd/MM/yyyy'),
-    decoration: AppDecoration.muiCustomInputDecoration(
+    decoration: AppDecoration.customInputDecoration(
       context,
       labelText: AppHelper.translate('birthdate').toTitleCase(),
       hintText: AppHelper.translate('birthdate').toTitleCase(),
@@ -445,7 +444,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
         FormBuilderTextField(
           name: 'registration_id',
           controller: controller.regIdController,
-          decoration: AppDecoration.muiCustomInputDecoration(
+          decoration: AppDecoration.customInputDecoration(
             context,
             labelText: AppHelper.translate('registration_id').toTitleCase(),
             hintText: AppHelper.translate('registration_id').toTitleCase(),
@@ -458,7 +457,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
         FormBuilderTextField(
           name: 'teacher_code',
           controller: controller.teacherCodeController,
-          decoration: AppDecoration.muiCustomInputDecoration(
+          decoration: AppDecoration.customInputDecoration(
             context,
             labelText: AppHelper.translate('teacher_code').toTitleCase(),
             hintText: AppHelper.translate('teacher_code').toTitleCase(),
@@ -473,7 +472,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
         FormBuilderTextField(
           name: 'occupation',
           controller: controller.occupationController,
-          decoration: AppDecoration.muiCustomInputDecoration(
+          decoration: AppDecoration.customInputDecoration(
             context,
             labelText: AppHelper.translate('occupation').toTitleCase(), // Bisa diganti jadi 'Jabatan/Pekerjaan' di terjemahan
             hintText: AppHelper.translate('occupation').toTitleCase(),
@@ -571,7 +570,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
           return FormBuilderTextField(
             name: '${typeToString}_${entry.key}',
             controller: controller.parentTextController[type]?[entry.key],
-            decoration: AppDecoration.muiCustomInputDecoration(
+            decoration: AppDecoration.customInputDecoration(
               context,
               labelText: '$typeToString ${AppHelper.translate(entry.key).toTitleCase()}',
               hintText: '$typeToString ${AppHelper.translate(entry.key).toTitleCase()}',

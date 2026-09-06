@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -155,11 +156,13 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(AppHelper.translate("users_overview"),
+                                Text(
+                                  AppHelper.translate("users_overview"),
                                   style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600, fontSize: 18), // Font weight lebih soft, ukuran proporsional
                                 ),
                                 const SizedBox(height: 4),
-                                Text(AppHelper.translate("manage_all_students_teachers_parents_staff"),
+                                Text(
+                                  AppHelper.translate("manage_all_students_teachers_parents_staff"),
                                   style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 12), // Ukuran diperhalus
                                 ),
                               ],
@@ -408,7 +411,8 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
               const Icon(EvaIcons.uploadOutline, color: Colors.white, size: 16),
               if (!isMobile) ...[
                 const SizedBox(width: 6),
-                Text(AppHelper.translate("import_label"),
+                Text(
+                  AppHelper.translate("import_label"),
                   style: body?.copyWith(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
                 ),
               ],
@@ -431,7 +435,8 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
               const Icon(EvaIcons.plus, color: Colors.white, size: 16),
               if (!isMobile) ...[
                 const SizedBox(width: 6),
-                Text(AppHelper.translate("add_user"),
+                Text(
+                  AppHelper.translate("add_user"),
                   style: body?.copyWith(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
                 ),
               ],
@@ -650,7 +655,8 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                       children: [
                         const Icon(EvaIcons.trashOutline, size: 16, color: Colors.redAccent),
                         const SizedBox(width: 10),
-                        Text(AppHelper.translate("delete_label"),
+                        Text(
+                          AppHelper.translate("delete_label"),
                           style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12, color: Colors.redAccent),
                         ),
                       ],

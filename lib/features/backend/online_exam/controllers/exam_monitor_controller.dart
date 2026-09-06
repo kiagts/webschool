@@ -521,7 +521,10 @@ class ExamMonitorController extends GetxController {
                     pw.Text(AppHelper.translate("associated_classrooms"), style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
                     pw.Text(classNames, style: pw.TextStyle(fontSize: 12)),
                     pw.SizedBox(height: 4),
-                    pw.Text(AppHelper.translate("printed_on_date", args: [currentDate.toString()]), style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+                    pw.Text(
+                      AppHelper.translate("printed_on_date", args: [currentDate.toString()]),
+                      style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
+                    ),
                   ],
                 ),
               ),
@@ -600,7 +603,8 @@ class ExamMonitorController extends GetxController {
               height: 140,
               width: 140,
               alignment: pw.Alignment.center,
-              child: pw.Text(AppHelper.translate("not_set_caps"),
+              child: pw.Text(
+                AppHelper.translate("not_set_caps"),
                 style: pw.TextStyle(fontSize: 18, color: PdfColors.red, fontWeight: pw.FontWeight.bold),
               ),
             ),

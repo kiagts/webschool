@@ -516,7 +516,8 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(color: _textSub.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
-        child: Text(AppHelper.translate("unattempted_caps"),
+        child: Text(
+          AppHelper.translate("unattempted_caps"),
           style: TextStyle(color: _textSub, fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 0.5),
         ),
       );
@@ -1020,7 +1021,8 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
                 elevation: 0,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
-              child: Text(AppHelper.translate("close_en"),
+              child: Text(
+                AppHelper.translate("close_en"),
                 style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
               ),
             ),

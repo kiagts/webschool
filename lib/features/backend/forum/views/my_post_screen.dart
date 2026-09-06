@@ -11,6 +11,7 @@ import 'package:skulhub/shared_components/backend/widget/pagination_widget.dart'
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
+
 import '../components/post_card.dart';
 import '../controllers/my_posts_controller.dart';
 

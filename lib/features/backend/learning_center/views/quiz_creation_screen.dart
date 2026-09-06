@@ -209,7 +209,7 @@ class _QuizCreationScreenState extends State<QuizCreationScreen> {
                 name: 'quiz_title',
                 controller: widget.controller.quizTitleController,
                 style: AppDecoration.inputTextStyle(context),
-                decoration: AppDecoration.muiCustomInputDecoration(context, hintText: AppHelper.translate('quiz_title').toSentenceCase()),
+                decoration: AppDecoration.customInputDecoration(context, hintText: AppHelper.translate('quiz_title').toSentenceCase()),
               ),
               SizedBox(height: 16),
               GestureDetector(
@@ -260,7 +260,7 @@ class _QuizCreationScreenState extends State<QuizCreationScreen> {
                               controller: _questionControllers[index],
                               style: AppDecoration.inputTextStyle(context),
                               maxLines: 3,
-                              decoration: AppDecoration.muiCustomInputDecoration(context, hintText: AppHelper.translate('enter_question').toSentenceCase()),
+                              decoration: AppDecoration.customInputDecoration(context, hintText: AppHelper.translate('enter_question').toSentenceCase()),
                               onChanged: (value) {
                                 _updateQuizQuestions();
                               },
@@ -303,7 +303,7 @@ class _QuizCreationScreenState extends State<QuizCreationScreen> {
                                           name: 'option_${index}_$optionIndex',
                                           controller: _optionControllers[index][optionIndex],
                                           style: AppDecoration.inputTextStyle(context),
-                                          decoration: AppDecoration.muiCustomInputDecoration(context, hintText: '${AppHelper.translate('option').toSentenceCase()} ${optionIndex + 1}'),
+                                          decoration: AppDecoration.customInputDecoration(context, hintText: '${AppHelper.translate('option').toSentenceCase()} ${optionIndex + 1}'),
                                         ),
                                       ),
                                       // Remove Option Button

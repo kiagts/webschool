@@ -75,7 +75,7 @@ class _LearningCenterSettingsScreenState extends State<LearningCenterSettingsScr
                 controller: _descriptionController,
                 maxLines: 4,
                 style: AppDecoration.inputTextStyle(context),
-                decoration: AppDecoration.muiCustomInputDecoration(
+                decoration: AppDecoration.customInputDecoration(
                   context,
                   hintText: AppHelper.translate('enter_description').toSentenceCase(),
                 ),
@@ -182,7 +182,7 @@ class _LearningCenterSettingsScreenState extends State<LearningCenterSettingsScr
                 name: 'invite_email',
                 controller: _inviteEmailController,
                 style: AppDecoration.inputTextStyle(context),
-                decoration: AppDecoration.muiCustomInputDecoration(context, hintText: AppHelper.translate('enter_email').toSentenceCase()),
+                decoration: AppDecoration.customInputDecoration(context, hintText: AppHelper.translate('enter_email').toSentenceCase()),
               ),
               SizedBox(height: kSpacing),
               DynamicButton(

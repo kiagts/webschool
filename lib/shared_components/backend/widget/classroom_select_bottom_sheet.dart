@@ -63,7 +63,8 @@ class ClassroomSelectBottomSheet extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(AppHelper.translate("switch_classroom"),
+                Text(
+                  AppHelper.translate("switch_classroom"),
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,

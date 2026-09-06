@@ -5,6 +5,7 @@ import 'package:skulhub/shared_components/backend/widget/custom_card_widget.dart
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
+
 import '../constants.dart';
 
 class ArticleCard extends StatelessWidget {

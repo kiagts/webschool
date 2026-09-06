@@ -371,7 +371,7 @@ class _QuestionGroupScreenState extends State<QuestionGroupScreen> {
           FormBuilderTextField(
             name: 'title',
             controller: controller.titleController,
-            decoration: AppDecoration.muiCustomInputDecoration(context, hintText: AppHelper.translate('title').toSentenceCase()),
+            decoration: AppDecoration.customInputDecoration(context, hintText: AppHelper.translate('title').toSentenceCase()),
             style: AppDecoration.inputTextStyle(context),
           ),
           if (isAdmin)

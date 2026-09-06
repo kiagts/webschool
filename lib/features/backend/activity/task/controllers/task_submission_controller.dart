@@ -263,7 +263,8 @@ class TaskSubmissionController extends GetxController {
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(AppHelper.translate("delete_label"),
+            child: Text(
+              AppHelper.translate("delete_label"),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.red),
             ),
           ),

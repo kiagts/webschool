@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -399,6 +400,7 @@ class FirestoreReferences extends GetxController {
   CollectionReference get publicQuestionGroupRef => _firestore.collection('question_group');
 
   // Public Content References
+  //COMPETITION
   CollectionReference get publicCompetitionRef => _firestore.collection('competitions');
   CollectionReference competitionStageRef(String competitionId) {
     return _firestore.collection('competitions').doc(competitionId).collection('stages');
@@ -419,6 +421,14 @@ class FirestoreReferences extends GetxController {
   CollectionReference competitionTeamRef(String competitionId, String stageId) {
     return _firestore.collection('competitions').doc(competitionId).collection('stages').doc(stageId).collection('teams');
   }
+
+  //COURSE
+  CollectionReference get publicCourseRef => _firestore.collection('courses');
+  CollectionReference publicCourseSectionRef(String courseId) => publicCourseRef.doc(courseId).collection('sections');
+  CollectionReference publicCourseLessonRef(String courseId) => publicCourseRef.doc(courseId).collection('lessons');
+
+  //EBOOK
+  CollectionReference get publicEbookRef => _firestore.collection('ebooks');
 
   // Referensi utama untuk koleksi Polling
   CollectionReference get pollingRef => _getSubcollectionRef('polling');

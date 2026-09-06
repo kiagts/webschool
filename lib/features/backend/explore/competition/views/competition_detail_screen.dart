@@ -1,4 +1,5 @@
 import 'dart:ui';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
@@ -10,6 +11,7 @@ import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/config/themes/app_theme.dart';
 
 import 'package:skulhub/config/routes/app_routes.dart';
+
 import 'competition_participant_management_screen.dart';
 
 import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
@@ -901,7 +903,8 @@ class _TimelineStageCard extends StatelessWidget {
                                           children: [
                                             Icon(Remix.lock_2_fill, size: 10, color: textSub),
                                             const SizedBox(width: 4),
-                                            Text(AppHelper.translate("locked_caps"),
+                                            Text(
+                                              AppHelper.translate("locked_caps"),
                                               style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, letterSpacing: 0.5, color: textSub),
                                             ),
                                           ],

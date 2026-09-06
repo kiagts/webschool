@@ -72,7 +72,8 @@ class _CompetitionTeamLobbyScreenState extends State<CompetitionTeamLobbyScreen>
           icon: const Icon(Remix.arrow_left_s_line, size: 22),
           onPressed: () => context.pop(),
         ),
-        title: Text(AppHelper.translate("squad_deployment"),
+        title: Text(
+          AppHelper.translate("squad_deployment"),
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.5, color: _isDark ? Colors.white : Colors.black87),
         ),
       ),
@@ -100,7 +101,8 @@ class _CompetitionTeamLobbyScreenState extends State<CompetitionTeamLobbyScreen>
                     const SizedBox(height: 32),
                     _buildJoinCodeSection(),
                     const SizedBox(height: 32),
-                    Text(AppHelper.translate("available_squads"),
+                    Text(
+                      AppHelper.translate("available_squads"),
                       style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).disabledColor, letterSpacing: 1.0),
                     ),
                     const SizedBox(height: 12),
@@ -130,12 +132,14 @@ class _CompetitionTeamLobbyScreenState extends State<CompetitionTeamLobbyScreen>
           child: Icon(Remix.team_line, color: _primaryColor.withOpacity(0.8), size: 28),
         ),
         const SizedBox(height: 16),
-        Text(AppHelper.translate("squad_selection"),
+        Text(
+          AppHelper.translate("squad_selection"),
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.3),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 8),
-        Text(AppHelper.translate("join_squad_code_desc"),
+        Text(
+          AppHelper.translate("join_squad_code_desc"),
           style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor, height: 1.5),
           textAlign: TextAlign.center,
         ),
@@ -154,7 +158,8 @@ class _CompetitionTeamLobbyScreenState extends State<CompetitionTeamLobbyScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(AppHelper.translate("join_via_code"),
+          Text(
+            AppHelper.translate("join_via_code"),
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w800,
@@ -245,11 +250,13 @@ class _CompetitionTeamLobbyScreenState extends State<CompetitionTeamLobbyScreen>
               children: [
                 Icon(Remix.team_line, size: 48, color: Theme.of(context).disabledColor.withOpacity(0.5)),
                 const SizedBox(height: 16),
-                Text(AppHelper.translate("no_open_squads"),
+                Text(
+                  AppHelper.translate("no_open_squads"),
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Theme.of(context).disabledColor, letterSpacing: 0.5),
                 ),
                 const SizedBox(height: 8),
-                Text(AppHelper.translate("no_squads_need_members"),
+                Text(
+                  AppHelper.translate("no_squads_need_members"),
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor, height: 1.5),
                 ),

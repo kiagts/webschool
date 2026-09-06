@@ -88,7 +88,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
                             child: FormBuilderTextField(
                               name: 'title',
                               controller: controller.titleController,
-                              decoration: AppDecoration.muiCustomInputDecoration(
+                              decoration: AppDecoration.customInputDecoration(
                                 context,
                                 labelText: '${AppHelper.translate('title').toTitleCase()}*',
                                 hintText: AppHelper.translate('title').toTitleCase(),
@@ -202,7 +202,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
       initialValue: controller.startAt.value?.toDate(),
       inputType: InputType.both,
       format: DateFormat('dd MMM yyyy, HH:mm'),
-      decoration: AppDecoration.muiCustomInputDecoration(
+      decoration: AppDecoration.customInputDecoration(
         context,
         labelText: '${AppHelper.translate('start_at').toTitleCase()}*',
         hintText: AppHelper.translate('select_start_at').toSentenceCase(),
@@ -226,7 +226,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
       initialValue: controller.endAt.value?.toDate(),
       inputType: InputType.both,
       format: DateFormat('dd MMM yyyy, HH:mm'),
-      decoration: AppDecoration.muiCustomInputDecoration(
+      decoration: AppDecoration.customInputDecoration(
         context,
         labelText: '${AppHelper.translate('end_at').toTitleCase()}*',
         hintText: AppHelper.translate('select_end_at').toSentenceCase(),

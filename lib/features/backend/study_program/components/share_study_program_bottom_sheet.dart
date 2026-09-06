@@ -1,6 +1,6 @@
 // share_study_program_bottom_sheet.dart
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
@@ -258,7 +258,8 @@ class _ShareStudyProgramBottomSheetState extends State<ShareStudyProgramBottomSh
           const SizedBox(height: 16),
 
           // 3. Pilih Kelas
-          Text(AppHelper.translate("taught_classes"),
+          Text(
+            AppHelper.translate("taught_classes"),
             style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: theme.disabledColor),
           ),
           const SizedBox(height: 8),
@@ -338,7 +339,8 @@ class _ShareStudyProgramBottomSheetState extends State<ShareStudyProgramBottomSh
                     },
               backgroundColor: theme.primaryColor,
               borderRadius: BorderRadius.circular(10),
-              builder: (isHovered) => Text(AppHelper.translate("share_now"),
+              builder: (isHovered) => Text(
+                AppHelper.translate("share_now"),
                 style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
               ),
             ),

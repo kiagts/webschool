@@ -327,7 +327,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(AppHelper.translate("location_label"),
+                Text(
+                  AppHelper.translate("location_label"),
                   style: TextStyle(color: _textSub, fontWeight: FontWeight.w600, letterSpacing: 0.5, fontSize: 10),
                 ),
                 const SizedBox(height: 4),
@@ -335,7 +336,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                   event.isPolygon ? "Designated Area" : "Radius Location",
                   style: TextStyle(color: _textMain, fontWeight: FontWeight.w500, fontSize: 12), // Font w500 agar lebih tipis
                 ),
-                Text(AppHelper.translate("tap_to_view_on_map"),
+                Text(
+                  AppHelper.translate("tap_to_view_on_map"),
                   style: TextStyle(color: _emeraldSoft, fontWeight: FontWeight.w400, fontSize: 11),
                 ),
               ],
@@ -356,7 +358,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             children: [
               Icon(Remix.file_text_line, size: 16, color: _textMain),
               const SizedBox(width: 8),
-              Text(AppHelper.translate("about_event"),
+              Text(
+                AppHelper.translate("about_event"),
                 style: TextStyle(color: _textMain, fontWeight: FontWeight.w500, fontSize: 13),
               ),
             ],
@@ -396,11 +399,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(AppHelper.translate("attendance_label"),
+                Text(
+                  AppHelper.translate("attendance_label"),
                   style: TextStyle(color: _emeraldSoft.withOpacity(0.8), fontSize: 9, fontWeight: FontWeight.w600, letterSpacing: 0.5),
                 ),
                 const SizedBox(height: 2),
-                Text(AppHelper.translate("check_in_is_enabled"),
+                Text(
+                  AppHelper.translate("check_in_is_enabled"),
                   style: TextStyle(color: _emeraldSoft, fontWeight: FontWeight.w500, fontSize: 12),
                 ),
               ],

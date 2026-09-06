@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -238,7 +239,8 @@ class _FacultyManagementScreenState extends State<FacultyManagementScreen> {
               const Icon(EvaIcons.plus, color: Colors.white, size: 16),
               if (!isMobile) ...[
                 const SizedBox(width: 6),
-                Text(AppHelper.translate("add_faculty"),
+                Text(
+                  AppHelper.translate("add_faculty"),
                   style: body?.copyWith(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
                 ),
               ],
@@ -411,7 +413,8 @@ class _FacultyManagementScreenState extends State<FacultyManagementScreen> {
                           children: [
                             const Icon(EvaIcons.trashOutline, size: 16, color: Colors.redAccent),
                             const SizedBox(width: 10),
-                            Text(AppHelper.translate("delete_label"),
+                            Text(
+                              AppHelper.translate("delete_label"),
                               style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12, color: Colors.redAccent),
                             ),
                           ],

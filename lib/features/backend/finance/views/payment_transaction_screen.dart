@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -128,11 +129,13 @@ class _PaymentTransactionScreenState extends State<PaymentTransactionScreen> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(AppHelper.translate("transactions_overview"),
+                            Text(
+                              AppHelper.translate("transactions_overview"),
                               style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, fontSize: 20),
                             ),
                             const SizedBox(height: 4),
-                            Text(AppHelper.translate("monitor_verify_student_payments"),
+                            Text(
+                              AppHelper.translate("monitor_verify_student_payments"),
                               style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 13),
                             ),
                           ],
@@ -277,7 +280,8 @@ class _PaymentTransactionScreenState extends State<PaymentTransactionScreen> {
                 child: Icon(EvaIcons.swapOutline, size: 48, color: Theme.of(context).primaryColor.withOpacity(0.5)),
               ),
               const SizedBox(height: 16),
-              Text(AppHelper.translate("no_transactions_found"),
+              Text(
+                AppHelper.translate("no_transactions_found"),
                 style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
               ),
             ],
@@ -408,7 +412,8 @@ class _PaymentTransactionScreenState extends State<PaymentTransactionScreen> {
                           children: [
                             Icon(Icons.info_outline, size: 10, color: Colors.orange[800]),
                             const SizedBox(width: 4),
-                            Text(AppHelper.translate("needs_review"),
+                            Text(
+                              AppHelper.translate("needs_review"),
                               style: TextStyle(fontSize: 9, color: Colors.orange[800], fontWeight: FontWeight.bold),
                             ),
                           ],
@@ -563,7 +568,8 @@ class _PaymentTransactionScreenState extends State<PaymentTransactionScreen> {
                             children: [
                               const Icon(Remix.check_line, size: 18, color: Colors.green),
                               const SizedBox(width: 10),
-                              Text(AppHelper.translate("approve"),
+                              Text(
+                                AppHelper.translate("approve"),
                                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.green),
                               ),
                             ],
@@ -575,7 +581,8 @@ class _PaymentTransactionScreenState extends State<PaymentTransactionScreen> {
                             children: [
                               const Icon(Remix.close_line, size: 18, color: Colors.redAccent),
                               const SizedBox(width: 10),
-                              Text(AppHelper.translate("reject"),
+                              Text(
+                                AppHelper.translate("reject"),
                                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.redAccent),
                               ),
                             ],

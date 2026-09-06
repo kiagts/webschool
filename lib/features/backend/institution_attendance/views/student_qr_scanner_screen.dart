@@ -79,7 +79,8 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
         onPressed: () => context.pop(),
         icon: const Icon(Remix.arrow_left_s_line, size: 22),
       ),
-      title: Text(AppHelper.translate("choose_attendance_schedule"),
+      title: Text(
+        AppHelper.translate("choose_attendance_schedule"),
         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textSub, letterSpacing: 1.2),
       ),
     );
@@ -532,7 +533,8 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
                   children: [
                     const LoadingAnimationWidget(),
                     const SizedBox(height: 20),
-                    Text(AppHelper.translate("verifying"),
+                    Text(
+                      AppHelper.translate("verifying"),
                       style: TextStyle(color: Colors.white.withOpacity(0.9), fontWeight: FontWeight.bold, fontSize: 15),
                     ),
                   ],

@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:easy_sticky_header/easy_sticky_header.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
@@ -14,11 +15,14 @@ import 'package:skulhub/shared_components/backend/widget/loading_animation_widge
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
+
 import '../../../../../utils/services/app_service.dart';
 import '../../../institution_attendance/components/scanner_launcher_bottom_sheet.dart';
 import '../../announcement_tile_component.dart';
 import '../../polling_tile_component.dart';
+
 import 'package:skulhub/controller/institution_setting_controller.dart';
+
 import '../components/today_attendance_overview_card.dart';
 import '../controllers/admin_dashboard_controller.dart';
 
@@ -134,7 +138,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(AppHelper.translate("dashboard_overview"),
+        Text(
+          AppHelper.translate("dashboard_overview"),
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w600,
@@ -143,7 +148,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
         ),
         const SizedBox(height: 4),
-        Text(AppHelper.translate("monitor_institution_activities"),
+        Text(
+          AppHelper.translate("monitor_institution_activities"),
           style: TextStyle(fontSize: 12, color: theme.disabledColor, height: 1.4),
         ),
       ],
@@ -385,7 +391,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 children: [
                   Icon(Remix.time_line, color: softAccent, size: 10),
                   const SizedBox(width: 4),
-                  Text(AppHelper.translate("system_time_label"),
+                  Text(
+                    AppHelper.translate("system_time_label"),
                     style: TextStyle(color: softAccent, fontSize: 9, fontWeight: FontWeight.w600, letterSpacing: 0.5),
                   ),
                 ],
@@ -429,7 +436,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             children: [
               Icon(Remix.qr_scan_2_line, color: softAccent, size: 14),
               const SizedBox(width: 6),
-              Text(AppHelper.translate("open_attendance"),
+              Text(
+                AppHelper.translate("open_attendance"),
                 style: TextStyle(color: softAccent, fontWeight: FontWeight.w500, fontSize: 11),
               ),
             ],
@@ -458,7 +466,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(AppHelper.translate("quick_menu"),
+            Text(
+              AppHelper.translate("quick_menu"),
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
             ),
             const SizedBox(height: 12),
@@ -627,7 +636,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(AppHelper.translate("student_demographics"),
+          Text(
+            AppHelper.translate("student_demographics"),
             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
           ),
           const SizedBox(height: 16),
@@ -724,7 +734,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(AppHelper.translate("admission_behaviour"),
+          Text(
+            AppHelper.translate("admission_behaviour"),
             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
           ),
           const SizedBox(height: 16),
@@ -802,7 +813,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(AppHelper.translate("daily_present_by_class"),
+              Text(
+                AppHelper.translate("daily_present_by_class"),
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
               ),
               Obx(() {
@@ -925,7 +937,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(AppHelper.translate("monthly_accumulation"),
+              Text(
+                AppHelper.translate("monthly_accumulation"),
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
               ),
               Obx(() {
@@ -1041,7 +1054,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(AppHelper.translate("daily_attendance_stack"),
+              Text(
+                AppHelper.translate("daily_attendance_stack"),
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
               ),
               Obx(() {
@@ -1216,7 +1230,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(AppHelper.translate("academic_calendar"),
+              Text(
+                AppHelper.translate("academic_calendar"),
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
               ),
               const Icon(Remix.calendar_2_line, color: Color(0xFF6C91F2), size: 14),
@@ -1412,7 +1427,8 @@ class _MoreMenuSheetState extends State<_MoreMenuSheet> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(AppHelper.translate("all_menus"),
+              Text(
+                AppHelper.translate("all_menus"),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface),
               ),
               TextButton.icon(

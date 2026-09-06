@@ -68,7 +68,7 @@ class _StudyYearFormScreenState extends State<StudyYearFormScreen> {
                       FormBuilderTextField(
                         name: 'name',
                         controller: controller.nameController,
-                        decoration: AppDecoration.muiCustomInputDecoration(
+                        decoration: AppDecoration.customInputDecoration(
                           context,
                           hintText: AppHelper.translate('study_year_name').toTitleCase(),
                           prefixIcon: Icon(

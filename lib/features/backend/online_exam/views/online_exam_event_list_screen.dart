@@ -1,5 +1,6 @@
 import 'dart:async';
-import 'package:flutter/cupertino.dart';
+
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:get/get.dart';
@@ -104,7 +105,8 @@ class _OnlineExamEventListScreenState extends State<OnlineExamEventListScreen> {
     return Scaffold(
       backgroundColor: scaffoldBg,
       appBar: AppBar(
-        title: Text(AppHelper.translate("exam_events_overview"),
+        title: Text(
+          AppHelper.translate("exam_events_overview"),
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.5),
         ),
         elevation: 0,
@@ -152,7 +154,8 @@ class _OnlineExamEventListScreenState extends State<OnlineExamEventListScreen> {
                                     Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Text(AppHelper.translate("event_list"),
+                                        Text(
+                                          AppHelper.translate("event_list"),
                                           style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: textMain),
                                         ),
                                         const SizedBox(height: 4),
@@ -256,7 +259,8 @@ class _OnlineExamEventListScreenState extends State<OnlineExamEventListScreen> {
           const Icon(Remix.add_line, color: Colors.white, size: 16),
           if (!isMobile) ...[
             const SizedBox(width: 6),
-            Text(AppHelper.translate("new_event"),
+            Text(
+              AppHelper.translate("new_event"),
               style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
             ),
           ],
@@ -280,7 +284,8 @@ class _OnlineExamEventListScreenState extends State<OnlineExamEventListScreen> {
                 child: Icon(Remix.calendar_event_line, size: 48, color: Theme.of(context).primaryColor.withOpacity(0.4)),
               ),
               const SizedBox(height: 16),
-              Text(AppHelper.translate("no_exam_events_found"),
+              Text(
+                AppHelper.translate("no_exam_events_found"),
                 style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
               ),
             ],
@@ -626,7 +631,8 @@ class _OnlineExamEventListScreenState extends State<OnlineExamEventListScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(AppHelper.translate("dates_label"),
+                      Text(
+                        AppHelper.translate("dates_label"),
                         style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: onSurface.withOpacity(0.4), letterSpacing: 1),
                       ),
                       const SizedBox(height: 4),
@@ -642,7 +648,8 @@ class _OnlineExamEventListScreenState extends State<OnlineExamEventListScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(AppHelper.translate("status_label"),
+                    Text(
+                      AppHelper.translate("status_label"),
                       style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: onSurface.withOpacity(0.4), letterSpacing: 1),
                     ),
                     const SizedBox(height: 4),

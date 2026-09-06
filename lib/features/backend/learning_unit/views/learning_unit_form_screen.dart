@@ -1,5 +1,5 @@
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:form_builder_validators/form_builder_validators.dart';
@@ -78,7 +78,7 @@ class _LearningUnitFormScreenState extends State<LearningUnitFormScreen> {
             maxLines: maxLines,
             style: AppDecoration.inputTextStyle(context),
             validator: validator,
-            decoration: AppDecoration.muiCustomInputDecoration(
+            decoration: AppDecoration.customInputDecoration(
               context,
               hintText: hint ?? '${AppHelper.translate('enter')} $title...',
               borderRadius: 8,

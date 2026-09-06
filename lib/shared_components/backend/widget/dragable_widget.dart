@@ -5,12 +5,7 @@ import 'package:flutter/material.dart';
 enum SlideDirection { left, right }
 
 class DragableWidget extends StatefulWidget {
-  const DragableWidget(
-      {super.key,
-      required this.child,
-      this.onSlideOut,
-      this.onPressed,
-      required this.isEnableDrag});
+  const DragableWidget({super.key, required this.child, this.onSlideOut, this.onPressed, required this.isEnableDrag});
 
   final Widget child;
   final ValueChanged<SlideDirection>? onSlideOut;
@@ -21,8 +16,7 @@ class DragableWidget extends StatefulWidget {
   State<DragableWidget> createState() => _DragableWidgetState();
 }
 
-class _DragableWidgetState extends State<DragableWidget>
-    with SingleTickerProviderStateMixin {
+class _DragableWidgetState extends State<DragableWidget> with SingleTickerProviderStateMixin {
   late AnimationController restoreController;
   late Size screenSize;
 
@@ -62,8 +56,8 @@ class _DragableWidgetState extends State<DragableWidget>
     }
     final velocityX = details.velocity.pixelsPerSecond.dx;
     final positionX = currentPosition.dx;
-// Here we made a mistake, look if we slide a bit it called it
-// Now perfect
+    // Here we made a mistake, look if we slide a bit it called it
+    // Now perfect
     if (velocityX < -1000 || positionX < -outSizeLimit) {
       itWasMadeSlide = widget.onSlideOut != null;
       widget.onSlideOut?.call(SlideDirection.left);
@@ -88,8 +82,7 @@ class _DragableWidgetState extends State<DragableWidget>
   // We need one more thing, that is the current potision of the card while move
   // Now we know the current position of the card while we move it
   Offset get currentPosition {
-    final renderBox =
-        _widgetKey.currentContext?.findRenderObject() as RenderBox?;
+    final renderBox = _widgetKey.currentContext?.findRenderObject() as RenderBox?;
     return renderBox?.localToGlobal(Offset.zero) ?? Offset.zero;
   }
 
@@ -97,23 +90,17 @@ class _DragableWidgetState extends State<DragableWidget>
     return currentPosition.dx < 0
         ? (pi * 0.2) * currentPosition.dx / size.width
         : currentPosition.dx + size.width > screenSize.width
-            ? (pi * 0.2) *
-                (currentPosition.dx + size.width - screenSize.width) /
-                size.width
-            : 0;
+        ? (pi * 0.2) * (currentPosition.dx + size.width - screenSize.width) / size.width
+        : 0;
   }
 
   void getChildSize() {
-    size =
-        (_widgetKey.currentContext?.findRenderObject() as RenderBox?)?.size ??
-            Size.zero;
+    size = (_widgetKey.currentContext?.findRenderObject() as RenderBox?)?.size ?? Size.zero;
   }
 
   @override
   void initState() {
-    restoreController =
-        AnimationController(vsync: this, duration: kThemeAnimationDuration)
-          ..addListener(restoreAnimationListener);
+    restoreController = AnimationController(vsync: this, duration: kThemeAnimationDuration)..addListener(restoreAnimationListener);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       screenSize = MediaQuery.of(context).size;
       getChildSize();

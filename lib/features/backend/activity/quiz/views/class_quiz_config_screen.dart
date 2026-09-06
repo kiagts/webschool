@@ -85,7 +85,7 @@ class _ClassQuizConfigScreenState extends State<ClassQuizConfigScreen> {
             name: name,
             initialValue: initialValue,
             inputType: InputType.both,
-            decoration: AppDecoration.muiCustomInputDecoration(
+            decoration: AppDecoration.customInputDecoration(
               context,
               hintText: hintText,
               borderRadius: 8,

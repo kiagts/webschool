@@ -124,7 +124,8 @@ class _ClassroomPickerDialogState extends State<ClassroomPickerDialog> {
                         children: [
                           Icon(EvaIcons.inboxOutline, size: 48, color: Theme.of(context).dividerColor),
                           const SizedBox(height: 16),
-                          Text(AppHelper.translate("empty_class"),
+                          Text(
+                            AppHelper.translate("empty_class"),
                             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Theme.of(context).colorScheme.onSurface),
                           ),
                           const SizedBox(height: 8),

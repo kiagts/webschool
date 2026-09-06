@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/models/user/badge_model.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+
 import '../../main.dart';
 
 class GamificationService extends GetxService {

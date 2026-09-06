@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -184,7 +185,8 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
           icon: const Icon(Remix.arrow_left_s_line, size: 22),
           onPressed: () => context.pop(),
         ),
-        title: Text(AppHelper.translate("mission_hub"),
+        title: Text(
+          AppHelper.translate("mission_hub"),
           style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain, letterSpacing: 1.0),
         ),
         actions: [
@@ -396,7 +398,8 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
           _buildArenaCardWrapper(),
           _buildArenaVSPanel(),
 
-          Text(AppHelper.translate("mission_objective"),
+          Text(
+            AppHelper.translate("mission_objective"),
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _textMain),
           ),
           const SizedBox(height: 12),
@@ -483,11 +486,13 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(AppHelper.translate("status_standby"),
+                          Text(
+                            AppHelper.translate("status_standby"),
                             style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Theme.of(context).disabledColor),
                           ),
                           const SizedBox(height: 4),
-                          Text(AppHelper.translate("waiting_arena_allocation"),
+                          Text(
+                            AppHelper.translate("waiting_arena_allocation"),
                             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
                           ),
                         ],
@@ -499,7 +504,8 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                           decoration: BoxDecoration(color: AppTheme.orange.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
-                          child: Text(AppHelper.translate("waiting_for_leader"),
+                          child: Text(
+                            AppHelper.translate("waiting_for_leader"),
                             style: TextStyle(fontSize: 10, color: AppTheme.orange, fontWeight: FontWeight.w600),
                           ),
                         )
@@ -559,7 +565,8 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(AppHelper.translate("arena_active"),
+                        Text(
+                          AppHelper.translate("arena_active"),
                           style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppTheme.red),
                         ),
                         const SizedBox(height: 4),
@@ -667,7 +674,8 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                               myScore.toStringAsFixed(myScore.truncateToDouble() == myScore ? 0 : 1),
                               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: _isDark ? Colors.white : Colors.black87),
                             ),
-                            Text(AppHelper.translate("pts_caps"),
+                            Text(
+                              AppHelper.translate("pts_caps"),
                               style: TextStyle(fontSize: 9, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
                             ),
                           ],
@@ -684,7 +692,8 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                           boxShadow: [BoxShadow(color: statusColor.withOpacity(0.2), blurRadius: 10)],
                         ),
                         child: Center(
-                          child: Text(AppHelper.translate("vs_label"),
+                          child: Text(
+                            AppHelper.translate("vs_label"),
                             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: statusColor, fontStyle: FontStyle.italic),
                           ),
                         ),
@@ -705,7 +714,8 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                               oppScore.toStringAsFixed(oppScore.truncateToDouble() == oppScore ? 0 : 1),
                               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: _isDark ? Colors.white : Colors.black87),
                             ),
-                            Text(AppHelper.translate("pts_caps"),
+                            Text(
+                              AppHelper.translate("pts_caps"),
                               style: TextStyle(fontSize: 9, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
                             ),
                           ],
@@ -781,11 +791,13 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(AppHelper.translate("status_lone_wolf"),
+                          Text(
+                            AppHelper.translate("status_lone_wolf"),
                             style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Theme.of(context).disabledColor),
                           ),
                           const SizedBox(height: 4),
-                          Text(AppHelper.translate("not_joined_squad"),
+                          Text(
+                            AppHelper.translate("not_joined_squad"),
                             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
                           ),
                         ],
@@ -860,7 +872,8 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                                 overflow: TextOverflow.ellipsis,
                               ),
                               const SizedBox(height: 2),
-                              Text(AppHelper.translate("active_squad_operation"),
+                              Text(
+                                AppHelper.translate("active_squad_operation"),
                                 style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
                               ),
                             ],
@@ -887,7 +900,8 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(AppHelper.translate("invite_code_leader"),
+                                Text(
+                                  AppHelper.translate("invite_code_leader"),
                                   style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: _textMain.withOpacity(0.4)),
                                 ),
                                 const SizedBox(height: 2),
@@ -926,7 +940,8 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(AppHelper.translate("squad_members"),
+                            Text(
+                              AppHelper.translate("squad_members"),
                               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _textMain),
                             ),
                             Text(
@@ -972,7 +987,8 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                                       children: [
                                         Icon(Remix.vip_crown_fill, size: 10, color: AppTheme.orange),
                                         const SizedBox(width: 4),
-                                        Text(AppHelper.translate("leader_caps"),
+                                        Text(
+                                          AppHelper.translate("leader_caps"),
                                           style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppTheme.orange),
                                         ),
                                       ],
@@ -1088,7 +1104,8 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(AppHelper.translate("tactical_parameters"),
+        Text(
+          AppHelper.translate("tactical_parameters"),
           style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
         ),
         const SizedBox(height: 12),
@@ -1437,7 +1454,8 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
               const SizedBox(height: 24),
               Align(
                 alignment: Alignment.centerLeft,
-                child: Text(AppHelper.translate("squad_performance_stats"),
+                child: Text(
+                  AppHelper.translate("squad_performance_stats"),
                   style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Theme.of(context).disabledColor),
                 ),
               ),
@@ -1448,7 +1466,8 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
               const SizedBox(height: 24),
               Align(
                 alignment: Alignment.centerLeft,
-                child: Text(AppHelper.translate("arena_combatants"),
+                child: Text(
+                  AppHelper.translate("arena_combatants"),
                   style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Theme.of(context).disabledColor),
                 ),
               ),
@@ -1506,7 +1525,8 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(color: primaryColor, borderRadius: BorderRadius.circular(4)),
-                    child: Text(AppHelper.translate("you_caps"),
+                    child: Text(
+                      AppHelper.translate("you_caps"),
                       style: TextStyle(fontSize: 8, fontWeight: FontWeight.w700, color: Colors.white),
                     ),
                   ),

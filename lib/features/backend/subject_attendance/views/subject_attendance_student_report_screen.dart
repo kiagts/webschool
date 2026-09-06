@@ -323,7 +323,8 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(AppHelper.translate("student_attendance_report"),
+              Text(
+                AppHelper.translate("student_attendance_report"),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
               ),
               const SizedBox(height: 2),
@@ -383,7 +384,8 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                     children: [
                       controller.isExporting.value ? const SizedBox(width: 14, height: 14, child: LoadingAnimationWidget()) : const Icon(Remix.file_excel_2_fill, size: 14, color: Colors.white),
                       const SizedBox(width: 6),
-                      Text(AppHelper.translate("export_label"),
+                      Text(
+                        AppHelper.translate("export_label"),
                         style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 0.3),
                       ),
                     ],
@@ -401,7 +403,8 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(AppHelper.translate("student_attendance"),
+        Text(
+          AppHelper.translate("student_attendance"),
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
         ),
         const SizedBox(height: 2),
@@ -665,7 +668,8 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                     "${percentage.toInt()}%",
                     style: TextStyle(fontSize: isMobile ? 13 : 16, fontWeight: FontWeight.w700, color: _successSoft),
                   ),
-                  Text(AppHelper.translate("present_label_id"),
+                  Text(
+                    AppHelper.translate("present_label_id"),
                     style: TextStyle(fontSize: isMobile ? 8 : 10, fontWeight: FontWeight.w600, color: theme.disabledColor),
                   ),
                 ],
@@ -678,7 +682,8 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(AppHelper.translate("distribution_label"),
+                Text(
+                  AppHelper.translate("distribution_label"),
                   style: TextStyle(fontSize: isMobile ? 11 : 12, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface.withOpacity(0.8)),
                 ),
                 SizedBox(height: isMobile ? 8 : 12),
@@ -816,7 +821,8 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                         SizedBox(
                           width: 80,
                           child: Center(
-                            child: Text(AppHelper.translate("trend_label"),
+                            child: Text(
+                              AppHelper.translate("trend_label"),
                               style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: theme.disabledColor, letterSpacing: 0.8),
                             ),
                           ),
@@ -1056,7 +1062,8 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                               const SizedBox(height: 4),
                               Row(
                                 children: [
-                                  Text(AppHelper.translate("trend_label"),
+                                  Text(
+                                    AppHelper.translate("trend_label"),
                                     style: TextStyle(fontSize: 8, fontWeight: FontWeight.w600, color: Theme.of(context).disabledColor),
                                   ),
                                   const SizedBox(width: 6),

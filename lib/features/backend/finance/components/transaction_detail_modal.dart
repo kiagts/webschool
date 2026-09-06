@@ -166,7 +166,8 @@ class _TransactionDetailModalState extends State<TransactionDetailModal> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(AppHelper.translate("transaction_details_title"),
+                        Text(
+                          AppHelper.translate("transaction_details_title"),
                           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                         ),
                         Text(
@@ -334,7 +335,8 @@ class _TransactionDetailModalState extends State<TransactionDetailModal> {
                                 ),
                               )
                             else
-                              Text(AppHelper.translate("no_proof_attached"),
+                              Text(
+                                AppHelper.translate("no_proof_attached"),
                                 style: TextStyle(color: Colors.grey, fontStyle: FontStyle.italic),
                               ),
                           ],

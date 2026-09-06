@@ -194,13 +194,15 @@ class _OfflinePaymentScreenState extends State<OfflinePaymentScreen> {
 
                   const SizedBox(height: 24),
 
-                  Text(AppHelper.translate("secure_payment_voucher"),
+                  Text(
+                    AppHelper.translate("secure_payment_voucher"),
                     style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                   ),
 
                   const SizedBox(height: 12),
 
-                  Text(AppHelper.translate("generate_official_receipt_ensure_details"),
+                  Text(
+                    AppHelper.translate("generate_official_receipt_ensure_details"),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.grey[600], fontSize: 13),
                   ),
@@ -209,7 +211,8 @@ class _OfflinePaymentScreenState extends State<OfflinePaymentScreen> {
                   _buildDashedDivider(context, isDark),
                   const SizedBox(height: 32),
 
-                  Text(AppHelper.translate("total_due_caps"),
+                  Text(
+                    AppHelper.translate("total_due_caps"),
                     style: TextStyle(color: Colors.grey[600], fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.2),
                   ),
                   const SizedBox(height: 8),
@@ -226,7 +229,8 @@ class _OfflinePaymentScreenState extends State<OfflinePaymentScreen> {
 
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: Text(AppHelper.translate("payer_details"),
+                    child: Text(
+                      AppHelper.translate("payer_details"),
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
@@ -264,7 +268,8 @@ class _OfflinePaymentScreenState extends State<OfflinePaymentScreen> {
                               children: [
                                 Icon(Icons.lock_outline, color: Colors.white, size: 20),
                                 SizedBox(width: 8),
-                                Text(AppHelper.translate("download_official_receipt"),
+                                Text(
+                                  AppHelper.translate("download_official_receipt"),
                                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
                                 ),
                               ],

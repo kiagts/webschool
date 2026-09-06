@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
@@ -245,7 +245,8 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                   () => Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(AppHelper.translate("manage_pool"),
+                      Text(
+                        AppHelper.translate("manage_pool"),
                         style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: textMain),
                       ),
                       const SizedBox(height: 2),
@@ -420,7 +421,8 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     side: BorderSide(color: borderColor),
                   ),
-                  child: Text(AppHelper.translate("cancel"),
+                  child: Text(
+                    AppHelper.translate("cancel"),
                     style: TextStyle(color: textSub, fontWeight: FontWeight.w600, fontSize: 12),
                   ),
                 ),
@@ -928,7 +930,8 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(AppHelper.translate("assigned_staff"),
+                      Text(
+                        AppHelper.translate("assigned_staff"),
                         style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontWeight: FontWeight.w600, letterSpacing: 0.5),
                       ),
                       const SizedBox(height: 4),
@@ -947,7 +950,8 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                 Center(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 24),
-                    child: Text(AppHelper.translate("no_roles_assigned"),
+                    child: Text(
+                      AppHelper.translate("no_roles_assigned"),
                       style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontStyle: FontStyle.italic),
                     ),
                   ),
@@ -984,7 +988,10 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
           ...ids.map(
             (id) => Padding(
               padding: const EdgeInsets.only(bottom: 6, left: 22),
-              child: Text(AppHelper.translate("teacher_name_bullet", args: [controller.getTeacherName(id).toString()]), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+              child: Text(
+                AppHelper.translate("teacher_name_bullet", args: [controller.getTeacherName(id).toString()]),
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+              ),
             ),
           ),
         ],
@@ -1022,7 +1029,8 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
             title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(AppHelper.translate("configure_class_roles"),
+                Text(
+                  AppHelper.translate("configure_class_roles"),
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontWeight: FontWeight.w500),
                 ),
                 const SizedBox(height: 4),
@@ -1037,7 +1045,8 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const SizedBox(height: 12),
-                    Text(AppHelper.translate("schedule_override"),
+                    Text(
+                      AppHelper.translate("schedule_override"),
                       style: TextStyle(fontSize: 10, letterSpacing: 0.8, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
                     ),
                     const SizedBox(height: 10),
@@ -1168,7 +1177,8 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                   controller.removeClassConfig(classId);
                   Navigator.pop(context);
                 },
-                child: Text(AppHelper.translate("reset_label"),
+                child: Text(
+                  AppHelper.translate("reset_label"),
                   style: TextStyle(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.w600, fontSize: 13),
                 ),
               ),

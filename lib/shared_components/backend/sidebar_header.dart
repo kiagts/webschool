@@ -100,7 +100,8 @@ class SidebarHeader extends StatelessWidget {
                     decoration: const BoxDecoration(color: Color(0xFF38ef7d), shape: BoxShape.circle),
                   ),
                   const SizedBox(width: 4),
-                  Text(AppHelper.translate("active_caps"),
+                  Text(
+                    AppHelper.translate("active_caps"),
                     style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Color(0xFF38ef7d), letterSpacing: 0.5),
                   ),
                 ],
@@ -113,7 +114,8 @@ class SidebarHeader extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(AppHelper.translate("semester_progress"),
+                Text(
+                  AppHelper.translate("semester_progress"),
                   style: TextStyle(
                     fontSize: 8.5,
                     fontWeight: FontWeight.w800,

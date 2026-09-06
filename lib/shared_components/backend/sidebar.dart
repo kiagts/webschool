@@ -14,6 +14,7 @@ import 'package:skulhub/models/setting/institution_setting_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
+
 import 'sidebar_header.dart';
 
 class _NavItemData {
@@ -253,7 +254,8 @@ class _SidebarState extends State<Sidebar> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(AppHelper.translate("plan_and_billing"),
+                      Text(
+                        AppHelper.translate("plan_and_billing"),
                         style: TextStyle(
                           fontSize: 9,
                           color: textInactive.withOpacity(0.7),

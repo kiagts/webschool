@@ -5,6 +5,7 @@ import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/models/marketplace/competition/stage_room_model.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+
 // 🔹 Sesuaikan path controller di bawah ini jika diperlukan:
 import '../controllers/matchmaking_controller.dart';
 
@@ -89,7 +90,8 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
               const SizedBox(height: 32),
 
               // 🔹 Judul
-              Text(AppHelper.translate("live_matchmaking"),
+              Text(
+                AppHelper.translate("live_matchmaking"),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: isDark ? Colors.white : Colors.black87, letterSpacing: 1.5),
               ),
               const SizedBox(height: 12),
@@ -121,7 +123,8 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
                         style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: primaryColor),
                       ),
                       const SizedBox(width: 8),
-                      Text(AppHelper.translate("operatives_caps"),
+                      Text(
+                        AppHelper.translate("operatives_caps"),
                         style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Theme.of(context).disabledColor),
                       ),
                     ],

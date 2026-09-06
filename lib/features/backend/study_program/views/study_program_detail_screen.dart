@@ -18,8 +18,10 @@ import 'package:skulhub/shared_components/unauthorized_widget.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+
 import '../../../../models/curriculum/curriculum_entity.dart';
 import '../controllers/study_program_detail_controller.dart';
+
 import 'package:intl/intl.dart';
 import 'package:percent_indicator/circular_percent_indicator.dart';
 

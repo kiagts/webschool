@@ -1,5 +1,6 @@
 import 'dart:async';
-import 'package:flutter/cupertino.dart';
+
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
@@ -78,7 +79,8 @@ class _OnlineExamListScreenState extends State<OnlineExamListScreen> {
       appBar: AppBar(
         title: Column(
           children: [
-            Text(AppHelper.translate("exams_list"),
+            Text(
+              AppHelper.translate("exams_list"),
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.5),
             ),
             if (widget.eventTitle != null) ...[
@@ -139,7 +141,8 @@ class _OnlineExamListScreenState extends State<OnlineExamListScreen> {
                                     Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Text(AppHelper.translate("manage_exams"),
+                                        Text(
+                                          AppHelper.translate("manage_exams"),
                                           style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: textMain),
                                         ),
                                         const SizedBox(height: 4),
@@ -220,11 +223,13 @@ class _OnlineExamListScreenState extends State<OnlineExamListScreen> {
             child: Icon(Remix.inbox_line, size: 48, color: Theme.of(context).primaryColor.withOpacity(0.4)),
           ),
           const SizedBox(height: 16),
-          Text(AppHelper.translate("no_exams_found"),
+          Text(
+            AppHelper.translate("no_exams_found"),
             style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: textMain),
           ),
           const SizedBox(height: 4),
-          Text(AppHelper.translate("create_first_exam_to_start"),
+          Text(
+            AppHelper.translate("create_first_exam_to_start"),
             style: TextStyle(fontSize: 12, color: textSub),
           ),
           const SizedBox(height: 80),
@@ -291,7 +296,8 @@ class _OnlineExamListScreenState extends State<OnlineExamListScreen> {
           const Icon(Remix.add_line, color: Colors.white, size: 16),
           if (!isMobile) ...[
             const SizedBox(width: 6),
-            Text(AppHelper.translate("add_exam"),
+            Text(
+              AppHelper.translate("add_exam"),
               style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
             ),
           ],

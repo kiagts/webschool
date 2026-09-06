@@ -1,5 +1,6 @@
 // screens/finance/institution_invoice_management_screen.dart
 import 'dart:async';
+
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -20,6 +21,7 @@ import 'package:badges/badges.dart' as badges;
 
 import '../components/classroom_picker_dialog.dart';
 import '../controllers/institution_invoice_list_controller.dart';
+
 import 'package:skulhub/utils/ui/app_dialog.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
@@ -129,11 +131,13 @@ class _InstitutionInvoiceManagementScreenState extends State<InstitutionInvoiceM
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(AppHelper.translate("invoices_overview"),
+                            Text(
+                              AppHelper.translate("invoices_overview"),
                               style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, fontSize: 20),
                             ),
                             const SizedBox(height: 4),
-                            Text(AppHelper.translate("manage_all_institutional_bills"),
+                            Text(
+                              AppHelper.translate("manage_all_institutional_bills"),
                               style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 13),
                             ),
                           ],
@@ -554,7 +558,8 @@ class _InstitutionInvoiceManagementScreenState extends State<InstitutionInvoiceM
                           children: [
                             const Icon(Remix.delete_bin_line, size: 18, color: Colors.redAccent),
                             const SizedBox(width: 10),
-                            Text(AppHelper.translate("delete_label"),
+                            Text(
+                              AppHelper.translate("delete_label"),
                               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.redAccent),
                             ),
                           ],

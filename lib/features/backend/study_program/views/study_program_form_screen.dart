@@ -1,6 +1,6 @@
 // study_program_form_screen.dart
 import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
@@ -328,7 +328,8 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(AppHelper.translate("upload_syllabus_file_optional_pdf_recommended"),
+        Text(
+          AppHelper.translate("upload_syllabus_file_optional_pdf_recommended"),
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.3),
         ),
         const SizedBox(height: 6),
@@ -390,7 +391,8 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
             children: [
               Icon(Remix.magic_line, color: primaryColor, size: 18),
               const SizedBox(width: 8),
-              Text(AppHelper.translate("generate_with_ai"),
+              Text(
+                AppHelper.translate("generate_with_ai"),
                 style: TextStyle(color: primaryColor, fontWeight: FontWeight.bold, fontSize: 13),
               ),
             ],
@@ -448,7 +450,8 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
                     children: [
                       const Icon(Remix.sparkling_line, color: Colors.white, size: 14),
                       const SizedBox(width: 6),
-                      Text(AppHelper.translate("generate_label"),
+                      Text(
+                        AppHelper.translate("generate_label"),
                         style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
                       ),
                     ],

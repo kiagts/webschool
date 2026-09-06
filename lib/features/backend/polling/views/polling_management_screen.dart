@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -144,7 +145,8 @@ class _PollingManagementScreenState extends State<PollingManagementScreen> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(AppHelper.translate("manage_elections"),
+                            Text(
+                              AppHelper.translate("manage_elections"),
                               style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600, fontSize: 18),
                             ),
                             const SizedBox(height: 4),
@@ -221,7 +223,8 @@ class _PollingManagementScreenState extends State<PollingManagementScreen> {
               const Icon(EvaIcons.plus, color: Colors.white, size: 18),
               if (!isMobile) ...[
                 const SizedBox(width: 6),
-                Text(AppHelper.translate("create_poll"),
+                Text(
+                  AppHelper.translate("create_poll"),
                   style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
                 ),
               ],
@@ -291,7 +294,8 @@ class _PollingManagementScreenState extends State<PollingManagementScreen> {
                       ),
                       const SizedBox(height: 24),
 
-                      Text(AppHelper.translate("choose_new_status"),
+                      Text(
+                        AppHelper.translate("choose_new_status"),
                         style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.0),
                       ),
                       const SizedBox(height: 8),
@@ -332,7 +336,8 @@ class _PollingManagementScreenState extends State<PollingManagementScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   const SizedBox(height: 16),
-                                  Text(AppHelper.translate("start_tabulation_counted_at"),
+                                  Text(
+                                    AppHelper.translate("start_tabulation_counted_at"),
                                     style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.0),
                                   ),
                                   const SizedBox(height: 8),
@@ -416,7 +421,8 @@ class _PollingManagementScreenState extends State<PollingManagementScreen> {
                                 padding: const EdgeInsets.symmetric(vertical: 16),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                               ),
-                              child: Text(AppHelper.translate("save_id"),
+                              child: Text(
+                                AppHelper.translate("save_id"),
                                 style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
                               ),
                             ),

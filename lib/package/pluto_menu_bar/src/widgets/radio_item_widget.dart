@@ -47,8 +47,7 @@ class _RadioItemWidgetState extends State<RadioItemWidget> {
   }
 
   Widget buildChild(e) {
-    final String title =
-        widget.menu.getTitle == null ? e.toString() : widget.menu.getTitle!(e);
+    final String title = widget.menu.getTitle == null ? e.toString() : widget.menu.getTitle!(e);
 
     return ListTile(
       title: Text(title, style: widget.textStyle),
@@ -77,9 +76,7 @@ class _RadioItemWidgetState extends State<RadioItemWidget> {
     return Column(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: widget.menu.radioItems
-          .map<Widget>(buildChild)
-          .toList(growable: false),
+      children: widget.menu.radioItems.map<Widget>(buildChild).toList(growable: false),
     );
   }
 }

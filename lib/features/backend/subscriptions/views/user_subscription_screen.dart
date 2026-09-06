@@ -150,7 +150,8 @@ class _UserSubscriptionScreenState extends State<UserSubscriptionScreen> {
         },
         icon: const Icon(Remix.arrow_left_s_line, size: 22),
       ),
-      title: Text(AppHelper.translate("subscription_and_billing"),
+      title: Text(
+        AppHelper.translate("subscription_and_billing"),
         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textSub, letterSpacing: 1.2),
       ),
     );
@@ -223,7 +224,8 @@ class _UserSubscriptionScreenState extends State<UserSubscriptionScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(AppHelper.translate("available_plans").toTitleCase(),
+        Text(
+          AppHelper.translate("available_plans").toTitleCase(),
           style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: _textMain),
         ),
         const SizedBox(height: 16),
@@ -393,7 +395,8 @@ class _UserSubscriptionScreenState extends State<UserSubscriptionScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(AppHelper.translate("billing_history").toTitleCase(),
+        Text(
+          AppHelper.translate("billing_history").toTitleCase(),
           style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: _textMain),
         ),
         const SizedBox(height: 16),
@@ -411,7 +414,8 @@ class _UserSubscriptionScreenState extends State<UserSubscriptionScreen> {
               children: [
                 Icon(Remix.file_list_3_line, size: 32, color: _textSub.withOpacity(0.3)),
                 const SizedBox(height: 12),
-                Text(AppHelper.translate("no_records_found"),
+                Text(
+                  AppHelper.translate("no_records_found"),
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _textMain),
                 ),
                 const SizedBox(height: 6),

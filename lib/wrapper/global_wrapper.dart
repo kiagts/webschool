@@ -17,7 +17,9 @@ import 'package:skulhub/utils/services/firebase_messaging_service.dart';
 import 'package:skulhub/utils/services/local_notification_service.dart';
 import 'package:skulhub/utils/services/web_service.dart';
 import 'package:universal_platform/universal_platform.dart';
+
 import '../reference/firebase_reference.dart'; // Ensure this points to your FirestoreReferences file
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class GlobalWrapper extends StatefulWidget {
@@ -111,7 +113,8 @@ class _GlobalWrapperState extends State<GlobalWrapper> {
                   repeat: true,
                 ),
                 const SizedBox(height: 20),
-                Text(AppHelper.translate("find_your_school"),
+                Text(
+                  AppHelper.translate("find_your_school"),
                   style: theme.textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: colorScheme.onSurface,

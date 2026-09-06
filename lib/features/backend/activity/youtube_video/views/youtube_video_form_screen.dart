@@ -1,5 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:form_builder_validators/form_builder_validators.dart';
@@ -79,7 +79,7 @@ class _YoutubeVideoFormScreenState extends State<YoutubeVideoFormScreen> {
             maxLines: maxLines,
             style: AppDecoration.inputTextStyle(context),
             validator: validator,
-            decoration: AppDecoration.muiCustomInputDecoration(
+            decoration: AppDecoration.customInputDecoration(
               context,
               hintText: hint ?? '${AppHelper.translate('enter')} ${title.toLowerCase()}...',
               borderRadius: 8,
@@ -427,7 +427,7 @@ class _YoutubeVideoFormScreenState extends State<YoutubeVideoFormScreen> {
                 child: FormBuilderTextField(
                   name: 'videoUrl',
                   controller: controller.videoUrlController,
-                  decoration: AppDecoration.muiCustomInputDecoration(context, hintText: AppHelper.translate('enter_youtube_url').toTitleCase(), borderRadius: 8, bgColor: inputBg),
+                  decoration: AppDecoration.customInputDecoration(context, hintText: AppHelper.translate('enter_youtube_url').toTitleCase(), borderRadius: 8, bgColor: inputBg),
                   style: AppDecoration.inputTextStyle(context),
                   validator: FormBuilderValidators.compose([
                     FormBuilderValidators.required(errorText: AppHelper.translate('required')),

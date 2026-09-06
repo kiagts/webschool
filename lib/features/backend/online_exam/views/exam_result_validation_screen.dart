@@ -23,6 +23,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_markdown_plus_latex/flutter_markdown_plus_latex.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:flutter_math_fork/flutter_math.dart';
+
 // ----------------------------------------------
 
 class ExamResultValidationScreen extends StatefulWidget {
@@ -123,7 +124,8 @@ class _ExamResultValidationScreenState extends State<ExamResultValidationScreen>
                     children: [
                       Icon(Remix.file_list_3_line, size: 18, color: theme.primaryColor),
                       const SizedBox(width: 8),
-                      Text(AppHelper.translate("answer_sheet_label"),
+                      Text(
+                        AppHelper.translate("answer_sheet_label"),
                         style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: theme.textTheme.bodyLarge?.color),
                       ),
                       const Spacer(),
@@ -548,7 +550,8 @@ class _ExamResultValidationScreenState extends State<ExamResultValidationScreen>
         backgroundColor: Theme.of(context).primaryColor,
         hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
         isLoading: isLoading,
-        builder: (hovered) => Text(AppHelper.translate("complete_validation_caps"),
+        builder: (hovered) => Text(
+          AppHelper.translate("complete_validation_caps"),
           style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white, letterSpacing: 1),
         ),
       ),

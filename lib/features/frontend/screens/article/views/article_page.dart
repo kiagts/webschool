@@ -116,7 +116,8 @@ class _ArticlePageState extends State<ArticlePage> with SingleTickerProviderStat
                     ),
                     const SizedBox(height: 12),
                     // Subtitle
-                    Text(AppHelper.translate("explore_insights_updates_stories"),
+                    Text(
+                      AppHelper.translate("explore_insights_updates_stories"),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 18,

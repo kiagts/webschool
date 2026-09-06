@@ -12,6 +12,7 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_dialog.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
+
 import '../components/classroom_picker_dialog.dart';
 import '../controllers/student_promotion_controller.dart';
 
@@ -334,7 +335,12 @@ class _StudentPromotionScreenState extends State<StudentPromotionScreen> {
                   ),
                 );
               }),
-              Obx(() => Text(AppHelper.translate("select_all_count", args: [controller.filteredStudents.length.toString()]), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
+              Obx(
+                () => Text(
+                  AppHelper.translate("select_all_count", args: [controller.filteredStudents.length.toString()]),
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                ),
+              ),
               const Spacer(),
               Obx(
                 () => controller.isCheckingTarget.value
@@ -511,11 +517,13 @@ class _StudentPromotionScreenState extends State<StudentPromotionScreen> {
             children: [
               Icon(Remix.school_line, size: 48, color: Theme.of(context).dividerColor.withOpacity(0.2)),
               const SizedBox(height: 16),
-              Text(AppHelper.translate("empty_target_class"),
+              Text(
+                AppHelper.translate("empty_target_class"),
                 style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
               ),
               const SizedBox(height: 4),
-              Text(AppHelper.translate("select_target_class_to_see_students"),
+              Text(
+                AppHelper.translate("select_target_class_to_see_students"),
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
               ),
@@ -544,8 +552,14 @@ class _StudentPromotionScreenState extends State<StudentPromotionScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(AppHelper.translate("students_in_class", args: [targetClass.name.toString()]), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                      Text(AppHelper.translate("registered_count", args: [controller.targetClassStudents.length.toString()]), style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+                      Text(
+                        AppHelper.translate("students_in_class", args: [targetClass.name.toString()]),
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                      ),
+                      Text(
+                        AppHelper.translate("registered_count", args: [controller.targetClassStudents.length.toString()]),
+                        style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                      ),
                     ],
                   ),
                 ),
@@ -764,7 +778,10 @@ class PromotionResultDialog extends StatelessWidget {
                     children: [
                       Text(AppHelper.translate("promotion_report"), style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 4),
-                      Text(AppHelper.translate("success_skipped_count", args: [successes.length.toString(), skips.length.toString()]), style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6))),
+                      Text(
+                        AppHelper.translate("success_skipped_count", args: [successes.length.toString(), skips.length.toString()]),
+                        style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                      ),
                     ],
                   ),
                 ),
@@ -789,7 +806,8 @@ class PromotionResultDialog extends StatelessWidget {
                     const SizedBox(height: 16),
                   ],
                   if (skips.isNotEmpty) ...[
-                    Text(AppHelper.translate("skipped_not_processed"),
+                    Text(
+                      AppHelper.translate("skipped_not_processed"),
                       style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.orange),
                     ),
                     const SizedBox(height: 8),
@@ -816,7 +834,8 @@ class PromotionResultDialog extends StatelessWidget {
                   elevation: 0,
                 ),
                 onPressed: onClose,
-                child: Text(AppHelper.translate("done_and_close"),
+                child: Text(
+                  AppHelper.translate("done_and_close"),
                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                 ),
               ),

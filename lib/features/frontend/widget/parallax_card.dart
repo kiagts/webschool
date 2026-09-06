@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+
 import 'dart:ui' as ui; // For ImageFilter.blur
 
 class ParallaxItem extends StatelessWidget {

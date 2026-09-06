@@ -138,7 +138,8 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
     return Obx(
       () => Scaffold(
         appBar: AppBar(
-          title: Text(AppHelper.translate("import_questions"),
+          title: Text(
+            AppHelper.translate("import_questions"),
             style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
           ),
           actions: [
@@ -244,12 +245,14 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                               const SizedBox(height: 15),
                               Text(AppHelper.translate("upload_excel_format"), style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold)),
                               const SizedBox(height: 10),
-                              Text(AppHelper.translate("pro_tip_markdown"),
+                              Text(
+                                AppHelper.translate("pro_tip_markdown"),
                                 textAlign: TextAlign.center,
                                 style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.green.shade700, fontWeight: FontWeight.bold, height: 1.5),
                               ),
                               const SizedBox(height: 10),
-                              Text(AppHelper.translate("mcq_answers_instructions"),
+                              Text(
+                                AppHelper.translate("mcq_answers_instructions"),
                                 textAlign: TextAlign.center,
                                 style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey.shade600, height: 1.5),
                               ),
@@ -275,7 +278,8 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                                         children: [
                                           Icon(Icons.download, size: 18, color: Theme.of(context).primaryColor),
                                           const SizedBox(width: 8),
-                                          Text(AppHelper.translate("download_template"),
+                                          Text(
+                                            AppHelper.translate("download_template"),
                                             style: TextStyle(color: Theme.of(context).primaryColor, fontWeight: FontWeight.w600),
                                           ),
                                         ],
@@ -286,7 +290,8 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                                   DynamicButton(
                                     onTap: () => controller.pickExcelFile(context),
                                     backgroundColor: Theme.of(context).primaryColor,
-                                    builder: (isHovered) => Text(AppHelper.translate("select_file"),
+                                    builder: (isHovered) => Text(
+                                      AppHelper.translate("select_file"),
                                       style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
                                     ),
                                   ),
@@ -303,7 +308,8 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                             Expanded(child: Divider(color: Theme.of(context).dividerColor.withOpacity(0.3))),
                             Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 16),
-                              child: Text(AppHelper.translate("or_paste_csv_array"),
+                              child: Text(
+                                AppHelper.translate("or_paste_csv_array"),
                                 style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold, color: Colors.grey.shade500),
                               ),
                             ),
@@ -328,7 +334,8 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                           child: DynamicButton(
                             onTap: () => controller.processCsvInput(context),
                             backgroundColor: Theme.of(context).primaryColor,
-                            builder: (isHovered) => Text(AppHelper.translate("process_text"),
+                            builder: (isHovered) => Text(
+                              AppHelper.translate("process_text"),
                               style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
                             ),
                           ),
@@ -601,7 +608,8 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                             backgroundColor: Theme.of(context).colorScheme.primary,
                             builder: (isHovered) => controller.isSaving.value
                                 ? const SizedBox(height: 20, width: 20, child: LoadingAnimationWidget())
-                                : Text(AppHelper.translate("confirm_and_save"),
+                                : Text(
+                                    AppHelper.translate("confirm_and_save"),
                                     style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                                   ),
                           ),

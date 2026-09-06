@@ -140,7 +140,8 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(AppHelper.translate("my_attendance"),
+              Text(
+                AppHelper.translate("my_attendance"),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
               ),
               const SizedBox(height: 2),
@@ -165,7 +166,8 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(AppHelper.translate("my_attendance"),
+        Text(
+          AppHelper.translate("my_attendance"),
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
         ),
         const SizedBox(height: 2),
@@ -251,7 +253,8 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(AppHelper.translate("attendance_rate"),
+                    Text(
+                      AppHelper.translate("attendance_rate"),
                       style: TextStyle(fontSize: 11, color: theme.disabledColor, fontWeight: FontWeight.w500),
                     ),
                     const SizedBox(height: 2),

@@ -56,8 +56,7 @@ class CheckboxItemWidget extends StatelessWidget {
             overflow: TextOverflow.visible,
           ),
         ),
-        if (menu.hasChildren && !menu.isBack)
-          Icon(Icons.arrow_right, color: moreIconColor),
+        if (menu.hasChildren && !menu.isBack) Icon(Icons.arrow_right, color: moreIconColor),
       ],
     );
   }

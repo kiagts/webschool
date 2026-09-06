@@ -125,7 +125,8 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
             ),
           ),
           const SizedBox(width: 8),
-          Text(AppHelper.translate("timetable_caps"),
+          Text(
+            AppHelper.translate("timetable_caps"),
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w700,
@@ -644,7 +645,8 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
             ),
           ),
           const SizedBox(width: 8),
-          Text(AppHelper.translate("teacher_pool"),
+          Text(
+            AppHelper.translate("teacher_pool"),
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
               fontSize: 11,
               fontWeight: FontWeight.w700,

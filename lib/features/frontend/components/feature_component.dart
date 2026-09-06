@@ -1,4 +1,5 @@
 import 'dart:ui'; // Required for ImageFilter
+
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:flutter/material.dart';
 import 'package:skulhub/constans/app_constants.dart';

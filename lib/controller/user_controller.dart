@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -14,7 +15,9 @@ import 'package:skulhub/utils/services/fcm_service.dart';
 import 'package:skulhub/utils/services/local_notification_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:universal_platform/universal_platform.dart';
+
 import '../reference/firebase_reference.dart';
+
 import 'package:http/http.dart' as http;
 
 class UserController extends GetxController {

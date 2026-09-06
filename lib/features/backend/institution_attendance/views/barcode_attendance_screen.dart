@@ -85,7 +85,8 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                           padding: const EdgeInsets.all(14.0),
                           child: controller.isSyncing.value
                               ? const SizedBox(height: 18, width: 18, child: LoadingAnimationWidget())
-                              : Text(AppHelper.translate("sync_now"),
+                              : Text(
+                                  AppHelper.translate("sync_now"),
                                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                                 ),
                         ),
@@ -286,7 +287,8 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                 children: [
                   const LoadingAnimationWidget(),
                   const SizedBox(height: 24),
-                  Text(AppHelper.translate("preparing_student_db"),
+                  Text(
+                    AppHelper.translate("preparing_student_db"),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Theme.of(context).disabledColor, fontWeight: FontWeight.w600, height: 1.4),
                   ),
@@ -487,7 +489,8 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                     children: [
                       Icon(Icons.qr_code_scanner_rounded, size: 64, color: Theme.of(context).primaryColor.withOpacity(0.3)),
                       const SizedBox(height: 16),
-                      Text(AppHelper.translate("ensure_cursor_in_box"),
+                      Text(
+                        AppHelper.translate("ensure_cursor_in_box"),
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
                       ),

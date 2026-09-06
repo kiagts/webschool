@@ -7,6 +7,7 @@ import 'package:skulhub/features/backend/co_curriculum/views/co_curriculum_detai
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+
 import '../controllers/co_curriculum_dashboard_controller.dart';
 
 class CoCurriculumDashboardScreen extends StatefulWidget {

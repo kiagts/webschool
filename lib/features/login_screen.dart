@@ -13,7 +13,6 @@ import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart' as mui;
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -558,30 +557,30 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  mui.InputDecoration _inputDecoration(BuildContext context, String hint, IconData icon) {
+  InputDecoration _inputDecoration(BuildContext context, String hint, IconData icon) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final borderColor = isDark ? Colors.white12 : Colors.black12;
 
-    return mui.InputDecoration(
+    return InputDecoration(
       hintText: hint,
       hintStyle: const TextStyle(fontSize: 13, color: Colors.grey),
       prefixIcon: Icon(icon, size: 20, color: Colors.grey),
       filled: true,
       fillColor: isDark ? Colors.white.withOpacity(0.05) : Colors.grey.withOpacity(0.05),
       contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 20),
-      enabledBorder: mui.OutlineInputBorder(
+      enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: borderColor),
       ),
-      focusedBorder: mui.OutlineInputBorder(
+      focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: Theme.of(context).primaryColor, width: 1.5),
       ),
-      errorBorder: mui.OutlineInputBorder(
+      errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: Colors.redAccent, width: 1),
       ),
-      focusedErrorBorder: mui.OutlineInputBorder(
+      focusedErrorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: Colors.redAccent, width: 1.5),
       ),

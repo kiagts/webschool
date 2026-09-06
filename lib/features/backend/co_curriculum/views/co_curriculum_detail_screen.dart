@@ -12,6 +12,7 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:percent_indicator/circular_percent_indicator.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
+
 import '../controllers/co_curriculum_detail_controller.dart';
 
 class CoCurriculumDetailScreen extends StatefulWidget {

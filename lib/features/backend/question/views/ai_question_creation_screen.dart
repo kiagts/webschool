@@ -171,7 +171,7 @@ class _AiQuestionCreationScreenState extends State<AiQuestionCreationScreen> {
                         name: 'topic',
                         controller: controller.topicController,
                         maxLines: 4,
-                        decoration: AppDecoration.muiCustomInputDecoration(
+                        decoration: AppDecoration.customInputDecoration(
                           context,
                           hintText: AppHelper.translate('enter_your_prompt').toSentenceCase(),
                         ),

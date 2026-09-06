@@ -1,4 +1,5 @@
 import 'dart:io' show File;
+
 import 'package:easy_separator/easy_separator.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:file_picker/file_picker.dart';
@@ -383,7 +384,8 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
                                                 Row(
                                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                                   children: [
-                                                    Text(AppHelper.translate("processing_id"),
+                                                    Text(
+                                                      AppHelper.translate("processing_id"),
                                                       style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
                                                     ),
                                                     Text(

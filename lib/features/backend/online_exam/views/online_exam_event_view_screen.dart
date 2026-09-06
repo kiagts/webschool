@@ -1,5 +1,6 @@
 // online_exam_event_view_screen.dart
 import 'dart:async';
+
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
@@ -14,6 +15,7 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
+
 import '../controllers/online_exam_event_view_controller.dart';
 
 class OnlineExamEventViewScreen extends StatefulWidget {
@@ -474,7 +476,8 @@ class _OnlineExamEventViewScreenState extends State<OnlineExamEventViewScreen> {
           children: [
             Icon(EvaIcons.calendarOutline, size: 48, color: theme.disabledColor.withOpacity(0.3)),
             const SizedBox(height: 12),
-            Text(AppHelper.translate("no_exams_scheduled"),
+            Text(
+              AppHelper.translate("no_exams_scheduled"),
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: theme.disabledColor),
             ),
           ],

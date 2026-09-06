@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+
 import '../../../../models/schedule/academic_schedule_model.dart';
 import '../controllers/teacher_schedule_controller.dart';
 
@@ -130,7 +131,8 @@ class _TeacherScheduleScreenState extends State<TeacherScheduleScreen> {
                     children: [
                       const SizedBox(height: 100),
                       Center(
-                        child: Text(AppHelper.translate("no_active_days_configured"),
+                        child: Text(
+                          AppHelper.translate("no_active_days_configured"),
                           style: TextStyle(color: theme.disabledColor),
                         ),
                       ),
@@ -380,7 +382,8 @@ class _TeacherScheduleScreenState extends State<TeacherScheduleScreen> {
             ),
           ),
           const SizedBox(width: 8),
-          Text(AppHelper.translate("weekly_schedule"),
+          Text(
+            AppHelper.translate("weekly_schedule"),
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w700,

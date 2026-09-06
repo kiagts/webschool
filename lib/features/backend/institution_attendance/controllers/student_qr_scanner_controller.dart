@@ -23,6 +23,7 @@ import 'package:skulhub/utils/services/academy_service.dart';
 // 🔹 IMPORT MODEL & VIEW UNTUK FACE VERIFICATION
 import 'package:skulhub/models/institution_attendance/attendance_device_setting_model.dart';
 import 'package:skulhub/models/user/user_face_model.dart';
+
 import '../../face_recognition/views/face_verification_view.dart';
 
 // Model UI untuk menampilkan daftar absen beserta Info Waktu

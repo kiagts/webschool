@@ -32,7 +32,7 @@ class _PublicEbookDetailScreenState extends State<PublicEbookDetailScreen> with 
   Color get _borderColor => _isDark ? Colors.white.withOpacity(0.06) : Theme.of(context).dividerColor.withOpacity(0.07);
   Color get _textMain => Theme.of(context).colorScheme.onSurface;
   Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.65);
-  Color get _bookAccent => const Color(0xFF059669); // Emerald Book Accent
+  Color get _bookAccent => const Color(0xFF059669); // Emerald Accent
 
   @override
   void initState() {
@@ -110,7 +110,10 @@ class _PublicEbookDetailScreenState extends State<PublicEbookDetailScreen> with 
                         _buildAppleBookHero(ebook, isDesktop),
                         const SizedBox(height: 24),
                         _buildHorizontalMetricsBar(ebook),
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 20),
+                        // Indikator Progress Baca Jika Sudah Memiliki Buku
+                        _buildReadingProgressIndicator(),
+                        const SizedBox(height: 12),
                         _buildPrimaryActionRow(ebook),
                         const SizedBox(height: 32),
                         _buildSoftSegmentedTabs(),
@@ -162,7 +165,7 @@ class _PublicEbookDetailScreenState extends State<PublicEbookDetailScreen> with 
     );
   }
 
-  // HERO COVER BUKU 3D AMBIENT SHADOW ALA APPLE BOOKS
+  // COVER BUKU 3D AMBIENT
   Widget _buildAppleBookHero(PublicEbookModel ebook, bool isDesktop) {
     return Column(
       children: [
@@ -174,10 +177,10 @@ class _PublicEbookDetailScreenState extends State<PublicEbookDetailScreen> with 
               borderRadius: BorderRadius.circular(10),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.18),
-                  blurRadius: 24,
+                  color: Colors.black.withOpacity(0.16),
+                  blurRadius: 22,
                   spreadRadius: 2,
-                  offset: const Offset(4, 12),
+                  offset: const Offset(4, 10),
                 ),
               ],
             ),
@@ -208,7 +211,7 @@ class _PublicEbookDetailScreenState extends State<PublicEbookDetailScreen> with 
     );
   }
 
-  // 4 KARTU METRIK HORIZONTAL ALA GOOGLE PLAY BOOKS
+  // KARTU METRIK HORIZONTAL
   Widget _buildHorizontalMetricsBar(PublicEbookModel ebook) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
@@ -245,11 +248,7 @@ class _PublicEbookDetailScreenState extends State<PublicEbookDetailScreen> with 
   }
 
   Widget _buildMetricDivider() {
-    return Container(
-      width: 1,
-      height: 24,
-      color: _borderColor,
-    );
+    return Container(width: 1, height: 24, color: _borderColor);
   }
 
   Widget _buildMetricItem({required String topText, required String bottomLabel}) {
@@ -266,22 +265,69 @@ class _PublicEbookDetailScreenState extends State<PublicEbookDetailScreen> with 
     );
   }
 
-  // ACTION BUTTON ROW
+  // INDIKATOR PROGRESS BACA (Hanya muncul jika sudah terdaftar / pernah membaca)
+  Widget _buildReadingProgressIndicator() {
+    return Obx(() {
+      final relation = controller.userRelation.value;
+      if (relation == null || !relation.isOwned) return const SizedBox.shrink();
+
+      final pct = relation.progressPercentage;
+      final isEpub = controller.ebook.value?.format?.toLowerCase() == 'epub';
+      final posText = isEpub ? 'Bab ${relation.currentChapterIndex + 1}' : 'Hal. ${relation.currentPage}';
+
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: _bookAccent.withOpacity(0.06),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Progres Terakhir ($posText)',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _bookAccent),
+                ),
+                Text(
+                  '${pct.toStringAsFixed(0)}%',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _bookAccent),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: LinearProgressIndicator(
+                value: (pct / 100).clamp(0.0, 1.0),
+                backgroundColor: _bookAccent.withOpacity(0.15),
+                valueColor: AlwaysStoppedAnimation<Color>(_bookAccent),
+                minHeight: 4,
+              ),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
+  // ACTION BUTTON UTAMA (BACA SEKARANG / KLAIM)
   Widget _buildPrimaryActionRow(PublicEbookModel ebook) {
     return Obx(() {
       final hasAccess = controller.hasAccess.value;
-      final isDownloading = controller.isDownloading.value;
+      final isClaiming = controller.isClaiming.value;
 
       return Row(
         children: [
           Expanded(
             child: DynamicButton(
-              onTap: isDownloading ? null : () => controller.readOrClaimBook(context),
+              onTap: isClaiming ? null : () => controller.readOrClaimBook(context),
               minimumSize: const Size(double.infinity, 46),
               borderRadius: BorderRadius.circular(12),
               backgroundColor: _bookAccent,
               hoverColor: const Color(0xFF047857),
-              isLoading: isDownloading,
+              isLoading: isClaiming,
               builder: (isHovered) => Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -300,7 +346,7 @@ class _PublicEbookDetailScreenState extends State<PublicEbookDetailScreen> with 
     });
   }
 
-  // SOFT SEGMENTED BAR TANPA HARSH BORDER
+  // SOFT SEGMENTED BAR TABS
   Widget _buildSoftSegmentedTabs() {
     return Container(
       height: 40,

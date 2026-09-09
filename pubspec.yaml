@@ -148,7 +148,8 @@ dependencies:
   geolocator:
   safe_device: ^1.4.1
   signature: ^6.4.0
-  epub_plus: ^5.1.0
+#  epub_plus: ^5.1.0
+  flutter_epub_viewer: ^2.0.0
   
   uuid: any
   cupertino_ui: any

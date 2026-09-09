@@ -1,11 +1,10 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:epub_plus/epub_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 import 'package:get/get.dart';
-import 'package:http/http.dart' as http;
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/marketplace/ebook/public_ebook_model.dart';
 import 'package:skulhub/models/marketplace/ebook/user_ebook_relation_model.dart';
@@ -27,28 +26,32 @@ class PublicEbookReaderController extends GetxController {
   final ebook = Rxn<PublicEbookModel>();
   final relation = Rxn<UserEbookRelationModel>();
   final isLoading = true.obs;
+  final isDocumentReady = false.obs;
   final errorMessage = ''.obs;
 
-  // Settings & Tampilan
+  // Settings & Tampilan (Default Tema: Light)
   final showControls = true.obs;
   final isFullScreen = false.obs;
-  final selectedTheme = ReaderThemeMode.sepia.obs;
-  final fontSize = 16.0.obs;
+  final selectedTheme = ReaderThemeMode.light.obs;
 
   // Format Berkas
   final isEpub = false.obs;
 
-  // Unified Page Tracking (Berlaku untuk PDF & EPUB)
+  // Tracking Dinamis
   final currentPage = 1.obs;
   final totalPages = 1.obs;
+  final readingPercentage = 0.0.obs;
+  final lastCfi = ''.obs;
 
-  // PDF Controller (Syncfusion)
+  // Guard untuk memulihkan posisi terakhir
+  bool _hasRestoredInitialPosition = false;
+  int _savedInitialPage = 1;
+  double _savedInitialProgress = 0.0;
+
+  // Controllers
   late final PdfViewerController pdfViewerController;
-
-  // EPUB Controller (epub_plus)
-  final epubBook = Rxn<EpubBook>();
+  late final EpubController epubController;
   final epubChapters = <EpubChapter>[].obs;
-  late final PageController epubPageController;
 
   Timer? _debounceTimer;
   Timer? _readingDurationTimer;
@@ -58,7 +61,7 @@ class PublicEbookReaderController extends GetxController {
   void onInit() {
     super.onInit();
     pdfViewerController = PdfViewerController();
-    epubPageController = PageController();
+    epubController = EpubController();
     _startSessionTimer();
     _loadEbookAndRelation();
   }
@@ -70,7 +73,6 @@ class PublicEbookReaderController extends GetxController {
     _syncProgress(immediate: true);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     pdfViewerController.dispose();
-    epubPageController.dispose();
     super.onClose();
   }
 
@@ -88,10 +90,83 @@ class PublicEbookReaderController extends GetxController {
     isFullScreen.value = !isFullScreen.value;
     if (isFullScreen.value) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-      showControls.value = false;
     } else {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-      showControls.value = true;
+    }
+  }
+
+  // --- PEMETAAN TEMA EPUB ---
+  EpubTheme get currentEpubTheme {
+    switch (selectedTheme.value) {
+      case ReaderThemeMode.sepia:
+        return EpubTheme.custom(
+          customCss: {
+            'html, body': {
+              'background-color': '#FBF0D9 !important',
+              'color': '#382E25 !important',
+            },
+            'p, div, span, h1, h2, h3, h4, h5, h6, li, blockquote, article, section': {
+              'color': '#382E25 !important',
+              'background-color': 'transparent !important',
+            },
+            'a, a:link, a:visited': {
+              'color': '#B45309 !important',
+            },
+          },
+        );
+      case ReaderThemeMode.dark:
+        return EpubTheme.custom(
+          customCss: {
+            'html, body': {
+              'background-color': '#141414 !important',
+              'color': '#E5E7EB !important',
+            },
+            'p, div, span, h1, h2, h3, h4, h5, h6, li, blockquote, article, section': {
+              'color': '#E5E7EB !important',
+              'background-color': 'transparent !important',
+            },
+            'a, a:link, a:visited': {
+              'color': '#60A5FA !important',
+            },
+          },
+        );
+      case ReaderThemeMode.light:
+      default:
+        return EpubTheme.custom(
+          customCss: {
+            'html, body': {
+              'background-color': '#FAFBFD !important',
+              'color': '#1F2937 !important',
+            },
+            'p, div, span, h1, h2, h3, h4, h5, h6, li, blockquote, article, section': {
+              'color': '#1F2937 !important',
+              'background-color': 'transparent !important',
+            },
+            'a, a:link, a:visited': {
+              'color': '#2563EB !important',
+            },
+          },
+        );
+    }
+  }
+
+  void nextPage() {
+    if (isEpub.value) {
+      epubController.next();
+    } else {
+      if (currentPage.value < totalPages.value) {
+        pdfViewerController.nextPage();
+      }
+    }
+  }
+
+  void prevPage() {
+    if (isEpub.value) {
+      epubController.prev();
+    } else {
+      if (currentPage.value > 1) {
+        pdfViewerController.previousPage();
+      }
     }
   }
 
@@ -100,7 +175,6 @@ class PublicEbookReaderController extends GetxController {
     errorMessage.value = '';
 
     try {
-      // 1. Ambil data E-book
       final ebookDoc = await dbRefs.publicEbookRef.doc(ebookId).get();
       if (!ebookDoc.exists) {
         errorMessage.value = 'E-Book tidak ditemukan.';
@@ -110,26 +184,22 @@ class PublicEbookReaderController extends GetxController {
       final ebookData = PublicEbookModel.fromFirestore(ebookDoc);
       ebook.value = ebookData;
 
-      // Cek format berkas
       final formatStr = ebookData.format?.toLowerCase() ?? '';
       final hasEpubUrl = ebookData.epubUrl != null && ebookData.epubUrl!.isNotEmpty;
       isEpub.value = formatStr == 'epub' || (formatStr != 'pdf' && hasEpubUrl);
 
-      // 2. Ambil progres terakhir user
       if (userId != null) {
         final relDoc = await dbRefs.publicEbookRef.doc(ebookId).collection('readers').doc(userId).get();
         if (relDoc.exists) {
           relation.value = UserEbookRelationModel.fromFirestore(relDoc);
+          _savedInitialPage = relation.value?.currentPage ?? 1;
+          _savedInitialProgress = relation.value?.progressPercentage ?? 0.0;
+          currentPage.value = _savedInitialPage;
+          readingPercentage.value = _savedInitialProgress;
         }
       }
 
-      // 3. Load Engine Reader
-      if (isEpub.value && ebookData.epubUrl != null) {
-        await _initEpub(ebookData.epubUrl!);
-      } else {
-        totalPages.value = ebookData.totalPages ?? 1;
-        currentPage.value = relation.value?.currentPage ?? 1;
-      }
+      totalPages.value = 1;
     } catch (e) {
       errorMessage.value = 'Gagal memuat e-book: $e';
     } finally {
@@ -137,63 +207,140 @@ class PublicEbookReaderController extends GetxController {
     }
   }
 
-  Future<void> _initEpub(String url) async {
-    final response = await http.get(Uri.parse(url));
-    if (response.statusCode == 200) {
-      final book = await EpubReader.readBook(response.bodyBytes);
-      epubBook.value = book;
-      epubChapters.assignAll(book.chapters ?? []);
+  // --- HELPER: DETEKSI NOMOR BAB DARI STRING EPUB CFI ---
+  int? _getChapterIndexFromCfi(String cfi) {
+    if (cfi.isEmpty) return null;
+    // Format standar EPUB CFI untuk spine: /6/N dimana N adalah angka genap (2=Bab 1, 4=Bab 2, 6=Bab 3, dst.)
+    final match = RegExp(r'/6/(\d+)').firstMatch(cfi);
+    if (match != null) {
+      final int? step = int.tryParse(match.group(1)!);
+      if (step != null && step > 0) {
+        return (step ~/ 2);
+      }
+    }
+    return null;
+  }
 
-      totalPages.value = epubChapters.isEmpty ? 1 : epubChapters.length;
-      final savedPage = relation.value?.currentPage ?? 1;
-      final initialIndex = (savedPage - 1).clamp(0, totalPages.value - 1);
-      currentPage.value = initialIndex + 1;
-
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (epubPageController.hasClients) {
-          epubPageController.jumpToPage(initialIndex);
-        }
-      });
-    } else {
-      throw Exception('Gagal mengunduh berkas EPUB (${response.statusCode})');
+  // --- CALLBACKS FLUTTER EPUB VIEWER ---
+  void onEpubLoaded() {
+    debugPrint('EPUB core loaded.');
+    if (_savedInitialPage <= 1 && _savedInitialProgress <= 0.0) {
+      _hasRestoredInitialPosition = true;
+      isDocumentReady.value = true;
     }
   }
 
-  // PDF Document Loaded Callback (Mendeteksi total halaman akurat)
+  void onEpubChaptersLoaded(List<EpubChapter> chapters) {
+    epubChapters.assignAll(chapters);
+    if (chapters.isNotEmpty) {
+      totalPages.value = chapters.length;
+    }
+
+    // EKSEKUSI LOMPATAN KE BAB TERAKHIR YANG TERSIMPAN
+    if (!_hasRestoredInitialPosition && chapters.isNotEmpty) {
+      if (_savedInitialPage > 1 && _savedInitialPage <= chapters.length) {
+        final targetChapter = chapters[_savedInitialPage - 1];
+        currentPage.value = _savedInitialPage;
+        readingPercentage.value = ((_savedInitialPage / totalPages.value) * 100).clamp(0.0, 100.0);
+
+        if (targetChapter.href.isNotEmpty) {
+          epubController.display(cfi: targetChapter.href);
+          _hasRestoredInitialPosition = true;
+          Future.delayed(const Duration(milliseconds: 350), () {
+            isDocumentReady.value = true;
+          });
+          return;
+        }
+      } else if (_savedInitialProgress > 0.0) {
+        final double targetProg = (_savedInitialProgress / 100.0).clamp(0.0, 1.0);
+        epubController.toProgressPercentage(targetProg);
+        _hasRestoredInitialPosition = true;
+        Future.delayed(const Duration(milliseconds: 350), () {
+          isDocumentReady.value = true;
+        });
+        return;
+      }
+    }
+
+    _hasRestoredInitialPosition = true;
+    isDocumentReady.value = true;
+  }
+
+  void onEpubRelocated(EpubLocation location) {
+    if (location.startCfi.isNotEmpty) {
+      lastCfi.value = location.startCfi;
+    }
+
+    // Jika proses restore awal belum selesai, abaikan event bab 1 bawaan
+    if (!_hasRestoredInitialPosition && (_savedInitialPage > 1 || _savedInitialProgress > 0.0)) {
+      return;
+    }
+
+    final total = totalPages.value > 0 ? totalPages.value : 1;
+    int detectedChapter = currentPage.value;
+
+    // 1. Ambil nomor bab dari CFI atau dari progress (jika > 0)
+    final int? cfiChapter = _getChapterIndexFromCfi(location.startCfi);
+    if (cfiChapter != null && cfiChapter > 0 && cfiChapter <= total) {
+      detectedChapter = cfiChapter;
+    } else if (location.progress > 0.0) {
+      detectedChapter = (location.progress * total).ceil().clamp(1, total);
+    }
+
+    currentPage.value = detectedChapter;
+
+    // 2. Hitung persentase secara akurat:
+    // Gunakan location.progress HANYA JIKA > 0.0, jika 0.0 gunakan rasio bab agar tidak kembali ke 0%!
+    if (location.progress > 0.0) {
+      readingPercentage.value = (location.progress * 100).clamp(0.0, 100.0);
+    } else {
+      readingPercentage.value = ((detectedChapter / total) * 100).clamp(0.0, 100.0);
+    }
+
+    isDocumentReady.value = true;
+
+    _scheduleSync(page: currentPage.value, total: total, pct: readingPercentage.value);
+  }
+
+  // --- CALLBACKS SYNCFUSION PDF VIEWER ---
   void onPdfDocumentLoaded(PdfDocumentLoadedDetails details) {
     totalPages.value = details.document.pages.count;
     final savedPage = relation.value?.currentPage ?? 1;
+
     if (savedPage > 1 && savedPage <= totalPages.value) {
-      pdfViewerController.jumpToPage(savedPage);
-      currentPage.value = savedPage;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        pdfViewerController.jumpToPage(savedPage);
+        currentPage.value = savedPage;
+        isDocumentReady.value = true;
+      });
+    } else {
+      isDocumentReady.value = true;
     }
   }
 
-  // PDF Page Changed
+  void changeTheme(ReaderThemeMode mode) {
+    if (selectedTheme.value == mode) return;
+    isDocumentReady.value = false;
+    selectedTheme.value = mode;
+  }
+
   void onPdfPageChanged(PdfPageChangedDetails details) {
     currentPage.value = details.newPageNumber;
     totalPages.value = pdfViewerController.pageCount;
 
     final pct = (details.newPageNumber / totalPages.value) * 100;
+    readingPercentage.value = pct;
     _scheduleSync(page: details.newPageNumber, total: totalPages.value, pct: pct);
-  }
-
-  // EPUB Page Changed
-  void onEpubPageChanged(int index) {
-    currentPage.value = index + 1;
-    final pct = ((index + 1) / totalPages.value) * 100;
-    _scheduleSync(page: index + 1, total: totalPages.value, pct: pct);
   }
 
   void _scheduleSync({required int page, required int total, required double pct}) {
     if (relation.value == null) return;
+    if (page <= 0) return;
 
     final isDone = pct >= 98.0;
     relation.value = relation.value!.copyWith(
       currentPage: page,
       totalPages: total,
-      currentChapterIndex: page - 1,
-      totalChapters: total,
       progressPercentage: pct.clamp(0.0, 100.0),
       readingStatus: isDone ? 'completed' : 'reading',
       lastOpenedAt: Timestamp.now(),
@@ -217,14 +364,16 @@ class PublicEbookReaderController extends GetxController {
     }
   }
 
-  void jumpToPage(int page) {
-    currentPage.value = page;
+  void jumpToChapter(String cfi, int approxPage) {
+    currentPage.value = approxPage;
+    if (totalPages.value > 0) {
+      readingPercentage.value = ((approxPage / totalPages.value) * 100).clamp(0.0, 100.0);
+    }
+
     if (isEpub.value) {
-      if (epubPageController.hasClients) {
-        epubPageController.jumpToPage(page - 1);
-      }
+      epubController.display(cfi: cfi);
     } else {
-      pdfViewerController.jumpToPage(page);
+      pdfViewerController.jumpToPage(approxPage);
     }
   }
 }

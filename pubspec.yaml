@@ -140,7 +140,7 @@ dependencies:
   universal_io: ^2.3.1
   flutter_image_compress: ^2.4.0
   #ultralytics_yolo: ^0.6.5
-  permission_handler: ^13.0.1
+  permission_handler: ^12.0.2
   #exif: ^3.3.0
   flutter_litert: ^3.1.4
   modal_bottom_sheet: ^3.0.0
@@ -155,6 +155,7 @@ dependencies:
   cupertino_ui: any
   flutter_math_fork: any
   google_mlkit_commons: any
+  flutter_tts: ^4.2.5
   
 dependency_overrides:
   intl: ^0.20.2  # Forces intl to 0.20.2, overriding all other constraints
@@ -164,6 +165,7 @@ dependency_overrides:
       url: https://github.com/justkawal/excel.git
       ref: 751dfc597c893a0b34eccfe6921f126e03a5c683
   pdfrx: ^2.1.3        # Force this version for 'turnable_page'
+  flutter_inappwebview: ^6.2.0-beta.3
   
 
 dev_dependencies:

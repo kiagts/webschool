@@ -21,9 +21,6 @@ class PublicEbookReaderScreen extends StatefulWidget {
 class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
   late final PublicEbookReaderController controller;
 
-  double? _touchStartX;
-  double? _touchStartY;
-
   @override
   void initState() {
     super.initState();
@@ -34,45 +31,6 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
   void dispose() {
     Get.delete<PublicEbookReaderController>(tag: widget.ebookId);
     super.dispose();
-  }
-
-  void _handleTouchDown(dynamic x, dynamic y) {
-    _touchStartX = (x as num).toDouble();
-    _touchStartY = (y as num).toDouble();
-  }
-
-  void _handleTouchUp(dynamic x, dynamic y) {
-    if (_touchStartX == null || _touchStartY == null) return;
-    final double currentX = (x as num).toDouble();
-    final double currentY = (y as num).toDouble();
-
-    final dx = currentX - _touchStartX!;
-    final dy = currentY - _touchStartY!;
-
-    _touchStartX = null;
-    _touchStartY = null;
-
-    const swipeThreshold = 0.08;
-    const tapThreshold = 0.03;
-
-    if (dx.abs() > swipeThreshold && dx.abs() > dy.abs()) {
-      if (dx < 0) {
-        controller.nextPage();
-      } else {
-        controller.prevPage();
-      }
-      return;
-    }
-
-    if (dx.abs() < tapThreshold && dy.abs() < tapThreshold) {
-      if (currentX < 0.20) {
-        controller.prevPage();
-      } else if (currentX > 0.80) {
-        controller.nextPage();
-      } else {
-        controller.toggleControls();
-      }
-    }
   }
 
   Color _getBg(ReaderThemeMode mode) {
@@ -118,7 +76,6 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
       final txt = _getText(theme);
       final barBg = _getBarBg(theme);
 
-      // Loading awal saat membaca metadata Firestore
       if (controller.isLoading.value) {
         return Scaffold(
           backgroundColor: bg,
@@ -161,15 +118,12 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
           appBar: showBars ? _buildTopAppBar(ebook.title ?? 'Buku Digital', barBg, txt) : null,
           body: Stack(
             children: [
-              // 1. ENGINE PEMBACA BUKU
               Center(
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: isDesktop ? 860 : double.infinity),
                   child: isEpub ? _buildFlutterEpubViewer(ebook.epubUrl ?? '') : _buildPdfEngine(ebook.pdfUrl ?? '', bg),
                 ),
               ),
-
-              // 2. SEAMLESS OVERLAY (Menutup kanvas saat pergantian tema & loading awal)
               Obx(() {
                 final isReady = controller.isDocumentReady.value;
                 return IgnorePointer(
@@ -186,8 +140,6 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
                   ),
                 );
               }),
-
-              // 3. TOMBOL MELAYANG KHUSUS DESKTOP DENGAN POINTER INTERCEPTOR
               if (isDesktop) ...[
                 Positioned(
                   left: 20,
@@ -327,6 +279,7 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
                 ],
               ),
               actions: [
+                // Tombol Layar Penuh
                 IconButton(
                   onPressed: controller.toggleFullScreen,
                   icon: Obx(
@@ -338,11 +291,15 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
                   ),
                   tooltip: controller.isFullScreen.value ? 'Kecilkan / Minimize' : 'Layar Penuh',
                 ),
+
+                // Tombol Daftar Isi
                 IconButton(
                   onPressed: _showTableOfContents,
                   icon: Icon(Remix.list_check_3, color: txt, size: 19),
                   tooltip: 'Daftar Isi',
                 ),
+
+                // Tombol Tema Tampilan
                 IconButton(
                   onPressed: _showAppearanceSheet,
                   icon: Icon(Remix.font_size_2, color: txt, size: 19),
@@ -466,7 +423,7 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
     );
   }
 
-  // --- ENGINE 1: EPUB Viewer Menggunakan flutter_epub_viewer ---
+  // --- ENGINE 1: EPUB Viewer ---
   Widget _buildFlutterEpubViewer(String epubUrl) {
     if (epubUrl.isEmpty) {
       return const Center(child: Text('URL EPUB tidak tersedia.'));
@@ -475,7 +432,6 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
     return Obx(() {
       final activeTheme = controller.selectedTheme.value;
 
-      // Key spesifik per tema memaksa WebView me-render background & warna baru
       return EpubViewer(
         key: ValueKey('epub_engine_${widget.ebookId}_${activeTheme.name}'),
         epubController: controller.epubController,
@@ -483,7 +439,8 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
         initialCfi: controller.lastCfi.value.isNotEmpty ? controller.lastCfi.value : null,
         displaySettings: EpubDisplaySettings(
           flow: EpubFlow.paginated,
-          snap: true,
+          snap: false, // 🛑 MATIKAN auto-snap gesture sentuhan
+          useSnapAnimationAndroid: false, // 🛑 MATIKAN animasi garis tarik horizontal Android
           spread: EpubSpread.none,
           allowScriptedContent: true,
           theme: controller.currentEpubTheme,
@@ -491,13 +448,11 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
         onEpubLoaded: controller.onEpubLoaded,
         onChaptersLoaded: controller.onEpubChaptersLoaded,
         onRelocated: controller.onEpubRelocated,
-        onTouchDown: _handleTouchDown,
-        onTouchUp: _handleTouchUp,
       );
     });
   }
 
-  // --- ENGINE 2: PDF Viewer Menggunakan Syncfusion ---
+  // --- ENGINE 2: PDF Viewer ---
   Widget _buildPdfEngine(String url, Color bg) {
     if (url.isEmpty) return const Center(child: Text('URL PDF tidak tersedia.'));
 
@@ -517,7 +472,7 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
     );
   }
 
-  // --- BOTTOM SHEET DAFTAR ISI DENGAN POINTER INTERCEPTOR ---
+  // --- BOTTOM SHEET DAFTAR ISI ---
   void _showTableOfContents() {
     showModalBottomSheet(
       context: context,
@@ -628,7 +583,7 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
     );
   }
 
-  // --- BOTTOM SHEET TEMA DENGAN POINTER INTERCEPTOR & TOMBOL TUTUP/SELESAI ---
+  // --- BOTTOM SHEET TEMA DENGAN POINTER INTERCEPTOR ---
   void _showAppearanceSheet() {
     showModalBottomSheet(
       context: context,
@@ -638,7 +593,6 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
       enableDrag: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) {
-        // PointerInterceptor mencegat event sentuhan agar tidak ditelan oleh WebView
         return PointerInterceptor(
           child: Obx(() {
             final currentTheme = controller.selectedTheme.value;
@@ -654,15 +608,12 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Drag Handle
                   Container(
                     width: 36,
                     height: 4,
                     decoration: BoxDecoration(color: txtCol.withOpacity(0.2), borderRadius: BorderRadius.circular(2)),
                   ),
                   const SizedBox(height: 12),
-
-                  // Header Bar dengan Tombol Close (X)
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -678,8 +629,6 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
                     ],
                   ),
                   const SizedBox(height: 14),
-
-                  // Tombol Pilihan Tema (Terang, Sepia, Gelap)
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
@@ -689,8 +638,6 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
                     ],
                   ),
                   const SizedBox(height: 20),
-
-                  // Tombol Selesai di Bawah
                   SizedBox(
                     width: double.infinity,
                     height: 42,
@@ -718,7 +665,6 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
     final isSelected = controller.selectedTheme.value == mode;
     return InkWell(
       onTap: () {
-        // Panggil changeTheme di controller
         controller.changeTheme(mode);
       },
       borderRadius: BorderRadius.circular(10),

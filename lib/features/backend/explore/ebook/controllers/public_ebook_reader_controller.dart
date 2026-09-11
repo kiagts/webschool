@@ -43,7 +43,6 @@ class PublicEbookReaderController extends GetxController {
   final readingPercentage = 0.0.obs;
   final lastCfi = ''.obs;
 
-  // Guard untuk memulihkan posisi terakhir
   bool _hasRestoredInitialPosition = false;
   int _savedInitialPage = 1;
   double _savedInitialProgress = 0.0;
@@ -76,6 +75,100 @@ class PublicEbookReaderController extends GetxController {
     super.onClose();
   }
 
+  // --- SUNTIKKAN window.speechSynthesis LANGSUNG KE WEBVIEW ANDROID ---
+  void _injectSpeechSynthesisPolyfill() {
+    const polyfillScript = """
+      (function() {
+        function polyfillTarget(win) {
+          if (!win) return;
+          try {
+            if (!win.speechSynthesis || typeof win.speechSynthesis.speak !== 'function') {
+              win.SpeechSynthesisUtterance = function(text) {
+                this.text = text || '';
+                this.lang = 'en-US';
+                this.rate = 0.88;
+                this.pitch = 1;
+              };
+
+              var currentAudio = null;
+              win.speechSynthesis = {
+                speaking: false,
+                paused: false,
+                pending: false,
+                speak: function(utterance) {
+                  var text = (typeof utterance === 'string') ? utterance : (utterance ? utterance.text : '');
+                  if (!text) return;
+                  try {
+                    if (currentAudio) {
+                      currentAudio.pause();
+                      currentAudio.currentTime = 0;
+                    }
+                    // Bersihkan tanda bracket seperti [Name] / [Nickname] agar dibaca natural
+                    var cleanText = text.replace(/\\[.*?\\]/g, '').trim();
+                    var query = cleanText.length > 0 ? cleanText : text;
+                    
+                    // Endpoint Google TTS native audio stream
+                    var ttsUrl = 'https://translate.google.com/translate_tts?ie=UTF-8&tl=en&client=tw-ob&q=' + encodeURIComponent(query);
+                    currentAudio = new Audio(ttsUrl);
+                    currentAudio.play().catch(function(e) {
+                      console.log('TTS Audio error:', e);
+                    });
+                  } catch(e) {
+                    console.log('Speech error:', e);
+                  }
+                },
+                cancel: function() {
+                  if (currentAudio) {
+                    currentAudio.pause();
+                    currentAudio.currentTime = 0;
+                  }
+                },
+                pause: function() {},
+                resume: function() {},
+                getVoices: function() { return []; }
+              };
+            }
+          } catch(e) {}
+        }
+
+        // 1. Suntikkan ke window utama
+        polyfillTarget(window);
+
+        // 2. Suntikkan ke seluruh iframe bab EPUB
+        function scanAndInject() {
+          var frames = document.querySelectorAll('iframe');
+          for (var i = 0; i < frames.length; i++) {
+            try {
+              if (frames[i].contentWindow) {
+                polyfillTarget(frames[i].contentWindow);
+              }
+            } catch(e) {}
+          }
+        }
+
+        scanAndInject();
+
+        // 3. Observer agar tiap kali bab/card berpindah, iframe baru langsung ter-polyfill
+        try {
+          var observer = new MutationObserver(function() {
+            scanAndInject();
+          });
+          observer.observe(document.body || document.documentElement, { childList: true, subtree: true });
+        } catch(e) {}
+      })();
+    """;
+
+    // Kirim evaluasi JavaScript langsung ke WebView ID 0 (dan backup ke ID 1-3)
+    for (int id = 0; id <= 3; id++) {
+      try {
+        MethodChannel('com.pichillilorenzo/flutter_inappwebview_$id').invokeMethod(
+          'evaluateJavascript',
+          {'source': polyfillScript},
+        );
+      } catch (_) {}
+    }
+  }
+
   void _startSessionTimer() {
     _readingDurationTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       _sessionReadingSeconds++;
@@ -95,7 +188,12 @@ class PublicEbookReaderController extends GetxController {
     }
   }
 
-  // --- PEMETAAN TEMA EPUB ---
+  void changeTheme(ReaderThemeMode mode) {
+    if (selectedTheme.value == mode) return;
+    isDocumentReady.value = false;
+    selectedTheme.value = mode;
+  }
+
   EpubTheme get currentEpubTheme {
     switch (selectedTheme.value) {
       case ReaderThemeMode.sepia:
@@ -207,10 +305,8 @@ class PublicEbookReaderController extends GetxController {
     }
   }
 
-  // --- HELPER: DETEKSI NOMOR BAB DARI STRING EPUB CFI ---
   int? _getChapterIndexFromCfi(String cfi) {
     if (cfi.isEmpty) return null;
-    // Format standar EPUB CFI untuk spine: /6/N dimana N adalah angka genap (2=Bab 1, 4=Bab 2, 6=Bab 3, dst.)
     final match = RegExp(r'/6/(\d+)').firstMatch(cfi);
     if (match != null) {
       final int? step = int.tryParse(match.group(1)!);
@@ -221,9 +317,10 @@ class PublicEbookReaderController extends GetxController {
     return null;
   }
 
-  // --- CALLBACKS FLUTTER EPUB VIEWER ---
   void onEpubLoaded() {
-    debugPrint('EPUB core loaded.');
+    debugPrint('📖 [EPUB Core] onEpubLoaded triggered');
+    _injectSpeechSynthesisPolyfill();
+
     if (_savedInitialPage <= 1 && _savedInitialProgress <= 0.0) {
       _hasRestoredInitialPosition = true;
       isDocumentReady.value = true;
@@ -236,7 +333,6 @@ class PublicEbookReaderController extends GetxController {
       totalPages.value = chapters.length;
     }
 
-    // EKSEKUSI LOMPATAN KE BAB TERAKHIR YANG TERSIMPAN
     if (!_hasRestoredInitialPosition && chapters.isNotEmpty) {
       if (_savedInitialPage > 1 && _savedInitialPage <= chapters.length) {
         final targetChapter = chapters[_savedInitialPage - 1];
@@ -248,6 +344,7 @@ class PublicEbookReaderController extends GetxController {
           _hasRestoredInitialPosition = true;
           Future.delayed(const Duration(milliseconds: 350), () {
             isDocumentReady.value = true;
+            _injectSpeechSynthesisPolyfill();
           });
           return;
         }
@@ -257,6 +354,7 @@ class PublicEbookReaderController extends GetxController {
         _hasRestoredInitialPosition = true;
         Future.delayed(const Duration(milliseconds: 350), () {
           isDocumentReady.value = true;
+          _injectSpeechSynthesisPolyfill();
         });
         return;
       }
@@ -264,6 +362,7 @@ class PublicEbookReaderController extends GetxController {
 
     _hasRestoredInitialPosition = true;
     isDocumentReady.value = true;
+    _injectSpeechSynthesisPolyfill();
   }
 
   void onEpubRelocated(EpubLocation location) {
@@ -271,7 +370,10 @@ class PublicEbookReaderController extends GetxController {
       lastCfi.value = location.startCfi;
     }
 
-    // Jika proses restore awal belum selesai, abaikan event bab 1 bawaan
+    // Suntikkan polyfill setiap kali halaman/bab berpindah
+    _injectSpeechSynthesisPolyfill();
+    Future.delayed(const Duration(milliseconds: 300), _injectSpeechSynthesisPolyfill);
+
     if (!_hasRestoredInitialPosition && (_savedInitialPage > 1 || _savedInitialProgress > 0.0)) {
       return;
     }
@@ -279,7 +381,6 @@ class PublicEbookReaderController extends GetxController {
     final total = totalPages.value > 0 ? totalPages.value : 1;
     int detectedChapter = currentPage.value;
 
-    // 1. Ambil nomor bab dari CFI atau dari progress (jika > 0)
     final int? cfiChapter = _getChapterIndexFromCfi(location.startCfi);
     if (cfiChapter != null && cfiChapter > 0 && cfiChapter <= total) {
       detectedChapter = cfiChapter;
@@ -289,8 +390,6 @@ class PublicEbookReaderController extends GetxController {
 
     currentPage.value = detectedChapter;
 
-    // 2. Hitung persentase secara akurat:
-    // Gunakan location.progress HANYA JIKA > 0.0, jika 0.0 gunakan rasio bab agar tidak kembali ke 0%!
     if (location.progress > 0.0) {
       readingPercentage.value = (location.progress * 100).clamp(0.0, 100.0);
     } else {
@@ -298,11 +397,9 @@ class PublicEbookReaderController extends GetxController {
     }
 
     isDocumentReady.value = true;
-
     _scheduleSync(page: currentPage.value, total: total, pct: readingPercentage.value);
   }
 
-  // --- CALLBACKS SYNCFUSION PDF VIEWER ---
   void onPdfDocumentLoaded(PdfDocumentLoadedDetails details) {
     totalPages.value = details.document.pages.count;
     final savedPage = relation.value?.currentPage ?? 1;
@@ -316,12 +413,6 @@ class PublicEbookReaderController extends GetxController {
     } else {
       isDocumentReady.value = true;
     }
-  }
-
-  void changeTheme(ReaderThemeMode mode) {
-    if (selectedTheme.value == mode) return;
-    isDocumentReady.value = false;
-    selectedTheme.value = mode;
   }
 
   void onPdfPageChanged(PdfPageChangedDetails details) {

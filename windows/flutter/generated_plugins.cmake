@@ -11,6 +11,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   firebase_core
   firebase_storage
   flutter_inappwebview_windows
+  flutter_tts
   geolocator_windows
   no_screenshot
   permission_handler_windows

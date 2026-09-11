@@ -31,7 +31,7 @@ android {
         noCompress += "tflite"
         noCompress += "lite"
     }
-    
+
 
     kotlinOptions {
         jvmTarget = JavaVersion.VERSION_11.toString()
@@ -65,8 +65,8 @@ android {
             // 👇 TAMBAHKAN BARIS INI 👇
             // Ini akan memerintahkan gradle membaca proguard-rules.pro
             proguardFiles(
-                    getDefaultProguardFile("proguard-android-optimize.txt"),
-                    "proguard-rules.pro"
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
             )
             // 👆 ================== 👆
             // TODO: Add your own signing config for the release build.
@@ -88,4 +88,3 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.6.1")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
-

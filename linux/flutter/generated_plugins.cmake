@@ -6,6 +6,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   audioplayers_linux
   file_saver
   file_selector_linux
+  flutter_inappwebview_linux
   no_screenshot
   printing
   screen_retriever_linux

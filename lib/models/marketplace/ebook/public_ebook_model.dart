@@ -11,23 +11,25 @@ class PublicEbookModel {
   final String? coverImage;
 
   // --- Format & URL File ---
-  final String? format; // Contoh: 'pdf', 'epub', atau 'both'
+  final String? format; // 'pdf', 'epub', atau 'both'
   final String? pdfUrl;
   final String? epubUrl;
-  final String? previewUrl; // URL untuk sample bab pertama / preview gratis
-  final int? fileSizeInBytes; // Ukuran file untuk indikator download
+  final String? previewUrl;
+  final int? fileSizeInBytes;
 
   // --- Metadata Buku ---
   final String? isbn;
-  final String? language; // Contoh: 'id', 'en'
-  final String? edition; // Contoh: 'Cetakan Pertama', '2nd Edition'
+  final String? language;
+  final String? edition;
   final Timestamp? publicationDate;
   final int? totalPages;
 
-  // --- Harga & Kategori ---
+  // --- Harga, Kategori & Akses Premium ---
   final double? price;
   final bool? isFree;
-  final String? category;
+  final bool? isPremium; // 🔹 TAMBAHAN: Centang buku khusus / dapat diakses akun premium
+  final String? categoryId;
+  final String? categoryName;
   final String? status; // 'draft', 'published', 'archived'
 
   // --- Statistik Interaksi ---
@@ -59,7 +61,9 @@ class PublicEbookModel {
     this.totalPages,
     this.price,
     this.isFree = true,
-    this.category,
+    this.isPremium = false, // 🔹 Default false
+    this.categoryId,
+    this.categoryName,
     this.status = 'published',
     this.averageRating = 0.0,
     this.totalReviews = 0,
@@ -104,7 +108,9 @@ class PublicEbookModel {
 
       price: (data['price'] as num?)?.toDouble(),
       isFree: data['is_free'] as bool? ?? true,
-      category: data['category'] as String?,
+      isPremium: data['is_premium'] as bool? ?? false, // 🔹 Parsing is_premium
+      categoryId: data['category_id'] as String?,
+      categoryName: data['category_name'] as String?,
       status: data['status'] as String? ?? 'published',
 
       averageRating: (data['average_rating'] as num?)?.toDouble() ?? 0.0,
@@ -140,7 +146,9 @@ class PublicEbookModel {
 
       'price': price,
       'is_free': isFree,
-      'category': category,
+      'is_premium': isPremium, // 🔹 Field Firestore
+      'category_id': categoryId,
+      'category_name': categoryName,
       'status': status,
 
       'average_rating': averageRating,
@@ -174,7 +182,9 @@ class PublicEbookModel {
     int? totalPages,
     double? price,
     bool? isFree,
-    String? category,
+    bool? isPremium, // 🔹
+    String? categoryId,
+    String? categoryName,
     String? status,
     double? averageRating,
     int? totalReviews,
@@ -202,7 +212,9 @@ class PublicEbookModel {
       totalPages: totalPages ?? this.totalPages,
       price: price ?? this.price,
       isFree: isFree ?? this.isFree,
-      category: category ?? this.category,
+      isPremium: isPremium ?? this.isPremium, // 🔹
+      categoryId: categoryId ?? this.categoryId,
+      categoryName: categoryName ?? this.categoryName,
       status: status ?? this.status,
       averageRating: averageRating ?? this.averageRating,
       totalReviews: totalReviews ?? this.totalReviews,
@@ -210,5 +222,31 @@ class PublicEbookModel {
       updatedAt: updatedAt ?? this.updatedAt,
       searchIndex: searchIndex ?? this.searchIndex,
     );
+  }
+
+  /// 🔹 Helper Logika Hak Akses Ebook
+  bool canAccess({
+    required bool isUserPremium,
+    bool hasPurchased = false,
+  }) {
+    // 1. Jika user sudah pernah membeli buku ini, selalu boleh akses
+    if (hasPurchased) return true;
+
+    // 2. Jika user adalah pelanggan premium:
+    //    Bisa akses semua buku bertanda isPremium (baik free maupun berbayar)
+    //    dan buku biasa yang gratis.
+    if (isUserPremium) {
+      if (isPremium == true) return true;
+      if (isFree == true) return true;
+    }
+
+    // 3. Jika user reguler (bukan premium):
+    //    Hanya bisa akses jika buku berstatus free DAN tidak dikunci isPremium
+    if (isFree == true && (isPremium == false || isPremium == null)) {
+      return true;
+    }
+
+    // Selain kondisi di atas, user harus membeli buku
+    return false;
   }
 }

@@ -21,6 +21,9 @@ class PublicEbookDetailController extends GetxController {
 
   String? get userId => userController.userData.value?.id;
 
+  // 🔹 ID Dokumen Deterministik di koleksi top-level 'ebook_readers'
+  String get relationDocId => '${userId}_$ebookId';
+
   final ebook = Rxn<PublicEbookModel>();
   final userRelation = Rxn<UserEbookRelationModel>();
 
@@ -30,6 +33,53 @@ class PublicEbookDetailController extends GetxController {
 
   StreamSubscription? _ebookSubscription;
   StreamSubscription? _relationSubscription;
+
+  // 🔹 CEK STATUS PREMIUM PENGGUNA
+  bool get isCurrentUserPremium {
+    final user = userController.userData.value;
+    if (user == null) return false;
+
+    // -------------------------------------------------------------------------
+    // ⚠️ SEMENTARA DI-COMMENT OUT UNTUK TESTING
+    // Sebenarnya akun admin & teacher dapat mengakses buku premium,
+    // namun sementara dinonaktifkan agar semua role diperlakukan sama sesuai subscriptionTier.
+    // -------------------------------------------------------------------------
+    // if (user.role == 'admin' || user.role == 'teacher') return true;
+
+    return user.isPremiumActive || user.subscriptionTier == 'premium';
+  }
+
+  // 🔹 VALIDASI KETAT HAK AKSES REAL-TIME
+  bool calculateCurrentAccess() {
+    final b = ebook.value;
+    if (b == null) return false;
+
+    final user = userController.userData.value;
+    if (user == null) return false;
+
+    final rel = userRelation.value;
+
+    // 1. HANYA jika buku berstatus 'purchased' (dibeli resmi) yang memiliki akses permanen seumur hidup
+    final bool isPurchased = rel != null && (rel.accessType == 'purchased' || (rel.invoiceId != null && rel.invoiceId!.isNotEmpty));
+    if (isPurchased) return true;
+
+    final isPremiumUser = isCurrentUserPremium;
+
+    // 2. JIKA BUKU BERTANDA isPremium == true:
+    if (b.isPremium == true) {
+      // 🛑 User WAJIB memiliki status Premium aktif saat ini!
+      // Jika akun sekarang Free tier, akses DITOLAK meskipun ada riwayat baca lama di database.
+      return isPremiumUser;
+    }
+
+    // 3. JIKA BUKU BIASA (BUKAN PREMIUM) & GRATIS:
+    if (b.isFree == true) {
+      return true; // Boleh diakses oleh user Free maupun Premium
+    }
+
+    // 4. JIKA BUKU BERBAYAR BIASA: Wajib berstatus 'purchased'
+    return false;
+  }
 
   @override
   void onInit() {
@@ -53,20 +103,20 @@ class PublicEbookDetailController extends GetxController {
     isLoading.value = false;
   }
 
-  // Stream data E-Book
   void _listenToEbookDetail() {
     _ebookSubscription?.cancel();
     _ebookSubscription = dbRefs.publicEbookRef.doc(ebookId).snapshots().listen(
       (doc) {
         if (doc.exists) {
           ebook.value = PublicEbookModel.fromFirestore(doc);
+          hasAccess.value = calculateCurrentAccess();
         }
       },
       onError: (e) => debugPrint('Error listening to ebook detail: $e'),
     );
   }
 
-  // Stream status relasi user dengan buku (kepemilikan & progress)
+  // 🔹 Mendengarkan data pembaca langsung dari koleksi top-level 'ebook_readers'
   void _listenToUserRelation() {
     if (userId == null) {
       hasAccess.value = false;
@@ -75,15 +125,15 @@ class PublicEbookDetailController extends GetxController {
     }
 
     _relationSubscription?.cancel();
-    _relationSubscription = dbRefs.publicEbookRef.doc(ebookId).collection('readers').doc(userId).snapshots().listen(
+    _relationSubscription = dbRefs.publicEbookReaderRef.doc(relationDocId).snapshots().listen(
       (doc) {
         if (doc.exists) {
           final rel = UserEbookRelationModel.fromFirestore(doc);
           userRelation.value = rel;
-          hasAccess.value = rel.isOwned;
+          hasAccess.value = calculateCurrentAccess();
         } else {
           userRelation.value = null;
-          hasAccess.value = false;
+          hasAccess.value = calculateCurrentAccess();
         }
       },
       onError: (e) => debugPrint('Error checking ebook relation: $e'),
@@ -96,87 +146,109 @@ class PublicEbookDetailController extends GetxController {
     return '${mb.toStringAsFixed(1)} MB';
   }
 
-  // AKSI UTAMA: BACA ATAU DAFTAR / KLAIM BUKU
+  String _formatNumber(num? value) {
+    if (value == null) return '0';
+    return value.toStringAsFixed(0).replaceAll(RegExp(r'\B(?=(\d{3})+(?!\d))'), '.');
+  }
+
+  // 🔹 AKSI BACA DENGAN PENCEGAHAN AKSES JIKA BUKAN PREMIUM
   Future<void> readOrClaimBook(BuildContext context) async {
     final user = userController.userData.value;
     if (user == null || user.id == null) {
       _showSimpleDialog(
         context: context,
         title: 'Akses Masuk Diperlukan',
-        message: 'Silakan login ke akun Anda terlebih dahulu untuk membaca buku ini.',
+        message: 'Silakan login terlebih dahulu untuk membaca buku ini.',
         isSuccess: false,
       );
       return;
     }
 
-    // 1. KONDISI SUDAH PUNYA AKSES / SUDAH BELI: LANGSUNG BUKA READER
-    if (hasAccess.value) {
+    final book = ebook.value;
+    if (book == null) return;
+
+    // ⚠️ SELALU HITUNG ULANG AKSES SECARA REAL-TIME
+    final bool canAccessNow = calculateCurrentAccess();
+
+    // 1. JIKA SAAT INI MEMILIKI AKSES VALID
+    if (canAccessNow) {
+      if (userRelation.value == null) {
+        isClaiming.value = true;
+        try {
+          final readerDocRef = dbRefs.publicEbookReaderRef.doc(relationDocId);
+
+          // accessType: 'premium' jika via paket membership, atau 'free' jika buku gratis
+          final String accessType = (isCurrentUserPremium && book.isPremium == true) ? 'premium' : 'free';
+
+          final newRelation = UserEbookRelationModel(
+            id: relationDocId,
+            ebookId: ebookId,
+            userId: user.id,
+            userName: user.name,
+            userEmail: user.email,
+            accessType: accessType,
+            isOwned: true,
+            enrolledAt: Timestamp.now(),
+            lastOpenedAt: Timestamp.now(),
+            readingStatus: 'reading',
+            currentPage: 1,
+            totalPages: book.totalPages ?? 1,
+            progressPercentage: 0.0,
+          );
+
+          await readerDocRef.set(newRelation.toFirestore(), SetOptions(merge: true));
+          userRelation.value = newRelation;
+          hasAccess.value = true;
+        } catch (e) {
+          debugPrint('Error enrolling ebook: $e');
+        } finally {
+          isClaiming.value = false;
+        }
+      }
+
       _openReaderScreen();
       return;
     }
 
-    // 2. KONDISI BUKU BERBAYAR DAN BELUM DIBELI
-    final book = ebook.value;
-    if (book != null && book.isFree == false) {
+    // 2. JIKA AKSES DITOLAK
+    final isPremium = isCurrentUserPremium;
+
+    // Kasus A: Buku bertanda isPremium tetapi user adalah Free tier
+    if (book.isPremium == true && !isPremium) {
+      final hadHistory = userRelation.value != null;
+      _showSimpleDialog(
+        context: context,
+        title: 'Akses Premium Diperlukan',
+        message: hadHistory
+            ? 'Akun Anda saat ini berada di paket Free. Langganan Premium Anda telah berakhir. Silakan perpanjang paket Premium Anda untuk melanjutkan membaca buku ini.'
+            : (book.isFree == true ? 'Buku ini gratis khusus untuk member Premium. Silakan berlangganan akun Premium untuk membaca buku ini.' : 'Buku ini dapat dibaca gratis dengan akun Premium, atau Anda dapat membeli buku ini langsung seharga Rp ${_formatNumber(book.price)}.'),
+        isSuccess: false,
+      );
+      return;
+    }
+
+    // Kasus B: Buku berbayar biasa dan belum dibeli
+    if (book.isFree == false) {
       _showSimpleDialog(
         context: context,
         title: 'Buku Berbayar',
-        message: 'Silakan selesaikan transaksi pembayaran untuk membuka akses buku ini.',
+        message: 'Buku ini berbayar seharga Rp ${_formatNumber(book.price)}. Silakan selesaikan pembelian untuk membuka akses membaca.',
         isSuccess: false,
       );
       return;
     }
-
-    // 3. KONDISI BUKU GRATIS: REGISTRASI RELASI PERTAMA KALI
-    isClaiming.value = true;
-    try {
-      final readerDocRef = dbRefs.publicEbookRef.doc(ebookId).collection('readers').doc(user.id);
-
-      final newRelation = UserEbookRelationModel(
-        ebookId: ebookId,
-        userId: user.id,
-        userName: user.name,
-        userEmail: user.email,
-        accessType: 'free_claimed',
-        isOwned: true,
-        enrolledAt: Timestamp.now(),
-        lastOpenedAt: Timestamp.now(),
-        readingStatus: 'reading',
-        currentPage: 1,
-        totalPages: book?.totalPages ?? 1,
-        progressPercentage: 0.0,
-      );
-
-      await readerDocRef.set(newRelation.toFirestore());
-
-      // Update state lokal
-      userRelation.value = newRelation;
-      hasAccess.value = true;
-
-      // Langsung buka reader screen
-      _openReaderScreen();
-    } catch (e) {
-      debugPrint('Error enrolling ebook: $e');
-    } finally {
-      isClaiming.value = false;
-    }
   }
 
-  // NAVIGASI GLOBAL KE READER MENGGUNAKAN AppRoutes.pushGlobalScreen
   void _openReaderScreen() {
-    // Update timestamp terakhir dibuka di latar belakang
     if (userId != null) {
-      dbRefs.publicEbookRef
-          .doc(ebookId)
-          .collection('readers')
-          .doc(userId)
+      dbRefs.publicEbookReaderRef
+          .doc(relationDocId)
           .update({
             'last_opened_at': FieldValue.serverTimestamp(),
           })
           .catchError((_) {});
     }
 
-    // Buka reader layar penuh dari root navigator
     AppRoutes.pushGlobalScreen(
       child: PublicEbookReaderScreen(ebookId: ebookId),
       type: TransitionType.slideFromBottom,

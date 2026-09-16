@@ -8,7 +8,7 @@ class UserEbookRelationModel {
   final String? userEmail;
 
   // --- Status Kepemilikan & Akses ---
-  // 'free_claimed', 'purchased', 'assigned_by_school'
+  // 🔹 Tipe Akses: 'free', 'premium', 'purchased'
   final String accessType;
   final bool isOwned;
   final String? invoiceId; // ID transaksi Midtrans / Xendit / Stripe jika beli
@@ -16,13 +16,12 @@ class UserEbookRelationModel {
   final Timestamp? enrolledAt; // Waktu registrasi / beli pertama kali
 
   // --- Progres & Sesi Membaca ---
-  final int currentPage; // Untuk PDF (1-based)
+  final int currentPage; // Posisi Halaman (1-based)
   final int totalPages;
-  final int currentChapterIndex; // Untuk EPUB (0-based)
+  final int currentChapterIndex;
   final int totalChapters;
   final double progressPercentage; // 0.0 - 100.0%
-  // 'not_started', 'reading', 'completed'
-  final String readingStatus;
+  final String readingStatus; // 'not_started', 'reading', 'completed'
   final Timestamp? lastOpenedAt;
   final int totalReadingSeconds;
 
@@ -35,7 +34,7 @@ class UserEbookRelationModel {
     this.userId,
     this.userName,
     this.userEmail,
-    this.accessType = 'free_claimed',
+    this.accessType = 'free', // 🔹 Default 'free'
     this.isOwned = true,
     this.invoiceId,
     this.purchasePrice,
@@ -50,6 +49,11 @@ class UserEbookRelationModel {
     this.totalReadingSeconds = 0,
     this.bookmarks = const [],
   });
+
+  // 🔹 Helper Getters
+  bool get isPurchased => accessType == 'purchased' || (invoiceId != null && invoiceId!.isNotEmpty);
+  bool get isPremiumAccess => accessType == 'premium' || accessType == 'premium_access';
+  bool get isFreeClaimed => accessType == 'free' || accessType == 'free_claimed';
 
   factory UserEbookRelationModel.fromFirestore(DocumentSnapshot doc) {
     final data = doc.exists ? (doc.data() as Map<String, dynamic>) : <String, dynamic>{};
@@ -66,7 +70,7 @@ class UserEbookRelationModel {
       userId: data['user_id'] as String?,
       userName: data['user_name'] as String?,
       userEmail: data['user_email'] as String?,
-      accessType: data['access_type'] as String? ?? 'free_claimed',
+      accessType: data['access_type'] as String? ?? 'free',
       isOwned: data['is_owned'] as bool? ?? true,
       invoiceId: data['invoice_id'] as String?,
       purchasePrice: (data['purchase_price'] as num?)?.toDouble(),
@@ -107,6 +111,8 @@ class UserEbookRelationModel {
   }
 
   UserEbookRelationModel copyWith({
+    String? accessType,
+    bool? isOwned,
     int? currentPage,
     int? totalPages,
     int? currentChapterIndex,
@@ -123,8 +129,8 @@ class UserEbookRelationModel {
       userId: userId,
       userName: userName,
       userEmail: userEmail,
-      accessType: accessType,
-      isOwned: isOwned,
+      accessType: accessType ?? this.accessType,
+      isOwned: isOwned ?? this.isOwned,
       invoiceId: invoiceId,
       purchasePrice: purchasePrice,
       enrolledAt: enrolledAt,

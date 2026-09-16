@@ -41,6 +41,7 @@ class OnlineExamModel {
 
   final bool disableScreenCapture;
   final bool kioskMode;
+  final bool viewStatisticAfterExamFinish; // 🔹 FITUR BARU: Lihat Statistik Pasca Ujian
   final List<String> supportedPlatforms;
 
   // Token & Submission Rules
@@ -61,8 +62,8 @@ class OnlineExamModel {
     required this.category,
     required this.subjectId,
 
-    this.teacherIds = const [], // Tambahan Guru Global
-    this.classTeachers = const {}, // Tambahan Guru per Kelas
+    this.teacherIds = const [],
+    this.classTeachers = const {},
 
     this.proctorIds = const [],
     this.classProctors = const {},
@@ -84,7 +85,8 @@ class OnlineExamModel {
 
     this.disableScreenCapture = false,
     this.kioskMode = false,
-    this.supportedPlatforms = const ['Web', 'Android', 'iOS', 'Windows'],
+    this.viewStatisticAfterExamFinish = false, // 🔹 Default false
+    this.supportedPlatforms = const ['web', 'android', 'ios', 'windows'], // 🔹 Lowercase default
     this.startToken,
     this.endToken,
     this.submissionAllowedInLastMinutes,
@@ -126,6 +128,7 @@ class OnlineExamModel {
 
     bool? disableScreenCapture,
     bool? kioskMode,
+    bool? viewStatisticAfterExamFinish,
     List<String>? supportedPlatforms,
     String? startToken,
     String? endToken,
@@ -167,6 +170,7 @@ class OnlineExamModel {
 
       disableScreenCapture: disableScreenCapture ?? this.disableScreenCapture,
       kioskMode: kioskMode ?? this.kioskMode,
+      viewStatisticAfterExamFinish: viewStatisticAfterExamFinish ?? this.viewStatisticAfterExamFinish,
       supportedPlatforms: supportedPlatforms ?? this.supportedPlatforms,
       startToken: startToken ?? this.startToken,
       endToken: endToken ?? this.endToken,
@@ -209,6 +213,7 @@ class OnlineExamModel {
       'aiProctoringTolerance': aiProctoringTolerance,
       'disableScreenCapture': disableScreenCapture,
       'kiosk_mode': kioskMode,
+      'viewStatisticAfterExamFinish': viewStatisticAfterExamFinish,
       'supportedPlatforms': supportedPlatforms,
       'startToken': startToken,
       'endToken': endToken,
@@ -284,7 +289,11 @@ class OnlineExamModel {
 
       disableScreenCapture: map['disableScreenCapture'] ?? false,
       kioskMode: map['kiosk_mode'] ?? false,
-      supportedPlatforms: List<String>.from(map['supportedPlatforms'] ?? ['Web', 'Android', 'iOS', 'Windows']),
+      viewStatisticAfterExamFinish: map['viewStatisticAfterExamFinish'] ?? false,
+
+      // 🔹 Standarisasi menjadi lowercase secara paksa saat load
+      supportedPlatforms: List<String>.from(map['supportedPlatforms'] ?? ['web', 'android', 'ios', 'windows']).map((e) => e.toLowerCase()).toList(),
+
       startToken: map['startToken'],
       endToken: map['endToken'],
       submissionAllowedInLastMinutes: map['submissionAllowedInLastMinutes'],

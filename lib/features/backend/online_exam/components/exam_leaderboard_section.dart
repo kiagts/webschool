@@ -2,6 +2,7 @@ import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:get/get.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
@@ -21,7 +22,7 @@ class ExamLeaderboardSection extends StatefulWidget {
 }
 
 class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
-  // Dekorasi container utama yang lebih subtle
+  // 🔹 PERBAIKAN: Menghapus BoxShadow untuk mencegah bug shader CanvasKit di Web
   BoxDecoration _mainSectionDecoration(BuildContext context) {
     return BoxDecoration(
       color: Theme.of(context).cardColor,
@@ -30,29 +31,8 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
         color: Theme.of(context).dividerColor.withOpacity(0.05),
         width: 1,
       ),
-      // Shadow lebih lembut agar terlihat melayang (futuristik)
-      boxShadow: [
-        BoxShadow(
-          color: Colors.black.withOpacity(0.02),
-          blurRadius: 20,
-          offset: const Offset(0, 8),
-        ),
-      ],
+      // Efek shadow dihapus, diganti dengan border agar aman di WebGL
     );
-  }
-
-  // Helper warna medali futuristik
-  Color _getMedalColor(String rank) {
-    switch (rank) {
-      case '1':
-        return const Color(0xFFFFD700); // Electric Gold
-      case '2':
-        return const Color(0xFFC0C0C0); // Silver Metallic
-      case '3':
-        return const Color(0xFFCD7F32); // Bronze Bronze
-      default:
-        return Colors.grey;
-    }
   }
 
   @override
@@ -88,13 +68,11 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header futuristik
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Row(
                 children: [
-                  // Icon dengan background glow
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
@@ -129,12 +107,12 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
               ),
             ],
           ),
+          const SizedBox(height: 48),
+
+          // Podium 3D Glassy Section
+          _buildGlassyPodium(podiumItems),
+
           const SizedBox(height: 32),
-
-          // Podium Section (Sekarang lebih compact)
-          _buildFuturisticPodium(context, podiumItems),
-
-          const SizedBox(height: 24),
           Divider(
             height: 1,
             color: Theme.of(context).dividerColor.withOpacity(0.05),
@@ -196,201 +174,158 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
     });
   }
 
-  // Redesign Podium: Lebih Compact & Floating
-  Widget _buildFuturisticPodium(BuildContext context, List<LeaderboardItem> top3) {
-    if (top3.isEmpty) return const SizedBox.shrink();
+  // ==========================================
+  // GLASSY 3D PODIUM COMPONENTS
+  // ==========================================
 
-    // Susunan: 2 - 1 - 3
-    final List<LeaderboardItem?> orderedItems = [
-      top3.length > 1 ? top3[1] : null,
-      top3.isNotEmpty ? top3[0] : null,
-      top3.length > 2 ? top3[2] : null,
-    ];
+  Widget _buildGlassyPodium(List<LeaderboardItem> topParticipants) {
+    if (topParticipants.isEmpty) return const SizedBox.shrink();
+
+    LeaderboardItem? rank1 = topParticipants.isNotEmpty ? topParticipants[0] : null;
+    LeaderboardItem? rank2 = topParticipants.length > 1 ? topParticipants[1] : null;
+    LeaderboardItem? rank3 = topParticipants.length > 2 ? topParticipants[2] : null;
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
-      children: orderedItems.map((item) {
-        if (item == null) return const Expanded(child: SizedBox.shrink());
-
-        final String rank = item.rank.toString();
-        // Item tengah (Juara 1) dibuat lebih besar
-        final bool isFirstQuery = rank == '1';
-
-        return Expanded(
-          flex: isFirstQuery ? 13 : 10, // Memberi ruang lebih untuk juara 1
-          child: _buildFloatingPodiumItem(context, item, rank),
-        );
-      }).toList(),
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (rank2 != null) _build3DPillar(rank2, 2, const Color(0xFF9E9E9E), 120),
+        if (rank2 != null) const SizedBox(width: 8),
+        if (rank1 != null) _build3DPillar(rank1, 1, const Color(0xFFF4C430), 160),
+        if (rank3 != null) const SizedBox(width: 8),
+        if (rank3 != null) _build3DPillar(rank3, 3, const Color(0xFFCD7F32), 90),
+      ],
     );
   }
 
-  Widget _buildFloatingPodiumItem(BuildContext context, LeaderboardItem item, String rank) {
+  Widget _build3DPillar(LeaderboardItem item, int rank, Color color, double height) {
     final currentUser = widget.controller.userController.userData.value;
     final bool isMe = item.result.studentId == currentUser?.id;
-    final bool hideScore = widget.controller.isStudent && !isMe;
 
-    final bool isFirst = rank == '1';
-    final Color medalColor = _getMedalColor(rank);
+    final primaryName = isMe ? AppHelper.translate("you") : (item.result.studentName.isNotEmpty ? item.result.studentName : 'Unknown');
+    final double fixedWidth = rank == 1 ? 110.0 : 90.0;
+    final double avatarSize = rank == 1 ? 68 : 56;
 
-    final String actualName = item.result.studentName.isNotEmpty ? item.result.studentName : 'Unknown';
-    final String displayName = isMe ? AppHelper.translate("you_label") : actualName.split(' ').first;
+    return GestureDetector(
+      onTap: widget.controller.isStudent ? null : () => _showTeacherActionForStudent(context, item),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          if (rank == 1)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12.0),
+              child: Icon(Remix.vip_crown_fill, color: color, size: 36),
+            ),
 
-    // Ukuran disesuaikan agar compact
-    final double avatarSize = isFirst ? 56 : 44;
-    final double crownSize = isFirst ? 24 : 20;
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: widget.controller.isStudent ? null : () => _showTeacherActionForStudent(context, item),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+          Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.bottomCenter,
             children: [
-              // Avatar & Badge Section
-              SizedBox(
-                height: avatarSize + 20,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    // Neon Glow effect di belakang avatar
-                    Container(
-                      width: avatarSize + 10,
-                      height: avatarSize + 10,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: medalColor.withOpacity(0.15),
-                            blurRadius: 15,
-                            spreadRadius: 2,
-                          ),
-                        ],
-                      ),
-                    ),
-                    // Avatar dengan Border Gradient
-                    Container(
-                      padding: const EdgeInsets.all(2),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: medalColor.withOpacity(0.5),
-                          width: 1.5,
-                        ),
-                      ),
-                      child: ImageWidget(
-                        width: avatarSize,
-                        height: avatarSize,
-                        imageUrl: item.result.studentImage,
-                        borderRadius: avatarSize / 2,
-                        bgColor: AppHelper.getBgImageColor(item.result.studentId),
-                        initial: AppHelper.getInitials(displayName),
-                        initialFontSize: isFirst ? 18 : 14,
-                      ),
-                    ),
-                    // Rank Badge (Melayang di bawah avatar)
-                    Positioned(
-                      bottom: 0,
-                      child: _buildRankBadge(rank, crownSize, medalColor),
-                    ),
-                  ],
+              Container(
+                width: avatarSize,
+                height: avatarSize,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Theme.of(context).cardColor,
+                  // 🔹 PERBAIKAN: BoxShadow dihapus sepenuhnya. Menggunakan Border lebih tebal untuk penekanan.
+                  border: Border.all(color: color.withOpacity(0.8), width: 3),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(2.0),
+                  child: ImageWidget(
+                    width: avatarSize - 6,
+                    height: avatarSize - 6,
+                    imageUrl: item.result.studentImage,
+                    borderRadius: avatarSize / 2,
+                    bgColor: AppHelper.getBgImageColor(item.result.studentId),
+                    initial: AppHelper.getInitials(primaryName),
+                    initialFontSize: rank == 1 ? 24 : 18,
+                  ),
                 ),
               ),
-              const SizedBox(height: 12),
-
-              // Nama & Skor dalam Floating Card
-              Card(
-                elevation: isFirst ? 6 : 2,
-                shadowColor: isFirst ? medalColor.withOpacity(0.3) : Colors.black12,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: isMe ? BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.5), width: 1) : BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.05)),
-                ),
-                color: isFirst ? Theme.of(context).cardColor : Theme.of(context).cardColor.withOpacity(0.7),
-                margin: EdgeInsets.zero,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-                  child: Column(
-                    children: [
-                      Text(
-                        displayName,
-                        style: TextStyle(
-                          fontWeight: isMe ? FontWeight.w700 : FontWeight.w600,
-                          fontSize: isFirst ? 12 : 11,
-                          color: isMe ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 4),
-                      if (!hideScore)
-                        Text(
-                          '${item.result.markPercentage.toStringAsFixed(0)}%',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: isFirst ? 14 : 12,
-                            color: Theme.of(context).colorScheme.onSurface,
-                          ),
-                        )
-                      else
-                        Icon(EvaIcons.lock, size: 12, color: Theme.of(context).disabledColor),
-                    ],
+              Positioned(
+                bottom: -8,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: color,
+                    borderRadius: BorderRadius.circular(12),
+                    // 🔹 PERBAIKAN: BoxShadow dihapus di sini juga
+                  ),
+                  child: Text(
+                    '$rank',
+                    style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.w900),
                   ),
                 ),
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
+          const SizedBox(height: 18),
 
-  // Badge Peringkat Futuristik
-  Widget _buildRankBadge(String rank, double size, Color medalColor) {
-    IconData icon;
-    switch (rank) {
-      case '1':
-        icon = Icons.star_rounded; // Star untuk juara 1
-        break;
-      case '2':
-        icon = Icons.verified_user_rounded; // Shield untuk juara 2
-        break;
-      case '3':
-        icon = Icons.shield_rounded;
-        break;
-      default:
-        icon = Icons.circle;
-    }
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4.0),
+            child: SizedBox(
+              width: fixedWidth,
+              child: Column(
+                children: [
+                  Text(
+                    primaryName.split(' ').first,
+                    style: TextStyle(fontSize: rank == 1 ? 13 : 11, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface),
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${item.result.markPercentage.toStringAsFixed(0)}%',
+                    style: TextStyle(fontSize: rank == 1 ? 14 : 12, fontWeight: FontWeight.w900, color: color),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
 
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        shape: BoxShape.circle,
-        border: Border.all(color: medalColor.withOpacity(0.7), width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: medalColor.withOpacity(0.3),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
+          SizedBox(
+            width: fixedWidth,
+            height: height,
+            child: Stack(
+              children: [
+                // 🔹 PERBAIKAN: Menggunakan CustomPaint langsung tanpa efek Blur yang berat
+                CustomPaint(
+                  size: Size(fixedWidth, height),
+                  painter: _SoftPodiumPainter(color: color, isDark: Theme.of(context).brightness == Brightness.dark),
+                ),
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 20),
+                    child: Text(
+                      '$rank',
+                      style: TextStyle(
+                        fontSize: rank == 1 ? 56 : 42,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white.withOpacity(0.9),
+                        // 🔹 Shadow pada text aman di WebGL
+                        shadows: [Shadow(color: Colors.black.withOpacity(0.1), blurRadius: 10, offset: const Offset(0, 2))],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
-      child: Icon(
-        icon,
-        size: size * 0.6,
-        color: medalColor,
-      ),
     );
   }
 
-  // Redesign Baris List: Lebih Sleek
+  // ==========================================
+  // LIST ROWS & OTHERS
+  // ==========================================
+
   Widget _buildSleekLeaderboardRow(BuildContext context, LeaderboardItem item, {bool isDotted = false}) {
     final currentUser = widget.controller.userController.userData.value;
     final bool isMe = item.result.studentId == currentUser?.id;
-    final bool hideScore = widget.controller.isStudent && !isMe;
 
     final String actualName = item.result.studentName.isNotEmpty ? item.result.studentName : 'Unknown';
     final String actualClass = item.result.classroomName.isNotEmpty ? item.result.classroomName : widget.controller.getClassName(item.result.classroomId);
@@ -406,14 +341,13 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
           margin: const EdgeInsets.symmetric(vertical: 2),
           decoration: isMe
               ? BoxDecoration(
-                  color: Theme.of(context).primaryColor.withOpacity(0.06),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.15)),
-                )
+            color: Theme.of(context).primaryColor.withOpacity(0.06),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.15)),
+          )
               : null,
           child: Row(
             children: [
-              // Rank dengan padding tetap
               SizedBox(
                 width: 30,
                 child: Text(
@@ -451,22 +385,19 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
                 ),
               ),
               const SizedBox(width: 8),
-              if (hideScore)
-                Icon(EvaIcons.lock, size: 14, color: Theme.of(context).dividerColor)
-              else
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      '${item.result.markPercentage.toStringAsFixed(0)}%',
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: isMe ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface),
-                    ),
-                    if (!widget.controller.isStudent) ...[
-                      const SizedBox(width: 4),
-                      Icon(EvaIcons.chevronRight, size: 16, color: Theme.of(context).dividerColor),
-                    ],
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '${item.result.markPercentage.toStringAsFixed(0)}%',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: isMe ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface),
+                  ),
+                  if (!widget.controller.isStudent) ...[
+                    const SizedBox(width: 4),
+                    Icon(EvaIcons.chevronRight, size: 16, color: Theme.of(context).dividerColor),
                   ],
-                ),
+                ],
+              ),
             ],
           ),
         ),
@@ -474,12 +405,11 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
     );
   }
 
-  // --- Teacher Actions (Tidak Berubah, hanya penyesuaian styling sedikit) ---
   void _showTeacherActionForStudent(BuildContext context, LeaderboardItem item) {
     showModalBottomSheet(
       context: context,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      isScrollControlled: true, // Agar safearea bekerja maksimal
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) {
         final timeMins = (item.result.timeSpentSeconds / 60).floor();
@@ -605,7 +535,6 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
     );
   }
 
-  // --- Full Leaderboard Sheet (Penyesuaian styling) ---
   void _showFullLeaderboardBottomSheet(BuildContext context, List<LeaderboardItem> items) {
     showModalBottomSheet(
       context: context,
@@ -653,7 +582,7 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
                     controller: scrollController,
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                     itemCount: items.length,
-                    separatorBuilder: (context, index) => const SizedBox(height: 2), // Spasi antar baris kecil
+                    separatorBuilder: (context, index) => const SizedBox(height: 2),
                     itemBuilder: (context, index) => _buildSleekLeaderboardRow(context, items[index]),
                   ),
                 ),
@@ -664,4 +593,63 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
       },
     );
   }
+}
+
+// ============================================================================
+// CUSTOM PAINTERS FOR SOFT 3D PODIUM
+// ============================================================================
+
+class _SoftPodiumPainter extends CustomPainter {
+  final Color color;
+  final bool isDark;
+
+  _SoftPodiumPainter({required this.color, required this.isDark});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double w = size.width;
+    final double h = size.height;
+    final double yOffset = 20.0;
+    final double inset = 15.0;
+
+    final frontPath = Path()
+      ..moveTo(0, yOffset)
+      ..lineTo(w, yOffset)
+      ..lineTo(w, h)
+      ..lineTo(0, h)
+      ..close();
+
+    final fillPaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          color.withOpacity(0.3),
+          color.withOpacity(0.02),
+        ],
+      ).createShader(Rect.fromLTWH(0, yOffset, w, h));
+
+    canvas.drawPath(frontPath, fillPaint);
+
+    final topPath = Path()
+      ..moveTo(inset, 0)
+      ..lineTo(w - inset, 0)
+      ..lineTo(w, yOffset)
+      ..lineTo(0, yOffset)
+      ..close();
+
+    final topPaint = Paint()..color = color.withOpacity(0.6);
+    canvas.drawPath(topPath, topPaint);
+
+    final solidBorderPaint = Paint()
+      ..color = color.withOpacity(0.5)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+
+    canvas.drawPath(frontPath, solidBorderPaint);
+    canvas.drawPath(topPath, solidBorderPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

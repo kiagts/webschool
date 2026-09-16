@@ -25,14 +25,24 @@ class OnlineExamFormScreen extends StatefulWidget {
 
 class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
   late OnlineExamFormController controller;
+  late String _tag;
 
   @override
   void initState() {
     super.initState();
+    // 🔹 Simpan tag agar konsisten saat di-dispose
+    _tag = 'exam_form_${widget.examId ?? 'new'}';
     controller = Get.put(
       OnlineExamFormController(context: context, eventId: widget.eventId, examId: widget.examId),
-      tag: 'exam_form_${widget.examId ?? 'new'}',
+      tag: _tag,
     );
+  }
+
+  @override
+  void dispose() {
+    // 🔹 WAJIB: Hapus instance dari memori saat layar ditutup (Fix Memory Leak)
+    Get.delete<OnlineExamFormController>(tag: _tag);
+    super.dispose();
   }
 
   @override
@@ -74,7 +84,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1000), // Max Width Wrapper 1000
           child: Container(
-            height: double.infinity, // Full height layout ke bawah layar
+            height: double.infinity,
             margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
             decoration: BoxDecoration(
               color: cardBg,
@@ -88,7 +98,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
               borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
               child: Stack(
                 children: [
-                  // --- SINGLE CHILD SCROLL VIEW BERADA DI DALAM CARD ---
                   SingleChildScrollView(
                     physics: const BouncingScrollPhysics(),
                     padding: EdgeInsets.all(isDesktop ? 32 : 24).copyWith(bottom: MediaQuery.of(context).padding.bottom + 60),
@@ -179,13 +188,16 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
               child: _buildDropdownWrapper(
                 label: 'Category',
                 textSub: textSub,
-                child: DropdownSearchFieldWidget<String>(
-                  hintText: 'Select Category',
-                  selectedValue: controller.selectedCategory.value,
-                  asyncItems: (filter) async => ['UAS', 'UTS', 'QUIZ', 'TRY_OUT'].where((e) => e.toLowerCase().contains(filter.toLowerCase())).toList(),
-                  itemAsString: (item) => item,
-                  compareFn: (i, s) => i == s,
-                  onChanged: (val) => controller.selectedCategory.value = val,
+                // 🔹 WAJIB DIBUNGKUS OBX AGAR RELOAD SAAT EDIT EXAM
+                child: Obx(
+                  () => DropdownSearchFieldWidget<String>(
+                    hintText: 'Select Category',
+                    selectedValue: controller.selectedCategory.value,
+                    asyncItems: (filter) async => ['UAS', 'UTS', 'QUIZ', 'TRY_OUT'].where((e) => e.toLowerCase().contains(filter.toLowerCase())).toList(),
+                    itemAsString: (item) => item,
+                    compareFn: (i, s) => i == s,
+                    onChanged: (val) => controller.selectedCategory.value = val,
+                  ),
                 ),
               ),
             ),
@@ -212,6 +224,19 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                 label: 'Questions to Show',
                 hint: 'e.g. 10 (Leave empty to show all)',
                 isNumeric: true,
+                textSub: textSub,
+                inputBg: inputBg,
+              ),
+            ),
+            const SizedBox(width: 16, height: 16),
+            // 🔹 TAMBAHAN PASSING GRADE INPUT
+            Expanded(
+              child: _buildTextField(
+                controller: controller.passingGradeCtrl,
+                label: AppHelper.translate("passing_grade") ?? 'Passing Grade',
+                hint: 'e.g. 75',
+                isNumeric: true,
+                suffixText: "%",
                 textSub: textSub,
                 inputBg: inputBg,
               ),
@@ -280,6 +305,18 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
           title: 'Randomize Questions',
           subtitle: 'Shuffle question order for each student',
           obsValue: controller.isRandomQuestion,
+          primaryColor: primaryColor,
+          textMain: textMain,
+          textSub: textSub,
+          inputBg: inputBg,
+        ),
+
+        // 🔹 TAMBAHAN TOGGLE STATISTIK & KUNCI JAWABAN
+        Divider(height: 1, color: isDark ? Colors.white10 : Colors.grey.shade100, indent: 16, endIndent: 16),
+        _buildFuturisticToggle(
+          title: 'Tampilkan Statistik & Kunci',
+          subtitle: 'Siswa dapat melihat nilai dan kunci jawaban setelah jadwal ujian kelas berakhir',
+          obsValue: controller.viewStatisticAfterExamFinish,
           primaryColor: primaryColor,
           textMain: textMain,
           textSub: textSub,
@@ -463,7 +500,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
     );
   }
 
-  // --- WIDGET HELPER: SECTION HEADER (Senada dengan Study Program) ---
+  // --- WIDGET HELPER: SECTION HEADER ---
   Widget _buildSectionHeader(String title, String subtitle, IconData icon, Color primaryColor, Color textMain, Color textSub) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -491,7 +528,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
     );
   }
 
-  // --- WIDGET HELPER: Responsive Row (Tetap dengan Fix Unwrap) ---
+  // --- WIDGET HELPER: Responsive Row ---
   Widget _buildResponsiveRow({required bool isMobile, required List<Widget> children}) {
     if (isMobile) {
       final mobileChildren = children.map((child) {
@@ -532,6 +569,15 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
               hintText: hint ?? 'Enter $label...',
               borderRadius: 8,
               bgColor: inputBg,
+              suffixIcon: suffixText != null
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                      child: Text(
+                        suffixText,
+                        style: TextStyle(color: textSub, fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                    )
+                  : null,
             ),
           ),
         ),
@@ -710,15 +756,26 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
 
   // --- MODERN PLATFORM CHIPS ---
   Widget _buildPlatformChips(Color primaryColor, Color inputBg) {
-    final platforms = ['Web Browser', AppHelper.translate("android_app"), 'iOS App', 'Windows App'];
+    // 🔹 MENGGUNAKAN KEY LOWERCASE STANDAR
+    final platforms = [
+      {'key': 'web', 'label': 'Web Browser'},
+      {'key': 'android', 'label': AppHelper.translate("android_app") ?? 'Android App'},
+      {'key': 'ios', 'label': 'iOS App'},
+      {'key': 'windows', 'label': 'Windows App'},
+    ];
+
     return Obx(
       () => Wrap(
         spacing: 10,
         runSpacing: 10,
-        children: platforms.map((platform) {
-          final isSelected = controller.selectedPlatforms.contains(platform);
+        children: platforms.map((p) {
+          final String key = p['key'] as String;
+          final String label = p['label'] as String;
+
+          final isSelected = controller.selectedPlatforms.map((e) => e.toLowerCase()).contains(key);
+
           return InkWell(
-            onTap: () => controller.togglePlatform(platform),
+            onTap: () => controller.togglePlatform(key),
             borderRadius: BorderRadius.circular(30),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
@@ -739,7 +796,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    platform,
+                    label,
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
@@ -755,7 +812,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
     );
   }
 
-  // --- MODERN CLASS CHIPS (Senada dengan Subject Select) ---
+  // --- MODERN CLASS CHIPS ---
   Widget _buildClassChips(Color primaryColor, bool isDark, Color inputBg, Color borderColor, Color textSub) {
     return Obx(
       () => controller.availableClasses.isEmpty

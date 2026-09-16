@@ -29,7 +29,6 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
   late OnlineExamDetailController controller;
   late TabController _tabController;
 
-  // Futuristic Soft Palette (Menyesuaikan dengan Study Program)
   final Color _primarySoft = const Color(0xFF5B8DEF);
 
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
@@ -44,11 +43,10 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
     super.initState();
     controller = Get.put(OnlineExamDetailController(examId: widget.examId), tag: widget.examId);
 
-    // Inisialisasi Tab
     _tabController = TabController(length: 2, vsync: this);
     _tabController.addListener(() {
       if (_tabController.index == 1) {
-        controller.fetchLeaderboardIfNeeded(); // Load leaderboard hanya jika klik tab 1
+        controller.fetchLeaderboardIfNeeded();
       }
       if (mounted) setState(() {});
     });
@@ -66,12 +64,12 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
 
     for (String p in supportedPlatforms) {
       String platform = p.toLowerCase();
-      if (platform == 'web' && UniversalPlatform.isWeb) return true;
-      if (platform == 'android' && UniversalPlatform.isAndroid) return true;
-      if ((platform == 'ios' || platform == 'apple') && UniversalPlatform.isIOS) return true;
-      if (platform == 'windows' && UniversalPlatform.isWindows) return true;
-      if (platform == 'macos' && UniversalPlatform.isMacOS) return true;
-      if (platform == 'linux' && UniversalPlatform.isLinux) return true;
+      if (platform.contains('web') && UniversalPlatform.isWeb) return true;
+      if (platform.contains('android') && UniversalPlatform.isAndroid) return true;
+      if ((platform.contains('ios') || platform.contains('apple')) && UniversalPlatform.isIOS) return true;
+      if (platform.contains('windows') && UniversalPlatform.isWindows) return true;
+      if (platform.contains('macos') && UniversalPlatform.isMacOS) return true;
+      if (platform.contains('linux') && UniversalPlatform.isLinux) return true;
     }
     return false;
   }
@@ -152,7 +150,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
     scannerController.dispose();
     if (result != null && result.isNotEmpty) {
       if (!context.mounted) return;
-      controller.verifyBarcodeAndStartExam(context, result, classroomId, examResultId: examResultId);
+      controller.startExam(context, classroomId, examResultId: examResultId, enteredToken: result);
     }
   }
 
@@ -199,7 +197,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
                 final code = tokenController.text.trim();
                 if (code.isNotEmpty) {
                   Navigator.pop(dialogContext);
-                  controller.verifyBarcodeAndStartExam(context, code, classroomId, examResultId: examResultId);
+                  controller.startExam(context, classroomId, examResultId: examResultId, enteredToken: code);
                 }
               },
               child: Text(AppHelper.translate("send_id"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
@@ -445,7 +443,19 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
                 Wrap(
                   spacing: 10,
                   runSpacing: 10,
-                  children: exam.supportedPlatforms.map<Widget>((p) => _buildPlatformChip(context, p)).toList(),
+                  children: exam.supportedPlatforms
+                      .map<String>((p) {
+                        final lower = p.toString().toLowerCase();
+                        if (lower.contains('web')) return 'Web';
+                        if (lower.contains('android')) return 'Android';
+                        if (lower.contains('ios') || lower.contains('apple')) return 'iOS';
+                        if (lower.contains('windows')) return 'Windows';
+                        return p.toString();
+                      })
+                      .toSet()
+                      .where((String p) => p.isNotEmpty)
+                      .map<Widget>((p) => _buildPlatformChip(context, p))
+                      .toList(),
                 ),
               ],
             ),
@@ -711,6 +721,26 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
                 ],
               ),
             ),
+
+          // 🔹 TOMBOL LIHAT STATISTIK & KUNCI JAWABAN
+          if (isCompleted && (controller.exam.value?.viewStatisticAfterExamFinish ?? false))
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: SizedBox(
+                width: double.infinity,
+                height: 42,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: _primarySoft,
+                    side: BorderSide(color: _primarySoft.withOpacity(0.5)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  icon: const Icon(EvaIcons.pieChartOutline, size: 16),
+                  label: const Text("Lihat Statistik & Kunci", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                  onPressed: () => controller.routeToStatistic(context, result),
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -745,47 +775,67 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
     final exam = controller.exam.value!;
     final relevantClasses = controller.myRelevantClassIds;
 
+    final bool requiresToken = exam.startToken != null && exam.startToken!.trim().isNotEmpty;
+
     if (!_isPlatformSupported(exam.supportedPlatforms)) {
       return _buildInfoBox(EvaIcons.monitorOutline, Colors.red, "Perangkat tidak didukung.");
     }
 
     if (activeResult != null) {
-      return Wrap(
-        spacing: 10,
-        runSpacing: 10,
-        children: [
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).primaryColor.withOpacity(0.08),
-              foregroundColor: Theme.of(context).primaryColor,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              elevation: 0,
-              minimumSize: const Size(120, 45),
+      if (requiresToken) {
+        return Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).primaryColor.withOpacity(0.08),
+                foregroundColor: Theme.of(context).primaryColor,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                elevation: 0,
+                minimumSize: const Size(120, 45),
+              ),
+              icon: const Icon(EvaIcons.keypadOutline, size: 16),
+              label: Text(AppHelper.translate("token_label"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+              onPressed: () {
+                final isValid = controller.validateExamAvailability(context, activeResult.classroomId);
+                if (isValid && context.mounted) _openManualEntry(context, activeResult.classroomId, examResultId: activeResult.id);
+              },
             ),
-            icon: const Icon(EvaIcons.keypadOutline, size: 16),
-            label: Text(AppHelper.translate("token_label"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
-            onPressed: () {
-              final isValid = controller.validateExamAvailability(context, activeResult.classroomId);
-              if (isValid && context.mounted) _openManualEntry(context, activeResult.classroomId, examResultId: activeResult.id);
-            },
-          ),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.orange.shade600,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              elevation: 0,
-              minimumSize: const Size(120, 45),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.orange.shade600,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                elevation: 0,
+                minimumSize: const Size(120, 45),
+              ),
+              icon: const Icon(Icons.qr_code_scanner, size: 16),
+              label: Text(AppHelper.translate("scan_qr"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+              onPressed: () {
+                final isValid = controller.validateExamAvailability(context, activeResult.classroomId);
+                if (isValid && context.mounted) _openBarcodeScanner(context, activeResult.classroomId, examResultId: activeResult.id);
+              },
             ),
-            icon: const Icon(Icons.qr_code_scanner, size: 16),
-            label: Text(AppHelper.translate("scan_qr"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
-            onPressed: () {
-              final isValid = controller.validateExamAvailability(context, activeResult.classroomId);
-              if (isValid && context.mounted) _openBarcodeScanner(context, activeResult.classroomId, examResultId: activeResult.id);
-            },
+          ],
+        );
+      } else {
+        return FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(context).primaryColor,
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            elevation: 0,
+            minimumSize: const Size(140, 45),
           ),
-        ],
-      );
+          icon: const Icon(EvaIcons.playCircleOutline, size: 16),
+          label: const Text("Lanjutkan Ujian", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+          onPressed: () {
+            final isValid = controller.validateExamAvailability(context, activeResult.classroomId);
+            if (isValid && context.mounted) controller.startExam(context, activeResult.classroomId, examResultId: activeResult.id);
+          },
+        );
+      }
     }
 
     if (!controller.canStartNew) return _buildInfoBox(EvaIcons.alertCircleOutline, Colors.red, AppHelper.translate("attempts_exhausted"));
@@ -811,36 +861,51 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
 
       if (hasEnded) return _buildInfoBox(EvaIcons.closeCircleOutline, Colors.grey.shade600, "Waktu ujian telah berakhir.");
 
-      return Wrap(
-        spacing: 10,
-        runSpacing: 10,
-        children: [
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).primaryColor.withOpacity(0.08),
-              foregroundColor: Theme.of(context).primaryColor,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              elevation: 0,
-              minimumSize: const Size(120, 45),
+      if (requiresToken) {
+        return Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).primaryColor.withOpacity(0.08),
+                foregroundColor: Theme.of(context).primaryColor,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                elevation: 0,
+                minimumSize: const Size(120, 45),
+              ),
+              icon: const Icon(EvaIcons.keypadOutline, size: 16),
+              label: Text(AppHelper.translate("manual_token"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+              onPressed: () => _handleStudentAction(context, (cId) => _openManualEntry(context, cId)),
             ),
-            icon: const Icon(EvaIcons.keypadOutline, size: 16),
-            label: Text(AppHelper.translate("manual_token"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
-            onPressed: () => _handleStudentAction(context, (cId) => _openManualEntry(context, cId)),
-          ),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).primaryColor,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              elevation: 0,
-              minimumSize: const Size(120, 45),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).primaryColor,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                elevation: 0,
+                minimumSize: const Size(120, 45),
+              ),
+              icon: const Icon(Icons.qr_code_scanner, size: 16),
+              label: Text(AppHelper.translate("scan_qr"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+              onPressed: () => _handleStudentAction(context, (cId) => _openBarcodeScanner(context, cId)),
             ),
-            icon: const Icon(Icons.qr_code_scanner, size: 16),
-            label: Text(AppHelper.translate("scan_qr"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
-            onPressed: () => _handleStudentAction(context, (cId) => _openBarcodeScanner(context, cId)),
+          ],
+        );
+      } else {
+        return FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(context).primaryColor,
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            elevation: 0,
+            minimumSize: const Size(140, 45),
           ),
-        ],
-      );
+          icon: const Icon(EvaIcons.playCircleOutline, size: 16),
+          label: const Text("Mulai Ujian", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+          onPressed: () => _handleStudentAction(context, (cId) => controller.startExam(context, cId)),
+        );
+      }
     } else {
       return _buildInfoBox(EvaIcons.slashOutline, Colors.grey.shade600, AppHelper.translate("not_registered_in_this_exam"));
     }
@@ -858,15 +923,12 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
       icon: const Icon(EvaIcons.gridOutline, color: Colors.white, size: 16),
       label: Text(
         AppHelper.translate("monitor_exam"),
-        style: TextStyle(fontWeight: FontWeight.w600, color: Colors.white, fontSize: 12),
+        style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white, fontSize: 12),
       ),
     );
   }
 }
 
-// -----------------------------------------------------------------------------
-// SLIVER DELEGATE UNTUK PINNED TABBAR
-// -----------------------------------------------------------------------------
 class _SliverAppBarDelegate extends SliverPersistentHeaderDelegate {
   _SliverAppBarDelegate(this._tabBar, this.backgroundColor);
 

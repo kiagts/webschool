@@ -29,7 +29,7 @@ class PublicEbookReaderController extends GetxController {
   final isDocumentReady = false.obs;
   final errorMessage = ''.obs;
 
-  // Settings & Tampilan (Default Tema: Light)
+  // Settings & Tampilan
   final showControls = true.obs;
   final isFullScreen = false.obs;
   final selectedTheme = ReaderThemeMode.light.obs;
@@ -75,11 +75,78 @@ class PublicEbookReaderController extends GetxController {
     super.onClose();
   }
 
-  // --- SUNTIKKAN window.speechSynthesis LANGSUNG KE WEBVIEW ANDROID ---
-  void _injectSpeechSynthesisPolyfill() {
-    const polyfillScript = """
+  // --- SUNTIKKAN: CENTERING CANVAS, HENTIKAN SWIPE GESTUR, AKTIFKAN TINTA KANVAS ---
+  Future<void> _injectPolyfillsAndCanvasProtection() async {
+    const injectedScript = """
       (function() {
-        function polyfillTarget(win) {
+        // 1. MATIKAN GESTUR SWIPE PADA KANVAS & FORM INPUT
+        function disableSwipeGestures(doc) {
+          if (!doc) return;
+          try {
+            var blockSwipe = function(e) {
+              if (e.target && (
+                e.target.tagName === 'CANVAS' ||
+                e.target.tagName === 'TEXTAREA' ||
+                e.target.tagName === 'INPUT' ||
+                e.target.tagName === 'SELECT' ||
+                e.target.closest('canvas, textarea, input, select, .code-input-textarea')
+              )) {
+                return;
+              }
+              e.stopImmediatePropagation();
+            };
+
+            doc.addEventListener('touchmove', blockSwipe, true);
+            doc.addEventListener('touchend', blockSwipe, true);
+          } catch(e) {}
+        }
+
+        // 2. AKTIFKAN TINTA KANVAS & PUSATKAN CANVAS SECARA HORIZONTAL (CENTERING)
+        function fixCanvasAndEnableInk(doc) {
+          if (!doc) return;
+          try {
+            var canvases = doc.querySelectorAll('canvas, .writing-canvas, .drawing-board');
+            for (var i = 0; i < canvases.length; i++) {
+              var c = canvases[i];
+              c.style.touchAction = 'none';
+
+              // 🔹 PUSATKAN CANVAS SECARA HORIZONTAL DI DESKTOP
+              c.style.display = 'block';
+              c.style.marginLeft = 'auto';
+              c.style.marginRight = 'auto';
+
+              if (c.parentElement) {
+                c.parentElement.style.textAlign = 'center';
+              }
+
+              var r = c.getBoundingClientRect();
+              if (c.width <= 10 || c.height <= 10) {
+                var w = r.width > 50 ? r.width : (parseInt(c.getAttribute('width')) || 490);
+                var h = r.height > 50 ? r.height : (parseInt(c.getAttribute('height')) || 175);
+                c.width = w;
+                c.height = h;
+
+                var win = doc.defaultView || window;
+                if (typeof win.drawRuling === 'function') {
+                  win.drawRuling(w, h);
+                }
+              }
+
+              if (!c.__hasInkProtection) {
+                c.__hasInkProtection = true;
+                var isolateCanvas = function(e) {
+                  e.stopPropagation();
+                };
+                c.addEventListener('touchstart', isolateCanvas, false);
+                c.addEventListener('touchmove', isolateCanvas, false);
+                c.addEventListener('touchend', isolateCanvas, false);
+              }
+            }
+          } catch(e) {}
+        }
+
+        // 3. POLYFILL SUARA TTS
+        function polyfillSpeech(win) {
           if (!win) return;
           try {
             if (!win.speechSynthesis || typeof win.speechSynthesis.speak !== 'function') {
@@ -103,19 +170,12 @@ class PublicEbookReaderController extends GetxController {
                       currentAudio.pause();
                       currentAudio.currentTime = 0;
                     }
-                    // Bersihkan tanda bracket seperti [Name] / [Nickname] agar dibaca natural
                     var cleanText = text.replace(/\\[.*?\\]/g, '').trim();
                     var query = cleanText.length > 0 ? cleanText : text;
-                    
-                    // Endpoint Google TTS native audio stream
                     var ttsUrl = 'https://translate.google.com/translate_tts?ie=UTF-8&tl=en&client=tw-ob&q=' + encodeURIComponent(query);
                     currentAudio = new Audio(ttsUrl);
-                    currentAudio.play().catch(function(e) {
-                      console.log('TTS Audio error:', e);
-                    });
-                  } catch(e) {
-                    console.log('Speech error:', e);
-                  }
+                    currentAudio.play().catch(function(e) {});
+                  } catch(e) {}
                 },
                 cancel: function() {
                   if (currentAudio) {
@@ -131,42 +191,43 @@ class PublicEbookReaderController extends GetxController {
           } catch(e) {}
         }
 
-        // 1. Suntikkan ke window utama
-        polyfillTarget(window);
+        // Terapkan ke dokumen utama & semua iframe bab
+        disableSwipeGestures(document);
+        fixCanvasAndEnableInk(document);
+        polyfillSpeech(window);
 
-        // 2. Suntikkan ke seluruh iframe bab EPUB
-        function scanAndInject() {
+        function scanAllIframes() {
           var frames = document.querySelectorAll('iframe');
           for (var i = 0; i < frames.length; i++) {
             try {
+              if (frames[i].contentDocument) {
+                disableSwipeGestures(frames[i].contentDocument);
+                fixCanvasAndEnableInk(frames[i].contentDocument);
+              }
               if (frames[i].contentWindow) {
-                polyfillTarget(frames[i].contentWindow);
+                polyfillSpeech(frames[i].contentWindow);
               }
             } catch(e) {}
           }
         }
 
-        scanAndInject();
+        scanAllIframes();
 
-        // 3. Observer agar tiap kali bab/card berpindah, iframe baru langsung ter-polyfill
         try {
           var observer = new MutationObserver(function() {
-            scanAndInject();
+            scanAllIframes();
           });
           observer.observe(document.body || document.documentElement, { childList: true, subtree: true });
         } catch(e) {}
       })();
     """;
 
-    // Kirim evaluasi JavaScript langsung ke WebView ID 0 (dan backup ke ID 1-3)
-    for (int id = 0; id <= 3; id++) {
-      try {
-        MethodChannel('com.pichillilorenzo/flutter_inappwebview_$id').invokeMethod(
-          'evaluateJavascript',
-          {'source': polyfillScript},
-        );
-      } catch (_) {}
-    }
+    try {
+      await const MethodChannel('com.pichillilorenzo/flutter_inappwebview_0').invokeMethod(
+        'evaluateJavascript',
+        {'source': injectedScript},
+      );
+    } catch (_) {}
   }
 
   void _startSessionTimer() {
@@ -194,7 +255,18 @@ class PublicEbookReaderController extends GetxController {
     selectedTheme.value = mode;
   }
 
+  // 🔹 CSS EPUB DENGAN PEMUSATAN CANVAS
   EpubTheme get currentEpubTheme {
+    const canvasCss = {
+      'touch-action': 'none !important',
+      '-webkit-user-select': 'none !important',
+      'user-select': 'none !important',
+      // 🔹 CSS untuk memastikan canvas berada di tengah horizontal
+      'display': 'block !important',
+      'margin-left': 'auto !important',
+      'margin-right': 'auto !important',
+    };
+
     switch (selectedTheme.value) {
       case ReaderThemeMode.sepia:
         return EpubTheme.custom(
@@ -202,7 +274,11 @@ class PublicEbookReaderController extends GetxController {
             'html, body': {
               'background-color': '#FBF0D9 !important',
               'color': '#382E25 !important',
+              'overscroll-behavior': 'none !important',
+              '-webkit-overscroll-behavior': 'none !important',
+              'margin': '0 auto !important',
             },
+            'canvas, .writing-canvas, .drawing-board': canvasCss,
             'p, div, span, h1, h2, h3, h4, h5, h6, li, blockquote, article, section': {
               'color': '#382E25 !important',
               'background-color': 'transparent !important',
@@ -218,7 +294,11 @@ class PublicEbookReaderController extends GetxController {
             'html, body': {
               'background-color': '#141414 !important',
               'color': '#E5E7EB !important',
+              'overscroll-behavior': 'none !important',
+              '-webkit-overscroll-behavior': 'none !important',
+              'margin': '0 auto !important',
             },
+            'canvas, .writing-canvas, .drawing-board': canvasCss,
             'p, div, span, h1, h2, h3, h4, h5, h6, li, blockquote, article, section': {
               'color': '#E5E7EB !important',
               'background-color': 'transparent !important',
@@ -235,7 +315,11 @@ class PublicEbookReaderController extends GetxController {
             'html, body': {
               'background-color': '#FAFBFD !important',
               'color': '#1F2937 !important',
+              'overscroll-behavior': 'none !important',
+              '-webkit-overscroll-behavior': 'none !important',
+              'margin': '0 auto !important',
             },
+            'canvas, .writing-canvas, .drawing-board': canvasCss,
             'p, div, span, h1, h2, h3, h4, h5, h6, li, blockquote, article, section': {
               'color': '#1F2937 !important',
               'background-color': 'transparent !important',
@@ -287,7 +371,8 @@ class PublicEbookReaderController extends GetxController {
       isEpub.value = formatStr == 'epub' || (formatStr != 'pdf' && hasEpubUrl);
 
       if (userId != null) {
-        final relDoc = await dbRefs.publicEbookRef.doc(ebookId).collection('readers').doc(userId).get();
+        // 🔹 Ambil dari koleksi top-level 'ebook_readers'
+        final relDoc = await dbRefs.publicEbookReaderRef.doc('${userId}_$ebookId').get();
         if (relDoc.exists) {
           relation.value = UserEbookRelationModel.fromFirestore(relDoc);
           _savedInitialPage = relation.value?.currentPage ?? 1;
@@ -319,7 +404,7 @@ class PublicEbookReaderController extends GetxController {
 
   void onEpubLoaded() {
     debugPrint('📖 [EPUB Core] onEpubLoaded triggered');
-    _injectSpeechSynthesisPolyfill();
+    _injectPolyfillsAndCanvasProtection();
 
     if (_savedInitialPage <= 1 && _savedInitialProgress <= 0.0) {
       _hasRestoredInitialPosition = true;
@@ -344,7 +429,7 @@ class PublicEbookReaderController extends GetxController {
           _hasRestoredInitialPosition = true;
           Future.delayed(const Duration(milliseconds: 350), () {
             isDocumentReady.value = true;
-            _injectSpeechSynthesisPolyfill();
+            _injectPolyfillsAndCanvasProtection();
           });
           return;
         }
@@ -354,7 +439,7 @@ class PublicEbookReaderController extends GetxController {
         _hasRestoredInitialPosition = true;
         Future.delayed(const Duration(milliseconds: 350), () {
           isDocumentReady.value = true;
-          _injectSpeechSynthesisPolyfill();
+          _injectPolyfillsAndCanvasProtection();
         });
         return;
       }
@@ -362,7 +447,7 @@ class PublicEbookReaderController extends GetxController {
 
     _hasRestoredInitialPosition = true;
     isDocumentReady.value = true;
-    _injectSpeechSynthesisPolyfill();
+    _injectPolyfillsAndCanvasProtection();
   }
 
   void onEpubRelocated(EpubLocation location) {
@@ -370,9 +455,8 @@ class PublicEbookReaderController extends GetxController {
       lastCfi.value = location.startCfi;
     }
 
-    // Suntikkan polyfill setiap kali halaman/bab berpindah
-    _injectSpeechSynthesisPolyfill();
-    Future.delayed(const Duration(milliseconds: 300), _injectSpeechSynthesisPolyfill);
+    _injectPolyfillsAndCanvasProtection();
+    Future.delayed(const Duration(milliseconds: 300), _injectPolyfillsAndCanvasProtection);
 
     if (!_hasRestoredInitialPosition && (_savedInitialPage > 1 || _savedInitialProgress > 0.0)) {
       return;
@@ -448,7 +532,8 @@ class PublicEbookReaderController extends GetxController {
   Future<void> _syncProgress({bool immediate = false}) async {
     if (userId == null || relation.value == null) return;
     try {
-      final ref = dbRefs.publicEbookRef.doc(ebookId).collection('readers').doc(userId);
+      // 🔹 Simpan progres ke koleksi top-level 'ebook_readers'
+      final ref = dbRefs.publicEbookReaderRef.doc('${userId}_$ebookId');
       await ref.set(relation.value!.toFirestore(), SetOptions(merge: true));
     } catch (e) {
       debugPrint('Error syncing ebook progress: $e');

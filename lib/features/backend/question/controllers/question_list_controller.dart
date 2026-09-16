@@ -53,7 +53,6 @@ class QuestionListController extends GetxController {
   final RxInt folderMobileCols = 2.obs; // Default 2 di Mobile (Bisa di-toggle jadi 1)
   final RxInt folderDesktopCols = 4.obs; // Default 4 di Desktop (Bisa di-toggle jadi 6)
   final RxInt questionDesktopCols = 2.obs; // Default 2 di Desktop (Bisa di-toggle jadi 3)
-  // Catatan: Question Mobile selalu 1 kolom, tidak perlu variabel state
 
   @override
   void onInit() {
@@ -175,8 +174,10 @@ class QuestionListController extends GetxController {
 
       final results = await Future.wait([fetchGroups(), fetchQuestions()]);
 
+      // 🔹 PERBAIKAN DISINI: Menambahkan spesifikasi index pada results untuk memisahkan casting
       allFetchedGroups = results[0] as List<QuestionGroupModel>;
       items.assignAll(results[1] as List<QuestionModel>);
+
       totalItems.value = items.length;
 
       await updateDisplayItems();
@@ -308,47 +309,71 @@ class QuestionListController extends GetxController {
     }
   }
 
-  Future<void> createGroup(String title) async {
+  // 🔹 Mendukung pemilihan Guru oleh Admin saat pembuatan group/folder
+  Future<void> createGroup(String title, {UserModel? teacher}) async {
     if (title.isEmpty || user?.id == null) return;
     try {
+      final targetAuthor = (user?.role == 'admin' && teacher != null) ? teacher : user!;
+
       final newGroup = QuestionGroupModel(
         id: dbRefs.questionGroupRef.doc().id,
         parentId: currentParentId,
-        authorId: user!.id,
-        authorName: user!.name,
-        authorisedUsers: [],
+        authorId: targetAuthor.id,
+        authorName: targetAuthor.name,
+        authorisedUsers: [targetAuthor.id],
         title: title,
         createdAt: Timestamp.now(),
       );
 
       await dbRefs.questionGroupRef.doc(newGroup.id).set(newGroup.toFirestore());
-      allFetchedGroups.insert(0, newGroup);
-      updateDisplayItems();
+
+      if (selectedTeacher.value == null || selectedTeacher.value?.id == targetAuthor.id) {
+        allFetchedGroups.insert(0, newGroup);
+        updateDisplayItems();
+      }
     } catch (e) {
       debugPrint("Error creating group: $e");
     }
   }
 
-  Future<void> updateGroup(String groupId, String newTitle) async {
+  // 🔹 Mendukung pembaruan Guru oleh Admin saat pengeditan group/folder
+  Future<void> updateGroup(String groupId, String newTitle, {UserModel? teacher}) async {
     if (newTitle.isEmpty) return;
     try {
       int index = allFetchedGroups.indexWhere((g) => g.id == groupId);
+      final Map<String, dynamic> updateData = {'title': newTitle};
+
+      if (user?.role == 'admin' && teacher != null) {
+        updateData['author_id'] = teacher.id;
+        updateData['author_name'] = teacher.name;
+        if (teacher.id != null) {
+          updateData['authorised_users'] = [teacher.id];
+        }
+      }
+
       if (index != -1) {
         final oldGroup = allFetchedGroups[index];
+        final newAuthorId = (user?.role == 'admin' && teacher != null) ? teacher.id : oldGroup.authorId;
+        final newAuthorName = (user?.role == 'admin' && teacher != null) ? teacher.name : oldGroup.authorName;
+
         allFetchedGroups[index] = QuestionGroupModel(
           id: oldGroup.id,
           parentId: oldGroup.parentId,
-          authorId: oldGroup.authorId,
-          authorName: oldGroup.authorName,
-          authorisedUsers: oldGroup.authorisedUsers,
+          authorId: newAuthorId,
+          authorName: newAuthorName,
+          authorisedUsers: (user?.role == 'admin' && teacher != null) ? [teacher.id] : oldGroup.authorisedUsers,
           title: newTitle,
           description: oldGroup.description,
           order: oldGroup.order,
           createdAt: oldGroup.createdAt,
         );
+
+        if (selectedTeacher.value != null && selectedTeacher.value?.id != newAuthorId) {
+          allFetchedGroups.removeAt(index);
+        }
         updateDisplayItems();
       }
-      await dbRefs.questionGroupRef.doc(groupId).update({'title': newTitle});
+      await dbRefs.questionGroupRef.doc(groupId).update(updateData);
     } catch (e) {
       debugPrint("Error updating group: $e");
     }
@@ -378,7 +403,7 @@ class QuestionListController extends GetxController {
         builder: (dialogCtx) => AlertDialog(
           backgroundColor: Theme.of(context).cardColor,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: Text(AppHelper.translate("delete_folder"), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          title: Text(AppHelper.translate("delete_folder"), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
           content: Text(contentMessage, style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurface)),
           actions: [
             TextButton(
@@ -417,7 +442,7 @@ class QuestionListController extends GetxController {
               ),
               child: Text(
                 AppHelper.translate("delete_label"),
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
               ),
             ),
           ],
@@ -555,7 +580,7 @@ class QuestionListController extends GetxController {
             ),
             child: Text(
               AppHelper.translate("delete_label"),
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
             ),
           ),
         ],
@@ -615,7 +640,7 @@ class QuestionListController extends GetxController {
             ),
             child: Text(
               AppHelper.translate("delete_label"),
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
             ),
           ),
         ],

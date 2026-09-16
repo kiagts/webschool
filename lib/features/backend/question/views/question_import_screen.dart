@@ -48,19 +48,17 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
     final potentialParents = await controller.getAllPotentialParents();
 
     if (!mounted) return;
-    Navigator.of(context, rootNavigator: true).pop(); // Tutup loading
+    Navigator.of(context, rootNavigator: true).pop();
 
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        // 🔹 1. Kurangi padding luar agar bisa full-width di HP
         insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         backgroundColor: Theme.of(context).cardColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(AppHelper.translate("select_folder"), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        title: Text(AppHelper.translate("select_folder"), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
         contentPadding: const EdgeInsets.only(top: 16, bottom: 8),
         content: SizedBox(
-          // 🔹 2. Set lebar ke 600 (di desktop/tablet max 600px, di mobile otomatis menyesuaikan lebar layar minus insetPadding)
           width: 600,
           child: ListView(
             shrinkWrap: true,
@@ -80,8 +78,8 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(AppHelper.translate("root_home"), style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-                          Text(AppHelper.translate("main_directory"), style: TextStyle(fontSize: 11, color: Colors.grey)),
+                          Text(AppHelper.translate("root_home"), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                          Text(AppHelper.translate("main_directory"), style: const TextStyle(fontSize: 11, color: Colors.grey)),
                         ],
                       ),
                     ],
@@ -91,8 +89,8 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
               const SizedBox(height: 8),
               if (potentialParents.isEmpty)
                 Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                  child: Text(AppHelper.translate("no_folders_available"), style: TextStyle(color: Colors.grey, fontSize: 12)),
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                  child: Text(AppHelper.translate("no_folders_available"), style: const TextStyle(color: Colors.grey, fontSize: 12)),
                 ),
               ...potentialParents.map(
                 (node) => InkWell(
@@ -177,7 +175,6 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                           itemAsString: (UserModel? item) => item?.name ?? '',
                           onChanged: (item) {
                             controller.selectedTeacher.value = item;
-                            // Kosongkan group saat ganti guru agar hierarkinya menyesuaikan
                             controller.selectedQuestionGroup.value = null;
                           },
                           compareFn: (i, s) => i?.id == s?.id,
@@ -185,7 +182,7 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                         const SizedBox(height: 16),
                       ],
 
-                      // ---> PENGGANTIAN DROPDOWN MENJADI TOMBOL HIERARKI FOLDER <---
+                      // Dropdown / Hierarki Folder
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -252,7 +249,7 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                               ),
                               const SizedBox(height: 10),
                               Text(
-                                AppHelper.translate("mcq_answers_instructions"),
+                                'Support: Single Answer (e.g. 2) & Multiple Answer (e.g. 1,3 or 1|3 or A,C)',
                                 textAlign: TextAlign.center,
                                 style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey.shade600, height: 1.5),
                               ),
@@ -292,7 +289,7 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                                     backgroundColor: Theme.of(context).primaryColor,
                                     builder: (isHovered) => Text(
                                       AppHelper.translate("select_file"),
-                                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
                                     ),
                                   ),
                                 ],
@@ -325,7 +322,7 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                           style: AppDecoration.inputTextStyle(context),
                           decoration: AppDecoration.customInputDecoration(
                             context,
-                            hintText: 'Paste comma-separated or tab-separated (from Sheets) values here...\n\nFormat: Type, Content, Mark, Timer, Opt1, Opt2, Opt3, Opt4, Opt5, Opt6, Answers, Explanation',
+                            hintText: 'Paste CSV or TSV lines here...\n\nFormat: Type, Question Content, Mark, Timer, Opt1, Opt2, Opt3, Opt4, Opt5, Opt6, Answers, Explanation',
                           ),
                         ),
                         const SizedBox(height: 16),
@@ -336,7 +333,7 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                             backgroundColor: Theme.of(context).primaryColor,
                             builder: (isHovered) => Text(
                               AppHelper.translate("process_text"),
-                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
                             ),
                           ),
                         ),
@@ -372,15 +369,17 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                               rawText = q.questionContent!.first['data'] as String;
                             }
 
+                            final isMultiple = q.questionType == QuestionType.mcqMultipleAnswer;
+
                             return Obx(
                               () {
                                 final isEditing = controller.editingIndex.value == index;
                                 return Container(
-                                  margin: const EdgeInsets.only(bottom: 15),
+                                  margin: const EdgeInsets.only(bottom: 16),
                                   padding: const EdgeInsets.all(16),
                                   decoration: BoxDecoration(
                                     color: Theme.of(context).scaffoldBackgroundColor,
-                                    borderRadius: BorderRadius.circular(8),
+                                    borderRadius: BorderRadius.circular(kBorderRadius),
                                     border: Border.all(color: isEditing ? Theme.of(context).primaryColor : Theme.of(context).dividerColor.withOpacity(0.2)),
                                   ),
                                   child: Column(
@@ -389,16 +388,39 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                                       Row(
                                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                         children: [
-                                          Chip(
-                                            label: Text(QuestionModel.questionTypeText(q.questionType) ?? 'Unknown', style: const TextStyle(fontSize: 12, color: Colors.white)),
-                                            backgroundColor: Theme.of(context).primaryColor,
-                                            side: BorderSide.none,
+                                          Row(
+                                            children: [
+                                              Chip(
+                                                label: Text(
+                                                  QuestionModel.questionTypeText(q.questionType) ?? 'Unknown',
+                                                  style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.bold),
+                                                ),
+                                                backgroundColor: isMultiple ? Colors.deepOrange : Theme.of(context).primaryColor,
+                                                side: BorderSide.none,
+                                              ),
+                                              if (isMultiple) ...[
+                                                const SizedBox(width: 8),
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.orange.shade50,
+                                                    borderRadius: BorderRadius.circular(6),
+                                                    border: Border.all(color: Colors.orange.shade300),
+                                                  ),
+                                                  child: Text(
+                                                    '${q.mcqAnswers?.length ?? 0} Answers Selected',
+                                                    style: TextStyle(fontSize: 11, color: Colors.orange.shade900, fontWeight: FontWeight.w600),
+                                                  ),
+                                                ),
+                                              ],
+                                            ],
                                           ),
                                           Text(AppHelper.translate("mark_timer_format", args: [q.mark.toString(), q.timer.toString()]), style: Theme.of(context).textTheme.bodySmall),
                                         ],
                                       ),
-                                      const SizedBox(height: 10),
+                                      const SizedBox(height: 12),
 
+                                      // --- QUESTION CONTENT EDITING / MARKDOWN DISPLAY ---
                                       if (isEditing && controller.activeQuillController != null)
                                         Container(
                                           decoration: BoxDecoration(
@@ -426,7 +448,7 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                                               ),
                                               Divider(height: 1, color: Theme.of(context).dividerColor),
                                               Container(
-                                                height: 200,
+                                                height: 180,
                                                 padding: const EdgeInsets.all(12),
                                                 child: quill.QuillEditor(
                                                   controller: controller.activeQuillController!,
@@ -443,28 +465,21 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                                                         const quill.VerticalSpacing(0, 0),
                                                         null,
                                                       ),
-                                                      placeHolder: quill.DefaultTextBlockStyle(
-                                                        Theme.of(context).textTheme.bodySmall!.copyWith(
-                                                          fontSize: 13,
-                                                          letterSpacing: 0.1,
-                                                          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                                                        ),
-                                                        const quill.HorizontalSpacing(0, 0),
-                                                        const quill.VerticalSpacing(8, 0),
-                                                        const quill.VerticalSpacing(0, 0),
-                                                        null,
-                                                      ),
-                                                      lists: quill.DefaultListBlockStyle(
-                                                        Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, letterSpacing: 0.1),
-                                                        const quill.HorizontalSpacing(0, 0),
-                                                        const quill.VerticalSpacing(8, 0),
-                                                        const quill.VerticalSpacing(0, 4),
-                                                        null,
-                                                        null,
-                                                        numberPointWidthBuilder: quill.TextBlockUtils.defaultNumberPointWidthBuilder,
-                                                      ),
                                                     ),
-                                                    maxHeight: 300,
+                                                    maxHeight: 250,
+                                                  ),
+                                                ),
+                                              ),
+                                              Padding(
+                                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                                child: TextField(
+                                                  controller: controller.editExplanationController,
+                                                  maxLines: 3,
+                                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
+                                                  decoration: const InputDecoration(
+                                                    labelText: 'Explanation (Markdown / LaTeX)',
+                                                    border: OutlineInputBorder(),
+                                                    isDense: true,
                                                   ),
                                                 ),
                                               ),
@@ -480,7 +495,7 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                                                   children: [
                                                     TextButton(
                                                       onPressed: controller.cancelEditing,
-                                                      child: Text(AppHelper.translate("cancel"), style: TextStyle(fontSize: 13)),
+                                                      child: Text(AppHelper.translate("cancel"), style: const TextStyle(fontSize: 13)),
                                                     ),
                                                     const SizedBox(width: 8),
                                                     ElevatedButton(
@@ -489,7 +504,7 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                                                         backgroundColor: Theme.of(context).primaryColor,
                                                         foregroundColor: Colors.white,
                                                       ),
-                                                      child: Text(AppHelper.translate("save_changes"), style: TextStyle(fontSize: 13)),
+                                                      child: Text(AppHelper.translate("save_changes"), style: const TextStyle(fontSize: 13)),
                                                     ),
                                                   ],
                                                 ),
@@ -505,7 +520,7 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                                               child: MarkdownBody(
                                                 data: rawText.trim(),
                                                 styleSheet: MarkdownStyleSheet(
-                                                  p: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w500),
+                                                  p: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w500, fontSize: 13, height: 1.5),
                                                 ),
                                                 builders: {
                                                   'latex': LatexElementBuilder(),
@@ -518,7 +533,7 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                                             ),
                                             IconButton(
                                               icon: Icon(Icons.edit_note, color: Theme.of(context).primaryColor),
-                                              tooltip: 'Edit Question Content',
+                                              tooltip: 'Edit Question & Explanation',
                                               onPressed: () => controller.startEditing(index),
                                             ),
                                           ],
@@ -526,72 +541,116 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
 
                                       const SizedBox(height: 12),
 
+                                      // --- MCQ OPTIONS (CLICKABLE TO TOGGLE ANSWERS) ---
                                       if (q.mcqOptions != null && q.mcqOptions!.isNotEmpty)
                                         Column(
                                           crossAxisAlignment: CrossAxisAlignment.stretch,
                                           children: q.mcqOptions!.asMap().entries.map((entry) {
-                                            int index = entry.key;
+                                            int optIndex = entry.key;
                                             var opt = entry.value;
                                             bool isCorrect = q.mcqAnswers?.contains(opt.id) ?? false;
+                                            String letter = String.fromCharCode(65 + optIndex);
 
-                                            String letter = String.fromCharCode(65 + index);
-
-                                            return Container(
-                                              margin: const EdgeInsets.only(bottom: 10),
-                                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                                              decoration: BoxDecoration(
-                                                color: isCorrect ? Colors.green.withOpacity(0.08) : Theme.of(context).cardColor,
-                                                border: Border.all(
-                                                  color: isCorrect ? Colors.green.withOpacity(0.5) : Theme.of(context).dividerColor.withOpacity(0.2),
-                                                ),
-                                                borderRadius: BorderRadius.circular(8),
-                                              ),
-                                              child: Row(
-                                                crossAxisAlignment: CrossAxisAlignment.start,
-                                                children: [
-                                                  Text(
-                                                    '$letter.',
-                                                    style: TextStyle(
-                                                      fontWeight: FontWeight.bold,
-                                                      color: isCorrect ? Colors.green.shade700 : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                                                      fontSize: 13,
-                                                    ),
+                                            return InkWell(
+                                              onTap: () => controller.toggleMcqAnswer(index, opt.id!),
+                                              borderRadius: BorderRadius.circular(8),
+                                              child: Container(
+                                                margin: const EdgeInsets.only(bottom: 8),
+                                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                                decoration: BoxDecoration(
+                                                  color: isCorrect ? Colors.green.withOpacity(0.08) : Theme.of(context).cardColor,
+                                                  border: Border.all(
+                                                    color: isCorrect ? Colors.green.shade600 : Theme.of(context).dividerColor.withOpacity(0.2),
+                                                    width: isCorrect ? 1.5 : 1,
                                                   ),
-                                                  const SizedBox(width: 12),
-                                                  Expanded(
-                                                    child: MarkdownBody(
-                                                      data: opt.text ?? '',
-                                                      styleSheet: MarkdownStyleSheet(
-                                                        p: TextStyle(
-                                                          color: isCorrect ? Colors.green.shade900 : Theme.of(context).colorScheme.onSurface,
-                                                          fontSize: 13,
-                                                          height: 1.4,
+                                                  borderRadius: BorderRadius.circular(8),
+                                                ),
+                                                child: Row(
+                                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                                  children: [
+                                                    // Indikator Checkbox / Radio
+                                                    Icon(
+                                                      isMultiple ? (isCorrect ? Icons.check_box : Icons.check_box_outline_blank) : (isCorrect ? Icons.radio_button_checked : Icons.radio_button_off),
+                                                      color: isCorrect ? Colors.green.shade700 : Colors.grey.shade400,
+                                                      size: 20,
+                                                    ),
+                                                    const SizedBox(width: 10),
+                                                    Text(
+                                                      '$letter.',
+                                                      style: TextStyle(
+                                                        fontWeight: FontWeight.bold,
+                                                        color: isCorrect ? Colors.green.shade800 : Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+                                                        fontSize: 13,
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 10),
+                                                    Expanded(
+                                                      child: MarkdownBody(
+                                                        data: opt.text ?? '',
+                                                        styleSheet: MarkdownStyleSheet(
+                                                          p: TextStyle(
+                                                            color: isCorrect ? Colors.green.shade900 : Theme.of(context).colorScheme.onSurface,
+                                                            fontSize: 13,
+                                                            height: 1.4,
+                                                            fontWeight: isCorrect ? FontWeight.w600 : FontWeight.normal,
+                                                          ),
+                                                        ),
+                                                        builders: {
+                                                          'latex': LatexElementBuilder(),
+                                                        },
+                                                        extensionSet: md.ExtensionSet(
+                                                          [LatexBlockSyntax()],
+                                                          [LatexInlineSyntax()],
                                                         ),
                                                       ),
-                                                      builders: {
-                                                        'latex': LatexElementBuilder(),
-                                                      },
-                                                      extensionSet: md.ExtensionSet(
-                                                        [LatexBlockSyntax()],
-                                                        [LatexInlineSyntax()],
-                                                      ),
                                                     ),
-                                                  ),
-                                                  if (isCorrect) ...[
-                                                    const SizedBox(width: 8),
-                                                    Icon(Icons.check_circle, color: Colors.green.shade600, size: 18),
                                                   ],
-                                                ],
+                                                ),
                                               ),
                                             );
                                           }).toList(),
                                         ),
 
                                       if (q.questionType == QuestionType.subjective)
-                                        Text(
-                                          'Possible Answers: ${q.subjectivePossibleAnswers!.join(', ')}',
-                                          style: const TextStyle(color: Colors.green, fontSize: 13, fontWeight: FontWeight.bold),
+                                        Padding(
+                                          padding: const EdgeInsets.only(top: 8),
+                                          child: Text(
+                                            'Possible Answers: ${q.subjectivePossibleAnswers!.join(', ')}',
+                                            style: const TextStyle(color: Colors.green, fontSize: 13, fontWeight: FontWeight.bold),
+                                          ),
                                         ),
+
+                                      // 🔹 EXPLANATION DENGAN MARKDOWN & LATEX 🔹
+                                      if (q.explanation != null && q.explanation!.trim().isNotEmpty) ...[
+                                        const SizedBox(height: 14),
+                                        Text(
+                                          '${AppHelper.translate("explanation").toTitleCase()}:',
+                                          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Container(
+                                          width: double.infinity,
+                                          padding: const EdgeInsets.all(12),
+                                          decoration: BoxDecoration(
+                                            color: Theme.of(context).colorScheme.primary.withOpacity(0.05),
+                                            borderRadius: BorderRadius.circular(8),
+                                            border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.2)),
+                                          ),
+                                          child: MarkdownBody(
+                                            data: q.explanation!.trim(),
+                                            styleSheet: MarkdownStyleSheet(
+                                              p: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, height: 1.4),
+                                            ),
+                                            builders: {
+                                              'latex': LatexElementBuilder(),
+                                            },
+                                            extensionSet: md.ExtensionSet(
+                                              [LatexBlockSyntax()],
+                                              [LatexInlineSyntax()],
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ],
                                   ),
                                 );
@@ -605,12 +664,12 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                           alignment: Alignment.bottomRight,
                           child: DynamicButton(
                             onTap: controller.isSaving.value ? null : () => controller.saveQuestions(context),
-                            backgroundColor: Theme.of(context).colorScheme.primary,
+                            backgroundColor: Theme.of(context).primaryColor,
                             builder: (isHovered) => controller.isSaving.value
                                 ? const SizedBox(height: 20, width: 20, child: LoadingAnimationWidget())
                                 : Text(
                                     AppHelper.translate("confirm_and_save"),
-                                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                                   ),
                           ),
                         ),

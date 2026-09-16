@@ -1,9 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:intl/intl.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/online_exam/views/exam_player_screen.dart';
+import 'package:skulhub/features/backend/online_exam/views/exam_result_statistic_screen.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/online_exam/exam_result_model.dart';
 import 'package:skulhub/models/online_exam/online_exam_model.dart';
@@ -44,7 +46,7 @@ class OnlineExamDetailController extends GetxController {
   // Leaderboard States
   final isLeaderboardLoading = false.obs;
   final leaderboard = <LeaderboardItem>[].obs;
-  bool _hasFetchedLeaderboard = false; // Mencegah fetch berulang
+  bool _hasFetchedLeaderboard = false;
 
   // --- TIME CALIBRATION (Anti-Lag) ---
   Duration _timeOffset = Duration.zero;
@@ -150,7 +152,6 @@ class OnlineExamDetailController extends GetxController {
     }
   }
 
-  // --- FUNGSI BARU UNTUK FETCH LEADERBOARD JIKA BELUM PERNAH (LAZY LOAD) ---
   Future<void> fetchLeaderboardIfNeeded() async {
     if (_hasFetchedLeaderboard) return;
     _hasFetchedLeaderboard = true;
@@ -245,24 +246,77 @@ class OnlineExamDetailController extends GetxController {
     return true;
   }
 
-  void verifyBarcodeAndStartExam(BuildContext context, String scannedCode, String classroomId, {String? examResultId}) {
+  // Universal Start Exam Logic (With or Without Token)
+  void startExam(BuildContext context, String classroomId, {String? examResultId, String? enteredToken}) {
     final validToken = exam.value?.startToken;
+    final requiresToken = validToken != null && validToken.isNotEmpty;
 
-    if (validToken != null && validToken.isNotEmpty && scannedCode == validToken) {
-      AppSnackbar.success(context, 'Token Valid! ${examResultId != null ? "Melanjutkan" : "Memulai"} ujian...');
-      AppRoutes.pushGlobalScreen(
-        child: ExamPlayerScreen(
-          examId: examId,
-          examResultId: examResultId,
-          classroomId: classroomId,
-          examEventId: exam.value?.examEventId ?? '',
-          onExamSubmitted: (result) {
-            _loadExamDetails();
-          },
-        ),
-      );
-    } else {
-      AppSnackbar.error(context, 'Token atau QR Code tidak valid.');
+    // Jika butuh token, cocokkan dengan yang diinputkan dari Scanner / TextField
+    if (requiresToken) {
+      if (enteredToken == null || enteredToken != validToken) {
+        AppSnackbar.error(context, 'Token atau QR Code tidak valid.');
+        return;
+      }
     }
+
+    AppSnackbar.success(context, '${examResultId != null ? "Melanjutkan" : "Memulai"} ujian...');
+    AppRoutes.pushGlobalScreen(
+      child: ExamPlayerScreen(
+        examId: examId,
+        examResultId: examResultId,
+        classroomId: classroomId,
+        examEventId: exam.value?.examEventId ?? '',
+        onExamSubmitted: (result) {
+          _loadExamDetails();
+        },
+      ),
+    );
+  }
+
+  // 🔹 FUNGSI BARU: Routing ke Statistik Siswa dengan Validasi Waktu
+  Future<void> routeToStatistic(BuildContext context, ExamResultModel result) async {
+    final currentExam = exam.value;
+    if (currentExam == null) return;
+
+    if (!currentExam.viewStatisticAfterExamFinish) {
+      AppSnackbar.error(context, "Fitur statistik dan kunci jawaban tidak diaktifkan untuk ujian ini.");
+      return;
+    }
+
+    final schedule = currentExam.classSchedules[result.classroomId];
+    if (schedule == null) {
+      AppSnackbar.error(context, "Jadwal ujian kelas tidak ditemukan.");
+      return;
+    }
+
+    // Load state aktif agar UI menampilkan loading
+    isLoading.value = true;
+
+    // Fetch waktu valid dari internet
+    DateTime validTimeNow = DateTime.now();
+    try {
+      final internetTime = await AppService.getInternetTime(returnUtc: false);
+      if (internetTime != null) {
+        validTimeNow = internetTime;
+      }
+    } catch (e) {
+      debugPrint("Gagal mengambil waktu internet untuk validasi statistik: $e");
+    } finally {
+      isLoading.value = false;
+    }
+
+    // Validasi waktu akhir
+    if (validTimeNow.isBefore(schedule.end)) {
+      AppSnackbar.error(context, "Statistik baru dapat dilihat setelah jadwal ujian kelas ini berakhir pada ${DateFormat('dd MMM HH:mm').format(schedule.end)}.");
+      return;
+    }
+
+    final student = userController.userData.value;
+    if (student == null) return;
+
+    // Route ke Statistik
+    AppRoutes.pushGlobalScreen(
+      child: ExamResultStatisticScreen(result: result, student: student),
+    );
   }
 }

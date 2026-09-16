@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/models/marketplace/ebook/public_ebook_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
+import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -33,6 +34,7 @@ class _PublicEbookDetailScreenState extends State<PublicEbookDetailScreen> with 
   Color get _textMain => Theme.of(context).colorScheme.onSurface;
   Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.65);
   Color get _bookAccent => const Color(0xFF059669); // Emerald Accent
+  Color get _premiumGold => const Color(0xFFD97706); // Amber Gold Accent
 
   @override
   void initState() {
@@ -111,9 +113,10 @@ class _PublicEbookDetailScreenState extends State<PublicEbookDetailScreen> with 
                         const SizedBox(height: 24),
                         _buildHorizontalMetricsBar(ebook),
                         const SizedBox(height: 20),
-                        // Indikator Progress Baca Jika Sudah Memiliki Buku
+                        // 🔹 Indikator Progress Baca (Memperlihatkan status jika akses terkunci)
                         _buildReadingProgressIndicator(),
                         const SizedBox(height: 12),
+                        // 🔹 Action Bar Dinamis
                         _buildPrimaryActionRow(ebook),
                         const SizedBox(height: 32),
                         _buildSoftSegmentedTabs(),
@@ -165,7 +168,6 @@ class _PublicEbookDetailScreenState extends State<PublicEbookDetailScreen> with 
     );
   }
 
-  // COVER BUKU 3D AMBIENT
   Widget _buildAppleBookHero(PublicEbookModel ebook, bool isDesktop) {
     return Column(
       children: [
@@ -184,14 +186,13 @@ class _PublicEbookDetailScreenState extends State<PublicEbookDetailScreen> with 
                 ),
               ],
             ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: (ebook.coverImage != null && ebook.coverImage!.isNotEmpty)
-                  ? Image.network(ebook.coverImage!, fit: BoxFit.cover)
-                  : Container(
-                      color: _bookAccent.withOpacity(0.1),
-                      child: Center(child: Icon(Remix.book_open_line, size: 44, color: _bookAccent)),
-                    ),
+            child: ImageWidget(
+              imageUrl: ebook.coverImage,
+              borderRadius: 10,
+              width: isDesktop ? 150 : 125,
+              height: isDesktop ? 215 : 180,
+              initial: 'Buku',
+              bgColor: _bookAccent.withOpacity(0.08),
             ),
           ),
         ),
@@ -205,13 +206,56 @@ class _PublicEbookDetailScreenState extends State<PublicEbookDetailScreen> with 
         Text(
           ebook.author != null ? 'oleh ${ebook.author}' : (ebook.publisher ?? 'E-Book Digital'),
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: _bookAccent),
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _bookAccent),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          alignment: WrapAlignment.center,
+          children: [
+            if (ebook.isPremium == true)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: _premiumGold.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: _premiumGold.withOpacity(0.3)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Remix.vip_crown_2_fill, size: 10, color: _premiumGold),
+                    const SizedBox(width: 4),
+                    Text(
+                      'PREMIUM',
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: _premiumGold),
+                    ),
+                  ],
+                ),
+              ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: ebook.isFree == true ? _bookAccent.withOpacity(0.1) : _scaffoldBg,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: _borderColor),
+              ),
+              child: Text(
+                ebook.isFree == true ? 'GRATIS' : 'Rp ${_formatNumber(ebook.price)}',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  color: ebook.isFree == true ? _bookAccent : _textMain,
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );
   }
 
-  // KARTU METRIK HORIZONTAL
   Widget _buildHorizontalMetricsBar(PublicEbookModel ebook) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
@@ -265,34 +309,56 @@ class _PublicEbookDetailScreenState extends State<PublicEbookDetailScreen> with 
     );
   }
 
-  // INDIKATOR PROGRESS BACA (Hanya muncul jika sudah terdaftar / pernah membaca)
+  // 🔹 INDIKATOR PROGRESS: Menampilkan peringatan jika akses terkunci kembali
   Widget _buildReadingProgressIndicator() {
     return Obx(() {
       final relation = controller.userRelation.value;
-      if (relation == null || !relation.isOwned) return const SizedBox.shrink();
+      if (relation == null) return const SizedBox.shrink();
 
+      final hasAccess = controller.hasAccess.value;
       final pct = relation.progressPercentage;
-      final isEpub = controller.ebook.value?.format?.toLowerCase() == 'epub';
-      final posText = isEpub ? 'Bab ${relation.currentChapterIndex + 1}' : 'Hal. ${relation.currentPage}';
+      final posText = 'Hal. ${relation.currentPage}';
 
       return Container(
+        width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: _bookAccent.withOpacity(0.06),
+          color: hasAccess ? _bookAccent.withOpacity(0.06) : Colors.orange.withOpacity(0.06),
           borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: hasAccess ? _bookAccent.withOpacity(0.12) : Colors.orange.withOpacity(0.2),
+          ),
         ),
         child: Column(
           children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Progres Terakhir ($posText)',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _bookAccent),
+                Row(
+                  children: [
+                    Icon(
+                      hasAccess ? Remix.bookmark_3_line : Remix.lock_line,
+                      size: 14,
+                      color: hasAccess ? _bookAccent : Colors.orange.shade800,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      hasAccess ? 'Progres Membaca ($posText)' : 'Riwayat Baca ($posText - Akses Terkunci)',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: hasAccess ? _bookAccent : Colors.orange.shade800,
+                      ),
+                    ),
+                  ],
                 ),
                 Text(
                   '${pct.toStringAsFixed(0)}%',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _bookAccent),
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: hasAccess ? _bookAccent : Colors.orange.shade800,
+                  ),
                 ),
               ],
             ),
@@ -301,8 +367,8 @@ class _PublicEbookDetailScreenState extends State<PublicEbookDetailScreen> with 
               borderRadius: BorderRadius.circular(3),
               child: LinearProgressIndicator(
                 value: (pct / 100).clamp(0.0, 1.0),
-                backgroundColor: _bookAccent.withOpacity(0.15),
-                valueColor: AlwaysStoppedAnimation<Color>(_bookAccent),
+                backgroundColor: (hasAccess ? _bookAccent : Colors.orange).withOpacity(0.15),
+                valueColor: AlwaysStoppedAnimation<Color>(hasAccess ? _bookAccent : Colors.orange),
                 minHeight: 4,
               ),
             ),
@@ -312,11 +378,49 @@ class _PublicEbookDetailScreenState extends State<PublicEbookDetailScreen> with 
     });
   }
 
-  // ACTION BUTTON UTAMA (BACA SEKARANG / KLAIM)
+  // 🔹 TOMBOL AKSI UTAMA
   Widget _buildPrimaryActionRow(PublicEbookModel ebook) {
     return Obx(() {
       final hasAccess = controller.hasAccess.value;
       final isClaiming = controller.isClaiming.value;
+      final rel = controller.userRelation.value;
+      final isPurchased = rel?.isPurchased == true;
+      final isPremiumUser = controller.isCurrentUserPremium;
+
+      String buttonText = 'BACA SEKARANG';
+      IconData buttonIcon = Remix.book_open_line;
+      Color buttonBg = _bookAccent;
+
+      if (hasAccess) {
+        if (isPurchased) {
+          buttonText = 'BACA SEKARANG (DIBELI)';
+          buttonIcon = Remix.book_open_line;
+          buttonBg = _bookAccent;
+        } else if (isPremiumUser && ebook.isPremium == true) {
+          buttonText = 'BACA SEKARANG • AKSES PREMIUM';
+          buttonIcon = Remix.vip_crown_2_line;
+          buttonBg = _premiumGold;
+        } else {
+          buttonText = 'BACA SEKARANG';
+          buttonIcon = Remix.book_open_line;
+          buttonBg = _bookAccent;
+        }
+      } else {
+        // Akses Terkunci
+        if (ebook.isPremium == true) {
+          buttonText = 'BERLANGGANAN PREMIUM UNTUK BACA';
+          buttonIcon = Remix.vip_crown_2_line;
+          buttonBg = _premiumGold;
+        } else if (ebook.isFree == false) {
+          buttonText = 'BELI & BACA • Rp ${_formatNumber(ebook.price)}';
+          buttonIcon = Remix.shopping_bag_3_line;
+          buttonBg = _bookAccent;
+        } else {
+          buttonText = 'KLAIM E-BOOK GRATIS';
+          buttonIcon = Remix.download_cloud_2_line;
+          buttonBg = _bookAccent;
+        }
+      }
 
       return Row(
         children: [
@@ -325,17 +429,22 @@ class _PublicEbookDetailScreenState extends State<PublicEbookDetailScreen> with 
               onTap: isClaiming ? null : () => controller.readOrClaimBook(context),
               minimumSize: const Size(double.infinity, 46),
               borderRadius: BorderRadius.circular(12),
-              backgroundColor: _bookAccent,
-              hoverColor: const Color(0xFF047857),
+              backgroundColor: buttonBg,
+              hoverColor: buttonBg.withOpacity(0.88),
               isLoading: isClaiming,
               builder: (isHovered) => Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(hasAccess ? Remix.book_open_line : Remix.download_cloud_2_line, size: 16, color: Colors.white),
+                  Icon(buttonIcon, size: 16, color: Colors.white),
                   const SizedBox(width: 8),
                   Text(
-                    hasAccess ? 'BACA SEKARANG' : (ebook.isFree == true ? 'DAPATKAN E-BOOK GRATIS' : 'BELI & BACA • Rp ${_formatNumber(ebook.price)}'),
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white, letterSpacing: 0.4),
+                    buttonText,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                      letterSpacing: 0.4,
+                    ),
                   ),
                 ],
               ),
@@ -346,7 +455,6 @@ class _PublicEbookDetailScreenState extends State<PublicEbookDetailScreen> with 
     });
   }
 
-  // SOFT SEGMENTED BAR TABS
   Widget _buildSoftSegmentedTabs() {
     return Container(
       height: 40,
@@ -396,6 +504,7 @@ class _PublicEbookDetailScreenState extends State<PublicEbookDetailScreen> with 
 
   Widget _buildSynopsisContent(PublicEbookModel ebook) {
     return Container(
+      width: double.infinity, // 🔹 Selalu full width
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         color: _cardBg,
@@ -411,7 +520,7 @@ class _PublicEbookDetailScreenState extends State<PublicEbookDetailScreen> with 
           ),
           const SizedBox(height: 12),
           Text(
-            ebook.description ?? 'Belum ada sinopsis untuk buku digital ini.',
+            ebook.description != null && ebook.description!.trim().isNotEmpty ? ebook.description! : 'Belum ada sinopsis untuk buku digital ini.',
             style: TextStyle(fontSize: 13, height: 1.65, color: _textMain.withOpacity(0.85)),
           ),
         ],
@@ -421,6 +530,7 @@ class _PublicEbookDetailScreenState extends State<PublicEbookDetailScreen> with 
 
   Widget _buildSpecificationsContent(PublicEbookModel ebook) {
     return Container(
+      width: double.infinity, // 🔹 Selalu full width
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         color: _cardBg,
@@ -442,7 +552,7 @@ class _PublicEbookDetailScreenState extends State<PublicEbookDetailScreen> with 
           _buildSpecRow('Ukuran File', controller.formatFileSize(ebook.fileSizeInBytes)),
           _buildSpecRow('Edisi', ebook.edition ?? 'Edisi Pertama'),
           _buildSpecRow('ISBN', ebook.isbn ?? '-'),
-          _buildSpecRow('Kategori', ebook.category ?? 'Edukasi & Referensi'),
+          _buildSpecRow('Kategori', ebook.categoryName ?? 'Edukasi & Referensi'),
         ],
       ),
     );

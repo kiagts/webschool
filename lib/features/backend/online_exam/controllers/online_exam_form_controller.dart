@@ -37,14 +37,16 @@ class OnlineExamFormController extends GetxController {
   final aiProctoringTolCtrl = TextEditingController(text: '2');
   final durationCtrl = TextEditingController(text: '90');
   final numberOfQuestionsController = TextEditingController();
+  final passingGradeCtrl = TextEditingController(text: '75'); // 🔹 FITUR BARU: Passing Grade
 
   // --- RX STATES ---
-  final selectedPlatforms = RxList<String>(['Web', 'Android', 'iOS', 'Windows']);
+  final selectedPlatforms = RxList<String>(['web', 'android', 'ios', 'windows']); // 🔹 Lowercase Standar
   final startDate = Rx<DateTime?>(null);
   final endDate = Rx<DateTime?>(null);
   final isRandomQuestion = RxBool(true);
   final kioskMode = RxBool(false);
   final disableScreenCapture = RxBool(false);
+  final viewStatisticAfterExamFinish = RxBool(false); // 🔹 FITUR BARU: Toggle Statistik
 
   // Data Sources
   final parentEvent = Rxn<ExamEventModel>();
@@ -73,7 +75,6 @@ class OnlineExamFormController extends GetxController {
   final examQuestions = RxList<dynamic>([]);
 
   // Default hidden values
-  final int _defaultPassingGrade = 75;
   final int _defaultMaxAttempts = 1;
 
   // Helper: Get Sorted Class IDs for UI Display (A-Z)
@@ -100,6 +101,7 @@ class OnlineExamFormController extends GetxController {
     aiProctoringTolCtrl.dispose();
     durationCtrl.dispose();
     numberOfQuestionsController.dispose();
+    passingGradeCtrl.dispose(); // 🔹 Dispose
     super.onClose();
   }
 
@@ -132,13 +134,16 @@ class OnlineExamFormController extends GetxController {
     isRandomQuestion.value = true;
     kioskMode.value = false;
     disableScreenCapture.value = false;
+    viewStatisticAfterExamFinish.value = false;
 
     durationCtrl.text = '90';
+    passingGradeCtrl.text = '75';
     allowedTimeCtrl.text = '0';
     suspiciousTolCtrl.text = '3';
     aiProctoringTolCtrl.text = '2';
 
-    selectedPlatforms.assignAll(['Web', 'Android', 'iOS', 'Windows']);
+    // Set nilai default dengan huruf kecil
+    selectedPlatforms.assignAll(['web', 'android', 'ios', 'windows']);
 
     startDate.value = parentEvent.value?.startDate;
     endDate.value = parentEvent.value?.endDate;
@@ -223,6 +228,7 @@ class OnlineExamFormController extends GetxController {
       startTokenCtrl.text = exam.startToken ?? '';
       endTokenCtrl.text = exam.endToken ?? '';
       durationCtrl.text = exam.durationMinutes.toString();
+      passingGradeCtrl.text = exam.passingGrade.toString();
       allowedTimeCtrl.text = exam.submissionAllowedInLastMinutes?.toString() ?? '0';
       suspiciousTolCtrl.text = exam.suspiciousTolerance.toString();
       aiProctoringTolCtrl.text = exam.aiProctoringTolerance.toString();
@@ -236,7 +242,24 @@ class OnlineExamFormController extends GetxController {
       kioskMode.value = exam.kioskMode;
       disableScreenCapture.value = exam.disableScreenCapture;
       isRandomQuestion.value = exam.isRandomQuestion;
-      selectedPlatforms.assignAll(exam.supportedPlatforms);
+      viewStatisticAfterExamFinish.value = exam.viewStatisticAfterExamFinish;
+
+      // 🔹 Normalisasi platform kotor bawaan database lama
+      List<String> cleanPlatforms = [];
+      for (var p in exam.supportedPlatforms) {
+        String lower = p.toLowerCase();
+        if (lower.contains('web')) {
+          cleanPlatforms.add('web');
+        } else if (lower.contains('android')) {
+          cleanPlatforms.add('android');
+        } else if (lower.contains('ios') || lower.contains('apple')) {
+          cleanPlatforms.add('ios');
+        } else if (lower.contains('windows')) {
+          cleanPlatforms.add('windows');
+        }
+      }
+      selectedPlatforms.assignAll(cleanPlatforms.toSet().toList());
+
       selectedClassIds.assignAll(exam.assignedClassIds);
 
       customClassSchedules.assignAll(exam.classSchedules);
@@ -408,7 +431,7 @@ class OnlineExamFormController extends GetxController {
         submissionAllowedInLastMinutes: int.tryParse(allowedTimeCtrl.text),
         classSchedules: finalSchedules,
         durationMinutes: int.tryParse(durationCtrl.text) ?? 90,
-        passingGrade: _defaultPassingGrade,
+        passingGrade: int.tryParse(passingGradeCtrl.text) ?? 75, // 🔹 Update data
         maxAttempts: _defaultMaxAttempts,
         isRandomQuestion: isRandomQuestion.value,
         enableSuspiciousProtection: isSuspicionProtectionEnabled.value,
@@ -417,7 +440,10 @@ class OnlineExamFormController extends GetxController {
         aiProctoringTolerance: int.tryParse(aiProctoringTolCtrl.text) ?? 2,
         disableScreenCapture: disableScreenCapture.value,
         kioskMode: kioskMode.value,
-        supportedPlatforms: selectedPlatforms.toList(),
+        viewStatisticAfterExamFinish: viewStatisticAfterExamFinish.value, // 🔹 Update data
+        // Simpan langsung karena state ini sudah lowercase dan unik dari awal load/set
+        supportedPlatforms: selectedPlatforms.toSet().toList(),
+
         numberOfQuestions: int.tryParse(numberOfQuestionsController.text),
         questions: examQuestions.toList(),
       );

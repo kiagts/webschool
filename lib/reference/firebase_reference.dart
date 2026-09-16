@@ -429,6 +429,8 @@ class FirestoreReferences extends GetxController {
 
   //EBOOK
   CollectionReference get publicEbookRef => _firestore.collection('ebooks');
+  CollectionReference get publicEbookCategoryRef => _firestore.collection('ebook_categories');
+  CollectionReference get publicEbookReaderRef => _firestore.collection('ebook_readers');
 
   // Referensi utama untuk koleksi Polling
   CollectionReference get pollingRef => _getSubcollectionRef('polling');

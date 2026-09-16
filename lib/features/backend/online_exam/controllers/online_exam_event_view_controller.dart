@@ -38,6 +38,7 @@ class OnlineExamEventViewController extends GetxController {
     try {
       isLoading.value = true;
       final user = userController.userData.value;
+      final currentRunningYear = settingController.schoolSetting.value?.runningYear ?? "xxx";
 
       if (user == null) {
         isLoading.value = false;
@@ -51,7 +52,15 @@ class OnlineExamEventViewController extends GetxController {
       // ---------------------------------------------------------
       if (user.role == 'student') {
         // A. Find Student's Class ID
-        final admissionSnapshot = await dbRefs.studentAdmissionRef.where('user_id', isEqualTo: user.id).where('admission_status', isEqualTo: 'active').limit(1).get();
+        final admissionSnapshot = await dbRefs.studentAdmissionRef
+            .where('user_id', isEqualTo: user.id)
+            .where('running_year', isEqualTo: currentRunningYear)
+            .where(
+              'admission_status',
+              isEqualTo: 'active',
+            )
+            .limit(1)
+            .get();
 
         if (admissionSnapshot.docs.isEmpty) {
           _clearData();

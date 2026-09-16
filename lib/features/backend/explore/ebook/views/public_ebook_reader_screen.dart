@@ -114,16 +114,24 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
           }
         },
         child: Scaffold(
+          resizeToAvoidBottomInset: false,
           backgroundColor: bg,
           appBar: showBars ? _buildTopAppBar(ebook.title ?? 'Buku Digital', barBg, txt) : null,
           body: Stack(
+            alignment: Alignment.center, // 🔹 Pastikan Stack memusatkan isi di tengah
             children: [
-              Center(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: isDesktop ? 860 : double.infinity),
-                  child: isEpub ? _buildFlutterEpubViewer(ebook.epubUrl ?? '') : _buildPdfEngine(ebook.pdfUrl ?? '', bg),
+              // 🔹 Memastikan container pembaca persis berada di tengah horizontal desktop
+              Positioned.fill(
+                child: Align(
+                  alignment: Alignment.center,
+                  child: SizedBox(
+                    width: isDesktop ? 860 : double.infinity,
+                    height: double.infinity,
+                    child: isEpub ? _buildFlutterEpubViewer(ebook.epubUrl ?? '') : _buildPdfEngine(ebook.pdfUrl ?? '', bg),
+                  ),
                 ),
               ),
+
               Obx(() {
                 final isReady = controller.isDocumentReady.value;
                 return IgnorePointer(
@@ -140,6 +148,8 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
                   ),
                 );
               }),
+
+              // Tombol Navigasi Desktop (Mengambang di kiri & kanan di luar canvas)
               if (isDesktop) ...[
                 Positioned(
                   left: 20,
@@ -267,7 +277,7 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
                     final pct = controller.readingPercentage.value.toStringAsFixed(0);
 
                     return Text(
-                      isEpub ? 'Bab $current dari $total ($pct%)' : 'Hal. $current dari $total',
+                      isEpub ? 'Hal $current / $total ($pct%)' : 'Hal. $current / $total',
                       style: const TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w600,
@@ -279,7 +289,6 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
                 ],
               ),
               actions: [
-                // Tombol Layar Penuh
                 IconButton(
                   onPressed: controller.toggleFullScreen,
                   icon: Obx(
@@ -291,15 +300,11 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
                   ),
                   tooltip: controller.isFullScreen.value ? 'Kecilkan / Minimize' : 'Layar Penuh',
                 ),
-
-                // Tombol Daftar Isi
                 IconButton(
                   onPressed: _showTableOfContents,
                   icon: Icon(Remix.list_check_3, color: txt, size: 19),
                   tooltip: 'Daftar Isi',
                 ),
-
-                // Tombol Tema Tampilan
                 IconButton(
                   onPressed: _showAppearanceSheet,
                   icon: Icon(Remix.font_size_2, color: txt, size: 19),
@@ -375,7 +380,7 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        isEpub ? 'Bab $current dari $total' : 'Hal. $current dari $total',
+                        isEpub ? 'Hal. $current / $total' : 'Hal. $current / $total',
                         style: TextStyle(color: txt, fontSize: 11, fontWeight: FontWeight.w700),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -439,8 +444,8 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
         initialCfi: controller.lastCfi.value.isNotEmpty ? controller.lastCfi.value : null,
         displaySettings: EpubDisplaySettings(
           flow: EpubFlow.paginated,
-          snap: false, // 🛑 MATIKAN auto-snap gesture sentuhan
-          useSnapAnimationAndroid: false, // 🛑 MATIKAN animasi garis tarik horizontal Android
+          snap: false,
+          useSnapAnimationAndroid: false,
           spread: EpubSpread.none,
           allowScriptedContent: true,
           theme: controller.currentEpubTheme,
@@ -448,6 +453,8 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
         onEpubLoaded: controller.onEpubLoaded,
         onChaptersLoaded: controller.onEpubChaptersLoaded,
         onRelocated: controller.onEpubRelocated,
+        onTouchDown: (x, y) {},
+        onTouchUp: (x, y) {},
       );
     });
   }
@@ -472,7 +479,6 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
     );
   }
 
-  // --- BOTTOM SHEET DAFTAR ISI ---
   void _showTableOfContents() {
     showModalBottomSheet(
       context: context,
@@ -509,7 +515,7 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        isEpub ? 'Daftar Bab' : 'Daftar Halaman',
+                        isEpub ? 'Daftar Halaman' : 'Daftar Halaman',
                         style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: txtCol),
                       ),
                       IconButton(
@@ -583,7 +589,6 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
     );
   }
 
-  // --- BOTTOM SHEET TEMA DENGAN POINTER INTERCEPTOR ---
   void _showAppearanceSheet() {
     showModalBottomSheet(
       context: context,
@@ -637,21 +642,7 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
                       _buildThemeBtn('Gelap', ReaderThemeMode.dark, const Color(0xFF1E1E1E), Colors.white),
                     ],
                   ),
-                  const SizedBox(height: 20),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 42,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF059669),
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                      onPressed: () => Navigator.of(ctx).pop(),
-                      child: const Text('Selesai', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                    ),
-                  ),
+                  const SizedBox(height: 40),
                 ],
               ),
             );

@@ -1,4 +1,3 @@
-// question_list_screen.dart
 import 'dart:async';
 
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
@@ -15,6 +14,7 @@ import 'package:markdown/markdown.dart' as md;
 
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/shared_components/backend/widget/dropdown_search_field_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/teacher_select_bottom_sheet.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
@@ -26,6 +26,8 @@ import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/view_question_content.dart';
+import 'package:skulhub/utils/services/user_service.dart';
+import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 import '../controllers/question_list_controller.dart';
 import 'ai_question_creation_screen.dart';
@@ -103,7 +105,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                   duration: const Duration(milliseconds: 300),
                   curve: Curves.easeOutCubic,
                   child: Padding(
-                    padding: const EdgeInsets.only(bottom: 40.0), // FAB Posisi sedikit lebih ke atas
+                    padding: const EdgeInsets.only(bottom: 40.0),
                     child: FloatingActionButton(
                       mini: true,
                       onPressed: () => _showMobileCreateBottomSheet(context),
@@ -137,7 +139,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // MAIN CONTENT AREA (Sekarang Header masuk di dalam area scroll ini)
+                // MAIN CONTENT AREA
                 Expanded(
                   child: NotificationListener<UserScrollNotification>(
                     onNotification: (notification) {
@@ -241,7 +243,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
                   ),
                 ),
-                SizedBox(width: 12),
+                const SizedBox(width: 12),
                 Row(
                   children: [
                     _buildHeaderCleanIconButton(
@@ -379,7 +381,6 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
         ),
       );
 
-      // Smart Truncation Logic for Mobile
       int limit = isMobile ? 2 : controller.breadcrumbs.length;
       int startIdx = controller.breadcrumbs.length > limit ? controller.breadcrumbs.length - limit : 0;
 
@@ -559,7 +560,6 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
           spacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            // Bulk Delete Button
             if (controller.selectedQuestions.isNotEmpty)
               SizedBox(
                 height: 36,
@@ -631,7 +631,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                       children: [
                         const Icon(Remix.folder_add_fill, color: Color(0xFFFFB020), size: 16),
                         const SizedBox(width: 10),
-                        Text(AppHelper.translate("new_folder"), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                        Text(AppHelper.translate("new_folder"), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                       ],
                     ),
                   ),
@@ -688,7 +688,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                       const SizedBox(width: 6),
                       Text(
                         AppHelper.translate("create_label"),
-                        style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(width: 4),
                       const Icon(Remix.arrow_down_s_line, color: Colors.white, size: 14),
@@ -713,7 +713,6 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Header kini ter-scroll bersama konten
           isMobile ? _buildMobileHeader() : _buildDesktopHeader(),
           const SizedBox(height: 24),
 
@@ -757,7 +756,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
             );
           }),
 
-          if (isMobile) const SizedBox(height: 80), // Memberi ruang aman untuk FAB
+          if (isMobile) const SizedBox(height: 80),
         ],
       ),
     );
@@ -803,9 +802,8 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
   Widget _buildFolderGrid(bool isMobile) {
     return Obx(() {
       int cols = isMobile ? controller.folderMobileCols.value : controller.folderDesktopCols.value;
-      bool isGridMode = cols > 1; // Deteksi List vs Grid
+      bool isGridMode = cols > 1;
 
-      // Menggunakan MasonryGridView.count untuk menghilangkan limit tinggi tetap (mainAxisExtent)
       return MasonryGridView.count(
         shrinkWrap: true,
         padding: EdgeInsets.zero,
@@ -879,7 +877,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
           const SizedBox(height: 20),
           Text(
             AppHelper.translate("empty_folder"),
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black87),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black87),
           ),
           const SizedBox(height: 8),
           Text(AppHelper.translate("no_questions_subfolders"), style: TextStyle(color: Colors.grey.shade500, fontSize: 13)),
@@ -923,11 +921,11 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                   builder: (_) => Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (isLoading) SizedBox(width: 14, height: 14, child: LoadingAnimationWidget()) else Icon(Remix.download_cloud_2_line, color: Colors.white, size: 14),
+                      if (isLoading) const SizedBox(width: 14, height: 14, child: LoadingAnimationWidget()) else const Icon(Remix.download_cloud_2_line, color: Colors.white, size: 14),
                       const SizedBox(width: 6),
                       Text(
                         isLoading ? 'Loading...' : 'Load More',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
                       ),
                     ],
                   ),
@@ -1168,67 +1166,119 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
     );
   }
 
-  void _showAddFolderDialog(BuildContext context, {QuestionGroupModel? existingGroup}) {
+  // 🔹 Dialog Buat & Edit Folder yang mendukung pemilihan Guru saat login sebagai Admin
+  void _showAddFolderDialog(BuildContext context, {QuestionGroupModel? existingGroup}) async {
     final TextEditingController nameCtrl = TextEditingController(text: existingGroup?.title);
     final bool isEdit = existingGroup != null;
+    final bool isAdmin = user?.role == 'admin';
+
+    UserModel? initialTeacher;
+    if (isAdmin) {
+      if (isEdit && existingGroup.authorId != null && existingGroup.authorId!.isNotEmpty) {
+        initialTeacher = controller.teachers.firstWhereOrNull((t) => t.id == existingGroup.authorId);
+        if (initialTeacher == null) {
+          showDialog(
+            context: context,
+            barrierDismissible: false,
+            builder: (_) => const Center(child: LoadingAnimationWidget()),
+          );
+          initialTeacher = await UserService.getUserById(existingGroup.authorId!);
+          if (context.mounted) {
+            Navigator.of(context, rootNavigator: true).pop();
+          }
+        }
+      } else {
+        initialTeacher = controller.selectedTeacher.value;
+      }
+    }
+
+    if (!context.mounted) return;
+
+    UserModel? selectedTeacher = initialTeacher;
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(
-          isEdit ? "Rename Folder" : "New Folder",
-          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: Colors.black87),
-        ),
-        content: TextField(
-          controller: nameCtrl,
-          autofocus: true,
-          style: const TextStyle(fontSize: 13),
-          decoration: InputDecoration(
-            hintText: "E.g., Mathematics Grade 10",
-            hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13),
-            filled: true,
-            fillColor: Colors.grey.shade50,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide(color: Colors.grey.shade200),
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (context, setState) {
+          return AlertDialog(
+            backgroundColor: Theme.of(context).cardColor,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: Text(
+              isEdit ? (AppHelper.translate("rename_folder") ?? "Edit Folder") : (AppHelper.translate("new_folder") ?? "New Folder"),
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: Theme.of(context).colorScheme.onSurface),
             ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide(color: Colors.grey.shade200),
+            content: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 450),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (isAdmin) ...[
+                      DropdownSearchFieldWidget<UserModel?>(
+                        labelText: AppHelper.translate('teacher').toTitleCase(),
+                        hintText: AppHelper.translate('select_teacher').toSentenceCase(),
+                        selectedValue: selectedTeacher,
+                        asyncItems: (filter) async {
+                          List<UserModel?> data = [];
+                          data.addAll(await UserService.getUserByType('teacher'));
+                          data.sort((a, b) => (a?.name ?? '').compareTo((b?.name ?? '')));
+                          return data;
+                        },
+                        itemAsString: (UserModel? item) => item?.name ?? '',
+                        onChanged: (item) {
+                          setState(() {
+                            selectedTeacher = item;
+                          });
+                        },
+                        compareFn: (i, s) => i?.id == s?.id,
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                    TextField(
+                      controller: nameCtrl,
+                      autofocus: !isAdmin,
+                      style: AppDecoration.inputTextStyle(context),
+                      decoration: AppDecoration.customInputDecoration(context, hintText: AppHelper.translate("folder_name")),
+                    ),
+                  ],
+                ),
+              ),
             ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide(color: _primarySoft.withOpacity(0.5)),
-            ),
-          ),
-        ),
-        actionsPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(
-              AppHelper.translate("cancel"),
-              style: TextStyle(color: Colors.grey.shade600, fontWeight: FontWeight.w500, fontSize: 13),
-            ),
-          ),
-          DynamicButton(
-            onTap: () {
-              if (isEdit) {
-                controller.updateGroup(existingGroup.id, nameCtrl.text.trim());
-              } else {
-                controller.createGroup(nameCtrl.text.trim());
-              }
-              Navigator.pop(context);
-            },
-            builder: (isHovered) => Text(
-              isEdit ? "Update" : "Create",
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500, fontSize: 13),
-            ),
-          ),
-        ],
+            actionsPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogCtx),
+                child: Text(
+                  AppHelper.translate("cancel"),
+                  style: TextStyle(color: Colors.grey.shade600, fontWeight: FontWeight.w500, fontSize: 13),
+                ),
+              ),
+              DynamicButton(
+                onTap: () {
+                  final title = nameCtrl.text.trim();
+                  if (title.isEmpty) return;
+
+                  if (isAdmin && selectedTeacher == null) {
+                    AppSnackbar.error(context, AppHelper.translate('select_teacher') ?? 'Please select a teacher');
+                    return;
+                  }
+
+                  if (isEdit) {
+                    controller.updateGroup(existingGroup.id, title, teacher: selectedTeacher);
+                  } else {
+                    controller.createGroup(title, teacher: selectedTeacher);
+                  }
+                  Navigator.pop(dialogCtx);
+                },
+                builder: (isHovered) => Text(
+                  isEdit ? (AppHelper.translate("update") ?? "Update") : (AppHelper.translate("create_label") ?? "Create"),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500, fontSize: 13),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -1294,7 +1344,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                           children: [
                             Text(
                               AppHelper.translate("root_home"),
-                              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.black87),
+                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.black87),
                             ),
                             Text(AppHelper.translate("move_to_main_directory"), style: TextStyle(fontSize: 12, color: Colors.grey.shade500)),
                           ],
@@ -1412,7 +1462,6 @@ class _FolderCardWidgetState extends State<_FolderCardWidget> {
     );
   }
 
-  // Desain Grid: Ikon di atas, rata kiri (Left-aligned)
   Widget _buildGridLayout(ThemeData theme) {
     return Stack(
       children: [
@@ -1420,7 +1469,7 @@ class _FolderCardWidgetState extends State<_FolderCardWidget> {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start, // Rata kiri
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
                 padding: const EdgeInsets.all(10),
@@ -1458,7 +1507,6 @@ class _FolderCardWidgetState extends State<_FolderCardWidget> {
     );
   }
 
-  // Desain List: Ikon di Samping, Teks menyamping, bisa untuk Mobile & Desktop
   Widget _buildListLayout(ThemeData theme) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -1504,7 +1552,6 @@ class _FolderCardWidgetState extends State<_FolderCardWidget> {
             ),
           ),
           AnimatedOpacity(
-            // Tampilkan ikon secara default saat di mobile atau saat dihover
             opacity: (!ResponsiveBuilder.isDesktop(context) || isHovered) ? 1.0 : 0.0,
             duration: const Duration(milliseconds: 200),
             child: _buildOptionsMenu(theme),
@@ -1533,7 +1580,7 @@ class _FolderCardWidgetState extends State<_FolderCardWidget> {
             children: [
               Icon(Remix.edit_box_line, size: 16, color: widget.primaryColor),
               const SizedBox(width: 10),
-              Text(AppHelper.translate("rename_label"), style: TextStyle(fontSize: 13)),
+              Text(AppHelper.translate("rename_label"), style: const TextStyle(fontSize: 13)),
             ],
           ),
         ),
@@ -1541,9 +1588,9 @@ class _FolderCardWidgetState extends State<_FolderCardWidget> {
           value: 'move',
           child: Row(
             children: [
-              Icon(Remix.folder_transfer_line, size: 16),
-              SizedBox(width: 10),
-              Text(AppHelper.translate("move_folder"), style: TextStyle(fontSize: 13)),
+              const Icon(Remix.folder_transfer_line, size: 16),
+              const SizedBox(width: 10),
+              Text(AppHelper.translate("move_folder"), style: const TextStyle(fontSize: 13)),
             ],
           ),
         ),
@@ -1551,9 +1598,9 @@ class _FolderCardWidgetState extends State<_FolderCardWidget> {
           value: 'delete',
           child: Row(
             children: [
-              Icon(Remix.delete_bin_4_line, size: 16, color: Colors.redAccent),
-              SizedBox(width: 10),
-              Text(AppHelper.translate("delete_label"), style: TextStyle(fontSize: 13, color: Colors.redAccent)),
+              const Icon(Remix.delete_bin_4_line, size: 16, color: Colors.redAccent),
+              const SizedBox(width: 10),
+              Text(AppHelper.translate("delete_label"), style: const TextStyle(fontSize: 13, color: Colors.redAccent)),
             ],
           ),
         ),
@@ -1686,7 +1733,7 @@ class _QuestionCardWidgetState extends State<_QuestionCardWidget> {
                             children: [
                               Icon(Remix.edit_box_line, size: 16, color: widget.primaryColor),
                               const SizedBox(width: 10),
-                              Text(AppHelper.translate("edit"), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                              Text(AppHelper.translate("edit"), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
                             ],
                           ),
                         ),
@@ -1694,9 +1741,9 @@ class _QuestionCardWidgetState extends State<_QuestionCardWidget> {
                           value: 'move',
                           child: Row(
                             children: [
-                              Icon(Remix.folder_transfer_line, size: 16),
-                              SizedBox(width: 10),
-                              Text(AppHelper.translate("move_to_folder"), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                              const Icon(Remix.folder_transfer_line, size: 16),
+                              const SizedBox(width: 10),
+                              Text(AppHelper.translate("move_to_folder"), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
                             ],
                           ),
                         ),
@@ -1708,7 +1755,7 @@ class _QuestionCardWidgetState extends State<_QuestionCardWidget> {
                               const SizedBox(width: 10),
                               Text(
                                 AppHelper.translate("delete_label"),
-                                style: TextStyle(fontSize: 13, color: Colors.red, fontWeight: FontWeight.w500),
+                                style: const TextStyle(fontSize: 13, color: Colors.red, fontWeight: FontWeight.w500),
                               ),
                             ],
                           ),

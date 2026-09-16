@@ -297,7 +297,9 @@ class ActionMenuBottomSheet {
   static void _confirmAction(BuildContext context, String title, String msg, Color color, VoidCallback onConfirm) {
     showDialog(
       context: context,
+
       builder: (ctx) => Dialog(
+        constraints: BoxConstraints(maxWidth: 500),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         backgroundColor: Theme.of(context).cardColor,
         child: Padding(

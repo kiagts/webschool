@@ -1216,8 +1216,8 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                   children: [
                     if (isAdmin) ...[
                       DropdownSearchFieldWidget<UserModel?>(
-                        labelText: AppHelper.translate('teacher').toTitleCase(),
-                        hintText: AppHelper.translate('select_teacher').toSentenceCase(),
+                        labelText: '${AppHelper.translate('teacher').toTitleCase()} (Opsional)',
+                        hintText: 'Kosongkan untuk assign ke Admin',
                         selectedValue: selectedTeacher,
                         asyncItems: (filter) async {
                           List<UserModel?> data = [];
@@ -1258,11 +1258,6 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                 onTap: () {
                   final title = nameCtrl.text.trim();
                   if (title.isEmpty) return;
-
-                  if (isAdmin && selectedTeacher == null) {
-                    AppSnackbar.error(context, AppHelper.translate('select_teacher') ?? 'Please select a teacher');
-                    return;
-                  }
 
                   if (isEdit) {
                     controller.updateGroup(existingGroup.id, title, teacher: selectedTeacher);

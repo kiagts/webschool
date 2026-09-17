@@ -7,17 +7,15 @@
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="A Modern Education Platform SAAS">
 
-  <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="Mediasekolah">
+  <meta name="apple-mobile-web-app-title" content="skulhub">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyAmlC_Q0Xy866p4N4YnlzdKE7K7YJ-hBXU"></script>
 
-  <!-- Favicon -->
-  <link rel="icon" type="image/png" href="favicon.png"/>
+<!--  <link rel="icon" type="image/png" href="favicon.png"/>-->
 
   <title></title>
-
   <script>
     (async function() {
       // Replace with your actual Cloud Function URL
@@ -122,27 +120,29 @@
   </style>
 </head>
 <body>
+
 <div id="loading-container">
   <div class="elegant-spinner"></div>
 </div>
-  <script src="flutter_bootstrap.js" async></script>
+
+<script src="flutter_bootstrap.js" async></script>
 
 <script>
-    // --- FLUTTER COMPLETION LOGIC ---
-  
-    window.addEventListener('flutter-first-frame', function() {
-      var loader = document.getElementById('loading-container');
+  // --- FLUTTER COMPLETION LOGIC ---
+
+  window.addEventListener('flutter-first-frame', function() {
+    var loader = document.getElementById('loading-container');
+    
+    if (loader) {
+      // Fade out the loading screen smoothly
+      loader.style.opacity = '0';
       
-      if (loader) {
-        // Fade out the loading screen smoothly
-        loader.style.opacity = '0';
-        
-        // Remove it from the DOM after the CSS transition finishes
-        setTimeout(() => {
-          loader.remove();
-        }, 600);
-      }
-    });
-  </script>
+      // Remove it from the DOM after the CSS transition finishes
+      setTimeout(() => {
+        loader.remove();
+      }, 600);
+    }
+  });
+</script>
 </body>
 </html>

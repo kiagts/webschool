@@ -343,25 +343,28 @@ class QuestionListController extends GetxController {
       int index = allFetchedGroups.indexWhere((g) => g.id == groupId);
       final Map<String, dynamic> updateData = {'title': newTitle};
 
-      if (user?.role == 'admin' && teacher != null) {
-        updateData['author_id'] = teacher.id;
-        updateData['author_name'] = teacher.name;
-        if (teacher.id != null) {
-          updateData['authorised_users'] = [teacher.id];
+      if (user?.role == 'admin') {
+        final targetAuthorId = teacher?.id ?? user?.id;
+        final targetAuthorName = teacher?.name ?? user?.name;
+
+        updateData['author_id'] = targetAuthorId;
+        updateData['author_name'] = targetAuthorName;
+        if (targetAuthorId != null) {
+          updateData['authorised_users'] = [targetAuthorId];
         }
       }
 
       if (index != -1) {
         final oldGroup = allFetchedGroups[index];
-        final newAuthorId = (user?.role == 'admin' && teacher != null) ? teacher.id : oldGroup.authorId;
-        final newAuthorName = (user?.role == 'admin' && teacher != null) ? teacher.name : oldGroup.authorName;
+        final newAuthorId = (user?.role == 'admin') ? (teacher?.id ?? user?.id) : oldGroup.authorId;
+        final newAuthorName = (user?.role == 'admin') ? (teacher?.name ?? user?.name) : oldGroup.authorName;
 
         allFetchedGroups[index] = QuestionGroupModel(
           id: oldGroup.id,
           parentId: oldGroup.parentId,
           authorId: newAuthorId,
           authorName: newAuthorName,
-          authorisedUsers: (user?.role == 'admin' && teacher != null) ? [teacher.id] : oldGroup.authorisedUsers,
+          authorisedUsers: (user?.role == 'admin' && newAuthorId != null) ? [newAuthorId] : oldGroup.authorisedUsers,
           title: newTitle,
           description: oldGroup.description,
           order: oldGroup.order,

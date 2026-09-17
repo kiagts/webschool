@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/finance/e_wallet_model.dart';
 import 'package:skulhub/models/finance/global_transaction_model.dart';
@@ -9,6 +10,8 @@ import 'package:skulhub/reference/firebase_reference.dart';
 // Import file payload baru Anda
 import 'package:skulhub/models/finance/global_checkout_payload.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+
+import '../views/global_midtrans_payment_screen.dart';
 
 class GlobalCheckoutController extends GetxController {
   // ---> PERUBAHAN DI SINI <---
@@ -101,36 +104,100 @@ class GlobalCheckoutController extends GetxController {
   }
 
   Future<void> processCheckout(BuildContext context) async {
-    if (selectedGateway.value == null) return;
-    if (selectedGateway.value == 'bank_transfer' && selectedBank.value == null) return;
+    // 1. Validasi pemilihan metode pembayaran
+    if (selectedGateway.value == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppHelper.translate("select_payment_method")),
+          backgroundColor: Colors.red.shade600,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
 
-    isProcessing.value = true;
-    try {
-      await Future.delayed(const Duration(seconds: 2));
+    final String gateway = selectedGateway.value!;
+    // Generate Order ID global yang unik
+    final String orderId = "GLB-${DateTime.now().millisecondsSinceEpoch}";
 
-      if (context.mounted) {
-        Navigator.pop(context);
+    // 2. Modular Routing Berdasarkan Gateway
+    switch (gateway) {
+      case 'midtrans':
+        // =====================================================================
+        // 1. MIDTRANS PAYMENT (AKTIF)
+        // =====================================================================
+        AppRoutes.pushGlobalScreen(
+          child: GlobalMidtransPaymentScreen(
+            payload: payload,
+            orderId: orderId,
+          ),
+        );
+        break;
+
+      case 'e_wallet':
+        // =====================================================================
+        // 2. E-WALLET PAYMENT (MODULAR - SIAP DIHUBUNGKAN)
+        // =====================================================================
+        /*
+        AppRoutes.pushGlobalScreen(
+          child: GlobalEwalletPaymentScreen(
+            payload: payload,
+            orderId: orderId,
+            userWallet: userWallet.value,
+          ),
+        );
+        */
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppHelper.translate("payment_successful_order", args: [payload.itemName.toString()])),
-            backgroundColor: Colors.green.shade600,
+          const SnackBar(
+            content: Text("Metode E-Wallet sedang dalam pemeliharaan/pengembangan."),
+            backgroundColor: Colors.orange,
             behavior: SnackBarBehavior.floating,
           ),
         );
-      }
-    } catch (e) {
-      debugPrint("❌ Global checkout error: $e");
-      if (context.mounted) {
+        break;
+
+      case 'bank_transfer':
+        // =====================================================================
+        // 3. MANUAL BANK TRANSFER PAYMENT (MODULAR - SIAP DIHUBUNGKAN)
+        // =====================================================================
+        /*
+        if (selectedBank.value == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(AppHelper.translate("select_bank_account")),
+              backgroundColor: Colors.red.shade600,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+          return;
+        }
+
+        AppRoutes.pushGlobalScreen(
+          child: GlobalBankTransferPaymentScreen(
+            payload: payload,
+            orderId: orderId,
+            selectedBank: selectedBank.value!,
+          ),
+        );
+        */
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppHelper.translate("error_during_checkout")),
-            backgroundColor: Colors.red.shade600,
+          const SnackBar(
+            content: Text("Metode Transfer Bank Manual sedang dalam pengembangan."),
+            backgroundColor: Colors.orange,
             behavior: SnackBarBehavior.floating,
           ),
         );
-      }
-    } finally {
-      isProcessing.value = false;
+        break;
+
+      default:
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("Metode pembayaran $gateway belum didukung saat ini."),
+            backgroundColor: Colors.grey.shade700,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        break;
     }
   }
 }

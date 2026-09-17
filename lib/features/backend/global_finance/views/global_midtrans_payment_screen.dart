@@ -1,0 +1,229 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/models/finance/global_checkout_payload.dart';
+import 'package:skulhub/reference/cloud_function_reference.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:universal_web/web.dart' as web;
+import 'package:webview_flutter/webview_flutter.dart';
+
+import 'global_midtrans_payment_status_screen.dart';
+
+class GlobalMidtransPaymentScreen extends StatefulWidget {
+  final GlobalCheckoutPayload payload;
+  final String orderId;
+
+  const GlobalMidtransPaymentScreen({
+    super.key,
+    required this.payload,
+    required this.orderId,
+  });
+
+  @override
+  State<GlobalMidtransPaymentScreen> createState() => _GlobalMidtransPaymentScreenState();
+}
+
+class _GlobalMidtransPaymentScreenState extends State<GlobalMidtransPaymentScreen> {
+  WebViewController? _webViewController;
+  bool _isLoading = true;
+  String? _errorMessage;
+
+  // Endpoint path return URL untuk callback Midtrans
+  final String _statusCallbackPath = '/payment-status/global-midtrans';
+
+  @override
+  void initState() {
+    super.initState();
+    _initiateGlobalMidtransTransaction();
+  }
+
+  Future<void> _initiateGlobalMidtransTransaction() async {
+    try {
+      final userController = Get.find<UserController>();
+      final user = userController.userData.value;
+
+      // 1. Tentukan Return URL untuk Web / App
+      String origin;
+      if (kIsWeb) {
+        origin = web.window.location.origin;
+      } else {
+        origin = domainSchemaUrl;
+      }
+      final String returnUrl = "$origin$_statusCallbackPath?order_id=${widget.orderId}";
+
+      // 2. Panggil Cloud Function globalMidtransCreateTransactionRequest
+      final result = await globalMidtransCreateTransactionRequest.call({
+        'amount': widget.payload.totalAmount,
+        'userId': user?.id ?? '',
+        'email': user?.email ?? 'no-email@example.com',
+        'name': user?.name ?? 'User',
+        'phone': user?.phone ?? '',
+        'order_id': widget.orderId,
+        'category': widget.payload.category.name,
+        'itemId': widget.payload.itemId,
+        'itemName': widget.payload.itemName,
+        'return_url': returnUrl,
+        'metadata': {
+          ...widget.payload.metadata,
+          'item_name': widget.payload.itemName,
+          'description': widget.payload.description,
+          'price': widget.payload.price,
+          'discount_price': widget.payload.discountPrice,
+          'quantity': widget.payload.quantity,
+        },
+      });
+
+      final data = result.data as Map<String, dynamic>;
+      if (data['success'] != true) {
+        throw data['error'] ?? "Gagal menginisialisasi pembayaran Midtrans.";
+      }
+
+      final String redirectUrl = data['redirectUrl'];
+
+      // 3. Tangani Navigasi Web vs Mobile/Desktop
+      if (kIsWeb) {
+        web.window.location.href = redirectUrl;
+      } else {
+        _loadWebView(redirectUrl);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = e.toString();
+        });
+      }
+    }
+  }
+
+  void _loadWebView(String url) {
+    final controller = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          onPageStarted: (_) => setState(() => _isLoading = true),
+          onPageFinished: (_) => setState(() => _isLoading = false),
+          onNavigationRequest: (NavigationRequest request) {
+            // Deteksi ketika pembayaran selesai atau dibatalkan
+            if (request.url.contains(_statusCallbackPath) || request.url.contains('status_code=200') || request.url.contains('status_code=201')) {
+              _navigateToStatusScreen();
+              return NavigationDecision.prevent;
+            }
+
+            if (request.url.contains('cancel') || request.url.contains('status_code=202')) {
+              _navigateToStatusScreen();
+              return NavigationDecision.prevent;
+            }
+
+            return NavigationDecision.navigate;
+          },
+        ),
+      )
+      ..loadRequest(Uri.parse(url));
+
+    if (mounted) {
+      setState(() {
+        _webViewController = controller;
+      });
+    }
+  }
+
+  void _navigateToStatusScreen() {
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => GlobalMidtransPaymentStatusScreen(orderId: widget.orderId),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    if (kIsWeb) {
+      return const Scaffold(
+        body: Center(child: LoadingAnimationWidget()),
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: Text(
+          AppHelper.translate("midtrans_checkout"),
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: isDark ? Colors.white : Colors.black87,
+          ),
+        ),
+        leading: IconButton(
+          icon: const Icon(Remix.close_line, size: 22),
+          onPressed: () => Navigator.pop(context, false),
+        ),
+      ),
+      body: Stack(
+        children: [
+          // Error State
+          if (_errorMessage != null)
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.red.withOpacity(0.1),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Remix.error_warning_line, color: Colors.red, size: 40),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      AppHelper.translate("payment_initialization_failed"),
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      _errorMessage!,
+                      style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 24),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFE56A63),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                      ),
+                      onPressed: () => Navigator.pop(context, false),
+                      child: Text(
+                        AppHelper.translate("go_back"),
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+          // WebView
+          if (_errorMessage == null && _webViewController != null) WebViewWidget(controller: _webViewController!),
+
+          // Loading Overlay
+          if (_isLoading && _errorMessage == null) const Center(child: LoadingAnimationWidget()),
+        ],
+      ),
+    );
+  }
+}

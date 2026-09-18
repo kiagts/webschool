@@ -15,22 +15,22 @@ import 'global_midtrans_cancel_screen.dart';
 import 'global_midtrans_payment_status_screen.dart';
 
 class GlobalMidtransPaymentScreen extends StatefulWidget {
-  final GlobalCheckoutPayload payload;
+  final GlobalCheckoutPayload? payload;
   final String orderId;
+  final String? existingRedirectUrl; // 🔹 Parameter pendukung Resume Payment
 
   const GlobalMidtransPaymentScreen({
     super.key,
-    required this.payload,
+    this.payload,
     required this.orderId,
+    this.existingRedirectUrl,
   });
 
   @override
-  State<GlobalMidtransPaymentScreen> createState() =>
-      _GlobalMidtransPaymentScreenState();
+  State<GlobalMidtransPaymentScreen> createState() => _GlobalMidtransPaymentScreenState();
 }
 
-class _GlobalMidtransPaymentScreenState
-    extends State<GlobalMidtransPaymentScreen> {
+class _GlobalMidtransPaymentScreenState extends State<GlobalMidtransPaymentScreen> {
   WebViewController? _webViewController;
   bool _isLoading = true;
   String? _errorMessage;
@@ -47,38 +47,47 @@ class _GlobalMidtransPaymentScreenState
 
   Future<void> _initiateGlobalMidtransTransaction() async {
     try {
+      // 🔹 1. JIKA RESUME PAYMENT: Langsung muat redirectUrl lama
+      if (widget.existingRedirectUrl != null && widget.existingRedirectUrl!.isNotEmpty) {
+        if (kIsWeb) {
+          web.window.location.href = widget.existingRedirectUrl!;
+        } else {
+          _loadWebView(widget.existingRedirectUrl!);
+        }
+        return;
+      }
+
+      // 🔹 2. JIKA PEMBUATAN TRANSAKSI BARU
       final userController = Get.find<UserController>();
       final user = userController.userData.value;
 
-      // 1. Tentukan Return URL untuk Web / App
       String origin;
       if (kIsWeb) {
         origin = web.window.location.origin;
       } else {
         origin = domainSchemaUrl;
       }
-      final String returnUrl =
-          "$origin$_statusCallbackPath?order_id=${widget.orderId}";
+      final String returnUrl = "$origin$_statusCallbackPath?order_id=${widget.orderId}";
 
-      // 2. Panggil Cloud Function globalMidtransCreateTransactionRequest
       final result = await globalMidtransCreateTransactionRequest.call({
-        'amount': widget.payload.totalAmount,
+        'amount': widget.payload?.totalAmount ?? 0,
         'userId': user?.id ?? '',
         'email': user?.email ?? 'no-email@example.com',
         'name': user?.name ?? 'User',
         'phone': user?.phone ?? '',
         'order_id': widget.orderId,
-        'category': widget.payload.category.name,
-        'itemId': widget.payload.itemId,
-        'itemName': widget.payload.itemName,
+        'category': widget.payload?.category.name ?? 'other',
+        'itemId': widget.payload?.itemId,
+        'itemName': widget.payload?.itemName ?? "Pembayaran Online",
         'return_url': returnUrl,
         'metadata': {
-          ...widget.payload.metadata,
-          'item_name': widget.payload.itemName,
-          'description': widget.payload.description,
-          'price': widget.payload.price,
-          'discount_price': widget.payload.discountPrice,
-          'quantity': widget.payload.quantity,
+          if (widget.payload != null) ...widget.payload!.metadata,
+          'item_name': widget.payload?.itemName,
+          'origin': origin,
+          'description': widget.payload?.description,
+          'price': widget.payload?.price,
+          'discount_price': widget.payload?.discountPrice,
+          'quantity': widget.payload?.quantity,
         },
       });
 
@@ -89,7 +98,7 @@ class _GlobalMidtransPaymentScreenState
 
       final String redirectUrl = data['redirectUrl'];
 
-      // 3. Tangani Navigasi Web vs Mobile/Desktop
+      // Tangani Navigasi Web vs Mobile/Desktop
       if (kIsWeb) {
         web.window.location.href = redirectUrl;
       } else {
@@ -114,17 +123,13 @@ class _GlobalMidtransPaymentScreenState
           onPageFinished: (_) => setState(() => _isLoading = false),
           onNavigationRequest: (NavigationRequest request) {
             // A. Deteksi Transaksi Selesai (Success / Pending settlement)
-            if (request.url.contains(_statusCallbackPath) ||
-                request.url.contains('status_code=200') ||
-                request.url.contains('status_code=201')) {
+            if (request.url.contains(_statusCallbackPath) || request.url.contains('status_code=200') || request.url.contains('status_code=201')) {
               _navigateToStatusScreen();
               return NavigationDecision.prevent;
             }
 
-            // B. Deteksi Pembatalan (User membatalkan di Snap / Callback Cancel)
-            if (request.url.contains(_cancelCallbackPath) ||
-                request.url.contains('cancel') ||
-                request.url.contains('status_code=202')) {
+            // B. Deteksi Pembatalan
+            if (request.url.contains(_cancelCallbackPath) || request.url.contains('cancel') || request.url.contains('status_code=202')) {
               _navigateToCancelScreen();
               return NavigationDecision.prevent;
             }
@@ -146,8 +151,7 @@ class _GlobalMidtransPaymentScreenState
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
-        builder: (_) =>
-            GlobalMidtransPaymentStatusScreen(orderId: widget.orderId),
+        builder: (_) => GlobalMidtransPaymentStatusScreen(orderId: widget.orderId),
       ),
     );
   }
@@ -156,8 +160,7 @@ class _GlobalMidtransPaymentScreenState
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
-        builder: (_) =>
-            GlobalMidtransCancelScreen(orderId: widget.orderId),
+        builder: (_) => GlobalMidtransCancelScreen(orderId: widget.orderId),
       ),
     );
   }
@@ -212,7 +215,7 @@ class _GlobalMidtransPaymentScreenState
           elevation: 0,
           scrolledUnderElevation: 0,
           title: Text(
-            AppHelper.translate("midtrans_checkout"),
+            "Pembayaran Online",
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
@@ -240,14 +243,12 @@ class _GlobalMidtransPaymentScreenState
                           color: Colors.red.withOpacity(0.1),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Remix.error_warning_line,
-                            color: Colors.red, size: 40),
+                        child: const Icon(Remix.error_warning_line, color: Colors.red, size: 40),
                       ),
                       const SizedBox(height: 16),
                       Text(
                         AppHelper.translate("payment_initialization_failed"),
-                        style: const TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.bold),
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 8),
@@ -259,17 +260,14 @@ class _GlobalMidtransPaymentScreenState
                       const SizedBox(height: 24),
                       ElevatedButton(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFE56A63),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10)),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 24, vertical: 12),
+                          backgroundColor: Theme.of(context).primaryColor,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                         ),
                         onPressed: () => Navigator.pop(context, false),
                         child: Text(
                           AppHelper.translate("go_back"),
-                          style: const TextStyle(
-                              color: Colors.white, fontWeight: FontWeight.w700),
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
                         ),
                       ),
                     ],
@@ -278,12 +276,10 @@ class _GlobalMidtransPaymentScreenState
               ),
 
             // WebView
-            if (_errorMessage == null && _webViewController != null)
-              WebViewWidget(controller: _webViewController!),
+            if (_errorMessage == null && _webViewController != null) WebViewWidget(controller: _webViewController!),
 
             // Loading Overlay
-            if (_isLoading && _errorMessage == null)
-              const Center(child: LoadingAnimationWidget()),
+            if (_isLoading && _errorMessage == null) const Center(child: LoadingAnimationWidget()),
           ],
         ),
       ),

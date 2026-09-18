@@ -7,6 +7,7 @@ import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/global_finance/views/global_checkout_screen.dart';
+import 'package:skulhub/features/backend/global_finance/views/global_transaction_detail_screen.dart';
 import 'package:skulhub/models/finance/global_checkout_payload.dart';
 import 'package:skulhub/models/finance/global_transaction_model.dart';
 import 'package:skulhub/models/user/badge_model.dart';
@@ -114,7 +115,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> with SingleTicker
                     ),
                   ),
 
-                  // 4. Tab Bar yang Ringkas (Compact)
+                  // 4. Tab Bar Ramping & Pinned
                   SliverPersistentHeader(
                     pinned: true,
                     delegate: _SliverAppBarDelegate(
@@ -275,7 +276,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> with SingleTicker
         ),
         const SizedBox(height: 10),
 
-        // Nama & Badge PRO
+        // Nama & Status Badge
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -365,14 +366,14 @@ class _UserProfileScreenState extends State<UserProfileScreen> with SingleTicker
         ),
         const SizedBox(height: 14),
 
-        // 🔹 Tombol Aksi yang Ramping (Compact Typography & Padding)
+        // Tombol Aksi yang Ramping
         if (isCurrentUser)
           Row(
             children: [
               Expanded(
                 flex: 3,
                 child: Container(
-                  height: 38, // Tinggi yang proporsional
+                  height: 38,
                   decoration: BoxDecoration(
                     gradient: AppTheme.primaryGradient,
                     borderRadius: BorderRadius.circular(10),
@@ -477,7 +478,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> with SingleTicker
     );
   }
 
-  // --- KARTU E-WALLET ---
+  // --- KARTU E-WALLET DIGITAL ---
   Widget _buildWalletCard(
     UserProfileController controller,
     bool isCurrentUser,
@@ -710,10 +711,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> with SingleTicker
     );
   }
 
-  // --- TAB 1: RIWAYAT TRANSAKSI (PERBAIKAN OVERFLOW PADA EMPTY STATE) ---
+  // --- TAB 1: RIWAYAT TRANSAKSI (KLIK ITEM MEMBUKA TRANSACTION DETAIL) ---
   Widget _buildTransactionsTab(UserProfileController controller) {
     if (controller.transactions.isEmpty) {
-      // 🔹 Dibungkus SingleChildScrollView agar tidak pernah overflow saat layar belum di-scroll
       return SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
@@ -763,75 +763,88 @@ class _UserProfileScreenState extends State<UserProfileScreen> with SingleTicker
         final isSucceeded = trx.status == GlobalTransactionStatus.succeeded;
         final statusColor = isSucceeded ? _emeraldSoft : _amberGold;
 
-        return Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(9),
-              decoration: BoxDecoration(
-                color: (trx.category == GlobalTransactionCategory.topUp ? _emeraldSoft : Theme.of(context).primaryColor).withOpacity(0.12),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                trx.category == GlobalTransactionCategory.topUp ? Remix.wallet_3_line : Remix.vip_crown_line,
-                color: trx.category == GlobalTransactionCategory.topUp ? _emeraldSoft : Theme.of(context).primaryColor,
-                size: 17,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    trx.itemName,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 12,
-                      color: _textMain,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    DateFormat('dd MMM yyyy, HH:mm').format(trx.createdAt.toDate()),
-                    style: TextStyle(color: _textSub, fontSize: 10.5),
-                  ),
-                ],
-              ),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
+        // 🔹 InkWell untuk membuka detail transaksi & melanjutkan pembayaran jika pending
+        return InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () async {
+            await AppRoutes.pushGlobalScreen(
+              child: GlobalTransactionDetailScreen(transaction: trx),
+            );
+            controller.fetchUserProfile();
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4.0),
+            child: Row(
               children: [
-                Text(
-                  NumberFormat.currency(
-                    locale: 'id',
-                    symbol: 'Rp ',
-                    decimalDigits: 0,
-                  ).format(trx.amount),
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12.5,
-                    color: _textMain,
+                Container(
+                  padding: const EdgeInsets.all(9),
+                  decoration: BoxDecoration(
+                    color: (trx.category == GlobalTransactionCategory.topUp ? _emeraldSoft : Theme.of(context).primaryColor).withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    trx.category == GlobalTransactionCategory.topUp ? Remix.wallet_3_line : Remix.vip_crown_line,
+                    color: trx.category == GlobalTransactionCategory.topUp ? _emeraldSoft : Theme.of(context).primaryColor,
+                    size: 17,
                   ),
                 ),
-                const SizedBox(height: 3),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                  decoration: BoxDecoration(
-                    color: statusColor.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(4),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        trx.itemName,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                          color: _textMain,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        DateFormat('dd MMM yyyy, HH:mm').format(trx.createdAt.toDate()),
+                        style: TextStyle(color: _textSub, fontSize: 10.5),
+                      ),
+                    ],
                   ),
-                  child: Text(
-                    trx.status.name.toTitleCase(),
-                    style: TextStyle(
-                      fontSize: 8.5,
-                      fontWeight: FontWeight.w700,
-                      color: statusColor,
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      NumberFormat.currency(
+                        locale: 'id',
+                        symbol: 'Rp ',
+                        decimalDigits: 0,
+                      ).format(trx.amount),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12.5,
+                        color: _textMain,
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 3),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                      decoration: BoxDecoration(
+                        color: statusColor.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        trx.status.name.toTitleCase(),
+                        style: TextStyle(
+                          fontSize: 8.5,
+                          fontWeight: FontWeight.w700,
+                          color: statusColor,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
+          ),
         );
       },
     );

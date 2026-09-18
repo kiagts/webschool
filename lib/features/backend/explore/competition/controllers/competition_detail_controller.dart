@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:ui';
 import 'dart:math';
+import 'dart:ui';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -8,14 +8,18 @@ import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/routes/app_url.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/features/backend/global_finance/views/global_checkout_screen.dart';
+import 'package:skulhub/features/backend/subscriptions/views/user_subscription_screen.dart';
+import 'package:skulhub/models/finance/global_checkout_payload.dart';
+import 'package:skulhub/models/finance/global_transaction_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_stage_model.dart';
 import 'package:skulhub/models/marketplace/competition/public_competition_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
-
-import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 
 class CompetitionDetailController extends GetxController {
@@ -40,6 +44,13 @@ class CompetitionDetailController extends GetxController {
   StreamSubscription? _participantSubscription;
   StreamSubscription? _competitionSubscription;
   StreamSubscription? _stagesSubscription;
+
+  // 🔹 Cek status akun Premium
+  bool get isCurrentUserPremium {
+    final user = userController.userData.value;
+    if (user == null) return false;
+    return user.isPremiumActive || user.subscriptionTier == 'premium';
+  }
 
   @override
   void onInit() {
@@ -226,7 +237,6 @@ class CompetitionDetailController extends GetxController {
                           ),
                         ),
                         Divider(height: 1, color: borderColor),
-
                         Flexible(
                           child: ListView.separated(
                             padding: const EdgeInsets.all(24),
@@ -416,7 +426,7 @@ class CompetitionDetailController extends GetxController {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
                       onPressed: () => ctx.pop(),
-                      child: Text(AppHelper.translate("ok"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                      child: Text(AppHelper.translate("ok"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                     ),
                   ),
                 ],
@@ -434,6 +444,42 @@ class CompetitionDetailController extends GetxController {
     return String.fromCharCodes(Iterable.generate(6, (_) => chars.codeUnitAt(rnd.nextInt(chars.length))));
   }
 
+  // 🔹 Aksi Checkout Pembayaran Pendaftaran Kompetisi
+  void payAndEnroll(BuildContext context) {
+    final user = userController.userData.value;
+    final comp = competition.value;
+    if (user == null || comp == null) return;
+
+    final instController = Get.find<InstitutionSettingController>();
+    final schoolName = instController.schoolSetting.value?.name ?? 'General Participant';
+    final participantNum = _generateParticipantNumber();
+
+    final payload = GlobalCheckoutPayload(
+      category: GlobalTransactionCategory.competition,
+      itemId: competitionId,
+      itemName: "Pendaftaran: ${comp.title}",
+      description: "Biaya Pendaftaran Kompetisi: ${comp.title ?? ''}",
+      price: (comp.fee ?? 0).toDouble(),
+      discountPrice: 0.0,
+      itemImage: comp.bannerImage,
+      metadata: {
+        'competition_id': competitionId,
+        'title': comp.title,
+        'user_id': user.id,
+        'email': user.email,
+        'avatar_url': user.image,
+        'school_id': user.schoolId,
+        'school_name': schoolName,
+        'participant_number': participantNum,
+      },
+    );
+
+    AppRoutes.pushGlobalScreen(
+      child: GlobalCheckoutScreen(payload: payload),
+    );
+  }
+
+  // 🔹 Logika Pendaftaran Ketat
   Future<void> registerToCompetition(BuildContext context) async {
     final user = userController.userData.value;
     final comp = competition.value;
@@ -445,6 +491,7 @@ class CompetitionDetailController extends GetxController {
 
     if (comp == null) return;
 
+    // 1. Validasi Target Audience (Role)
     final userRole = user.role ?? 'student';
     if (comp.targetAudience != null && comp.targetAudience!.isNotEmpty) {
       final isAllowed = comp.targetAudience!.any((audience) => audience.toLowerCase() == userRole.toLowerCase());
@@ -459,6 +506,7 @@ class CompetitionDetailController extends GetxController {
       }
     }
 
+    // 2. Validasi Pembatasan Sekolah
     if (comp.isRestrictedToSchools == true) {
       final userSchoolId = user.schoolId;
       final allowedSchools = comp.allowedSchoolIds ?? [];
@@ -468,18 +516,105 @@ class CompetitionDetailController extends GetxController {
       }
     }
 
+    // 3. Validasi Sudah Terdaftar
     if (hasRegistered.value) {
       showFuturisticDialog(context: context, title: AppHelper.translate("already_registered"), message: AppHelper.translate("already_registered_ready_competition"), isSuccess: true);
       return;
     }
 
+    // 4. Validasi Kuota
+    final maxParts = comp.maxParticipants ?? 0;
+    final currentReg = comp.totalRegistered ?? 0;
+    if (maxParts > 0 && currentReg >= maxParts) {
+      showFuturisticDialog(
+        context: context,
+        title: AppHelper.translate("registration_failed_title"),
+        message: AppHelper.translate("registration_failed_quota_full"),
+        isSuccess: false,
+      );
+      return;
+    }
+
+    final isPremium = isCurrentUserPremium;
+    final bool hasFee = comp.isFree != true && (comp.fee ?? 0) > 0;
+
+    // =========================================================================
+    // ATURAN 1: JIKA KOMPETISI PREMIUM -> HANYA USER PREMIUM YANG BISA IKUT
+    // =========================================================================
+    if (comp.isPremium == true && !isPremium) {
+      _showMustBePremiumDialog(context);
+      return;
+    }
+
+    // =========================================================================
+    // ATURAN 2: JIKA ADA HARGANYA -> SEMUA (FREE MAUPUN PREMIUM) TETAP HARUS BAYAR
+    // =========================================================================
+    if (hasFee) {
+      payAndEnroll(context);
+      return;
+    }
+
+    // JIKA GRATIS:
+    _executeDirectFreeRegistration(context);
+  }
+
+  /// 🔹 Dialog jika User Free mencoba mendaftar kompetisi berbadge Premium
+  void _showMustBePremiumDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: const [
+            Icon(Remix.vip_crown_2_fill, color: Color(0xFFD97706), size: 22),
+            SizedBox(width: 8),
+            Text(
+              "Khusus Member Premium",
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+            ),
+          ],
+        ),
+        content: const Text(
+          "Kompetisi ini eksklusif hanya dapat diikuti oleh member akun Premium. Silakan aktifkan paket langganan Premium Anda untuk dapat mendaftar ke kompetisi ini.",
+          style: TextStyle(fontSize: 12.5, height: 1.45),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text("Tutup"),
+          ),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFD97706),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            icon: const Icon(Remix.vip_crown_line, size: 14),
+            label: const Text(
+              "Langganan Premium",
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+            ),
+            onPressed: () {
+              Navigator.pop(ctx);
+              AppRoutes.pushGlobalScreen(child: const UserSubscriptionScreen());
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 🔹 Eksekusi pendaftaran langsung tanpa biaya (jika gratis)
+  Future<void> _executeDirectFreeRegistration(BuildContext context) async {
+    final user = userController.userData.value!;
     isRegistering.value = true;
     try {
       final compRef = dbRefs.publicCompetitionRef.doc(competitionId);
       final participantRef = dbRefs.competitionParticipantRef(competitionId).doc();
 
       final instController = Get.find<InstitutionSettingController>();
-      final schoolName = instController.schoolSetting.value?.name ?? 'Unknown Institution';
+      final schoolName = instController.schoolSetting.value?.name ?? 'General Participant';
       final participantNum = _generateParticipantNumber();
 
       final participant = CompetitionParticipantModel(
@@ -499,7 +634,9 @@ class CompetitionDetailController extends GetxController {
 
       await FirebaseFirestore.instance.runTransaction((transaction) async {
         final compDoc = await transaction.get(compRef);
-        if (!compDoc.exists) throw Exception(AppHelper.translate("competition_no_longer_exists"));
+        if (!compDoc.exists) {
+          throw Exception(AppHelper.translate("competition_no_longer_exists"));
+        }
 
         final compData = PublicCompetitionModel.fromFirestore(compDoc);
         final maxParts = compData.maxParticipants ?? 0;

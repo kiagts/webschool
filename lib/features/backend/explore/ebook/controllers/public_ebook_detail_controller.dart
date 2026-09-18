@@ -3,9 +3,12 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/features/backend/global_finance/views/global_checkout_screen.dart';
+import 'package:skulhub/features/backend/subscriptions/views/user_subscription_screen.dart';
+import 'package:skulhub/models/finance/global_checkout_payload.dart';
+import 'package:skulhub/models/finance/global_transaction_model.dart';
 import 'package:skulhub/models/marketplace/ebook/public_ebook_model.dart';
 import 'package:skulhub/models/marketplace/ebook/user_ebook_relation_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
@@ -20,8 +23,6 @@ class PublicEbookDetailController extends GetxController {
   final userController = Get.find<UserController>();
 
   String? get userId => userController.userData.value?.id;
-
-  // 🔹 ID Dokumen Deterministik di koleksi top-level 'ebook_readers'
   String get relationDocId => '${userId}_$ebookId';
 
   final ebook = Rxn<PublicEbookModel>();
@@ -34,22 +35,13 @@ class PublicEbookDetailController extends GetxController {
   StreamSubscription? _ebookSubscription;
   StreamSubscription? _relationSubscription;
 
-  // 🔹 CEK STATUS PREMIUM PENGGUNA
   bool get isCurrentUserPremium {
     final user = userController.userData.value;
     if (user == null) return false;
-
-    // -------------------------------------------------------------------------
-    // ⚠️ SEMENTARA DI-COMMENT OUT UNTUK TESTING
-    // Sebenarnya akun admin & teacher dapat mengakses buku premium,
-    // namun sementara dinonaktifkan agar semua role diperlakukan sama sesuai subscriptionTier.
-    // -------------------------------------------------------------------------
-    // if (user.role == 'admin' || user.role == 'teacher') return true;
-
     return user.isPremiumActive || user.subscriptionTier == 'premium';
   }
 
-  // 🔹 VALIDASI KETAT HAK AKSES REAL-TIME
+  // 🔹 VALIDASI KETAT HAK AKSES REAL-TIME SESUAI ATURAN
   bool calculateCurrentAccess() {
     final b = ebook.value;
     if (b == null) return false;
@@ -59,25 +51,25 @@ class PublicEbookDetailController extends GetxController {
 
     final rel = userRelation.value;
 
-    // 1. HANYA jika buku berstatus 'purchased' (dibeli resmi) yang memiliki akses permanen seumur hidup
-    final bool isPurchased = rel != null && (rel.accessType == 'purchased' || (rel.invoiceId != null && rel.invoiceId!.isNotEmpty));
+    // 1. Jika sudah pernah dibeli (purchased), akses berlaku permanen seumur hidup
+    final bool isPurchased = rel != null && (rel.accessType == 'purchased' || rel.isPurchased == true || (rel.invoiceId != null && rel.invoiceId!.isNotEmpty));
     if (isPurchased) return true;
 
     final isPremiumUser = isCurrentUserPremium;
 
-    // 2. JIKA BUKU BERTANDA isPremium == true:
+    // 2. Jika buku bertanda isPremium == true:
     if (b.isPremium == true) {
-      // 🛑 User WAJIB memiliki status Premium aktif saat ini!
-      // Jika akun sekarang Free tier, akses DITOLAK meskipun ada riwayat baca lama di database.
+      // User Premium otomatis mendapatkan akses gratis
       return isPremiumUser;
     }
 
-    // 3. JIKA BUKU BIASA (BUKAN PREMIUM) & GRATIS:
+    // 3. Jika buku BUKAN Premium dan GRATIS:
     if (b.isFree == true) {
-      return true; // Boleh diakses oleh user Free maupun Premium
+      return true;
     }
 
-    // 4. JIKA BUKU BERBAYAR BIASA: Wajib berstatus 'purchased'
+    // 4. Jika buku BUKAN Premium dan BERBAYAR:
+    // User Premium maupun Free WAJIB MEMBELI (status 'purchased')
     return false;
   }
 
@@ -98,7 +90,6 @@ class PublicEbookDetailController extends GetxController {
     isLoading.value = true;
     _listenToEbookDetail();
     _listenToUserRelation();
-
     await Future.delayed(const Duration(milliseconds: 250));
     isLoading.value = false;
   }
@@ -116,7 +107,6 @@ class PublicEbookDetailController extends GetxController {
     );
   }
 
-  // 🔹 Mendengarkan data pembaca langsung dari koleksi top-level 'ebook_readers'
   void _listenToUserRelation() {
     if (userId == null) {
       hasAccess.value = false;
@@ -146,20 +136,14 @@ class PublicEbookDetailController extends GetxController {
     return '${mb.toStringAsFixed(1)} MB';
   }
 
-  String _formatNumber(num? value) {
-    if (value == null) return '0';
-    return value.toStringAsFixed(0).replaceAll(RegExp(r'\B(?=(\d{3})+(?!\d))'), '.');
-  }
-
-  // 🔹 AKSI BACA DENGAN PENCEGAHAN AKSES JIKA BUKAN PREMIUM
-  Future<void> readOrClaimBook(BuildContext context) async {
+  // 🔹 PROSES PEMBELIAN E-BOOK VIA GLOBAL CHECKOUT
+  void buyEbook(BuildContext context) {
     final user = userController.userData.value;
     if (user == null || user.id == null) {
       _showSimpleDialog(
         context: context,
         title: 'Akses Masuk Diperlukan',
-        message: 'Silakan login terlebih dahulu untuk membaca buku ini.',
-        isSuccess: false,
+        message: 'Silakan login terlebih dahulu untuk membeli e-book ini.',
       );
       return;
     }
@@ -167,17 +151,53 @@ class PublicEbookDetailController extends GetxController {
     final book = ebook.value;
     if (book == null) return;
 
-    // ⚠️ SELALU HITUNG ULANG AKSES SECARA REAL-TIME
+    final price = (book.price ?? 0).toDouble();
+    if (price <= 0) return;
+
+    final payload = GlobalCheckoutPayload(
+      category: GlobalTransactionCategory.ebook,
+      itemId: ebookId,
+      itemName: "E-Book: ${book.title}",
+      description: "Pembelian Buku Digital: ${book.title ?? 'E-Book'}",
+      price: price,
+      discountPrice: 0.0,
+      itemImage: book.coverImage,
+      metadata: {
+        'ebook_id': ebookId,
+        'title': book.title,
+        'author': book.author,
+        'user_id': user.id,
+      },
+    );
+
+    AppRoutes.pushGlobalScreen(
+      child: GlobalCheckoutScreen(payload: payload),
+    );
+  }
+
+  // 🔹 AKSI KETIKA TOMBOL UTAMA DITEKAN
+  Future<void> readOrClaimBook(BuildContext context) async {
+    final user = userController.userData.value;
+    if (user == null || user.id == null) {
+      _showSimpleDialog(
+        context: context,
+        title: 'Akses Masuk Diperlukan',
+        message: 'Silakan login terlebih dahulu untuk mengakses e-book ini.',
+      );
+      return;
+    }
+
+    final book = ebook.value;
+    if (book == null) return;
+
     final bool canAccessNow = calculateCurrentAccess();
 
-    // 1. JIKA SAAT INI MEMILIKI AKSES VALID
+    // 1. Jika sudah berhak akses (dibeli / member premium pada buku premium / buku gratis)
     if (canAccessNow) {
       if (userRelation.value == null) {
         isClaiming.value = true;
         try {
           final readerDocRef = dbRefs.publicEbookReaderRef.doc(relationDocId);
-
-          // accessType: 'premium' jika via paket membership, atau 'free' jika buku gratis
           final String accessType = (isCurrentUserPremium && book.isPremium == true) ? 'premium' : 'free';
 
           final newRelation = UserEbookRelationModel(
@@ -210,31 +230,40 @@ class PublicEbookDetailController extends GetxController {
       return;
     }
 
-    // 2. JIKA AKSES DITOLAK
+    // 2. Jika akses terkunci: Tampilkan opsi pembelian / upgrade
     final isPremium = isCurrentUserPremium;
 
-    // Kasus A: Buku bertanda isPremium tetapi user adalah Free tier
+    // KASUS A: Buku Premium dan user Free
     if (book.isPremium == true && !isPremium) {
-      final hadHistory = userRelation.value != null;
-      _showSimpleDialog(
-        context: context,
-        title: 'Akses Premium Diperlukan',
-        message: hadHistory
-            ? 'Akun Anda saat ini berada di paket Free. Langganan Premium Anda telah berakhir. Silakan perpanjang paket Premium Anda untuk melanjutkan membaca buku ini.'
-            : (book.isFree == true ? 'Buku ini gratis khusus untuk member Premium. Silakan berlangganan akun Premium untuk membaca buku ini.' : 'Buku ini dapat dibaca gratis dengan akun Premium, atau Anda dapat membeli buku ini langsung seharga Rp ${_formatNumber(book.price)}.'),
-        isSuccess: false,
-      );
+      if ((book.price ?? 0) > 0) {
+        // Tawarkan 2 Opsi: Beli Buku Ini ATAU Langganan Akun Premium
+        _showOptionsDialog(
+          context: context,
+          title: "Buku Premium",
+          message: "Buku ini termasuk dalam paket Premium. Anda dapat berlangganan untuk membaca semua buku, atau membeli buku ini saja.",
+          onBuyTap: () => buyEbook(context),
+          onSubscribeTap: () {
+            AppRoutes.pushGlobalScreen(child: const UserSubscriptionScreen());
+          },
+        );
+      } else {
+        // Khusus langganan premium
+        _showOptionsDialog(
+          context: context,
+          title: "Akses Premium Diperlukan",
+          message: "Buku ini gratis khusus untuk member Premium. Silakan aktifkan langganan Anda untuk mulai membaca.",
+          onSubscribeTap: () {
+            AppRoutes.pushGlobalScreen(child: const UserSubscriptionScreen());
+          },
+        );
+      }
       return;
     }
 
-    // Kasus B: Buku berbayar biasa dan belum dibeli
-    if (book.isFree == false) {
-      _showSimpleDialog(
-        context: context,
-        title: 'Buku Berbayar',
-        message: 'Buku ini berbayar seharga Rp ${_formatNumber(book.price)}. Silakan selesaikan pembelian untuk membuka akses membaca.',
-        isSuccess: false,
-      );
+    // KASUS B: Buku Berbayar Biasa (Non-Premium)
+    // User Premium maupun Free WAJIB beli
+    if (book.isFree == false && (book.price ?? 0) > 0) {
+      buyEbook(context);
       return;
     }
   }
@@ -256,62 +285,64 @@ class PublicEbookDetailController extends GetxController {
     );
   }
 
+  void _showOptionsDialog({
+    required BuildContext context,
+    required String title,
+    required String message,
+    VoidCallback? onBuyTap,
+    VoidCallback? onSubscribeTap,
+  }) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+        content: Text(message, style: const TextStyle(fontSize: 12, height: 1.4)),
+        actions: [
+          if (onBuyTap != null)
+            TextButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                onBuyTap();
+              },
+              child: const Text("Beli Buku Ini"),
+            ),
+          if (onSubscribeTap != null)
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFD97706),
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              onPressed: () {
+                Navigator.pop(ctx);
+                onSubscribeTap();
+              },
+              child: const Text("Langganan Premium"),
+            ),
+        ],
+      ),
+    );
+  }
+
   void _showSimpleDialog({
     required BuildContext context,
     required String title,
     required String message,
-    required bool isSuccess,
   }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    const primary = Color(0xFF059669);
-
     showDialog(
       context: context,
-      builder: (ctx) => Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 360),
-          child: Material(
-            color: Colors.transparent,
-            child: Container(
-              margin: const EdgeInsets.all(24),
-              padding: const EdgeInsets.all(22),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: isDark ? Colors.white10 : Colors.black.withOpacity(0.06)),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    isSuccess ? Remix.checkbox_circle_fill : Remix.information_fill,
-                    color: isSuccess ? primary : Colors.amber[700],
-                    size: 36,
-                  ),
-                  const SizedBox(height: 14),
-                  Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 6),
-                  Text(message, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, height: 1.4)),
-                  const SizedBox(height: 18),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 38,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: primary,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                      onPressed: () => Navigator.of(ctx).pop(),
-                      child: const Text('Mengerti', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+        content: Text(message, style: const TextStyle(fontSize: 12)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Mengerti'),
           ),
-        ),
+        ],
       ),
     );
   }

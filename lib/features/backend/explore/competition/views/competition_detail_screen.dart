@@ -7,13 +7,9 @@ import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/config/themes/app_theme.dart';
-
-import 'package:skulhub/config/routes/app_routes.dart';
-
-import 'competition_participant_management_screen.dart';
-
 import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_stage_model.dart';
 import 'package:skulhub/models/marketplace/competition/public_competition_model.dart';
@@ -23,6 +19,7 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
 import '../controllers/competition_detail_controller.dart';
+import 'competition_participant_management_screen.dart';
 
 class CompetitionDetailScreen extends StatefulWidget {
   final String competitionId;
@@ -108,7 +105,9 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
         slivers: [
           SliverToBoxAdapter(
             child: Obx(() {
-              if (controller.isLoading.value) return const SizedBox(height: 300, child: LoadingAnimationWidget());
+              if (controller.isLoading.value) {
+                return const SizedBox(height: 300, child: LoadingAnimationWidget());
+              }
               if (controller.competition.value == null) {
                 return SizedBox(
                   height: 300,
@@ -357,7 +356,6 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
                 _buildCustomPrizePoolCard(comp),
               ],
             ),
-
           const SizedBox(height: 32),
           Text(
             'About this Competition',
@@ -365,7 +363,6 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
           ),
           const SizedBox(height: 12),
           Text(comp.description ?? 'No description provided.', style: TextStyle(fontSize: 12, height: 1.6, color: _textSub)),
-
           const SizedBox(height: 24),
           if (comp.targetAudience != null && comp.targetAudience!.isNotEmpty) ...[
             Text(
@@ -380,7 +377,6 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
             ),
             const SizedBox(height: 32),
           ],
-
           _buildRegistrationCard(),
           const SizedBox(height: 60),
         ],
@@ -475,13 +471,12 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
     );
   }
 
-  // 🔹 Enrollment Status Card di-upgrade menggunakan CustomPainter
+  // 🔹 Enrollment Card dengan Logika Premium & Pembayaran
   Widget _buildRegistrationCard() {
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
       child: Stack(
         children: [
-          // Background Painter Advanced/Tech
           Positioned.fill(
             child: Container(
               color: _cardBg,
@@ -505,6 +500,47 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
               final isFull = maxParts > 0 && registered >= maxParts;
               final isReg = controller.isRegistering.value;
               final hasReg = controller.hasRegistered.value;
+              final isPremiumUser = controller.isCurrentUserPremium;
+              final bool hasFee = comp.isFree != true && (comp.fee ?? 0) > 0;
+
+              // 🔹 Penentuan Teks Tombol Berdasarkan Aturan Baru
+              String buttonText = 'DAFTAR SEKARANG';
+              Color buttonBg = _primaryColor;
+              IconData? buttonIcon;
+
+              if (isFull) {
+                buttonText = 'KUOTA PENUH';
+                buttonBg = Colors.grey.shade400;
+              } else if (comp.isPremium == true) {
+                if (!isPremiumUser) {
+                  // User Free pada kompetisi Premium: Akses ditutup
+                  buttonText = 'KHUSUS MEMBER PREMIUM';
+                  buttonBg = const Color(0xFFD97706); // Amber Gold
+                  buttonIcon = Remix.vip_crown_2_line;
+                } else {
+                  // User Premium pada kompetisi Premium: Tetap bayar jika ada fee
+                  if (hasFee) {
+                    buttonText = 'BAYAR & DAFTAR • Rp ${_formatNumber(comp.fee)}';
+                    buttonIcon = Remix.ticket_line;
+                    buttonBg = const Color(0xFFD97706);
+                  } else {
+                    buttonText = 'DAFTAR SEKARANG (GRATIS)';
+                    buttonIcon = Remix.vip_crown_2_line;
+                    buttonBg = const Color(0xFFD97706);
+                  }
+                }
+              } else {
+                // Kompetisi Umum: Semua bayar jika ada fee
+                if (hasFee) {
+                  buttonText = 'BAYAR & DAFTAR • Rp ${_formatNumber(comp.fee)}';
+                  buttonIcon = Remix.ticket_line;
+                  buttonBg = _primaryColor;
+                } else {
+                  buttonText = 'DAFTAR SEKARANG (GRATIS)';
+                  buttonIcon = Remix.trophy_line;
+                  buttonBg = _primaryColor;
+                }
+              }
 
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -514,34 +550,32 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
                       Icon(Remix.pass_valid_line, color: _primaryColor, size: 18),
                       const SizedBox(width: 8),
                       Text(
-                        'Enrollment Status',
+                        'Status Pendaftaran',
                         style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: _textMain),
                       ),
                     ],
                   ),
                   const SizedBox(height: 20),
-
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Entry Fee',
+                        'Biaya Pendaftaran',
                         style: TextStyle(color: _textSub, fontSize: 12, fontWeight: FontWeight.w500),
                       ),
                       Text(
-                        comp.isFree == true ? 'FREE' : 'Rp ${_formatNumber(comp.fee)}',
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _primaryColor),
+                        comp.isFree == true ? 'GRATIS' : 'Rp ${_formatNumber(comp.fee)}',
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _primaryColor),
                       ),
                     ],
                   ),
                   const SizedBox(height: 12),
-
                   if (maxParts > 0) ...[
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'Participants Filled',
+                          'Peserta Terdaftar',
                           style: TextStyle(color: _textSub, fontSize: 12, fontWeight: FontWeight.w500),
                         ),
                         Text(
@@ -565,56 +599,43 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'Current Warriors',
+                          'Peserta Saat Ini',
                           style: TextStyle(color: _textSub, fontSize: 12, fontWeight: FontWeight.w500),
                         ),
                         Text(
-                          '$registered (No Limit)',
+                          '$registered (Tanpa Batas)',
                           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _textMain),
                         ),
                       ],
                     ),
                   ],
-
                   const SizedBox(height: 24),
-
-                  // 🔹 Modern Glow Button (Sleek Glassmorphism style) untuk Access Arena
                   if (hasReg)
+                    // Tombol INITIALIZE ARENA jika sudah terdaftar
                     Container(
-                      height: 54,
+                      height: 50,
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(14),
                         gradient: LinearGradient(
                           colors: [_primaryColor.withOpacity(0.15), _primaryColor.withOpacity(0.05)],
                           begin: Alignment.centerLeft,
                           end: Alignment.centerRight,
                         ),
                         border: Border.all(color: _primaryColor.withOpacity(0.5), width: 1.5),
-                        boxShadow: [
-                          BoxShadow(color: _primaryColor.withOpacity(0.1), blurRadius: 20, spreadRadius: 0),
-                        ],
                       ),
                       child: Material(
                         color: Colors.transparent,
                         child: InkWell(
                           onTap: () => controller.showArenaTerminalBottomSheet(context),
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(14),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Container(
-                                padding: const EdgeInsets.all(6),
-                                decoration: BoxDecoration(
-                                  color: _primaryColor,
-                                  borderRadius: BorderRadius.circular(8),
-                                  boxShadow: [BoxShadow(color: _primaryColor.withOpacity(0.5), blurRadius: 8)],
-                                ),
-                                child: const Icon(Remix.radar_line, color: Colors.white, size: 18),
-                              ),
-                              const SizedBox(width: 12),
+                              Icon(Remix.radar_line, color: _primaryColor, size: 18),
+                              const SizedBox(width: 10),
                               Text(
-                                'INITIALIZE ARENA',
-                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: _primaryColor, letterSpacing: 1.0),
+                                'MASUK KE ARENA KOMPETISI',
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _primaryColor, letterSpacing: 0.5),
                               ),
                             ],
                           ),
@@ -622,19 +643,45 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
                       ),
                     )
                   else
-                    SizedBox(
-                      width: double.infinity,
-                      height: 44,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: isFull ? Colors.grey.shade400 : _primaryColor,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    Column(
+                      children: [
+                        SizedBox(
+                          width: double.infinity,
+                          height: 44,
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: buttonBg,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                            onPressed: (isFull || isReg) ? null : () => controller.registerToCompetition(context),
+                            child: isReg
+                                ? const LoadingAnimationWidget()
+                                : Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      if (buttonIcon != null) ...[
+                                        Icon(buttonIcon, size: 15),
+                                        const SizedBox(width: 8),
+                                      ],
+                                      Text(
+                                        buttonText,
+                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                                      ),
+                                    ],
+                                  ),
+                          ),
                         ),
-                        onPressed: (isFull || isReg) ? null : () => controller.registerToCompetition(context),
-                        child: isReg ? const LoadingAnimationWidget() : Text(isFull ? 'QUOTA FULL' : 'ENROLL NOW', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.5)),
-                      ),
+                        if (!hasReg && comp.isPremium == true && !isPremiumUser) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            "Kompetisi eksklusif. Hanya member Premium yang dapat mendaftar/berpartisipasi.",
+                            style: TextStyle(fontSize: 11, color: _textSub, fontStyle: FontStyle.italic),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ],
                     ),
                 ],
               );
@@ -697,7 +744,7 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
   }
 }
 
-// 🔹 Advanced Custom Painter untuk Background Enrollment Card
+// Advanced Custom Painter untuk Background Enrollment Card
 class _AdvancedTechPainter extends CustomPainter {
   final Color color;
   _AdvancedTechPainter({required this.color});
@@ -709,7 +756,6 @@ class _AdvancedTechPainter extends CustomPainter {
       ..strokeWidth = 1.0
       ..style = PaintingStyle.stroke;
 
-    // Draw subtle grid
     for (double i = 0; i < size.width; i += 20) {
       canvas.drawLine(Offset(i, 0), Offset(i, size.height), paint);
     }
@@ -717,13 +763,11 @@ class _AdvancedTechPainter extends CustomPainter {
       canvas.drawLine(Offset(0, i), Offset(size.width, i), paint);
     }
 
-    // Draw tech accents
     final accentPaint = Paint()
       ..color = color.withOpacity(0.2)
       ..strokeWidth = 2.0
       ..style = PaintingStyle.stroke;
 
-    // Top right accent
     final path1 = Path()
       ..moveTo(size.width - 40, 0)
       ..lineTo(size.width - 10, 0)
@@ -731,7 +775,6 @@ class _AdvancedTechPainter extends CustomPainter {
       ..lineTo(size.width, 40);
     canvas.drawPath(path1, accentPaint);
 
-    // Bottom left accent
     final path2 = Path()
       ..moveTo(40, size.height)
       ..lineTo(10, size.height)
@@ -881,7 +924,6 @@ class _TimelineStageCard extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 14),
-
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -897,7 +939,6 @@ class _TimelineStageCard extends StatelessWidget {
                                           style: TextStyle(fontSize: 8, fontWeight: FontWeight.w700, color: isLocked ? textSub : primaryColor, letterSpacing: 0.5),
                                         ),
                                       ),
-
                                       if (isLocked)
                                         Row(
                                           children: [
@@ -912,14 +953,12 @@ class _TimelineStageCard extends StatelessWidget {
                                     ],
                                   ),
                                   const SizedBox(height: 6),
-
                                   Text(
                                     stage.title ?? 'Stage ${index + 1}',
                                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: textMain),
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                   ),
-
                                   if (stage.startDate != null || stage.endDate != null)
                                     Padding(
                                       padding: const EdgeInsets.only(top: 4.0),
@@ -938,7 +977,6 @@ class _TimelineStageCard extends StatelessWidget {
                                         ],
                                       ),
                                     ),
-
                                   if (stage.description != null && stage.description!.isNotEmpty) ...[
                                     const SizedBox(height: 6),
                                     Text(
@@ -948,7 +986,6 @@ class _TimelineStageCard extends StatelessWidget {
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ],
-
                                   const SizedBox(height: 10),
                                   Wrap(
                                     spacing: 6,

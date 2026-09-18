@@ -378,23 +378,24 @@ class _PublicEbookDetailScreenState extends State<PublicEbookDetailScreen> with 
     });
   }
 
-  // 🔹 TOMBOL AKSI UTAMA
+  // 🔹 TOMBOL AKSI UTAMA DENGAN INDIKASI STATUS PEMBAYARAN JELAS
   Widget _buildPrimaryActionRow(PublicEbookModel ebook) {
     return Obx(() {
       final hasAccess = controller.hasAccess.value;
       final isClaiming = controller.isClaiming.value;
       final rel = controller.userRelation.value;
-      final isPurchased = rel?.isPurchased == true;
+      final isPurchased = rel?.isPurchased == true || rel?.accessType == 'purchased';
       final isPremiumUser = controller.isCurrentUserPremium;
 
       String buttonText = 'BACA SEKARANG';
       IconData buttonIcon = Remix.book_open_line;
       Color buttonBg = _bookAccent;
 
+      // 1. JIKA SUDAH MEMILIKI AKSES
       if (hasAccess) {
         if (isPurchased) {
           buttonText = 'BACA SEKARANG (DIBELI)';
-          buttonIcon = Remix.book_open_line;
+          buttonIcon = Remix.checkbox_circle_line;
           buttonBg = _bookAccent;
         } else if (isPremiumUser && ebook.isPremium == true) {
           buttonText = 'BACA SEKARANG • AKSES PREMIUM';
@@ -406,15 +407,23 @@ class _PublicEbookDetailScreenState extends State<PublicEbookDetailScreen> with 
           buttonBg = _bookAccent;
         }
       } else {
-        // Akses Terkunci
-        if (ebook.isPremium == true) {
-          buttonText = 'BERLANGGANAN PREMIUM UNTUK BACA';
-          buttonIcon = Remix.vip_crown_2_line;
-          buttonBg = _premiumGold;
-        } else if (ebook.isFree == false) {
-          buttonText = 'BELI & BACA • Rp ${_formatNumber(ebook.price)}';
+        // 2. JIKA AKSES TERKUNCI
+        if (ebook.isPremium != true && ebook.isFree == false) {
+          // Buku Berbayar Non-Premium: User Free maupun Premium WAJIB MEMBELI
+          buttonText = 'BELI E-BOOK • Rp ${_formatNumber(ebook.price)}';
           buttonIcon = Remix.shopping_bag_3_line;
           buttonBg = _bookAccent;
+        } else if (ebook.isPremium == true && !isPremiumUser) {
+          // Buku Premium tapi user Free
+          if ((ebook.price ?? 0) > 0) {
+            buttonText = 'BELI ATAU LANGGANAN PREMIUM';
+            buttonIcon = Remix.vip_crown_2_line;
+            buttonBg = _premiumGold;
+          } else {
+            buttonText = 'BERLANGGANAN PREMIUM UNTUK BACA';
+            buttonIcon = Remix.vip_crown_2_line;
+            buttonBg = _premiumGold;
+          }
         } else {
           buttonText = 'KLAIM E-BOOK GRATIS';
           buttonIcon = Remix.download_cloud_2_line;
@@ -422,34 +431,48 @@ class _PublicEbookDetailScreenState extends State<PublicEbookDetailScreen> with 
         }
       }
 
-      return Row(
+      return Column(
         children: [
-          Expanded(
-            child: DynamicButton(
-              onTap: isClaiming ? null : () => controller.readOrClaimBook(context),
-              minimumSize: const Size(double.infinity, 46),
-              borderRadius: BorderRadius.circular(12),
-              backgroundColor: buttonBg,
-              hoverColor: buttonBg.withOpacity(0.88),
-              isLoading: isClaiming,
-              builder: (isHovered) => Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(buttonIcon, size: 16, color: Colors.white),
-                  const SizedBox(width: 8),
-                  Text(
-                    buttonText,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                      letterSpacing: 0.4,
-                    ),
+          Row(
+            children: [
+              Expanded(
+                child: DynamicButton(
+                  onTap: isClaiming ? null : () => controller.readOrClaimBook(context),
+                  minimumSize: const Size(double.infinity, 46),
+                  borderRadius: BorderRadius.circular(12),
+                  backgroundColor: buttonBg,
+                  hoverColor: buttonBg.withOpacity(0.88),
+                  isLoading: isClaiming,
+                  builder: (isHovered) => Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(buttonIcon, size: 16, color: Colors.white),
+                      const SizedBox(width: 8),
+                      Text(
+                        buttonText,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                          letterSpacing: 0.3,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
+
+          // 🔹 Tampilkan info kecil jika user Premium harus tetap beli buku non-premium
+          if (!hasAccess && isPremiumUser && ebook.isPremium != true && ebook.isFree == false) ...[
+            const SizedBox(height: 6),
+            Text(
+              "Buku ini adalah edisi berbayar di luar katalog paket langganan Premium.",
+              style: TextStyle(fontSize: 11, color: _textSub, fontStyle: FontStyle.italic),
+              textAlign: TextAlign.center,
+            ),
+          ],
         ],
       );
     });

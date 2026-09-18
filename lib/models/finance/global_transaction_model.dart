@@ -14,7 +14,15 @@ enum GlobalTransactionStatus {
 }
 
 // Kategori Transaksi untuk Global Scope
-enum GlobalTransactionCategory { subscription, competition, game, schoolInvoice, topUp, other }
+enum GlobalTransactionCategory {
+  subscription,
+  competition,
+  game,
+  schoolInvoice,
+  topUp,
+  ebook,
+  other,
+}
 
 class GlobalTransactionModel {
   final String id;

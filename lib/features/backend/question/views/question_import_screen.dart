@@ -373,14 +373,18 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
 
                             return Obx(
                               () {
-                                final isEditing = controller.editingIndex.value == index;
+                                final isEditingContent = controller.editingContentIndex.value == index;
+                                final isEditingExplanation = controller.editingExplanationIndex.value == index;
+
                                 return Container(
                                   margin: const EdgeInsets.only(bottom: 16),
                                   padding: const EdgeInsets.all(16),
                                   decoration: BoxDecoration(
                                     color: Theme.of(context).scaffoldBackgroundColor,
                                     borderRadius: BorderRadius.circular(kBorderRadius),
-                                    border: Border.all(color: isEditing ? Theme.of(context).primaryColor : Theme.of(context).dividerColor.withOpacity(0.2)),
+                                    border: Border.all(
+                                      color: (isEditingContent || isEditingExplanation) ? Theme.of(context).primaryColor : Theme.of(context).dividerColor.withOpacity(0.2),
+                                    ),
                                   ),
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -420,8 +424,8 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                                       ),
                                       const SizedBox(height: 12),
 
-                                      // --- QUESTION CONTENT EDITING / MARKDOWN DISPLAY ---
-                                      if (isEditing && controller.activeQuillController != null)
+                                      // --- 1. EDITING SECTION FOR QUESTION CONTENT ---
+                                      if (isEditingContent && controller.activeQuillController != null)
                                         Container(
                                           decoration: BoxDecoration(
                                             color: Colors.white,
@@ -470,19 +474,6 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                                                   ),
                                                 ),
                                               ),
-                                              Padding(
-                                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                                child: TextField(
-                                                  controller: controller.editExplanationController,
-                                                  maxLines: 3,
-                                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
-                                                  decoration: const InputDecoration(
-                                                    labelText: 'Explanation (Markdown / LaTeX)',
-                                                    border: OutlineInputBorder(),
-                                                    isDense: true,
-                                                  ),
-                                                ),
-                                              ),
                                               Container(
                                                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                                                 decoration: BoxDecoration(
@@ -494,17 +485,17 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                                                   mainAxisAlignment: MainAxisAlignment.end,
                                                   children: [
                                                     TextButton(
-                                                      onPressed: controller.cancelEditing,
-                                                      child: Text(AppHelper.translate("cancel"), style: const TextStyle(fontSize: 13)),
+                                                      onPressed: controller.cancelEditingContent,
+                                                      child: Text(AppHelper.translate("cancel") ?? 'Cancel', style: const TextStyle(fontSize: 13)),
                                                     ),
                                                     const SizedBox(width: 8),
                                                     ElevatedButton(
-                                                      onPressed: controller.saveEditing,
+                                                      onPressed: controller.saveEditingContent,
                                                       style: ElevatedButton.styleFrom(
                                                         backgroundColor: Theme.of(context).primaryColor,
                                                         foregroundColor: Colors.white,
                                                       ),
-                                                      child: Text(AppHelper.translate("save_changes"), style: const TextStyle(fontSize: 13)),
+                                                      child: Text(AppHelper.translate("save_changes") ?? 'Save Changes', style: const TextStyle(fontSize: 13)),
                                                     ),
                                                   ],
                                                 ),
@@ -533,8 +524,8 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                                             ),
                                             IconButton(
                                               icon: Icon(Icons.edit_note, color: Theme.of(context).primaryColor),
-                                              tooltip: 'Edit Question & Explanation',
-                                              onPressed: () => controller.startEditing(index),
+                                              tooltip: 'Edit Question Content',
+                                              onPressed: () => controller.startEditingContent(index),
                                             ),
                                           ],
                                         ),
@@ -568,7 +559,6 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                                                 child: Row(
                                                   crossAxisAlignment: CrossAxisAlignment.start,
                                                   children: [
-                                                    // Indikator Checkbox / Radio
                                                     Icon(
                                                       isMultiple ? (isCorrect ? Icons.check_box : Icons.check_box_outline_blank) : (isCorrect ? Icons.radio_button_checked : Icons.radio_button_off),
                                                       color: isCorrect ? Colors.green.shade700 : Colors.grey.shade400,
@@ -620,37 +610,133 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                                           ),
                                         ),
 
-                                      // 🔹 EXPLANATION DENGAN MARKDOWN & LATEX 🔹
-                                      if (q.explanation != null && q.explanation!.trim().isNotEmpty) ...[
-                                        const SizedBox(height: 14),
-                                        Text(
-                                          '${AppHelper.translate("explanation").toTitleCase()}:',
-                                          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
-                                        ),
-                                        const SizedBox(height: 6),
+                                      // --- 2. EDITING SECTION FOR EXPLANATION ---
+                                      const SizedBox(height: 14),
+                                      if (isEditingExplanation)
                                         Container(
-                                          width: double.infinity,
-                                          padding: const EdgeInsets.all(12),
                                           decoration: BoxDecoration(
-                                            color: Theme.of(context).colorScheme.primary.withOpacity(0.05),
+                                            color: Colors.white,
+                                            border: Border.all(color: Theme.of(context).dividerColor),
                                             borderRadius: BorderRadius.circular(8),
-                                            border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.2)),
                                           ),
-                                          child: MarkdownBody(
-                                            data: q.explanation!.trim(),
-                                            styleSheet: MarkdownStyleSheet(
-                                              p: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, height: 1.4),
-                                            ),
-                                            builders: {
-                                              'latex': LatexElementBuilder(),
-                                            },
-                                            extensionSet: md.ExtensionSet(
-                                              [LatexBlockSyntax()],
-                                              [LatexInlineSyntax()],
-                                            ),
+                                          child: Column(
+                                            children: [
+                                              Padding(
+                                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                                child: TextField(
+                                                  controller: controller.editExplanationController,
+                                                  maxLines: 4,
+                                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
+                                                  decoration: const InputDecoration(
+                                                    labelText: 'Explanation (Markdown / LaTeX)',
+                                                    border: OutlineInputBorder(),
+                                                    isDense: true,
+                                                  ),
+                                                ),
+                                              ),
+                                              Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.grey.shade50,
+                                                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(8)),
+                                                  border: Border(top: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.5))),
+                                                ),
+                                                child: Row(
+                                                  mainAxisAlignment: MainAxisAlignment.end,
+                                                  children: [
+                                                    TextButton(
+                                                      onPressed: controller.cancelEditingExplanation,
+                                                      child: Text(AppHelper.translate("cancel") ?? "Cancel", style: const TextStyle(fontSize: 13)),
+                                                    ),
+                                                    const SizedBox(width: 8),
+                                                    ElevatedButton(
+                                                      onPressed: controller.saveEditingExplanation,
+                                                      style: ElevatedButton.styleFrom(
+                                                        backgroundColor: Theme.of(context).primaryColor,
+                                                        foregroundColor: Colors.white,
+                                                      ),
+                                                      child: Text(AppHelper.translate("save_changes") ?? "Save", style: const TextStyle(fontSize: 13)),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ],
                                           ),
+                                        )
+                                      else
+                                        Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Row(
+                                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                              children: [
+                                                Text(
+                                                  '${AppHelper.translate("explanation").toTitleCase()}:',
+                                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
+                                                ),
+                                                if (q.explanation != null && q.explanation!.trim().isNotEmpty)
+                                                  IconButton(
+                                                    icon: Icon(Icons.edit_note, color: Theme.of(context).primaryColor, size: 20),
+                                                    tooltip: 'Edit Explanation',
+                                                    padding: EdgeInsets.zero,
+                                                    constraints: const BoxConstraints(),
+                                                    onPressed: () => controller.startEditingExplanation(index),
+                                                  ),
+                                              ],
+                                            ),
+                                            const SizedBox(height: 6),
+                                            if (q.explanation != null && q.explanation!.trim().isNotEmpty)
+                                              Container(
+                                                width: double.infinity,
+                                                padding: const EdgeInsets.all(12),
+                                                decoration: BoxDecoration(
+                                                  color: Theme.of(context).colorScheme.primary.withOpacity(0.05),
+                                                  borderRadius: BorderRadius.circular(8),
+                                                  border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.2)),
+                                                ),
+                                                child: MarkdownBody(
+                                                  data: q.explanation!.trim(),
+                                                  styleSheet: MarkdownStyleSheet(
+                                                    p: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, height: 1.4),
+                                                  ),
+                                                  builders: {
+                                                    'latex': LatexElementBuilder(),
+                                                  },
+                                                  extensionSet: md.ExtensionSet(
+                                                    [LatexBlockSyntax()],
+                                                    [LatexInlineSyntax()],
+                                                  ),
+                                                ),
+                                              )
+                                            else
+                                              InkWell(
+                                                onTap: () => controller.startEditingExplanation(index),
+                                                borderRadius: BorderRadius.circular(8),
+                                                child: Container(
+                                                  width: double.infinity,
+                                                  padding: const EdgeInsets.symmetric(vertical: 12),
+                                                  decoration: BoxDecoration(
+                                                    color: Theme.of(context).scaffoldBackgroundColor,
+                                                    borderRadius: BorderRadius.circular(8),
+                                                    border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.5), style: BorderStyle.solid),
+                                                  ),
+                                                  child: Center(
+                                                    child: Row(
+                                                      mainAxisSize: MainAxisSize.min,
+                                                      children: [
+                                                        Icon(Icons.add, size: 16, color: Theme.of(context).primaryColor),
+                                                        const SizedBox(width: 4),
+                                                        Text(
+                                                          "Add Explanation",
+                                                          style: TextStyle(color: Theme.of(context).primaryColor, fontSize: 12, fontWeight: FontWeight.bold),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                          ],
                                         ),
-                                      ],
                                     ],
                                   ),
                                 );

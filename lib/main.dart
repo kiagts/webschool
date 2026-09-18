@@ -30,11 +30,11 @@ final GlobalKey<ScaffoldMessengerState> globalMessengerKey = GlobalKey<ScaffoldM
 void main() async {
   // Menghapus WidgetsFlutterBinding.ensureInitialized();
   // Gunakan DevicePreview.enable() yang sudah mencakup fungsi ensureInitialized.
-  if (kDebugMode && kIsWeb) {
-    DevicePreview.enable();
-  } else {
-    WidgetsFlutterBinding.ensureInitialized();
-  }
+  // if (kDebugMode && kIsWeb) {
+  //   DevicePreview.enable();
+  // } else {
+  WidgetsFlutterBinding.ensureInitialized();
+  //}
 
   setPathUrlStrategy();
   await EasyLocalization.ensureInitialized();
@@ -80,13 +80,17 @@ void main() async {
   EasyLocalization.logger.enableBuildModes = [];
 
   runApp(
-    EasyLocalization(
-      supportedLocales: Language.supportedLocales(),
-      saveLocale: true,
-      path: 'assets/languages',
-      useFallbackTranslations: true,
-      fallbackLocale: const Locale('en'),
-      child: const MyApp(),
+    // Wrap the entire app in DevicePreview
+    DevicePreview(
+      enabled: !kReleaseMode, // Automatically disables in production/release mode
+      builder: (context) => EasyLocalization(
+        supportedLocales: Language.supportedLocales(),
+        saveLocale: true,
+        path: 'assets/languages',
+        useFallbackTranslations: true,
+        fallbackLocale: const Locale('en'),
+        child: const MyApp(),
+      ),
     ),
   );
 }

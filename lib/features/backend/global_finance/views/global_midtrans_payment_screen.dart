@@ -11,6 +11,7 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:universal_web/web.dart' as web;
 import 'package:webview_flutter/webview_flutter.dart';
 
+import 'global_midtrans_cancel_screen.dart';
 import 'global_midtrans_payment_status_screen.dart';
 
 class GlobalMidtransPaymentScreen extends StatefulWidget {
@@ -24,16 +25,19 @@ class GlobalMidtransPaymentScreen extends StatefulWidget {
   });
 
   @override
-  State<GlobalMidtransPaymentScreen> createState() => _GlobalMidtransPaymentScreenState();
+  State<GlobalMidtransPaymentScreen> createState() =>
+      _GlobalMidtransPaymentScreenState();
 }
 
-class _GlobalMidtransPaymentScreenState extends State<GlobalMidtransPaymentScreen> {
+class _GlobalMidtransPaymentScreenState
+    extends State<GlobalMidtransPaymentScreen> {
   WebViewController? _webViewController;
   bool _isLoading = true;
   String? _errorMessage;
 
   // Endpoint path return URL untuk callback Midtrans
   final String _statusCallbackPath = '/payment-status/global-midtrans';
+  final String _cancelCallbackPath = '/payment-cancel/global-midtrans';
 
   @override
   void initState() {
@@ -53,7 +57,8 @@ class _GlobalMidtransPaymentScreenState extends State<GlobalMidtransPaymentScree
       } else {
         origin = domainSchemaUrl;
       }
-      final String returnUrl = "$origin$_statusCallbackPath?order_id=${widget.orderId}";
+      final String returnUrl =
+          "$origin$_statusCallbackPath?order_id=${widget.orderId}";
 
       // 2. Panggil Cloud Function globalMidtransCreateTransactionRequest
       final result = await globalMidtransCreateTransactionRequest.call({
@@ -108,14 +113,19 @@ class _GlobalMidtransPaymentScreenState extends State<GlobalMidtransPaymentScree
           onPageStarted: (_) => setState(() => _isLoading = true),
           onPageFinished: (_) => setState(() => _isLoading = false),
           onNavigationRequest: (NavigationRequest request) {
-            // Deteksi ketika pembayaran selesai atau dibatalkan
-            if (request.url.contains(_statusCallbackPath) || request.url.contains('status_code=200') || request.url.contains('status_code=201')) {
+            // A. Deteksi Transaksi Selesai (Success / Pending settlement)
+            if (request.url.contains(_statusCallbackPath) ||
+                request.url.contains('status_code=200') ||
+                request.url.contains('status_code=201')) {
               _navigateToStatusScreen();
               return NavigationDecision.prevent;
             }
 
-            if (request.url.contains('cancel') || request.url.contains('status_code=202')) {
-              _navigateToStatusScreen();
+            // B. Deteksi Pembatalan (User membatalkan di Snap / Callback Cancel)
+            if (request.url.contains(_cancelCallbackPath) ||
+                request.url.contains('cancel') ||
+                request.url.contains('status_code=202')) {
+              _navigateToCancelScreen();
               return NavigationDecision.prevent;
             }
 
@@ -136,9 +146,49 @@ class _GlobalMidtransPaymentScreenState extends State<GlobalMidtransPaymentScree
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
-        builder: (_) => GlobalMidtransPaymentStatusScreen(orderId: widget.orderId),
+        builder: (_) =>
+            GlobalMidtransPaymentStatusScreen(orderId: widget.orderId),
       ),
     );
+  }
+
+  void _navigateToCancelScreen() {
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            GlobalMidtransCancelScreen(orderId: widget.orderId),
+      ),
+    );
+  }
+
+  /// Dialog konfirmasi jika pengguna menutup pembayaran secara manual
+  Future<void> _handleManualClose() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(AppHelper.translate("cancel_transaction")),
+        content: Text(AppHelper.translate("cancel_transaction_ask")),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(AppHelper.translate("no_keep_it")),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text(
+              "Ya, Batalkan",
+              style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true && mounted) {
+      _navigateToCancelScreen();
+    }
   }
 
   @override
@@ -151,78 +201,91 @@ class _GlobalMidtransPaymentScreenState extends State<GlobalMidtransPaymentScree
       );
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        title: Text(
-          AppHelper.translate("midtrans_checkout"),
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-            color: isDark ? Colors.white : Colors.black87,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _handleManualClose();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          title: Text(
+            AppHelper.translate("midtrans_checkout"),
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: isDark ? Colors.white : Colors.black87,
+            ),
+          ),
+          leading: IconButton(
+            icon: const Icon(Remix.close_line, size: 22),
+            onPressed: _handleManualClose,
           ),
         ),
-        leading: IconButton(
-          icon: const Icon(Remix.close_line, size: 22),
-          onPressed: () => Navigator.pop(context, false),
-        ),
-      ),
-      body: Stack(
-        children: [
-          // Error State
-          if (_errorMessage != null)
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24.0),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.red.withOpacity(0.1),
-                        shape: BoxShape.circle,
+        body: Stack(
+          children: [
+            // Error State
+            if (_errorMessage != null)
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24.0),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: Colors.red.withOpacity(0.1),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Remix.error_warning_line,
+                            color: Colors.red, size: 40),
                       ),
-                      child: const Icon(Remix.error_warning_line, color: Colors.red, size: 40),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      AppHelper.translate("payment_initialization_failed"),
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      _errorMessage!,
-                      style: TextStyle(color: Colors.grey[600], fontSize: 12),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 24),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFE56A63),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                      const SizedBox(height: 16),
+                      Text(
+                        AppHelper.translate("payment_initialization_failed"),
+                        style: const TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.bold),
+                        textAlign: TextAlign.center,
                       ),
-                      onPressed: () => Navigator.pop(context, false),
-                      child: Text(
-                        AppHelper.translate("go_back"),
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                      const SizedBox(height: 8),
+                      Text(
+                        _errorMessage!,
+                        style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                        textAlign: TextAlign.center,
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 24),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFE56A63),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10)),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 24, vertical: 12),
+                        ),
+                        onPressed: () => Navigator.pop(context, false),
+                        child: Text(
+                          AppHelper.translate("go_back"),
+                          style: const TextStyle(
+                              color: Colors.white, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
 
-          // WebView
-          if (_errorMessage == null && _webViewController != null) WebViewWidget(controller: _webViewController!),
+            // WebView
+            if (_errorMessage == null && _webViewController != null)
+              WebViewWidget(controller: _webViewController!),
 
-          // Loading Overlay
-          if (_isLoading && _errorMessage == null) const Center(child: LoadingAnimationWidget()),
-        ],
+            // Loading Overlay
+            if (_isLoading && _errorMessage == null)
+              const Center(child: LoadingAnimationWidget()),
+          ],
+        ),
       ),
     );
   }

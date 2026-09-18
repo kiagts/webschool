@@ -57,14 +57,17 @@ class QuestionListController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    searchQuery.listen((query) {
+
+    // 🔹 PERBAIKAN: Gunakan worker debounce bawaan GetX
+    debounce(searchQuery, (String query) {
       if (query != _lastSearchQuery) {
         _lastSearchQuery = query;
         currentPage.value = 1;
         displayItems.clear();
         updateDisplayItems();
       }
-    });
+    }, time: const Duration(milliseconds: 500));
+
     getData();
   }
 
@@ -174,7 +177,6 @@ class QuestionListController extends GetxController {
 
       final results = await Future.wait([fetchGroups(), fetchQuestions()]);
 
-      // 🔹 PERBAIKAN DISINI: Menambahkan spesifikasi index pada results untuk memisahkan casting
       allFetchedGroups = results[0] as List<QuestionGroupModel>;
       items.assignAll(results[1] as List<QuestionModel>);
 
@@ -239,6 +241,13 @@ class QuestionListController extends GetxController {
   Future<void> refreshData() async {
     isLoading.value = true;
     currentPage.value = 1;
+
+    // 🔹 PERBAIKAN: Reset query saat refresh, enterGroup, dll.
+    _lastSearchQuery = '';
+    if (searchQuery.value.isNotEmpty) {
+      searchQuery.value = '';
+    }
+
     items.clear();
     displayItems.clear();
     teachers.clear();
@@ -309,7 +318,6 @@ class QuestionListController extends GetxController {
     }
   }
 
-  // 🔹 Mendukung pemilihan Guru oleh Admin saat pembuatan group/folder
   Future<void> createGroup(String title, {UserModel? teacher}) async {
     if (title.isEmpty || user?.id == null) return;
     try {
@@ -336,7 +344,6 @@ class QuestionListController extends GetxController {
     }
   }
 
-  // 🔹 Mendukung pembaruan Guru oleh Admin saat pengeditan group/folder
   Future<void> updateGroup(String groupId, String newTitle, {UserModel? teacher}) async {
     if (newTitle.isEmpty) return;
     try {

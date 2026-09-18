@@ -575,6 +575,9 @@ class _UserSubscriptionScreenState extends State<UserSubscriptionScreen> {
                         discountPrice: pkg.discountPrice,
                         metadata: {
                           'duration_days': pkg.durationDays,
+                          'tier': pkg.id == 'free' ? 'free' : 'premium',
+                          'package_id': pkg.id,
+                          'package_name': pkg.name,
                         },
                       );
 

@@ -45,7 +45,9 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
   late QuestionListController controller;
   UserModel? get user => Get.find<UserController>().userData.value;
   late TextEditingController _searchCtrl;
-  Timer? _debounceTimer;
+
+  // 🔹 PERBAIKAN: Subscription untuk sinkronisasi, bukan _debounceTimer
+  StreamSubscription? _searchSub;
 
   final RxBool _isSearchExpanded = false.obs;
   final ValueNotifier<bool> _isFabVisible = ValueNotifier(true);
@@ -66,19 +68,27 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
     } else {
       controller = Get.put(QuestionListController(context: context), tag: 'list');
     }
+
     _searchCtrl = TextEditingController();
+
+    // 🔹 PERBAIKAN: UI hanya mengupdate state controller, debounce ada di Controller
     _searchCtrl.addListener(() {
-      _debounceTimer?.cancel();
-      controller.searchQuery.value = _searchCtrl.text;
-      _debounceTimer = Timer(const Duration(milliseconds: 500), () {
-        controller.updateDisplayItems();
-      });
+      if (controller.searchQuery.value != _searchCtrl.text) {
+        controller.searchQuery.value = _searchCtrl.text;
+      }
+    });
+
+    // 🔹 PERBAIKAN: Jika controller mereset query (misal saat enterGroup), UI harus bersih
+    _searchSub = controller.searchQuery.listen((value) {
+      if (value.isEmpty && _searchCtrl.text.isNotEmpty) {
+        _searchCtrl.clear();
+      }
     });
   }
 
   @override
   void dispose() {
-    _debounceTimer?.cancel();
+    _searchSub?.cancel();
     _searchCtrl.dispose();
     _isFabVisible.dispose();
     SchedulerBinding.instance.addPostFrameCallback((_) {
@@ -313,9 +323,8 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                   if (_searchCtrl.text.isNotEmpty)
                     InkWell(
                       onTap: () {
+                        // 🔹 PERBAIKAN: Cukup bersihkan controller text, listener akan menyinkronkan
                         _searchCtrl.clear();
-                        controller.searchQuery.value = '';
-                        controller.updateDisplayItems();
                       },
                       child: Padding(
                         padding: const EdgeInsets.all(4.0),
@@ -462,9 +471,8 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                         iconSize: 14,
                         splashRadius: 20,
                         onPressed: () {
+                          // 🔹 PERBAIKAN: Cukup bersihkan controller text
                           _searchCtrl.clear();
-                          controller.searchQuery.value = '';
-                          controller.updateDisplayItems();
                         },
                         icon: Icon(Remix.close_circle_fill, color: Theme.of(context).disabledColor),
                       )
@@ -1166,7 +1174,6 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
     );
   }
 
-  // 🔹 Dialog Buat & Edit Folder yang mendukung pemilihan Guru saat login sebagai Admin
   void _showAddFolderDialog(BuildContext context, {QuestionGroupModel? existingGroup}) async {
     final TextEditingController nameCtrl = TextEditingController(text: existingGroup?.title);
     final bool isEdit = existingGroup != null;

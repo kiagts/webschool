@@ -15,6 +15,8 @@ import 'package:skulhub/features/backend/explore/competition/views/competition_s
 import 'package:skulhub/features/backend/explore/ebook/views/public_ebook_detail_screen.dart';
 import 'package:skulhub/features/backend/explore/online_course/views/public_course_detail_screen.dart';
 import 'package:skulhub/features/backend/explore/views/explore_screen.dart';
+import 'package:skulhub/features/backend/global_finance/views/global_midtrans_cancel_screen.dart';
+import 'package:skulhub/features/backend/global_finance/views/global_midtrans_payment_status_screen.dart';
 import 'package:skulhub/features/backend/institution_attendance/wrappper/attendance_report_wrapper.dart';
 import 'package:skulhub/features/backend/management/master_management_dashboard.dart';
 import 'package:skulhub/features/backend/online_exam/views/exam_monitor_screen.dart';
@@ -751,6 +753,26 @@ class AppRoutes {
       GoRoute(
         path: '/payment-cancel/paystack',
         builder: (context, state) => const PaystackCancelScreen(),
+      ),
+
+      //GLOBAL PAYMENT
+      GoRoute(
+        path: '/payment-status/global-midtrans',
+        builder: (context, state) {
+          final params = state.uri.queryParameters;
+          return GlobalWrapper(
+            child: GlobalMidtransPaymentStatusScreen(orderId: params['order_id']),
+          );
+        },
+      ),
+      GoRoute(
+        path: '/payment-cancel/global-midtrans',
+        builder: (context, state) {
+          final params = state.uri.queryParameters;
+          return GlobalWrapper(
+            child: GlobalMidtransCancelScreen(orderId: params['order_id']),
+          );
+        },
       ),
     ],
   );

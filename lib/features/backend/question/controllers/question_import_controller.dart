@@ -19,7 +19,6 @@ import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
-// Class untuk menampung data kedalaman/hierarki folder
 class QuestionImportFolderNode {
   final QuestionGroupModel group;
   final int depth;
@@ -40,16 +39,18 @@ class QuestionImportController extends GetxController {
   final RxList<QuestionModel> importedQuestions = RxList<QuestionModel>([]);
   final Rxn<PlatformFile> selectedFile = Rxn<PlatformFile>();
 
-  // Controller for the CSV/Array copy-paste area
   final TextEditingController csvTextController = TextEditingController();
+
+  // 🔹 PEMISAHAN CONTROLLER EDITING
   final TextEditingController editExplanationController = TextEditingController();
+  quill.QuillController? activeQuillController;
 
   late MarkdownToDelta _mdToDelta;
   late DeltaToMarkdown _deltaToMd;
 
-  // Inline Editing State
-  final RxnInt editingIndex = RxnInt(null);
-  quill.QuillController? activeQuillController;
+  // 🔹 PEMISAHAN STATE INDEX EDITING (Content vs Explanation)
+  final RxnInt editingContentIndex = RxnInt(null);
+  final RxnInt editingExplanationIndex = RxnInt(null);
 
   @override
   void onInit() {
@@ -70,7 +71,6 @@ class QuestionImportController extends GetxController {
     super.onClose();
   }
 
-  // ---> FUNGSI AMBIL HIERARKI FOLDER <---
   Future<List<QuestionImportFolderNode>> getAllPotentialParents() async {
     try {
       Query query = _firestoreRef.questionGroupRef;
@@ -230,7 +230,6 @@ class QuestionImportController extends GetxController {
     importedQuestions.clear();
 
     try {
-      // Robust CSV line splitter yang menghargai newline di dalam tanda kutip
       List<String> lines = [];
       StringBuffer lineBuffer = StringBuffer();
       bool insideQuotes = false;
@@ -293,7 +292,7 @@ class QuestionImportController extends GetxController {
       if (char == '"') {
         if (inQuotes && i + 1 < row.length && row[i + 1] == '"') {
           current.write('"');
-          i++; // Skip escaped double quote
+          i++;
         } else {
           inQuotes = !inQuotes;
         }
@@ -311,16 +310,16 @@ class QuestionImportController extends GetxController {
   void _processRow(List<dynamic> row) {
     if (row.every((cell) => cell == null || cell.toString().trim().isEmpty)) return;
 
-    String typeString = row.length > 0 ? row[0]?.toString().trim() ?? '' : '';
-    String contentString = row.length > 1 ? row?.toString().trim() ?? '' : '';
+    // 🔹 FIX: Pengecekan length yang ketat dan index by element untuk menghindari error toString()
+    String typeString = row.isNotEmpty ? row[0]?.toString().trim() ?? '' : '';
+    String contentString = row.length > 1 ? row[1]?.toString().trim() ?? '' : '';
 
     if (typeString.toLowerCase().contains('type (mcq') || typeString.toLowerCase() == 'type') return;
 
-    // Bersihkan escape newline pada Content
     contentString = contentString.replaceAll(r'\n', '\n').replaceAll('\r\n', '\n');
 
-    String markString = row.length > 2 ? row?.toString().trim() ?? '1' : '1';
-    String timerString = row.length > 3 ? row?.toString().trim() ?? '$defaultQuestionTimer' : '$defaultQuestionTimer';
+    String markString = row.length > 2 ? row[2]?.toString().trim() ?? '1' : '1';
+    String timerString = row.length > 3 ? row[3]?.toString().trim() ?? '$defaultQuestionTimer' : '$defaultQuestionTimer';
 
     List<String> rawOptions = [];
     for (int col = 4; col <= 9; col++) {
@@ -335,12 +334,10 @@ class QuestionImportController extends GetxController {
     String answersString = row.length > 10 ? row[10]?.toString().trim() ?? '' : '';
     String explanationString = row.length > 11 ? row[11]?.toString().trim() ?? '' : '';
 
-    // Bersihkan escape newline pada Explanation
     explanationString = explanationString.replaceAll(r'\n', '\n').replaceAll('\r\n', '\n');
 
     if (typeString.isEmpty || contentString.isEmpty) return;
 
-    // Deteksi QuestionType yang fleksibel
     final lowerType = typeString.toLowerCase();
     QuestionType? qType;
     if (lowerType.contains('single')) {
@@ -355,11 +352,9 @@ class QuestionImportController extends GetxController {
 
     if (qType == null) return;
 
-    // 🔹 SOLUSI MULTI ANSWER: Pemecahan kunci jawaban fleksibel (koma, titik koma, pipa, spasi)
     List<String> rawAnswers = [];
     if (answersString.isNotEmpty) {
       String cleanAnswersStr = answersString.replaceAll('[', '').replaceAll(']', '').replaceAll('"', '').replaceAll("'", '').trim();
-
       rawAnswers = cleanAnswersStr.split(RegExp(r'[,|;\s]+')).map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
     }
 
@@ -374,13 +369,10 @@ class QuestionImportController extends GetxController {
 
       for (String ans in rawAnswers) {
         int? optionIndex;
-        // Mendukung angka (misal "1", "2")
         if (RegExp(r'^[0-9]+$').hasMatch(ans)) {
           optionIndex = int.tryParse(ans);
-        }
-        // Mendukung huruf (misal "A", "b", "C")
-        else if (RegExp(r'^[a-zA-Z]$').hasMatch(ans)) {
-          optionIndex = ans.toUpperCase().codeUnitAt(0) - 64; // A -> 1, B -> 2
+        } else if (RegExp(r'^[a-zA-Z]$').hasMatch(ans)) {
+          optionIndex = ans.toUpperCase().codeUnitAt(0) - 64;
         }
 
         if (optionIndex != null && optionIndex >= 1 && optionIndex <= rawOptions.length) {
@@ -391,7 +383,6 @@ class QuestionImportController extends GetxController {
         }
       }
 
-      // Jika jawaban lebih dari satu tetapi terlabel Single, otomatis upgrade ke mcqMultipleAnswer
       if (mcqAnswerIds.length > 1 && qType == QuestionType.mcqSingleAnswer) {
         qType = QuestionType.mcqMultipleAnswer;
       }
@@ -420,7 +411,6 @@ class QuestionImportController extends GetxController {
     );
   }
 
-  // 🔹 FUNGSI BARU: Toggle atau ubah jawaban MCQ langsung dari screen preview
   void toggleMcqAnswer(int questionIndex, String optionId) {
     if (questionIndex < 0 || questionIndex >= importedQuestions.length) return;
     final q = importedQuestions[questionIndex];
@@ -440,8 +430,11 @@ class QuestionImportController extends GetxController {
     importedQuestions.refresh();
   }
 
-  void startEditing(int index) {
-    if (editingIndex.value != null) cancelEditing();
+  // ========================================================
+  // EDITING SECTION - CONTENT
+  // ========================================================
+  void startEditingContent(int index) {
+    if (editingContentIndex.value != null) cancelEditingContent();
 
     final q = importedQuestions[index];
     String rawText = "";
@@ -463,12 +456,11 @@ class QuestionImportController extends GetxController {
       selection: const TextSelection.collapsed(offset: 0),
     );
 
-    editExplanationController.text = q.explanation ?? '';
-    editingIndex.value = index;
+    editingContentIndex.value = index;
   }
 
-  void saveEditing() {
-    if (editingIndex.value == null || activeQuillController == null) return;
+  void saveEditingContent() {
+    if (editingContentIndex.value == null || activeQuillController == null) return;
 
     final delta = activeQuillController!.document.toDelta();
     String rawMarkdown = _deltaToMd.convert(delta);
@@ -501,32 +493,59 @@ class QuestionImportController extends GetxController {
     newMarkdown = newMarkdown.replaceAllMapped(RegExp(r'(\S)[ \t]*$', multiLine: true), (match) => '${match.group(1)}  ');
     newMarkdown = newMarkdown.replaceAll(RegExp(r'\n{3,}'), '\n\n&nbsp;\n\n');
 
-    final index = editingIndex.value!;
+    final index = editingContentIndex.value!;
     final q = importedQuestions[index];
 
     final newContent = [
       {'type': 'markdown', 'data': newMarkdown},
     ];
 
-    importedQuestions[index] = q.copyWith(
-      questionContent: newContent,
-      explanation: editExplanationController.text.trim(),
-    );
+    importedQuestions[index] = q.copyWith(questionContent: newContent);
 
-    editingIndex.value = null;
+    editingContentIndex.value = null;
     activeQuillController?.dispose();
     activeQuillController = null;
+    importedQuestions.refresh();
+  }
+
+  void cancelEditingContent() {
+    editingContentIndex.value = null;
+    activeQuillController?.dispose();
+    activeQuillController = null;
+  }
+
+  // ========================================================
+  // EDITING SECTION - EXPLANATION
+  // ========================================================
+  void startEditingExplanation(int index) {
+    if (editingExplanationIndex.value != null) cancelEditingExplanation();
+
+    final q = importedQuestions[index];
+    editExplanationController.text = q.explanation ?? '';
+    editingExplanationIndex.value = index;
+  }
+
+  void saveEditingExplanation() {
+    if (editingExplanationIndex.value == null) return;
+
+    final index = editingExplanationIndex.value!;
+    final q = importedQuestions[index];
+
+    importedQuestions[index] = q.copyWith(explanation: editExplanationController.text.trim());
+
+    editingExplanationIndex.value = null;
     editExplanationController.clear();
     importedQuestions.refresh();
   }
 
-  void cancelEditing() {
-    editingIndex.value = null;
-    activeQuillController?.dispose();
-    activeQuillController = null;
+  void cancelEditingExplanation() {
+    editingExplanationIndex.value = null;
     editExplanationController.clear();
   }
 
+  // ========================================================
+  // SAVING
+  // ========================================================
   Future<void> saveQuestions(BuildContext context) async {
     if (isSaving.value) return;
 
@@ -540,12 +559,11 @@ class QuestionImportController extends GetxController {
       return;
     }
 
-    if (editingIndex.value != null) {
+    if (editingContentIndex.value != null || editingExplanationIndex.value != null) {
       AppSnackbar.error(context, 'Please save or cancel your active edits first.');
       return;
     }
 
-    // Validasi kunci jawaban sebelum menyimpan
     for (int i = 0; i < importedQuestions.length; i++) {
       final q = importedQuestions[i];
       if ((q.questionType == QuestionType.mcqSingleAnswer || q.questionType == QuestionType.mcqMultipleAnswer) && (q.mcqAnswers == null || q.mcqAnswers!.isEmpty)) {
@@ -600,6 +618,7 @@ class QuestionImportController extends GetxController {
     importedQuestions.clear();
     errorMessage.value = '';
     csvTextController.clear();
-    cancelEditing();
+    cancelEditingContent();
+    cancelEditingExplanation();
   }
 }

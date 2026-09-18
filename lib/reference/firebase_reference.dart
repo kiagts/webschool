@@ -269,6 +269,7 @@ class FirestoreReferences extends GetxController {
   CollectionReference get globalTransactionsRef => _firestore.collection('global_transactions');
   CollectionReference get globalUserSubscriptionsRef => _firestore.collection('user_subscriptions');
   CollectionReference get eWalletRef => _firestore.collection('e_wallets');
+  CollectionReference get badgesRef => _firestore.collection('badges');
 
   // School Sub-collections
   CollectionReference get classroomRef => _getSubcollectionRef('classroom');

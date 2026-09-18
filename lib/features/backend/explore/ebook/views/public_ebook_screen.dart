@@ -594,14 +594,9 @@ class _PublicEbookScreenState extends State<PublicEbookScreen> {
   Widget _buildCompactSearchField({double? width}) {
     final theme = Theme.of(context);
 
-    return Container(
+    return SizedBox(
       width: width,
       height: 40,
-      decoration: BoxDecoration(
-        color: theme.scaffoldBackgroundColor.withOpacity(0.7),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: theme.dividerColor.withOpacity(0.1)),
-      ),
       child: TextField(
         controller: controller.searchController,
         onSubmitted: controller.onSearch,

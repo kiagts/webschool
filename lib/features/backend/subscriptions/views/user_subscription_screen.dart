@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +8,7 @@ import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/global_finance/views/global_checkout_screen.dart';
+import 'package:skulhub/features/backend/global_finance/views/global_transaction_detail_screen.dart';
 import 'package:skulhub/models/finance/global_checkout_payload.dart';
 import 'package:skulhub/models/finance/global_transaction_model.dart';
 import 'package:skulhub/models/package/package_model.dart';
@@ -58,6 +61,49 @@ class _UserSubscriptionScreenState extends State<UserSubscriptionScreen> {
     _scrollController.dispose();
     Get.delete<UserSubscriptionController>();
     super.dispose();
+  }
+
+  /// 🔹 Helper Deteksi Akurat Apakah Paket Ini Adalah Paket Aktif User
+  bool _isPackageCurrentPlan(PackageModel pkg) {
+    final sub = _subController.subscriptionData.value;
+    final user = Get.find<UserController>().userData.value;
+    final isPremium = user?.isPremiumActive ?? false;
+
+    // 1. KASUS PAKET FREE:
+    if (pkg.id == 'free' || pkg.price == 0) {
+      // User dihitung Free jika tidak punya langganan premium yang aktif
+      return !isPremium;
+    }
+
+    // 2. KASUS PAKET BERBAYAR:
+    if (isPremium) {
+      // A. Cek dari sub.packageId
+      if (sub?.packageId != null && sub!.packageId == pkg.id) {
+        return true;
+      }
+      // B. Cek dari user.subscriptionDetails.packageId
+      if (user?.subscriptionDetails?.packageId == pkg.id) {
+        return true;
+      }
+      // C. Cek kecocokan Nama Paket
+      if (sub != null && sub.packageName.toLowerCase().trim() == pkg.name.toLowerCase().trim()) {
+        return true;
+      }
+      if (user?.subscriptionDetails?.packageName.toLowerCase().trim() == pkg.name.toLowerCase().trim()) {
+        return true;
+      }
+      // D. Cek kecocokan Tier
+      if (user?.subscriptionTier.toLowerCase() == pkg.id.toLowerCase() || user?.subscriptionTier.toLowerCase() == pkg.name.toLowerCase()) {
+        return true;
+      }
+      // E. Fallback jika hanya ada 1 paket berbayar di daftar dan user sedang aktif premium
+      final paidPackages = _subController.packages.where((p) => p.id != 'free' && p.price > 0).toList();
+      if (paidPackages.length == 1 && paidPackages.first.id == pkg.id) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   @override
@@ -313,26 +359,51 @@ class _UserSubscriptionScreenState extends State<UserSubscriptionScreen> {
           style: TextStyle(fontSize: 12, color: _textSub),
         ),
         const SizedBox(height: 20),
-
         Obx(() {
-          final packages = _subController.packages;
-          if (packages.isEmpty) {
+          if (_subController.packages.isEmpty) {
             return const SizedBox.shrink();
           }
 
-          // Desktop: Kartu Berjajar (Side-by-side)
+          // Urutkan paket dari harga termurah ke termahal
+          final packages = List<PackageModel>.from(_subController.packages)
+            ..sort((a, b) {
+              final priceA = (a.discountPrice > 0 && a.discountPrice < a.price) ? a.discountPrice : a.price;
+              final priceB = (b.discountPrice > 0 && b.discountPrice < b.price) ? b.discountPrice : b.price;
+              return priceA.compareTo(priceB);
+            });
+
+          // Desktop: Horizontal Scrollable Cards
           if (isDesktop) {
-            return IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: packages.map((pkg) {
-                  return Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                      child: _buildPackageCard(context, pkg),
-                    ),
-                  );
-                }).toList(),
+            return ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context).copyWith(
+                dragDevices: {
+                  PointerDeviceKind.touch,
+                  PointerDeviceKind.mouse,
+                  PointerDeviceKind.trackpad,
+                },
+              ),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: packages.asMap().entries.map((entry) {
+                      final index = entry.key;
+                      final pkg = entry.value;
+                      return Padding(
+                        padding: EdgeInsets.only(
+                          right: index == packages.length - 1 ? 0 : 16.0,
+                        ),
+                        child: SizedBox(
+                          width: 320,
+                          child: _buildPackageCard(context, pkg),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
               ),
             );
           }
@@ -354,14 +425,8 @@ class _UserSubscriptionScreenState extends State<UserSubscriptionScreen> {
 
   // --- PACKAGE CARD WIDGET ---
   Widget _buildPackageCard(BuildContext context, PackageModel pkg) {
-    final sub = _subController.subscriptionData.value;
-
-    bool isCurrentPlan = false;
-    if (pkg.id == 'free' && (sub == null || sub.tier.toLowerCase() == 'free' || sub.status == SubscriptionStatus.expired)) {
-      isCurrentPlan = true;
-    } else if (sub != null && sub.packageId == pkg.id && sub.hasAccess) {
-      isCurrentPlan = true;
-    }
+    final bool isCurrentPlan = _isPackageCurrentPlan(pkg);
+    final bool isFreePkg = pkg.id == 'free' || pkg.price == 0;
 
     final hasDiscount = pkg.discountPrice > 0 && pkg.discountPrice < pkg.price;
     final displayPrice = hasDiscount ? pkg.discountPrice : pkg.price;
@@ -531,7 +596,9 @@ class _UserSubscriptionScreenState extends State<UserSubscriptionScreen> {
 
           const SizedBox(height: 24),
 
-          // Tombol Tindakan
+          // ===================================================================
+          // 🔹 TOMBOL TINDAKAN (FREE TIER TIDAK MEMILIKI TOMBOL PILIH PAKET)
+          // ===================================================================
           SizedBox(
             width: double.infinity,
             child: isCurrentPlan
@@ -555,6 +622,9 @@ class _UserSubscriptionScreenState extends State<UserSubscriptionScreen> {
                       ),
                     ),
                   )
+                : isFreePkg
+                // 🔹 PADA FREE TIER: JANGAN TAMPILKAN TOMBOL PILIH PAKET
+                ? const SizedBox.shrink()
                 : ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: isPopular ? _primarySoft : _primarySoft.withOpacity(0.9),
@@ -616,7 +686,6 @@ class _UserSubscriptionScreenState extends State<UserSubscriptionScreen> {
           ],
         ),
         const SizedBox(height: 16),
-
         if (_subController.transactions.isEmpty)
           Container(
             width: double.infinity,
@@ -669,68 +738,81 @@ class _UserSubscriptionScreenState extends State<UserSubscriptionScreen> {
                 final isSuccess = trx.status == GlobalTransactionStatus.succeeded;
                 final statusColor = isSuccess ? _emeraldSoft : _orangeSoft;
 
-                return Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: _primarySoft.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(
-                        Remix.file_list_3_line,
-                        color: _primarySoft,
-                        size: 16,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            trx.itemName,
-                            style: TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13,
-                              color: _textMain,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            DateFormat('dd MMM yyyy, HH:mm').format(trx.createdAt.toDate()),
-                            style: TextStyle(
-                              color: _textSub,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
+                // 🔹 Klik riwayat membuka rincian transaksi & bisa resume jika pending
+                return InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () async {
+                    await AppRoutes.pushGlobalScreen(
+                      child: GlobalTransactionDetailScreen(transaction: trx),
+                    );
+                    _subController.fetchData();
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4.0),
+                    child: Row(
                       children: [
-                        Text(
-                          NumberFormat.currency(
-                            locale: 'id',
-                            symbol: 'Rp ',
-                            decimalDigits: 0,
-                          ).format(trx.amount),
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13,
-                            color: _textMain,
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: _primarySoft.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(
+                            Remix.file_list_3_line,
+                            color: _primarySoft,
+                            size: 16,
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        _buildStatusBadge(
-                          text: trx.status.name.toTitleCase(),
-                          color: statusColor,
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                trx.itemName,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                  color: _textMain,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                DateFormat('dd MMM yyyy, HH:mm').format(trx.createdAt.toDate()),
+                                style: TextStyle(
+                                  color: _textSub,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              NumberFormat.currency(
+                                locale: 'id',
+                                symbol: 'Rp ',
+                                decimalDigits: 0,
+                              ).format(trx.amount),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                                color: _textMain,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            _buildStatusBadge(
+                              text: trx.status.name.toTitleCase(),
+                              color: statusColor,
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                  ],
+                  ),
                 );
               },
             ),

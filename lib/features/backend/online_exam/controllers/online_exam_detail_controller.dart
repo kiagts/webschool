@@ -2,6 +2,12 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+
+// --- IMPORT UNTUK PRINT & PDF ---
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
+
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/online_exam/views/exam_player_screen.dart';
@@ -33,6 +39,7 @@ class OnlineExamDetailController extends GetxController {
   final isLoading = true.obs;
   final errorMessage = ''.obs;
   final exam = Rxn<OnlineExamModel>();
+  final isPrinting = false.obs;
 
   // Data UI
   final Rxn<SubjectModel> subject = Rxn<SubjectModel>();
@@ -246,12 +253,10 @@ class OnlineExamDetailController extends GetxController {
     return true;
   }
 
-  // Universal Start Exam Logic (With or Without Token)
   void startExam(BuildContext context, String classroomId, {String? examResultId, String? enteredToken}) {
     final validToken = exam.value?.startToken;
     final requiresToken = validToken != null && validToken.isNotEmpty;
 
-    // Jika butuh token, cocokkan dengan yang diinputkan dari Scanner / TextField
     if (requiresToken) {
       if (enteredToken == null || enteredToken != validToken) {
         AppSnackbar.error(context, 'Token atau QR Code tidak valid.');
@@ -273,7 +278,6 @@ class OnlineExamDetailController extends GetxController {
     );
   }
 
-  // 🔹 FUNGSI BARU: Routing ke Statistik Siswa dengan Validasi Waktu
   Future<void> routeToStatistic(BuildContext context, ExamResultModel result) async {
     final currentExam = exam.value;
     if (currentExam == null) return;
@@ -289,10 +293,7 @@ class OnlineExamDetailController extends GetxController {
       return;
     }
 
-    // Load state aktif agar UI menampilkan loading
     isLoading.value = true;
-
-    // Fetch waktu valid dari internet
     DateTime validTimeNow = DateTime.now();
     try {
       final internetTime = await AppService.getInternetTime(returnUtc: false);
@@ -305,7 +306,6 @@ class OnlineExamDetailController extends GetxController {
       isLoading.value = false;
     }
 
-    // Validasi waktu akhir
     if (validTimeNow.isBefore(schedule.end)) {
       AppSnackbar.error(context, "Statistik baru dapat dilihat setelah jadwal ujian kelas ini berakhir pada ${DateFormat('dd MMM HH:mm').format(schedule.end)}.");
       return;
@@ -314,9 +314,316 @@ class OnlineExamDetailController extends GetxController {
     final student = userController.userData.value;
     if (student == null) return;
 
-    // Route ke Statistik
     AppRoutes.pushGlobalScreen(
       child: ExamResultStatisticScreen(result: result, student: student),
+    );
+  }
+
+  // ==========================================
+  // PRINT LEADERBOARD KE PDF (OFFICIAL REPORT)
+  // ==========================================
+
+  Future<void> printLeaderboardPdf(BuildContext context, String examTitle, List<LeaderboardItem> currentLeaderboard) async {
+    if (currentLeaderboard.isEmpty) {
+      AppSnackbar.info(context, 'Tidak ada data leaderboard untuk dicetak.');
+      return;
+    }
+
+    if (isPrinting.value) return;
+    isPrinting.value = true;
+    AppSnackbar.info(context, 'Menyiapkan dokumen PDF...');
+
+    try {
+      final currentExam = exam.value;
+      final doc = pw.Document();
+      final timestamp = DateFormat('dd MMM yyyy, HH:mm').format(DateTime.now());
+
+      // Persiapan Top 3
+      final topParticipants = currentLeaderboard.take(3).toList();
+      LeaderboardItem? rank1 = topParticipants.isNotEmpty ? topParticipants[0] : null;
+      LeaderboardItem? rank2 = topParticipants.length > 1 ? topParticipants[1] : null;
+      LeaderboardItem? rank3 = topParticipants.length > 2 ? topParticipants[2] : null;
+
+      // --- MENGUMPULKAN DATA UNTUK HEADER LAPORAN ---
+      String academicYear = currentExam?.academicYear ?? '-';
+      String semester = currentExam?.semester ?? '-';
+      String category = currentExam?.category ?? '-';
+      String duration = '${currentExam?.durationMinutes ?? 0} Menit';
+      String kkm = '${currentExam?.passingGrade ?? 0}';
+      String code = (currentExam?.code != null && currentExam!.code!.isNotEmpty) ? currentExam.code! : '-';
+
+      // Cari waktu mulai paling awal (Earliest Schedule)
+      DateTime? earliestStart;
+      if (currentExam != null && currentExam.classSchedules.isNotEmpty) {
+        for (var schedule in currentExam.classSchedules.values) {
+          if (earliestStart == null || schedule.start.isBefore(earliestStart)) {
+            earliestStart = schedule.start;
+          }
+        }
+      }
+      String dateStr = earliestStart != null ? DateFormat('dd MMMM yyyy, HH:mm').format(earliestStart) : '-';
+
+      // Mapping ID Kelas ke Nama Kelas
+      List<String> assignedClassNames = [];
+      if (currentExam != null) {
+        for (var classId in currentExam.assignedClassIds) {
+          assignedClassNames.add(getClassName(classId));
+        }
+      }
+      assignedClassNames.sort((a, b) => a.compareTo(b));
+      String classesStr = assignedClassNames.isNotEmpty ? assignedClassNames.join(', ') : '-';
+
+      // --- BUILD PDF DOCUMENT ---
+      doc.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(32),
+          footer: (pw.Context context) {
+            return pw.Container(
+              alignment: pw.Alignment.centerRight,
+              margin: const pw.EdgeInsets.only(top: 16),
+              child: pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  pw.Text('Dicetak pada: $timestamp', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey)),
+                  pw.Text('Halaman ${context.pageNumber} dari ${context.pagesCount}', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey)),
+                ],
+              ),
+            );
+          },
+          build: (pw.Context context) {
+            return [
+              // ==========================================
+              // HEADER LAPORAN (Hanya 1x di atas halaman pertama)
+              // ==========================================
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.center,
+                children: [
+                  pw.Text('LAPORAN PERINGKAT HASIL UJIAN', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, letterSpacing: 1.0)),
+                  pw.SizedBox(height: 4),
+                  pw.Text(
+                    examTitle.toUpperCase(),
+                    style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold, color: PdfColors.black),
+                  ),
+                  pw.SizedBox(height: 8),
+
+                  pw.Divider(thickness: 1.5, color: PdfColors.black, height: 0),
+                  pw.SizedBox(height: 1.5),
+                  pw.Divider(thickness: 0.5, color: PdfColors.black, height: 0),
+
+                  pw.SizedBox(height: 12),
+                ],
+              ),
+
+              // ==========================================
+              // INFO UJIAN GRID
+              // ==========================================
+              pw.Row(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Expanded(
+                    child: pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        _buildHeaderDetailRow('Kode Ujian', code),
+                        _buildHeaderDetailRow('Kategori', category),
+                        _buildHeaderDetailRow('T.A / Semester', '$academicYear / $semester'),
+                      ],
+                    ),
+                  ),
+                  pw.SizedBox(width: 16),
+                  pw.Expanded(
+                    child: pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        _buildHeaderDetailRow('Waktu Mulai', dateStr),
+                        _buildHeaderDetailRow('Durasi / KKM', '$duration  |  KKM: $kkm'),
+                        _buildHeaderDetailRow('Daftar Kelas', classesStr),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              pw.SizedBox(height: 24),
+
+              // ==========================================
+              // PODIUM TOP 3
+              // ==========================================
+              if (topParticipants.isNotEmpty)
+                pw.Container(
+                  margin: const pw.EdgeInsets.only(bottom: 32),
+                  child: pw.Row(
+                    crossAxisAlignment: pw.CrossAxisAlignment.end,
+                    mainAxisAlignment: pw.MainAxisAlignment.center,
+                    children: [
+                      if (rank2 != null) _buildPdfPodiumPillar(rank2, 2, PdfColor.fromHex('#9E9E9E'), 90),
+                      if (rank2 != null) pw.SizedBox(width: 8),
+                      if (rank1 != null) _buildPdfPodiumPillar(rank1, 1, PdfColor.fromHex('#F4C430'), 130),
+                      if (rank3 != null) pw.SizedBox(width: 8),
+                      if (rank3 != null) _buildPdfPodiumPillar(rank3, 3, PdfColor.fromHex('#CD7F32'), 60),
+                    ],
+                  ),
+                ),
+
+              pw.Text(
+                'DETAIL HASIL UJIAN KESELURUHAN',
+                style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: PdfColors.black),
+              ),
+              pw.SizedBox(height: 8),
+
+              // ==========================================
+              // TABEL PERINGKAT
+              // ==========================================
+              pw.TableHelper.fromTextArray(
+                headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9, color: PdfColors.white),
+                cellPadding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+                headerPadding: const pw.EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+                headerDecoration: const pw.BoxDecoration(color: PdfColors.blueGrey900),
+                cellStyle: const pw.TextStyle(fontSize: 9),
+                cellAlignment: pw.Alignment.center,
+                headerAlignment: pw.Alignment.center,
+                columnWidths: {
+                  0: const pw.FixedColumnWidth(25),
+                  1: const pw.FlexColumnWidth(2.5),
+                  2: const pw.FlexColumnWidth(1.2),
+                  3: const pw.FlexColumnWidth(1.2),
+                  4: const pw.FlexColumnWidth(1.2),
+                  5: const pw.FlexColumnWidth(1.0),
+                  6: const pw.FlexColumnWidth(1.2),
+                  7: const pw.FlexColumnWidth(1.0),
+                },
+                // Hader Nilai diubah menjadi "Nilai (%)"
+                headers: ['#', 'Nama Siswa', 'Kelas', 'Mulai', 'Selesai', 'Durasi', 'Pelanggaran', 'Nilai (%)'],
+                data: List<List<dynamic>>.generate(currentLeaderboard.length, (index) {
+                  final item = currentLeaderboard[index];
+                  final result = item.result;
+
+                  String startTime = result.startAt != null ? DateFormat('HH:mm').format(result.startAt!.toDate()) : '-';
+                  String finishTime = result.finishAt != null ? DateFormat('HH:mm').format(result.finishAt!.toDate()) : '-';
+                  String duration = "${(result.timeSpentSeconds / 60).toStringAsFixed(0)}m ${result.timeSpentSeconds % 60}s";
+                  int suspicious = result.suspiciousAttempts + (result.aiSuspiciousAttempts ?? 0);
+
+                  // Menghapus trailing .0 jika nilai bulat persis, jika tidak biarkan 1 desimal.
+                  String formattedMark = result.markPercentage % 1 == 0 ? result.markPercentage.toInt().toString() : result.markPercentage.toStringAsFixed(1);
+
+                  return [
+                    '${item.rank}',
+                    result.studentName.isNotEmpty ? result.studentName : 'Unknown',
+                    result.classroomName.isNotEmpty ? result.classroomName : getClassName(result.classroomId),
+                    startTime,
+                    finishTime,
+                    duration,
+                    suspicious > 0
+                        ? pw.Text(
+                            '$suspicious Kali',
+                            style: pw.TextStyle(color: PdfColors.red700, fontWeight: pw.FontWeight.bold, fontSize: 9),
+                          )
+                        : 'Aman',
+                    // Hapus string '%' dari konten baris
+                    pw.Text(formattedMark, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9)),
+                  ];
+                }),
+              ),
+            ];
+          },
+        ),
+      );
+
+      await Printing.layoutPdf(
+        onLayout: (PdfPageFormat format) async => doc.save(),
+        name: 'Leaderboard_${examTitle.replaceAll(' ', '_')}',
+      );
+    } catch (e) {
+      if (context.mounted) AppSnackbar.error(context, "Gagal mencetak Leaderboard PDF: $e");
+    } finally {
+      isPrinting.value = false;
+    }
+  }
+
+  pw.Widget _buildHeaderDetailRow(String label, String value) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.only(bottom: 4),
+      child: pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.SizedBox(
+            width: 80,
+            child: pw.Text(
+              label,
+              style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: PdfColors.black),
+            ),
+          ),
+          pw.Text(' : ', style: const pw.TextStyle(fontSize: 9, color: PdfColors.black)),
+          pw.Expanded(
+            child: pw.Text(value, style: const pw.TextStyle(fontSize: 9, color: PdfColors.black)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  pw.Widget _buildPdfPodiumPillar(LeaderboardItem item, int rank, PdfColor color, double height) {
+    final double fixedWidth = rank == 1 ? 90.0 : 75.0;
+    final String name = item.result.studentName.isNotEmpty ? item.result.studentName.split(' ').first : 'User';
+
+    final PdfColor colorSoft = PdfColor(color.red, color.green, color.blue, 0.2);
+    final PdfColor colorBorder = PdfColor(color.red, color.green, color.blue, 0.5);
+
+    String formattedMark = item.result.markPercentage % 1 == 0 ? item.result.markPercentage.toInt().toString() : item.result.markPercentage.toStringAsFixed(1);
+
+    return pw.Column(
+      mainAxisAlignment: pw.MainAxisAlignment.end,
+      children: [
+        pw.Container(
+          width: 40,
+          height: 40,
+          decoration: pw.BoxDecoration(
+            shape: pw.BoxShape.circle,
+            color: PdfColors.white,
+            border: pw.Border.all(color: color, width: 2),
+          ),
+          alignment: pw.Alignment.center,
+          child: pw.Text(
+            AppHelper.getInitials(name),
+            style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: color, fontSize: 16),
+          ),
+        ),
+        pw.SizedBox(height: 8),
+
+        pw.Text(
+          name,
+          style: pw.TextStyle(fontSize: rank == 1 ? 12 : 10, fontWeight: pw.FontWeight.bold),
+          maxLines: 1,
+        ),
+        pw.SizedBox(height: 2),
+        pw.Text(
+          formattedMark,
+          style: pw.TextStyle(fontSize: rank == 1 ? 12 : 10, fontWeight: pw.FontWeight.bold, color: color),
+        ),
+        pw.SizedBox(height: 8),
+
+        pw.Container(
+          width: fixedWidth,
+          height: height,
+          decoration: pw.BoxDecoration(
+            color: colorSoft,
+            border: pw.Border(
+              top: pw.BorderSide(color: color, width: 3),
+              left: pw.BorderSide(color: colorBorder, width: 1),
+              right: pw.BorderSide(color: colorBorder, width: 1),
+            ),
+          ),
+          alignment: pw.Alignment.center,
+          child: pw.Text(
+            '$rank',
+            style: pw.TextStyle(
+              fontSize: rank == 1 ? 36 : 24,
+              fontWeight: pw.FontWeight.bold,
+              color: color,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

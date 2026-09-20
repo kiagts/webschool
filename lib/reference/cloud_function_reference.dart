@@ -51,6 +51,9 @@ HttpsCallable verifyOfflinePayment = FirebaseFunctions.instanceFor(region: regio
 HttpsCallable globalMidtransCreateTransactionRequest = FirebaseFunctions.instanceFor(region: region).httpsCallable('globalMidtransCreateTransactionRequest');
 HttpsCallable globalVerifyAndFinalizeMidtransPayment = FirebaseFunctions.instanceFor(region: region).httpsCallable('globalVerifyAndFinalizeMidtransPayment');
 
+//Ewallets
+HttpsCallable globalEwalletPayTransactionRequest = FirebaseFunctions.instanceFor(region: region).httpsCallable('globalEwalletPayTransactionRequest');
+
 // GLOBAL BANK TRANSFER (Manual)
 HttpsCallable globalBankTransferSubmitPayment = FirebaseFunctions.instanceFor(region: region).httpsCallable('globalBankTransferSubmitPayment');
 HttpsCallable globalApproveBankTransfer = FirebaseFunctions.instanceFor(region: region).httpsCallable('globalApproveBankTransfer');

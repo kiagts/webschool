@@ -22,7 +22,7 @@ class ExamLeaderboardSection extends StatefulWidget {
 }
 
 class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
-  // 🔹 PERBAIKAN: Menghapus BoxShadow untuk mencegah bug shader CanvasKit di Web
+  // 🔹 Menghapus BoxShadow untuk mencegah bug shader CanvasKit di Web
   BoxDecoration _mainSectionDecoration(BuildContext context) {
     return BoxDecoration(
       color: Theme.of(context).cardColor,
@@ -31,7 +31,6 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
         color: Theme.of(context).dividerColor.withOpacity(0.05),
         width: 1,
       ),
-      // Efek shadow dihapus, diganti dengan border agar aman di WebGL
     );
   }
 
@@ -56,6 +55,8 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
       if (allItems.isEmpty) return const SizedBox.shrink();
 
       final currentUser = widget.controller.userController.userData.value;
+      final isAdmin = currentUser?.role == 'admin'; // Cek apakah role adalah admin
+
       final podiumItems = allItems.take(3).toList();
       final restOfTop10 = allItems.skip(3).take(7).toList();
 
@@ -68,6 +69,9 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // ==========================================
+          // HEADER SECTION DENGAN TOMBOL PRINT
+          // ==========================================
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -97,13 +101,44 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
                   ),
                 ],
               ),
-              Text(
-                AppHelper.translate("top_10"),
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: Theme.of(context).disabledColor,
-                ),
+
+              // Kumpulan Tombol Kanan & Label Top 10
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    AppHelper.translate("top_10"),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: Theme.of(context).disabledColor,
+                    ),
+                  ),
+                  // TOMBOL CETAK PDF (Hanya tampil untuk ADMIN)
+                  if (isAdmin && allItems.isNotEmpty) ...[
+                    const SizedBox(width: 12),
+                    SizedBox(
+                      height: 36,
+                      width: 36,
+                      child: IconButton(
+                        tooltip: "Cetak Leaderboard ke PDF",
+                        icon: const Icon(Remix.printer_line, size: 18),
+                        color: Theme.of(context).primaryColor,
+                        style: IconButton.styleFrom(
+                          backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          padding: EdgeInsets.zero,
+                        ),
+                        onPressed: () {
+                          final title = widget.controller.exam.value?.title ?? 'Peringkat Ujian';
+                          widget.controller.printLeaderboardPdf(context, title, allItems);
+                        },
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ],
           ),
@@ -227,7 +262,6 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: Theme.of(context).cardColor,
-                  // 🔹 PERBAIKAN: BoxShadow dihapus sepenuhnya. Menggunakan Border lebih tebal untuk penekanan.
                   border: Border.all(color: color.withOpacity(0.8), width: 3),
                 ),
                 child: Padding(
@@ -250,7 +284,6 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
                   decoration: BoxDecoration(
                     color: color,
                     borderRadius: BorderRadius.circular(12),
-                    // 🔹 PERBAIKAN: BoxShadow dihapus di sini juga
                   ),
                   child: Text(
                     '$rank',
@@ -291,7 +324,6 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
             height: height,
             child: Stack(
               children: [
-                // 🔹 PERBAIKAN: Menggunakan CustomPaint langsung tanpa efek Blur yang berat
                 CustomPaint(
                   size: Size(fixedWidth, height),
                   painter: _SoftPodiumPainter(color: color, isDark: Theme.of(context).brightness == Brightness.dark),
@@ -305,7 +337,6 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
                         fontSize: rank == 1 ? 56 : 42,
                         fontWeight: FontWeight.w900,
                         color: Colors.white.withOpacity(0.9),
-                        // 🔹 Shadow pada text aman di WebGL
                         shadows: [Shadow(color: Colors.black.withOpacity(0.1), blurRadius: 10, offset: const Offset(0, 2))],
                       ),
                     ),
@@ -341,10 +372,10 @@ class _ExamLeaderboardSectionState extends State<ExamLeaderboardSection> {
           margin: const EdgeInsets.symmetric(vertical: 2),
           decoration: isMe
               ? BoxDecoration(
-            color: Theme.of(context).primaryColor.withOpacity(0.06),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.15)),
-          )
+                  color: Theme.of(context).primaryColor.withOpacity(0.06),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.15)),
+                )
               : null,
           child: Row(
             children: [

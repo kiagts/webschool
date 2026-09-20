@@ -33,50 +33,41 @@ class UserSubscriptionController extends GetxController {
   Future<void> fetchData() async {
     isLoading.value = true;
 
-    // 1. Ambil data langganan menggunakan ID relasi dari UserModel
-    await _fetchActiveSubscription();
+    // 🔹 1. Refresh data UserModel terbaru dari Firestore
+    final userController = Get.find<UserController>();
+    await userController.initData();
 
-    // 2. Ambil Daftar Paket
+    // 🔹 2. Ambil data langganan langsung dari UserModel (Instan di memori)
+    _fetchActiveSubscription();
+
+    // 🔹 3. Ambil Daftar Paket
     await _fetchPackages();
 
-    // 3. Ambil Transaksi Awal
+    // 🔹 4. Ambil Riwayat Transaksi
     await _fetchInitialTransactions();
 
     isLoading.value = false;
   }
 
-  /// Mengambil detail langganan berdasarkan relasi ID dari UserModel
-  Future<void> _fetchActiveSubscription() async {
+  /// 🔹 Mengambil detail langganan langsung dari UserModel (Tanpa query ke koleksi Firestore)
+  void _fetchActiveSubscription() {
     final userController = Get.find<UserController>();
     final user = userController.userData.value;
 
     if (user == null) return;
 
-    // Cek apakah user memiliki relasi ID subscription yang aktif
-    if (user.activeSubscriptionId != null && user.activeSubscriptionId!.isNotEmpty) {
-      try {
-        // Direct document fetch (Sangat efisien & hemat cost)
-        final doc = await dbRefs.globalUserSubscriptionsRef.doc(user.activeSubscriptionId).get();
-
-        if (doc.exists) {
-          subscriptionData.value = UserSubscriptionModel.fromFirestore(doc);
-          return; // Berhenti jika berhasil fetch dokumen asli
-        }
-      } catch (e) {
-        debugPrint("❌ Error fetching active subscription document: $e");
-      }
-    }
-
-    // FALLBACK: Jika tidak ada ID relasi (atau error jaringan), buat data secara lokal (Free/Cache)[cite: 13]
     final isPremium = user.isPremiumActive;
+    final subDetails = user.subscriptionDetails;
 
     subscriptionData.value = UserSubscriptionModel(
-      id: 'local_cache',
+      id: user.activeSubscriptionId ?? 'user_model_sub',
       userId: user.id ?? '',
-      packageName: user.subscriptionDetails?.packageName ?? (isPremium ? 'Premium Plan' : 'Free Plan'),
+      schoolId: user.schoolId, // 🔹 Otomatis dari user.schoolId
+      packageId: subDetails?.packageId, // 🔹 ID Paket langsung dari UserModel
+      packageName: subDetails?.packageName ?? (isPremium ? 'Premium Plan' : 'Free Plan'),
       tier: user.subscriptionTier,
       status: isPremium ? SubscriptionStatus.active : SubscriptionStatus.expired,
-      currentPeriodStart: user.subscriptionDetails?.startDate ?? Timestamp.now(),
+      currentPeriodStart: subDetails?.startDate ?? Timestamp.now(),
       currentPeriodEnd: user.subscriptionEndDate ?? Timestamp.now(),
       grantedBy: 'system',
       createdAt: Timestamp.now(),
@@ -92,7 +83,7 @@ class UserSubscriptionController extends GetxController {
       final freeTier = PackageModel(
         id: 'free',
         name: 'Free Tier',
-        description: 'Basic access to essential features',
+        description: 'Akses dasar ke fitur-fitur esensial',
         price: 0.0,
         discountPrice: 0.0,
         durationDays: 0,

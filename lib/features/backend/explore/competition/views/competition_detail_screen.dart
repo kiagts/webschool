@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/config/themes/app_theme.dart';
+import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_stage_model.dart';
 import 'package:skulhub/models/marketplace/competition/public_competition_model.dart';
@@ -208,15 +209,24 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
         );
       }),
       actions: [
-        IconButton(
-          onPressed: () => AppRoutes.pushScreen(
-            context: context,
-            child: CompetitionParticipantManagementScreen(
-              competitionId: widget.competitionId,
+        Obx(() {
+          final comp = controller.competition.value;
+          final currentUserId = Get.isRegistered<UserController>() ? Get.find<UserController>().userData.value?.id : null;
+
+          final bool isAdmin = comp?.isUserAdmin(currentUserId) ?? false;
+          if (!isAdmin) return const SizedBox.shrink();
+
+          return IconButton(
+            onPressed: () => AppRoutes.pushScreen(
+              context: context,
+              child: CompetitionParticipantManagementScreen(
+                competitionId: widget.competitionId,
+              ),
             ),
-          ),
-          icon: Icon(Remix.group_line, size: 20, color: _textSub),
-        ),
+            icon: Icon(Remix.group_line, size: 20, color: _textSub),
+            tooltip: 'Kelola Peserta',
+          );
+        }),
         IconButton(
           onPressed: _shareEvent,
           icon: Icon(Remix.share_line, size: 20, color: _textSub),

@@ -11,6 +11,7 @@ import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/models/finance/global_checkout_payload.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 
+import '../views/global_ewallet_payment_screen.dart';
 import '../views/global_midtrans_payment_screen.dart';
 
 class GlobalCheckoutController extends GetxController {
@@ -135,23 +136,11 @@ class GlobalCheckoutController extends GetxController {
         break;
 
       case 'e_wallet':
-        // =====================================================================
-        // 2. E-WALLET PAYMENT (MODULAR - SIAP DIHUBUNGKAN)
-        // =====================================================================
-        /*
         AppRoutes.pushGlobalScreen(
           child: GlobalEwalletPaymentScreen(
             payload: payload,
             orderId: orderId,
             userWallet: userWallet.value,
-          ),
-        );
-        */
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Metode E-Wallet sedang dalam pemeliharaan/pengembangan."),
-            backgroundColor: Colors.orange,
-            behavior: SnackBarBehavior.floating,
           ),
         );
         break;

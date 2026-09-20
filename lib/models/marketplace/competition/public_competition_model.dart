@@ -6,7 +6,8 @@ enum CompetitionStatus { registration, draft, published, completed, cancelled }
 
 class PublicCompetitionModel {
   final String? id;
-  final String? userId;
+  final String? userId; // Creator / Pemilik Utama
+  final List<String>? adminIds; // 🔹 Daftar User ID yang menjadi Admin / Panitia
   final String? title;
   final String? description;
   final String? bannerImage;
@@ -26,7 +27,7 @@ class PublicCompetitionModel {
   final int? aliveParticipants;
   final int? currentActiveStage;
 
-  // 🔹 Ubah tipe data menjadi CompetitionStatus
+  // 🔹 Status kompetisi menggunakan Enum
   final CompetitionStatus? status;
 
   final Timestamp? createdAt;
@@ -36,6 +37,7 @@ class PublicCompetitionModel {
   PublicCompetitionModel({
     this.id,
     this.userId,
+    this.adminIds = const [], // 🔹 Default list kosong
     this.title,
     this.description,
     this.bannerImage,
@@ -54,12 +56,18 @@ class PublicCompetitionModel {
     this.totalRegistered = 0,
     this.aliveParticipants = 0,
     this.currentActiveStage = 0,
-    // 🔹 Default value menggunakan Enum
     this.status = CompetitionStatus.registration,
     this.createdAt,
     this.updatedAt,
     this.searchIndex,
   });
+
+  /// 🔹 Helper praktis untuk mengecek apakah user adalah admin atau pembuat kompetisi
+  bool isUserAdmin(String? currentUserId) {
+    if (currentUserId == null || currentUserId.isEmpty) return false;
+    if (userId == currentUserId) return true; // Creator otomatis adalah admin
+    return adminIds?.contains(currentUserId) ?? false;
+  }
 
   factory PublicCompetitionModel.fromFirestore(DocumentSnapshot document) {
     Map<String, dynamic> data = document.exists ? document.data() as Map<String, dynamic> : {};
@@ -74,6 +82,8 @@ class PublicCompetitionModel {
     return PublicCompetitionModel(
       id: data['id'] as String? ?? document.id,
       userId: data['user_id'] as String?,
+      // 🔹 Parsing admin_ids dengan fallback ke adminIds jika ada
+      adminIds: (data['admin_ids'] as List?)?.map((e) => e.toString()).toList() ?? (data['adminIds'] as List?)?.map((e) => e.toString()).toList() ?? [],
       title: data['title'] as String?,
       description: data['description'] as String?,
       bannerImage: data['banner_image'] as String?,
@@ -93,7 +103,7 @@ class PublicCompetitionModel {
       aliveParticipants: data['alive_participants'] as int? ?? 0,
       currentActiveStage: data['current_active_stage'] as int? ?? 0,
 
-      // 🔹 Gunakan static helper untuk parsing dari Firestore
+      // 🔹 Parsing Enum Status
       status: competitionStatusEnum(data['status'] as String?) ?? CompetitionStatus.registration,
 
       createdAt: safeTimestamp(data['created_at']),
@@ -106,6 +116,7 @@ class PublicCompetitionModel {
     final Map<String, dynamic> jsonMap = {
       'id': id,
       'user_id': userId,
+      'admin_ids': adminIds ?? [], // 🔹 Simpan list adminIds ke Firestore
       'title': title,
       'description': description,
       'banner_image': bannerImage,
@@ -125,7 +136,7 @@ class PublicCompetitionModel {
       'alive_participants': aliveParticipants,
       'current_active_stage': currentActiveStage,
 
-      // 🔹 Gunakan static helper untuk convert ke String sebelum disimpan
+      // 🔹 Konversi Enum ke String
       'status': competitionStatusString(status),
 
       'created_at': createdAt ?? FieldValue.serverTimestamp(),
@@ -139,6 +150,7 @@ class PublicCompetitionModel {
   PublicCompetitionModel copyWith({
     String? id,
     String? userId,
+    List<String>? adminIds, // 🔹 Parameter copyWith untuk adminIds
     String? title,
     String? description,
     String? bannerImage,
@@ -157,7 +169,7 @@ class PublicCompetitionModel {
     int? totalRegistered,
     int? aliveParticipants,
     int? currentActiveStage,
-    CompetitionStatus? status, // 🔹 Sesuaikan tipe parameter copyWith
+    CompetitionStatus? status,
     Timestamp? createdAt,
     Timestamp? updatedAt,
     List? searchIndex,
@@ -165,6 +177,7 @@ class PublicCompetitionModel {
     return PublicCompetitionModel(
       id: id ?? this.id,
       userId: userId ?? this.userId,
+      adminIds: adminIds ?? this.adminIds, // 🔹 Terapkan update adminIds
       title: title ?? this.title,
       description: description ?? this.description,
       bannerImage: bannerImage ?? this.bannerImage,
@@ -183,14 +196,14 @@ class PublicCompetitionModel {
       totalRegistered: totalRegistered ?? this.totalRegistered,
       aliveParticipants: aliveParticipants ?? this.aliveParticipants,
       currentActiveStage: currentActiveStage ?? this.currentActiveStage,
-      status: status ?? this.status, // 🔹 Terapkan update status
+      status: status ?? this.status,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       searchIndex: searchIndex ?? this.searchIndex,
     );
   }
 
-  // 🔹 Static helper functions yang terhubung ke EnumHelper
+  // 🔹 Static helper functions terhubung ke EnumHelper
   static CompetitionStatus? competitionStatusEnum(String? value) => EnumHelper.mapStringKey(CompetitionStatus.values)[value];
   static String? competitionStatusString(CompetitionStatus? value) => EnumHelper.mapEnumKey(CompetitionStatus.values)[value];
 }

@@ -9,6 +9,7 @@ import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_stage_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_team_model.dart';
+import 'package:skulhub/models/marketplace/competition/public_competition_model.dart';
 import 'package:skulhub/models/marketplace/competition/stage_room_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_stage_result_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
@@ -29,6 +30,16 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
 
   final stage = Rxn<CompetitionStageModel>();
   final currentParticipant = Rxn<CompetitionParticipantModel>();
+
+  // 🔹 Observables kompetisi induk & helper isCurrentUserAdmin
+  final competition = Rxn<PublicCompetitionModel>();
+  StreamSubscription? _competitionSub;
+
+  bool get isCurrentUserAdmin {
+    final currentUserId = userId;
+    if (currentUserId == null || currentUserId.isEmpty) return false;
+    return competition.value?.isUserAdmin(currentUserId) ?? false;
+  }
 
   final currentStageResult = Rxn<CompetitionStageResultModel>();
 
@@ -98,6 +109,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
   void onClose() {
     WidgetsBinding.instance.removeObserver(this);
     _stageSub?.cancel();
+    _competitionSub?.cancel(); // 🔹 Batalkan subscription kompetisi
     _participantSub?.cancel();
     _teamStatusSub?.cancel();
     _roomStatusSub?.cancel();
@@ -129,15 +141,13 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
       debugPrint('Error fetching initial stage detail: $e');
     }
 
-    // 2. Jalankan listener untuk pembaruan realtime selanjutnya
+    // 2. Jalankan listener untuk pembaruan realtime
     _listenToStageDetail();
-
-    // 3. Jalankan listener lainnya
+    _listenToCompetition(); // 🔹 Dengarkan data kompetisi induk
     _listenToCurrentParticipant();
     _listenToCombatantsData();
     _listenToResultStatus();
 
-    // 4. Matikan loading. Sekarang stage.value dipastikan tidak null (jika data memang ada)
     isLoading.value = false;
   }
 
@@ -148,6 +158,17 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
     } catch (e) {
       currentTime.value = DateTime.now();
     }
+  }
+
+  void _listenToCompetition() {
+    _competitionSub?.cancel();
+    _competitionSub = dbRefs.publicCompetitionRef.doc(competitionId).snapshots().listen((doc) {
+      if (doc.exists) {
+        competition.value = PublicCompetitionModel.fromFirestore(doc);
+      } else {
+        competition.value = null;
+      }
+    }, onError: (e) => debugPrint('Error listening to competition: $e'));
   }
 
   void _listenToStageDetail() {
@@ -1609,7 +1630,6 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
             'isPassed': false,
           });
         } else {
-          // 🔹 PERBAIKAN: Menggunakan Model sesuai saran Anda yang lebih Clean & Type-Safe
           final resultModel = CompetitionStageResultModel.fromFirestore(resultSnap);
           final currentResultStatus = resultModel.status;
 

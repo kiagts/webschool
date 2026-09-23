@@ -1117,7 +1117,6 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: (item.mcqOptions ?? []).map((opt) {
                               final isCorrect = item.mcqAnswers?.contains(opt.id) ?? false;
-                              final String letter = String.fromCharCode(65 + (item.mcqOptions?.indexOf(opt) ?? 0));
                               return Container(
                                 margin: const EdgeInsets.only(bottom: 8),
                                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
@@ -1129,11 +1128,6 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
-                                      '$letter.',
-                                      style: TextStyle(fontWeight: FontWeight.bold, color: isCorrect ? _successSoft : Colors.grey.shade500),
-                                    ),
-                                    const SizedBox(width: 12),
                                     Expanded(
                                       child: MarkdownBody(
                                         data: opt.text ?? '',

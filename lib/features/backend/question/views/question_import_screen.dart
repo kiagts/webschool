@@ -537,10 +537,8 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                                         Column(
                                           crossAxisAlignment: CrossAxisAlignment.stretch,
                                           children: q.mcqOptions!.asMap().entries.map((entry) {
-                                            int optIndex = entry.key;
                                             var opt = entry.value;
                                             bool isCorrect = q.mcqAnswers?.contains(opt.id) ?? false;
-                                            String letter = String.fromCharCode(65 + optIndex);
 
                                             return InkWell(
                                               onTap: () => controller.toggleMcqAnswer(index, opt.id!),
@@ -563,15 +561,6 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                                                       isMultiple ? (isCorrect ? Icons.check_box : Icons.check_box_outline_blank) : (isCorrect ? Icons.radio_button_checked : Icons.radio_button_off),
                                                       color: isCorrect ? Colors.green.shade700 : Colors.grey.shade400,
                                                       size: 20,
-                                                    ),
-                                                    const SizedBox(width: 10),
-                                                    Text(
-                                                      '$letter.',
-                                                      style: TextStyle(
-                                                        fontWeight: FontWeight.bold,
-                                                        color: isCorrect ? Colors.green.shade800 : Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
-                                                        fontSize: 13,
-                                                      ),
                                                     ),
                                                     const SizedBox(width: 10),
                                                     Expanded(

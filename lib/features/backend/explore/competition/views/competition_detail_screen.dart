@@ -90,7 +90,14 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
     if (comp == null) return;
     final url = '${AppHelper.getFullDomainSchema()}/explore/competition?id=${widget.competitionId}';
     final subject = comp.title ?? 'Join this competition!';
-    await Share.share('Check out this amazing event: $subject\n$url', subject: subject);
+    await SharePlus.instance.share(
+      ShareParams(
+        title: comp.title,
+        subject: subject,
+        uri: Uri.tryParse(url),
+        text: comp.description,
+      ),
+    );
   }
 
   @override

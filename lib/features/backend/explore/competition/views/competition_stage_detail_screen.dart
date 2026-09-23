@@ -128,7 +128,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
                         onPressed: () => Navigator.pop(context),
-                        child: Text(AppHelper.translate("acknowledge"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                        child: Text(AppHelper.translate("acknowledge"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                       ),
                     ),
                   ],
@@ -194,6 +194,9 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
             final stage = controller.stage.value;
             if (stage == null) return const SizedBox.shrink();
 
+            // 🔹 Evaluasi hak akses Admin secara reaktif dari Controller
+            final isAdmin = controller.isCurrentUserAdmin;
+
             return PopupMenuButton<String>(
               icon: Icon(Remix.more_2_fill, color: _textMain),
               color: _cardBg,
@@ -227,58 +230,63 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                 }
               },
               itemBuilder: (context) => [
+                // 1. Menu Live Stream (Bisa diakses oleh semua pengguna)
                 PopupMenuItem(
                   value: 'stream',
                   child: Row(
                     children: [
-                      Icon(Remix.tv_2_line, size: 16),
-                      SizedBox(width: 12),
-                      Text(AppHelper.translate("live_stream"), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                      const Icon(Remix.tv_2_line, size: 16),
+                      const SizedBox(width: 12),
+                      Text(AppHelper.translate("live_stream"), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
                     ],
                   ),
                 ),
-                PopupMenuItem(
-                  value: 'monitor',
-                  child: Row(
-                    children: [
-                      Icon(Remix.dashboard_line, size: 16),
-                      SizedBox(width: 12),
-                      Text(AppHelper.translate("monitor_stage"), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
-                    ],
-                  ),
-                ),
-                PopupMenuItem(
-                  value: 'participant',
-                  child: Row(
-                    children: [
-                      Icon(Remix.user_settings_line, size: 16),
-                      SizedBox(width: 12),
-                      Text(AppHelper.translate("manage_participants"), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
-                    ],
-                  ),
-                ),
-                if (stage.isTeamBased == true)
+
+                // 🔹 2. Menu Manajemen (Hanya muncul jika user adalah admin / pemilik kompetisi)
+                if (isAdmin) ...[
                   PopupMenuItem(
-                    value: 'team',
+                    value: 'monitor',
                     child: Row(
                       children: [
-                        Icon(Remix.team_line, size: 16),
-                        SizedBox(width: 12),
-                        Text(AppHelper.translate("manage_teams"), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                        const Icon(Remix.dashboard_line, size: 16),
+                        const SizedBox(width: 12),
+                        Text(AppHelper.translate("monitor_stage"), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
                       ],
                     ),
                   ),
-                if (stage.isMultiplayer == true)
                   PopupMenuItem(
-                    value: 'arena',
+                    value: 'participant',
                     child: Row(
                       children: [
-                        Icon(Remix.radar_line, size: 16),
-                        SizedBox(width: 12),
-                        Text(AppHelper.translate("manage_arenas"), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                        const Icon(Remix.user_settings_line, size: 16),
+                        const SizedBox(width: 12),
+                        Text(AppHelper.translate("manage_participants"), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
                       ],
                     ),
                   ),
+                  if (stage.isTeamBased == true)
+                    PopupMenuItem(
+                      value: 'team',
+                      child: Row(
+                        children: [
+                          const Icon(Remix.team_line, size: 16),
+                          const SizedBox(width: 12),
+                          Text(AppHelper.translate("manage_teams"), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                        ],
+                      ),
+                    ),
+                  if (stage.isMultiplayer == true)
+                    PopupMenuItem(
+                      value: 'arena',
+                      child: Row(
+                        children: [
+                          const Icon(Remix.radar_line, size: 16),
+                          const SizedBox(width: 12),
+                          Text(AppHelper.translate("manage_arenas"), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                        ],
+                      ),
+                    ),
+                ],
               ],
             );
           }),
@@ -286,7 +294,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
       ),
       body: Obx(() {
         if (controller.isLoading.value) return const Center(child: LoadingAnimationWidget());
-        if (controller.stage.value == null) return Center(child: Text(AppHelper.translate("stage_data_corrupted"), style: TextStyle(fontSize: 13)));
+        if (controller.stage.value == null) return Center(child: Text(AppHelper.translate("stage_data_corrupted"), style: const TextStyle(fontSize: 13)));
 
         return Align(
           alignment: Alignment.topCenter,
@@ -531,7 +539,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                               ),
                             );
                           },
-                          child: Text(AppHelper.translate("join_arena"), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                          child: Text(AppHelper.translate("join_arena"), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
                         )
                     else
                       Icon(Remix.lock_2_fill, color: Theme.of(context).disabledColor, size: 20),
@@ -826,7 +834,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                             ),
                           );
                         },
-                        child: Text(AppHelper.translate("join_squad"), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                        child: Text(AppHelper.translate("join_squad"), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
                       )
                     else
                       Icon(Remix.lock_2_fill, color: Theme.of(context).disabledColor, size: 20),
@@ -1527,7 +1535,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                     decoration: BoxDecoration(color: primaryColor, borderRadius: BorderRadius.circular(4)),
                     child: Text(
                       AppHelper.translate("you_caps"),
-                      style: TextStyle(fontSize: 8, fontWeight: FontWeight.w700, color: Colors.white),
+                      style: const TextStyle(fontSize: 8, fontWeight: FontWeight.w700, color: Colors.white),
                     ),
                   ),
                 ],

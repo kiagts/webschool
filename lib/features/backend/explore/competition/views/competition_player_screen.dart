@@ -25,7 +25,7 @@ import '../helpers/proctoring_helper.dart';
 import '../controllers/competition_player_controller.dart';
 
 // ==========================================
-// 🔹 BOUNDING BOX PAINTER[cite: 11]
+// 🔹 BOUNDING BOX PAINTER
 // ==========================================
 class BoundingBoxPainter extends CustomPainter {
   final List<DetectionResult> detections;
@@ -84,7 +84,7 @@ class CompetitionPlayerScreen extends StatefulWidget {
 class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with WidgetsBindingObserver {
   late final CompetitionPlayerController controller;
 
-  // 🔹 PROCTORING STATES[cite: 11]
+  // 🔹 PROCTORING STATES
   final ScreenshotController screenshotController = ScreenshotController();
   ProctoringHelper? _proctoringHelper;
   CameraController? _cameraController;
@@ -110,7 +110,7 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
   @override
   void initState() {
     super.initState();
-    _noScreenshot.screenshotOff(); // Disable screenshot system-wide[cite: 11]
+    _noScreenshot.screenshotOff();
     WidgetsBinding.instance.addObserver(this);
 
     controller = Get.put(
@@ -118,7 +118,6 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
       tag: widget.stageId,
     );
 
-    // Initial Camera Pos
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final double screenWidth = MediaQuery.of(context).size.width;
       final double topPadding = MediaQuery.of(context).padding.top;
@@ -132,9 +131,6 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
     });
   }
 
-  // ==========================================
-  // 🔹 AI CAMERA INITIALIZATION[cite: 11]
-  // ==========================================
   void _initProctoringIfNeeded() async {
     if (!UniversalPlatform.isAndroid && !UniversalPlatform.isIOS) return;
 
@@ -166,9 +162,8 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
       return;
     }
 
-    // Initialize the Background Worker
     _proctoringHelper = ProctoringHelper(
-      schoolId: 'competition_global', // General folder for competition
+      schoolId: 'competition_global',
       examId: widget.competitionId,
       examResultId: controller.activeResult.value?.id ?? 'unknown',
       onDetectionsUpdated: (detections) => _currentDetections.assignAll(detections),
@@ -210,10 +205,10 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
     if (_cameraController == null || !_cameraController!.value.isInitialized) return;
 
     _cameraController!.startImageStream((CameraImage image) async {
-      if (_isProcessingFrame || _proctoringHelper?.isPaused == true) return;
+      if (_isProcessingFrame || _proctoringHelper?.isPaused == true || controller.isSubmitting.value) return;
 
       _frameCount++;
-      if (_frameCount % 4 != 0) return; // Process every 4th frame for performance
+      if (_frameCount % 4 != 0) return;
 
       _isProcessingFrame = true;
       try {
@@ -224,6 +219,17 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
         _isProcessingFrame = false;
       }
     });
+  }
+
+  void _stopProctoring() {
+    _isProctoringActive = false;
+    _proctoringHelper?.dispose();
+    _proctoringHelper = null;
+    if (_cameraController != null) {
+      _cameraController!.stopImageStream().catchError((_) {});
+      _cameraController!.dispose();
+      _cameraController = null;
+    }
   }
 
   void _showPermissionDeniedDialog() {
@@ -238,10 +244,10 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
             children: [
               Icon(Remix.camera_off_line, color: _redSoft, size: 24),
               const SizedBox(width: 10),
-              Text(AppHelper.translate("camera_denied"), style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              Text(AppHelper.translate("camera_denied"), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
             ],
           ),
-          content: Text(AppHelper.translate("ai_protocol_required"), style: TextStyle(height: 1.5, fontSize: 13)),
+          content: Text(AppHelper.translate("ai_protocol_required"), style: const TextStyle(height: 1.5, fontSize: 13)),
           actions: [
             TextButton(
               onPressed: () {
@@ -259,7 +265,7 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
                 Navigator.pop(context);
                 _initProctoringIfNeeded();
               },
-              child: Text(AppHelper.translate("recheck_id"), style: TextStyle(color: Colors.white)),
+              child: Text(AppHelper.translate("recheck_id"), style: const TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -269,15 +275,11 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
 
   @override
   void dispose() {
-    _noScreenshot.screenshotOn(); // Re-enable screenshot[cite: 11]
+    _noScreenshot.screenshotOn();
     WidgetsBinding.instance.removeObserver(this);
     Get.delete<CompetitionPlayerController>(tag: widget.stageId);
 
-    _proctoringHelper?.dispose();
-    if (_cameraController != null) {
-      _cameraController!.stopImageStream().catchError((_) {});
-      _cameraController!.dispose();
-    }
+    _stopProctoring();
     super.dispose();
   }
 
@@ -375,7 +377,7 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
 
             return LinearPercentIndicator(
               padding: EdgeInsets.zero,
-              linearGradient: LinearGradient(colors: [const Color(0xFF2CBF6C), const Color(0xFF6EDD30)]),
+              linearGradient: const LinearGradient(colors: [Color(0xFF2CBF6C), Color(0xFF6EDD30)]),
               backgroundColor: Colors.transparent,
               percent: progressPercent.clamp(0.0, 1.0),
               lineHeight: 4,
@@ -383,16 +385,16 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
           }),
         ),
       ),
-      // 🔹 STACK UTAMA UNTUK MENDUKUNG FLOATING CAMERA OVERLAY[cite: 11]
       body: Stack(
         children: [
           Obx(() {
             if (controller.loading.value) return const Center(child: LoadingAnimationWidget());
             final questions = controller.activeResult.value?.questionIds ?? [];
-            if (questions.isEmpty)
+            if (questions.isEmpty) {
               return Center(
                 child: Text(AppHelper.translate("no_questions_deployed"), style: TextStyle(color: Theme.of(context).disabledColor)),
               );
+            }
 
             return Center(
               child: ConstrainedBox(
@@ -424,12 +426,11 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
             );
           }),
 
-          // ==========================================
-          // 🔹 OVERLAY KAMERA AI (DRAGGABLE)[cite: 11]
-          // ==========================================
+          // 🔹 OVERLAY KAMERA AI
           if (_isProctoringActive && _cameraController != null && _cameraController!.value.isInitialized)
             Obx(
               () {
+                if (controller.isSubmitting.value) return const SizedBox.shrink();
                 final isExpanded = _isCameraExpanded.value;
                 final double containerWidth = isExpanded ? 120.0 : 40.0;
                 final double containerHeight = isExpanded ? 180.0 : 60.0;
@@ -493,6 +494,77 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
                 );
               },
             ),
+
+          // 🔹 FROSTED GLASS BLUR OVERLAY (Tanpa warna hitam pekat, tidak kontras dengan bottombar)
+          Obx(() {
+            if (controller.isSubmitting.value) {
+              return Positioned.fill(
+                child: ClipRect(
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                    child: Container(
+                      color: _isDark ? Colors.black.withOpacity(0.25) : Colors.white.withOpacity(0.35),
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 28),
+                          margin: const EdgeInsets.symmetric(horizontal: 24),
+                          constraints: const BoxConstraints(maxWidth: 360),
+                          decoration: BoxDecoration(
+                            color: _cardBg,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: _isDark ? Colors.white.withOpacity(0.12) : _primarySoft.withOpacity(0.2),
+                              width: 1.2,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(_isDark ? 0.35 : 0.08),
+                                blurRadius: 30,
+                                offset: const Offset(0, 10),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SizedBox(
+                                width: 36,
+                                height: 36,
+                                child: CircularProgressIndicator(
+                                  color: _primarySoft,
+                                  strokeWidth: 3,
+                                ),
+                              ),
+                              const SizedBox(height: 20),
+                              Text(
+                                AppHelper.translate("transmit_data_confirm"),
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: _isDark ? Colors.white : Colors.black87,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                "Mengunci terminal & menyinkronkan hasil...",
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Theme.of(context).disabledColor,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }
+            return const SizedBox.shrink();
+          }),
         ],
       ),
       bottomNavigationBar: _buildBottomBar(isDesktop),
@@ -509,7 +581,7 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
       case QuestionType.crossWord:
         return CrosswordQuestionCompetitionPlayer(key: ValueKey(question.id), question: question, controller: controller);
       default:
-        return Center(child: Text(AppHelper.translate("interface_protocol_missing"), style: TextStyle(fontSize: 12)));
+        return Center(child: Text(AppHelper.translate("interface_protocol_missing"), style: const TextStyle(fontSize: 12)));
     }
   }
 
@@ -545,10 +617,11 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
 
                   Color statusColor = Theme.of(context).disabledColor;
                   if (answer != null) {
-                    if (answer.inReview)
+                    if (answer.inReview) {
                       statusColor = _orangeSoft;
-                    else if (answer.mcqAnswer.isNotEmpty || answer.subjectiveAnswer.isNotEmpty || answer.answerFile.isNotEmpty || answer.crosswordAnswer.isNotEmpty)
+                    } else if (answer.mcqAnswer.isNotEmpty || answer.subjectiveAnswer.isNotEmpty || answer.answerFile.isNotEmpty || answer.crosswordAnswer.isNotEmpty) {
                       statusColor = const Color(0xFF10B981);
+                    }
                   }
 
                   return InkWell(
@@ -579,6 +652,9 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
     );
   }
 
+  // =========================================================================
+  // 🔹 BOTTOM BAR DENGAN TINGGI TERKUNCI & WARNA SOLID
+  // =========================================================================
   Widget _buildBottomBar(bool isDesktop) {
     return Obx(() {
       if (controller.loading.value) return const SizedBox.shrink();
@@ -588,9 +664,10 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
       final isFirstPage = controller.activePage.value == 0;
       final isLastPage = controller.activePage.value + 1 >= controller.activeResult.value!.questionIds.length;
       final isReviewing = answer?.inReview ?? false;
+      final isSubmitting = controller.isSubmitting.value;
 
       return Container(
-        padding: EdgeInsets.symmetric(horizontal: isDesktop ? 40 : 24, vertical: 16),
+        padding: EdgeInsets.symmetric(horizontal: isDesktop ? 40 : 24, vertical: 8),
         decoration: BoxDecoration(
           color: _cardBg,
           boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), offset: const Offset(0, -5), blurRadius: 20)],
@@ -599,59 +676,99 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
           top: false,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  _buildToolButton(icon: isReviewing ? EvaIcons.eye : EvaIcons.eyeOffOutline, isActive: isReviewing, activeColor: _orangeSoft, onTap: controller.review),
+                  _buildToolButton(
+                    icon: isReviewing ? EvaIcons.eye : EvaIcons.eyeOffOutline,
+                    isActive: isReviewing,
+                    activeColor: _orangeSoft,
+                    onTap: isSubmitting ? () {} : controller.review,
+                  ),
                   const SizedBox(width: 12),
                   _buildToolButton(
                     icon: EvaIcons.gridOutline,
                     isActive: false,
                     activeColor: _primarySoft,
-                    onTap: () => SideSheet.right(context: context, width: 320, body: (ctx) => questionsSideSheet(ctx)),
+                    onTap: isSubmitting ? () {} : () => SideSheet.right(context: context, width: 320, body: (ctx) => questionsSideSheet(ctx)),
                   ),
                 ],
               ),
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   if (!isFirstPage)
-                    TextButton.icon(
-                      onPressed: controller.previous,
-                      style: TextButton.styleFrom(foregroundColor: Theme.of(context).disabledColor),
-                      icon: const Icon(EvaIcons.arrowIosBack, size: 16),
-                      label: Text(AppHelper.translate("prev"), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, letterSpacing: 0.5)),
+                    SizedBox(
+                      height: 42,
+                      child: TextButton.icon(
+                        onPressed: isSubmitting ? null : controller.previous,
+                        style: TextButton.styleFrom(
+                          foregroundColor: Theme.of(context).disabledColor,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                        ),
+                        icon: const Icon(EvaIcons.arrowIosBack, size: 16),
+                        label: Text(
+                          AppHelper.translate("prev"),
+                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11, letterSpacing: 0.5),
+                        ),
+                      ),
                     ),
                   const SizedBox(width: 8),
 
                   if (!isLastPage)
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _primarySoft,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                      onPressed: controller.next,
-                      child: Row(
-                        children: [
-                          Text(AppHelper.translate("next"), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, letterSpacing: 0.5)),
-                          SizedBox(width: 6),
-                          Icon(EvaIcons.arrowIosForward, size: 16),
-                        ],
+                    SizedBox(
+                      height: 42,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: _primarySoft,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        onPressed: isSubmitting ? null : controller.next,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              AppHelper.translate("next"),
+                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11, letterSpacing: 0.5),
+                            ),
+                            const SizedBox(width: 6),
+                            const Icon(EvaIcons.arrowIosForward, size: 16),
+                          ],
+                        ),
                       ),
                     )
                   else
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF10B981),
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    SizedBox(
+                      height: 42,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF10B981),
+                          disabledBackgroundColor: const Color(0xFF10B981).withOpacity(0.7),
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(horizontal: 28),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        onPressed: isSubmitting ? null : () => _showSubmitWarning(),
+                        child: isSubmitting
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                  strokeWidth: 2.2,
+                                ),
+                              )
+                            : Text(
+                                AppHelper.translate("transmit"),
+                                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11, letterSpacing: 0.5),
+                              ),
                       ),
-                      onPressed: controller.isSubmitting.value ? null : () => _showSubmitWarning(),
-                      child: controller.isSubmitting.value ? LoadingAnimationWidget() : Text(AppHelper.translate("transmit"), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, letterSpacing: 0.5)),
                     ),
                 ],
               ),
@@ -701,7 +818,14 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
               children: [
                 Icon(Remix.radar_line, color: _primarySoft, size: 40),
                 const SizedBox(height: 16),
-                Text(AppHelper.translate("transmit_data_confirm"), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                Text(
+                  AppHelper.translate("transmit_data_confirm"),
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: _isDark ? Colors.white : const Color(0xFF0F172A),
+                  ),
+                ),
                 const SizedBox(height: 8),
                 Text(
                   AppHelper.translate("ensure_all_fragments_answered"),
@@ -714,12 +838,19 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
                     Expanded(
                       child: OutlinedButton(
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: Theme.of(context).scaffoldBackgroundColor,
-                          side: BorderSide(color: _borderColor),
+                          foregroundColor: _isDark ? Colors.white : const Color(0xFF0F172A),
+                          side: BorderSide(color: _isDark ? Colors.white24 : Colors.black26),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         ),
                         onPressed: () => ctx.pop(),
-                        child: Text(AppHelper.translate("review"), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                        child: Text(
+                          AppHelper.translate("review"),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: _isDark ? Colors.white70 : const Color(0xFF0F172A),
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -733,9 +864,13 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
                         ),
                         onPressed: () {
                           ctx.pop();
-                          controller.submitExam();
+                          _stopProctoring();
+                          controller.submitExam(context: context);
                         },
-                        child: Text(AppHelper.translate("confirm_upper"), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                        child: Text(
+                          AppHelper.translate("confirm_upper"),
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                        ),
                       ),
                     ),
                   ],

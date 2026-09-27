@@ -2,11 +2,14 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_stage_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_stage_result_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_team_model.dart';
+import 'package:skulhub/models/marketplace/competition/public_competition_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 
@@ -107,8 +110,10 @@ class CompetitionStageStreamController extends GetxController {
 
   final dbRefs = Get.find<FirestoreReferences>();
   final isLoading = true.obs;
+  final isSharing = false.obs;
 
   final stage = Rxn<CompetitionStageModel>();
+  final competition = Rxn<PublicCompetitionModel>();
   final teams = <String, CompetitionTeamModel>{}.obs;
   final participants = <String, CompetitionParticipantModel>{}.obs;
   final liveResults = <String, CompetitionStageResultModel>{}.obs;
@@ -133,7 +138,7 @@ class CompetitionStageStreamController extends GetxController {
     super.onClose();
   }
 
-  // 🔹 FUNGSI HELPER BARU: Penentu Total Soal Berdasarkan Aturan Stage
+  // 🔹 Penentu Total Soal Berdasarkan Aturan Stage
   int _getStageTotalQuestions(CompetitionStageModel? stageData) {
     if (stageData == null) return 1;
 
@@ -160,7 +165,14 @@ class CompetitionStageStreamController extends GetxController {
 
   Future<void> _initializeStream() async {
     try {
+      // 🔹 Ambil dokumen secara langsung tanpa Future.wait array
+      final compDoc = await dbRefs.publicCompetitionRef.doc(competitionId).get();
       final stageDoc = await dbRefs.competitionStageRef(competitionId).doc(stageId).get();
+
+      if (compDoc.exists) {
+        competition.value = PublicCompetitionModel.fromFirestore(compDoc);
+      }
+
       if (stageDoc.exists) {
         stage.value = CompetitionStageModel.fromFirestore(stageDoc);
 
@@ -218,8 +230,6 @@ class CompetitionStageStreamController extends GetxController {
     final bool isMulti = s.isMultiplayer == true;
 
     final TeamScoringMethod scoringMethod = s.teamScoringMethod ?? TeamScoringMethod.average;
-
-    // Terapkan Total Soal Final ke Semua Peserta
     final finalTotalQ = _getStageTotalQuestions(s);
 
     Map<String, String> roomNames = {};
@@ -266,7 +276,6 @@ class CompetitionStageStreamController extends GetxController {
 
           for (var m in members) {
             final r = liveResults[m.userId];
-            // 🔹 FIX: Ambil Jawaban murni dari Result
             int answered = r?.answers.length ?? 0;
             int warnings = r?.violationLogs.length ?? 0;
             double pProg = (answered / finalTotalQ).clamp(0.0, 1.0);
@@ -282,7 +291,7 @@ class CompetitionStageStreamController extends GetxController {
                 score: pScore,
                 timeSpentSeconds: pTime,
                 answeredCount: answered,
-                totalCount: finalTotalQ, // 🔹 FIX
+                totalCount: finalTotalQ,
                 warningCount: warnings,
               ),
             );
@@ -299,7 +308,6 @@ class CompetitionStageStreamController extends GetxController {
 
           if (allCompleted && members.isNotEmpty) derivedStatus = StageResultStatus.submitted;
 
-          // Urutkan anggota di dalam expanded regu
           squadMembers.sort((a, b) {
             int scoreComp = b.score.compareTo(a.score);
             if (scoreComp != 0) return scoreComp;
@@ -330,7 +338,7 @@ class CompetitionStageStreamController extends GetxController {
               status: derivedStatus,
               timeSpentSeconds: totalTime ~/ count,
               answeredCount: totalAnswered,
-              totalCount: finalTotalQ, // 🔹 FIX
+              totalCount: finalTotalQ,
               warningCount: totalWarnings,
               rank: 0,
               previousRank: 0,
@@ -342,7 +350,6 @@ class CompetitionStageStreamController extends GetxController {
       } else {
         for (var p in parts) {
           final r = liveResults[p.userId];
-          // 🔹 FIX: Ambil Jawaban murni dari Result
           int answered = r?.answers.length ?? 0;
           double prog = (answered / finalTotalQ).clamp(0.0, 1.0);
           int warnings = r?.violationLogs.length ?? 0;
@@ -358,7 +365,7 @@ class CompetitionStageStreamController extends GetxController {
               status: r?.status ?? StageResultStatus.pending,
               timeSpentSeconds: r != null ? (r.totalTimeSeconds - r.remainingSeconds) : 0,
               answeredCount: answered,
-              totalCount: finalTotalQ, // 🔹 FIX
+              totalCount: finalTotalQ,
               warningCount: warnings,
               rank: 0,
               previousRank: 0,
@@ -368,7 +375,6 @@ class CompetitionStageStreamController extends GetxController {
         }
       }
 
-      // Sorting Global dengan Prioritas Waktu
       roomRacers.sort((a, b) {
         int weight(StageResultStatus st) {
           if (st == StageResultStatus.submitted || st == StageResultStatus.auto_submitted) return 3;
@@ -411,5 +417,154 @@ class CompetitionStageStreamController extends GetxController {
 
   int get totalActiveRacers {
     return arenaGroups.fold(0, (sum, group) => sum + group.racers.length);
+  }
+
+  // =========================================================================
+  // 🔹 FITUR ADVANCED SHARE LIVE STREAM
+  // =========================================================================
+  Future<XFile?> _downloadImageAsXFile(String? imageUrl, String? fileName) async {
+    if (imageUrl == null || imageUrl.trim().isEmpty) return null;
+    try {
+      final uri = Uri.parse(imageUrl);
+      final ByteData byteData = await NetworkAssetBundle(uri).load(imageUrl).timeout(const Duration(seconds: 8));
+      final Uint8List bytes = byteData.buffer.asUint8List();
+      if (bytes.isEmpty) return null;
+
+      final lowerUrl = imageUrl.toLowerCase();
+      final isPng = lowerUrl.contains('.png');
+      final isWebp = lowerUrl.contains('.webp');
+      final mimeType = isPng
+          ? 'image/png'
+          : isWebp
+          ? 'image/webp'
+          : 'image/jpeg';
+      final ext = isPng
+          ? 'png'
+          : isWebp
+          ? 'webp'
+          : 'jpg';
+
+      final sanitizedName = (fileName ?? 'live_stream').replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_').toLowerCase();
+
+      return XFile.fromData(
+        bytes,
+        name: '$sanitizedName.$ext',
+        mimeType: mimeType,
+      );
+    } catch (e) {
+      debugPrint('Gagal mengunduh gambar stream untuk share: $e');
+      return null;
+    }
+  }
+
+  Future<void> shareStream(BuildContext context) async {
+    final currentStage = stage.value;
+    if (currentStage == null || isSharing.value) return;
+
+    final box = context.findRenderObject() as RenderBox?;
+    final Rect? shareOrigin = box != null ? box.localToGlobal(Offset.zero) & box.size : null;
+
+    isSharing.value = true;
+
+    try {
+      final comp = competition.value;
+      final stageOrderNum = currentStage.stageOrder ?? 1;
+      final stageOrderStr = 'STAGE ${stageOrderNum.toString().padLeft(2, '0')}';
+      final stageTitle = currentStage.title ?? 'Mission Stage';
+      final compTitle = (comp?.title != null && comp!.title!.trim().isNotEmpty) ? comp.title!.trim() : null;
+      final organizer = (comp?.organizer != null && comp!.organizer!.trim().isNotEmpty) ? comp.organizer!.trim() : null;
+
+      final fullSubject = compTitle != null ? '🔴 LIVE STREAM: $stageTitle - $compTitle' : '🔴 LIVE STREAM: $stageOrderStr: $stageTitle';
+      final url = '${AppHelper.getFullDomainSchema()}/competition-stage-stream?compId=$competitionId&stageId=$stageId';
+
+      final bool isTeam = currentStage.isTeamBased == true;
+      final bool isMulti = currentStage.isMultiplayer == true;
+      final modeText = isTeam ? 'Squad Battle (Regu)' : 'Solo Operative (Individu)';
+      final protocolText = isMulti ? 'Live Arena Matchmaking (${arenaGroups.length} Arena Terbuka)' : 'Standard Stream Grid';
+      final activeCount = totalActiveRacers;
+
+      // Cari pemimpin klasemen saat ini (Peringkat #01)
+      StreamRacer? topRacer;
+      if (arenaGroups.isNotEmpty) {
+        for (var group in arenaGroups) {
+          for (var r in group.racers) {
+            if (r.rank == 1) {
+              topRacer = r;
+              break;
+            }
+          }
+          if (topRacer != null) break;
+        }
+      }
+
+      final buffer = StringBuffer();
+      buffer.writeln('📡 *LIVE BROADCAST: ${stageTitle.toUpperCase()}*');
+      if (compTitle != null) {
+        buffer.writeln('🏆 Kompetisi: *$compTitle*');
+      }
+      if (organizer != null) {
+        buffer.writeln('🏢 Penyelenggara: $organizer');
+      }
+      buffer.writeln('');
+
+      buffer.writeln('⚡ *STATUS TELEMETRI LANGSUNG:*');
+      buffer.writeln('• *Mode Pertempuran:* $modeText');
+      buffer.writeln('• *Protokol Grid:* $protocolText');
+      buffer.writeln('• *Kombatan Aktif:* $activeCount ${isTeam ? "Regu" : "Peserta"}');
+
+      if (topRacer != null) {
+        buffer.writeln('• *Peringkat #01 Saat Ini:* ${topRacer.name} (${topRacer.score.toStringAsFixed(1)} Poin • ${(topRacer.progress * 100).toStringAsFixed(0)}% Selesai)');
+      }
+
+      if (currentStage.description != null && currentStage.description!.trim().isNotEmpty) {
+        final cleanDesc = currentStage.description!.trim();
+        final shortDesc = cleanDesc.length > 200 ? '${cleanDesc.substring(0, 200)}...' : cleanDesc;
+        buffer.writeln('\n🎯 *Objektif Misi:*');
+        buffer.writeln(shortDesc);
+      }
+
+      buffer.writeln('\n🔥 *Saksikan pergerakan leaderboard dan skor secara real-time di:*');
+      buffer.write(url);
+
+      final shareText = buffer.toString();
+
+      final imageUrlToDownload = (currentStage.imageUrl != null && currentStage.imageUrl!.trim().isNotEmpty) ? currentStage.imageUrl : comp?.bannerImage;
+
+      final XFile? stageImageFile = await _downloadImageAsXFile(
+        imageUrlToDownload,
+        'stream_${stageOrderNum}_$stageId',
+      );
+
+      if (stageImageFile != null) {
+        try {
+          await SharePlus.instance.share(
+            ShareParams(
+              title: fullSubject,
+              subject: fullSubject,
+              text: shareText,
+              files: [stageImageFile],
+              fileNameOverrides: [stageImageFile.name],
+              sharePositionOrigin: shareOrigin,
+            ),
+          );
+          return;
+        } catch (e) {
+          debugPrint('Share stream dengan gambar gagal, beralih ke teks saja: $e');
+        }
+      }
+
+      await SharePlus.instance.share(
+        ShareParams(
+          title: fullSubject,
+          subject: fullSubject,
+          text: shareText,
+          sharePositionOrigin: shareOrigin,
+        ),
+      );
+    } catch (e) {
+      debugPrint('Error saat membagikan stream kompetisi: $e');
+    } finally {
+      isSharing.value = false;
+    }
   }
 }

@@ -69,7 +69,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.detached) return;
-    if (stage.value?.enableSuspiciousActivity != true || warningDialogOpen.value) return;
+    if (stage.value?.enableSuspiciousActivity != true || warningDialogOpen.value || isSubmitting.value) return;
 
     bool lostFocus = false;
 
@@ -138,11 +138,10 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
 
   void _startTimer() {
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (loading.value || activeResult.value?.isPaused == true) return;
+      if (loading.value || activeResult.value?.isPaused == true || isSubmitting.value) return;
 
       duration.value--;
 
-      // Auto-sync sisa waktu ke Firestore setiap 10 detik
       if (duration.value % 10 == 0) {
         dbRefs.competitionStageResultRef(competitionId, stageId).doc(activeResult.value!.id).update({'remainingSeconds': duration.value});
       }
@@ -413,7 +412,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
     );
   }
 
-  Future<void> submitExam({bool force = false}) async {
+  Future<void> submitExam({bool force = false, BuildContext? context}) async {
     if (isSubmitting.value) return;
     isSubmitting.value = true;
     timer?.cancel();
@@ -454,9 +453,6 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
     double rawPercentage = maxPossibleScore > 0 ? (obtainedScore / maxPossibleScore) * 100 : 0.0;
     double finalScorePercentage = double.parse(rawPercentage.toStringAsFixed(2));
 
-    // ==========================================
-    // 🔹 PENENTUAN STATUS & DISKUALIFIKASI BERDASARKAN KRITERIA
-    // ==========================================
     final criteriaType = stage.value?.passingCriteriaType ?? PassingCriteriaType.global_score;
     final bool isAbsoluteScore = (criteriaType == PassingCriteriaType.global_score);
     final bool isSoloGlobalScore = (stage.value?.isTeamBased == false || stage.value?.isTeamBased == null) && isAbsoluteScore;
@@ -466,17 +462,14 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
     SurvivalStatus updatedSurvivalStatus = currentParticipant.value?.survivalStatus ?? SurvivalStatus.alive;
 
     if (isAbsoluteScore) {
-      // Jika kriteria berdasarkan Nilai Mutlak (Min. Score)
       isPassed = finalScorePercentage >= (stage.value?.minimumScore ?? 0.0);
       status = isPassed ? ParticipantStageStatus.passed : ParticipantStageStatus.failed;
 
-      // Jika operasi ini individu dan gagal memenuhi nilai, eliminasi mutlak
       if (isSoloGlobalScore && !isPassed) {
         updatedSurvivalStatus = SurvivalStatus.eliminated;
       }
     } else {
-      // Jika kriteria berdasarkan Kuota (Global/Room) atau Ranking
-      isPassed = false; // Belum bisa dipastikan hingga admin/cloud function menutup arena
+      isPassed = false;
       status = ParticipantStageStatus.waiting;
     }
 
@@ -514,19 +507,20 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
 
       await participantRef.update(updatePayload);
 
-      _showExecutionResultDialog(status, finalScorePercentage);
+      _showExecutionResultDialog(status, finalScorePercentage, targetContext: context ?? _globalContext);
     } catch (e) {
       debugPrint('Error submit: $e');
       isSubmitting.value = false;
-      if (_globalContext != null) AppSnackbar.error(_globalContext!, AppHelper.translate("failed_to_transmit_data", args: [e.toString()]));
+      final ctx = context ?? _globalContext;
+      if (ctx != null) AppSnackbar.error(ctx, AppHelper.translate("failed_to_transmit_data", args: [e.toString()]));
     }
   }
 
-  // 🔹 Modifikasi UI Dialog untuk Meng-handle Status 'waiting'
-  void _showExecutionResultDialog(ParticipantStageStatus status, double scorePercentage) {
-    if (_globalContext == null) return;
+  void _showExecutionResultDialog(ParticipantStageStatus status, double scorePercentage, {BuildContext? targetContext}) {
+    final ctx = targetContext ?? _globalContext;
+    if (ctx == null) return;
 
-    final isDark = Theme.of(_globalContext!).brightness == Brightness.dark;
+    final isDark = Theme.of(ctx).brightness == Brightness.dark;
 
     Color color;
     IconData icon;
@@ -546,17 +540,16 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
       title = AppHelper.translate("mission_failed_caps");
       message = AppHelper.translate("secured_score_message", args: [displayScore.toString()]);
     } else {
-      // Menangani status 'waiting' (Untuk mode kuota/arena)
-      color = const Color(0xFFF59E0B); // Amber / Orange
+      color = const Color(0xFFF59E0B);
       icon = EvaIcons.clockOutline;
       title = AppHelper.translate("awaiting_evaluation_caps");
       message = AppHelper.translate("secured_score_evaluating_message", args: [displayScore.toString()]);
     }
 
     showDialog(
-      context: _globalContext!,
+      context: ctx,
       barrierDismissible: false,
-      builder: (ctx) => WillPopScope(
+      builder: (dialogCtx) => WillPopScope(
         onWillPop: () async => false,
         child: Center(
           child: ConstrainedBox(
@@ -589,7 +582,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
                     const SizedBox(height: 12),
                     Text(
                       message,
-                      style: TextStyle(fontSize: 13, color: Theme.of(_globalContext!).disabledColor),
+                      style: TextStyle(fontSize: 13, color: Theme.of(ctx).disabledColor),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 32),
@@ -604,8 +597,8 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         ),
                         onPressed: () {
-                          Navigator.pop(ctx);
-                          if (_globalContext!.canPop()) _globalContext!.pop();
+                          Navigator.pop(dialogCtx);
+                          if (ctx.canPop()) ctx.pop();
                         },
                         child: Text(AppHelper.translate("return_to_hub"), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, letterSpacing: 1.0)),
                       ),

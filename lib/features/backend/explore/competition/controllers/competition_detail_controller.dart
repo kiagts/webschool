@@ -1,13 +1,16 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
@@ -40,6 +43,7 @@ class CompetitionDetailController extends GetxController {
   final isLoading = true.obs;
   final isRegistering = false.obs;
   final hasRegistered = false.obs;
+  final isSharing = false.obs;
 
   StreamSubscription? _participantSubscription;
   StreamSubscription? _competitionSubscription;
@@ -144,6 +148,160 @@ class CompetitionDetailController extends GetxController {
       popularCompetitions.value = snapshot.docs.map((doc) => PublicCompetitionModel.fromFirestore(doc)).where((comp) => comp.id != competitionId).toList();
     } catch (e) {
       debugPrint('Error fetching popular competitions: $e');
+    }
+  }
+
+  String formatNumber(num? value) {
+    if (value == null) return '0';
+    return value.toStringAsFixed(0).replaceAll(RegExp(r'\B(?=(\d{3})+(?!\d))'), '.');
+  }
+
+  // =========================================================================
+  // 🔹 FITUR ADVANCED SHARE (DENGAN GAMBAR BANNER & DETAIL LENGKAP)
+  // =========================================================================
+  Future<XFile?> _downloadBannerAsXFile(String? imageUrl, String? fileName) async {
+    if (imageUrl == null || imageUrl.trim().isEmpty) return null;
+    try {
+      final uri = Uri.parse(imageUrl);
+      final ByteData byteData = await NetworkAssetBundle(uri).load(imageUrl).timeout(const Duration(seconds: 8));
+      final Uint8List bytes = byteData.buffer.asUint8List();
+      if (bytes.isEmpty) return null;
+
+      final lowerUrl = imageUrl.toLowerCase();
+      final isPng = lowerUrl.contains('.png');
+      final isWebp = lowerUrl.contains('.webp');
+      final mimeType = isPng
+          ? 'image/png'
+          : isWebp
+          ? 'image/webp'
+          : 'image/jpeg';
+      final ext = isPng
+          ? 'png'
+          : isWebp
+          ? 'webp'
+          : 'jpg';
+
+      final sanitizedName = (fileName ?? 'competition_banner').replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_').toLowerCase();
+
+      return XFile.fromData(
+        bytes,
+        name: '$sanitizedName.$ext',
+        mimeType: mimeType,
+      );
+    } catch (e) {
+      debugPrint('Gagal mengunduh gambar banner untuk share: $e');
+      return null;
+    }
+  }
+
+  Future<void> shareCompetition(BuildContext context) async {
+    final comp = competition.value;
+    if (comp == null || isSharing.value) return;
+
+    // Ambil posisi koordinat sebelum operasi async (untuk Popover di iPad/Tablet)
+    final box = context.findRenderObject() as RenderBox?;
+    final Rect? shareOrigin = box != null ? box.localToGlobal(Offset.zero) & box.size : null;
+
+    isSharing.value = true;
+
+    try {
+      final url = '${AppHelper.getFullDomainSchema()}/explore/competition?id=$competitionId';
+      final title = comp.title ?? 'Join this competition!';
+      final organizer = (comp.organizer != null && comp.organizer!.trim().isNotEmpty) ? comp.organizer!.trim() : 'Official Organizer';
+
+      // 1. Format Tanggal Pelaksanaan
+      final startStr = comp.startDate != null ? DateFormat('dd MMM yyyy').format(comp.startDate!.toDate()) : 'TBA';
+      final endStr = comp.endDate != null ? DateFormat('dd MMM yyyy').format(comp.endDate!.toDate()) : 'TBA';
+
+      // 2. Format Biaya & Total Hadiah
+      final feeStr = (comp.isFree == true || (comp.fee ?? 0) <= 0) ? 'GRATIS (Free Registration)' : 'Rp ${formatNumber(comp.fee)}';
+      final prizeStr = (comp.prizePool ?? 0) > 0 ? 'Rp ${formatNumber(comp.prizePool)}' : null;
+
+      // 3. Format Kuota & Status Akses
+      final maxParts = comp.maxParticipants ?? 0;
+      final registered = comp.totalRegistered ?? 0;
+      final quotaStr = maxParts > 0 ? '$maxParts Peserta' : '$registered Peserta (Tanpa Batas)';
+      final accessStr = comp.isRestrictedToSchools == true ? 'Khusus Institusi Terdaftar' : 'Terbuka untuk Umum (Public)';
+
+      // 4. Susun Pesan Rich Text
+      final buffer = StringBuffer();
+      buffer.writeln('🏆 *${title.toUpperCase()}*');
+      buffer.writeln('🏢 Penyelenggara: $organizer');
+      if (comp.isPremium == true) {
+        buffer.writeln('👑 Kategori: Eksklusif Member Premium');
+      }
+      buffer.writeln('🌐 Akses: $accessStr');
+      buffer.writeln('');
+
+      if (prizeStr != null) {
+        buffer.writeln('🎁 *Total Hadiah (Prize Pool):* $prizeStr');
+      }
+      buffer.writeln('🎟️ *Biaya Pendaftaran:* $feeStr');
+      buffer.writeln('📅 *Periode Kompetisi:* $startStr - $endStr');
+      buffer.writeln('👥 *Kuota:* $quotaStr');
+
+      if (comp.targetAudience != null && comp.targetAudience!.isNotEmpty) {
+        buffer.writeln('🎯 *Target Peserta:* ${comp.targetAudience!.join(', ')}');
+      }
+
+      // 5. Tambahkan Rincian Tahapan (Stages) jika tersedia
+      if (stages.isNotEmpty) {
+        buffer.writeln('\n⚔️ *Tahapan Seleksi (${stages.length} Stage):*');
+        for (int i = 0; i < stages.length; i++) {
+          final st = stages[i];
+          final modeLabel = st.isTeamBased == true ? 'Team' : 'Solo';
+          buffer.writeln('  ${i + 1}. ${st.title ?? 'Stage ${i + 1}'} ($modeLabel)');
+        }
+      }
+
+      // 6. Tambahkan Deskripsi Singkat
+      if (comp.description != null && comp.description!.trim().isNotEmpty) {
+        final cleanDesc = comp.description!.trim();
+        final shortDesc = cleanDesc.length > 240 ? '${cleanDesc.substring(0, 240)}...' : cleanDesc;
+        buffer.writeln('\n📝 *Deskripsi Singkat:*');
+        buffer.writeln(shortDesc);
+      }
+
+      buffer.writeln('\n🚀 *Daftar & ikuti kompetisinya sekarang di:*');
+      buffer.write(url);
+
+      final shareText = buffer.toString();
+
+      // 7. Unduh Gambar Banner menjadi XFile
+      final XFile? bannerFile = await _downloadBannerAsXFile(comp.bannerImage, comp.id);
+
+      // 8. Bagikan dengan Gambar + Teks (Fallback ke Teks saja bila gagal)
+      if (bannerFile != null) {
+        try {
+          await SharePlus.instance.share(
+            ShareParams(
+              title: title,
+              subject: '$title - $organizer',
+              text: shareText,
+              previewThumbnail: bannerFile,
+              files: [bannerFile],
+              fileNameOverrides: [bannerFile.name],
+              sharePositionOrigin: shareOrigin,
+            ),
+          );
+          return;
+        } catch (e) {
+          debugPrint('Share dengan lampiran gambar gagal, beralih ke teks saja: $e');
+        }
+      }
+
+      await SharePlus.instance.share(
+        ShareParams(
+          title: title,
+          subject: '$title - $organizer',
+          text: shareText,
+          sharePositionOrigin: shareOrigin,
+        ),
+      );
+    } catch (e) {
+      debugPrint('Error saat membagikan kompetisi: $e');
+    } finally {
+      isSharing.value = false;
     }
   }
 

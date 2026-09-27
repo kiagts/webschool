@@ -9,6 +9,7 @@ import 'package:skulhub/shared_components/backend/widget/loading_animation_widge
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/models/marketplace/competition/competition_stage_result_model.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/config/routes/app_url.dart';
 
 import '../controllers/competition_stage_stream_controller.dart';
 
@@ -63,7 +64,10 @@ class _CompetitionStageStreamScreenState extends State<CompetitionStageStreamScr
         centerTitle: true,
         iconTheme: IconThemeData(color: _textMain),
         leading: IconButton(
-          onPressed: () => AppRoutes.goBack(context: context),
+          onPressed: () => AppRoutes.goBack(
+            context: context,
+            backRoute: '${AppUrl.explore}/competition-stage?compId=${widget.competitionId}&stageId=${widget.stageId}',
+          ),
           icon: const Icon(Remix.arrow_left_s_line, size: 22),
         ),
         title: Obx(() {
@@ -75,6 +79,34 @@ class _CompetitionStageStreamScreenState extends State<CompetitionStageStreamScr
             overflow: TextOverflow.ellipsis,
           );
         }),
+        actions: [
+          Obx(() {
+            if (controller.isLoading.value || controller.stage.value == null) {
+              return const SizedBox.shrink();
+            }
+            if (controller.isSharing.value) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Center(
+                  child: SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: _primaryColor,
+                    ),
+                  ),
+                ),
+              );
+            }
+            return IconButton(
+              onPressed: () => controller.shareStream(context),
+              icon: Icon(Remix.share_line, size: 20, color: _textMain),
+              tooltip: 'Bagikan Live Stream',
+            );
+          }),
+          const SizedBox(width: 8),
+        ],
       ),
       body: Obx(() {
         if (controller.isLoading.value) {
@@ -340,14 +372,15 @@ class _ExpandableStreamCardState extends State<_ExpandableStreamCard> {
     final Color statusColor = isCompleted ? _successColor : _primaryColor;
 
     Color rankColor = _textSub.withOpacity(0.5);
-    if (data.rank == 1)
+    if (data.rank == 1) {
       rankColor = const Color(0xFFD4AF37);
-    else if (data.rank == 2)
+    } else if (data.rank == 2) {
       rankColor = const Color(0xFFC0C0C0);
-    else if (data.rank == 3)
+    } else if (data.rank == 3) {
       rankColor = const Color(0xFFCD7F32);
-    else if (data.rank <= 10)
+    } else if (data.rank <= 10) {
       rankColor = _textMain;
+    }
 
     final int time = data.timeSpentSeconds;
     final String timeStr = '${(time ~/ 60).toString().padLeft(2, '0')}:${(time % 60).toString().padLeft(2, '0')}';
@@ -367,7 +400,6 @@ class _ExpandableStreamCardState extends State<_ExpandableStreamCard> {
       ),
       child: Column(
         children: [
-          // 🔹 HEADER UTAMA KARTU 🔹
           InkWell(
             onTap: hasMembers ? () => setState(() => _isExpanded = !_isExpanded) : null,
             borderRadius: BorderRadius.circular(16),
@@ -375,11 +407,9 @@ class _ExpandableStreamCardState extends State<_ExpandableStreamCard> {
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
               child: Column(
                 children: [
-                  // --- BARIS 1: IDENTITAS & SKOR ---
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      // 1. Peringkat dengan FittedBox agar tidak overflow saat ribuan peserta
                       SizedBox(
                         width: 44,
                         child: FittedBox(
@@ -391,8 +421,6 @@ class _ExpandableStreamCardState extends State<_ExpandableStreamCard> {
                           ),
                         ),
                       ),
-
-                      // 2. Avatar (Jika Individu)
                       if (!widget.isTeam) ...[
                         CircleAvatar(
                           radius: 18,
@@ -402,8 +430,6 @@ class _ExpandableStreamCardState extends State<_ExpandableStreamCard> {
                         ),
                         const SizedBox(width: 14),
                       ],
-
-                      // 3. Nama & Metadata
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -425,14 +451,12 @@ class _ExpandableStreamCardState extends State<_ExpandableStreamCard> {
                                   style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: _textSub, fontFamily: 'monospace'),
                                 ),
                                 const SizedBox(width: 12),
-
                                 Icon(Remix.file_list_2_line, size: 12, color: _textSub),
                                 const SizedBox(width: 4),
                                 Text(
                                   '${data.answeredCount}/${data.totalCount}',
                                   style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: _textSub),
                                 ),
-
                                 if (data.warningCount > 0) ...[
                                   const SizedBox(width: 12),
                                   Container(
@@ -459,8 +483,6 @@ class _ExpandableStreamCardState extends State<_ExpandableStreamCard> {
                           ],
                         ),
                       ),
-
-                      // 4. Skor
                       const SizedBox(width: 16),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
@@ -477,16 +499,12 @@ class _ExpandableStreamCardState extends State<_ExpandableStreamCard> {
                           ),
                         ],
                       ),
-
-                      // 5. Expand Icon (Jika Regu)
                       if (hasMembers) ...[
                         const SizedBox(width: 12),
                         Icon(_isExpanded ? Remix.arrow_up_s_line : Remix.arrow_down_s_line, color: _textSub, size: 20),
                       ],
                     ],
                   ),
-
-                  // --- BARIS 2: PROGRESS BAR FULL WIDTH ---
                   const SizedBox(height: 16),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
@@ -514,8 +532,6 @@ class _ExpandableStreamCardState extends State<_ExpandableStreamCard> {
               ),
             ),
           ),
-
-          // 🔹 DETAIL ANGGOTA REGU (Tidak ikut Full Width) 🔹
           AnimatedSize(
             duration: const Duration(milliseconds: 300),
             curve: Curves.easeInOutCubic,
@@ -686,7 +702,7 @@ class _FuturisticArenaPainter extends CustomPainter {
 }
 
 // =========================================================================
-// STATEFUL PROGRESS BAR (DIPERTIPIS)
+// STATEFUL PROGRESS BAR
 // =========================================================================
 class _AnimatedTelemetryBar extends StatelessWidget {
   final double currentProgress;

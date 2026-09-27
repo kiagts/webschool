@@ -340,7 +340,7 @@ class ProctoringHelper {
     if (!UniversalPlatform.isAndroid && !UniversalPlatform.isIOS) return;
 
     try {
-      final ByteData modelData = await rootBundle.load('assets/models/yolo26n_int8.tflite');
+      final ByteData modelData = await rootBundle.load('assets/models/yolo26s_w8a32.tflite');
       final Uint8List modelBytes = modelData.buffer.asUint8List();
 
       _receivePort = ReceivePort();

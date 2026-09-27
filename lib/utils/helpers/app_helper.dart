@@ -3,11 +3,12 @@ import 'dart:math';
 
 import 'package:file_saver/file_saver.dart';
 import 'package:flutter/foundation.dart';
+import 'package:get/Get.dart';
 import 'package:http/http.dart' as http;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:universal_web/web.dart' as web;
 
@@ -349,13 +350,14 @@ class AppHelper {
   }
 
   static String getFullDomainSchema() {
-    if (kIsWeb) {
-      String targetUrl = web.window.location.href;
-      Uri uri = Uri.parse(targetUrl);
-      return '${uri.scheme}://${uri.host}${uri.hasPort ? ':${uri.port}' : ''}';
-    } else {
-      return domainSchemaUrl;
-    }
+    // if (kIsWeb) {
+    //   String targetUrl = web.window.location.href;
+    //   Uri uri = Uri.parse(targetUrl);
+    //   return '${uri.scheme}://${uri.host}${uri.hasPort ? ':${uri.port}' : ''}';
+    // } else {
+    final settingController = Get.find<InstitutionSettingController>();
+    return 'https://${settingController.schoolSetting.value?.domain}';
+    //}
   }
 
   static double calculateFontSize({

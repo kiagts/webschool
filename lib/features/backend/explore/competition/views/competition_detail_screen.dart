@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/config/themes/app_theme.dart';
@@ -78,26 +77,6 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
     _tabController.dispose();
     Get.delete<CompetitionDetailController>(tag: widget.competitionId);
     super.dispose();
-  }
-
-  String _formatNumber(num? value) {
-    if (value == null) return '0';
-    return value.toStringAsFixed(0).replaceAll(RegExp(r'\B(?=(\d{3})+(?!\d))'), '.');
-  }
-
-  Future<void> _shareEvent() async {
-    final comp = controller.competition.value;
-    if (comp == null) return;
-    final url = '${AppHelper.getFullDomainSchema()}/explore/competition?id=${widget.competitionId}';
-    final subject = comp.title ?? 'Join this competition!';
-    await SharePlus.instance.share(
-      ShareParams(
-        title: comp.title,
-        subject: subject,
-        uri: Uri.tryParse(url),
-        text: comp.description,
-      ),
-    );
   }
 
   @override
@@ -234,10 +213,31 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
             tooltip: 'Kelola Peserta',
           );
         }),
-        IconButton(
-          onPressed: _shareEvent,
-          icon: Icon(Remix.share_line, size: 20, color: _textSub),
-        ),
+        Obx(() {
+          if (controller.isLoading.value || controller.competition.value == null) {
+            return const SizedBox.shrink();
+          }
+          if (controller.isSharing.value) {
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Center(
+                child: SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: _primaryColor,
+                  ),
+                ),
+              ),
+            );
+          }
+          return IconButton(
+            onPressed: () => controller.shareCompetition(context),
+            icon: Icon(Remix.share_line, size: 20, color: _textSub),
+            tooltip: 'Bagikan Kompetisi',
+          );
+        }),
         const SizedBox(width: 8),
       ],
     );
@@ -287,7 +287,7 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
               if (comp.isPremium == true) const SizedBox(width: 8),
               if (comp.isRestrictedToSchools == true) _buildCompactBadge(Remix.building_line, 'Restricted Access', _purpleColor) else _buildCompactBadge(Remix.earth_line, 'Public Event', _successColor),
               const SizedBox(width: 8),
-              _buildCompactBadge(Remix.ticket_line, comp.isFree == true ? 'FREE REGISTRATION' : 'Rp ${_formatNumber(comp.fee)}', _primaryColor),
+              _buildCompactBadge(Remix.ticket_line, comp.isFree == true ? 'FREE REGISTRATION' : 'Rp ${controller.formatNumber(comp.fee)}', _primaryColor),
             ],
           ),
         ),
@@ -472,7 +472,7 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Rp ${_formatNumber(comp.prizePool)}',
+                        'Rp ${controller.formatNumber(comp.prizePool)}',
                         style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -0.5),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -537,7 +537,7 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
                 } else {
                   // User Premium pada kompetisi Premium: Tetap bayar jika ada fee
                   if (hasFee) {
-                    buttonText = 'BAYAR & DAFTAR • Rp ${_formatNumber(comp.fee)}';
+                    buttonText = 'BAYAR & DAFTAR • Rp ${controller.formatNumber(comp.fee)}';
                     buttonIcon = Remix.ticket_line;
                     buttonBg = const Color(0xFFD97706);
                   } else {
@@ -549,7 +549,7 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
               } else {
                 // Kompetisi Umum: Semua bayar jika ada fee
                 if (hasFee) {
-                  buttonText = 'BAYAR & DAFTAR • Rp ${_formatNumber(comp.fee)}';
+                  buttonText = 'BAYAR & DAFTAR • Rp ${controller.formatNumber(comp.fee)}';
                   buttonIcon = Remix.ticket_line;
                   buttonBg = _primaryColor;
                 } else {
@@ -581,7 +581,7 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
                         style: TextStyle(color: _textSub, fontSize: 12, fontWeight: FontWeight.w500),
                       ),
                       Text(
-                        comp.isFree == true ? 'GRATIS' : 'Rp ${_formatNumber(comp.fee)}',
+                        comp.isFree == true ? 'GRATIS' : 'Rp ${controller.formatNumber(comp.fee)}',
                         style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _primaryColor),
                       ),
                     ],

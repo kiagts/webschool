@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -8,12 +7,11 @@ import 'package:go_router/go_router.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:intl/intl.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/features/backend/explore/competition/views/competition_participant_management_screen.dart';
 import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_stage_model.dart';
-import 'package:skulhub/models/marketplace/competition/competition_team_model.dart';
-import 'package:skulhub/models/marketplace/competition/stage_room_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -39,7 +37,6 @@ class CompetitionStageDetailScreen extends StatefulWidget {
 class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScreen> with SingleTickerProviderStateMixin {
   late final CompetitionStageDetailController controller;
   late TabController _tabController;
-  Timer? _countdownTimer;
 
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
   Color get _cardBg => Theme.of(context).cardColor;
@@ -55,15 +52,10 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
       CompetitionStageDetailController(competitionId: widget.competitionId, stageId: widget.stageId),
       tag: widget.stageId,
     );
-
-    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (mounted) setState(() {});
-    });
   }
 
   @override
   void dispose() {
-    _countdownTimer?.cancel();
     _tabController.dispose();
     Get.delete<CompetitionStageDetailController>(tag: widget.stageId);
     super.dispose();
@@ -183,7 +175,13 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
         iconTheme: IconThemeData(color: _textMain),
         leading: IconButton(
           icon: const Icon(Remix.arrow_left_s_line, size: 22),
-          onPressed: () => context.pop(),
+          onPressed: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go('${AppUrl.explore}/competition?id=${widget.competitionId}');
+            }
+          },
         ),
         title: Text(
           AppHelper.translate("mission_hub"),
@@ -194,99 +192,120 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
             final stage = controller.stage.value;
             if (stage == null) return const SizedBox.shrink();
 
-            // 🔹 Evaluasi hak akses Admin secara reaktif dari Controller
             final isAdmin = controller.isCurrentUserAdmin;
 
-            return PopupMenuButton<String>(
-              icon: Icon(Remix.more_2_fill, color: _textMain),
-              color: _cardBg,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: BorderSide(color: _borderColor),
-              ),
-              onSelected: (val) {
-                if (val == 'stream') {
-                  context.push('/competition-stage-stream?compId=${widget.competitionId}&stageId=${widget.stageId}');
-                } else if (val == 'monitor') {
-                  AppRoutes.pushScreen(
-                    context: context,
-                    child: CompetitionMonitoringScreen(stageId: widget.stageId, competitionId: widget.competitionId),
-                  );
-                } else if (val == 'participant') {
-                  AppRoutes.pushScreen(
-                    context: context,
-                    child: CompetitionParticipantManagementScreen(stageId: widget.stageId, competitionId: widget.competitionId),
-                  );
-                } else if (val == 'team') {
-                  AppRoutes.pushScreen(
-                    context: context,
-                    child: CompetitionTeamManagementScreen(stageId: widget.stageId, competitionId: widget.competitionId),
-                  );
-                } else if (val == 'arena') {
-                  AppRoutes.pushScreen(
-                    context: context,
-                    child: CompetitionRoomManagementScreen(stageId: widget.stageId, competitionId: widget.competitionId),
-                  );
-                }
-              },
-              itemBuilder: (context) => [
-                // 1. Menu Live Stream (Bisa diakses oleh semua pengguna)
-                PopupMenuItem(
-                  value: 'stream',
-                  child: Row(
-                    children: [
-                      const Icon(Remix.tv_2_line, size: 16),
-                      const SizedBox(width: 12),
-                      Text(AppHelper.translate("live_stream"), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+            return Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (controller.isSharing.value)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Center(
+                      child: SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: primaryColor,
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  IconButton(
+                    onPressed: () => controller.shareStage(context),
+                    icon: Icon(Remix.share_line, size: 20, color: _textMain),
+                    tooltip: 'Bagikan Stage',
+                  ),
+                PopupMenuButton<String>(
+                  icon: Icon(Remix.more_2_fill, color: _textMain),
+                  color: _cardBg,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(color: _borderColor),
+                  ),
+                  onSelected: (val) {
+                    if (val == 'stream') {
+                      context.push('/competition-stage-stream?compId=${widget.competitionId}&stageId=${widget.stageId}');
+                    } else if (val == 'monitor') {
+                      AppRoutes.pushScreen(
+                        context: context,
+                        child: CompetitionMonitoringScreen(stageId: widget.stageId, competitionId: widget.competitionId),
+                      );
+                    } else if (val == 'participant') {
+                      AppRoutes.pushScreen(
+                        context: context,
+                        child: CompetitionParticipantManagementScreen(stageId: widget.stageId, competitionId: widget.competitionId),
+                      );
+                    } else if (val == 'team') {
+                      AppRoutes.pushScreen(
+                        context: context,
+                        child: CompetitionTeamManagementScreen(stageId: widget.stageId, competitionId: widget.competitionId),
+                      );
+                    } else if (val == 'arena') {
+                      AppRoutes.pushScreen(
+                        context: context,
+                        child: CompetitionRoomManagementScreen(stageId: widget.stageId, competitionId: widget.competitionId),
+                      );
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      value: 'stream',
+                      child: Row(
+                        children: [
+                          const Icon(Remix.tv_2_line, size: 16),
+                          const SizedBox(width: 12),
+                          Text(AppHelper.translate("live_stream"), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                        ],
+                      ),
+                    ),
+                    if (isAdmin) ...[
+                      PopupMenuItem(
+                        value: 'monitor',
+                        child: Row(
+                          children: [
+                            const Icon(Remix.dashboard_line, size: 16),
+                            const SizedBox(width: 12),
+                            Text(AppHelper.translate("monitor_stage"), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                          ],
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'participant',
+                        child: Row(
+                          children: [
+                            const Icon(Remix.user_settings_line, size: 16),
+                            const SizedBox(width: 12),
+                            Text(AppHelper.translate("manage_participants"), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                          ],
+                        ),
+                      ),
+                      if (stage.isTeamBased == true)
+                        PopupMenuItem(
+                          value: 'team',
+                          child: Row(
+                            children: [
+                              const Icon(Remix.team_line, size: 16),
+                              const SizedBox(width: 12),
+                              Text(AppHelper.translate("manage_teams"), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                            ],
+                          ),
+                        ),
+                      if (stage.isMultiplayer == true)
+                        PopupMenuItem(
+                          value: 'arena',
+                          child: Row(
+                            children: [
+                              const Icon(Remix.radar_line, size: 16),
+                              const SizedBox(width: 12),
+                              Text(AppHelper.translate("manage_arenas"), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                            ],
+                          ),
+                        ),
                     ],
-                  ),
+                  ],
                 ),
-
-                // 🔹 2. Menu Manajemen (Hanya muncul jika user adalah admin / pemilik kompetisi)
-                if (isAdmin) ...[
-                  PopupMenuItem(
-                    value: 'monitor',
-                    child: Row(
-                      children: [
-                        const Icon(Remix.dashboard_line, size: 16),
-                        const SizedBox(width: 12),
-                        Text(AppHelper.translate("monitor_stage"), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
-                      ],
-                    ),
-                  ),
-                  PopupMenuItem(
-                    value: 'participant',
-                    child: Row(
-                      children: [
-                        const Icon(Remix.user_settings_line, size: 16),
-                        const SizedBox(width: 12),
-                        Text(AppHelper.translate("manage_participants"), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
-                      ],
-                    ),
-                  ),
-                  if (stage.isTeamBased == true)
-                    PopupMenuItem(
-                      value: 'team',
-                      child: Row(
-                        children: [
-                          const Icon(Remix.team_line, size: 16),
-                          const SizedBox(width: 12),
-                          Text(AppHelper.translate("manage_teams"), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
-                        ],
-                      ),
-                    ),
-                  if (stage.isMultiplayer == true)
-                    PopupMenuItem(
-                      value: 'arena',
-                      child: Row(
-                        children: [
-                          const Icon(Remix.radar_line, size: 16),
-                          const SizedBox(width: 12),
-                          Text(AppHelper.translate("manage_arenas"), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
-                        ],
-                      ),
-                    ),
-                ],
               ],
             );
           }),
@@ -464,6 +483,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
 
           final hasRoom = room != null && room.id != null && room.id!.isNotEmpty;
           final canInteract = controller.canInteractWithStage;
+          final isRegistered = participant != null;
 
           final isTeamBased = stage.isTeamBased ?? false;
           final isLeader = !isTeamBased || (controller.fullCurrentTeam.value?.leaderId == participant?.id);
@@ -500,7 +520,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            AppHelper.translate("waiting_arena_allocation"),
+                            isRegistered ? AppHelper.translate("waiting_arena_allocation") : "Daftar kompetisi untuk memasuki arena",
                             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
                           ),
                         ],
@@ -689,7 +709,6 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                           ],
                         ),
                       ),
-
                       Container(
                         width: 36,
                         height: 36,
@@ -706,7 +725,6 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                           ),
                         ),
                       ),
-
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.center,
@@ -771,6 +789,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
 
           final hasSquad = participant != null && currentTeam != null && currentTeam.teamId != null;
           final canInteract = controller.canInteractWithStage;
+          final isRegistered = participant != null;
           final bool isLeader = fullTeam?.leaderId == participant?.id;
 
           if (!hasSquad) {
@@ -805,7 +824,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            AppHelper.translate("not_joined_squad"),
+                            isRegistered ? AppHelper.translate("not_joined_squad") : "Daftar kompetisi untuk bergabung ke regu",
                             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
                           ),
                         ],
@@ -890,7 +909,6 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                       ],
                     ),
                   ),
-
                   if (isLeader && fullTeam?.joinCode != null && fullTeam!.joinCode!.isNotEmpty)
                     Container(
                       margin: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 20),
@@ -935,11 +953,8 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                         ],
                       ),
                     ),
-
                   if (isLeader && fullTeam?.joinCode != null) const SizedBox(height: 16),
-
                   Divider(height: 1, color: _borderColor),
-
                   Padding(
                     padding: EdgeInsets.all(isMobile ? 16 : 20),
                     child: Column(
@@ -959,7 +974,6 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
                           ],
                         ),
                         const SizedBox(height: 12),
-
                         ListView.separated(
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
@@ -1078,65 +1092,69 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
         ? 'Terminal ini diawasi secara ketat oleh sistem. Segala bentuk kecurangan (seperti tangkapan layar, berpindah aplikasi, atau anomali yang terdeteksi AI Kamera) akan memicu peringatan berujung eliminasi otomatis.'
         : 'Sistem pengawasan berjalan di tingkat standar tanpa pengawasan Kamera AI.';
 
-    String timeStatusText = "Open 24/7";
-    Color timeStatusColor = primaryColor;
-    if (stage.startDate != null || stage.endDate != null) {
+    final String timeDesc =
+        "Sinkronisasi Waktu Terminal: Operasi ini mulai dapat diakses pada ${stage.startDate != null ? DateFormat('dd MMM yyyy, HH:mm').format(stage.startDate!.toDate()) : 'kapan saja'}, dan akan ditutup secara permanen pada ${stage.endDate != null ? DateFormat('dd MMM yyyy, HH:mm').format(stage.endDate!.toDate()) : 'kapan saja'}.";
+
+    return Obx(() {
       final now = controller.currentTime.value ?? DateTime.now();
       final start = stage.startDate?.toDate();
       final end = stage.endDate?.toDate();
 
-      if (end != null && now.isAfter(end)) {
-        timeStatusText = "Expired";
-        timeStatusColor = Colors.grey;
-      } else if (start != null && now.isBefore(start)) {
-        final diff = start.difference(now);
-        timeStatusText = "T-${diff.inHours}h ${diff.inMinutes % 60}m";
-        timeStatusColor = AppTheme.orange;
-      } else if (end != null) {
-        timeStatusText = "Until ${DateFormat('dd MMM HH:mm').format(end)}";
-        timeStatusColor = AppTheme.green;
+      String timeStatusText = "Open 24/7";
+      Color timeStatusColor = primaryColor;
+
+      if (stage.startDate != null || stage.endDate != null) {
+        if (end != null && now.isAfter(end)) {
+          timeStatusText = "Expired";
+          timeStatusColor = Colors.grey;
+        } else if (start != null && now.isBefore(start)) {
+          final diff = start.difference(now);
+          timeStatusText = "T-${diff.inHours}h ${diff.inMinutes % 60}m ${diff.inSeconds % 60}s";
+          timeStatusColor = AppTheme.orange;
+        } else if (end != null) {
+          timeStatusText = "Until ${DateFormat('dd MMM HH:mm').format(end)}";
+          timeStatusColor = AppTheme.green;
+        }
       }
-    }
-    final String timeDesc =
-        "Sinkronisasi Waktu Terminal: Operasi ini mulai dapat diakses pada ${stage.startDate != null ? DateFormat('dd MMM yyyy, HH:mm').format(stage.startDate!.toDate()) : 'kapan saja'}, dan akan ditutup secara permanen pada ${stage.endDate != null ? DateFormat('dd MMM yyyy, HH:mm').format(stage.endDate!.toDate()) : 'kapan saja'}.";
 
-    final menuItems = [
-      _QuickMenuData(title: modeText, icon: Remix.team_line, color: AppTheme.cyan, infoTitle: 'Deployment Mode', infoDesc: modeDesc),
-      _QuickMenuData(title: combatText, icon: Remix.sword_line, color: AppTheme.red, infoTitle: 'Combat Protocol', infoDesc: combatDesc),
-      _QuickMenuData(title: requirementText, icon: Remix.medal_line, color: AppTheme.purple, infoTitle: 'Passing Rule', infoDesc: requirementDesc),
-      _QuickMenuData(title: questionText, icon: Remix.database_2_line, color: primaryColor, infoTitle: 'Data Extraction', infoDesc: 'Terdapat ${stage.numberOfQuestion ?? stage.questionIds?.length ?? 0} data atau permasalahan taktis yang harus Anda pecahkan untuk menyelesaikan operasi ini.'),
-      _QuickMenuData(title: proctorText, icon: Remix.shield_check_line, color: AppTheme.green, infoTitle: 'Security Protocol', infoDesc: proctorDesc),
-      _QuickMenuData(title: timeStatusText, icon: Remix.time_line, color: timeStatusColor, infoTitle: 'Server Sync Timeline', infoDesc: timeDesc),
-    ];
+      final menuItems = [
+        _QuickMenuData(title: modeText, icon: Remix.team_line, color: AppTheme.cyan, infoTitle: 'Deployment Mode', infoDesc: modeDesc),
+        _QuickMenuData(title: combatText, icon: Remix.sword_line, color: AppTheme.red, infoTitle: 'Combat Protocol', infoDesc: combatDesc),
+        _QuickMenuData(title: requirementText, icon: Remix.medal_line, color: AppTheme.purple, infoTitle: 'Passing Rule', infoDesc: requirementDesc),
+        _QuickMenuData(title: questionText, icon: Remix.database_2_line, color: primaryColor, infoTitle: 'Data Extraction', infoDesc: 'Terdapat ${stage.numberOfQuestion ?? stage.questionIds?.length ?? 0} data atau permasalahan taktis yang harus Anda pecahkan untuk menyelesaikan operasi ini.'),
+        _QuickMenuData(title: proctorText, icon: Remix.shield_check_line, color: AppTheme.green, infoTitle: 'Security Protocol', infoDesc: proctorDesc),
+        _QuickMenuData(title: timeStatusText, icon: Remix.time_line, color: timeStatusColor, infoTitle: 'Server Sync Timeline', infoDesc: timeDesc),
+      ];
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          AppHelper.translate("tactical_parameters"),
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
-        ),
-        const SizedBox(height: 12),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final double itemWidth = (constraints.maxWidth - 12) / 2;
-            return Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: menuItems.map((item) {
-                return _buildQuickMenuCard(
-                  title: item.title,
-                  icon: item.icon,
-                  color: item.color,
-                  width: itemWidth,
-                  onTap: () => _showFuturisticInfoDialog(item.infoTitle, item.infoDesc, item.icon, item.color),
-                );
-              }).toList(),
-            );
-          },
-        ),
-      ],
-    );
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            AppHelper.translate("tactical_parameters"),
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
+          ),
+          const SizedBox(height: 12),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final double itemWidth = (constraints.maxWidth - 12) / 2;
+              return Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: menuItems.map((item) {
+                  return _buildQuickMenuCard(
+                    title: item.title,
+                    icon: item.icon,
+                    color: item.color,
+                    width: itemWidth,
+                    onTap: () => _showFuturisticInfoDialog(item.infoTitle, item.infoDesc, item.icon, item.color),
+                  );
+                }).toList(),
+              );
+            },
+          ),
+        ],
+      );
+    });
   }
 
   Widget _buildQuickMenuCard({required String title, required IconData icon, required Color color, required double width, required VoidCallback onTap}) {
@@ -1179,146 +1197,216 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
     );
   }
 
+  /// 🔹 Panel status misi yang mengevaluasi hak akses secara tepat
   Widget _buildMissionStatusPanel() {
     return Obx(() {
-      final participant = controller.currentParticipant.value;
-      final survivalStatus = participant?.survivalStatus ?? SurvivalStatus.alive;
+      final status = controller.stageAccessStatus;
       final stageLog = controller.userStageLog;
-      final logStatus = stageLog?.status;
-      final isLocked = controller.isLockedByPrerequisite;
       final currentStage = controller.stage.value;
-      final currentTeam = controller.currentStageTeam;
       final primaryColor = Theme.of(context).primaryColor;
-
-      final currentRoom = controller.fullCurrentRoom.value;
 
       if (controller.isStarting.value) {
         return const LoadingAnimationWidget();
       }
 
-      List<Widget> panelItems = [];
+      switch (status) {
+        case StageAccessStatus.notLoggedIn:
+          return _buildActionInfoCard(
+            title: 'Autentikasi Diperlukan',
+            message: 'Anda belum masuk ke akun SkulHub. Silakan masuk untuk melihat status pendaftaran dan mengakses sesi operasi.',
+            color: AppTheme.orange,
+            icon: Remix.login_box_line,
+            actionButtonText: 'Masuk Akun',
+            onAction: () => context.push(AppUrl.login),
+          );
 
-      if (survivalStatus == SurvivalStatus.eliminated) {
-        panelItems.add(
-          Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: _buildWarningCard(
-              title: 'Global Status: Eliminated',
-              message: 'Status tempur Anda telah dicabut secara keseluruhan. Akses terminal telah ditutup.',
-              color: Theme.of(context).disabledColor,
-              icon: Remix.prohibited_line,
-            ),
-          ),
-        );
-      }
+        case StageAccessStatus.notRegistered:
+          return _buildActionInfoCard(
+            title: 'Akses Dibatasi: Bukan Peserta',
+            message: 'Anda belum terdaftar sebagai peserta dalam kompetisi ini. Hanya peserta resmi yang memiliki otorisasi untuk memulai penugasan stage.',
+            color: AppTheme.orange,
+            icon: Remix.user_unfollow_line,
+            actionButtonText: 'Daftar Kompetisi Sekarang',
+            onAction: () => context.go('${AppUrl.explore}/competition?id=${widget.competitionId}'),
+          );
 
-      if (stageLog != null && (logStatus == ParticipantStageStatus.passed || logStatus == ParticipantStageStatus.failed || logStatus == ParticipantStageStatus.eliminated || logStatus == ParticipantStageStatus.waiting)) {
-        panelItems.add(_buildResultCard(stageLog));
-      } else if (isLocked) {
-        panelItems.add(
-          _buildWarningCard(
-            title: 'Mission Locked',
-            message: 'Otorisasi ditolak. Capai target kelulusan pada misi sebelumnya untuk membuka terminal ini.',
+        case StageAccessStatus.adminSpectator:
+          return _buildActionInfoCard(
+            title: 'Mode Administrator / Pengawas',
+            message: 'Anda masuk dengan hak akses panitia/penyelenggara. Anda tidak terdaftar sebagai kombatan, namun dapat memantau seluruh proses stage secara realtime.',
+            color: AppTheme.cyan,
+            icon: Remix.shield_user_fill,
+            actionButtonText: 'Buka Terminal Monitoring',
+            onAction: () {
+              AppRoutes.pushScreen(
+                context: context,
+                child: CompetitionMonitoringScreen(stageId: widget.stageId, competitionId: widget.competitionId),
+              );
+            },
+          );
+
+        case StageAccessStatus.globallyEliminated:
+          return _buildWarningCard(
+            title: 'Global Status: Eliminated',
+            message: 'Status tempur Anda telah dicabut secara keseluruhan. Akses terminal telah ditutup permanen.',
+            color: Theme.of(context).disabledColor,
+            icon: Remix.prohibited_line,
+          );
+
+        case StageAccessStatus.prerequisiteLocked:
+          return _buildWarningCard(
+            title: 'Mission Locked (Prasyarat)',
+            message: 'Otorisasi ditolak. Anda wajib mencapai standar kelulusan pada misi sebelumnya untuk membuka terminal operasi ini.',
             color: Colors.grey.shade600,
             icon: Remix.lock_2_fill,
-          ),
-        );
-      } else if (survivalStatus != SurvivalStatus.eliminated) {
-        final now = controller.currentTime.value ?? DateTime.now();
-        final start = currentStage?.startDate?.toDate();
-        final end = currentStage?.endDate?.toDate();
+          );
 
-        bool isTimeValid = true;
-        if (end != null && now.isAfter(end)) {
-          isTimeValid = false;
-          panelItems.add(_buildWarningCard(title: 'Mission Expired', message: 'Jendela waktu pengerjaan telah ditutup.', color: Colors.grey.shade600, icon: Remix.time_line));
-        } else if (start != null && now.isBefore(start)) {
-          isTimeValid = false;
-          panelItems.add(_buildWarningCard(title: 'Mission Restricted', message: 'Terminal misi ini belum diotorisasi untuk dibuka.', color: AppTheme.orange, icon: Remix.calendar_check_line));
-        }
-
-        if (isTimeValid) {
-          bool needsSquad = currentStage?.isTeamBased == true && currentStage?.teamAssignmentMethod == TeamAssignmentMethod.self_select;
-          bool hasNoSquad = currentTeam == null || currentTeam.teamId == null || currentTeam.teamId!.isEmpty;
-
-          bool needsRoom = currentStage?.isMultiplayer == true && currentStage?.roomAssignmentMethod == RoomAssignmentMethod.self_select;
-          bool hasNoRoom = currentRoom == null;
-
-          if (needsSquad && hasNoSquad) {
-            panelItems.add(
-              _buildWarningCard(
-                title: 'Deployment Blocked: Squad Required',
-                message: 'Operasi ini diwajibkan dalam bentuk regu. Silakan bergabung atau buat tim melalui panel SQUAD STATUS di atas.',
-                color: AppTheme.red,
-                icon: Remix.team_fill,
-              ),
-            );
-          } else if (needsRoom && hasNoRoom) {
-            panelItems.add(
-              _buildWarningCard(
-                title: 'Deployment Blocked: Arena Required',
-                message: 'Operasi ini mewajibkan Anda untuk memasuki Arena pertempuran. Silakan bergabung atau buat arena melalui panel ARENA STATUS di atas.',
-                color: AppTheme.red,
-                icon: Remix.sword_fill,
-              ),
-            );
-          } else {
-            bool isTeamApproved = true;
-            if (currentStage?.isTeamBased == true && !hasNoSquad) {
-              final teamStatus = controller.fullCurrentTeam.value?.registrationStatus;
-              if (teamStatus != TeamRegistrationStatus.approved) {
-                isTeamApproved = false;
-              }
-            }
-
-            bool isRoomApproved = true;
-            if (currentStage?.isMultiplayer == true && !hasNoRoom) {
-              final roomStatus = controller.fullCurrentRoom.value?.registrationStatus;
-              if (roomStatus != RoomRegistrationStatus.approved) {
-                isRoomApproved = false;
-              }
-            }
-
-            if (!isTeamApproved) {
-              panelItems.add(
-                _buildWarningCard(
-                  title: 'Deployment Blocked: Squad Pending',
-                  message: 'Regu Anda belum disetujui (APPROVED) oleh panitia. Akses untuk masuk ke dalam ujian ditahan sementara.',
-                  color: AppTheme.orange,
-                  icon: Remix.lock_2_fill,
-                ),
-              );
-            } else if (!isRoomApproved) {
-              panelItems.add(
-                _buildWarningCard(
-                  title: 'Deployment Blocked: Arena Pending',
-                  message: 'Arena pertempuran belum disetujui (APPROVED) oleh panitia. Akses untuk masuk ke dalam ujian ditahan sementara.',
-                  color: AppTheme.orange,
-                  icon: Remix.lock_2_fill,
-                ),
-              );
-            } else {
-              if (logStatus == ParticipantStageStatus.ready) {
-                panelItems.add(
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    child: _buildWarningCard(
-                      title: 'Standby Mode Active',
-                      message: 'Sistem siap. Buka Radar Sinkronisasi untuk menunggu sinyal dari Panitia/Regu Anda.',
-                      color: AppTheme.red,
-                      icon: Remix.radar_fill,
-                    ),
-                  ),
-                );
-              }
-              panelItems.add(_buildActionDeploymentButton(logStatus, currentStage, primaryColor));
-            }
+        case StageAccessStatus.stageCompleted:
+          if (stageLog != null) {
+            return _buildResultCard(stageLog);
           }
-        }
-      }
+          return _buildWarningCard(
+            title: 'Sesi Selesai',
+            message: 'Anda telah menyelesaikan sesi pada stage ini.',
+            color: AppTheme.green,
+            icon: Remix.checkbox_circle_fill,
+          );
 
-      return Column(children: panelItems);
+        case StageAccessStatus.timeNotStarted:
+          return _buildWarningCard(
+            title: 'Mission Restricted',
+            message: 'Terminal misi ini belum diotorisasi untuk dibuka. Tunggu hitung mundur pada parameter taktis.',
+            color: AppTheme.orange,
+            icon: Remix.calendar_check_line,
+          );
+
+        case StageAccessStatus.timeExpired:
+          return _buildWarningCard(
+            title: 'Mission Expired',
+            message: 'Jendela waktu pengerjaan operasi ini telah ditutup permanen.',
+            color: Colors.grey.shade600,
+            icon: Remix.time_line,
+          );
+
+        case StageAccessStatus.missingSquad:
+          return _buildWarningCard(
+            title: 'Deployment Blocked: Squad Required',
+            message: 'Operasi ini diwajibkan dalam bentuk regu. Silakan bergabung atau buat tim melalui panel SQUAD STATUS di atas.',
+            color: AppTheme.red,
+            icon: Remix.team_fill,
+          );
+
+        case StageAccessStatus.squadPendingApproval:
+          return _buildWarningCard(
+            title: 'Deployment Blocked: Squad Pending',
+            message: 'Regu Anda belum disetujui (APPROVED) oleh panitia. Akses untuk masuk ke dalam ujian ditahan sementara.',
+            color: AppTheme.orange,
+            icon: Remix.lock_2_fill,
+          );
+
+        case StageAccessStatus.missingArena:
+          return _buildWarningCard(
+            title: 'Deployment Blocked: Arena Required',
+            message: 'Operasi ini mewajibkan Anda untuk memasuki Arena pertempuran. Silakan bergabung atau buat arena melalui panel ARENA STATUS di atas.',
+            color: AppTheme.red,
+            icon: Remix.sword_fill,
+          );
+
+        case StageAccessStatus.arenaPendingApproval:
+          return _buildWarningCard(
+            title: 'Deployment Blocked: Arena Pending',
+            message: 'Arena pertempuran belum disetujui (APPROVED) oleh panitia. Akses untuk masuk ke dalam ujian ditahan sementara.',
+            color: AppTheme.orange,
+            icon: Remix.lock_2_fill,
+          );
+
+        case StageAccessStatus.stageReady:
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: _buildWarningCard(
+                  title: 'Standby Mode Active',
+                  message: 'Sistem siap. Buka Radar Sinkronisasi untuk menunggu sinyal dari Panitia/Regu Anda.',
+                  color: AppTheme.red,
+                  icon: Remix.radar_fill,
+                ),
+              ),
+              _buildActionDeploymentButton(ParticipantStageStatus.ready, currentStage, primaryColor),
+            ],
+          );
+
+        case StageAccessStatus.stageInProgress:
+          return _buildActionDeploymentButton(ParticipantStageStatus.in_progress, currentStage, primaryColor);
+
+        case StageAccessStatus.eligibleToDeploy:
+          return _buildActionDeploymentButton(null, currentStage, primaryColor);
+      }
     });
+  }
+
+  Widget _buildActionInfoCard({
+    required String title,
+    required String message,
+    required Color color,
+    required IconData icon,
+    required String actionButtonText,
+    required VoidCallback onAction,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: color.withOpacity(0.3), width: 1.2),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(shape: BoxShape.circle, color: color.withOpacity(0.1)),
+                child: Icon(icon, color: color, size: 22),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: color),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      message,
+                      style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.75), height: 1.4),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            height: 42,
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: color,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              onPressed: onAction,
+              child: Text(actionButtonText, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildResultCard(ParticipantStageLogModel log) {
@@ -1685,7 +1773,7 @@ class _ArenaVSPainter extends CustomPainter {
       ..style = PaintingStyle.fill;
 
     final path = Path();
-    final double cut = 16.0;
+    const double cut = 16.0;
 
     path.moveTo(cut, 0);
     path.lineTo(size.width, 0);
@@ -1709,7 +1797,7 @@ class _ArenaVSPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.0;
 
-    canvas.drawLine(Offset(cut, 0), Offset(cut + 30, 0), accentPaint);
+    canvas.drawLine(const Offset(cut, 0), const Offset(cut + 30, 0), accentPaint);
     canvas.drawLine(Offset(size.width - cut, size.height), Offset(size.width - cut - 30, size.height), accentPaint);
   }
 
@@ -1763,7 +1851,7 @@ class _ModernSoftCardPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final radius = const Radius.circular(12);
+    const radius = Radius.circular(12);
     final RRect rrect = RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, size.width, size.height), radius);
 
     final bgPaint = Paint()
@@ -1782,6 +1870,7 @@ class _ModernSoftCardPainter extends CustomPainter {
       topRight: const Radius.circular(4),
       bottomRight: const Radius.circular(4),
     );
+
     final accentFill = Paint()
       ..color = accentColor
       ..style = PaintingStyle.fill;

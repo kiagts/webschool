@@ -41,7 +41,6 @@ class _GlobalCheckoutScreenState extends State<GlobalCheckoutScreen> {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final bool isDesktop = ResponsiveBuilder.isDesktop(context);
 
-    // Penyelarasan Palet dengan AppTheme
     final Color primaryColor = Theme.of(context).primaryColor;
     final Color scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
     final Color cardBg = Theme.of(context).cardColor;
@@ -164,7 +163,6 @@ class _GlobalCheckoutScreenState extends State<GlobalCheckoutScreen> {
     return Material(
       color: cardBg,
       clipBehavior: Clip.antiAlias,
-      // 🔹 Hanya gunakan shape (jangan sertakan borderRadius bersamaan)
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: borderColor),
@@ -267,7 +265,6 @@ class _GlobalCheckoutScreenState extends State<GlobalCheckoutScreen> {
     final settings = controller.gatewaySettings.value;
     final List<String> availableGateways = [];
 
-    // E-Wallet pertama jika bukan Top Up
     if (widget.payload.category != GlobalTransactionCategory.topUp) {
       availableGateways.add('e_wallet');
     }
@@ -306,8 +303,6 @@ class _GlobalCheckoutScreenState extends State<GlobalCheckoutScreen> {
           ),
         ),
         const SizedBox(height: 16),
-
-        // 🔹 Material Widget tanpa parameter borderRadius berlebih
         Material(
           color: cardBg,
           clipBehavior: Clip.antiAlias,
@@ -336,7 +331,7 @@ class _GlobalCheckoutScreenState extends State<GlobalCheckoutScreen> {
                     value: gatewayKey,
                     groupValue: controller.selectedGateway.value,
                     onChanged: (val) {
-                      if (val != null) controller.selectGateway(val);
+                      if (val != null) controller.selectGateway(context, val);
                     },
                     activeColor: primaryColor,
                     title: Row(
@@ -393,7 +388,7 @@ class _GlobalCheckoutScreenState extends State<GlobalCheckoutScreen> {
                   value: gatewayKey,
                   groupValue: controller.selectedGateway.value,
                   onChanged: (val) {
-                    if (val != null) controller.selectGateway(val);
+                    if (val != null) controller.selectGateway(context, val);
                   },
                   activeColor: primaryColor,
                   title: Row(
@@ -448,8 +443,6 @@ class _GlobalCheckoutScreenState extends State<GlobalCheckoutScreen> {
             },
           ),
         ),
-
-        // Opsi pilihan rekening bank manual jika dipilih
         Obx(() {
           if (controller.selectedGateway.value == 'bank_transfer' && settings != null && settings.bankAccounts.isNotEmpty) {
             return Padding(
@@ -506,10 +499,7 @@ class _GlobalCheckoutScreenState extends State<GlobalCheckoutScreen> {
           }
           return const SizedBox.shrink();
         }),
-
         const SizedBox(height: 24),
-
-        // Tombol Lanjut Pembayaran dengan AppTheme.primaryGradient
         Container(
           width: double.infinity,
           height: 48,
@@ -550,7 +540,6 @@ class _GlobalCheckoutScreenState extends State<GlobalCheckoutScreen> {
     );
   }
 
-  // --- HELPER JUDUL GATEWAY ---
   String _getGatewayTitle(String key) {
     switch (key) {
       case 'midtrans':
@@ -568,7 +557,6 @@ class _GlobalCheckoutScreenState extends State<GlobalCheckoutScreen> {
     }
   }
 
-  // --- HELPER DESKRIPSI LENGKAP GATEWAY ---
   String _getGatewaySubtitle(String key) {
     switch (key) {
       case 'midtrans':
@@ -586,7 +574,6 @@ class _GlobalCheckoutScreenState extends State<GlobalCheckoutScreen> {
     }
   }
 
-  // --- HELPER IKON GATEWAY ---
   IconData _getGatewayIcon(String key) {
     switch (key) {
       case 'midtrans':

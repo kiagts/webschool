@@ -18,12 +18,12 @@ import 'package:skulhub/utils/services/storage_service.dart';
 // =======================================================================
 // --- DATA CLASS UNTUK BOUNDING BOX ---
 // =======================================================================
-class DetectionResult {
+class CompetitionDetectionResult {
   final Rect rect;
   final String label;
   final double confidence;
 
-  DetectionResult({
+  CompetitionDetectionResult({
     required this.rect,
     required this.label,
     required this.confidence,
@@ -220,7 +220,7 @@ void yoloProctoringWorkerEntry(SendPort mainSendPort) {
         final Float32List flatOutput = outputs[0];
 
         // 4. PARSER DENGAN FLAT ARRAY
-        List<DetectionResult> rawDetections = [];
+        List<CompetitionDetectionResult> rawDetections = [];
         for (int col = 0; col < 8400; col++) {
           double maxScore = 0;
           int classIdx = -1;
@@ -255,13 +255,13 @@ void yoloProctoringWorkerEntry(SendPort mainSendPort) {
               double left = mirroredXCenter - (nWidth / 2);
               double top = nYCenter - (nHeight / 2);
 
-              rawDetections.add(DetectionResult(rect: Rect.fromLTWH(left, top, nWidth, nHeight), label: label, confidence: maxScore));
+              rawDetections.add(CompetitionDetectionResult(rect: Rect.fromLTWH(left, top, nWidth, nHeight), label: label, confidence: maxScore));
             }
           }
         }
 
         // 5. NMS (Wasit Bounding Box)
-        Map<String, List<DetectionResult>> grouped = {};
+        Map<String, List<CompetitionDetectionResult>> grouped = {};
         for (var d in rawDetections) {
           grouped.putIfAbsent(d.label, () => []).add(d);
         }
@@ -269,7 +269,7 @@ void yoloProctoringWorkerEntry(SendPort mainSendPort) {
         List<Map<String, dynamic>> finalResults = [];
         grouped.forEach((label, boxes) {
           boxes.sort((a, b) => b.confidence.compareTo(a.confidence));
-          List<DetectionResult> selectedBoxes = [];
+          List<CompetitionDetectionResult> selectedBoxes = [];
           for (var box in boxes) {
             bool shouldAdd = true;
             for (var selected in selectedBoxes) {
@@ -304,7 +304,7 @@ void yoloProctoringWorkerEntry(SendPort mainSendPort) {
 // =======================================================================
 // ⚡ 2. KELAS UTAMA PROCTORING (MAIN THREAD)
 // =======================================================================
-class ProctoringHelper {
+class CompetitionProctoringHelper {
   bool _isInitialized = false;
   bool isPaused = false;
 
@@ -321,13 +321,13 @@ class ProctoringHelper {
 
   final Function(String type, String title, String message, String? photoUrl) onViolationDetected;
   final Future<Uint8List?> Function() capturePhotoCallback;
-  final Function(List<DetectionResult> detections)? onDetectionsUpdated;
+  final Function(List<CompetitionDetectionResult> detections)? onDetectionsUpdated;
 
   Isolate? _isolate;
   SendPort? _isolateSendPort;
   ReceivePort? _receivePort;
 
-  ProctoringHelper({
+  CompetitionProctoringHelper({
     required this.schoolId,
     required this.examId,
     required this.examResultId,
@@ -340,7 +340,7 @@ class ProctoringHelper {
     if (!UniversalPlatform.isAndroid && !UniversalPlatform.isIOS) return;
 
     try {
-      final ByteData modelData = await rootBundle.load('assets/models/yolo26s_w8a32.tflite');
+      final ByteData modelData = await rootBundle.load('assets/models/yolo26n_int8.tflite');
       final Uint8List modelBytes = modelData.buffer.asUint8List();
 
       _receivePort = ReceivePort();
@@ -358,16 +358,16 @@ class ProctoringHelper {
 
       await initCompleter.future;
       _isInitialized = true;
-      debugPrint("✅ ProctoringHelper: YOLO (GPU/NPU Accelerated + Isolate) Initialized & Ready!");
+      debugPrint("✅ CompetitionProctoringHelper: YOLO (GPU/NPU Accelerated + Isolate) Initialized & Ready!");
     } catch (e) {
-      debugPrint("❌ ProctoringHelper Error Initializing: $e");
+      debugPrint("❌ CompetitionProctoringHelper Error Initializing: $e");
     }
   }
 
   void resume() {
     isPaused = false;
     _resetCounters();
-    debugPrint("▶️ ProctoringHelper: AI Resumed.");
+    debugPrint("▶️ CompetitionProctoringHelper: AI Resumed.");
   }
 
   // =======================================================================
@@ -394,9 +394,9 @@ class ProctoringHelper {
       final List<dynamic> rawResults = await responsePort.first;
       responsePort.close();
 
-      List<DetectionResult> finalDetections = rawResults.map((e) {
+      List<CompetitionDetectionResult> finalDetections = rawResults.map((e) {
         final Map<String, dynamic> data = e as Map<String, dynamic>;
-        return DetectionResult(
+        return CompetitionDetectionResult(
           label: data['label'],
           confidence: data['confidence'],
           rect: Rect.fromLTWH(data['left'], data['top'], data['width'], data['height']),
@@ -413,7 +413,7 @@ class ProctoringHelper {
   // =======================================================================
   // --- EVALUASI PELANGGARAN ---
   // =======================================================================
-  void _evaluateViolations(List<DetectionResult> finalDetections) {
+  void _evaluateViolations(List<CompetitionDetectionResult> finalDetections) {
     bool isDeviceDetectedInThisFrame = false;
     int personCount = 0;
 
@@ -513,7 +513,7 @@ class ProctoringHelper {
       }
       return null;
     } catch (e) {
-      debugPrint('❌ ProctoringHelper: Gagal mengambil/mengupload bukti foto - $e');
+      debugPrint('❌ CompetitionProctoringHelper: Gagal mengambil/mengupload bukti foto - $e');
       return null;
     }
   }

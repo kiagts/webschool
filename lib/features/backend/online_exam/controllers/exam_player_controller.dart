@@ -51,6 +51,11 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   final listAnswer = RxList<ExamResultAnswerModel>([]);
   final questionMap = RxMap<String, QuestionModel>();
 
+  // State reaktif terpisah agar UI hanya rebuild pada bagian yang relevan
+  final questionIds = RxList<String>([]);
+  final isExamPaused = RxBool(false);
+  final proctorMessage = RxString('');
+
   final activePage = RxInt(0);
   final currentQuestion = RxString('');
   final duration = RxInt(0);
@@ -140,10 +145,8 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       photoUrl: photoUrl,
     );
 
-    // Tambahkan ke local list agar UI (jika perlu) bisa update
     activeExamResult.value?.violationLogs.add(newLog);
 
-    // Simpan ke Firestore
     try {
       await dbRefs.examResultsRef.doc(activeExamResult.value!.id).update({
         'violationLogs': firestore.FieldValue.arrayUnion([newLog.toMap()]),
@@ -216,7 +219,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
           final durationMinutes = exam.value?.durationMinutes ?? 60;
           final resetStart = firestore.Timestamp.fromDate(now);
           final resetEnd = firestore.Timestamp.fromDate(now.add(Duration(minutes: durationMinutes)));
-          final firstQuestionId = activeExamResult.value!.questions.isNotEmpty ? activeExamResult.value!.questions.first : '';
+          final firstQuestionId = activeExamResult.value!.questions.isNotEmpty ? activeExamResult.value!.questions.first.toString() : '';
 
           activeExamResult.value!.status = ExamResultStatus.working;
           activeExamResult.value!.startAt = resetStart;
@@ -245,7 +248,9 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
         final maxAttempts = exam.value?.maxAttempts ?? 1;
         final querySnapshot = await dbRefs.examResultsRef.where('studentId', isEqualTo: user.value!.id).where('classroomId', isEqualTo: classroomId).where('examId', isEqualTo: examId).where('examEventId', isEqualTo: examEventId).get();
         final existingResults = querySnapshot.docs.map((doc) => ExamResultModel.fromFirestore(doc)).toList();
-        final activeResult = existingResults.firstWhereOrNull((r) => r.status == ExamResultStatus.working || r.status == ExamResultStatus.paused || r.status == ExamResultStatus.pending);
+        final activeResult = existingResults.firstWhereOrNull(
+          (r) => r.status == ExamResultStatus.working || r.status == ExamResultStatus.paused || r.status == ExamResultStatus.pending,
+        );
 
         if (activeResult != null) {
           activeExamResult.value = activeResult;
@@ -313,9 +318,14 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
         return;
       }
 
+      final List<String> qIds = activeExamResult.value?.questions.map((e) => e.toString()).toList() ?? [];
+      questionIds.assignAll(qIds);
+      isExamPaused.value = activeExamResult.value?.isPaused ?? false;
+      proctorMessage.value = activeExamResult.value?.proctorMessage ?? '';
+
       final listQuestion = await FirebaseService.getItemsByListId<QuestionModel>(
         collectionRef: dbRefs.questionRef,
-        listIds: activeExamResult.value?.questions.map((e) => e.toString()).toList() ?? [],
+        listIds: qIds,
         fromFirestore: (doc) => QuestionModel.fromFirestore(doc),
       );
 
@@ -326,14 +336,14 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
         return;
       }
 
-      await Future.wait(
-        listQuestion.map((q) async {
-          questionMap[q.id] = q;
-          await Future.delayed(const Duration(microseconds: 1));
-        }),
-      );
+      // Batch insert ke questionMap (1x trigger reaktif, tanpa Future.delayed per item)
+      final Map<String, QuestionModel> tempMap = {};
+      for (final q in listQuestion) {
+        tempMap[q.id] = q;
+      }
+      questionMap.addAll(tempMap);
 
-      listAnswer.value = [...(activeExamResult.value?.answers ?? [])];
+      listAnswer.assignAll(activeExamResult.value?.answers ?? []);
 
       await getExamDuration();
       _listenToExamUpdates();
@@ -358,7 +368,13 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     String? photoUrl,
     VoidCallback? onDialogClosed,
   }) async {
-    if (warningDialogOpen.value) return;
+    // Pastikan onDialogClosed tetap dipanggil jika warningDialog sedang terbuka agar AI Proctoring tidak stuck di isPaused = true
+    if (warningDialogOpen.value) {
+      if (onDialogClosed != null) {
+        Future.delayed(const Duration(seconds: 3), onDialogClosed);
+      }
+      return;
+    }
     warningDialogOpen.value = true;
 
     if (isAiViolation) {
@@ -405,7 +421,11 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
                     const SizedBox(height: 12),
                     Text(
                       message,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6), height: 1.5, fontSize: 13),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                        height: 1.5,
+                        fontSize: 13,
+                      ),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 28),
@@ -421,14 +441,16 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
                         ),
                         onPressed: () async {
                           context.pop();
-                          // Cooldown selesai, buka gembok UI
                           await Future.delayed(const Duration(seconds: 3));
                           warningDialogOpen.value = false;
                           if (onDialogClosed != null) {
                             onDialogClosed();
                           }
                         },
-                        child: Text(AppHelper.translate("i_understand_id"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, letterSpacing: 0.5)),
+                        child: Text(
+                          AppHelper.translate("i_understand_id"),
+                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, letterSpacing: 0.5),
+                        ),
                       ),
                     ),
                   ],
@@ -453,7 +475,6 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
           timer?.cancel();
           loading.value = true;
 
-          // Sesuaikan pesan error jika di suspend
           String kickMessage = updated.status == ExamResultStatus.suspended ? "Ujian Anda telah dihentikan paksa (Suspended) oleh Pengawas." : "Ujian diselesaikan oleh pengawas.";
 
           AppSnackbar.error(context, updated.proctorMessage.isNotEmpty ? updated.proctorMessage : kickMessage);
@@ -468,22 +489,26 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
         if (updated.status == ExamResultStatus.pending && currentStatus != updated.status) {
           timer?.cancel();
           loading.value = true;
-          AppSnackbar.error(context, updated.proctorMessage.isNotEmpty ? updated.proctorMessage : 'Ujian Anda telah di-reset oleh pengawas. Silakan masuk kembali.');
+          AppSnackbar.error(
+            context,
+            updated.proctorMessage.isNotEmpty ? updated.proctorMessage : 'Ujian Anda telah di-reset oleh pengawas. Silakan masuk kembali.',
+          );
           Future.delayed(const Duration(seconds: 1), () {
             if (context.mounted) context.pop();
           });
           return;
         }
 
-        bool wasPaused = activeExamResult.value?.isPaused ?? false;
-        bool needsUpdate = false;
-        if (currentStatus != updated.status) needsUpdate = true;
-        if (wasPaused != updated.isPaused) needsUpdate = true;
-        if (activeExamResult.value?.proctorMessage != updated.proctorMessage) needsUpdate = true;
-        if (activeExamResult.value?.endAt != updated.endAt) needsUpdate = true;
+        bool wasPaused = isExamPaused.value;
+        isExamPaused.value = updated.isPaused;
+        proctorMessage.value = updated.proctorMessage;
 
-        if (needsUpdate) {
-          activeExamResult.value = updated;
+        if (currentStatus != updated.status || wasPaused != updated.isPaused || activeExamResult.value?.endAt != updated.endAt) {
+          activeExamResult.value?.status = updated.status;
+          activeExamResult.value?.isPaused = updated.isPaused;
+          activeExamResult.value?.proctorMessage = updated.proctorMessage;
+          activeExamResult.value?.endAt = updated.endAt;
+
           if (wasPaused && !updated.isPaused && updated.endAt != null) {
             final diff = updated.endAt!.toDate().difference(DateTime.now()).inSeconds;
             duration.value = diff > 0 ? diff : 0;
@@ -515,7 +540,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     }
     final endTime = activeExamResult.value?.endAt?.toDate();
     if (endTime == null) return;
-    if (internetTime.isAfter(endTime) && activeExamResult.value?.isPaused == false) {
+    if (internetTime.isAfter(endTime) && !isExamPaused.value) {
       AppSnackbar.error(context, AppHelper.translate("exam_has_ended"));
       await submitExam(force: true);
       return;
@@ -525,7 +550,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     timer?.cancel();
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (loading.value) return;
-      if (activeExamResult.value?.isPaused == true) {
+      if (isExamPaused.value) {
         duration.value = activeExamResult.value?.remainingSeconds ?? duration.value;
       } else {
         duration.value--;
@@ -539,8 +564,8 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   }
 
   void viewQuestionAction() {
-    if (!(activeExamResult.value?.questions ?? []).asMap().containsKey(activePage.value)) return;
-    final activeQuestionId = activeExamResult.value!.questions[activePage.value];
+    if (activePage.value < 0 || activePage.value >= questionIds.length) return;
+    final activeQuestionId = questionIds[activePage.value];
     final question = questionMap[activeQuestionId];
     if (question == null) return;
     final index = listAnswer.indexWhere((element) => element.questionId == activeQuestionId);
@@ -550,13 +575,13 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   }
 
   void getCurrentQuestion() {
-    if ((activeExamResult.value?.questions ?? []).isEmpty) return;
+    if (questionIds.isEmpty) return;
     final current = activeExamResult.value?.currentQuestionId;
-    if (current != null && current.isNotEmpty && activeExamResult.value!.questions.contains(current)) {
-      activePage.value = activeExamResult.value!.questions.indexOf(current);
+    if (current != null && current.isNotEmpty && questionIds.contains(current)) {
+      activePage.value = questionIds.indexOf(current);
       currentQuestion.value = current;
     } else {
-      currentQuestion.value = activeExamResult.value!.questions[0];
+      currentQuestion.value = questionIds[0];
       activePage.value = 0;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -565,16 +590,18 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   }
 
   void changePage(int page) {
-    if (page >= (activeExamResult.value?.questions ?? []).length || page < 0) return;
+    if (page >= questionIds.length || page < 0) return;
     if (duration.value < 1 && !loading.value) {
       submitExam();
       return;
     }
     saveAnswer();
     activePage.value = page;
-    currentQuestion.value = activeExamResult.value!.questions[page];
+    currentQuestion.value = questionIds[page];
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (pageController.hasClients) pageController.animateToPage(page, duration: const Duration(milliseconds: 300), curve: Curves.easeInOut);
+      if (pageController.hasClients) {
+        pageController.animateToPage(page, duration: const Duration(milliseconds: 300), curve: Curves.easeInOut);
+      }
     });
     viewQuestionAction();
   }
@@ -607,7 +634,14 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   void selectSubjectiveAnswer({required String subjectiveAnswer, required String subjectiveFile, required QuestionModel question}) async {
     int index = listAnswer.indexWhere((element) => element.questionId == question.id);
     if (index == -1) {
-      listAnswer.add(ExamResultAnswerModel(questionId: question.id, mcqAnswer: [], subjectiveAnswer: subjectiveAnswer, answerFile: subjectiveFile));
+      listAnswer.add(
+        ExamResultAnswerModel(
+          questionId: question.id,
+          mcqAnswer: [],
+          subjectiveAnswer: subjectiveAnswer,
+          answerFile: subjectiveFile,
+        ),
+      );
     } else {
       ExamResultAnswerModel answer = listAnswer[index];
       answer.subjectiveAnswer = subjectiveAnswer;
@@ -619,7 +653,14 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   void selectCrosswordAnswer({required List<dynamic> answer, required String grid, required QuestionModel question}) async {
     int index = listAnswer.indexWhere((element) => element.questionId == question.id);
     if (index == -1) {
-      listAnswer.add(ExamResultAnswerModel(questionId: question.id, mcqAnswer: [], crosswordAnswer: answer, crosswordGrid: grid));
+      listAnswer.add(
+        ExamResultAnswerModel(
+          questionId: question.id,
+          mcqAnswer: [],
+          crosswordAnswer: answer,
+          crosswordGrid: grid,
+        ),
+      );
     } else {
       ExamResultAnswerModel ans = listAnswer[index];
       ans.crosswordAnswer = answer;
@@ -629,7 +670,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   }
 
   void next() {
-    if (activePage.value + 1 < (activeExamResult.value?.questions ?? []).length) changePage(activePage.value + 1);
+    if (activePage.value + 1 < questionIds.length) changePage(activePage.value + 1);
   }
 
   void previous() {
@@ -637,7 +678,8 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   }
 
   void review() {
-    final activeQuestionId = activeExamResult.value!.questions[activePage.value];
+    if (questionIds.isEmpty) return;
+    final activeQuestionId = questionIds[activePage.value];
     final index = listAnswer.indexWhere((element) => element.questionId == activeQuestionId);
     if (index != -1) {
       final answer = listAnswer[index];
@@ -647,11 +689,17 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     saveAnswer();
   }
 
+  // Hanya update field yang berubah ke Firestore (lebih cepat & hemat bandwidth)
   void saveAnswer() async {
+    if (activeExamResult.value?.id == null) return;
     try {
       activeExamResult.value?.answers = listAnswer.toList();
       activeExamResult.value?.currentQuestionId = currentQuestion.value;
-      await dbRefs.examResultsRef.doc(activeExamResult.value!.id).set(activeExamResult.value!.toFirestore(), firestore.SetOptions(merge: true));
+      await dbRefs.examResultsRef.doc(activeExamResult.value!.id).update({
+        'answers': listAnswer.map((e) => e.toMap()).toList(),
+        'currentQuestionId': currentQuestion.value,
+        'remainingSeconds': duration.value,
+      });
     } catch (e) {
       debugPrint('Silent error on save: $e');
     }
@@ -661,20 +709,20 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     final quizTolerance = exam.value?.suspiciousTolerance ?? 0;
     final userAttempted = activeExamResult.value?.suspiciousAttempts ?? 0;
 
-    // Log pelanggaran keluar aplikasi
     await _logViolation('APP_SWITCH', 'Siswa keluar dari aplikasi.');
 
     if (quizTolerance < 1) return;
 
     activeExamResult.value?.suspiciousAttempts = userAttempted + 1;
-    await dbRefs.examResultsRef.doc(activeExamResult.value!.id).set(activeExamResult.value!.toFirestore(), firestore.SetOptions(merge: true));
+    await dbRefs.examResultsRef.doc(activeExamResult.value!.id).update({
+      'suspiciousAttempts': activeExamResult.value!.suspiciousAttempts,
+    });
 
     if (activeExamResult.value!.suspiciousAttempts > quizTolerance) {
       await submitExam(force: true);
     }
   }
 
-  // 2. Logic untuk AI Proctoring (Wajah/HP)
   void setAiSuspiciousAttempt(String type, String message, {String? photoUrl}) async {
     final aiTolerance = exam.value?.aiProctoringTolerance ?? 0;
     final userAiAttempted = activeExamResult.value?.aiSuspiciousAttempts ?? 0;
@@ -682,7 +730,9 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     await _logViolation(type, message, photoUrl: photoUrl);
 
     activeExamResult.value?.aiSuspiciousAttempts = userAiAttempted + 1;
-    await dbRefs.examResultsRef.doc(activeExamResult.value!.id).set({'aiSuspiciousAttempts': activeExamResult.value!.aiSuspiciousAttempts}, firestore.SetOptions(merge: true));
+    await dbRefs.examResultsRef.doc(activeExamResult.value!.id).update({
+      'aiSuspiciousAttempts': activeExamResult.value!.aiSuspiciousAttempts,
+    });
 
     if (activeExamResult.value!.aiSuspiciousAttempts > aiTolerance) {
       submitExam(force: true);
@@ -699,7 +749,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       ExamPassingStatus passingStatus;
       bool isValidated = true;
 
-      for (final questionId in activeExamResult.value?.questions ?? []) {
+      for (final questionId in questionIds) {
         final answer = listAnswer.firstWhereOrNull((element) => element.questionId == questionId);
         final question = questionMap[questionId];
         if (question == null || question.mark == null) continue;

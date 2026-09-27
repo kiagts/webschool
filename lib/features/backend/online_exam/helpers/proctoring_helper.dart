@@ -40,8 +40,8 @@ void yoloProctoringWorkerEntry(SendPort mainSendPort) {
 
   CompiledModel? yoloModel;
 
-  final int inputSize = 640;
-  final List<String> yoloClasses = [
+  const int inputSize = 640;
+  const List<String> yoloClasses = [
     'person',
     'bicycle',
     'car',
@@ -132,32 +132,43 @@ void yoloProctoringWorkerEntry(SendPort mainSendPort) {
   }
 
   port.listen((message) async {
-    // A. INISIALISASI MODEL AI (HARDWARE ACCELERATION)
+    // A. INISIALISASI MODEL AI (HARDWARE ACCELERATION + FALLBACK CPU)
     if (message is List && message.length == 2 && message[0] is RootIsolateToken) {
-      // 🛠️ HANYA INIT BACKGROUND MESSENGER (WidgetsFlutterBinding DIHAPUS)
-      BackgroundIsolateBinaryMessenger.ensureInitialized(message[0]);
-
+      BackgroundIsolateBinaryMessenger.ensureInitialized(message[0] as RootIsolateToken);
       final Uint8List modelBytes = message[1] as Uint8List;
 
-      // 🚀 HARDWARE ACCELERATION TINGKAT TINGGI (IOS & ANDROID)
-      yoloModel = CompiledModel.fromBuffer(
-        modelBytes,
-        accelerators: {
-          Accelerator.npu,
-          Accelerator.gpu,
-          Accelerator.cpu,
-        },
-      );
+      try {
+        yoloModel = CompiledModel.fromBuffer(
+          modelBytes,
+          accelerators: {
+            Accelerator.npu,
+            Accelerator.gpu,
+            Accelerator.cpu,
+          },
+        );
+        mainSendPort.send(true);
+      } catch (e) {
+        try {
+          yoloModel = CompiledModel.fromBuffer(
+            modelBytes,
+            accelerators: {Accelerator.cpu},
+          );
+          mainSendPort.send(true);
+        } catch (err) {
+          debugPrint("❌ Gagal memuat model YOLO di Isolate: $err");
+          mainSendPort.send(false);
+        }
+      }
       return;
     }
 
     // B. PROSES FRAME KAMERA
     if (message is List && message.length == 2 && message[0] is SendPort) {
-      final SendPort replyPort = message[0];
-      final Map<String, dynamic> params = message[1];
+      final SendPort replyPort = message[0] as SendPort;
+      final Map<String, dynamic> params = message[1] as Map<String, dynamic>;
 
       if (yoloModel == null) {
-        replyPort.send([]);
+        replyPort.send(<Map<String, dynamic>>[]);
         return;
       }
 
@@ -193,12 +204,17 @@ void yoloProctoringWorkerEntry(SendPort mainSendPort) {
           }
           if (isAndroid) image = img.copyRotate(image, angle: 270);
         } else if (format == 'bgra8888') {
-          image = img.Image.fromBytes(width: width, height: height, bytes: planes[0].buffer, order: img.ChannelOrder.bgra);
+          image = img.Image.fromBytes(
+            width: width,
+            height: height,
+            bytes: planes[0].buffer,
+            order: img.ChannelOrder.bgra,
+          );
           if (!isAndroid) image = img.copyRotate(image, angle: 90);
         }
 
         if (image == null) {
-          replyPort.send([]);
+          replyPort.send(<Map<String, dynamic>>[]);
           return;
         }
 
@@ -256,7 +272,13 @@ void yoloProctoringWorkerEntry(SendPort mainSendPort) {
               double left = mirroredXCenter - (nWidth / 2);
               double top = nYCenter - (nHeight / 2);
 
-              rawDetections.add(DetectionResult(rect: Rect.fromLTWH(left, top, nWidth, nHeight), label: label, confidence: maxScore));
+              rawDetections.add(
+                DetectionResult(
+                  rect: Rect.fromLTWH(left, top, nWidth, nHeight),
+                  label: label,
+                  confidence: maxScore,
+                ),
+              );
             }
           }
         }
@@ -296,14 +318,14 @@ void yoloProctoringWorkerEntry(SendPort mainSendPort) {
 
         replyPort.send(finalResults);
       } catch (e) {
-        replyPort.send([]);
+        replyPort.send(<Map<String, dynamic>>[]);
       }
     }
   });
 }
 
 // =======================================================================
-// ⚡ 2. KELAS UTAMA PROCTORING (MAIN THREAD)
+// ⚡ 2. KELAS UTAMA PROCTORING (MAIN THREAD - SINGLE RECEIVEPORT)
 // =======================================================================
 class ProctoringHelper {
   bool _isInitialized = false;
@@ -327,6 +349,7 @@ class ProctoringHelper {
   Isolate? _isolate;
   SendPort? _isolateSendPort;
   ReceivePort? _receivePort;
+  Completer<List<dynamic>>? _frameCompleter;
 
   ProctoringHelper({
     required this.schoolId,
@@ -347,19 +370,26 @@ class ProctoringHelper {
       _receivePort = ReceivePort();
       _isolate = await Isolate.spawn(yoloProctoringWorkerEntry, _receivePort!.sendPort);
 
-      final Completer<void> initCompleter = Completer<void>();
+      final Completer<bool> initCompleter = Completer<bool>();
 
+      // Satu listener permanen untuk inisialisasi & seluruh frame kamera
       _receivePort!.listen((message) {
         if (message is SendPort) {
           _isolateSendPort = message;
           _isolateSendPort!.send([RootIsolateToken.instance!, modelBytes]);
-          initCompleter.complete();
+        } else if (message is bool) {
+          if (!initCompleter.isCompleted) {
+            initCompleter.complete(message);
+          }
+        } else if (message is List) {
+          if (_frameCompleter != null && !_frameCompleter!.isCompleted) {
+            _frameCompleter!.complete(message);
+          }
         }
       });
 
-      await initCompleter.future;
-      _isInitialized = true;
-      debugPrint("✅ ProctoringHelper: YOLO (GPU/NPU Accelerated + Isolate) Initialized & Ready!");
+      _isInitialized = await initCompleter.future;
+      debugPrint("✅ ProctoringHelper: YOLO (GPU/NPU Accelerated + Isolate) Initialized: $_isInitialized");
     } catch (e) {
       debugPrint("❌ ProctoringHelper Error Initializing: $e");
     }
@@ -375,7 +405,8 @@ class ProctoringHelper {
   // --- INFERENSI FRAME KAMERA ---
   // =======================================================================
   Future<void> processCameraFrame(CameraImage cameraImage) async {
-    if (!_isInitialized || isPaused || _isolateSendPort == null) return;
+    if (!_isInitialized || isPaused || _isolateSendPort == null || _receivePort == null) return;
+    if (_frameCompleter != null && !_frameCompleter!.isCompleted) return;
 
     try {
       final params = {
@@ -389,13 +420,12 @@ class ProctoringHelper {
         'isAndroid': UniversalPlatform.isAndroid,
       };
 
-      final responsePort = ReceivePort();
-      _isolateSendPort!.send([responsePort.sendPort, params]);
+      _frameCompleter = Completer<List<dynamic>>();
+      _isolateSendPort!.send([_receivePort!.sendPort, params]);
 
-      final List<dynamic> rawResults = await responsePort.first;
-      responsePort.close();
+      final List<dynamic> rawResults = await _frameCompleter!.future;
 
-      List<DetectionResult> finalDetections = rawResults.map((e) {
+      final List<DetectionResult> finalDetections = rawResults.map((e) {
         final Map<String, dynamic> data = e as Map<String, dynamic>;
         return DetectionResult(
           label: data['label'],
@@ -441,7 +471,11 @@ class ProctoringHelper {
       if (_deviceDetectedCounter >= _deviceTolerance) {
         _deviceDetectedCounter = 0;
         _lastDeviceSeen = null;
-        _triggerViolation("DEVICE_DETECTED", "Perangkat Terlarang", "Sistem mendeteksi keberadaan perangkat yang tidak diizinkan.");
+        _triggerViolation(
+          "DEVICE_DETECTED",
+          "Perangkat Terlarang",
+          "Sistem mendeteksi keberadaan perangkat yang tidak diizinkan.",
+        );
       }
     } else {
       if (_lastDeviceSeen != null && now.difference(_lastDeviceSeen!).inSeconds >= 5) {
@@ -454,7 +488,11 @@ class ProctoringHelper {
       if (_noFaceSince == null) {
         _noFaceSince = now;
       } else if (now.difference(_noFaceSince!).inSeconds >= 60) {
-        _triggerViolation("NO_FACE", "Wajah Tidak Terdeteksi", "Sistem kehilangan pelacakan wajah Anda.");
+        _triggerViolation(
+          "NO_FACE",
+          "Wajah Tidak Terdeteksi",
+          "Sistem kehilangan pelacakan wajah Anda.",
+        );
         _noFaceSince = null;
       }
     } else {
@@ -465,7 +503,11 @@ class ProctoringHelper {
       if (_multipleFaceSince == null) {
         _multipleFaceSince = now;
       } else if (now.difference(_multipleFaceSince!).inSeconds >= 30) {
-        _triggerViolation("MULTIPLE_FACES", AppHelper.translate("suspicious_activity"), "Sistem mendeteksi kehadiran orang lain. Harap kerjakan ujian Anda sendiri.");
+        _triggerViolation(
+          "MULTIPLE_FACES",
+          AppHelper.translate("suspicious_activity"),
+          "Sistem mendeteksi kehadiran orang lain. Harap kerjakan ujian Anda sendiri.",
+        );
         _multipleFaceSince = null;
       }
     } else {
@@ -504,7 +546,10 @@ class ProctoringHelper {
       final String timestamp = DateTime.now().millisecondsSinceEpoch.toString();
       final String uploadPath = 'exam_violations/$schoolId/$examId/${examResultId}_$timestamp.jpg';
 
-      final TaskSnapshot? snapshot = await StorageService.uploadFileData(path: uploadPath, file: File(compressedImage.path));
+      final TaskSnapshot? snapshot = await StorageService.uploadFileData(
+        path: uploadPath,
+        file: File(compressedImage.path),
+      );
 
       if (snapshot != null) {
         final String downloadUrl = await snapshot.ref.getDownloadURL();
@@ -529,6 +574,9 @@ class ProctoringHelper {
   void dispose() {
     _isInitialized = false;
     isPaused = true;
+    if (_frameCompleter != null && !_frameCompleter!.isCompleted) {
+      _frameCompleter!.complete(<dynamic>[]);
+    }
     _receivePort?.close();
     _isolate?.kill(priority: Isolate.immediate);
     _isolateSendPort = null;

@@ -32,64 +32,65 @@ import '../../../../shared_components/backend/widget/static_watermark_painter.da
 import '../controllers/exam_player_controller.dart';
 import '../helpers/proctoring_helper.dart';
 
-// --- CUSTOM PAINTER UNTUK BOUNDING BOX ---
+// =======================================================================
+// ⚡ CUSTOM PAINTER UNTUK BOUNDING BOX (ZERO WIDGET REBUILD)
+// =======================================================================
 class BoundingBoxPainter extends CustomPainter {
-  final List<DetectionResult> detections;
+  final ValueListenable<List<DetectionResult>> detectionsListenable;
 
-  BoundingBoxPainter({required this.detections});
+  final Paint _boxPaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 5
+    ..strokeCap = StrokeCap.round;
+
+  final Paint _bgPaint = Paint();
+  final TextPainter _textPainter = TextPainter(textDirection: TextDirection.ltr);
+
+  BoundingBoxPainter({required this.detectionsListenable}) : super(repaint: detectionsListenable);
 
   @override
   void paint(Canvas canvas, Size size) {
+    final detections = detectionsListenable.value;
+    if (detections.isEmpty) return;
+
     for (var detection in detections) {
       final isViolationItem = ['cell phone', 'remote', 'mouse', 'laptop'].contains(detection.label);
-      // Soft modern color scheme
       final Color boxColor = isViolationItem
           ? const Color(0xFFE56A63) // Soft Red
           : const Color(0xFF4A90E2); // Soft Blue
 
-      final rect = Rect.fromLTWH(
-        detection.rect.left * size.width,
-        detection.rect.top * size.height,
-        detection.rect.width * size.width,
-        detection.rect.height * size.height,
-      );
+      final double left = (detection.rect.left * size.width).clamp(0.0, size.width);
+      final double top = (detection.rect.top * size.height).clamp(0.0, size.height);
+      final double right = ((detection.rect.left + detection.rect.width) * size.width).clamp(0.0, size.width);
+      final double bottom = ((detection.rect.top + detection.rect.height) * size.height).clamp(0.0, size.height);
 
-      // 1. GAMBAR KOTAK (LEBIH TEBAL)
-      final paint = Paint()
-        ..color = boxColor
-        ..style = PaintingStyle.stroke
-        ..strokeWidth =
-            5 // Lebih Tebal & Jelas
-        ..strokeCap = StrokeCap.round;
+      final rect = Rect.fromLTRB(left, top, right, bottom);
 
-      canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(8)), paint);
+      // 1. Gambar kotak
+      _boxPaint.color = boxColor;
+      canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(8)), _boxPaint);
 
-      // 2. SETUP TEKS (LEBIH BESAR)
-      final textSpan = TextSpan(
+      // 2. Setup teks
+      _textPainter.text = TextSpan(
         text: '${detection.label.toUpperCase()} ${(detection.confidence * 100).toInt()}%',
         style: const TextStyle(
           color: Colors.white,
-          fontSize: 15, // Lebih Besar
-          fontWeight: FontWeight.w800, // Font Lebih Tebal
+          fontSize: 15,
+          fontWeight: FontWeight.w800,
           letterSpacing: 0.5,
         ),
       );
+      _textPainter.layout();
 
-      final textPainter = TextPainter(
-        text: textSpan,
-        textDirection: TextDirection.ltr,
-      );
-      textPainter.layout();
+      // 3. Background label (anti-clip di batas atas/kanan kamera)
+      final double labelHeight = _textPainter.height + 8;
+      final double labelWidth = _textPainter.width + 16;
+      final double labelTop = (rect.top - labelHeight) < 0 ? rect.top + 4 : (rect.top - labelHeight);
+      final double labelLeft = rect.left.clamp(0.0, (size.width - labelWidth).clamp(0.0, size.width));
 
-      // 3. BACKGROUND LABEL (Disesuaikan agar teks yang besar muat)
-      final labelBgRect = Rect.fromLTWH(
-        rect.left,
-        rect.top - textPainter.height - 8, // Padding background
-        textPainter.width + 16, // Lebar background ditambah padding
-        textPainter.height + 8, // Tinggi background
-      );
+      final labelBgRect = Rect.fromLTWH(labelLeft, labelTop, labelWidth, labelHeight);
 
-      final bgPaint = Paint()..color = boxColor.withOpacity(0.95);
+      _bgPaint.color = boxColor.withOpacity(0.95);
       canvas.drawRRect(
         RRect.fromRectAndCorners(
           labelBgRect,
@@ -98,16 +99,16 @@ class BoundingBoxPainter extends CustomPainter {
           bottomLeft: const Radius.circular(0),
           bottomRight: const Radius.circular(6),
         ),
-        bgPaint,
+        _bgPaint,
       );
 
-      // 4. LUKIS TEKS DI ATAS BACKGROUND
-      textPainter.paint(canvas, Offset(rect.left + 8, rect.top - textPainter.height - 4));
+      // 4. Lukis teks di atas background
+      _textPainter.paint(canvas, Offset(labelLeft + 8, labelTop + 4));
     }
   }
 
   @override
-  bool shouldRepaint(covariant BoundingBoxPainter oldDelegate) => true;
+  bool shouldRepaint(covariant BoundingBoxPainter oldDelegate) => oldDelegate.detectionsListenable != detectionsListenable;
 }
 
 class ExamPlayerScreen extends StatefulWidget {
@@ -141,15 +142,15 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
   bool _isProcessingFrame = false;
   int _frameCount = 0;
 
-  final Rx<Offset> _camPos = const Offset(0, 0).obs;
+  // Gunakan ValueNotifier untuk update berfrekuensi tinggi (drag 60fps & deteksi AI)
+  final ValueNotifier<Offset> _camPosNotifier = ValueNotifier<Offset>(Offset.zero);
+  final ValueNotifier<bool> _isCameraExpandedNotifier = ValueNotifier<bool>(false);
+  final ValueNotifier<List<DetectionResult>> _detectionsNotifier = ValueNotifier<List<DetectionResult>>([]);
+
   final RxBool _isMessageMinimized = false.obs;
   String _lastMessage = "";
 
   final _noScreenshot = NoScreenshot.instance;
-  final RxBool _isCameraExpanded = false.obs;
-
-  // STATE UNTUK BOUNDING BOX
-  final RxList<DetectionResult> _currentDetections = <DetectionResult>[].obs;
 
   @override
   void initState() {
@@ -170,12 +171,17 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
     );
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       const double cameraWidth = 80.0;
       final double screenWidth = MediaQuery.of(context).size.width;
       final double topPadding = MediaQuery.of(context).padding.top;
       final double centerX = (screenWidth / 2) - (cameraWidth / 2);
       final double topY = topPadding;
-      _camPos.value = Offset(centerX, topY);
+      _camPosNotifier.value = Offset(centerX, topY);
+
+      if (!controller.loading.value && !_isProctoringActive) {
+        _initProctoringIfNeeded();
+      }
     });
 
     ever(controller.loading, (bool isLoading) {
@@ -203,7 +209,10 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
 
     try {
       final cameras = await availableCameras();
-      final frontCamera = cameras.firstWhere((c) => c.lensDirection == CameraLensDirection.front, orElse: () => cameras.first);
+      final frontCamera = cameras.firstWhere(
+        (c) => c.lensDirection == CameraLensDirection.front,
+        orElse: () => cameras.first,
+      );
 
       _cameraController = CameraController(
         frontCamera,
@@ -225,19 +234,16 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
       examId: widget.examId,
       examResultId: widget.examResultId ?? controller.activeExamResult.value?.id ?? '',
       onDetectionsUpdated: (detections) {
-        _currentDetections.assignAll(detections);
+        if (detections.isNotEmpty || _detectionsNotifier.value.isNotEmpty) {
+          _detectionsNotifier.value = detections;
+        }
       },
       capturePhotoCallback: () async {
         try {
           if (_cameraController != null && _cameraController!.value.isInitialized) {
             await _cameraController!.stopImageStream();
-
-            // Jeda sejenak agar Bounding Box selesai digambar
             await Future.delayed(const Duration(milliseconds: 150));
-
-            // SCREENSHOT HANYA AREA KAMERA (LENGKAP DENGAN BOUNDING BOX)
             final Uint8List? screenshotBytes = await screenshotController.capture();
-
             _startAiStream();
             return screenshotBytes;
           }
@@ -275,10 +281,10 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
     if (_cameraController == null || !_cameraController!.value.isInitialized) return;
 
     _cameraController!.startImageStream((CameraImage image) async {
-      if (_isProcessingFrame || _proctoringHelper?.isPaused == true) return;
+      if (_isProcessingFrame || _proctoringHelper?.isPaused == true || controller.loading.value) return;
 
       _frameCount++;
-      if (_frameCount % 4 != 0) return; // Proses setiap 4 frame
+      if (_frameCount % 4 != 0) return;
 
       _isProcessingFrame = true;
       try {
@@ -303,7 +309,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
             children: [
               Icon(EvaIcons.cameraOutline, color: AppTheme.red, size: 28),
               const SizedBox(width: 10),
-              Text(AppHelper.translate("camera_access_denied"), style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              Text(AppHelper.translate("camera_access_denied"), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             ],
           ),
           content: const Text(
@@ -327,7 +333,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                 Navigator.pop(context);
                 _initProctoringIfNeeded();
               },
-              child: Text(AppHelper.translate("recheck_permissions"), style: TextStyle(color: Colors.white)),
+              child: Text(AppHelper.translate("recheck_permissions"), style: const TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -347,6 +353,10 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
       _cameraController!.stopImageStream().catchError((_) {});
       _cameraController!.dispose();
     }
+
+    _camPosNotifier.dispose();
+    _isCameraExpandedNotifier.dispose();
+    _detectionsNotifier.dispose();
 
     if (UniversalPlatform.isAndroid || UniversalPlatform.isIOS) {
       stopKioskMode().catchError((e) => debugPrint('Error stopping kiosk mode on dispose: $e'));
@@ -538,11 +548,11 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
 
   Widget viewQuestion(QuestionModel question) {
     if (question.questionType == QuestionType.mcqMultipleAnswer || question.questionType == QuestionType.mcqSingleAnswer) {
-      return McqQuestionExamPlayer(controller: controller, question: question);
+      return McqQuestionExamPlayer(key: ValueKey(question.id), controller: controller, question: question);
     } else if (question.questionType == QuestionType.crossWord) {
-      return CrosswordQuestionExamPlayer(controller: controller, question: question);
+      return CrosswordQuestionExamPlayer(key: ValueKey(question.id), controller: controller, question: question);
     } else if (question.questionType == QuestionType.subjective) {
-      return SubjectiveQuestionExamPlayer(controller: controller, question: question);
+      return SubjectiveQuestionExamPlayer(key: ValueKey(question.id), controller: controller, question: question);
     }
     return const SizedBox();
   }
@@ -572,9 +582,9 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
               child: GridView.builder(
                 padding: const EdgeInsets.all(24),
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 5, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 1),
-                itemCount: (controller.activeExamResult.value?.questions ?? []).length,
+                itemCount: controller.questionIds.length,
                 itemBuilder: (context, index) {
-                  final questionId = controller.activeExamResult.value!.questions[index];
+                  final questionId = controller.questionIds[index];
                   final answer = controller.listAnswer.firstWhereOrNull((element) => element.questionId == questionId);
                   final isCurrent = controller.activePage.value == index;
                   final statusColor = getQuestionStatusColor(answer);
@@ -701,7 +711,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                     children: [
                       Text(
                         AppHelper.translate("message_from_supervisor"),
-                        style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue, fontSize: 13),
+                        style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.blue, fontSize: 13),
                       ),
                       Tooltip(
                         message: "Sembunyikan pesan",
@@ -727,6 +737,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
     );
   }
 
+  // ⚡ AREA SOAL TERISOLASI: Hanya rebuild saat daftar ID soal dimuat
   Widget _buildQuestionArea() {
     return Container(
       decoration: BoxDecoration(
@@ -736,126 +747,160 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(24),
-        child: PageView(
-          key: const PageStorageKey('exam_page_view'),
-          controller: controller.pageController,
-          physics: const NeverScrollableScrollPhysics(),
-          children: (controller.activeExamResult.value?.questions ?? []).map((questionId) {
-            final question = controller.questionMap[questionId];
-            if (question == null) return const Center(child: LoadingAnimationWidget());
-            return viewQuestion(question);
-          }).toList(),
-        ),
+        child: Obx(() {
+          final questions = controller.questionIds;
+          if (questions.isEmpty) {
+            return const Center(child: LoadingAnimationWidget());
+          }
+          return PageView.builder(
+            key: const PageStorageKey('exam_page_view'),
+            controller: controller.pageController,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: questions.length,
+            itemBuilder: (context, index) {
+              final questionId = questions[index];
+              final question = controller.questionMap[questionId];
+              if (question == null) return const Center(child: LoadingAnimationWidget());
+              return viewQuestion(question);
+            },
+          );
+        }),
       ),
     );
   }
 
+  // ⚡ BOTTOM BAR DENGAN REACTIVE GRANULAR
   Widget buildBottomBar() {
-    if ((controller.activeExamResult.value?.questions ?? []).isEmpty || controller.exam.value == null) {
-      return const SizedBox(height: 60, child: LoadingAnimationWidget());
-    }
-    final activeQuestionId = controller.activeExamResult.value!.questions[controller.activePage.value];
-    final answer = controller.listAnswer.firstWhereOrNull((element) => element.questionId == activeQuestionId);
-    final isFirstPage = controller.activePage.value == 0;
-    final isReviewing = answer?.inReview ?? false;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final actionGradient = AppTheme.primaryGradient;
+    return Obx(() {
+      if (controller.questionIds.isEmpty || controller.exam.value == null) {
+        return const SizedBox(height: 60, child: LoadingAnimationWidget());
+      }
 
-    return Container(
-      padding: EdgeInsets.only(
-        left: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : 24,
-        right: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : 24,
-        top: 12,
-        bottom: 12 + MediaQuery.of(context).padding.bottom,
-      ),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), offset: const Offset(0, -5), blurRadius: 20)],
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            children: [
-              _buildToolButton(icon: isReviewing ? EvaIcons.eye : EvaIcons.eyeOffOutline, isActive: isReviewing, activeColor: AppTheme.orange, onTap: controller.review, tooltip: "Mark for Review"),
-              const SizedBox(width: 12),
-              _buildToolButton(
-                icon: EvaIcons.gridOutline,
-                isActive: false,
-                activeColor: AppTheme.deepBlue,
-                onTap: () => SideSheet.right(context: context, width: 320, body: (sheetContext) => questionsSideSheet(sheetContext)),
-                tooltip: "Overview",
-              ),
-            ],
-          ),
-          Row(
-            children: [
-              if (!isFirstPage)
-                TextButton.icon(
-                  onPressed: controller.previous,
-                  style: TextButton.styleFrom(foregroundColor: isDark ? Colors.grey.shade300 : Colors.grey.shade600, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12)),
-                  icon: const Icon(EvaIcons.arrowIosBack, size: 18),
-                  label: Text(AppHelper.translate("previous_label"), style: TextStyle(fontWeight: FontWeight.w600)),
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+      final actionGradient = AppTheme.primaryGradient;
+
+      return Container(
+        padding: EdgeInsets.only(
+          left: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : 24,
+          right: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : 24,
+          top: 12,
+          bottom: 12 + MediaQuery.of(context).padding.bottom,
+        ),
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor,
+          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), offset: const Offset(0, -5), blurRadius: 20)],
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              children: [
+                // Hanya tombol review yang memantau perubahan status review
+                Obx(() {
+                  final page = controller.activePage.value;
+                  final questions = controller.questionIds;
+                  final activeQuestionId = (page >= 0 && page < questions.length) ? questions[page] : '';
+                  final answer = controller.listAnswer.firstWhereOrNull((element) => element.questionId == activeQuestionId);
+                  final isReviewing = answer?.inReview ?? false;
+
+                  return _buildToolButton(
+                    icon: isReviewing ? EvaIcons.eye : EvaIcons.eyeOffOutline,
+                    isActive: isReviewing,
+                    activeColor: AppTheme.orange,
+                    onTap: controller.review,
+                    tooltip: "Mark for Review",
+                  );
+                }),
+                const SizedBox(width: 12),
+                _buildToolButton(
+                  icon: EvaIcons.gridOutline,
+                  isActive: false,
+                  activeColor: AppTheme.deepBlue,
+                  onTap: () => SideSheet.right(context: context, width: 320, body: (sheetContext) => questionsSideSheet(sheetContext)),
+                  tooltip: "Overview",
                 ),
-              const SizedBox(width: 8),
-              Obx(() {
-                final isLast = controller.activePage.value + 1 >= (controller.activeExamResult.value?.questions ?? []).length;
-                if (!isLast) {
-                  return InkWell(
-                    onTap: controller.next,
-                    borderRadius: BorderRadius.circular(30),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      decoration: BoxDecoration(
-                        gradient: actionGradient,
-                        borderRadius: BorderRadius.circular(30),
-                        boxShadow: [BoxShadow(color: AppTheme.blue.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4))],
+              ],
+            ),
+            // Hanya tombol navigasi yang memantau activePage & canSubmit
+            Obx(() {
+              final page = controller.activePage.value;
+              final totalQuestions = controller.questionIds.length;
+              final isFirstPage = page == 0;
+              final isLast = page + 1 >= totalQuestions;
+
+              return Row(
+                children: [
+                  if (!isFirstPage)
+                    TextButton.icon(
+                      onPressed: controller.previous,
+                      style: TextButton.styleFrom(
+                        foregroundColor: isDark ? Colors.grey.shade300 : Colors.grey.shade600,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            AppHelper.translate("next_label"),
-                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
-                          ),
-                          SizedBox(width: 8),
-                          Icon(EvaIcons.arrowIosForward, color: Colors.white, size: 18),
-                        ],
-                      ),
+                      icon: const Icon(EvaIcons.arrowIosBack, size: 18),
+                      label: Text(AppHelper.translate("previous_label"), style: const TextStyle(fontWeight: FontWeight.w600)),
                     ),
-                  );
-                } else {
-                  final canSubmit = controller.canSubmit;
-                  return InkWell(
-                    onTap: canSubmit ? () => _showSubmitDialog() : null,
-                    borderRadius: BorderRadius.circular(30),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: canSubmit ? null : Colors.grey.shade400,
-                        gradient: canSubmit ? actionGradient : null,
-                        borderRadius: BorderRadius.circular(30),
-                        boxShadow: canSubmit ? [BoxShadow(color: AppTheme.blue.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4))] : [],
+                  const SizedBox(width: 8),
+                  if (!isLast)
+                    InkWell(
+                      onTap: controller.next,
+                      borderRadius: BorderRadius.circular(30),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          gradient: actionGradient,
+                          borderRadius: BorderRadius.circular(30),
+                          boxShadow: [BoxShadow(color: AppTheme.blue.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4))],
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              AppHelper.translate("next_label"),
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                            ),
+                            const SizedBox(width: 8),
+                            const Icon(EvaIcons.arrowIosForward, color: Colors.white, size: 18),
+                          ],
+                        ),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            canSubmit ? 'Finish' : AppHelper.formatCountDown(controller.secondsUntilSubmitAllowed),
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                    )
+                  else
+                    Builder(
+                      builder: (context) {
+                        final canSubmit = controller.canSubmit;
+                        return InkWell(
+                          onTap: canSubmit ? () => _showSubmitDialog() : null,
+                          borderRadius: BorderRadius.circular(30),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: canSubmit ? null : Colors.grey.shade400,
+                              gradient: canSubmit ? actionGradient : null,
+                              borderRadius: BorderRadius.circular(30),
+                              boxShadow: canSubmit ? [BoxShadow(color: AppTheme.blue.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4))] : [],
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  canSubmit ? 'Finish' : AppHelper.formatCountDown(controller.secondsUntilSubmitAllowed),
+                                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                                ),
+                                if (canSubmit) ...[const SizedBox(width: 8), const Icon(EvaIcons.checkmarkCircle2, color: Colors.white, size: 18)],
+                              ],
+                            ),
                           ),
-                          if (canSubmit) ...[const SizedBox(width: 8), const Icon(EvaIcons.checkmarkCircle2, color: Colors.white, size: 18)],
-                        ],
-                      ),
+                        );
+                      },
                     ),
-                  );
-                }
-              }),
-            ],
-          ),
-        ],
-      ),
-    );
+                ],
+              );
+            }),
+          ],
+        ),
+      );
+    });
   }
 
   Widget _buildToolButton({required IconData icon, required bool isActive, required Color activeColor, required VoidCallback onTap, String? tooltip}) {
@@ -947,7 +992,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
             Text(AppHelper.translate('are_you_sure_want_finish_this_exam').toTitleCase(), style: TextStyle(color: isDark ? Colors.grey.shade300 : Colors.grey.shade700, height: 1.5)),
             if (requiresToken) ...[
               const SizedBox(height: 20),
-              Text(AppHelper.translate("end_token_required"), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+              Text(AppHelper.translate("end_token_required"), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
               const SizedBox(height: 10),
               Row(
                 children: [
@@ -1075,231 +1120,271 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
       ),
     ];
 
-    return WillPopScope(
-      onWillPop: () async => false,
-      child: Obx(
-        () {
-          final isPaused = controller.activeExamResult.value?.isPaused ?? false;
-          final proctorMessage = controller.activeExamResult.value?.proctorMessage ?? "";
-
-          return LoadingOverlay(
-            isLoading: controller.loading.value,
-            color: Theme.of(context).scaffoldBackgroundColor,
-            progressIndicator: const LoadingAnimationWidget(),
-            child: Stack(
-              children: [
-                Scaffold(
-                  backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-                  appBar: AppBar(
-                    backgroundColor: Theme.of(context).cardColor,
-                    elevation: 0,
-                    surfaceTintColor: Theme.of(context).cardColor,
-                    centerTitle: false,
-                    automaticallyImplyLeading: false,
-                    title: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(color: AppTheme.deepBlue.withOpacity(0.1), shape: BoxShape.circle),
-                          child: const Icon(EvaIcons.questionMark, size: 18, color: AppTheme.deepBlue),
-                        ),
-                        const SizedBox(width: 12),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Q ${controller.activePage.value + 1} / ${(controller.activeExamResult.value?.questions ?? []).length}',
-                              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: Theme.of(context).textTheme.titleLarge?.color),
-                            ),
-                            Obx(() {
-                              final question = controller.questionMap[controller.currentQuestion.value];
-                              return Text(QuestionModel.questionTypeText(question?.questionType) ?? '', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey));
-                            }),
-                          ],
-                        ),
-                      ],
-                    ),
-                    actions: appBarActions,
-                    bottom: PreferredSize(
-                      preferredSize: const Size.fromHeight(4),
-                      child: Obx(() {
-                        int remainingSeconds = controller.duration.value;
-                        double totalSeconds = (controller.exam.value?.durationMinutes ?? 0) * 60.0;
-                        if (totalSeconds == 0) totalSeconds = 1;
-                        double progressPercent = remainingSeconds / totalSeconds;
-                        bool isUrgent = remainingSeconds < 300;
-                        LinearGradient safeGradient = const LinearGradient(colors: [Color(0xFF2CBF6C), Color(0xFF6EDD30)]);
-                        LinearGradient urgentGradient = LinearGradient(colors: [AppTheme.red, AppTheme.orange]);
-
-                        return LinearPercentIndicator(padding: EdgeInsets.zero, linearGradient: isUrgent ? urgentGradient : safeGradient, backgroundColor: Colors.transparent, percent: progressPercent.clamp(0.0, 1.0), lineHeight: 4, animation: true, animateFromLastPercent: true);
-                      }),
-                    ),
+    // Cache Scaffold agar tidak di-rebuild saat loading berubah
+    final Widget mainScaffold = Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      appBar: AppBar(
+        backgroundColor: Theme.of(context).cardColor,
+        elevation: 0,
+        surfaceTintColor: Theme.of(context).cardColor,
+        centerTitle: false,
+        automaticallyImplyLeading: false,
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(color: AppTheme.deepBlue.withOpacity(0.1), shape: BoxShape.circle),
+              child: const Icon(EvaIcons.questionMark, size: 18, color: AppTheme.deepBlue),
+            ),
+            const SizedBox(width: 12),
+            Obx(() {
+              final page = controller.activePage.value;
+              final total = controller.questionIds.length;
+              final question = controller.questionMap[controller.currentQuestion.value];
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Q ${page + 1} / $total',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: Theme.of(context).textTheme.titleLarge?.color),
                   ),
-                  body: GestureDetector(
-                    onTap: () => FocusScope.of(context).unfocus(),
-                    behavior: HitTestBehavior.translucent,
-                    child: Stack(
-                      children: [
-                        Padding(
-                          padding: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing, vertical: kSpacing),
-                          child: _buildQuestionArea(),
-                        ),
-                        Positioned.fill(
-                          child: IgnorePointer(
-                            child: Builder(
-                              builder: (context) {
-                                final user = Get.find<UserController>().userData.value;
-                                final watermarkText = "${user?.regId ?? 'ID'} - ${user?.name?.toUpperCase() ?? 'STUDENT'}";
-                                return CustomPaint(
-                                  painter: StaticWatermarkPainter(text: watermarkText, isDark: isDark),
-                                );
-                              },
-                            ),
-                          ),
-                        ),
-                        if (!isPaused && proctorMessage.isNotEmpty)
-                          Positioned(
-                            top: kSpacing,
-                            left: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
-                            right: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
-                            child: Obx(() {
-                              if (_lastMessage != proctorMessage) {
-                                _lastMessage = proctorMessage;
-                                WidgetsBinding.instance.addPostFrameCallback((_) => _isMessageMinimized.value = false);
-                              }
-                              return _buildFloatingMessage(proctorMessage, isDark);
-                            }),
-                          ),
-                      ],
-                    ),
+                  Text(
+                    QuestionModel.questionTypeText(question?.questionType) ?? '',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey),
                   ),
-                  bottomNavigationBar: buildBottomBar(),
-                ),
+                ],
+              );
+            }),
+          ],
+        ),
+        actions: appBarActions,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(4),
+          child: Obx(() {
+            int remainingSeconds = controller.duration.value;
+            double totalSeconds = (controller.exam.value?.durationMinutes ?? 0) * 60.0;
+            if (totalSeconds == 0) totalSeconds = 1;
+            double progressPercent = remainingSeconds / totalSeconds;
+            bool isUrgent = remainingSeconds < 300;
+            LinearGradient safeGradient = const LinearGradient(colors: [Color(0xFF2CBF6C), Color(0xFF6EDD30)]);
+            LinearGradient urgentGradient = LinearGradient(colors: [AppTheme.red, AppTheme.orange]);
 
-                // ========================================================
-                // UI KAMERA DENGAN OBX DAN SCREENSHOT WRAPPER
-                // ========================================================
-                if (_isProctoringActive && !isPaused && _cameraController != null && _cameraController!.value.isInitialized)
-                  Obx(
-                    () {
-                      final isExpanded = _isCameraExpanded.value;
-                      final double containerWidth = isExpanded ? 120.0 : 40.0;
-                      final double containerHeight = isExpanded ? 180.0 : 60.0;
-
-                      return Positioned(
-                        left: _camPos.value.dx,
-                        top: _camPos.value.dy,
-                        child: GestureDetector(
-                          onPanUpdate: (details) {
-                            _camPos.value = Offset(
-                              _camPos.value.dx + details.delta.dx,
-                              _camPos.value.dy + details.delta.dy,
-                            );
-                          },
-                          // WIDGET SCREENSHOT MEMBUNGKUS AREA KAMERA
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 300),
-                            curve: Curves.easeInOut,
-                            width: containerWidth,
-                            height: containerHeight,
-                            decoration: BoxDecoration(
-                              color: Colors.black,
-                              borderRadius: BorderRadius.circular(isExpanded ? 12 : 5),
-                              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 2))],
-                            ),
-                            child: Stack(
-                              children: [
-                                Positioned.fill(
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(isExpanded ? 12 : 5),
-                                    child: FittedBox(
-                                      fit: BoxFit.cover,
-                                      child: Screenshot(
-                                        controller: screenshotController,
-                                        child: SizedBox(
-                                          width: _cameraController!.value.previewSize?.height ?? 320,
-                                          height: _cameraController!.value.previewSize?.width ?? 480,
-                                          child: Obx(
-                                            () => CustomPaint(
-                                              foregroundPainter: BoundingBoxPainter(
-                                                detections: _currentDetections.toList(),
-                                              ),
-                                              child: CameraPreview(_cameraController!),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                Positioned(
-                                  top: 4,
-                                  right: 4,
-                                  child: GestureDetector(
-                                    onTap: () => _isCameraExpanded.toggle(),
-                                    child: AnimatedContainer(
-                                      duration: const Duration(milliseconds: 300),
-                                      padding: const EdgeInsets.all(4),
-                                      decoration: BoxDecoration(color: Colors.black.withOpacity(0.5), shape: BoxShape.circle),
-                                      child: Icon(isExpanded ? Icons.close_fullscreen : Icons.open_in_full, color: Colors.white, size: isExpanded ? 20 : 12),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+            return LinearPercentIndicator(
+              padding: EdgeInsets.zero,
+              linearGradient: isUrgent ? urgentGradient : safeGradient,
+              backgroundColor: Colors.transparent,
+              percent: progressPercent.clamp(0.0, 1.0),
+              lineHeight: 4,
+              animation: false, // Matikan animasi tiap detik agar hemat GPU
+            );
+          }),
+        ),
+      ),
+      body: GestureDetector(
+        onTap: () => FocusScope.of(context).unfocus(),
+        behavior: HitTestBehavior.translucent,
+        child: Stack(
+          children: [
+            Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
+                vertical: kSpacing,
+              ),
+              child: _buildQuestionArea(),
+            ),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: RepaintBoundary(
+                  child: Builder(
+                    builder: (context) {
+                      final user = Get.find<UserController>().userData.value;
+                      final watermarkText = "${user?.regId ?? 'ID'} - ${user?.name?.toUpperCase() ?? 'STUDENT'}";
+                      return CustomPaint(
+                        painter: StaticWatermarkPainter(text: watermarkText, isDark: isDark),
                       );
                     },
                   ),
+                ),
+              ),
+            ),
+            // Pesan Pengawas hanya rebuild saat pesan atau status pause berubah
+            Obx(() {
+              final isPaused = controller.isExamPaused.value;
+              final proctorMessage = controller.proctorMessage.value;
+              if (isPaused || proctorMessage.isEmpty) return const SizedBox.shrink();
 
-                if (isPaused)
-                  Positioned.fill(
-                    child: AbsorbPointer(
-                      absorbing: true,
-                      child: Container(
-                        color: Colors.black.withOpacity(0.8),
-                        child: Center(
-                          child: Container(
-                            padding: const EdgeInsets.all(32),
-                            margin: const EdgeInsets.symmetric(horizontal: 32),
-                            constraints: const BoxConstraints(maxWidth: 400),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).cardColor,
-                              borderRadius: BorderRadius.circular(24),
-                              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 20, offset: const Offset(0, 10))],
-                            ),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(16),
-                                  decoration: BoxDecoration(color: Colors.orange.withOpacity(0.1), shape: BoxShape.circle),
-                                  child: const Icon(EvaIcons.pauseCircleOutline, size: 64, color: Colors.orange),
-                                ),
-                                const SizedBox(height: 24),
-                                Text(
-                                  AppHelper.translate("exam_paused"),
-                                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-                                  textAlign: TextAlign.center,
-                                ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  proctorMessage.isNotEmpty ? proctorMessage : "Pengawas menghentikan sementara ujian Anda. Waktu ujian telah dibekukan.\nSilakan tunggu instruksi selanjutnya.",
-                                  textAlign: TextAlign.center,
-                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: isDark ? Colors.grey.shade300 : Colors.grey.shade600, height: 1.5),
-                                ),
-                              ],
+              if (_lastMessage != proctorMessage) {
+                _lastMessage = proctorMessage;
+                WidgetsBinding.instance.addPostFrameCallback((_) => _isMessageMinimized.value = false);
+              }
+              return Positioned(
+                top: kSpacing,
+                left: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
+                right: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
+                child: _buildFloatingMessage(proctorMessage, isDark),
+              );
+            }),
+          ],
+        ),
+      ),
+      bottomNavigationBar: buildBottomBar(),
+    );
+
+    return WillPopScope(
+      onWillPop: () async => false,
+      child: Stack(
+        children: [
+          Obx(
+            () => LoadingOverlay(
+              isLoading: controller.loading.value,
+              color: Theme.of(context).scaffoldBackgroundColor,
+              progressIndicator: const LoadingAnimationWidget(),
+              child: mainScaffold,
+            ),
+          ),
+
+          // ========================================================
+          // ⚡ UI KAMERA DENGAN CACHED CHILD & ZERO WIDGET REBUILD
+          // ========================================================
+          if (_isProctoringActive && _cameraController != null && _cameraController!.value.isInitialized)
+            Obx(() {
+              if (controller.isExamPaused.value || controller.loading.value) return const SizedBox.shrink();
+
+              final double previewW = _cameraController!.value.previewSize?.height ?? 320;
+              final double previewH = _cameraController!.value.previewSize?.width ?? 480;
+
+              final Widget cachedCameraCore = Screenshot(
+                controller: screenshotController,
+                child: SizedBox(
+                  width: previewW,
+                  height: previewH,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      RepaintBoundary(child: CameraPreview(_cameraController!)),
+                      RepaintBoundary(
+                        child: IgnorePointer(
+                          child: CustomPaint(
+                            painter: BoundingBoxPainter(
+                              detectionsListenable: _detectionsNotifier,
                             ),
                           ),
                         ),
                       ),
+                    ],
+                  ),
+                ),
+              );
+
+              return ValueListenableBuilder<Offset>(
+                valueListenable: _camPosNotifier,
+                child: GestureDetector(
+                  onPanUpdate: (details) {
+                    _camPosNotifier.value += details.delta;
+                  },
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: _isCameraExpandedNotifier,
+                    child: cachedCameraCore,
+                    builder: (context, isExpanded, cameraChild) {
+                      return AnimatedContainer(
+                        duration: const Duration(milliseconds: 300),
+                        curve: Curves.easeInOut,
+                        width: isExpanded ? 120.0 : 40.0,
+                        height: isExpanded ? 180.0 : 60.0,
+                        decoration: BoxDecoration(
+                          color: Colors.black,
+                          borderRadius: BorderRadius.circular(isExpanded ? 12 : 5),
+                          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 2))],
+                        ),
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(isExpanded ? 12 : 5),
+                                child: FittedBox(
+                                  fit: BoxFit.cover,
+                                  child: cameraChild,
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              top: 4,
+                              right: 4,
+                              child: GestureDetector(
+                                onTap: () => _isCameraExpandedNotifier.value = !isExpanded,
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 300),
+                                  padding: const EdgeInsets.all(4),
+                                  decoration: BoxDecoration(color: Colors.black.withOpacity(0.5), shape: BoxShape.circle),
+                                  child: Icon(isExpanded ? Icons.close_fullscreen : Icons.open_in_full, color: Colors.white, size: isExpanded ? 20 : 12),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                builder: (context, pos, draggableCameraWidget) {
+                  return Positioned(
+                    left: pos.dx,
+                    top: pos.dy,
+                    child: draggableCameraWidget!,
+                  );
+                },
+              );
+            }),
+
+          // Overlay Pause terisolasi
+          Obx(() {
+            if (!controller.isExamPaused.value) return const SizedBox.shrink();
+            final proctorMessage = controller.proctorMessage.value;
+
+            return Positioned.fill(
+              child: AbsorbPointer(
+                absorbing: true,
+                child: Container(
+                  color: Colors.black.withOpacity(0.8),
+                  child: Center(
+                    child: Container(
+                      padding: const EdgeInsets.all(32),
+                      margin: const EdgeInsets.symmetric(horizontal: 32),
+                      constraints: const BoxConstraints(maxWidth: 400),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).cardColor,
+                        borderRadius: BorderRadius.circular(24),
+                        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 20, offset: const Offset(0, 10))],
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(color: Colors.orange.withOpacity(0.1), shape: BoxShape.circle),
+                            child: const Icon(EvaIcons.pauseCircleOutline, size: 64, color: Colors.orange),
+                          ),
+                          const SizedBox(height: 24),
+                          Text(
+                            AppHelper.translate("exam_paused"),
+                            style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            proctorMessage.isNotEmpty ? proctorMessage : "Pengawas menghentikan sementara ujian Anda. Waktu ujian telah dibekukan.\nSilakan tunggu instruksi selanjutnya.",
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: isDark ? Colors.grey.shade300 : Colors.grey.shade600, height: 1.5),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-              ],
-            ),
-          );
-        },
+                ),
+              ),
+            );
+          }),
+        ],
       ),
     );
   }

@@ -31,6 +31,10 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
   final currentParticipant = Rxn<CompetitionParticipantModel>();
   final activeResult = Rxn<CompetitionStageResultModel>();
 
+  // Dipisahkan agar PageView soal tidak ikut ter-rebuild saat dokumen activeResult berubah setiap 10 detik
+  final questionIds = RxList<String>([]);
+  int totalTimeSeconds = 1;
+
   final questionMap = RxMap<String, PublicQuestionModel>();
   final listAnswer = RxList<StageResultAnswerModel>([]);
 
@@ -76,7 +80,9 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
     if (kIsWeb) {
       if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused) lostFocus = true;
     } else {
-      if (state == AppLifecycleState.inactive || state == AppLifecycleState.hidden || state == AppLifecycleState.paused) lostFocus = true;
+      if (state == AppLifecycleState.inactive || state == AppLifecycleState.hidden || state == AppLifecycleState.paused) {
+        lostFocus = true;
+      }
     }
 
     if (lostFocus) {
@@ -110,7 +116,10 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
         throw Exception(AppHelper.translate("exam_session_not_found"));
       }
 
-      List<String> qIds = activeResult.value!.questionIds.map((e) => e.toString()).toList();
+      final List<String> qIds = activeResult.value!.questionIds.map((e) => e.toString()).toList();
+      questionIds.assignAll(qIds);
+      totalTimeSeconds = activeResult.value!.totalTimeSeconds > 0 ? activeResult.value!.totalTimeSeconds : 1;
+
       for (var i = 0; i < qIds.length; i += 10) {
         final chunk = qIds.sublist(i, i + 10 > qIds.length ? qIds.length : i + 10);
         final snapshot = await dbRefs.publicQuestionRef.where(firestore.FieldPath.documentId, whereIn: chunk).get();
@@ -155,31 +164,40 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
 
   void _listenToUpdates() {
     resultSubscription = dbRefs.competitionStageResultRef(competitionId, stageId).doc(activeResult.value!.id).snapshots().listen((snapshot) {
-      if (snapshot.exists) {
-        final updated = CompetitionStageResultModel.fromFirestore(snapshot);
+      if (!snapshot.exists) return;
+      final updated = CompetitionStageResultModel.fromFirestore(snapshot);
 
-        if (!isSubmitting.value && (updated.status == StageResultStatus.submitted || updated.status == StageResultStatus.auto_submitted || updated.status == StageResultStatus.suspended)) {
-          timer?.cancel();
-          if (_globalContext != null) {
-            AppSnackbar.error(_globalContext!, AppHelper.translate("session_stopped_by_system"));
-            if (_globalContext!.canPop()) _globalContext!.pop();
-          }
+      if (!isSubmitting.value && (updated.status == StageResultStatus.submitted || updated.status == StageResultStatus.auto_submitted || updated.status == StageResultStatus.suspended)) {
+        timer?.cancel();
+        if (_globalContext != null) {
+          AppSnackbar.error(_globalContext!, AppHelper.translate("session_stopped_by_system"));
+          if (_globalContext!.canPop()) _globalContext!.pop();
         }
-
         activeResult.value = updated;
+        return;
+      }
+
+      // Hanya trigger update reaktif pada activeResult jika status atau isPaused berubah dari server
+      final current = activeResult.value;
+      if (current == null || current.status != updated.status || current.isPaused != updated.isPaused) {
+        activeResult.value = updated;
+      } else {
+        current.isPaused = updated.isPaused;
+        current.status = updated.status;
       }
     });
   }
 
   void _getCurrentQuestion() {
-    final questionsList = activeResult.value?.questionIds ?? [];
-    if (questionsList.isEmpty) return;
+    if (questionIds.isEmpty) return;
 
     final current = activeResult.value?.currentQuestionId;
-    if (current != null && current.isNotEmpty && questionsList.contains(current)) {
-      activePage.value = questionsList.indexOf(current);
+    if (current != null && current.isNotEmpty && questionIds.contains(current)) {
+      activePage.value = questionIds.indexOf(current);
+      currentQuestionId.value = current;
     } else {
       activePage.value = 0;
+      currentQuestionId.value = questionIds.first;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (pageController.hasClients) pageController.jumpToPage(activePage.value);
@@ -187,17 +205,19 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
   }
 
   void changePage(int page) {
-    if (page >= (activeResult.value?.questionIds ?? []).length || page < 0) return;
+    if (page >= questionIds.length || page < 0) return;
     saveAnswer();
     activePage.value = page;
-    currentQuestionId.value = activeResult.value!.questionIds[page];
+    currentQuestionId.value = questionIds[page];
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (pageController.hasClients) pageController.animateToPage(page, duration: const Duration(milliseconds: 300), curve: Curves.easeInOut);
+      if (pageController.hasClients) {
+        pageController.animateToPage(page, duration: const Duration(milliseconds: 300), curve: Curves.easeInOut);
+      }
     });
   }
 
   void next() {
-    if (activePage.value + 1 < (activeResult.value?.questionIds ?? []).length) changePage(activePage.value + 1);
+    if (activePage.value + 1 < questionIds.length) changePage(activePage.value + 1);
   }
 
   void previous() {
@@ -205,7 +225,8 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
   }
 
   void review() {
-    final currentQId = activeResult.value!.questionIds[activePage.value];
+    if (questionIds.isEmpty) return;
+    final currentQId = questionIds[activePage.value];
     final index = listAnswer.indexWhere((element) => element.questionId == currentQId);
     if (index != -1) {
       final answer = listAnswer[index];
@@ -218,10 +239,11 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
   }
 
   void saveAnswer() async {
+    if (activeResult.value == null || questionIds.isEmpty) return;
     try {
       await dbRefs.competitionStageResultRef(competitionId, stageId).doc(activeResult.value!.id).set({
         'answers': listAnswer.map((a) => a.toMap()).toList(),
-        'currentQuestionId': activeResult.value!.questionIds[activePage.value],
+        'currentQuestionId': questionIds[activePage.value],
         'remainingSeconds': duration.value,
       }, firestore.SetOptions(merge: true));
     } catch (e) {
@@ -234,7 +256,9 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
     if (index == -1) {
       listAnswer.add(StageResultAnswerModel(questionId: questionId, mcqAnswer: [optionId]));
     } else {
-      listAnswer[index].mcqAnswer = [optionId];
+      final ans = listAnswer[index];
+      ans.mcqAnswer = [optionId];
+      listAnswer[index] = ans;
     }
     saveAnswer();
   }
@@ -260,8 +284,10 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
     if (index == -1) {
       listAnswer.add(StageResultAnswerModel(questionId: questionId, subjectiveAnswer: text, answerFile: fileUrl));
     } else {
-      listAnswer[index].subjectiveAnswer = text;
-      listAnswer[index].answerFile = fileUrl;
+      final ans = listAnswer[index];
+      ans.subjectiveAnswer = text;
+      ans.answerFile = fileUrl;
+      listAnswer[index] = ans;
     }
     saveAnswer();
   }
@@ -271,8 +297,10 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
     if (index == -1) {
       listAnswer.add(StageResultAnswerModel(questionId: questionId, crosswordAnswer: answers, crosswordGrid: grid));
     } else {
-      listAnswer[index].crosswordAnswer = answers;
-      listAnswer[index].crosswordGrid = grid;
+      final ans = listAnswer[index];
+      ans.crosswordAnswer = answers;
+      ans.crosswordGrid = grid;
+      listAnswer[index] = ans;
     }
     saveAnswer();
   }
@@ -336,7 +364,14 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
     String? photoUrl,
     VoidCallback? onDialogClosed,
   }) async {
-    if (warningDialogOpen.value || _globalContext == null) return;
+    // Jika dialog sedang terbuka atau context null, pastikan callback onDialogClosed tetap dipanggil
+    // agar AI Proctoring tidak terkunci selamanya pada state isPaused = true
+    if (warningDialogOpen.value || _globalContext == null) {
+      if (onDialogClosed != null) {
+        Future.delayed(const Duration(seconds: 3), onDialogClosed);
+      }
+      return;
+    }
     warningDialogOpen.value = true;
 
     if (isAiViolation) {
@@ -380,7 +415,11 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
                   const SizedBox(height: 12),
                   Text(
                     message,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6), height: 1.5, fontSize: 13),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                      height: 1.5,
+                      fontSize: 13,
+                    ),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 28),
@@ -400,7 +439,10 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
                         warningDialogOpen.value = false;
                         if (onDialogClosed != null) onDialogClosed();
                       },
-                      child: Text(AppHelper.translate("i_understand"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, letterSpacing: 0.5)),
+                      child: Text(
+                        AppHelper.translate("i_understand"),
+                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, letterSpacing: 0.5),
+                      ),
                     ),
                   ),
                 ],
@@ -420,7 +462,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
     double obtainedScore = 0.0;
     double maxPossibleScore = 0.0;
 
-    for (var qId in activeResult.value!.questionIds) {
+    for (var qId in questionIds) {
       final q = questionMap[qId];
       if (q == null) continue;
 
@@ -487,7 +529,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
         stageId: stageId,
         stageOrder: stage.value?.stageOrder,
         score: finalScorePercentage,
-        completionTimeSeconds: activeResult.value!.totalTimeSeconds - duration.value,
+        completionTimeSeconds: totalTimeSeconds - duration.value,
         status: status,
         completedAt: firestore.Timestamp.now(),
       );
@@ -563,7 +605,9 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
                   color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
                   borderRadius: BorderRadius.circular(24),
                   border: Border.all(color: color.withOpacity(0.5), width: 1.5),
-                  boxShadow: [BoxShadow(color: color.withOpacity(0.15), blurRadius: 40, spreadRadius: 5, offset: const Offset(0, 10))],
+                  boxShadow: [
+                    BoxShadow(color: color.withOpacity(0.15), blurRadius: 40, spreadRadius: 5, offset: const Offset(0, 10)),
+                  ],
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -576,7 +620,12 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
                     const SizedBox(height: 24),
                     Text(
                       title,
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: isDark ? Colors.white : Colors.black87, letterSpacing: -0.3),
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: isDark ? Colors.white : Colors.black87,
+                        letterSpacing: -0.3,
+                      ),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 12),
@@ -600,7 +649,10 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
                           Navigator.pop(dialogCtx);
                           if (ctx.canPop()) ctx.pop();
                         },
-                        child: Text(AppHelper.translate("return_to_hub"), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, letterSpacing: 1.0)),
+                        child: Text(
+                          AppHelper.translate("return_to_hub"),
+                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, letterSpacing: 1.0),
+                        ),
                       ),
                     ),
                   ],

@@ -70,9 +70,6 @@ class StudentAdmissionFormController extends GetxController {
       await refreshData();
     } catch (e) {
       debugPrint('Error fetching initial data: $e');
-      if (Get.context!.mounted) {
-        AppSnackbar.error(Get.context!, AppHelper.translate('error_fetching_data').toSentenceCase());
-      }
     } finally {
       isLoading.value = false;
     }

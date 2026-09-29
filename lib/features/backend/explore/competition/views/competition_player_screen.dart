@@ -1,38 +1,36 @@
 import 'dart:ui';
 
 import 'package:camera/camera.dart';
+import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
-import 'package:no_screenshot/no_screenshot.dart';
-import 'package:permission_handler/permission_handler.dart';
-import 'package:screenshot/screenshot.dart';
-import 'package:remixicon_updated/remixicon_updated.dart';
-import 'package:eva_icons_flutter/eva_icons_flutter.dart';
+import 'package:loading_overlay/loading_overlay.dart';
 import 'package:percent_indicator/linear_percent_indicator.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:screenshot/screenshot.dart';
 import 'package:skulhub/models/public_question/public_question_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/side_sheet.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
-import 'package:universal_platform/universal_platform.dart';
 
 import '../components/crossword_question_competition_player.dart';
 import '../components/mcq_question_competition_player.dart';
 import '../components/subjective_question_competition_player.dart';
-import '../helpers/competition_proctoring_helper.dart';
 import '../controllers/competition_player_controller.dart';
+import '../helpers/competition_proctoring_helper.dart';
 
-// ==========================================
+// =======================================================================
 // ⚡ BOUNDING BOX PAINTER (ZERO WIDGET REBUILD)
-// ==========================================
+// =======================================================================
 class BoundingBoxPainter extends CustomPainter {
   final ValueListenable<List<CompetitionDetectionResult>> detectionsListenable;
 
   final Paint _boxPaint = Paint()
     ..style = PaintingStyle.stroke
-    ..strokeWidth = 6
+    ..strokeWidth = 5
     ..strokeCap = StrokeCap.round;
 
   final Paint _bgPaint = Paint();
@@ -47,9 +45,7 @@ class BoundingBoxPainter extends CustomPainter {
 
     for (var detection in detections) {
       final isViolationItem = ['cell phone', 'remote', 'mouse', 'laptop'].contains(detection.label);
-      final Color boxColor = isViolationItem
-          ? const Color(0xFFE56A63) // Soft Red
-          : const Color(0xFF4A90E2); // Soft Blue
+      final Color boxColor = isViolationItem ? const Color(0xFFE56A63) : const Color(0xFF4A90E2);
 
       final double left = (detection.rect.left * size.width).clamp(0.0, size.width);
       final double top = (detection.rect.top * size.height).clamp(0.0, size.height);
@@ -58,11 +54,9 @@ class BoundingBoxPainter extends CustomPainter {
 
       final rect = Rect.fromLTRB(left, top, right, bottom);
 
-      // 1. Gambar kotak
       _boxPaint.color = boxColor;
       canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(8)), _boxPaint);
 
-      // 2. Setup teks
       _textPainter.text = TextSpan(
         text: '${detection.label.toUpperCase()} ${(detection.confidence * 100).toInt()}%',
         style: const TextStyle(
@@ -74,7 +68,6 @@ class BoundingBoxPainter extends CustomPainter {
       );
       _textPainter.layout();
 
-      // 3. Background label (anti-clip di batas atas/kanan kamera)
       final double labelHeight = _textPainter.height + 8;
       final double labelWidth = _textPainter.width + 16;
       final double labelTop = (rect.top - labelHeight) < 0 ? rect.top + 4 : (rect.top - labelHeight);
@@ -94,7 +87,6 @@ class BoundingBoxPainter extends CustomPainter {
         _bgPaint,
       );
 
-      // 4. Lukis teks di atas background
       _textPainter.paint(canvas, Offset(labelLeft + 8, labelTop + 4));
     }
   }
@@ -103,32 +95,25 @@ class BoundingBoxPainter extends CustomPainter {
   bool shouldRepaint(covariant BoundingBoxPainter oldDelegate) => oldDelegate.detectionsListenable != detectionsListenable;
 }
 
+// =======================================================================
+// ⚡ COMPETITION PLAYER SCREEN (KAMERA MENGAMBANG DI ATAS APPBAR)
+// =======================================================================
 class CompetitionPlayerScreen extends StatefulWidget {
   final String competitionId;
   final String stageId;
 
-  const CompetitionPlayerScreen({super.key, required this.competitionId, required this.stageId});
+  const CompetitionPlayerScreen({
+    super.key,
+    required this.competitionId,
+    required this.stageId,
+  });
 
   @override
   State<CompetitionPlayerScreen> createState() => _CompetitionPlayerScreenState();
 }
 
-class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with WidgetsBindingObserver {
+class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
   late final CompetitionPlayerController controller;
-
-  // ⚡ PROCTORING STATES (MENGGUNAKAN VALUENOTIFIER UNTUK UPDATE FREKUENSI TINGGI)
-  final ScreenshotController screenshotController = ScreenshotController();
-  CompetitionProctoringHelper? _proctoringHelper;
-  CameraController? _cameraController;
-  final _noScreenshot = NoScreenshot.instance;
-
-  bool _isProctoringActive = false;
-  bool _isProcessingFrame = false;
-  int _frameCount = 0;
-
-  final ValueNotifier<Offset> _camPosNotifier = ValueNotifier<Offset>(Offset.zero);
-  final ValueNotifier<bool> _isCameraExpandedNotifier = ValueNotifier<bool>(false);
-  final ValueNotifier<List<CompetitionDetectionResult>> _detectionsNotifier = ValueNotifier<List<CompetitionDetectionResult>>([]);
 
   final Color _primarySoft = const Color(0xFF6A82FB);
   final Color _redSoft = const Color(0xFFE56A63);
@@ -142,555 +127,534 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
   @override
   void initState() {
     super.initState();
-    _noScreenshot.screenshotOff();
-    WidgetsBinding.instance.addObserver(this);
-
     controller = Get.put(
-      CompetitionPlayerController(competitionId: widget.competitionId, stageId: widget.stageId),
+      CompetitionPlayerController(
+        competitionId: widget.competitionId,
+        stageId: widget.stageId,
+      ),
       tag: widget.stageId,
     );
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final double screenWidth = MediaQuery.of(context).size.width;
-      final double topPadding = MediaQuery.of(context).padding.top;
-      _camPosNotifier.value = Offset((screenWidth / 2) - 40, topPadding + 10);
-
-      if (!controller.loading.value && !_isProctoringActive) {
-        _initProctoringIfNeeded();
-      }
+      final media = MediaQuery.of(context);
+      controller.initCameraPosition(media.size.width, media.padding.top);
     });
-
-    ever(controller.loading, (bool isLoading) {
-      if (!isLoading && !_isProctoringActive) {
-        _initProctoringIfNeeded();
-      }
-    });
-  }
-
-  void _initProctoringIfNeeded() async {
-    if (!UniversalPlatform.isAndroid && !UniversalPlatform.isIOS) return;
-
-    final isAiEnabled = controller.stage.value?.enableAiObjectDetection ?? false;
-    if (!isAiEnabled) return;
-
-    var permissionStatus = await Permission.camera.status;
-    if (!permissionStatus.isGranted) permissionStatus = await Permission.camera.request();
-
-    if (!permissionStatus.isGranted) {
-      if (mounted) _showPermissionDeniedDialog();
-      return;
-    }
-
-    try {
-      final cameras = await availableCameras();
-      final frontCamera = cameras.firstWhere(
-        (c) => c.lensDirection == CameraLensDirection.front,
-        orElse: () => cameras.first,
-      );
-
-      _cameraController = CameraController(
-        frontCamera,
-        ResolutionPreset.medium,
-        enableAudio: false,
-        imageFormatGroup: UniversalPlatform.isAndroid ? ImageFormatGroup.yuv420 : ImageFormatGroup.bgra8888,
-      );
-
-      await _cameraController!.initialize();
-    } catch (e) {
-      debugPrint("Gagal menginisialisasi kamera: $e");
-      return;
-    }
-
-    _proctoringHelper = CompetitionProctoringHelper(
-      schoolId: 'competition_global',
-      examId: widget.competitionId,
-      examResultId: controller.activeResult.value?.id ?? 'unknown',
-      onDetectionsUpdated: (detections) {
-        if (detections.isNotEmpty || _detectionsNotifier.value.isNotEmpty) {
-          _detectionsNotifier.value = detections;
-        }
-      },
-      capturePhotoCallback: () async {
-        try {
-          if (_cameraController != null && _cameraController!.value.isInitialized) {
-            await _cameraController!.stopImageStream();
-            await Future.delayed(const Duration(milliseconds: 150));
-            final Uint8List? screenshotBytes = await screenshotController.capture();
-            _startAiStream();
-            return screenshotBytes;
-          }
-        } catch (e) {
-          _startAiStream();
-        }
-        return null;
-      },
-      onViolationDetected: (type, title, message, photoUrl) {
-        controller.showWarningDialog(
-          type,
-          title,
-          message,
-          isAiViolation: true,
-          photoUrl: photoUrl,
-          onDialogClosed: () => _proctoringHelper?.resume(),
-        );
-      },
-    );
-
-    await _proctoringHelper!.initialize();
-
-    if (mounted) {
-      setState(() => _isProctoringActive = true);
-      _startAiStream();
-    }
-  }
-
-  void _startAiStream() {
-    if (_cameraController == null || !_cameraController!.value.isInitialized) return;
-
-    _cameraController!.startImageStream((CameraImage image) async {
-      if (_isProcessingFrame || _proctoringHelper?.isPaused == true || controller.isSubmitting.value) return;
-
-      _frameCount++;
-      if (_frameCount % 4 != 0) return;
-
-      _isProcessingFrame = true;
-      try {
-        await _proctoringHelper!.processCameraFrame(image);
-      } catch (e) {
-        debugPrint("AI Processing Error: $e");
-      } finally {
-        _isProcessingFrame = false;
-      }
-    });
-  }
-
-  void _stopProctoring() {
-    _isProctoringActive = false;
-    _proctoringHelper?.dispose();
-    _proctoringHelper = null;
-    if (_cameraController != null) {
-      _cameraController!.stopImageStream().catchError((_) {});
-      _cameraController!.dispose();
-      _cameraController = null;
-    }
-  }
-
-  void _showPermissionDeniedDialog() {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => WillPopScope(
-        onWillPop: () async => false,
-        child: AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Row(
-            children: [
-              Icon(Remix.camera_off_line, color: _redSoft, size: 24),
-              const SizedBox(width: 10),
-              Text(AppHelper.translate("camera_denied"), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            ],
-          ),
-          content: Text(AppHelper.translate("ai_protocol_required"), style: const TextStyle(height: 1.5, fontSize: 13)),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-                openAppSettings();
-              },
-              child: Text(AppHelper.translate("settings_id")),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _primarySoft,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-              onPressed: () {
-                Navigator.pop(context);
-                _initProctoringIfNeeded();
-              },
-              child: Text(AppHelper.translate("recheck_id"), style: const TextStyle(color: Colors.white)),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   @override
   void dispose() {
-    _noScreenshot.screenshotOn();
-    WidgetsBinding.instance.removeObserver(this);
     Get.delete<CompetitionPlayerController>(tag: widget.stageId);
-
-    _stopProctoring();
-    _camPosNotifier.dispose();
-    _isCameraExpandedNotifier.dispose();
-    _detectionsNotifier.dispose();
     super.dispose();
   }
 
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) async {
-    super.didChangeAppLifecycleState(state);
-
-    if (state == AppLifecycleState.resumed && _isProctoringActive) {
-      final status = await Permission.camera.status;
-      if (!status.isGranted) {
-        setState(() => _isProctoringActive = false);
-        _proctoringHelper?.isPaused = true;
-
-        controller.showWarningDialog(
-          "CAMERA_REVOKED",
-          "Pelanggaran Fatal",
-          "Anda mencabut izin kamera. Ini adalah pelanggaran serius terhadap integritas terminal.",
-          isAiViolation: true,
-        );
-        _initProctoringIfNeeded();
-      }
-    }
-  }
-
-  String _formatTime(int totalSeconds) {
-    int m = totalSeconds ~/ 60;
-    int s = totalSeconds % 60;
-    return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
-  }
-
+  // =======================================================================
+  // --- BUILD UTAMA ---
+  // =======================================================================
   @override
   Widget build(BuildContext context) {
     final isDesktop = ResponsiveBuilder.isDesktop(context);
 
-    return Scaffold(
+    // Scaffold hanya berisi Soal, Appbar, dan Bottombar
+    final Widget mainScaffold = Scaffold(
       backgroundColor: _scaffoldBg,
-      appBar: AppBar(
-        backgroundColor: _cardBg,
-        elevation: 0,
-        automaticallyImplyLeading: false,
-        title: Row(
+      appBar: _buildAppBar(),
+      body: GestureDetector(
+        onTap: () => FocusScope.of(context).unfocus(),
+        behavior: HitTestBehavior.translucent,
+        child: Stack(
           children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(color: _primarySoft.withOpacity(0.1), shape: BoxShape.circle),
-              child: Icon(Remix.radar_line, size: 18, color: _primarySoft),
-            ),
-            const SizedBox(width: 12),
-            // Hanya teks nomor soal & tipe soal yang reaktif terhadap perubahan halaman
-            Obx(() {
-              if (controller.loading.value) return const SizedBox.shrink();
-              final questions = controller.questionIds;
-              final page = controller.activePage.value;
-              final qId = (page >= 0 && page < questions.length) ? questions[page] : '';
-              final qType = controller.questionMap[qId]?.questionType;
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'DATA ${page + 1} / ${questions.length}',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _isDark ? Colors.white : Colors.black87),
-                  ),
-                  Text(
-                    PublicQuestionModel.questionTypeText(qType) ?? '',
-                    style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor),
-                  ),
-                ],
-              );
-            }),
+            _buildQuestionArea(isDesktop: isDesktop),
           ],
         ),
-        actions: [
-          Center(
-            child: Container(
-              margin: const EdgeInsets.only(right: 24),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(color: _redSoft.withOpacity(0.1), borderRadius: BorderRadius.circular(20)),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Remix.timer_line, size: 16, color: _redSoft),
-                  const SizedBox(width: 6),
-                  Obx(
-                    () => Text(
-                      _formatTime(controller.duration.value),
-                      style: TextStyle(
-                        color: _redSoft,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(4),
-          child: Obx(() {
-            if (controller.loading.value) return const SizedBox.shrink();
-            int remainingSeconds = controller.duration.value;
-            double totalSeconds = controller.totalTimeSeconds.toDouble();
-            double progressPercent = remainingSeconds / (totalSeconds > 0 ? totalSeconds : 1);
-
-            return LinearPercentIndicator(
-              padding: EdgeInsets.zero,
-              linearGradient: const LinearGradient(colors: [Color(0xFF2CBF6C), Color(0xFF6EDD30)]),
-              backgroundColor: Colors.transparent,
-              percent: progressPercent.clamp(0.0, 1.0),
-              lineHeight: 4,
-            );
-          }),
-        ),
-      ),
-      body: Stack(
-        children: [
-          // Area Soal: Hanya rebuild saat loading selesai atau daftar ID soal dimuat
-          Obx(() {
-            if (controller.loading.value) return const Center(child: LoadingAnimationWidget());
-            final questions = controller.questionIds;
-            if (questions.isEmpty) {
-              return Center(
-                child: Text(
-                  AppHelper.translate("no_questions_deployed"),
-                  style: TextStyle(color: Theme.of(context).disabledColor),
-                ),
-              );
-            }
-
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 900),
-                child: Padding(
-                  padding: EdgeInsets.all(isDesktop ? 24 : 10),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: _cardBg,
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: _borderColor),
-                      boxShadow: [
-                        if (!_isDark)
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.03),
-                            blurRadius: 20,
-                            offset: const Offset(0, 10),
-                          ),
-                      ],
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(24),
-                      child: PageView.builder(
-                        controller: controller.pageController,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: questions.length,
-                        itemBuilder: (context, index) {
-                          final qId = questions[index];
-                          final question = controller.questionMap[qId];
-                          if (question == null) return const Center(child: LoadingAnimationWidget());
-                          return _buildQuestionComponent(question);
-                        },
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            );
-          }),
-
-          // ⚡ OVERLAY KAMERA AI (ZERO WIDGET REBUILD SAAT DRAG & DETEKSI OBJEK)
-          if (_isProctoringActive && _cameraController != null && _cameraController!.value.isInitialized)
-            Obx(() {
-              if (controller.isSubmitting.value) return const SizedBox.shrink();
-
-              final double previewW = _cameraController!.value.previewSize?.height ?? 320;
-              final double previewH = _cameraController!.value.previewSize?.width ?? 480;
-
-              // Di-cache 1x agar CameraPreview & CustomPaint tidak pernah dibuat ulang saat kamera digeser/diperbesar
-              final Widget cachedCameraCore = Screenshot(
-                controller: screenshotController,
-                child: SizedBox(
-                  width: previewW,
-                  height: previewH,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      RepaintBoundary(child: CameraPreview(_cameraController!)),
-                      RepaintBoundary(
-                        child: IgnorePointer(
-                          child: CustomPaint(
-                            painter: BoundingBoxPainter(
-                              detectionsListenable: _detectionsNotifier,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-
-              return ValueListenableBuilder<Offset>(
-                valueListenable: _camPosNotifier,
-                child: GestureDetector(
-                  onPanUpdate: (details) {
-                    _camPosNotifier.value += details.delta;
-                  },
-                  child: ValueListenableBuilder<bool>(
-                    valueListenable: _isCameraExpandedNotifier,
-                    child: cachedCameraCore,
-                    builder: (context, isExpanded, cameraChild) {
-                      return AnimatedContainer(
-                        duration: const Duration(milliseconds: 300),
-                        curve: Curves.easeInOut,
-                        width: isExpanded ? 120.0 : 40.0,
-                        height: isExpanded ? 180.0 : 60.0,
-                        decoration: BoxDecoration(
-                          color: Colors.black,
-                          borderRadius: BorderRadius.circular(isExpanded ? 12 : 5),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.3),
-                              blurRadius: 10,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Stack(
-                          children: [
-                            Positioned.fill(
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(isExpanded ? 12 : 5),
-                                child: FittedBox(
-                                  fit: BoxFit.cover,
-                                  child: cameraChild,
-                                ),
-                              ),
-                            ),
-                            Positioned(
-                              top: 4,
-                              right: 4,
-                              child: GestureDetector(
-                                onTap: () => _isCameraExpandedNotifier.value = !isExpanded,
-                                child: Container(
-                                  padding: const EdgeInsets.all(4),
-                                  decoration: BoxDecoration(
-                                    color: Colors.black.withOpacity(0.5),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Icon(
-                                    isExpanded ? Icons.close_fullscreen : Icons.open_in_full,
-                                    color: Colors.white,
-                                    size: isExpanded ? 18 : 12,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                builder: (context, pos, draggableCameraWidget) {
-                  return Positioned(
-                    left: pos.dx,
-                    top: pos.dy,
-                    child: draggableCameraWidget!,
-                  );
-                },
-              );
-            }),
-
-          // FROSTED GLASS BLUR OVERLAY SAAT SUBMIT
-          Obx(() {
-            if (!controller.isSubmitting.value) return const SizedBox.shrink();
-
-            return Positioned.fill(
-              child: ClipRect(
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-                  child: Container(
-                    color: _isDark ? Colors.black.withOpacity(0.25) : Colors.white.withOpacity(0.35),
-                    child: Center(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 28),
-                        margin: const EdgeInsets.symmetric(horizontal: 24),
-                        constraints: const BoxConstraints(maxWidth: 360),
-                        decoration: BoxDecoration(
-                          color: _cardBg,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: _isDark ? Colors.white.withOpacity(0.12) : _primarySoft.withOpacity(0.2),
-                            width: 1.2,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(_isDark ? 0.35 : 0.08),
-                              blurRadius: 30,
-                              offset: const Offset(0, 10),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            SizedBox(
-                              width: 36,
-                              height: 36,
-                              child: CircularProgressIndicator(
-                                color: _primarySoft,
-                                strokeWidth: 3,
-                              ),
-                            ),
-                            const SizedBox(height: 20),
-                            Text(
-                              AppHelper.translate("transmit_data_confirm"),
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: _isDark ? Colors.white : Colors.black87,
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              "Mengunci terminal & menyinkronkan hasil...",
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Theme.of(context).disabledColor,
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            );
-          }),
-        ],
       ),
       bottomNavigationBar: _buildBottomBar(isDesktop),
     );
+
+    return WillPopScope(
+      onWillPop: () async => false,
+      // Material Transparan di level tertinggi agar teks overlay tidak bergaris kuning
+      child: Material(
+        type: MaterialType.transparency,
+        child: Stack(
+          children: [
+            // 1. Scaffold layar soal yang dibungkus oleh LoadingOverlay
+            Obx(
+              () => LoadingOverlay(
+                isLoading: controller.loading.value,
+                color: Theme.of(context).scaffoldBackgroundColor,
+                progressIndicator: const LoadingAnimationWidget(),
+                child: mainScaffold,
+              ),
+            ),
+
+            // 2. Smooth Blur Focus Shield (Menutupi FULL layar termasuk AppBar & BottomBar)
+            _buildFocusBlurShield(),
+
+            // 3. Kamera Proctoring (MENGAMBANG BEBAS DI ATAS SEGALA HAL)
+            _buildCameraOverlay(),
+
+            // 4. Frosted Glass Blur saat proses Submit (Membungkus FULL layar)
+            _buildSubmittingOverlay(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // =======================================================================
+  // --- KOMPONEN APP BAR ---
+  // =======================================================================
+  PreferredSizeWidget _buildAppBar() {
+    return AppBar(
+      backgroundColor: _cardBg,
+      elevation: 0,
+      automaticallyImplyLeading: false,
+      title: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: _primarySoft.withOpacity(0.1),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(Remix.radar_line, size: 18, color: _primarySoft),
+          ),
+          const SizedBox(width: 12),
+          Obx(() {
+            if (controller.loading.value) return const SizedBox.shrink();
+            final questions = controller.questionIds;
+            final page = controller.activePage.value;
+            final qId = (page >= 0 && page < questions.length) ? questions[page] : '';
+            final qType = controller.questionMap[qId]?.questionType;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Question ${page + 1} / ${questions.length}',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: _isDark ? Colors.white : Colors.black87,
+                  ),
+                ),
+                Text(
+                  PublicQuestionModel.questionTypeText(qType) ?? '',
+                  style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor),
+                ),
+              ],
+            );
+          }),
+        ],
+      ),
+      actions: [
+        Center(
+          child: Container(
+            margin: const EdgeInsets.only(right: 24),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: _redSoft.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Remix.timer_line, size: 16, color: _redSoft),
+                const SizedBox(width: 6),
+                Obx(
+                  () => Text(
+                    controller.formatTime(controller.duration.value),
+                    style: TextStyle(
+                      color: _redSoft,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(4),
+        child: Obx(() {
+          if (controller.loading.value) return const SizedBox.shrink();
+          final int remainingSeconds = controller.duration.value;
+          final double totalSeconds = controller.totalTimeSeconds.toDouble();
+          final double progressPercent = remainingSeconds / (totalSeconds > 0 ? totalSeconds : 1);
+
+          return LinearPercentIndicator(
+            padding: EdgeInsets.zero,
+            linearGradient: const LinearGradient(
+              colors: [Color(0xFF2CBF6C), Color(0xFF6EDD30)],
+            ),
+            backgroundColor: Colors.transparent,
+            percent: progressPercent.clamp(0.0, 1.0),
+            lineHeight: 4,
+            animation: false,
+          );
+        }),
+      ),
+    );
+  }
+
+  // =======================================================================
+  // --- KOMPONEN AREA SOAL ---
+  // =======================================================================
+  Widget _buildQuestionArea({required bool isDesktop}) {
+    return Obx(() {
+      if (controller.loading.value || controller.questionIds.isEmpty || controller.questionMap.isEmpty) {
+        if (!controller.loading.value && controller.questionIds.isEmpty) {
+          return Center(
+            child: Text(
+              AppHelper.translate("no_questions_deployed"),
+              style: TextStyle(color: Theme.of(context).disabledColor),
+            ),
+          );
+        }
+        return const Center(child: LoadingAnimationWidget());
+      }
+
+      final questions = controller.questionIds;
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 900),
+          child: Padding(
+            padding: EdgeInsets.all(isDesktop ? 24 : 10),
+            child: Container(
+              decoration: BoxDecoration(
+                color: _cardBg,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: _borderColor),
+                boxShadow: [
+                  if (!_isDark)
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.03),
+                      blurRadius: 20,
+                      offset: const Offset(0, 10),
+                    ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: PageView.builder(
+                  controller: controller.pageController,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: questions.length,
+                  itemBuilder: (context, index) {
+                    final qId = questions[index];
+                    final question = controller.questionMap[qId];
+                    if (question == null) return const Center(child: LoadingAnimationWidget());
+                    return _buildQuestionComponent(question);
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    });
   }
 
   Widget _buildQuestionComponent(PublicQuestionModel question) {
     switch (question.questionType) {
       case QuestionType.mcqSingleAnswer:
       case QuestionType.mcqMultipleAnswer:
-        return McqQuestionCompetitionPlayer(key: ValueKey(question.id), question: question, controller: controller);
+        return McqQuestionCompetitionPlayer(
+          key: ValueKey(question.id),
+          question: question,
+          controller: controller,
+        );
       case QuestionType.subjective:
-        return SubjectiveQuestionCompetitionPlayer(key: ValueKey(question.id), question: question, controller: controller);
+        return SubjectiveQuestionCompetitionPlayer(
+          key: ValueKey(question.id),
+          question: question,
+          controller: controller,
+        );
       case QuestionType.crossWord:
-        return CrosswordQuestionCompetitionPlayer(key: ValueKey(question.id), question: question, controller: controller);
+        return CrosswordQuestionCompetitionPlayer(
+          key: ValueKey(question.id),
+          question: question,
+          controller: controller,
+        );
       default:
-        return Center(child: Text(AppHelper.translate("interface_protocol_missing"), style: const TextStyle(fontSize: 12)));
+        return Center(
+          child: Text(
+            AppHelper.translate("interface_protocol_missing"),
+            style: const TextStyle(fontSize: 12),
+          ),
+        );
     }
   }
 
-  Widget questionsSideSheet(BuildContext sheetContext) {
+  // =======================================================================
+  // --- KOMPONEN OVERLAY (SMOOTH BLUR FOCUS, KAMERA AI, & SUBMIT) ---
+  // =======================================================================
+  Widget _buildFocusBlurShield() {
+    return ValueListenableBuilder<bool>(
+      valueListenable: controller.isUserFocusedNotifier,
+      builder: (context, isFocused, _) {
+        return TweenAnimationBuilder<double>(
+          tween: Tween<double>(begin: 0.0, end: isFocused ? 0.0 : 1.0),
+          duration: Duration(milliseconds: isFocused ? 280 : 380),
+          curve: isFocused ? Curves.easeInCubic : Curves.easeOutCubic,
+          builder: (context, animValue, _) {
+            // Bebaskan memori GPU saat layar sedang fokus penuh
+            if (animValue <= 0.001) return const SizedBox.shrink();
+
+            final double blurSigma = 12.0 * animValue;
+            final double bgOpacity = (_isDark ? 0.25 : 0.35) * animValue;
+
+            return Positioned.fill(
+              child: AbsorbPointer(
+                absorbing: !isFocused, // Mengunci interaksi seluruh layar
+                child: ClipRect(
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+                    child: Container(
+                      color: (_isDark ? Colors.black : Colors.white).withOpacity(bgOpacity),
+                      alignment: Alignment.center,
+                      child: Opacity(
+                        opacity: animValue.clamp(0.0, 1.0),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              EvaIcons.eyeOffOutline,
+                              size: 48,
+                              color: _isDark ? Colors.white60 : Colors.black54,
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              "Fokus Terminal Terputus",
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                color: _isDark ? Colors.white : Colors.black87,
+                                decoration: TextDecoration.none,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            ValueListenableBuilder<String>(
+                              valueListenable: controller.focusWarningReasonNotifier,
+                              builder: (context, reason, _) {
+                                if (reason.isEmpty) return const SizedBox.shrink();
+                                return Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 40),
+                                  child: Text(
+                                    reason,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      height: 1.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: _isDark ? Colors.white70 : Colors.black54,
+                                      decoration: TextDecoration.none,
+                                    ),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildCameraOverlay() {
+    return Obx(() {
+      final camCtrl = controller.cameraController;
+      if (!controller.isProctoringActive.value || controller.isSubmitting.value || controller.loading.value || camCtrl == null || !camCtrl.value.isInitialized) {
+        return const SizedBox.shrink();
+      }
+
+      final double previewW = camCtrl.value.previewSize?.height ?? 320;
+      final double previewH = camCtrl.value.previewSize?.width ?? 480;
+
+      final Widget cachedCameraCore = Screenshot(
+        controller: controller.screenshotController,
+        child: SizedBox(
+          width: previewW,
+          height: previewH,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              RepaintBoundary(child: CameraPreview(camCtrl)),
+              RepaintBoundary(
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    painter: BoundingBoxPainter(
+                      detectionsListenable: controller.detectionsNotifier,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      return ValueListenableBuilder<Offset>(
+        valueListenable: controller.camPosNotifier,
+        child: GestureDetector(
+          onPanUpdate: (details) {
+            controller.camPosNotifier.value += details.delta;
+          },
+          child: ValueListenableBuilder<bool>(
+            valueListenable: controller.isCameraExpandedNotifier,
+            child: cachedCameraCore,
+            builder: (context, isExpanded, cameraChild) {
+              return AnimatedContainer(
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeInOut,
+                width: isExpanded ? 120.0 : 40.0,
+                height: isExpanded ? 180.0 : 60.0,
+                decoration: BoxDecoration(
+                  color: Colors.black,
+                  borderRadius: BorderRadius.circular(isExpanded ? 12 : 5),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.3),
+                      blurRadius: 10,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(isExpanded ? 12 : 5),
+                        child: FittedBox(
+                          fit: BoxFit.cover,
+                          child: cameraChild,
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: 4,
+                      right: 4,
+                      child: GestureDetector(
+                        onTap: () => controller.isCameraExpandedNotifier.value = !isExpanded,
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withOpacity(0.5),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            isExpanded ? Icons.close_fullscreen : Icons.open_in_full,
+                            color: Colors.white,
+                            size: isExpanded ? 18 : 12,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+        builder: (context, pos, draggableCameraWidget) {
+          return Positioned(
+            left: pos.dx,
+            top: pos.dy,
+            child: draggableCameraWidget!,
+          );
+        },
+      );
+    });
+  }
+
+  Widget _buildSubmittingOverlay() {
+    return Obx(() {
+      if (!controller.isSubmitting.value) return const SizedBox.shrink();
+
+      return Positioned.fill(
+        child: ClipRect(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+            child: Container(
+              color: _isDark ? Colors.black.withOpacity(0.25) : Colors.white.withOpacity(0.35),
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 28),
+                  margin: const EdgeInsets.symmetric(horizontal: 24),
+                  constraints: const BoxConstraints(maxWidth: 360),
+                  decoration: BoxDecoration(
+                    color: _cardBg,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: _isDark ? Colors.white.withOpacity(0.12) : _primarySoft.withOpacity(0.2),
+                      width: 1.2,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(_isDark ? 0.35 : 0.08),
+                        blurRadius: 30,
+                        offset: const Offset(0, 10),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        width: 36,
+                        height: 36,
+                        child: CircularProgressIndicator(
+                          color: _primarySoft,
+                          strokeWidth: 3,
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Text(
+                        AppHelper.translate("transmit_data_confirm"),
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: _isDark ? Colors.white : Colors.black87,
+                          decoration: TextDecoration.none,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        "Mengunci terminal & menyinkronkan hasil...",
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(context).disabledColor,
+                          decoration: TextDecoration.none,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    });
+  }
+
+  // =======================================================================
+  // --- KOMPONEN SIDE SHEET & BOTTOM BAR ---
+  // =======================================================================
+  Widget _buildQuestionsSideSheet(BuildContext sheetContext) {
     return Obx(
       () => Container(
         color: _cardBg,
@@ -702,10 +666,17 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
                 children: [
                   Text(
                     AppHelper.translate("data_fragments"),
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _isDark ? Colors.white : Colors.black87),
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: _isDark ? Colors.white : Colors.black87,
+                    ),
                   ),
                   const Spacer(),
-                  IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Remix.close_line, size: 20)),
+                  IconButton(
+                    onPressed: () => Navigator.pop(sheetContext),
+                    icon: const Icon(Remix.close_line, size: 20),
+                  ),
                 ],
               ),
             ),
@@ -722,17 +693,15 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
                 itemCount: controller.questionIds.length,
                 itemBuilder: (context, index) {
                   final qId = controller.questionIds[index];
-                  final answer = controller.listAnswer.firstWhereOrNull((e) => e.questionId == qId);
+                  final answer = controller.listAnswer.firstWhereOrNull(
+                    (e) => e.questionId == qId,
+                  );
                   final isCurrent = controller.activePage.value == index;
-
-                  Color statusColor = Theme.of(context).disabledColor;
-                  if (answer != null) {
-                    if (answer.inReview) {
-                      statusColor = _orangeSoft;
-                    } else if (answer.mcqAnswer.isNotEmpty || answer.subjectiveAnswer.isNotEmpty || answer.answerFile.isNotEmpty || answer.crosswordAnswer.isNotEmpty) {
-                      statusColor = const Color(0xFF10B981);
-                    }
-                  }
+                  final statusColor = controller.getQuestionStatusColor(
+                    answer,
+                    defaultColor: Theme.of(context).disabledColor,
+                    reviewColor: _orangeSoft,
+                  );
 
                   return InkWell(
                     onTap: () {
@@ -745,11 +714,17 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
                       decoration: BoxDecoration(
                         color: isCurrent ? _primarySoft : statusColor.withOpacity(0.1),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: isCurrent ? _primarySoft : statusColor.withOpacity(0.4)),
+                        border: Border.all(
+                          color: isCurrent ? _primarySoft : statusColor.withOpacity(0.4),
+                        ),
                       ),
                       child: Text(
                         '${index + 1}',
-                        style: TextStyle(color: isCurrent ? Colors.white : statusColor, fontWeight: FontWeight.bold, fontSize: 13),
+                        style: TextStyle(
+                          color: isCurrent ? Colors.white : statusColor,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
                   );
@@ -762,18 +737,28 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
     );
   }
 
-  // =========================================================================
-  // ⚡ BOTTOM BAR DENGAN REACTIVE GRANULAR
-  // =========================================================================
   Widget _buildBottomBar(bool isDesktop) {
     return Obx(() {
-      if (controller.loading.value || controller.questionIds.isEmpty) return const SizedBox.shrink();
+      if (controller.loading.value || controller.questionIds.isEmpty) {
+        return const SizedBox.shrink();
+      }
 
       return Container(
-        padding: EdgeInsets.symmetric(horizontal: isDesktop ? 40 : 24, vertical: 8),
+        padding: EdgeInsets.only(
+          left: isDesktop ? 40 : 24,
+          right: isDesktop ? 40 : 24,
+          top: 12,
+          bottom: 12 + MediaQuery.of(context).padding.bottom,
+        ),
         decoration: BoxDecoration(
           color: _cardBg,
-          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), offset: const Offset(0, -5), blurRadius: 20)],
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              offset: const Offset(0, -5),
+              blurRadius: 20,
+            ),
+          ],
         ),
         child: SafeArea(
           top: false,
@@ -784,12 +769,13 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Tombol Review hanya rebuild saat status review halaman aktif berubah
                   Obx(() {
                     final page = controller.activePage.value;
                     final questions = controller.questionIds;
                     final activeQId = (page >= 0 && page < questions.length) ? questions[page] : '';
-                    final answer = controller.listAnswer.firstWhereOrNull((e) => e.questionId == activeQId);
+                    final answer = controller.listAnswer.firstWhereOrNull(
+                      (e) => e.questionId == activeQId,
+                    );
                     final isReviewing = answer?.inReview ?? false;
                     final isSubmitting = controller.isSubmitting.value;
 
@@ -807,12 +793,17 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
                       icon: EvaIcons.gridOutline,
                       isActive: false,
                       activeColor: _primarySoft,
-                      onTap: isSubmitting ? () {} : () => SideSheet.right(context: context, width: 320, body: (ctx) => questionsSideSheet(ctx)),
+                      onTap: isSubmitting
+                          ? () {}
+                          : () => SideSheet.right(
+                              context: context,
+                              width: 320,
+                              body: (ctx) => _buildQuestionsSideSheet(ctx),
+                            ),
                     );
                   }),
                 ],
               ),
-              // Tombol Navigasi hanya rebuild saat activePage atau isSubmitting berubah
               Obx(() {
                 final page = controller.activePage.value;
                 final totalQuestions = controller.questionIds.length;
@@ -835,7 +826,11 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
                           icon: const Icon(EvaIcons.arrowIosBack, size: 16),
                           label: Text(
                             AppHelper.translate("prev"),
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11, letterSpacing: 0.5),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 11,
+                              letterSpacing: 0.5,
+                            ),
                           ),
                         ),
                       ),
@@ -857,7 +852,11 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
                             children: [
                               Text(
                                 AppHelper.translate("next"),
-                                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11, letterSpacing: 0.5),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 11,
+                                  letterSpacing: 0.5,
+                                ),
                               ),
                               const SizedBox(width: 6),
                               const Icon(EvaIcons.arrowIosForward, size: 16),
@@ -877,7 +876,7 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
                             padding: const EdgeInsets.symmetric(horizontal: 28),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                           ),
-                          onPressed: isSubmitting ? null : () => _showSubmitWarning(),
+                          onPressed: isSubmitting ? null : _showSubmitWarningDialog,
                           child: isSubmitting
                               ? const SizedBox(
                                   width: 18,
@@ -889,7 +888,11 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
                                 )
                               : Text(
                                   AppHelper.translate("transmit"),
-                                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11, letterSpacing: 0.5),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 11,
+                                    letterSpacing: 0.5,
+                                  ),
                                 ),
                         ),
                       ),
@@ -920,15 +923,21 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
           decoration: BoxDecoration(
             color: isActive ? activeColor.withOpacity(0.1) : Theme.of(context).dividerColor.withOpacity(0.05),
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: isActive ? activeColor.withOpacity(0.4) : Theme.of(context).dividerColor.withOpacity(0.2)),
+            border: Border.all(
+              color: isActive ? activeColor.withOpacity(0.4) : Theme.of(context).dividerColor.withOpacity(0.2),
+            ),
           ),
-          child: Icon(icon, color: isActive ? activeColor : Theme.of(context).disabledColor, size: 20),
+          child: Icon(
+            icon,
+            color: isActive ? activeColor : Theme.of(context).disabledColor,
+            size: 20,
+          ),
         ),
       ),
     );
   }
 
-  void _showSubmitWarning() {
+  void _showSubmitWarningDialog() {
     showDialog(
       context: context,
       builder: (ctx) => Center(
@@ -993,7 +1002,7 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> with 
                         ),
                         onPressed: () {
                           ctx.pop();
-                          _stopProctoring();
+                          controller.stopProctoring();
                           controller.submitExam(context: context);
                         },
                         child: Text(

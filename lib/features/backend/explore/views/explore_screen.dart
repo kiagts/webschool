@@ -250,7 +250,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: List.generate(
               banners.length,
-                  (i) => GestureDetector(
+              (i) => GestureDetector(
                 onTap: () => controller.activeBanner.value = i,
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 200),
@@ -297,7 +297,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
           // Section 1: Kompetisi Pilihan
           if (comps.isNotEmpty) ...[
             _buildSectionHeader(
-              title: 'Kompetisi Pilihan',
+              title: 'Kompetisi',
               icon: Remix.trophy_line,
               color: AppTheme.orange,
               onShowAll: () => AppRoutes.pushGlobalScreen(child: const PublicCompetitionScreen()),
@@ -314,7 +314,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
           // Section 2: Perpustakaan E-Book
           if (ebooks.isNotEmpty) ...[
             _buildSectionHeader(
-              title: 'Perpustakaan E-Book',
+              title: 'E-Book',
               icon: Remix.book_open_line,
               color: AppTheme.successColor,
               onShowAll: () => AppRoutes.pushGlobalScreen(child: const PublicEbookScreen()),
@@ -412,7 +412,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       crossAxisSpacing: 14,
       children: List.generate(
         6,
-            (_) => Shimmer.fromColors(
+        (_) => Shimmer.fromColors(
           baseColor: Theme.of(context).dividerColor.withOpacity(0.06),
           highlightColor: Theme.of(context).cardColor,
           child: Container(

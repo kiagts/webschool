@@ -96,7 +96,7 @@ class BoundingBoxPainter extends CustomPainter {
 }
 
 // =======================================================================
-// ⚡ COMPETITION PLAYER SCREEN (KAMERA MENGAMBANG DI ATAS APPBAR)
+// ⚡ COMPETITION PLAYER SCREEN (MURNI FOKUS PADA UI)
 // =======================================================================
 class CompetitionPlayerScreen extends StatefulWidget {
   final String competitionId;
@@ -165,6 +165,20 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
         child: Stack(
           children: [
             _buildQuestionArea(isDesktop: isDesktop),
+
+            // Pesan Pengawas
+            Obx(() {
+              final isPaused = controller.isExamPaused.value;
+              final msg = controller.proctorMessage.value;
+              if (isPaused || msg.isEmpty) return const SizedBox.shrink();
+
+              return Positioned(
+                top: 16,
+                left: isDesktop ? 40 : 16,
+                right: isDesktop ? 40 : 16,
+                child: _buildFloatingMessage(msg, _isDark),
+              );
+            }),
           ],
         ),
       ),
@@ -173,7 +187,6 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
 
     return WillPopScope(
       onWillPop: () async => false,
-      // Material Transparan di level tertinggi agar teks overlay tidak bergaris kuning
       child: Material(
         type: MaterialType.transparency,
         child: Stack(
@@ -188,13 +201,16 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
               ),
             ),
 
-            // 2. Smooth Blur Focus Shield (Menutupi FULL layar termasuk AppBar & BottomBar)
+            // 2. Smooth Blur Focus Shield (Membungkus FULL layar di luar Scaffold)
             _buildFocusBlurShield(),
 
-            // 3. Kamera Proctoring (MENGAMBANG BEBAS DI ATAS SEGALA HAL)
+            // 3. Kamera Proctoring (Tetap di atas blur agar peserta dapat melihat wajahnya)
             _buildCameraOverlay(),
 
-            // 4. Frosted Glass Blur saat proses Submit (Membungkus FULL layar)
+            // 4. Overlay Pause dari Pengawas (Menutupi Seluruh Layar)
+            _buildPauseOverlay(),
+
+            // 5. Frosted Glass Blur saat proses Submit (Membungkus FULL layar)
             _buildSubmittingOverlay(),
           ],
         ),
@@ -390,7 +406,7 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
   }
 
   // =======================================================================
-  // --- KOMPONEN OVERLAY (SMOOTH BLUR FOCUS, KAMERA AI, & SUBMIT) ---
+  // --- KOMPONEN OVERLAY (SMOOTH BLUR FOCUS, KAMERA AI, PESAN, PAUSE & SUBMIT) ---
   // =======================================================================
   Widget _buildFocusBlurShield() {
     return ValueListenableBuilder<bool>(
@@ -401,7 +417,7 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
           duration: Duration(milliseconds: isFocused ? 280 : 380),
           curve: isFocused ? Curves.easeInCubic : Curves.easeOutCubic,
           builder: (context, animValue, _) {
-            // Bebaskan memori GPU saat layar sedang fokus penuh
+            // Bebaskan GPU jika layar dalam keadaan fokus (blur 0%)
             if (animValue <= 0.001) return const SizedBox.shrink();
 
             final double blurSigma = 12.0 * animValue;
@@ -475,7 +491,7 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
   Widget _buildCameraOverlay() {
     return Obx(() {
       final camCtrl = controller.cameraController;
-      if (!controller.isProctoringActive.value || controller.isSubmitting.value || controller.loading.value || camCtrl == null || !camCtrl.value.isInitialized) {
+      if (!controller.isProctoringActive.value || controller.isSubmitting.value || controller.isExamPaused.value || controller.loading.value || camCtrl == null || !camCtrl.value.isInitialized) {
         return const SizedBox.shrink();
       }
 
@@ -574,6 +590,172 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
             child: draggableCameraWidget!,
           );
         },
+      );
+    });
+  }
+
+  Widget _buildFloatingMessage(String message, bool isDark) {
+    return Obx(() {
+      if (controller.isMessageMinimized.value) {
+        return Align(
+          alignment: Alignment.topRight,
+          child: Material(
+            color: Colors.blue.shade600,
+            borderRadius: BorderRadius.circular(30),
+            elevation: 6,
+            shadowColor: Colors.blue.withOpacity(0.4),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(30),
+              onTap: () => controller.isMessageMinimized.value = false,
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                child: Icon(EvaIcons.messageCircleOutline, color: Colors.white, size: 20),
+              ),
+            ),
+          ),
+        );
+      }
+
+      return Material(
+        elevation: 8,
+        shadowColor: Colors.blue.withOpacity(0.2),
+        borderRadius: BorderRadius.circular(16),
+        color: isDark ? const Color(0xFF1E3A8A) : Colors.blue.shade50,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.blue.withOpacity(0.3), width: 1.5),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.blue.withOpacity(0.2),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(EvaIcons.messageCircleOutline, color: Colors.blue, size: 24),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          AppHelper.translate("message_from_supervisor"),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Colors.blue,
+                            fontSize: 13,
+                          ),
+                        ),
+                        Tooltip(
+                          message: "Sembunyikan pesan",
+                          child: InkWell(
+                            onTap: () => controller.isMessageMinimized.value = true,
+                            child: Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: BoxDecoration(
+                                color: Colors.blue.withOpacity(0.1),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(EvaIcons.minus, color: Colors.blue, size: 16),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      message,
+                      style: TextStyle(
+                        color: isDark ? Colors.blue.shade100 : Colors.blue.shade900,
+                        fontSize: 13,
+                        height: 1.4,
+                        decoration: TextDecoration.none,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    });
+  }
+
+  Widget _buildPauseOverlay() {
+    return Obx(() {
+      if (!controller.isExamPaused.value) return const SizedBox.shrink();
+      final proctorMessage = controller.proctorMessage.value;
+
+      return Positioned.fill(
+        child: AbsorbPointer(
+          absorbing: true,
+          child: Container(
+            color: Colors.black.withOpacity(0.8),
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.all(32),
+                margin: const EdgeInsets.symmetric(horizontal: 32),
+                constraints: const BoxConstraints(maxWidth: 400),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).cardColor,
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.2),
+                      blurRadius: 20,
+                      offset: const Offset(0, 10),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.withOpacity(0.1),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        EvaIcons.pauseCircleOutline,
+                        size: 64,
+                        color: Colors.orange,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Text(
+                      AppHelper.translate("exam_paused"),
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      proctorMessage.isNotEmpty ? proctorMessage : "Pengawas menghentikan sementara operasi terminal Anda. Waktu misi telah dibekukan.\nSilakan tunggu instruksi selanjutnya.",
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: _isDark ? Colors.grey.shade300 : Colors.grey.shade600,
+                        height: 1.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       );
     });
   }

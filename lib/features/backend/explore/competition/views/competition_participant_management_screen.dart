@@ -142,7 +142,7 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
             );
           } else {
             contentSliver = SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8), // Vertical padding diperkecil
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               sliver: SliverList(
                 delegate: SliverChildBuilderDelegate(
                   (context, index) => _buildParticipantCard(filteredParticipants[index]),
@@ -346,7 +346,6 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
     );
   }
 
-  // Desain Status Minimalis TANPA bungkus Container
   Widget _buildMinimalistBadge(String text, Color dotColor, {bool isWinner = false}) {
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -388,7 +387,7 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
     final Color itemCardBg = isDesktop ? _scaffoldBg : (_isDark ? const Color(0xFF27272A) : const Color(0xFFF9FAFB));
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 10), // Lebih rapat antar kartu
+      margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
         color: itemCardBg,
         borderRadius: BorderRadius.circular(12),
@@ -399,14 +398,13 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // HEADER KARTU DENGAN PADDING LEBIH KECIL
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     CircleAvatar(
-                      radius: 18, // Sedikit diperkecil
+                      radius: 18,
                       backgroundColor: _borderColor,
                       backgroundImage: (p.avatarUrl != null && p.avatarUrl!.isNotEmpty) ? NetworkImage(p.avatarUrl!) : null,
                       child: (p.avatarUrl == null || p.avatarUrl!.isEmpty) ? Icon(Remix.user_smile_fill, size: 18, color: _textSub) : null,
@@ -425,7 +423,7 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          const SizedBox(height: 2), // Jarak sangat tipis
+                          const SizedBox(height: 2),
                           Row(
                             children: [
                               Icon(Remix.building_line, size: 12, color: _textSub),
@@ -458,8 +456,7 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
                               ],
                             ),
                           ],
-                          const SizedBox(height: 8), // Jarak ke baris nilai diperkecil
-                          // BARIS 3: GLOBAL STATUS & POIN
+                          const SizedBox(height: 8),
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -494,15 +491,13 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
 
               Divider(height: 1, color: _borderColor),
 
-              // BAGIAN LOGS
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12), // Vertical padding disesuaikan
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 child: widget.stageId == null ? _buildAllStageLogs(p) : _buildSpecificStageLog(p),
               ),
             ],
           ),
 
-          // Tombol Popup Menu
           Positioned(
             top: 2,
             right: 2,
@@ -529,8 +524,8 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
                   child: Row(
                     children: [
                       Icon(Remix.heart_pulse_line, size: 14),
-                      SizedBox(width: 10),
-                      Text(AppHelper.translate("update_global_status"), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                      const SizedBox(width: 10),
+                      Text(AppHelper.translate("update_global_status"), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
                     ],
                   ),
                 ),
@@ -540,8 +535,8 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
                     child: Row(
                       children: [
                         Icon(Remix.flag_line, size: 14),
-                        SizedBox(width: 10),
-                        Text(AppHelper.translate("update_stage_log"), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                        const SizedBox(width: 10),
+                        Text(AppHelper.translate("update_stage_log"), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
                       ],
                     ),
                   ),
@@ -549,11 +544,11 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
                   value: 'delete',
                   child: Row(
                     children: [
-                      Icon(Remix.delete_bin_line, size: 14, color: Colors.red),
-                      SizedBox(width: 10),
+                      const Icon(Remix.delete_bin_line, size: 14, color: Colors.red),
+                      const SizedBox(width: 10),
                       Text(
                         AppHelper.translate("delete_permanent"),
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Colors.red),
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Colors.red),
                       ),
                     ],
                   ),
@@ -566,7 +561,6 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
     );
   }
 
-  // TAMPILAN JIKA STAGE ID NULL (Tanpa Container, Hanya Row)
   Widget _buildAllStageLogs(CompetitionParticipantModel p) {
     if (p.stageLogs == null || p.stageLogs!.isEmpty) {
       return Text(
@@ -584,7 +578,7 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
           final c = _getStageStatusColor(st);
 
           return Padding(
-            padding: const EdgeInsets.only(right: 14.0), // Jarak antar item diperlebar sedikit karena tidak ada border
+            padding: const EdgeInsets.only(right: 14.0),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -606,7 +600,6 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
     );
   }
 
-  // TAMPILAN JIKA STAGE ID ADA (Tanpa Container, Hanya Row)
   Widget _buildSpecificStageLog(CompetitionParticipantModel p) {
     final log = p.stageLogs?.firstWhereOrNull((l) => l.stageId == widget.stageId);
     if (log == null) {
@@ -783,7 +776,7 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
                               ? const LoadingAnimationWidget()
                               : Text(
                                   AppHelper.translate("save_id"),
-                                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
+                                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
                                 ),
                         ),
                       ),
@@ -916,7 +909,7 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
                               ? const LoadingAnimationWidget()
                               : Text(
                                   AppHelper.translate("save_id"),
-                                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
+                                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
                                 ),
                         ),
                       ),
@@ -950,7 +943,7 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
             children: [
               Row(
                 children: [
-                  Icon(Remix.delete_bin_fill, color: AppTheme.red),
+                  const Icon(Remix.delete_bin_fill, color: AppTheme.red),
                   const SizedBox(width: 10),
                   Text(
                     AppHelper.translate("delete_permanent"),
@@ -959,7 +952,7 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
                 ],
               ),
               const SizedBox(height: 16),
-              Text('Data peserta "${p.name}" akan dihapus sepenuhnya dari kompetisi ini. Tindakan ini tidak dapat dibatalkan. Lanjutkan?', style: TextStyle(fontSize: 12, color: _textSub, height: 1.5)),
+              Text('Data peserta "${p.name}" beserta seluruh hasil ujian aktifnya akan dihapus dari sistem. Tindakan ini tidak dapat dibatalkan. Lanjutkan?', style: TextStyle(fontSize: 12, color: _textSub, height: 1.5)),
               const SizedBox(height: 24),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
@@ -980,11 +973,11 @@ class _CompetitionParticipantManagementScreenState extends State<CompetitionPart
                     ),
                     onPressed: () {
                       Navigator.pop(ctx);
-                      controller.deleteParticipant(context, p.id!);
+                      controller.deleteParticipant(context, p);
                     },
                     child: Text(
                       AppHelper.translate("delete_permanent"),
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
                     ),
                   ),
                 ],

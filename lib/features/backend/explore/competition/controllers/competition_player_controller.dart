@@ -52,6 +52,11 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
   final loading = RxBool(false);
   final isSubmitting = false.obs;
 
+  // State reaktif terpisah agar UI (Pesan/Pause) efisien
+  final isExamPaused = false.obs;
+  final proctorMessage = ''.obs;
+  final isMessageMinimized = false.obs;
+
   final activePage = RxInt(0);
   final currentQuestionId = RxString('');
   final duration = RxInt(0);
@@ -72,10 +77,8 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
 
   final ValueNotifier<Offset> camPosNotifier = ValueNotifier<Offset>(Offset.zero);
   final ValueNotifier<bool> isCameraExpandedNotifier = ValueNotifier<bool>(false);
-  final ValueNotifier<List<CompetitionDetectionResult>> detectionsNotifier =
-  ValueNotifier<List<CompetitionDetectionResult>>([]);
+  final ValueNotifier<List<CompetitionDetectionResult>> detectionsNotifier = ValueNotifier<List<CompetitionDetectionResult>>([]);
 
-  // State untuk efek Smooth Blur otomatis saat wajah menghilang / menoleh
   final ValueNotifier<bool> isUserFocusedNotifier = ValueNotifier<bool>(true);
   final ValueNotifier<String> focusWarningReasonNotifier = ValueNotifier<String>('');
 
@@ -97,16 +100,13 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
   }
 
   Color getQuestionStatusColor(
-      StageResultAnswerModel? answer, {
-        required Color defaultColor,
-        required Color reviewColor,
-      }) {
+    StageResultAnswerModel? answer, {
+    required Color defaultColor,
+    required Color reviewColor,
+  }) {
     if (answer == null) return defaultColor;
     if (answer.inReview) return reviewColor;
-    if (answer.mcqAnswer.isNotEmpty ||
-        answer.subjectiveAnswer.isNotEmpty ||
-        answer.answerFile.isNotEmpty ||
-        answer.crosswordAnswer.isNotEmpty) {
+    if (answer.mcqAnswer.isNotEmpty || answer.subjectiveAnswer.isNotEmpty || answer.answerFile.isNotEmpty || answer.crosswordAnswer.isNotEmpty) {
       return const Color(0xFF10B981);
     }
     return defaultColor;
@@ -126,6 +126,14 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
     super.onInit();
     _noScreenshot.screenshotOff();
     WidgetsBinding.instance.addObserver(this);
+
+    // Otomatis buka pesan jika ada teguran baru
+    ever(proctorMessage, (String msg) {
+      if (msg.isNotEmpty) {
+        isMessageMinimized.value = false;
+      }
+    });
+
     _initializeGame();
   }
 
@@ -152,7 +160,6 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
     if (state == AppLifecycleState.detached) return;
     if (loading.value || _isRequestingPermission || isSubmitting.value) return;
 
-    // 1. Cek izin kamera saat peserta kembali ke aplikasi (Resumed)
     if (state == AppLifecycleState.resumed && isProctoringActive.value) {
       final status = await Permission.camera.status;
       if (!status.isGranted) {
@@ -170,7 +177,6 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
       }
     }
 
-    // 2. Cek kecurangan keluar aplikasi (App Switch)
     if (stage.value?.enableSuspiciousActivity != true || warningDialogOpen.value) return;
 
     bool lostFocus = false;
@@ -179,17 +185,14 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
         lostFocus = true;
       }
     } else {
-      if (state == AppLifecycleState.inactive ||
-          state == AppLifecycleState.hidden ||
-          state == AppLifecycleState.paused) {
+      if (state == AppLifecycleState.inactive || state == AppLifecycleState.hidden || state == AppLifecycleState.paused) {
         lostFocus = true;
       }
     }
 
     if (lostFocus) {
       final now = DateTime.now();
-      if (_lastControllerViolationTime != null &&
-          now.difference(_lastControllerViolationTime!).inSeconds < 2) {
+      if (_lastControllerViolationTime != null && now.difference(_lastControllerViolationTime!).inSeconds < 2) {
         return;
       }
 
@@ -203,7 +206,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
   }
 
   // =======================================================================
-  // --- INISIALISASI KAMERA & AI PROCTORING (YOLO + ML KIT) ---
+  // --- INISIALISASI KAMERA & AI PROCTORING ---
   // =======================================================================
   Future<void> _initProctoringIfNeeded() async {
     if (!UniversalPlatform.isAndroid && !UniversalPlatform.isIOS) return;
@@ -228,7 +231,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
     try {
       final cameras = await availableCameras();
       frontCamera = cameras.firstWhere(
-            (c) => c.lensDirection == CameraLensDirection.front,
+        (c) => c.lensDirection == CameraLensDirection.front,
         orElse: () => cameras.first,
       );
 
@@ -236,9 +239,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
         frontCamera,
         ResolutionPreset.medium,
         enableAudio: false,
-        imageFormatGroup: UniversalPlatform.isAndroid
-            ? ImageFormatGroup.yuv420
-            : ImageFormatGroup.bgra8888,
+        imageFormatGroup: UniversalPlatform.isAndroid ? ImageFormatGroup.yuv420 : ImageFormatGroup.bgra8888,
       );
 
       await cameraController!.initialize();
@@ -269,10 +270,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
         try {
           if (cameraController != null && cameraController!.value.isInitialized) {
             await WidgetsBinding.instance.endOfFrame;
-            return await screenshotController.capture(
-              delay: Duration.zero,
-              pixelRatio: 1.2,
-            );
+            return await screenshotController.capture(delay: Duration.zero, pixelRatio: 1.2);
           }
         } catch (e) {
           debugPrint("Gagal mengambil bukti foto: $e");
@@ -303,10 +301,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
     if (cameraController == null || !cameraController!.value.isInitialized) return;
 
     cameraController!.startImageStream((CameraImage image) async {
-      if (_isProcessingFrame ||
-          proctoringHelper?.isPaused == true ||
-          isSubmitting.value ||
-          loading.value) {
+      if (_isProcessingFrame || proctoringHelper?.isPaused == true || isSubmitting.value || loading.value) {
         return;
       }
 
@@ -326,7 +321,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
 
   void stopProctoring() {
     isProctoringActive.value = false;
-    isUserFocusedNotifier.value = true;
+    isUserFocusedNotifier.value = true; // Hapus efek blur jika kamera dimatikan
     proctoringHelper?.dispose();
     proctoringHelper = null;
     if (cameraController != null) {
@@ -398,18 +393,10 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
       final stageDoc = await dbRefs.competitionStageRef(competitionId).doc(stageId).get();
       stage.value = CompetitionStageModel.fromFirestore(stageDoc);
 
-      final pSnap = await dbRefs
-          .competitionParticipantRef(competitionId)
-          .where('user_id', isEqualTo: user.value!.id)
-          .limit(1)
-          .get();
+      final pSnap = await dbRefs.competitionParticipantRef(competitionId).where('user_id', isEqualTo: user.value!.id).limit(1).get();
       currentParticipant.value = CompetitionParticipantModel.fromFirestore(pSnap.docs.first);
 
-      final resQuery = await dbRefs
-          .competitionStageResultRef(competitionId, stageId)
-          .where('userId', isEqualTo: user.value!.id)
-          .limit(1)
-          .get();
+      final resQuery = await dbRefs.competitionStageResultRef(competitionId, stageId).where('userId', isEqualTo: user.value!.id).limit(1).get();
 
       if (resQuery.docs.isNotEmpty) {
         activeResult.value = CompetitionStageResultModel.fromFirestore(resQuery.docs.first);
@@ -418,13 +405,10 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
         throw Exception(AppHelper.translate("exam_session_not_found"));
       }
 
-      final List<String> qIds =
-      activeResult.value!.questionIds.map((e) => e.toString()).toList();
-      totalTimeSeconds = activeResult.value!.totalTimeSeconds > 0
-          ? activeResult.value!.totalTimeSeconds
-          : 1;
+      final List<String> qIds = activeResult.value!.questionIds.map((e) => e.toString()).toList();
+      totalTimeSeconds = activeResult.value!.totalTimeSeconds > 0 ? activeResult.value!.totalTimeSeconds : 1;
 
-      // 1. Ambil seluruh chunk soal secara paralel & masukkan sekaligus ke questionMap
+      // Ambil seluruh chunk soal secara paralel
       final List<Future<firestore.QuerySnapshot>> chunkFutures = [];
       for (var i = 0; i < qIds.length; i += 10) {
         final chunk = qIds.sublist(i, i + 10 > qIds.length ? qIds.length : i + 10);
@@ -443,15 +427,17 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
       }
       questionMap.assignAll(tempMap);
 
-      // 2. Isi questionIds setelah questionMap siap agar PageView langsung merender soal
+      // Isi questionIds setelah map siap agar PageView merender soal dengan lengkap
       questionIds.assignAll(qIds);
+
+      isExamPaused.value = activeResult.value?.isPaused ?? false;
+      proctorMessage.value = activeResult.value?.proctorMessage ?? '';
 
       duration.value = activeResult.value!.remainingSeconds;
       _startTimer();
       _listenToUpdates();
       _getCurrentQuestion();
 
-      // 3. Matikan loading & nyalakan proctoring AI
       loading.value = false;
       _initProctoringIfNeeded();
     } catch (e) {
@@ -469,15 +455,12 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
 
   void _startTimer() {
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (loading.value || activeResult.value?.isPaused == true || isSubmitting.value) return;
+      if (loading.value || isExamPaused.value || isSubmitting.value) return;
 
       duration.value--;
 
       if (duration.value % 10 == 0) {
-        dbRefs
-            .competitionStageResultRef(competitionId, stageId)
-            .doc(activeResult.value!.id)
-            .update({'remainingSeconds': duration.value});
+        dbRefs.competitionStageResultRef(competitionId, stageId).doc(activeResult.value!.id).update({'remainingSeconds': duration.value});
       }
 
       if (duration.value < 1) {
@@ -487,37 +470,69 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
     });
   }
 
-  void _listenToUpdates() {
-    resultSubscription = dbRefs
-        .competitionStageResultRef(competitionId, stageId)
-        .doc(activeResult.value!.id)
-        .snapshots()
-        .listen((snapshot) {
-      if (!snapshot.exists) return;
-      final updated = CompetitionStageResultModel.fromFirestore(snapshot);
+  void _handleKickOut(String message) {
+    timer?.cancel();
+    stopProctoring();
+    loading.value = true; // Mengunci UI agar blur & soal tertutup
 
-      if (!isSubmitting.value &&
-          (updated.status == StageResultStatus.submitted ||
-              updated.status == StageResultStatus.auto_submitted ||
-              updated.status == StageResultStatus.suspended)) {
-        timer?.cancel();
-        stopProctoring();
-        if (_globalContext != null) {
-          AppSnackbar.error(_globalContext!, AppHelper.translate("session_stopped_by_system"));
-          if (_globalContext!.canPop()) _globalContext!.pop();
+    final ctx = _globalContext;
+    if (ctx != null) {
+      AppSnackbar.error(ctx, message);
+      Future.delayed(const Duration(seconds: 1), () {
+        if (ctx.mounted && ctx.canPop()) {
+          ctx.pop();
         }
+      });
+    }
+  }
+
+  void _listenToUpdates() {
+    resultSubscription = dbRefs.competitionStageResultRef(competitionId, stageId).doc(activeResult.value!.id).snapshots().listen((snapshot) {
+      // Jika dokumen dihapus (di-Reset oleh pengawas), langsung lemparkan peserta!
+      if (!snapshot.exists) {
+        _handleKickOut("Data ujian Anda telah direset/dihapus oleh pengawas.");
+        return;
+      }
+
+      final updated = CompetitionStageResultModel.fromFirestore(snapshot);
+      final currentStatus = activeResult.value?.status;
+
+      // Jika dikumpulkan otomatis, atau disuspend
+      if (!isSubmitting.value && (updated.status == StageResultStatus.submitted || updated.status == StageResultStatus.auto_submitted || updated.status == StageResultStatus.suspended)) {
+        String msg = updated.status == StageResultStatus.suspended ? "Operasi Anda dihentikan paksa (Suspend) oleh Komandan." : "Operasi diselesaikan oleh pengawas.";
+        _handleKickOut(updated.proctorMessage.isNotEmpty ? updated.proctorMessage : msg);
         activeResult.value = updated;
         return;
       }
 
+      // Jika diubah menjadi pending
+      if (updated.status == StageResultStatus.pending && currentStatus != updated.status) {
+        _handleKickOut(updated.proctorMessage.isNotEmpty ? updated.proctorMessage : 'Sesi di-reset oleh pengawas. Silakan masuk kembali.');
+        return;
+      }
+
+      bool wasPaused = isExamPaused.value;
+      isExamPaused.value = updated.isPaused;
+      proctorMessage.value = updated.proctorMessage;
+
       final current = activeResult.value;
-      if (current == null ||
-          current.status != updated.status ||
-          current.isPaused != updated.isPaused) {
+      if (current == null || current.status != updated.status || current.isPaused != updated.isPaused || current.endAt != updated.endAt) {
         activeResult.value = updated;
       } else {
         current.isPaused = updated.isPaused;
         current.status = updated.status;
+        current.proctorMessage = updated.proctorMessage;
+        current.endAt = updated.endAt;
+      }
+
+      if (wasPaused && !updated.isPaused && updated.endAt != null) {
+        final diff = updated.endAt!.toDate().difference(DateTime.now()).inSeconds;
+        duration.value = diff > 0 ? diff : 0;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (pageController.hasClients) {
+            pageController.jumpToPage(activePage.value);
+          }
+        });
       }
     });
   }
@@ -582,14 +597,11 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
   void saveAnswer() async {
     if (activeResult.value == null || questionIds.isEmpty) return;
     try {
-      await dbRefs
-          .competitionStageResultRef(competitionId, stageId)
-          .doc(activeResult.value!.id)
-          .set({
+      await dbRefs.competitionStageResultRef(competitionId, stageId).doc(activeResult.value!.id).update({
         'answers': listAnswer.map((a) => a.toMap()).toList(),
         'currentQuestionId': questionIds[activePage.value],
         'remainingSeconds': duration.value,
-      }, firestore.SetOptions(merge: true));
+      });
     } catch (e) {
       debugPrint('Silent error on save: $e');
     }
@@ -666,10 +678,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
   // =======================================================================
   Future<void> _logViolation(String type, String message, {String? photoUrl}) async {
     try {
-      await dbRefs
-          .competitionStageResultRef(competitionId, stageId)
-          .doc(activeResult.value!.id)
-          .update({
+      await dbRefs.competitionStageResultRef(competitionId, stageId).doc(activeResult.value!.id).update({
         'violationLogs': firestore.FieldValue.arrayUnion([
           {
             'type': type,
@@ -693,10 +702,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
     if (tolerance < 1) return;
 
     activeResult.value?.suspiciousAttempts = userAttempted + 1;
-    await dbRefs
-        .competitionStageResultRef(competitionId, stageId)
-        .doc(activeResult.value!.id)
-        .update({
+    await dbRefs.competitionStageResultRef(competitionId, stageId).doc(activeResult.value!.id).update({
       'suspiciousAttempts': activeResult.value!.suspiciousAttempts,
     });
 
@@ -712,10 +718,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
     await _logViolation(type, message, photoUrl: photoUrl);
 
     activeResult.value?.suspiciousAttempts = userAiAttempted + 1;
-    await dbRefs
-        .competitionStageResultRef(competitionId, stageId)
-        .doc(activeResult.value!.id)
-        .update({
+    await dbRefs.competitionStageResultRef(competitionId, stageId).doc(activeResult.value!.id).update({
       'suspiciousAttempts': activeResult.value!.suspiciousAttempts,
     });
 
@@ -725,13 +728,13 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
   }
 
   Future<void> showWarningDialog(
-      String type,
-      String title,
-      String message, {
-        bool isAiViolation = false,
-        String? photoUrl,
-        VoidCallback? onDialogClosed,
-      }) async {
+    String type,
+    String title,
+    String message, {
+    bool isAiViolation = false,
+    String? photoUrl,
+    VoidCallback? onDialogClosed,
+  }) async {
     if (warningDialogOpen.value || _globalContext == null) {
       if (onDialogClosed != null) {
         Future.delayed(const Duration(seconds: 3), onDialogClosed);
@@ -860,9 +863,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
       if (answer == null) continue;
 
       if (q.questionType == QuestionType.mcqSingleAnswer) {
-        if (q.mcqAnswers != null &&
-            answer.mcqAnswer.isNotEmpty &&
-            q.mcqAnswers!.contains(answer.mcqAnswer.first)) {
+        if (q.mcqAnswers != null && answer.mcqAnswer.isNotEmpty && q.mcqAnswers!.contains(answer.mcqAnswer.first)) {
           obtainedScore += questionMark;
         }
       } else if (q.questionType == QuestionType.mcqMultipleAnswer) {
@@ -873,8 +874,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
         }
       } else if (q.questionType == QuestionType.crossWord) {
         if (q.crosswordAnswers != null && answer.crosswordAnswer.isNotEmpty) {
-          int correctCount =
-              answer.crosswordAnswer.where((a) => q.crosswordAnswers!.contains(a)).length;
+          int correctCount = answer.crosswordAnswer.where((a) => q.crosswordAnswers!.contains(a)).length;
           if (correctCount == q.crosswordAnswers!.length) {
             obtainedScore += questionMark;
           }
@@ -887,13 +887,11 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
 
     final criteriaType = stage.value?.passingCriteriaType ?? PassingCriteriaType.global_score;
     final bool isAbsoluteScore = (criteriaType == PassingCriteriaType.global_score);
-    final bool isSoloGlobalScore =
-        (stage.value?.isTeamBased == false || stage.value?.isTeamBased == null) && isAbsoluteScore;
+    final bool isSoloGlobalScore = (stage.value?.isTeamBased == false || stage.value?.isTeamBased == null) && isAbsoluteScore;
 
     ParticipantStageStatus status;
     bool isPassed = false;
-    SurvivalStatus updatedSurvivalStatus =
-        currentParticipant.value?.survivalStatus ?? SurvivalStatus.alive;
+    SurvivalStatus updatedSurvivalStatus = currentParticipant.value?.survivalStatus ?? SurvivalStatus.alive;
 
     if (isAbsoluteScore) {
       isPassed = finalScorePercentage >= (stage.value?.minimumScore ?? 0.0);
@@ -908,18 +906,14 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
     }
 
     try {
-      await dbRefs
-          .competitionStageResultRef(competitionId, stageId)
-          .doc(activeResult.value!.id)
-          .update({
+      await dbRefs.competitionStageResultRef(competitionId, stageId).doc(activeResult.value!.id).update({
         'status': force ? 'auto_submitted' : 'submitted',
         'totalMark': finalScorePercentage,
         'isPassed': isPassed,
         'answers': listAnswer.map((a) => a.toMap()).toList(),
       });
 
-      final participantRef =
-      dbRefs.competitionParticipantRef(competitionId).doc(currentParticipant.value!.id);
+      final participantRef = dbRefs.competitionParticipantRef(competitionId).doc(currentParticipant.value!.id);
 
       final newLog = ParticipantStageLogModel(
         stageId: stageId,
@@ -940,8 +934,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
       };
 
       if (isSoloGlobalScore) {
-        updatePayload['survival_status'] =
-            CompetitionParticipantModel.survivalStatusString(updatedSurvivalStatus);
+        updatePayload['survival_status'] = CompetitionParticipantModel.survivalStatusString(updatedSurvivalStatus);
       }
 
       await participantRef.update(updatePayload);
@@ -965,10 +958,10 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
   }
 
   void _showExecutionResultDialog(
-      ParticipantStageStatus status,
-      double scorePercentage, {
-        BuildContext? targetContext,
-      }) {
+    ParticipantStageStatus status,
+    double scorePercentage, {
+    BuildContext? targetContext,
+  }) {
     final ctx = targetContext ?? _globalContext;
     if (ctx == null) return;
 
@@ -979,9 +972,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
     String title;
     String message;
 
-    final String displayScore = scorePercentage.truncateToDouble() == scorePercentage
-        ? scorePercentage.toStringAsFixed(0)
-        : scorePercentage.toStringAsFixed(2);
+    final String displayScore = scorePercentage.truncateToDouble() == scorePercentage ? scorePercentage.toStringAsFixed(0) : scorePercentage.toStringAsFixed(2);
 
     if (status == ParticipantStageStatus.passed) {
       color = const Color(0xFF10B981);

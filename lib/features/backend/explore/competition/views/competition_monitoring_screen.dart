@@ -27,7 +27,6 @@ class CompetitionMonitoringScreen extends StatefulWidget {
 class _CompetitionMonitoringScreenState extends State<CompetitionMonitoringScreen> with SingleTickerProviderStateMixin {
   late final CompetitionMonitoringController controller;
 
-  // Dynamic Theme Colors
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
   Color get _cardBg => Theme.of(context).cardColor;
   Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
@@ -90,7 +89,7 @@ class _CompetitionMonitoringScreenState extends State<CompetitionMonitoringScree
               ),
               onPressed: () => controller.finalizeStage(context),
               icon: const Icon(Remix.check_double_line, size: 14),
-              label: Text(AppHelper.translate("finalize"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11)),
+              label: Text(AppHelper.translate("finalize"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 11)),
             ),
           ),
         ],
@@ -309,7 +308,7 @@ class _CompetitionMonitoringScreenState extends State<CompetitionMonitoringScree
           const SizedBox(width: 4),
           Text(
             AppHelper.translate("live_caps"),
-            style: TextStyle(color: AppTheme.red, fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 0.5),
+            style: const TextStyle(color: AppTheme.red, fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 0.5),
           ),
         ],
       ),
@@ -1136,11 +1135,17 @@ class _SmoothRankShiftState extends State<SmoothRankShift> with SingleTickerProv
 // BOTTOM SHEETS & MANAJEMEN AKSI
 // =========================================================================
 class CompetitionActionMenuBottomSheet {
-  static void show(BuildContext context, CompetitionParticipantModel student, CompetitionStageResultModel liveData, CompetitionMonitoringController controller) {
+  static void show(
+    BuildContext context,
+    CompetitionParticipantModel student,
+    CompetitionStageResultModel liveData,
+    CompetitionMonitoringController controller,
+  ) {
     final isFinished = liveData.status == StageResultStatus.submitted || liveData.status == StageResultStatus.auto_submitted || liveData.status == StageResultStatus.suspended;
-    final isWorking = liveData.status == StageResultStatus.playing;
 
-    final bool showTech = isWorking;
+    // ⚡ PERBAIKAN: Menu Pause/Resume akan tetap tampil baik saat ujian sedang jalan maupun di-pause
+    final bool showTech = liveData.status == StageResultStatus.playing || liveData.status == StageResultStatus.paused;
+
     final bool showReactivate = isFinished;
     final bool showResetDelete = true;
 
@@ -1370,7 +1375,7 @@ class CompetitionActionMenuBottomSheet {
                         Navigator.pop(ctx);
                         onConfirm();
                       },
-                      child: Text(AppHelper.translate("continue_id"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                      child: Text(AppHelper.translate("continue_id"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                     ),
                   ],
                 ),
@@ -1397,7 +1402,7 @@ class CompetitionActionMenuBottomSheet {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(AppHelper.translate("pause_operation"), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                Text(AppHelper.translate("pause_operation"), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 16),
                 TextField(
                   controller: txtCtrl,
@@ -1439,7 +1444,7 @@ class CompetitionActionMenuBottomSheet {
                         Navigator.pop(ctx);
                         controller.toggleParticipantPause(context, liveData, pauseMessage: txtCtrl.text);
                       },
-                      child: Text(AppHelper.translate("pause_id"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                      child: Text(AppHelper.translate("pause_id"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                     ),
                   ],
                 ),
@@ -1468,7 +1473,7 @@ class CompetitionActionMenuBottomSheet {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(AppHelper.translate("send_message_id"), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                Text(AppHelper.translate("send_message_id"), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 16),
                 TextField(
                   controller: txtCtrl,
@@ -1500,7 +1505,7 @@ class CompetitionActionMenuBottomSheet {
                       },
                       child: Text(
                         AppHelper.translate("delete_message"),
-                        style: TextStyle(color: AppTheme.red, fontWeight: FontWeight.w600, fontSize: 12),
+                        style: const TextStyle(color: AppTheme.red, fontWeight: FontWeight.w600, fontSize: 12),
                       ),
                     ),
                     Row(
@@ -1523,7 +1528,7 @@ class CompetitionActionMenuBottomSheet {
                             Navigator.pop(ctx);
                             controller.sendParticipantMessage(context, participantId, txtCtrl.text);
                           },
-                          child: Text(AppHelper.translate("send_id"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                          child: Text(AppHelper.translate("send_id"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                         ),
                       ],
                     ),
@@ -1573,7 +1578,7 @@ class CompetitionActionMenuBottomSheet {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(AppHelper.translate("violation_log"), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                        Text(AppHelper.translate("violation_log"), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                         const SizedBox(height: 2),
                         Text(
                           student.name ?? 'Student',

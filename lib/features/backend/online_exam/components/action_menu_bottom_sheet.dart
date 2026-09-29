@@ -349,6 +349,7 @@ class ActionMenuBottomSheet {
     showDialog(
       context: context,
       builder: (ctx) => Dialog(
+        constraints: BoxConstraints(maxWidth: 500),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         backgroundColor: Theme.of(context).cardColor,
         child: Padding(
@@ -407,6 +408,7 @@ class ActionMenuBottomSheet {
     showDialog(
       context: context,
       builder: (ctx) => Dialog(
+        constraints: BoxConstraints(maxWidth: 500),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         backgroundColor: Theme.of(context).cardColor,
         child: Padding(

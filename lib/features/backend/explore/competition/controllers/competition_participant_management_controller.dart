@@ -125,15 +125,49 @@ class CompetitionParticipantManagementController extends GetxController {
     }
   }
 
-  Future<void> deleteParticipant(BuildContext context, String participantId) async {
+  // 🔹 HAPUS PESERTA SEKALIGUS HASIL UJIAN AKTIF (ATOMIC BATCH WRITE)
+  Future<void> deleteParticipant(BuildContext context, CompetitionParticipantModel participant) async {
     isLoading.value = true;
     try {
-      await dbRefs.competitionParticipantRef(competitionId).doc(participantId).delete();
+      final batch = FirebaseFirestore.instance.batch();
+
+      // 1. Tambahkan operasi hapus dokumen peserta utama ke antrean Batch
+      if (participant.id != null) {
+        final participantRef = dbRefs.competitionParticipantRef(competitionId).doc(participant.id);
+        batch.delete(participantRef);
+      }
+
+      // 2. Kumpulkan seluruh Stage ID yang mungkin memiliki Result/Ujian aktif
+      Set<String> stagesToClear = {};
+      if (stageId != null) stagesToClear.add(stageId!);
+      if (participant.stageLogs != null) {
+        for (var log in participant.stageLogs!) {
+          if (log.stageId != null) stagesToClear.add(log.stageId!);
+        }
+      }
+
+      // 3. Kueri seluruh hasil ujian di stage terkait
+      if (participant.userId != null && stagesToClear.isNotEmpty) {
+        for (String sId in stagesToClear) {
+          final resultSnap = await dbRefs.competitionStageResultRef(competitionId, sId).where('userId', isEqualTo: participant.userId).get();
+
+          // Tambahkan operasi hapus dokumen hasil ujian ke antrean Batch
+          for (var doc in resultSnap.docs) {
+            batch.delete(doc.reference);
+          }
+        }
+      }
+
+      // 4. Eksekusi seluruh penghapusan secara atomik (semua terhapus, atau gagal semua)
+      await batch.commit();
+
       if (context.mounted) {
         AppSnackbar.success(context, AppHelper.translate("participant_data_deleted_permanently"));
       }
     } catch (e) {
-      if (context.mounted) AppSnackbar.error(context, AppHelper.translate("failed_delete_participant", args: [e.toString()]));
+      if (context.mounted) {
+        AppSnackbar.error(context, AppHelper.translate("failed_delete_participant", args: [e.toString()]));
+      }
     } finally {
       isLoading.value = false;
     }

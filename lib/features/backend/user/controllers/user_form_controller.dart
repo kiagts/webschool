@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
@@ -614,12 +615,14 @@ class UserFormController extends GetxController {
   Future<void> updatePassword({required BuildContext context}) async {
     if (isLoading.value) return;
     if (userData == null) return;
+
     if (updatePasswordController.text.isEmpty) {
       if (context.mounted) {
         AppSnackbar.error(context, AppHelper.translate('enter_new_password').toSentenceCase());
       }
       return;
     }
+
     if (!formUpdatePasswordKey.currentState!.validate()) {
       if (context.mounted) {
         AppSnackbar.error(context, AppHelper.translate('password_validation_failed').toSentenceCase());
@@ -633,16 +636,55 @@ class UserFormController extends GetxController {
         'uid': userData!.id,
         'password': updatePasswordController.text,
       });
+
       if (updatePasswordResult.data != true) {
         throw Exception(AppHelper.translate('failed_to_update_password').toSentenceCase());
       }
+
       if (context.mounted) {
         AppSnackbar.success(context, AppHelper.translate('password_updated_successfully').toSentenceCase());
         updatePasswordController.clear();
       }
-    } catch (e) {
+
+      // 1. Tangkap error spesifik dari Firebase Functions terlebih dahulu
+    } on FirebaseFunctionsException catch (e) {
+      print('🔥 Firebase Function Error [${e.code}]: ${e.message}');
+
+      String errorMessage = AppHelper.translate('failed_to_update_password').toSentenceCase();
+
+      // Terjemahkan kode error Firebase menjadi pesan yang jelas
+      switch (e.code) {
+        case 'not-found':
+          errorMessage = 'Sistem Error: Nama fungsi tidak ditemukan. Cek ejaan fungsi di Node.js dan Flutter.';
+          break;
+        case 'internal':
+          errorMessage = 'Sistem Error: ${e.message}';
+          break;
+        case 'unauthenticated':
+          errorMessage = 'Sesi Anda tidak valid atau belum login.';
+          break;
+        case 'invalid-argument':
+          errorMessage = 'Data tidak valid: ${e.message}'; // Mengambil pesan dari HttpsError di Node.js
+          break;
+        case 'unavailable':
+        case 'deadline-exceeded':
+          errorMessage = 'Koneksi ke peladen terputus (Timeout). Coba lagi dalam beberapa saat.';
+          break;
+        default:
+          errorMessage = e.message ?? 'Terjadi kesalahan sistem (Kode: ${e.code}).';
+      }
+
       if (context.mounted) {
-        AppSnackbar.error(context, e.toString());
+        AppSnackbar.error(context, errorMessage);
+      }
+
+      // 2. Tangkap error umum lainnya (misal: koneksi internet mati, Exception buatan sendiri)
+    } catch (e) {
+      print('⚠️ General Error: $e');
+      if (context.mounted) {
+        // Hilangkan teks "Exception: " bawaan Dart agar UI lebih bersih
+        String cleanError = e.toString().replaceAll('Exception: ', '');
+        AppSnackbar.error(context, cleanError);
       }
     } finally {
       isLoading.value = false;

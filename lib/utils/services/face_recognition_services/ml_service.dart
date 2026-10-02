@@ -2,6 +2,7 @@ import 'dart:developer' as dev;
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
+
 import 'package:camera/camera.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_litert/flutter_litert.dart';
@@ -23,21 +24,40 @@ class MLService {
 
   Future<void> initialize() async {
     final String modelPath = 'assets/models/mobilefacenet.tflite';
+
     try {
+      // 1. Muat file bytes ke memori (jika gagal, akan langsung lari ke catch paling luar)
       final ByteData modelData = await rootBundle.load(modelPath);
       final Uint8List modelBytes = modelData.buffer.asUint8List();
 
-      _compiledModel = CompiledModel.fromBuffer(
-        modelBytes,
-        accelerators: {
-          Accelerator.npu,
-          Accelerator.gpu,
-          Accelerator.cpu,
-        },
-      );
-      dev.log('✅ MLService: Model dimuat');
+      try {
+        // 2. Percobaan Pertama: Gunakan NPU (dan GPU jika bukan Apple)
+        _compiledModel = CompiledModel.fromBuffer(
+          modelBytes,
+          accelerators: {
+            Accelerator.npu,
+            // 🚨 Hindari mendaftarkan GPU di Apple agar tidak bentrok dengan NPU
+            if (!Platform.isIOS && !Platform.isMacOS) Accelerator.gpu,
+            Accelerator.cpu,
+          },
+        );
+        dev.log('✅ MLService: Model berhasil dimuat dengan Hardware Acceleration');
+      } catch (e) {
+        dev.log('⚠️ Gagal dengan NPU/GPU: $e. Mencoba fallback ke CPU...');
+
+        // 3. Percobaan Kedua (Fallback): HANYA gunakan CPU
+        _compiledModel = CompiledModel.fromBuffer(
+          modelBytes,
+          accelerators: {
+            Accelerator.cpu, // 🚨 Hanya daftarkan CPU
+          },
+        );
+        dev.log('✅ MLService: Model berhasil dimuat dengan CPU Fallback');
+      }
     } catch (e) {
-      dev.log('❌ MLService Error: $e');
+      // Catch ini akan menangani error jika file model tidak ditemukan (salah path)
+      // atau jika fallback CPU ternyata juga gagal dimuat.
+      dev.log('❌ MLService Fatal Error: $e');
     }
   }
 
@@ -290,16 +310,26 @@ class MLService {
 
   Future<void> initializeFromBytes(Uint8List modelBytes) async {
     try {
-      _compiledModel = CompiledModel.fromBuffer(
-        modelBytes,
-        accelerators: {
-          Accelerator.npu,
-          Accelerator.gpu,
-          Accelerator.cpu,
-        },
-      );
+      try {
+        _compiledModel = CompiledModel.fromBuffer(
+          modelBytes,
+          accelerators: {
+            Accelerator.npu,
+            if (!Platform.isIOS && !Platform.isMacOS) Accelerator.gpu,
+            Accelerator.cpu,
+          },
+        );
+      } catch (e) {
+        dev.log('⚠️ Isolate gagal dengan NPU/GPU: $e. Fallback ke CPU...');
+        _compiledModel = CompiledModel.fromBuffer(
+          modelBytes,
+          accelerators: {
+            Accelerator.cpu, // 🚨 Hanya CPU
+          },
+        );
+      }
     } catch (e) {
-      dev.log('❌ MLService Isolate Error: $e');
+      dev.log('❌ MLService Isolate Fatal Error: $e');
     }
   }
 

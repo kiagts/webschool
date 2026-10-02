@@ -178,7 +178,11 @@ void yoloProctoringWorkerEntry(SendPort mainSendPort) {
       try {
         yoloModel = CompiledModel.fromBuffer(
           modelBytes,
-          accelerators: {Accelerator.npu, Accelerator.gpu, Accelerator.cpu},
+          accelerators: {
+            Accelerator.npu,
+            if (!Platform.isIOS && !Platform.isMacOS) Accelerator.gpu,
+            Accelerator.cpu,
+          },
         );
         mainSendPort.send(true);
       } catch (e) {

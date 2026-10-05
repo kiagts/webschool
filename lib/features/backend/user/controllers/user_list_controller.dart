@@ -99,7 +99,9 @@ class UserListController extends GetxController {
 
       // Mulai dari dokumen terakhir jika ini adalah Load More
       if (isLoadMore && _lastDocument != null) {
-        query = query.startAfterDocument(_lastDocument!);
+        // [WORKAROUND WASM] Ambil snapshot dokumen baru agar referensi JS Interop tidak terputus
+        final freshLastDoc = await dbRefs.userRef.doc(_lastDocument!.id).get();
+        query = query.startAfterDocument(freshLastDoc);
       }
 
       QuerySnapshot querySnapshot = await query.get();

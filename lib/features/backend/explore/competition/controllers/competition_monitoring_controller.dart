@@ -426,14 +426,38 @@ class CompetitionMonitoringController extends GetxController {
           e.isPassed = e.score >= minScore;
         }
       } else if (criteria == PassingCriteriaType.global_quota || criteria == PassingCriteriaType.global_quota_time_sorted) {
+        // 1. Sort: Selalu urutkan berdasarkan skor tertinggi, lalu waktu tercepat (meskipun global_quota biasa)
         entities.sort((a, b) {
           int scoreComp = b.score.compareTo(a.score);
           if (scoreComp != 0) return scoreComp;
-          if (criteria == PassingCriteriaType.global_quota_time_sorted) return a.timeSpent.compareTo(b.timeSpent);
-          return 0;
+          return a.timeSpent.compareTo(b.timeSpent);
         });
-        for (int i = 0; i < entities.length; i++) {
-          entities[i].isPassed = i < quota;
+
+        // 2. Evaluasi Kuota dan Toleransi Nilai Seri (Tie-breaker)
+        if (entities.isNotEmpty && quota > 0) {
+          // Cari batas terbawah (cutoff) yang masuk ke dalam kuota
+          int cutoffIndex = (quota <= entities.length) ? quota - 1 : entities.length - 1;
+          _EvalEntity cutoffEntity = entities[cutoffIndex];
+
+          for (int i = 0; i < entities.length; i++) {
+            if (i <= cutoffIndex) {
+              // Jika masuk secara indeks murni dalam kuota, pasti lulus
+              entities[i].isPassed = true;
+            } else {
+              // Jika di luar indeks kuota, cek apakah nilainya setara dengan nilai di batas terbawah
+              if (criteria == PassingCriteriaType.global_quota) {
+                // global_quota: Luluskan jika skor sama persis dengan skor terbawah yang lolos, tanpa mempedulikan waktu
+                entities[i].isPassed = (entities[i].score == cutoffEntity.score);
+              } else {
+                // global_quota_time_sorted: Luluskan hanya jika SKOR dan WAKTU sama persis dengan yang terbawah
+                entities[i].isPassed = (entities[i].score == cutoffEntity.score && entities[i].timeSpent == cutoffEntity.timeSpent);
+              }
+            }
+          }
+        } else {
+          for (var e in entities) {
+            e.isPassed = false;
+          }
         }
       } else if (criteria == PassingCriteriaType.room_winner || criteria == PassingCriteriaType.room_quota) {
         int roomQuota = criteria == PassingCriteriaType.room_winner ? 1 : quota;

@@ -119,8 +119,11 @@ class StudentAdmissionListController extends GetxController {
 
       query = query.limit(pageSize);
 
-      if (isLoadMore && _lastDocument != null) query = query.startAfterDocument(_lastDocument!);
-
+      if (isLoadMore && _lastDocument != null) {
+        // [WORKAROUND WASM] Ambil referensi dokumen yang segar untuk mencegah error JS Interop
+        final freshLastDoc = await dbRefs.studentAdmissionRef.doc(_lastDocument!.id).get();
+        query = query.startAfterDocument(freshLastDoc);
+      }
       QuerySnapshot querySnapshot = await query.get();
 
       if (querySnapshot.docs.isNotEmpty) {

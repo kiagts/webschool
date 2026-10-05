@@ -88,7 +88,7 @@ class _CompetitionMonitoringScreenState extends State<CompetitionMonitoringScree
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
               onPressed: () => controller.finalizeStage(context),
-              icon: const Icon(Remix.check_double_line, size: 14),
+              icon: const Icon(Remix.check_line, size: 14),
               label: Text(AppHelper.translate("finalize"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 11)),
             ),
           ),

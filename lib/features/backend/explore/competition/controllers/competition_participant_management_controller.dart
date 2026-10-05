@@ -71,14 +71,42 @@ class CompetitionParticipantManagementController extends GetxController {
     }
   }
 
-  // 🔹 UPDATE GLOBAL STATUS & NOTE
+  // 🔹 PERBAIKAN: UPDATE GLOBAL STATUS & SINKRONISASI ALIVE PARTICIPANTS
   Future<void> updateSurvivalStatus(BuildContext context, String participantId, SurvivalStatus newStatus, String? note) async {
     isLoading.value = true;
     try {
-      await dbRefs.competitionParticipantRef(competitionId).doc(participantId).update({
-        'survival_status': CompetitionParticipantModel.survivalStatusString(newStatus),
-        'status_note': note,
-        'eliminated_at': newStatus == SurvivalStatus.eliminated ? FieldValue.serverTimestamp() : null,
+      final participantRef = dbRefs.competitionParticipantRef(competitionId).doc(participantId);
+      final compRef = dbRefs.publicCompetitionRef.doc(competitionId);
+
+      // Gunakan Transaction agar sinkronisasi aman
+      await FirebaseFirestore.instance.runTransaction((transaction) async {
+        final pSnap = await transaction.get(participantRef);
+        if (!pSnap.exists) throw Exception(AppHelper.translate("participant_not_found"));
+
+        final pData = CompetitionParticipantModel.fromFirestore(pSnap);
+        final oldStatus = pData.survivalStatus ?? SurvivalStatus.alive;
+
+        // 1. Update data peserta
+        transaction.update(participantRef, {
+          'survival_status': CompetitionParticipantModel.survivalStatusString(newStatus),
+          'status_note': note,
+          'eliminated_at': newStatus == SurvivalStatus.eliminated ? FieldValue.serverTimestamp() : null,
+        });
+
+        // 2. Hitung selisih untuk alive_participants pada Kompetisi Utama
+        int aliveDiff = 0;
+        if (oldStatus == SurvivalStatus.alive && newStatus != SurvivalStatus.alive) {
+          aliveDiff = -1; // Berkurang karena mati/tereliminasi
+        } else if (oldStatus != SurvivalStatus.alive && newStatus == SurvivalStatus.alive) {
+          aliveDiff = 1; // Bertambah karena dihidupkan kembali
+        }
+
+        // 3. Update statistik kompetisi jika ada perubahan pada status survival
+        if (aliveDiff != 0) {
+          transaction.update(compRef, {
+            'alive_participants': FieldValue.increment(aliveDiff),
+          });
+        }
       });
 
       if (context.mounted) {
@@ -125,7 +153,7 @@ class CompetitionParticipantManagementController extends GetxController {
     }
   }
 
-  // 🔹 HAPUS PESERTA SEKALIGUS HASIL UJIAN AKTIF (ATOMIC BATCH WRITE)
+  // 🔹 PERBAIKAN: HAPUS PESERTA BESERTA UPDATE TOTAL_REGISTERED DAN ALIVE_PARTICIPANTS
   Future<void> deleteParticipant(BuildContext context, CompetitionParticipantModel participant) async {
     isLoading.value = true;
     try {
@@ -158,7 +186,16 @@ class CompetitionParticipantManagementController extends GetxController {
         }
       }
 
-      // 4. Eksekusi seluruh penghapusan secara atomik (semua terhapus, atau gagal semua)
+      // 4. 🔥 PERBAIKAN: Kurangi statistik total di dokumen Kompetisi Utama
+      final compRef = dbRefs.publicCompetitionRef.doc(competitionId);
+      final int aliveDecrement = (participant.survivalStatus == SurvivalStatus.alive) ? -1 : 0;
+
+      batch.update(compRef, {
+        'total_registered': FieldValue.increment(-1), // Selalu berkurang 1 saat didelete
+        if (aliveDecrement < 0) 'alive_participants': FieldValue.increment(aliveDecrement), // Hanya berkurang jika dia sebelumnya alive
+      });
+
+      // 5. Eksekusi seluruh operasi secara atomik (semua berhasil, atau gagal semua)
       await batch.commit();
 
       if (context.mounted) {

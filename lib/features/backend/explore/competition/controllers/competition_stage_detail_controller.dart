@@ -144,11 +144,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
     final currentLog = userStageLog;
     final logStatus = currentLog?.status;
 
-    if (currentLog != null &&
-        (logStatus == ParticipantStageStatus.passed ||
-            logStatus == ParticipantStageStatus.failed ||
-            logStatus == ParticipantStageStatus.eliminated ||
-            logStatus == ParticipantStageStatus.waiting)) {
+    if (currentLog != null && (logStatus == ParticipantStageStatus.passed || logStatus == ParticipantStageStatus.failed || logStatus == ParticipantStageStatus.eliminated || logStatus == ParticipantStageStatus.waiting)) {
       return StageAccessStatus.stageCompleted;
     }
 
@@ -206,9 +202,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
 
   bool get canInteractWithStage {
     final status = stageAccessStatus;
-    return status == StageAccessStatus.eligibleToDeploy ||
-        status == StageAccessStatus.stageInProgress ||
-        status == StageAccessStatus.stageReady;
+    return status == StageAccessStatus.eligibleToDeploy || status == StageAccessStatus.stageInProgress || status == StageAccessStatus.stageReady;
   }
 
   @override
@@ -1410,12 +1404,12 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
 
                               final isReady =
                                   log != null &&
-                                      (log.status == ParticipantStageStatus.ready ||
-                                          log.status == ParticipantStageStatus.in_progress ||
-                                          log.status == ParticipantStageStatus.passed ||
-                                          log.status == ParticipantStageStatus.failed ||
-                                          log.status == ParticipantStageStatus.eliminated ||
-                                          log.status == ParticipantStageStatus.waiting);
+                                  (log.status == ParticipantStageStatus.ready ||
+                                      log.status == ParticipantStageStatus.in_progress ||
+                                      log.status == ParticipantStageStatus.passed ||
+                                      log.status == ParticipantStageStatus.failed ||
+                                      log.status == ParticipantStageStatus.eliminated ||
+                                      log.status == ParticipantStageStatus.waiting);
 
                               if (p.id == currentParticipant.value!.id) {
                                 amIStillReady = isReady;
@@ -1936,7 +1930,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
         final partSnap = await transaction.get(participantDocRef);
 
         if (!resultSnap.exists) {
-          int calcTime = 120 * (currentStage.questionIds?.length ?? 10);
+          int calcTime = (currentStage.durationMinutes != null && currentStage.durationMinutes! > 0) ? currentStage.durationMinutes! * 60 : 120 * (currentStage.questionIds?.length ?? 10);
           transaction.set(resultDocRef, {
             'competitionId': competitionId,
             'stageId': stageId,

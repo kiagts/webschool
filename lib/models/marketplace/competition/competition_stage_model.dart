@@ -56,6 +56,8 @@ class CompetitionStageModel {
   // Exam Settings
   final int? numberOfQuestion;
   final List<String>? questionIds;
+  // 🔥 PERBAIKAN: Menambahkan field durasi ujian
+  final int? durationMinutes;
 
   // Proctoring Security
   final bool? disableScreenshot;
@@ -102,6 +104,7 @@ class CompetitionStageModel {
     this.prerequisiteStageId,
     this.numberOfQuestion,
     this.questionIds,
+    this.durationMinutes, // 🔥 Perbaikan: Diinisialisasi di konstruktor
     this.disableScreenshot = false,
     this.enableSuspiciousActivity = false,
     this.suspiciousTolerance,
@@ -140,7 +143,6 @@ class CompetitionStageModel {
       imageUrl: data['image_url'] as String?,
       referenceId: data['reference_id'] as String?,
 
-      // 🔹 Parsing Enum via Static Helper
       passingCriteriaType: passingCriteriaTypeEnum(data['passing_criteria_type'] as String?) ?? PassingCriteriaType.global_score,
 
       passingQuota: data['passing_quota'] as int?,
@@ -151,6 +153,8 @@ class CompetitionStageModel {
       prerequisiteStageId: data['prerequisite_stage_id'] as String?,
       numberOfQuestion: data['number_of_question'] as int?,
       questionIds: (data['question_ids'] as List?)?.map((e) => e.toString()).toList(),
+      durationMinutes: data['duration_minutes'] as int?, // 🔥 Perbaikan: Di-parsing dari Firestore
+
       disableScreenshot: data['disable_screenshot'] as bool? ?? false,
       enableSuspiciousActivity: data['enable_suspicious_activity'] as bool? ?? false,
       suspiciousTolerance: data['suspicious_tolerance'] as int?,
@@ -159,7 +163,6 @@ class CompetitionStageModel {
       isTeamBased: data['is_team_based'] as bool? ?? false,
       teamSize: data['team_size'] as int?,
 
-      // 🔹 Parsing Enum via Static Helper
       teamScoringMethod: teamScoringMethodEnum(data['team_scoring_method'] as String?),
       teamAssignmentMethod: teamAssignmentMethodEnum(data['team_assignment_method'] as String?) ?? TeamAssignmentMethod.auto,
 
@@ -168,7 +171,6 @@ class CompetitionStageModel {
       roomCapacity: data['room_capacity'] as int?,
       numberOfRooms: data['number_of_rooms'] as int?,
 
-      // 🔹 Parsing Enum via Static Helper
       roomAssignmentMethod: roomAssignmentMethodEnum(data['room_assignment_method'] as String?) ?? RoomAssignmentMethod.auto,
     );
   }
@@ -182,7 +184,6 @@ class CompetitionStageModel {
       'image_url': imageUrl,
       'reference_id': referenceId,
 
-      // 🔹 Convert Enum ke String sebelum disimpan ke DB
       'passing_criteria_type': passingCriteriaTypeString(passingCriteriaType),
 
       'passing_quota': passingQuota,
@@ -193,6 +194,8 @@ class CompetitionStageModel {
       'prerequisite_stage_id': prerequisiteStageId,
       'number_of_question': numberOfQuestion,
       'question_ids': questionIds,
+      'duration_minutes': durationMinutes, // 🔥 Perbaikan: Di-simpan ke Firestore
+
       'disable_screenshot': disableScreenshot,
       'enable_suspicious_activity': enableSuspiciousActivity,
       'suspicious_tolerance': suspiciousTolerance,
@@ -201,7 +204,6 @@ class CompetitionStageModel {
       'is_team_based': isTeamBased,
       'team_size': teamSize,
 
-      // 🔹 Convert Enum ke String
       'team_scoring_method': teamScoringMethodString(teamScoringMethod),
       'team_assignment_method': teamAssignmentMethodString(teamAssignmentMethod),
 
@@ -210,7 +212,6 @@ class CompetitionStageModel {
       'room_capacity': roomCapacity,
       'number_of_rooms': numberOfRooms,
 
-      // 🔹 Convert Enum ke String
       'room_assignment_method': roomAssignmentMethodString(roomAssignmentMethod),
     };
     map.removeWhere((key, value) => value == null);
@@ -234,6 +235,7 @@ class CompetitionStageModel {
     String? prerequisiteStageId,
     int? numberOfQuestion,
     List<String>? questionIds,
+    int? durationMinutes, // 🔥 Perbaikan: Support CopyWith
     bool? disableScreenshot,
     bool? enableSuspiciousActivity,
     int? suspiciousTolerance,
@@ -266,6 +268,7 @@ class CompetitionStageModel {
       prerequisiteStageId: prerequisiteStageId ?? this.prerequisiteStageId,
       numberOfQuestion: numberOfQuestion ?? this.numberOfQuestion,
       questionIds: questionIds ?? this.questionIds,
+      durationMinutes: durationMinutes ?? this.durationMinutes, // 🔥 Perbaikan: Support CopyWith
       disableScreenshot: disableScreenshot ?? this.disableScreenshot,
       enableSuspiciousActivity: enableSuspiciousActivity ?? this.enableSuspiciousActivity,
       suspiciousTolerance: suspiciousTolerance ?? this.suspiciousTolerance,
@@ -285,23 +288,16 @@ class CompetitionStageModel {
 
   // 🔹 Static Helper Functions yang terhubung ke EnumHelper
   static PassingCriteriaType? passingCriteriaTypeEnum(String? value) {
-    // Penanganan backward compatibility jika ada data lama 'score' atau 'quota'
     if (value == 'score') return PassingCriteriaType.global_score;
     if (value == 'quota') return PassingCriteriaType.global_quota;
     return EnumHelper.mapStringKey(PassingCriteriaType.values)[value];
   }
 
   static String? passingCriteriaTypeString(PassingCriteriaType? value) => EnumHelper.mapEnumKey(PassingCriteriaType.values)[value];
-
   static TeamScoringMethod? teamScoringMethodEnum(String? value) => EnumHelper.mapStringKey(TeamScoringMethod.values)[value];
-
   static String? teamScoringMethodString(TeamScoringMethod? value) => EnumHelper.mapEnumKey(TeamScoringMethod.values)[value];
-
   static TeamAssignmentMethod? teamAssignmentMethodEnum(String? value) => EnumHelper.mapStringKey(TeamAssignmentMethod.values)[value];
-
   static String? teamAssignmentMethodString(TeamAssignmentMethod? value) => EnumHelper.mapEnumKey(TeamAssignmentMethod.values)[value];
-
   static RoomAssignmentMethod? roomAssignmentMethodEnum(String? value) => EnumHelper.mapStringKey(RoomAssignmentMethod.values)[value];
-
   static String? roomAssignmentMethodString(RoomAssignmentMethod? value) => EnumHelper.mapEnumKey(RoomAssignmentMethod.values)[value];
 }

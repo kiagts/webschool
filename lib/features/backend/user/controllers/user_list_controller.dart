@@ -127,7 +127,7 @@ class UserListController extends GetxController {
     } catch (e) {
       debugPrint('Error fetching data: $e');
       if (context.mounted) {
-        AppSnackbar.error(context, AppHelper.translate('error_fetching_data').toSentenceCase());
+        AppSnackbar.error(context, '${AppHelper.translate('error_fetching_data').toSentenceCase()}: $e');
       }
     } finally {
       firstLoading.value = false;

@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/finance/global_transaction_model.dart';
 import 'package:skulhub/reference/cloud_function_reference.dart';
@@ -199,7 +200,7 @@ class _GlobalMidtransPaymentStatusScreenState extends State<GlobalMidtransPaymen
               backgroundColor: _primarySoft,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => context.go(AppUrl.dashboard),
             child: const Text("Kembali", style: TextStyle(color: Colors.white)),
           ),
         ],
@@ -427,14 +428,7 @@ class _GlobalMidtransPaymentStatusScreenState extends State<GlobalMidtransPaymen
   Widget _buildBottomAction(BuildContext context) {
     return ElevatedButton.icon(
       onPressed: () {
-        // Pop kembali ke halaman sebelumnya (atau subscription)
-        if (Navigator.canPop(context)) {
-          Navigator.pop(context);
-        } else if (context.canPop()) {
-          context.pop();
-        } else {
-          context.go('/');
-        }
+        context.go(AppUrl.dashboard);
       },
       icon: const Icon(Remix.arrow_left_line, size: 16),
       label: const Text("Kembali ke Aplikasi"),

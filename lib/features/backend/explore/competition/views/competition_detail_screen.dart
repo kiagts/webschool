@@ -36,7 +36,6 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
   final ScrollController _scrollController = ScrollController();
   final showAppBarTitle = RxBool(false);
 
-  // Dynamic Theme Colors
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
   Color get _cardBg => Theme.of(context).cardColor;
   Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
@@ -58,7 +57,6 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
     _tabController.addListener(() {
       if (mounted) setState(() {});
     });
-
     controller = Get.put(CompetitionDetailController(competitionId: widget.competitionId), tag: widget.competitionId);
 
     _scrollController.addListener(() {
@@ -92,9 +90,7 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
         slivers: [
           SliverToBoxAdapter(
             child: Obx(() {
-              if (controller.isLoading.value) {
-                return const SizedBox(height: 300, child: LoadingAnimationWidget());
-              }
+              if (controller.isLoading.value) return const SizedBox(height: 300, child: LoadingAnimationWidget());
               if (controller.competition.value == null) {
                 return SizedBox(
                   height: 300,
@@ -175,11 +171,10 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
       iconTheme: IconThemeData(color: _textMain),
       leading: IconButton(
         onPressed: () {
-          if (context.canPop()) {
+          if (context.canPop())
             context.pop();
-          } else {
+          else
             context.go(AppUrl.explore);
-          }
         },
         icon: const Icon(Remix.arrow_left_s_line, size: 22),
       ),
@@ -198,37 +193,36 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
         Obx(() {
           final comp = controller.competition.value;
           final currentUserId = Get.isRegistered<UserController>() ? Get.find<UserController>().userData.value?.id : null;
-
           final bool isAdmin = comp?.isUserAdmin(currentUserId) ?? false;
           if (!isAdmin) return const SizedBox.shrink();
 
-          return IconButton(
-            onPressed: () => AppRoutes.pushScreen(
-              context: context,
-              child: CompetitionParticipantManagementScreen(
-                competitionId: widget.competitionId,
+          // 🔹 Tombol khusus Admin (Sync + Kelola Peserta)
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                onPressed: () => controller.syncParticipantCount(context),
+                icon: Icon(Remix.refresh_line, size: 20, color: _textSub),
+                tooltip: 'Sinkronisasi Total Peserta',
               ),
-            ),
-            icon: Icon(Remix.group_line, size: 20, color: _textSub),
-            tooltip: 'Kelola Peserta',
+              IconButton(
+                onPressed: () => AppRoutes.pushScreen(
+                  context: context,
+                  child: CompetitionParticipantManagementScreen(competitionId: widget.competitionId),
+                ),
+                icon: Icon(Remix.group_line, size: 20, color: _textSub),
+                tooltip: 'Kelola Peserta',
+              ),
+            ],
           );
         }),
         Obx(() {
-          if (controller.isLoading.value || controller.competition.value == null) {
-            return const SizedBox.shrink();
-          }
+          if (controller.isLoading.value || controller.competition.value == null) return const SizedBox.shrink();
           if (controller.isSharing.value) {
             return Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Center(
-                child: SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: _primaryColor,
-                  ),
-                ),
+                child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: _primaryColor)),
               ),
             );
           }
@@ -256,6 +250,10 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
           ),
         ),
         const SizedBox(height: 20),
+
+        _buildStatusBadge(comp.status),
+        const SizedBox(height: 8),
+
         Text(
           comp.title ?? 'Untitled Event',
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: _textMain, height: 1.2, letterSpacing: -0.2),
@@ -285,13 +283,73 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
             children: [
               if (comp.isPremium == true) _buildCompactBadge(EvaIcons.star, 'Premium Event', _warningColor),
               if (comp.isPremium == true) const SizedBox(width: 8),
-              if (comp.isRestrictedToSchools == true) _buildCompactBadge(Remix.building_line, 'Restricted Access', _purpleColor) else _buildCompactBadge(Remix.earth_line, 'Public Event', _successColor),
+              if (comp.accessibility == 'private') _buildCompactBadge(Remix.lock_password_line, 'Private (Voucher)', const Color(0xFF9333EA)) else _buildCompactBadge(Remix.earth_line, 'Public Event', _successColor),
+              if (comp.isRestrictedToSchools == true) ...[
+                const SizedBox(width: 8),
+                _buildCompactBadge(Remix.building_line, 'Restricted Access', _purpleColor),
+              ],
               const SizedBox(width: 8),
               _buildCompactBadge(Remix.ticket_line, comp.isFree == true ? 'FREE REGISTRATION' : 'Rp ${controller.formatNumber(comp.fee)}', _primaryColor),
             ],
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildStatusBadge(CompetitionStatus? status) {
+    String text = 'UNKNOWN';
+    Color color = Colors.grey;
+    IconData icon = Remix.question_line;
+
+    switch (status) {
+      case CompetitionStatus.published:
+        text = 'REGISTRASI DIBUKA';
+        color = const Color(0xFF23C16B);
+        icon = Remix.live_line;
+        break;
+      case CompetitionStatus.draft:
+        text = 'BELUM DIBUKA';
+        color = Colors.grey.shade600;
+        icon = Remix.file_edit_line;
+        break;
+      case CompetitionStatus.completed:
+        text = 'KOMPETISI SELESAI';
+        color = const Color(0xFFF59E0B);
+        icon = Remix.flag_2_fill;
+        break;
+      case CompetitionStatus.cancelled:
+        text = 'DIBATALKAN';
+        color = Colors.red;
+        icon = Remix.close_circle_line;
+        break;
+      case CompetitionStatus.registration:
+        text = 'PERSIAPAN';
+        color = const Color(0xFF5B8DEF);
+        icon = Remix.settings_3_line;
+        break;
+      default:
+        break;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: color.withOpacity(0.3)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: color),
+          const SizedBox(width: 6),
+          Text(
+            text,
+            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: color, letterSpacing: 0.5),
+          ),
+        ],
+      ),
     );
   }
 
@@ -337,6 +395,10 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
 
   Widget _buildOverviewSliver(bool isDesktop) {
     final comp = controller.competition.value!;
+
+    final openDate = comp.registrationStartDate?.toDate() ?? comp.startDate?.toDate();
+    final closeDate = comp.registrationEndDate?.toDate() ?? comp.endDate?.toDate();
+
     return SliverToBoxAdapter(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -345,11 +407,11 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
             Row(
               children: [
                 Expanded(
-                  child: _buildInfoCard(icon: Remix.calendar_event_line, iconColor: _primaryColor, title: 'Start Date', value: comp.startDate != null ? DateFormat('dd MMM yyyy').format(comp.startDate!.toDate()) : '-'),
+                  child: _buildInfoCard(icon: Remix.calendar_check_line, iconColor: _primaryColor, title: 'Registrasi Ditutup', value: closeDate != null ? DateFormat('dd MMM yyyy').format(closeDate) : '-'),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: _buildInfoCard(icon: Remix.flag_line, iconColor: _dangerColor, title: 'End Date', value: comp.endDate != null ? DateFormat('dd MMM yyyy').format(comp.endDate!.toDate()) : '-'),
+                  child: _buildInfoCard(icon: Remix.flag_line, iconColor: _dangerColor, title: 'Event Start', value: comp.startDate != null ? DateFormat('dd MMM yyyy').format(comp.startDate!.toDate()) : '-'),
                 ),
                 const SizedBox(width: 12),
                 Expanded(child: _buildCustomPrizePoolCard(comp)),
@@ -361,11 +423,11 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
                 Row(
                   children: [
                     Expanded(
-                      child: _buildInfoCard(icon: Remix.calendar_event_line, iconColor: _primaryColor, title: 'Start Date', value: comp.startDate != null ? DateFormat('dd MMM yyyy').format(comp.startDate!.toDate()) : '-'),
+                      child: _buildInfoCard(icon: Remix.calendar_check_line, iconColor: _primaryColor, title: 'Registrasi Ditutup', value: closeDate != null ? DateFormat('dd MMM yyyy').format(closeDate) : '-'),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: _buildInfoCard(icon: Remix.flag_line, iconColor: _dangerColor, title: 'End Date', value: comp.endDate != null ? DateFormat('dd MMM yyyy').format(comp.endDate!.toDate()) : '-'),
+                      child: _buildInfoCard(icon: Remix.flag_line, iconColor: _dangerColor, title: 'Event Start', value: comp.startDate != null ? DateFormat('dd MMM yyyy').format(comp.startDate!.toDate()) : '-'),
                     ),
                   ],
                 ),
@@ -439,11 +501,7 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
       width: double.infinity,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
-        gradient: LinearGradient(
-          colors: [_warningColor, _dangerColor],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        gradient: LinearGradient(colors: [_warningColor, _dangerColor], begin: Alignment.topLeft, end: Alignment.bottomRight),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
@@ -455,10 +513,7 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
               children: [
                 Container(
                   padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.2),
-                    shape: BoxShape.circle,
-                  ),
+                  decoration: BoxDecoration(color: Colors.white.withOpacity(0.2), shape: BoxShape.circle),
                   child: const Icon(Remix.trophy_fill, color: Colors.white, size: 20),
                 ),
                 const SizedBox(width: 14),
@@ -488,7 +543,6 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
     );
   }
 
-  // 🔹 Enrollment Card dengan Logika Premium & Pembayaran
   Widget _buildRegistrationCard() {
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
@@ -497,9 +551,7 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
           Positioned.fill(
             child: Container(
               color: _cardBg,
-              child: CustomPaint(
-                painter: _AdvancedTechPainter(color: _primaryColor),
-              ),
+              child: CustomPaint(painter: _AdvancedTechPainter(color: _primaryColor)),
             ),
           ),
           Container(
@@ -512,30 +564,61 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
               final comp = controller.competition.value;
               if (comp == null) return const SizedBox.shrink();
 
+              final currentUserId = Get.isRegistered<UserController>() ? Get.find<UserController>().userData.value?.id : null;
+              final isAdmin = comp.isUserAdmin(currentUserId);
+
               final maxParts = comp.maxParticipants ?? 0;
-              final registered = comp.totalRegistered ?? 0;
+              // 🔹 Ganti source registered dengan real-time count dari subcollection
+              final registered = controller.actualParticipantCount.value;
               final isFull = maxParts > 0 && registered >= maxParts;
               final isReg = controller.isRegistering.value;
               final hasReg = controller.hasRegistered.value;
               final isPremiumUser = controller.isCurrentUserPremium;
               final bool hasFee = comp.isFree != true && (comp.fee ?? 0) > 0;
 
-              // 🔹 Penentuan Teks Tombol Berdasarkan Aturan Baru
+              final isPublished = comp.status == CompetitionStatus.published;
+              final isCompleted = comp.status == CompetitionStatus.completed;
+              final isCancelled = comp.status == CompetitionStatus.cancelled;
+
               String buttonText = 'DAFTAR SEKARANG';
               Color buttonBg = _primaryColor;
               IconData? buttonIcon;
+              bool isButtonDisabled = false;
 
-              if (isFull) {
+              if (isAdmin) {
+                buttonText = 'ANDA ADALAH PANITIA';
+                buttonBg = Theme.of(context).disabledColor;
+                buttonIcon = Remix.shield_star_line;
+                isButtonDisabled = true;
+              } else if (isCompleted) {
+                buttonText = 'KOMPETISI SELESAI';
+                buttonBg = Colors.grey.shade500;
+                buttonIcon = Remix.flag_2_fill;
+                isButtonDisabled = true;
+              } else if (isCancelled) {
+                buttonText = 'DIBATALKAN';
+                buttonBg = Colors.red.shade400;
+                buttonIcon = Remix.close_circle_line;
+                isButtonDisabled = true;
+              } else if (!isPublished) {
+                buttonText = 'BELUM DIBUKA';
+                buttonBg = Colors.grey.shade500;
+                buttonIcon = Remix.lock_line;
+                isButtonDisabled = true;
+              } else if (isFull) {
                 buttonText = 'KUOTA PENUH';
                 buttonBg = Colors.grey.shade400;
+                isButtonDisabled = true;
+              } else if (comp.accessibility == 'private') {
+                buttonText = 'GUNAKAN VOUCHER';
+                buttonIcon = Remix.coupon_3_line;
+                buttonBg = const Color(0xFF9333EA); // Warna Ungu Voucher
               } else if (comp.isPremium == true) {
                 if (!isPremiumUser) {
-                  // User Free pada kompetisi Premium: Akses ditutup
                   buttonText = 'KHUSUS MEMBER PREMIUM';
-                  buttonBg = const Color(0xFFD97706); // Amber Gold
+                  buttonBg = const Color(0xFFD97706);
                   buttonIcon = Remix.vip_crown_2_line;
                 } else {
-                  // User Premium pada kompetisi Premium: Tetap bayar jika ada fee
                   if (hasFee) {
                     buttonText = 'BAYAR & DAFTAR • Rp ${controller.formatNumber(comp.fee)}';
                     buttonIcon = Remix.ticket_line;
@@ -547,7 +630,6 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
                   }
                 }
               } else {
-                // Kompetisi Umum: Semua bayar jika ada fee
                 if (hasFee) {
                   buttonText = 'BAYAR & DAFTAR • Rp ${controller.formatNumber(comp.fee)}';
                   buttonIcon = Remix.ticket_line;
@@ -558,6 +640,8 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
                   buttonBg = _primaryColor;
                 }
               }
+
+              if (isReg) isButtonDisabled = true;
 
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -627,17 +711,12 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
                     ),
                   ],
                   const SizedBox(height: 24),
-                  if (hasReg)
-                    // Tombol INITIALIZE ARENA jika sudah terdaftar
+                  if (hasReg && !isAdmin)
                     Container(
                       height: 50,
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(14),
-                        gradient: LinearGradient(
-                          colors: [_primaryColor.withOpacity(0.15), _primaryColor.withOpacity(0.05)],
-                          begin: Alignment.centerLeft,
-                          end: Alignment.centerRight,
-                        ),
+                        gradient: LinearGradient(colors: [_primaryColor.withOpacity(0.15), _primaryColor.withOpacity(0.05)], begin: Alignment.centerLeft, end: Alignment.centerRight),
                         border: Border.all(color: _primaryColor.withOpacity(0.5), width: 1.5),
                       ),
                       child: Material(
@@ -672,30 +751,53 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
                               elevation: 0,
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
-                            onPressed: (isFull || isReg) ? null : () => controller.registerToCompetition(context),
+                            onPressed: isButtonDisabled ? null : () => controller.registerToCompetition(context),
                             child: isReg
                                 ? const LoadingAnimationWidget()
                                 : Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      if (buttonIcon != null) ...[
-                                        Icon(buttonIcon, size: 15),
-                                        const SizedBox(width: 8),
-                                      ],
-                                      Text(
-                                        buttonText,
-                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                                      ),
+                                      if (buttonIcon != null) ...[Icon(buttonIcon, size: 15), const SizedBox(width: 8)],
+                                      Text(buttonText, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                                     ],
                                   ),
                           ),
                         ),
-                        if (!hasReg && comp.isPremium == true && !isPremiumUser) ...[
+                        if (!hasReg && comp.isPremium == true && !isPremiumUser && !isAdmin) ...[
                           const SizedBox(height: 8),
                           Text(
                             "Kompetisi eksklusif. Hanya member Premium yang dapat mendaftar/berpartisipasi.",
                             style: TextStyle(fontSize: 11, color: _textSub, fontStyle: FontStyle.italic),
                             textAlign: TextAlign.center,
+                          ),
+                        ],
+
+                        // KETERANGAN UNTUK PRIVATE COMPETITION
+                        if (comp.accessibility == 'private') ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            "*Pendaftaran eksklusif menggunakan Voucher Code.",
+                            style: TextStyle(fontSize: 11, color: _textSub, fontStyle: FontStyle.italic),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+
+                        // 🔹 TOMBOL VOUCHER UNTUK PUBLIC COMPETITION 🔹
+                        if (comp.accessibility != 'private' && !isAdmin && !isCompleted && !isCancelled && !hasReg) ...[
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            width: double.infinity,
+                            height: 40,
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: _primaryColor,
+                                side: BorderSide(color: isButtonDisabled ? Colors.grey.shade300 : _primaryColor.withOpacity(0.5)),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              ),
+                              onPressed: isButtonDisabled ? null : () => controller.showVoucherInputDialog(context),
+                              icon: const Icon(Remix.coupon_3_line, size: 15),
+                              label: const Text('Gunakan Kode Voucher', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                            ),
                           ),
                         ],
                       ],
@@ -736,9 +838,7 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
             if (controller.currentParticipant.value != null && isLocked) {
               final prevStageId = controller.stages[index - 1].id;
               final prevLog = controller.currentParticipant.value!.stageLogs?.firstWhereOrNull((log) => log.stageId == prevStageId);
-              if (prevLog != null && prevLog.status == ParticipantStageStatus.passed) {
-                isLocked = false;
-              }
+              if (prevLog != null && prevLog.status == ParticipantStageStatus.passed) isLocked = false;
             }
 
             return _TimelineStageCard(
@@ -761,7 +861,6 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> with 
   }
 }
 
-// Advanced Custom Painter untuk Background Enrollment Card
 class _AdvancedTechPainter extends CustomPainter {
   final Color color;
   _AdvancedTechPainter({required this.color});
@@ -772,32 +871,29 @@ class _AdvancedTechPainter extends CustomPainter {
       ..color = color.withOpacity(0.05)
       ..strokeWidth = 1.0
       ..style = PaintingStyle.stroke;
-
-    for (double i = 0; i < size.width; i += 20) {
-      canvas.drawLine(Offset(i, 0), Offset(i, size.height), paint);
-    }
-    for (double i = 0; i < size.height; i += 20) {
-      canvas.drawLine(Offset(0, i), Offset(size.width, i), paint);
-    }
+    for (double i = 0; i < size.width; i += 20) canvas.drawLine(Offset(i, 0), Offset(i, size.height), paint);
+    for (double i = 0; i < size.height; i += 20) canvas.drawLine(Offset(0, i), Offset(size.width, i), paint);
 
     final accentPaint = Paint()
       ..color = color.withOpacity(0.2)
       ..strokeWidth = 2.0
       ..style = PaintingStyle.stroke;
-
-    final path1 = Path()
-      ..moveTo(size.width - 40, 0)
-      ..lineTo(size.width - 10, 0)
-      ..lineTo(size.width, 10)
-      ..lineTo(size.width, 40);
-    canvas.drawPath(path1, accentPaint);
-
-    final path2 = Path()
-      ..moveTo(40, size.height)
-      ..lineTo(10, size.height)
-      ..lineTo(0, size.height - 10)
-      ..lineTo(0, size.height - 40);
-    canvas.drawPath(path2, accentPaint);
+    canvas.drawPath(
+      Path()
+        ..moveTo(size.width - 40, 0)
+        ..lineTo(size.width - 10, 0)
+        ..lineTo(size.width, 10)
+        ..lineTo(size.width, 40),
+      accentPaint,
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(40, size.height)
+        ..lineTo(10, size.height)
+        ..lineTo(0, size.height - 10)
+        ..lineTo(0, size.height - 40),
+      accentPaint,
+    );
   }
 
   @override
@@ -810,18 +906,17 @@ class _PrizePoolBackgroundPainter extends CustomPainter {
     final paint = Paint()
       ..color = Colors.white.withOpacity(0.1)
       ..style = PaintingStyle.fill;
-
     canvas.drawCircle(Offset(size.width, 0), size.height * 0.8, paint);
     canvas.drawCircle(Offset(0, size.height), size.height * 0.5, paint);
-
-    final path = Path()
-      ..moveTo(size.width * 0.4, 0)
-      ..lineTo(size.width * 0.6, 0)
-      ..lineTo(size.width * 0.3, size.height)
-      ..lineTo(size.width * 0.1, size.height)
-      ..close();
-
-    canvas.drawPath(path, paint..color = Colors.white.withOpacity(0.05));
+    canvas.drawPath(
+      Path()
+        ..moveTo(size.width * 0.4, 0)
+        ..lineTo(size.width * 0.6, 0)
+        ..lineTo(size.width * 0.3, size.height)
+        ..lineTo(size.width * 0.1, size.height)
+        ..close(),
+      paint..color = Colors.white.withOpacity(0.05),
+    );
   }
 
   @override
@@ -837,12 +932,8 @@ class _SliverAppBarDelegate extends SliverPersistentHeaderDelegate {
   double get minExtent => _tabBar.preferredSize.height;
   @override
   double get maxExtent => _tabBar.preferredSize.height;
-
   @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
-    return Container(color: backgroundColor, child: _tabBar);
-  }
-
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) => Container(color: backgroundColor, child: _tabBar);
   @override
   bool shouldRebuild(_SliverAppBarDelegate oldDelegate) => false;
 }
@@ -860,19 +951,7 @@ class _TimelineStageCard extends StatelessWidget {
   final bool isMobile;
   final VoidCallback onTap;
 
-  const _TimelineStageCard({
-    required this.stage,
-    required this.index,
-    required this.isLast,
-    required this.isLocked,
-    required this.primaryColor,
-    required this.highlightColor,
-    required this.textMain,
-    required this.textSub,
-    required this.borderColor,
-    required this.isMobile,
-    required this.onTap,
-  });
+  const _TimelineStageCard({required this.stage, required this.index, required this.isLast, required this.isLocked, required this.primaryColor, required this.highlightColor, required this.textMain, required this.textSub, required this.borderColor, required this.isMobile, required this.onTap});
 
   String _formatCriteria(CompetitionStageModel stage) {
     final criteria = stage.passingCriteriaType ?? PassingCriteriaType.global_score;
@@ -896,12 +975,7 @@ class _TimelineStageCard extends StatelessWidget {
           SizedBox(
             width: stepWidth,
             child: CustomPaint(
-              painter: _VerticalTimelinePainter(
-                isLast: isLast,
-                lineColor: treeLineColor,
-                nodeColor: isLocked ? Theme.of(context).disabledColor.withOpacity(0.5) : highlightColor,
-                isGlow: !isLocked,
-              ),
+              painter: _VerticalTimelinePainter(isLast: isLast, lineColor: treeLineColor, nodeColor: isLocked ? Theme.of(context).disabledColor.withOpacity(0.5) : highlightColor, isGlow: !isLocked),
             ),
           ),
           Expanded(
@@ -1059,7 +1133,6 @@ class _VerticalTimelinePainter extends CustomPainter {
   final Color lineColor;
   final Color nodeColor;
   final bool isGlow;
-
   _VerticalTimelinePainter({required this.isLast, required this.lineColor, required this.nodeColor, required this.isGlow});
 
   @override
@@ -1068,29 +1141,37 @@ class _VerticalTimelinePainter extends CustomPainter {
       ..color = lineColor
       ..strokeWidth = 2.0
       ..style = PaintingStyle.stroke;
-
     final nodePaint = Paint()
       ..color = nodeColor
       ..style = PaintingStyle.fill;
-
     final double nodeY = 32.0;
     final double centerX = size.width / 2;
 
     canvas.drawLine(Offset(centerX, 0), Offset(centerX, size.height), linePaint);
-
     if (isLast) {
-      final clearPaint = Paint()..blendMode = BlendMode.clear;
-      canvas.drawLine(Offset(centerX, nodeY), Offset(centerX, size.height), linePaint..color = Colors.transparent);
-      canvas.drawLine(Offset(centerX, 0), Offset(centerX, nodeY), linePaint..color = lineColor);
+      canvas.drawLine(
+        Offset(centerX, nodeY),
+        Offset(centerX, size.height),
+        linePaint
+          ..color = Colors.transparent
+          ..blendMode = BlendMode.clear,
+      );
+      canvas.drawLine(
+        Offset(centerX, 0),
+        Offset(centerX, nodeY),
+        linePaint
+          ..color = lineColor
+          ..blendMode = BlendMode.srcOver,
+      );
     }
-
-    if (isGlow) {
-      final glowPaint = Paint()
-        ..color = nodeColor.withOpacity(0.3)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
-      canvas.drawCircle(Offset(centerX, nodeY), 6.0, glowPaint);
-    }
-
+    if (isGlow)
+      canvas.drawCircle(
+        Offset(centerX, nodeY),
+        6.0,
+        Paint()
+          ..color = nodeColor.withOpacity(0.3)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+      );
     canvas.drawCircle(Offset(centerX, nodeY), 4.0, nodePaint);
     canvas.drawCircle(Offset(centerX, nodeY), 1.5, Paint()..color = Colors.white);
   }

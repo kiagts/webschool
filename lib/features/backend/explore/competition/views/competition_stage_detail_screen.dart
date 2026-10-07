@@ -1197,7 +1197,7 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
     );
   }
 
-  /// 🔹 Panel status misi yang mengevaluasi hak akses secara tepat
+  /// 🔹 Panel status misi yang mengevaluasi hak akses[cite: 12]
   Widget _buildMissionStatusPanel() {
     return Obx(() {
       final status = controller.stageAccessStatus;
@@ -1251,6 +1251,24 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
             message: 'Status tempur Anda telah dicabut secara keseluruhan. Akses terminal telah ditutup permanen.',
             color: Theme.of(context).disabledColor,
             icon: Remix.prohibited_line,
+          );
+
+        // 🔥 TAMBAHAN UI UNTUK STATUS PENDING (ADMIN)[cite: 12]
+        case StageAccessStatus.stagePendingAdmin:
+          return _buildWarningCard(
+            title: 'Standby: Pending Authorization',
+            message: 'Terminal operasi ini masih dikunci oleh Panitia. Silakan tunggu hingga status stage diubah menjadi "Active".',
+            color: AppTheme.orange,
+            icon: Remix.lock_line,
+          );
+
+        // 🔥 TAMBAHAN UI UNTUK STATUS FINISHED (ADMIN)[cite: 12]
+        case StageAccessStatus.stageFinishedAdmin:
+          return _buildWarningCard(
+            title: 'Mission Closed',
+            message: 'Panitia telah menutup sesi operasi ini secara manual. Anda tidak dapat lagi memasuki terminal ujian.',
+            color: Theme.of(context).disabledColor,
+            icon: Remix.flag_2_line,
           );
 
         case StageAccessStatus.prerequisiteLocked:
@@ -1600,9 +1618,11 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
               shape: BoxShape.circle,
               color: _cardBg,
               border: Border.all(color: isMe ? primaryColor : _borderColor),
-              image: (p.avatarUrl != null && p.avatarUrl!.isNotEmpty) ? DecorationImage(image: NetworkImage(p.avatarUrl!), fit: BoxFit.cover) : null,
-            ),
-            child: (p.avatarUrl == null || p.avatarUrl!.isEmpty) ? Icon(Remix.user_smile_line, size: 12, color: Theme.of(context).disabledColor) : null,
+              image: (p.avatarUrl != null && p.avatarUrl!.isNotEmpty)
+                  ? DecorationImage(image: NetworkImage(p.avatarUrl!)) // Memperbaiki kurung tutup yang kurang
+                  : null,
+            ), // Menutup BoxDecoration di sini
+            child: (p.avatarUrl == null || p.avatarUrl!.isEmpty) ? Icon(Remix.user_smile_line, size: 12, color: Theme.of(context).disabledColor) : null, // Memindahkan child agar sejajar dengan width/height/decoration di dalam Container
           ),
           const SizedBox(width: 10),
           Expanded(

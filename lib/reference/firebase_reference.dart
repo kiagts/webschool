@@ -411,6 +411,10 @@ class FirestoreReferences extends GetxController {
     return _firestore.collection('competitions').doc(competitionId).collection('participants');
   }
 
+  CollectionReference competitionVoucherRef(String competitionId) {
+    return _firestore.collection('competitions').doc(competitionId).collection('vouchers');
+  }
+
   CollectionReference publicStageRoomRef(String competitionId, String stageId) {
     return _firestore.collection('competitions').doc(competitionId).collection('stages').doc(stageId).collection('rooms');
   }

@@ -1,6 +1,13 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:skulhub/utils/helpers/enum_helper.dart';
 
+// 🔹 Enum Status Stage (Baru)
+enum StageStatus {
+  pending,
+  active,
+  finished,
+}
+
 // 🔹 Enum Aturan Kriteria Kelulusan Stage
 enum PassingCriteriaType {
   global_score,
@@ -41,6 +48,9 @@ class CompetitionStageModel {
   final String? imageUrl;
   final String? referenceId;
 
+  // 🔹 Status Kontrol Admin
+  final StageStatus? status;
+
   // 🔹 Tipe Enum untuk Kriteria Kelulusan
   final PassingCriteriaType? passingCriteriaType;
 
@@ -56,7 +66,6 @@ class CompetitionStageModel {
   // Exam Settings
   final int? numberOfQuestion;
   final List<String>? questionIds;
-  // 🔥 PERBAIKAN: Menambahkan field durasi ujian
   final int? durationMinutes;
 
   // Proctoring Security
@@ -95,6 +104,7 @@ class CompetitionStageModel {
     this.description,
     this.imageUrl,
     this.referenceId,
+    this.status = StageStatus.pending, // 🔥 Default Status
     this.passingCriteriaType = PassingCriteriaType.global_score,
     this.passingQuota,
     this.minimumScore,
@@ -104,7 +114,7 @@ class CompetitionStageModel {
     this.prerequisiteStageId,
     this.numberOfQuestion,
     this.questionIds,
-    this.durationMinutes, // 🔥 Perbaikan: Diinisialisasi di konstruktor
+    this.durationMinutes,
     this.disableScreenshot = false,
     this.enableSuspiciousActivity = false,
     this.suspiciousTolerance,
@@ -143,6 +153,7 @@ class CompetitionStageModel {
       imageUrl: data['image_url'] as String?,
       referenceId: data['reference_id'] as String?,
 
+      status: stageStatusEnum(data['status'] as String?) ?? StageStatus.pending, // 🔥 Parse status
       passingCriteriaType: passingCriteriaTypeEnum(data['passing_criteria_type'] as String?) ?? PassingCriteriaType.global_score,
 
       passingQuota: data['passing_quota'] as int?,
@@ -153,7 +164,7 @@ class CompetitionStageModel {
       prerequisiteStageId: data['prerequisite_stage_id'] as String?,
       numberOfQuestion: data['number_of_question'] as int?,
       questionIds: (data['question_ids'] as List?)?.map((e) => e.toString()).toList(),
-      durationMinutes: data['duration_minutes'] as int?, // 🔥 Perbaikan: Di-parsing dari Firestore
+      durationMinutes: data['duration_minutes'] as int?,
 
       disableScreenshot: data['disable_screenshot'] as bool? ?? false,
       enableSuspiciousActivity: data['enable_suspicious_activity'] as bool? ?? false,
@@ -184,6 +195,7 @@ class CompetitionStageModel {
       'image_url': imageUrl,
       'reference_id': referenceId,
 
+      'status': stageStatusString(status), // 🔥 Simpan status
       'passing_criteria_type': passingCriteriaTypeString(passingCriteriaType),
 
       'passing_quota': passingQuota,
@@ -194,7 +206,7 @@ class CompetitionStageModel {
       'prerequisite_stage_id': prerequisiteStageId,
       'number_of_question': numberOfQuestion,
       'question_ids': questionIds,
-      'duration_minutes': durationMinutes, // 🔥 Perbaikan: Di-simpan ke Firestore
+      'duration_minutes': durationMinutes,
 
       'disable_screenshot': disableScreenshot,
       'enable_suspicious_activity': enableSuspiciousActivity,
@@ -226,6 +238,7 @@ class CompetitionStageModel {
     String? description,
     String? imageUrl,
     String? referenceId,
+    StageStatus? status, // 🔥 CopyWith
     PassingCriteriaType? passingCriteriaType,
     int? passingQuota,
     double? minimumScore,
@@ -235,7 +248,7 @@ class CompetitionStageModel {
     String? prerequisiteStageId,
     int? numberOfQuestion,
     List<String>? questionIds,
-    int? durationMinutes, // 🔥 Perbaikan: Support CopyWith
+    int? durationMinutes,
     bool? disableScreenshot,
     bool? enableSuspiciousActivity,
     int? suspiciousTolerance,
@@ -259,6 +272,7 @@ class CompetitionStageModel {
       description: description ?? this.description,
       imageUrl: imageUrl ?? this.imageUrl,
       referenceId: referenceId ?? this.referenceId,
+      status: status ?? this.status, // 🔥 Set status
       passingCriteriaType: passingCriteriaType ?? this.passingCriteriaType,
       passingQuota: passingQuota ?? this.passingQuota,
       minimumScore: minimumScore ?? this.minimumScore,
@@ -268,7 +282,7 @@ class CompetitionStageModel {
       prerequisiteStageId: prerequisiteStageId ?? this.prerequisiteStageId,
       numberOfQuestion: numberOfQuestion ?? this.numberOfQuestion,
       questionIds: questionIds ?? this.questionIds,
-      durationMinutes: durationMinutes ?? this.durationMinutes, // 🔥 Perbaikan: Support CopyWith
+      durationMinutes: durationMinutes ?? this.durationMinutes,
       disableScreenshot: disableScreenshot ?? this.disableScreenshot,
       enableSuspiciousActivity: enableSuspiciousActivity ?? this.enableSuspiciousActivity,
       suspiciousTolerance: suspiciousTolerance ?? this.suspiciousTolerance,
@@ -287,6 +301,9 @@ class CompetitionStageModel {
   }
 
   // 🔹 Static Helper Functions yang terhubung ke EnumHelper
+  static StageStatus? stageStatusEnum(String? value) => EnumHelper.mapStringKey(StageStatus.values)[value];
+  static String? stageStatusString(StageStatus? value) => EnumHelper.mapEnumKey(StageStatus.values)[value];
+
   static PassingCriteriaType? passingCriteriaTypeEnum(String? value) {
     if (value == 'score') return PassingCriteriaType.global_score;
     if (value == 'quota') return PassingCriteriaType.global_quota;

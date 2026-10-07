@@ -45,6 +45,9 @@ class CompetitionDetailController extends GetxController {
   final hasRegistered = false.obs;
   final isSharing = false.obs;
 
+  // 🔹 State untuk menyimpan jumlah peserta aktual dari subcollection
+  final actualParticipantCount = 0.obs;
+
   StreamSubscription? _participantSubscription;
   StreamSubscription? _competitionSubscription;
   StreamSubscription? _stagesSubscription;
@@ -79,8 +82,47 @@ class CompetitionDetailController extends GetxController {
     _listenToStages();
     _listenToCurrentParticipant();
 
+    // 🔹 Fetch jumlah peserta aktual dari subcollection
+    await fetchActualParticipantCount();
+
     await Future.delayed(const Duration(milliseconds: 300));
     isLoading.value = false;
+  }
+
+  // 🔹 Fungsi untuk menghitung jumlah dokumen di subcollection participants menggunakan count()
+  Future<void> fetchActualParticipantCount() async {
+    try {
+      final snapshot = await dbRefs.competitionParticipantRef(competitionId).count().get();
+      actualParticipantCount.value = snapshot.count ?? 0;
+    } catch (e) {
+      debugPrint('Error fetching actual participant count: $e');
+    }
+  }
+
+  // 🔹 Fungsi untuk Admin menyinkronkan data total_registered di dokumen competition
+  Future<void> syncParticipantCount(BuildContext context) async {
+    try {
+      isSharing.value = true; // Pinjam indikator loading
+
+      final snapshot = await dbRefs.competitionParticipantRef(competitionId).count().get();
+      final actualCount = snapshot.count ?? 0;
+
+      await dbRefs.publicCompetitionRef.doc(competitionId).update({
+        'total_registered': actualCount,
+      });
+
+      actualParticipantCount.value = actualCount;
+
+      if (context.mounted) {
+        showFuturisticDialog(context: context, title: "Sinkronisasi Berhasil", message: "Total pendaftar telah disinkronkan menjadi $actualCount peserta.", isSuccess: true);
+      }
+    } catch (e) {
+      if (context.mounted) {
+        showFuturisticDialog(context: context, title: "Gagal Sinkronisasi", message: e.toString(), isSuccess: false);
+      }
+    } finally {
+      isSharing.value = false;
+    }
   }
 
   void _listenToCurrentParticipant() {
@@ -156,9 +198,6 @@ class CompetitionDetailController extends GetxController {
     return value.toStringAsFixed(0).replaceAll(RegExp(r'\B(?=(\d{3})+(?!\d))'), '.');
   }
 
-  // =========================================================================
-  // 🔹 FITUR ADVANCED SHARE (DENGAN GAMBAR BANNER & DETAIL LENGKAP)
-  // =========================================================================
   Future<XFile?> _downloadBannerAsXFile(String? imageUrl, String? fileName) async {
     if (imageUrl == null || imageUrl.trim().isEmpty) return null;
     try {
@@ -198,7 +237,6 @@ class CompetitionDetailController extends GetxController {
     final comp = competition.value;
     if (comp == null || isSharing.value) return;
 
-    // Ambil posisi koordinat sebelum operasi async (untuk Popover di iPad/Tablet)
     final box = context.findRenderObject() as RenderBox?;
     final Rect? shareOrigin = box != null ? box.localToGlobal(Offset.zero) & box.size : null;
 
@@ -209,21 +247,17 @@ class CompetitionDetailController extends GetxController {
       final title = comp.title ?? 'Join this competition!';
       final organizer = (comp.organizer != null && comp.organizer!.trim().isNotEmpty) ? comp.organizer!.trim() : 'Official Organizer';
 
-      // 1. Format Tanggal Pelaksanaan
       final startStr = comp.startDate != null ? DateFormat('dd MMM yyyy').format(comp.startDate!.toDate()) : 'TBA';
       final endStr = comp.endDate != null ? DateFormat('dd MMM yyyy').format(comp.endDate!.toDate()) : 'TBA';
 
-      // 2. Format Biaya & Total Hadiah
       final feeStr = (comp.isFree == true || (comp.fee ?? 0) <= 0) ? 'GRATIS (Free Registration)' : 'Rp ${formatNumber(comp.fee)}';
       final prizeStr = (comp.prizePool ?? 0) > 0 ? 'Rp ${formatNumber(comp.prizePool)}' : null;
 
-      // 3. Format Kuota & Status Akses
       final maxParts = comp.maxParticipants ?? 0;
       final registered = comp.totalRegistered ?? 0;
       final quotaStr = maxParts > 0 ? '$maxParts Peserta' : '$registered Peserta (Tanpa Batas)';
       final accessStr = comp.isRestrictedToSchools == true ? 'Khusus Institusi Terdaftar' : 'Terbuka untuk Umum (Public)';
 
-      // 4. Susun Pesan Rich Text
       final buffer = StringBuffer();
       buffer.writeln('🏆 *${title.toUpperCase()}*');
       buffer.writeln('🏢 Penyelenggara: $organizer');
@@ -244,7 +278,6 @@ class CompetitionDetailController extends GetxController {
         buffer.writeln('🎯 *Target Peserta:* ${comp.targetAudience!.join(', ')}');
       }
 
-      // 5. Tambahkan Rincian Tahapan (Stages) jika tersedia
       if (stages.isNotEmpty) {
         buffer.writeln('\n⚔️ *Tahapan Seleksi (${stages.length} Stage):*');
         for (int i = 0; i < stages.length; i++) {
@@ -254,7 +287,6 @@ class CompetitionDetailController extends GetxController {
         }
       }
 
-      // 6. Tambahkan Deskripsi Singkat
       if (comp.description != null && comp.description!.trim().isNotEmpty) {
         final cleanDesc = comp.description!.trim();
         final shortDesc = cleanDesc.length > 240 ? '${cleanDesc.substring(0, 240)}...' : cleanDesc;
@@ -267,10 +299,8 @@ class CompetitionDetailController extends GetxController {
 
       final shareText = buffer.toString();
 
-      // 7. Unduh Gambar Banner menjadi XFile
       final XFile? bannerFile = await _downloadBannerAsXFile(comp.bannerImage, comp.id);
 
-      // 8. Bagikan dengan Gambar + Teks (Fallback ke Teks saja bila gagal)
       if (bannerFile != null) {
         try {
           await SharePlus.instance.share(
@@ -602,7 +632,239 @@ class CompetitionDetailController extends GetxController {
     return String.fromCharCodes(Iterable.generate(6, (_) => chars.codeUnitAt(rnd.nextInt(chars.length))));
   }
 
-  // 🔹 Aksi Checkout Pembayaran Pendaftaran Kompetisi
+  bool _validateRegistrationPrerequisites(BuildContext context, PublicCompetitionModel comp, {bool bypassPremium = false}) {
+    final user = userController.userData.value;
+
+    if (user == null || user.id == null) {
+      showFuturisticDialog(context: context, title: AppHelper.translate("access_denied"), message: AppHelper.translate("must_be_logged_in_to_join"), isSuccess: false);
+      return false;
+    }
+
+    if (comp.isUserAdmin(user.id)) {
+      showFuturisticDialog(context: context, title: "Akses Ditolak", message: "Anda adalah Admin/Panitia, tidak perlu mendaftar sebagai peserta.", isSuccess: false);
+      return false;
+    }
+
+    if (comp.status != CompetitionStatus.published) {
+      String statusMsg = "Kompetisi belum dibuka.";
+      if (comp.status == CompetitionStatus.completed) statusMsg = "Kompetisi telah selesai.";
+      if (comp.status == CompetitionStatus.cancelled) statusMsg = "Kompetisi ini dibatalkan.";
+      showFuturisticDialog(context: context, title: "Pendaftaran Ditutup", message: statusMsg, isSuccess: false);
+      return false;
+    }
+
+    final now = DateTime.now();
+    final openDate = comp.registrationStartDate?.toDate() ?? comp.startDate?.toDate();
+    final closeDate = comp.registrationEndDate?.toDate() ?? comp.endDate?.toDate();
+
+    if (openDate != null && now.isBefore(openDate)) {
+      showFuturisticDialog(context: context, title: "Pendaftaran Belum Dibuka", message: "Pendaftaran baru akan dibuka pada ${DateFormat('dd MMM yyyy, HH:mm').format(openDate)}.", isSuccess: false);
+      return false;
+    }
+    if (closeDate != null && now.isAfter(closeDate)) {
+      showFuturisticDialog(context: context, title: "Pendaftaran Ditutup", message: "Periode pendaftaran telah berakhir pada ${DateFormat('dd MMM yyyy, HH:mm').format(closeDate)}.", isSuccess: false);
+      return false;
+    }
+
+    final userRole = user.role ?? 'student';
+    if (comp.targetAudience != null && comp.targetAudience!.isNotEmpty) {
+      if (!comp.targetAudience!.any((audience) => audience.toLowerCase() == userRole.toLowerCase())) {
+        showFuturisticDialog(
+          context: context,
+          title: AppHelper.translate("registration_failed_title"),
+          message: AppHelper.translate("competition_exclusive_role_warning", args: [userRole.capitalizeFirst ?? ""]),
+          isSuccess: false,
+        );
+        return false;
+      }
+    }
+
+    if (comp.isRestrictedToSchools == true) {
+      if (user.schoolId == null || !(comp.allowedSchoolIds ?? []).contains(user.schoolId)) {
+        showFuturisticDialog(context: context, title: AppHelper.translate("restricted_event_title"), message: AppHelper.translate("competition_restricted_institution_warning"), isSuccess: false);
+        return false;
+      }
+    }
+
+    // 🔹 Update max parts check
+    final maxParts = comp.maxParticipants ?? 0;
+    if (maxParts > 0 && actualParticipantCount.value >= maxParts) {
+      showFuturisticDialog(context: context, title: AppHelper.translate("registration_failed_title"), message: AppHelper.translate("registration_failed_quota_full"), isSuccess: false);
+      return false;
+    }
+
+    if (!bypassPremium && comp.isPremium == true && !isCurrentUserPremium) {
+      _showMustBePremiumDialog(context);
+      return false;
+    }
+
+    return true;
+  }
+
+  Future<void> registerToCompetition(BuildContext context) async {
+    if (isRegistering.value || hasRegistered.value) return;
+    final comp = competition.value;
+    if (comp == null) return;
+
+    if (comp.accessibility == 'private') {
+      showVoucherInputDialog(context);
+      return;
+    }
+
+    if (!_validateRegistrationPrerequisites(context, comp)) return;
+
+    final bool hasFee = comp.isFree != true && (comp.fee ?? 0) > 0;
+    if (hasFee) {
+      payAndEnroll(context);
+    } else {
+      _executeDirectFreeRegistration(context);
+    }
+  }
+
+  void showVoucherInputDialog(BuildContext context) {
+    final voucherCtrl = TextEditingController();
+    final primaryColor = Theme.of(context).primaryColor;
+    final comp = competition.value;
+    if (comp == null) return;
+
+    final isPrivate = comp.accessibility == 'private';
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: [
+            Icon(Remix.coupon_3_line, color: primaryColor),
+            const SizedBox(width: 10),
+            const Text('Gunakan Voucher', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              isPrivate ? 'Kompetisi ini bersifat private. Masukkan kode voucher eksklusif Anda untuk mendaftar.' : 'Masukkan kode voucher yang Anda miliki untuk mendaftar secara gratis.',
+              style: const TextStyle(fontSize: 12, color: Colors.grey),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: voucherCtrl,
+              textCapitalization: TextCapitalization.characters,
+              decoration: InputDecoration(
+                hintText: 'Misal: TERA-XXXXXX',
+                filled: true,
+                fillColor: Colors.grey.shade100,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: BorderSide(color: primaryColor, width: 1.5),
+                ),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal', style: TextStyle(color: Colors.grey)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: primaryColor,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            onPressed: () {
+              final code = voucherCtrl.text.trim().toUpperCase();
+              if (code.isEmpty) return;
+              Navigator.pop(ctx);
+              _processVoucherRegistration(context, code);
+            },
+            child: const Text('Gunakan', style: TextStyle(fontWeight: FontWeight.w600)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _processVoucherRegistration(BuildContext context, String code) async {
+    if (isRegistering.value) return;
+    final comp = competition.value;
+    if (comp == null) return;
+
+    if (!_validateRegistrationPrerequisites(context, comp, bypassPremium: true)) return;
+
+    final user = userController.userData.value!;
+    isRegistering.value = true;
+
+    try {
+      final compRef = dbRefs.publicCompetitionRef.doc(competitionId);
+      final participantRef = dbRefs.competitionParticipantRef(competitionId).doc(user.id);
+      final voucherRef = compRef.collection('vouchers').doc(code);
+
+      final instController = Get.find<InstitutionSettingController>();
+      final schoolName = instController.schoolSetting.value?.name ?? 'General Participant';
+
+      final participant = CompetitionParticipantModel(
+        id: participantRef.id,
+        userId: user.id,
+        participantNumber: _generateParticipantNumber(),
+        name: user.name,
+        email: user.email,
+        avatarUrl: user.image,
+        schoolId: user.schoolId,
+        schoolName: schoolName,
+        currentStage: 1,
+        survivalStatus: SurvivalStatus.alive,
+        accumulativeScore: 0.0,
+        joinedAt: Timestamp.now(),
+      );
+
+      await FirebaseFirestore.instance.runTransaction((transaction) async {
+        final participantDoc = await transaction.get(participantRef);
+        if (participantDoc.exists) throw Exception("Anda sudah terdaftar di kompetisi ini.");
+
+        final voucherDoc = await transaction.get(voucherRef);
+        if (!voucherDoc.exists) throw Exception("Kode Voucher tidak valid atau tidak ditemukan.");
+
+        final voucherData = voucherDoc.data() as Map<String, dynamic>;
+        if (voucherData['is_used'] == true) throw Exception("Kode Voucher sudah terpakai.");
+
+        final compDoc = await transaction.get(compRef);
+        final compData = PublicCompetitionModel.fromFirestore(compDoc);
+        if ((compData.maxParticipants ?? 0) > 0 && actualParticipantCount.value >= compData.maxParticipants!) {
+          throw Exception("Kuota peserta telah penuh.");
+        }
+
+        transaction.update(voucherRef, {
+          'is_used': true,
+          'used_by_user_id': user.id,
+          'used_at': FieldValue.serverTimestamp(),
+        });
+        transaction.set(participantRef, participant.toFirestore());
+        transaction.update(compRef, {
+          'total_registered': FieldValue.increment(1),
+          'alive_participants': FieldValue.increment(1),
+        });
+      });
+
+      actualParticipantCount.value++; // Sinkronkan UI State
+      if (context.mounted) {
+        showFuturisticDialog(context: context, title: "Pendaftaran Sukses", message: "Voucher berhasil digunakan. Selamat datang di Arena!", isSuccess: true);
+      }
+    } catch (e) {
+      if (context.mounted) {
+        showFuturisticDialog(context: context, title: "Pendaftaran Gagal", message: e.toString().replaceAll('Exception: ', ''), isSuccess: false);
+      }
+    } finally {
+      isRegistering.value = false;
+    }
+  }
+
   void payAndEnroll(BuildContext context) {
     final user = userController.userData.value;
     final comp = competition.value;
@@ -610,7 +872,6 @@ class CompetitionDetailController extends GetxController {
 
     final instController = Get.find<InstitutionSettingController>();
     final schoolName = instController.schoolSetting.value?.name ?? 'General Participant';
-    final participantNum = _generateParticipantNumber();
 
     final payload = GlobalCheckoutPayload(
       category: GlobalTransactionCategory.competition,
@@ -628,157 +889,29 @@ class CompetitionDetailController extends GetxController {
         'avatar_url': user.image,
         'school_id': user.schoolId,
         'school_name': schoolName,
-        'participant_number': participantNum,
+        'participant_number': _generateParticipantNumber(),
       },
     );
 
-    AppRoutes.pushGlobalScreen(
-      child: GlobalCheckoutScreen(payload: payload),
-    );
+    AppRoutes.pushGlobalScreen(child: GlobalCheckoutScreen(payload: payload));
   }
 
-  // 🔹 Logika Pendaftaran Ketat
-  Future<void> registerToCompetition(BuildContext context) async {
-    final user = userController.userData.value;
-    final comp = competition.value;
-
-    if (user == null || user.id == null) {
-      showFuturisticDialog(context: context, title: AppHelper.translate("access_denied"), message: AppHelper.translate("must_be_logged_in_to_join"), isSuccess: false);
-      return;
-    }
-
-    if (comp == null) return;
-
-    // 1. Validasi Target Audience (Role)
-    final userRole = user.role ?? 'student';
-    if (comp.targetAudience != null && comp.targetAudience!.isNotEmpty) {
-      final isAllowed = comp.targetAudience!.any((audience) => audience.toLowerCase() == userRole.toLowerCase());
-      if (!isAllowed) {
-        showFuturisticDialog(
-          context: context,
-          title: AppHelper.translate("registration_failed_title"),
-          message: AppHelper.translate("competition_exclusive_role_warning", args: [userRole.capitalizeFirst ?? ""]),
-          isSuccess: false,
-        );
-        return;
-      }
-    }
-
-    // 2. Validasi Pembatasan Sekolah
-    if (comp.isRestrictedToSchools == true) {
-      final userSchoolId = user.schoolId;
-      final allowedSchools = comp.allowedSchoolIds ?? [];
-      if (userSchoolId == null || !allowedSchools.contains(userSchoolId)) {
-        showFuturisticDialog(context: context, title: AppHelper.translate("restricted_event_title"), message: AppHelper.translate("competition_restricted_institution_warning"), isSuccess: false);
-        return;
-      }
-    }
-
-    // 3. Validasi Sudah Terdaftar
-    if (hasRegistered.value) {
-      showFuturisticDialog(context: context, title: AppHelper.translate("already_registered"), message: AppHelper.translate("already_registered_ready_competition"), isSuccess: true);
-      return;
-    }
-
-    // 4. Validasi Kuota
-    final maxParts = comp.maxParticipants ?? 0;
-    final currentReg = comp.totalRegistered ?? 0;
-    if (maxParts > 0 && currentReg >= maxParts) {
-      showFuturisticDialog(
-        context: context,
-        title: AppHelper.translate("registration_failed_title"),
-        message: AppHelper.translate("registration_failed_quota_full"),
-        isSuccess: false,
-      );
-      return;
-    }
-
-    final isPremium = isCurrentUserPremium;
-    final bool hasFee = comp.isFree != true && (comp.fee ?? 0) > 0;
-
-    // =========================================================================
-    // ATURAN 1: JIKA KOMPETISI PREMIUM -> HANYA USER PREMIUM YANG BISA IKUT
-    // =========================================================================
-    if (comp.isPremium == true && !isPremium) {
-      _showMustBePremiumDialog(context);
-      return;
-    }
-
-    // =========================================================================
-    // ATURAN 2: JIKA ADA HARGANYA -> SEMUA (FREE MAUPUN PREMIUM) TETAP HARUS BAYAR
-    // =========================================================================
-    if (hasFee) {
-      payAndEnroll(context);
-      return;
-    }
-
-    // JIKA GRATIS:
-    _executeDirectFreeRegistration(context);
-  }
-
-  /// 🔹 Dialog jika User Free mencoba mendaftar kompetisi berbadge Premium
-  void _showMustBePremiumDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: const [
-            Icon(Remix.vip_crown_2_fill, color: Color(0xFFD97706), size: 22),
-            SizedBox(width: 8),
-            Text(
-              "Khusus Member Premium",
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-            ),
-          ],
-        ),
-        content: const Text(
-          "Kompetisi ini eksklusif hanya dapat diikuti oleh member akun Premium. Silakan aktifkan paket langganan Premium Anda untuk dapat mendaftar ke kompetisi ini.",
-          style: TextStyle(fontSize: 12.5, height: 1.45),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text("Tutup"),
-          ),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFD97706),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            ),
-            icon: const Icon(Remix.vip_crown_line, size: 14),
-            label: const Text(
-              "Langganan Premium",
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-            ),
-            onPressed: () {
-              Navigator.pop(ctx);
-              AppRoutes.pushGlobalScreen(child: const UserSubscriptionScreen());
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// 🔹 Eksekusi pendaftaran langsung tanpa biaya (jika gratis)
   Future<void> _executeDirectFreeRegistration(BuildContext context) async {
+    if (isRegistering.value) return;
     final user = userController.userData.value!;
     isRegistering.value = true;
+
     try {
       final compRef = dbRefs.publicCompetitionRef.doc(competitionId);
-      final participantRef = dbRefs.competitionParticipantRef(competitionId).doc();
+      final participantRef = dbRefs.competitionParticipantRef(competitionId).doc(user.id);
 
       final instController = Get.find<InstitutionSettingController>();
       final schoolName = instController.schoolSetting.value?.name ?? 'General Participant';
-      final participantNum = _generateParticipantNumber();
 
       final participant = CompetitionParticipantModel(
         id: participantRef.id,
         userId: user.id,
-        participantNumber: participantNum,
+        participantNumber: _generateParticipantNumber(),
         name: user.name,
         email: user.email,
         avatarUrl: user.image,
@@ -791,16 +924,14 @@ class CompetitionDetailController extends GetxController {
       );
 
       await FirebaseFirestore.instance.runTransaction((transaction) async {
+        final participantDoc = await transaction.get(participantRef);
+        if (participantDoc.exists) throw Exception("Anda sudah terdaftar di kompetisi ini.");
+
         final compDoc = await transaction.get(compRef);
-        if (!compDoc.exists) {
-          throw Exception(AppHelper.translate("competition_no_longer_exists"));
-        }
+        if (!compDoc.exists) throw Exception(AppHelper.translate("competition_no_longer_exists"));
 
         final compData = PublicCompetitionModel.fromFirestore(compDoc);
-        final maxParts = compData.maxParticipants ?? 0;
-        final currentReg = compData.totalRegistered ?? 0;
-
-        if (maxParts > 0 && currentReg >= maxParts) {
+        if ((compData.maxParticipants ?? 0) > 0 && actualParticipantCount.value >= compData.maxParticipants!) {
           throw Exception(AppHelper.translate("registration_failed_quota_full"));
         }
 
@@ -811,22 +942,54 @@ class CompetitionDetailController extends GetxController {
         });
       });
 
+      actualParticipantCount.value++; // Sinkronkan UI State
       if (context.mounted) {
-        showFuturisticDialog(
-          context: context,
-          title: AppHelper.translate("registration_successful_title"),
-          message: AppHelper.translate("welcome_officially_registered"),
-          isSuccess: true,
-        );
+        showFuturisticDialog(context: context, title: AppHelper.translate("registration_successful_title"), message: AppHelper.translate("welcome_officially_registered"), isSuccess: true);
       }
     } catch (e) {
-      debugPrint('Registration failed: $e');
       if (context.mounted) {
         showFuturisticDialog(context: context, title: AppHelper.translate("registration_failed_title"), message: e.toString().replaceAll('Exception: ', ''), isSuccess: false);
       }
     } finally {
       isRegistering.value = false;
     }
+  }
+
+  void _showMustBePremiumDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: const [
+            Icon(Remix.vip_crown_2_fill, color: Color(0xFFD97706), size: 22),
+            SizedBox(width: 8),
+            Text("Khusus Member Premium", style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+          ],
+        ),
+        content: const Text(
+          "Kompetisi ini eksklusif hanya dapat diikuti oleh member akun Premium. Silakan aktifkan paket langganan Premium Anda untuk dapat mendaftar ke kompetisi ini.",
+          style: TextStyle(fontSize: 12.5, height: 1.45),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("Tutup")),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFD97706),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            icon: const Icon(Remix.vip_crown_line, size: 14),
+            label: const Text("Langganan Premium", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+            onPressed: () {
+              Navigator.pop(ctx);
+              AppRoutes.pushGlobalScreen(child: const UserSubscriptionScreen());
+            },
+          ),
+        ],
+      ),
+    );
   }
 }
 

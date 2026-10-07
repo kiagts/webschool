@@ -21,11 +21,14 @@ import 'package:skulhub/features/backend/explore/competition/views/competition_p
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/app_service.dart';
 
+// 🔹 Ditambahkan stagePendingAdmin dan stageFinishedAdmin[cite: 11]
 enum StageAccessStatus {
   notLoggedIn,
   notRegistered,
   adminSpectator,
   globallyEliminated,
+  stagePendingAdmin,
+  stageFinishedAdmin,
   prerequisiteLocked,
   stageCompleted,
   stageInProgress,
@@ -118,7 +121,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
     return false;
   }
 
-  /// 🔹 Evaluasi hak akses komprehensif untuk membedakan peserta sah, bukan peserta, admin, dsb.
+  /// 🔹 Evaluasi hak akses komprehensif
   StageAccessStatus get stageAccessStatus {
     final currentUserId = userId;
     if (currentUserId == null || currentUserId.isEmpty) {
@@ -137,6 +140,17 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
       return StageAccessStatus.globallyEliminated;
     }
 
+    // 🔥 Pengecekan Status Manual Admin dari Stage Model[cite: 11]
+    final currentStage = stage.value;
+    if (currentStage != null) {
+      if (currentStage.status == StageStatus.pending) {
+        return StageAccessStatus.stagePendingAdmin;
+      }
+      if (currentStage.status == StageStatus.finished) {
+        return StageAccessStatus.stageFinishedAdmin;
+      }
+    }
+
     if (isLockedByPrerequisite) {
       return StageAccessStatus.prerequisiteLocked;
     }
@@ -152,7 +166,6 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
       return StageAccessStatus.stageInProgress;
     }
 
-    final currentStage = stage.value;
     final now = currentTime.value ?? DateTime.now();
     final start = currentStage?.startDate?.toDate();
     final end = currentStage?.endDate?.toDate();
@@ -871,6 +884,14 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
       }
       if (status == StageAccessStatus.adminSpectator) {
         _showWarning(context, "Akses Administrator", "Anda masuk sebagai administrator pengawas, bukan peserta tempur aktif.");
+        return;
+      }
+      if (status == StageAccessStatus.stagePendingAdmin) {
+        _showWarning(context, "Pending Authorization", "Terminal operasi ini masih dikunci oleh Panitia.");
+        return;
+      }
+      if (status == StageAccessStatus.stageFinishedAdmin) {
+        _showWarning(context, "Mission Closed", "Sesi operasi ini telah ditutup oleh Panitia.");
         return;
       }
       _showWarning(context, AppHelper.translate("access_denied"), AppHelper.translate('auth_denied_no_deployment_right'));

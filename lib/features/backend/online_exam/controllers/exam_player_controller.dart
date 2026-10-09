@@ -17,12 +17,14 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:no_screenshot/no_screenshot.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:screenshot/screenshot.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/online_exam/exam_result_model.dart';
 import 'package:skulhub/models/online_exam/online_exam_model.dart';
 import 'package:skulhub/models/question/question_model.dart';
+import 'package:skulhub/models/user/user_face_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
@@ -41,6 +43,8 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   final String? examResultId;
   final String classroomId;
   final String examEventId;
+  // 🔹 Menerima URL wajah awal
+  final String? initialFaceProofUrl;
   final BuildContext context;
   final Function(ExamResultModel)? onExamSubmitted;
 
@@ -49,6 +53,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     required this.examResultId,
     required this.classroomId,
     required this.examEventId,
+    this.initialFaceProofUrl,
     required this.context,
     this.onExamSubmitted,
   });
@@ -245,6 +250,22 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   }
 
   // =======================================================================
+  // --- FUNGSI UNTUK MENGUNGGAH BUKTI RE-VERIFIKASI WAJAH BACKGROUND ---
+  // =======================================================================
+  Future<String?> _uploadFaceProof(Uint8List bytes, String studentId) async {
+    try {
+      final fileName = 'bg_face_verif_${studentId}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final ref = FirebaseStorage.instance.ref().child('exam_proofs/$examId/$fileName');
+
+      final uploadTask = await ref.putData(bytes, SettableMetadata(contentType: 'image/jpeg'));
+      return await uploadTask.ref.getDownloadURL();
+    } catch (e) {
+      debugPrint("Gagal mengunggah bukti re-verifikasi wajah: $e");
+      return null;
+    }
+  }
+
+  // =======================================================================
   // --- INISIALISASI KAMERA & AI PROCTORING ---
   // =======================================================================
   Future<void> _initProctoringIfNeeded() async {
@@ -289,7 +310,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
 
     final schoolId = Get.find<InstitutionSettingController>().schoolSetting.value?.id ?? 'UNKNOWN_SCHOOL';
 
-    // 🔹 MENGAMBIL REFERENCE EMBEDDING WAJAH UNTUK BACKGROUND VERIFICATION
+    // 🔹 Ambil Reference Embedding untuk Verifikasi Background
     List<double> referenceEmbedding = [];
     if (exam.value?.needsFaceVerification == true) {
       try {
@@ -310,8 +331,32 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       examId: examId,
       examResultId: examResultId ?? activeExamResult.value?.id ?? '',
       sensorOrientation: frontCamera.sensorOrientation,
-      lensDirection: frontCamera.lensDirection, // Pass lensa kamera
-      referenceEmbedding: referenceEmbedding, // Passing Embedding referensi
+      lensDirection: frontCamera.lensDirection,
+      referenceEmbedding: referenceEmbedding,
+
+      // 🔹 TANGKAP GAMBAR RE-VERIFIKASI BACKGROUND DAN SIMPAN KE FIRESTORE
+      onBackgroundFaceVerified: (Uint8List imageBytes) {
+        final currentUser = user.value;
+        final resultId = activeExamResult.value?.id;
+        if (currentUser == null || resultId == null) return;
+
+        // Upload secara asinkron tanpa mem-freeze ujian
+        _uploadFaceProof(imageBytes, currentUser.id!).then((uploadedUrl) {
+          if (uploadedUrl != null) {
+            // Update lokal
+            activeExamResult.value?.faceVerificationUrls.add(uploadedUrl);
+
+            // Simpan ke Firestore
+            dbRefs.examResultsRef
+                .doc(resultId)
+                .update({
+                  'faceVerificationUrls': firestore.FieldValue.arrayUnion([uploadedUrl]),
+                })
+                .then((_) => debugPrint("✅ Bukti re-verifikasi wajah berhasil disimpan di Firestore."));
+          }
+        });
+      },
+
       onFocusStateChanged: (isFocused, reason) {
         if (focusWarningReasonNotifier.value != reason) {
           focusWarningReasonNotifier.value = reason;
@@ -526,6 +571,12 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
           final resetEnd = firestore.Timestamp.fromDate(now.add(Duration(minutes: durationMinutes)));
           final firstQuestionId = activeExamResult.value!.questions.isNotEmpty ? activeExamResult.value!.questions.first.toString() : '';
 
+          // 🔹 MENYIMPAN URL WAJAH SAAT UJIAN DI-RESET
+          List<String> currentFaceUrls = List.from(activeExamResult.value!.faceVerificationUrls);
+          if (initialFaceProofUrl != null) {
+            currentFaceUrls.add(initialFaceProofUrl!);
+          }
+
           activeExamResult.value!.status = ExamResultStatus.working;
           activeExamResult.value!.startAt = resetStart;
           activeExamResult.value!.endAt = resetEnd;
@@ -534,6 +585,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
           activeExamResult.value!.isPaused = false;
           activeExamResult.value!.answers = [];
           activeExamResult.value!.currentQuestionId = firstQuestionId;
+          activeExamResult.value!.faceVerificationUrls = currentFaceUrls;
 
           listAnswer.clear();
           activePage.value = 0;
@@ -547,6 +599,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
             'isPaused': false,
             'answers': [],
             'currentQuestionId': firstQuestionId.isNotEmpty ? firstQuestionId : firestore.FieldValue.delete(),
+            'faceVerificationUrls': currentFaceUrls,
           });
         }
       } else {
@@ -589,6 +642,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
             debugPrint('Gagal memuat nama kelas: $e');
           }
 
+          // 🔹 MENYIMPAN URL WAJAH SAAT UJIAN BARU DIBUAT
           activeExamResult.value = ExamResultModel(
             id: dbRefs.examResultsRef.doc().id,
             runningYear: Get.find<InstitutionSettingController>().schoolSetting.value?.runningYear ?? '',
@@ -609,6 +663,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
             suspiciousAttempts: 0,
             aiSuspiciousAttempts: 0,
             violationLogs: [],
+            faceVerificationUrls: initialFaceProofUrl != null ? [initialFaceProofUrl!] : [],
           );
           await dbRefs.examResultsRef.doc(activeExamResult.value!.id).set(activeExamResult.value!.toFirestore());
         }

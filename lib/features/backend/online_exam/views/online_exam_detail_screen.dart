@@ -429,7 +429,6 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
               children: [
                 _buildSecurityRule(context, EvaIcons.cameraOutline, 'Proctoring Aktif', 'Scan QR Code atau masukkan token.', Colors.blue),
 
-                // 🔹 INFO WAJIB VERIFIKASI WAJAH
                 if (exam.needsFaceVerification) _buildSecurityRule(context, EvaIcons.personDoneOutline, 'Verifikasi Wajah', 'Anda wajib memverifikasi wajah sebelum memulai ujian.', Colors.teal),
 
                 if (exam.enableSuspiciousProtection) _buildSecurityRule(context, EvaIcons.shieldOutline, AppHelper.translate("anti_cheating"), 'Berpindah aplikasi akan dicatat. Diskualifikasi setelah ${exam.suspiciousTolerance} kali.', Colors.orange),
@@ -783,7 +782,6 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
     }
 
     if (activeResult != null) {
-      // --- CEK MULTI-DEVICE & STATUS LOGIN ---
       bool isLockedToOtherDevice = activeResult.isLogin && activeResult.deviceId != null && activeResult.deviceId != controller.currentDeviceId;
 
       if (isLockedToOtherDevice) {

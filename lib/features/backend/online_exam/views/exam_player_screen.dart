@@ -107,6 +107,7 @@ class ExamPlayerScreen extends StatefulWidget {
   final String? examResultId;
   final String classroomId;
   final String examEventId;
+  final String? initialFaceProofUrl; // 🔹 TAMBAHAN BARU
   final Function(ExamResultModel)? onExamSubmitted;
 
   const ExamPlayerScreen({
@@ -115,6 +116,7 @@ class ExamPlayerScreen extends StatefulWidget {
     required this.examResultId,
     required this.classroomId,
     required this.examEventId,
+    this.initialFaceProofUrl, // 🔹 TAMBAHAN BARU
     this.onExamSubmitted,
   });
 
@@ -136,6 +138,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
         examResultId: widget.examResultId,
         classroomId: widget.classroomId,
         examEventId: widget.examEventId,
+        initialFaceProofUrl: widget.initialFaceProofUrl, // 🔹 PASSING KE CONTROLLER
         context: context,
         onExamSubmitted: widget.onExamSubmitted,
       ),
@@ -221,10 +224,10 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
             ),
           ),
 
-          // 1. Smooth Blur Focus Shield (Aktif otomatis dengan animasi halus saat siswa menghilang / menoleh)
+          // 1. Smooth Blur Focus Shield
           _buildFocusBlurShield(isDark),
 
-          // 2. Kamera Proctoring (Tetap di atas blur agar siswa bisa melihat posisi wajahnya)
+          // 2. Kamera Proctoring
           _buildCameraOverlay(),
 
           // 3. Overlay Pause dari Pengawas

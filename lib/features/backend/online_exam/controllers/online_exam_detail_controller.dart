@@ -23,7 +23,6 @@ import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/online_exam/exam_result_model.dart';
 import 'package:skulhub/models/online_exam/online_exam_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
-// 🔹 IMPORT MODEL FACE DATA
 import 'package:skulhub/models/user/user_face_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -162,7 +161,6 @@ class OnlineExamDetailController extends GetxController {
           examResults.sort((a, b) => (b.startAt ?? Timestamp.now()).compareTo(a.startAt ?? Timestamp.now()));
           isFetchingResults.value = false;
         } else {
-          // Teacher/Admin Logic
           List<String> monitoredClasses = [];
           if (currentUser.role == 'admin') {
             monitoredClasses = examData.assignedClassIds;
@@ -266,7 +264,6 @@ class OnlineExamDetailController extends GetxController {
     final currentExam = exam.value;
     if (currentExam == null) return false;
 
-    // --- CEK MULTI-DEVICE & STATUS LOGIN ---
     if (activeResult != null) {
       if (activeResult!.isLogin && activeResult!.deviceId != null && activeResult!.deviceId != currentDeviceId) {
         AppSnackbar.error(context, 'Sesi Anda terkunci di perangkat lain (${activeResult!.deviceInfo ?? "Unknown"}). Silakan minta Proktor untuk mereset perangkat.');
@@ -300,7 +297,6 @@ class OnlineExamDetailController extends GetxController {
     return true;
   }
 
-  // 🔹 FUNGSI UNTUK MENGUNGGAH BUKTI FOTO KE FIREBASE STORAGE
   Future<String?> _uploadFaceProof(Uint8List bytes, String studentId) async {
     try {
       final fileName = 'face_verif_${studentId}_${DateTime.now().millisecondsSinceEpoch}.jpg';
@@ -314,13 +310,11 @@ class OnlineExamDetailController extends GetxController {
     }
   }
 
-  // 🔹 MODIFIKASI FUNGSI START EXAM DENGAN FETCH KE userFacesRef
   Future<void> startExam(BuildContext context, String classroomId, {String? examResultId, String? enteredToken}) async {
     final validToken = exam.value?.startToken;
     final requiresToken = validToken != null && validToken.isNotEmpty;
     final requiresFaceAuth = exam.value?.needsFaceVerification ?? false;
 
-    // 1. Validasi Token Manual
     if (requiresToken) {
       if (enteredToken == null || enteredToken != validToken) {
         AppSnackbar.error(context, 'Token atau QR Code tidak valid.');
@@ -330,13 +324,11 @@ class OnlineExamDetailController extends GetxController {
 
     String? uploadedImageUrl;
 
-    // 2. Proses Verifikasi Wajah (Jika Diaktifkan)
     if (requiresFaceAuth) {
       final currentUser = userController.userData.value;
       if (currentUser == null || currentUser.id == null) return;
 
       try {
-        // 🔹 AMBIL DATA WAJAH DARI KOLEKSI userFacesRef SEPERTI DI USER_ACCOUNT_CONTROLLER
         final faceDoc = await dbRefs.userFacesRef.doc(currentUser.id).get();
 
         if (!faceDoc.exists) {
@@ -352,19 +344,16 @@ class OnlineExamDetailController extends GetxController {
           return;
         }
 
-        // Navigasi ke FaceVerificationView dan tunggu hasilnya
         final verifResult = await AppRoutes.pushScreen<Map<String, dynamic>>(
           context: context,
           child: FaceVerificationView(referenceEmbedding: userEmbedding),
         );
 
-        // Cek apakah hasil pop valid dan isMatch bernilai true
         if (verifResult == null || verifResult['isMatch'] != true) {
           AppSnackbar.error(context, "Verifikasi wajah gagal atau dibatalkan.");
           return;
         }
 
-        // Jika berhasil, ambil byte image dan unggah
         final Uint8List? imageBytes = verifResult['imageBytes'];
         if (imageBytes != null) {
           AppSnackbar.info(context, "Verifikasi sukses. Mengunggah bukti...");
@@ -382,7 +371,6 @@ class OnlineExamDetailController extends GetxController {
       }
     }
 
-    // 3. Simpan URL Wajah jika Melanjutkan Ujian (examResultId sudah ada)
     if (examResultId != null && uploadedImageUrl != null) {
       try {
         await dbRefs.examResultsRef.doc(examResultId).update({
@@ -393,7 +381,6 @@ class OnlineExamDetailController extends GetxController {
       }
     }
 
-    // 4. Lanjutkan ke Exam Player
     AppSnackbar.success(context, '${examResultId != null ? "Melanjutkan" : "Memulai"} ujian...');
     AppRoutes.pushGlobalScreen(
       child: ExamPlayerScreen(
@@ -401,9 +388,8 @@ class OnlineExamDetailController extends GetxController {
         examResultId: examResultId,
         classroomId: classroomId,
         examEventId: exam.value?.examEventId ?? '',
-        // 🔹 JIKA INI UJIAN BARU (examResultId == null), Anda perlu mengirim 'uploadedImageUrl' ke ExamPlayerScreen
-        // dengan menambahkan parameter 'initialFaceProofUrl' di constructor-nya agar disimpan saat dokumen ExamResult dibuat.
-        // initialFaceProofUrl: uploadedImageUrl,
+        // Meneruskan URL foto verifikasi ke layar ExamPlayer untuk pembuatan dokumen baru
+        initialFaceProofUrl: uploadedImageUrl,
         onExamSubmitted: (result) {
           _loadExamDetails();
         },
@@ -451,10 +437,6 @@ class OnlineExamDetailController extends GetxController {
       child: ExamResultStatisticScreen(result: result, student: student),
     );
   }
-
-  // ==========================================
-  // PRINT LEADERBOARD KE PDF (OFFICIAL REPORT)
-  // ==========================================
 
   Future<void> printLeaderboardPdf(BuildContext context, String examTitle, List<LeaderboardItem> currentLeaderboard) async {
     if (currentLeaderboard.isEmpty) {

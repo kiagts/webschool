@@ -18,7 +18,6 @@ import 'package:image/image.dart' as img;
 import 'package:flutter_litert/flutter_litert.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 
-// Import untuk Background Verification
 import 'package:skulhub/utils/isolate/frame_request.dart';
 import 'package:skulhub/utils/isolate/isolate_helper.dart';
 
@@ -32,19 +31,16 @@ const List<String> kForbiddenDeviceLabels = [
   'remote',
 ];
 
-// Keyakinan minimal 50% (0.50) untuk perangkat terlarang -> langsung trigger 1 frame
 const double kMinDeviceConfidence = 0.50;
 const double kMinPersonConfidence = 0.40;
 
-// Filter jarak dekat layar untuk perangkat
 const double kMinDeviceBoxArea = 0.14;
 const double kMinDeviceDimension = 0.38;
 const double kMinPersonBoxArea = 0.20;
 
-// Batas toleransi sudut kepala (Euler Angles dalam derajat) untuk penentuan Fokus
-const double kMaxHeadYawAngle = 22.0; // Menoleh Kiri / Kanan (Y)
-const double kMaxHeadPitchAngle = 20.0; // Menunduk / Mendongak (X)
-const double kMaxHeadRollAngle = 28.0; // Memiringkan Kepala (Z)
+const double kMaxHeadYawAngle = 22.0;
+const double kMaxHeadPitchAngle = 20.0;
+const double kMaxHeadRollAngle = 28.0;
 
 // =======================================================================
 // --- DATA CLASS UNTUK BOUNDING BOX ---
@@ -444,6 +440,9 @@ class ProctoringHelper {
   final Function(List<DetectionResult> detections)? onDetectionsUpdated;
   final Function(bool isFocused, String reason)? onFocusStateChanged;
 
+  // 🔹 CALLBACK UNTUK MENGIRIM FOTO WAJAH DARI BACKGROUND KE CONTROLLER
+  final Function(Uint8List imageBytes)? onBackgroundFaceVerified;
+
   Isolate? _isolate;
   SendPort? _isolateSendPort;
   ReceivePort? _receivePort;
@@ -462,6 +461,7 @@ class ProctoringHelper {
     this.referenceEmbedding = const [],
     this.onDetectionsUpdated,
     this.onFocusStateChanged,
+    this.onBackgroundFaceVerified,
   });
 
   Future<void> initialize() async {
@@ -601,17 +601,21 @@ class ProctoringHelper {
       );
 
       if (response.success && response.similarityScore >= 0.60) {
-        // Jika cocok: Kunci Tracking ID ini agar tidak diverifikasi lagi di frame berikutnya
         if (trackingId != null) {
           _verifiedTrackingId = trackingId;
         }
         _failedMatchCount = 0;
         debugPrint("✅ Wajah Valid. Verifikasi dimatikan sementara.");
+
+        // 🔹 Kirim gambar yang berhasil diverifikasi ke Controller untuk diupload
+        if (response.imageBytes != null) {
+          onBackgroundFaceVerified?.call(response.imageBytes!);
+        }
       } else {
         _failedMatchCount++;
         debugPrint("⚠️ Wajah tidak cocok! (Percobaan $_failedMatchCount/5)");
 
-        if (_failedMatchCount >= 25) {
+        if (_failedMatchCount >= 5) {
           _failedMatchCount = 0;
           await _triggerViolation(
             "UNAUTHORIZED_PERSON",

@@ -14,7 +14,6 @@ import '../views/exam_result_validation_screen.dart';
 
 class ActionMenuBottomSheet {
   static void show(BuildContext context, UserModel student, ExamResultModel liveData, ExamMonitorController controller, String classId) {
-    // 1. Menggunakan waktu perangkat agar instan
     final now = DateTime.now();
 
     final isFinished = liveData.status == ExamResultStatus.submitted || liveData.status == ExamResultStatus.auto_submitted || liveData.status == ExamResultStatus.suspended;
@@ -24,22 +23,16 @@ class ActionMenuBottomSheet {
     final schedule = controller.exam.value?.classSchedules[classId];
     if (schedule != null && now.isAfter(schedule.end)) isScheduleEnded = true;
 
-    // --- CHECK RULES (Berdasarkan Controller) ---
     final isAdmin = controller.isAdmin;
     final canManageAcad = controller.hasAcademicRights(classId);
     final canManageTech = controller.hasTechnicalRights(classId);
 
-    // Fitur Teknis (Pause, Done, Suspend) hanya jika siswa sedang working
     final bool showTech = canManageTech && isWorking;
-
-    // Fitur Buka Akses:
-    // Bisa dilakukan oleh Tech/Admin JIKA statusnya sudah selesai/suspend
-    // Tech hanya bisa membuka akses jika jadwal belum berakhir. Admin bisa kapan saja.
     final bool showReactivate = (isAdmin && isFinished) || (canManageTech && isFinished && !isScheduleEnded);
-
-    // Fitur Reset & Delete:
-    // Admin bisa kapan saja. Proktor & Pengawas hanya bisa jika waktu ujian BELUM BERAKHIR.
     final bool showResetDelete = isAdmin || (canManageTech && !isScheduleEnded);
+
+    // 🔹 Cek apakah ujian membutuhkan verifikasi wajah dari controller
+    final bool needsFaceVerification = controller.exam.value?.needsFaceVerification ?? false;
 
     showModalBottomSheet(
       context: context,
@@ -89,6 +82,23 @@ class ActionMenuBottomSheet {
                   ),
                   const SizedBox(height: 10),
                 ],
+
+                // 🔹 MENU BARU: LIHAT BUKTI VERIFIKASI WAJAH
+                if (needsFaceVerification) ...[
+                  _buildActionCard(
+                    context,
+                    icon: EvaIcons.personDoneOutline,
+                    color: Colors.teal,
+                    title: "Verifikasi Wajah (${liveData.faceVerificationUrls.length})",
+                    subtitle: "Lihat foto histori wajah siswa saat memulai ujian",
+                    onTap: () {
+                      Navigator.pop(bottomContext);
+                      _showFaceVerificationLogs(context, student, liveData);
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                ],
+
                 _buildActionCard(
                   context,
                   icon: EvaIcons.messageCircleOutline,
@@ -297,9 +307,8 @@ class ActionMenuBottomSheet {
   static void _confirmAction(BuildContext context, String title, String msg, Color color, VoidCallback onConfirm) {
     showDialog(
       context: context,
-
       builder: (ctx) => Dialog(
-        constraints: BoxConstraints(maxWidth: 500),
+        constraints: const BoxConstraints(maxWidth: 500),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         backgroundColor: Theme.of(context).cardColor,
         child: Padding(
@@ -333,7 +342,7 @@ class ActionMenuBottomSheet {
                       Navigator.pop(ctx);
                       onConfirm();
                     },
-                    child: Text(AppHelper.translate("yes_continue"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                    child: Text(AppHelper.translate("yes_continue"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                   ),
                 ],
               ),
@@ -349,7 +358,7 @@ class ActionMenuBottomSheet {
     showDialog(
       context: context,
       builder: (ctx) => Dialog(
-        constraints: BoxConstraints(maxWidth: 500),
+        constraints: const BoxConstraints(maxWidth: 500),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         backgroundColor: Theme.of(context).cardColor,
         child: Padding(
@@ -358,7 +367,7 @@ class ActionMenuBottomSheet {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(AppHelper.translate("pause_exam"), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              Text(AppHelper.translate("pause_exam"), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
               const SizedBox(height: 16),
               TextField(
                 controller: txtCtrl,
@@ -390,7 +399,7 @@ class ActionMenuBottomSheet {
                       Navigator.pop(ctx);
                       controller.toggleStudentPause(context, liveData, pauseMessage: txtCtrl.text);
                     },
-                    child: Text(AppHelper.translate("pause_label"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                    child: Text(AppHelper.translate("pause_label"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                   ),
                 ],
               ),
@@ -408,7 +417,7 @@ class ActionMenuBottomSheet {
     showDialog(
       context: context,
       builder: (ctx) => Dialog(
-        constraints: BoxConstraints(maxWidth: 500),
+        constraints: const BoxConstraints(maxWidth: 500),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         backgroundColor: Theme.of(context).cardColor,
         child: Padding(
@@ -417,7 +426,7 @@ class ActionMenuBottomSheet {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(AppHelper.translate("send_message_to_student"), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              Text(AppHelper.translate("send_message_to_student"), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
               const SizedBox(height: 16),
               TextField(
                 controller: txtCtrl,
@@ -442,7 +451,7 @@ class ActionMenuBottomSheet {
                     },
                     child: Text(
                       AppHelper.translate("delete_message"),
-                      style: TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.w600, fontSize: 12),
+                      style: const TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.w600, fontSize: 12),
                     ),
                   ),
                   Row(
@@ -465,7 +474,7 @@ class ActionMenuBottomSheet {
                           Navigator.pop(ctx);
                           controller.sendStudentMessage(context, liveData.id, txtCtrl.text);
                         },
-                        child: Text(AppHelper.translate("send_id"), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                        child: Text(AppHelper.translate("send_id"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                       ),
                     ],
                   ),
@@ -571,6 +580,111 @@ class ActionMenuBottomSheet {
                                     child: PhotoViewerImage(placeholder: (p0, p1) => const LoadingAnimationWidget(), imageUrl: log.photoUrl!, fit: BoxFit.cover),
                                   ),
                                 ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // 🔹 WIDGET BARU: MENAMPILKAN LOG FOTO VERIFIKASI WAJAH
+  static void _showFaceVerificationLogs(BuildContext context, UserModel student, ExamResultModel liveData) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => DraggableScrollableSheet(
+        initialChildSize: 0.8,
+        minChildSize: 0.5,
+        maxChildSize: 0.95,
+        expand: false,
+        builder: (ctx, scrollCtrl) => Column(
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.symmetric(vertical: 16),
+                decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.2), borderRadius: BorderRadius.circular(10)),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(color: Colors.teal.withOpacity(0.08), shape: BoxShape.circle),
+                    child: const Icon(EvaIcons.personDoneOutline, color: Colors.teal, size: 20),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text("Log Verifikasi Wajah", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                        Text(student.name ?? AppHelper.translate("unknown_student"), style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Expanded(
+              child: liveData.faceVerificationUrls.isEmpty
+                  ? Center(
+                      child: Text("Siswa belum melakukan verifikasi wajah.", style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13)),
+                    )
+                  : GridView.builder(
+                      controller: scrollCtrl,
+                      padding: const EdgeInsets.all(20),
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        crossAxisSpacing: 16,
+                        mainAxisSpacing: 16,
+                        childAspectRatio: 0.75,
+                      ),
+                      itemCount: liveData.faceVerificationUrls.length,
+                      itemBuilder: (ctx, idx) {
+                        final String url = liveData.faceVerificationUrls[idx];
+                        return Container(
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).cardColor,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.teal.withOpacity(0.1)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: Colors.teal.withOpacity(0.1),
+                                  borderRadius: const BorderRadius.vertical(top: Radius.circular(11)),
+                                ),
+                                child: Text(
+                                  "Verifikasi #${idx + 1}",
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.teal),
+                                ),
+                              ),
+                              Expanded(
+                                child: ClipRRect(
+                                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(11)),
+                                  child: PhotoViewerImage(
+                                    placeholder: (p0, p1) => const LoadingAnimationWidget(),
+                                    imageUrl: url,
+                                    fit: BoxFit.cover,
+                                  ),
+                                ),
+                              ),
                             ],
                           ),
                         );

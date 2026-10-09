@@ -33,14 +33,25 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
     super.dispose();
   }
 
-  Color _getBg(ReaderThemeMode mode) {
+  Color _getViewportBg(ReaderThemeMode mode) {
     switch (mode) {
       case ReaderThemeMode.sepia:
-        return const Color(0xFFFBF0D9);
+        return const Color(0xFFEADBBE);
       case ReaderThemeMode.dark:
-        return const Color(0xFF141414);
+        return const Color(0xFF0F1013);
       case ReaderThemeMode.light:
-        return const Color(0xFFFAFBFD);
+        return const Color(0xFFECEEF2);
+    }
+  }
+
+  Color _getPaperBg(ReaderThemeMode mode) {
+    switch (mode) {
+      case ReaderThemeMode.sepia:
+        return const Color(0xFFFAF1DC);
+      case ReaderThemeMode.dark:
+        return const Color(0xFF1B1D22);
+      case ReaderThemeMode.light:
+        return const Color(0xFFFFFFFF);
     }
   }
 
@@ -49,43 +60,75 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
       case ReaderThemeMode.sepia:
         return const Color(0xFF382E25);
       case ReaderThemeMode.dark:
-        return const Color(0xFFE5E7EB);
+        return const Color(0xFFE2E8F0);
       case ReaderThemeMode.light:
-        return const Color(0xFF1F2937);
+        return const Color(0xFF1E293B);
     }
   }
 
   Color _getBarBg(ReaderThemeMode mode) {
     switch (mode) {
       case ReaderThemeMode.sepia:
-        return const Color(0xFFF4E5C5).withOpacity(0.96);
+        return const Color(0xFFF3E3C6).withOpacity(0.96);
       case ReaderThemeMode.dark:
-        return const Color(0xFF1E1E1E).withOpacity(0.96);
+        return const Color(0xFF16181D).withOpacity(0.96);
       case ReaderThemeMode.light:
         return Colors.white.withOpacity(0.96);
     }
   }
 
+  List<BoxShadow>? _getPaperShadow(ReaderThemeMode mode) {
+    final isDark = mode == ReaderThemeMode.dark;
+    final shadowColor = isDark ? Colors.black : (mode == ReaderThemeMode.sepia ? const Color(0xFF2C2216) : const Color(0xFF0F172A));
+
+    return [
+      BoxShadow(
+        color: shadowColor.withOpacity(isDark ? 0.40 : (mode == ReaderThemeMode.sepia ? 0.08 : 0.06)),
+        blurRadius: 24,
+        spreadRadius: 0,
+        offset: const Offset(0, 0),
+      ),
+      BoxShadow(
+        color: shadowColor.withOpacity(isDark ? 0.20 : (mode == ReaderThemeMode.sepia ? 0.04 : 0.03)),
+        blurRadius: 8,
+        spreadRadius: 0,
+        offset: const Offset(0, 0),
+      ),
+    ];
+  }
+
+  Border? _getPaperBorder(ReaderThemeMode mode) {
+    final isDark = mode == ReaderThemeMode.dark;
+    return Border.symmetric(
+      vertical: BorderSide(
+        color: isDark ? Colors.white.withOpacity(0.06) : (mode == ReaderThemeMode.sepia ? const Color(0xFF382E25).withOpacity(0.06) : Colors.black.withOpacity(0.05)),
+        width: 1,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isDesktop = ResponsiveBuilder.isDesktop(context);
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isWideScreen = screenWidth >= 600;
 
     return Obx(() {
       final theme = controller.selectedTheme.value;
-      final bg = _getBg(theme);
+      final viewportBg = _getViewportBg(theme);
+      final paperBg = _getPaperBg(theme);
       final txt = _getText(theme);
       final barBg = _getBarBg(theme);
 
       if (controller.isLoading.value) {
         return Scaffold(
-          backgroundColor: bg,
+          backgroundColor: viewportBg,
           body: const Center(child: LoadingAnimationWidget()),
         );
       }
 
       if (controller.errorMessage.isNotEmpty) {
         return Scaffold(
-          backgroundColor: bg,
+          backgroundColor: viewportBg,
           body: Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -115,20 +158,42 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
         },
         child: Scaffold(
           resizeToAvoidBottomInset: false,
-          backgroundColor: bg,
+          backgroundColor: viewportBg,
           appBar: showBars ? _buildTopAppBar(ebook.title ?? 'Buku Digital', barBg, txt) : null,
           body: Stack(
-            alignment: Alignment.center, // 🔹 Pastikan Stack memusatkan isi di tengah
+            alignment: Alignment.center,
             children: [
-              // 🔹 Memastikan container pembaca persis berada di tengah horizontal desktop
+              // 🌟 LOGIKA RASIO DINAMIS MENGGUNAKAN LAYOUT BUILDER
               Positioned.fill(
-                child: Align(
-                  alignment: Alignment.center,
-                  child: SizedBox(
-                    width: isDesktop ? 860 : double.infinity,
-                    height: double.infinity,
-                    child: isEpub ? _buildFlutterEpubViewer(ebook.epubUrl ?? '') : _buildPdfEngine(ebook.pdfUrl ?? '', bg),
-                  ),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final availableHeight = constraints.maxHeight;
+                    final availableWidth = constraints.maxWidth;
+
+                    // Syarat: Boleh memanjang, tapi tidak boleh terlalu kotak.
+                    // Batas maksimal lebar adalah 75% dari tinggi (rasio 3:4 portrait).
+                    final maxAllowedWidth = availableHeight * 0.75;
+
+                    // Ambil yang paling kecil: jika layar memanjang (HP), pakai lebar layar.
+                    // Jika layar kotak/landscape, potong lebarnya ke maxAllowedWidth.
+                    final finalWidth = availableWidth > maxAllowedWidth ? maxAllowedWidth : availableWidth;
+
+                    // Aktifkan bayangan kertas hanya jika ada sisa ruang (tidak menempel di tepi layar)
+                    final applyPaperEffect = finalWidth < availableWidth;
+
+                    return Center(
+                      child: Container(
+                        width: finalWidth,
+                        height: availableHeight, // Selalu FULL HEIGHT
+                        decoration: BoxDecoration(
+                          color: paperBg,
+                          boxShadow: applyPaperEffect ? _getPaperShadow(theme) : null,
+                          border: applyPaperEffect ? _getPaperBorder(theme) : null,
+                        ),
+                        child: isEpub ? _buildFlutterEpubViewer(ebook.epubUrl ?? '') : _buildPdfEngine(ebook.pdfUrl ?? '', paperBg),
+                      ),
+                    );
+                  },
                 ),
               ),
 
@@ -140,7 +205,7 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
                     opacity: isReady ? 0.0 : 1.0,
                     duration: const Duration(milliseconds: 250),
                     child: Container(
-                      color: bg,
+                      color: viewportBg,
                       child: const Center(
                         child: LoadingAnimationWidget(),
                       ),
@@ -149,10 +214,10 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
                 );
               }),
 
-              // Tombol Navigasi Desktop (Mengambang di kiri & kanan di luar canvas)
-              if (isDesktop) ...[
+              // Tombol Navigasi Desktop & Tablet
+              if (isWideScreen) ...[
                 Positioned(
-                  left: 20,
+                  left: 16,
                   top: 0,
                   bottom: 0,
                   child: Center(
@@ -168,7 +233,7 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
                   ),
                 ),
                 Positioned(
-                  right: 20,
+                  right: 16,
                   top: 0,
                   bottom: 0,
                   child: Center(
@@ -637,9 +702,9 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
-                      _buildThemeBtn('Terang', ReaderThemeMode.light, const Color(0xFFFAFBFD), const Color(0xFF1F2937)),
-                      _buildThemeBtn('Sepia', ReaderThemeMode.sepia, const Color(0xFFFBF0D9), const Color(0xFF382E25)),
-                      _buildThemeBtn('Gelap', ReaderThemeMode.dark, const Color(0xFF1E1E1E), Colors.white),
+                      _buildThemeBtn('Terang', ReaderThemeMode.light, const Color(0xFFFFFFFF), const Color(0xFF1E293B)),
+                      _buildThemeBtn('Sepia', ReaderThemeMode.sepia, const Color(0xFFFAF1DC), const Color(0xFF382E25)),
+                      _buildThemeBtn('Gelap', ReaderThemeMode.dark, const Color(0xFF1B1D22), const Color(0xFFE2E8F0)),
                     ],
                   ),
                   const SizedBox(height: 40),

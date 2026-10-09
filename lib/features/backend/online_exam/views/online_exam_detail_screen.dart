@@ -417,7 +417,6 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // KARTU RULES & SECURITY
           Text(
             AppHelper.translate("rules_and_security"),
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: _textMain),
@@ -429,6 +428,10 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildSecurityRule(context, EvaIcons.cameraOutline, 'Proctoring Aktif', 'Scan QR Code atau masukkan token.', Colors.blue),
+
+                // 🔹 INFO WAJIB VERIFIKASI WAJAH
+                if (exam.needsFaceVerification) _buildSecurityRule(context, EvaIcons.personDoneOutline, 'Verifikasi Wajah', 'Anda wajib memverifikasi wajah sebelum memulai ujian.', Colors.teal),
+
                 if (exam.enableSuspiciousProtection) _buildSecurityRule(context, EvaIcons.shieldOutline, AppHelper.translate("anti_cheating"), 'Berpindah aplikasi akan dicatat. Diskualifikasi setelah ${exam.suspiciousTolerance} kali.', Colors.orange),
                 if (exam.disableScreenCapture) _buildSecurityRule(context, EvaIcons.videoOffOutline, AppHelper.translate("block_screenshot"), 'Tangkapan layar dan perekaman dilarang.', Colors.red),
                 if (exam.isRandomQuestion) _buildSecurityRule(context, EvaIcons.shuffle2Outline, AppHelper.translate("randomize_questions"), 'Urutan soal diacak untuk mencegah menyontek.', Colors.purple),
@@ -463,7 +466,6 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
 
           const SizedBox(height: 30),
 
-          // KARTU HISTORY (STUDENT ONLY)
           if (controller.isStudent) ...[
             Text(
               AppHelper.translate("your_exam_history"),
@@ -722,7 +724,6 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
               ),
             ),
 
-          // 🔹 TOMBOL LIHAT STATISTIK & KUNCI JAWABAN
           if (isCompleted && (controller.exam.value?.viewStatisticAfterExamFinish ?? false))
             Padding(
               padding: const EdgeInsets.only(top: 16),
@@ -782,6 +783,13 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
     }
 
     if (activeResult != null) {
+      // --- CEK MULTI-DEVICE & STATUS LOGIN ---
+      bool isLockedToOtherDevice = activeResult.isLogin && activeResult.deviceId != null && activeResult.deviceId != controller.currentDeviceId;
+
+      if (isLockedToOtherDevice) {
+        return _buildInfoBox(EvaIcons.lockOutline, Colors.red, "Terkunci di perangkat lain (${activeResult.deviceInfo}). Minta Proktor untuk mereset perangkat.");
+      }
+
       if (requiresToken) {
         return Wrap(
           spacing: 10,

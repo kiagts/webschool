@@ -39,9 +39,12 @@ class OnlineExamModel {
   final bool enableAiProctoring;
   final int aiProctoringTolerance;
 
+  // --- 3. SECURITY: VERIFIKASI WAJAH AWAL ---
+  final bool needsFaceVerification;
+
   final bool disableScreenCapture;
   final bool kioskMode;
-  final bool viewStatisticAfterExamFinish; // 🔹 FITUR BARU: Lihat Statistik Pasca Ujian
+  final bool viewStatisticAfterExamFinish;
   final List<String> supportedPlatforms;
 
   // Token & Submission Rules
@@ -83,10 +86,12 @@ class OnlineExamModel {
     this.enableAiProctoring = false,
     this.aiProctoringTolerance = 0,
 
+    this.needsFaceVerification = false, // Default false
+
     this.disableScreenCapture = false,
     this.kioskMode = false,
-    this.viewStatisticAfterExamFinish = false, // 🔹 Default false
-    this.supportedPlatforms = const ['web', 'android', 'ios', 'windows'], // 🔹 Lowercase default
+    this.viewStatisticAfterExamFinish = false,
+    this.supportedPlatforms = const ['web', 'android', 'ios', 'windows'],
     this.startToken,
     this.endToken,
     this.submissionAllowedInLastMinutes,
@@ -125,6 +130,8 @@ class OnlineExamModel {
 
     bool? enableAiProctoring,
     int? aiProctoringTolerance,
+
+    bool? needsFaceVerification,
 
     bool? disableScreenCapture,
     bool? kioskMode,
@@ -168,6 +175,8 @@ class OnlineExamModel {
       enableAiProctoring: enableAiProctoring ?? this.enableAiProctoring,
       aiProctoringTolerance: aiProctoringTolerance ?? this.aiProctoringTolerance,
 
+      needsFaceVerification: needsFaceVerification ?? this.needsFaceVerification,
+
       disableScreenCapture: disableScreenCapture ?? this.disableScreenCapture,
       kioskMode: kioskMode ?? this.kioskMode,
       viewStatisticAfterExamFinish: viewStatisticAfterExamFinish ?? this.viewStatisticAfterExamFinish,
@@ -207,10 +216,14 @@ class OnlineExamModel {
       'passingGrade': passingGrade,
       'maxAttempts': maxAttempts,
       'isRandomQuestion': isRandomQuestion,
+
       'enableSuspiciousProtection': enableSuspiciousProtection,
       'suspiciousTolerance': suspiciousTolerance,
       'enableAiProctoring': enableAiProctoring,
       'aiProctoringTolerance': aiProctoringTolerance,
+
+      'needsFaceVerification': needsFaceVerification,
+
       'disableScreenCapture': disableScreenCapture,
       'kiosk_mode': kioskMode,
       'viewStatisticAfterExamFinish': viewStatisticAfterExamFinish,
@@ -287,11 +300,12 @@ class OnlineExamModel {
       enableAiProctoring: map['enableAiProctoring'] ?? false,
       aiProctoringTolerance: map['aiProctoringTolerance'] ?? 2,
 
+      needsFaceVerification: map['needsFaceVerification'] ?? false,
+
       disableScreenCapture: map['disableScreenCapture'] ?? false,
       kioskMode: map['kiosk_mode'] ?? false,
       viewStatisticAfterExamFinish: map['viewStatisticAfterExamFinish'] ?? false,
 
-      // 🔹 Standarisasi menjadi lowercase secara paksa saat load
       supportedPlatforms: List<String>.from(map['supportedPlatforms'] ?? ['web', 'android', 'ios', 'windows']).map((e) => e.toLowerCase()).toList(),
 
       startToken: map['startToken'],

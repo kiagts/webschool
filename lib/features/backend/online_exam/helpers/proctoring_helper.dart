@@ -18,6 +18,10 @@ import 'package:image/image.dart' as img;
 import 'package:flutter_litert/flutter_litert.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 
+// Import untuk Background Verification
+import 'package:skulhub/utils/isolate/frame_request.dart';
+import 'package:skulhub/utils/isolate/isolate_helper.dart';
+
 // =======================================================================
 // 🔧 KONFIGURASI MODEL, KEYAKINAN (50%), JARAK HP, & SUDUT FOKUS WAJAH
 // =======================================================================
@@ -26,7 +30,6 @@ const String kYoloModelAssetPath = 'assets/models/yolo26n_int8.tflite';
 const List<String> kForbiddenDeviceLabels = [
   'cell phone',
   'remote',
-  'laptop',
 ];
 
 // Keyakinan minimal 50% (0.50) untuk perangkat terlarang -> langsung trigger 1 frame
@@ -420,11 +423,19 @@ class ProctoringHelper {
   final String examId;
   final String examResultId;
   final int sensorOrientation;
+  final CameraLensDirection lensDirection;
+
+  // 🔹 EMBEDDING REFERENSI UNTUK VERIFIKASI IDENTITAS BACKGROUND
+  final List<double> referenceEmbedding;
+
+  // 🔹 TRACKER IDENTITAS (OPTIMASI TRACKING ID)
+  int _failedMatchCount = 0;
+  bool _isVerifyingIdentity = false;
+  int? _verifiedTrackingId;
 
   DateTime? _noFaceSince;
   DateTime? _multipleFaceSince;
 
-  // Counter debounce kecil (2 frame) agar layar tidak berkedip jika peserta hanya berkedip/bergerak sedikit
   int _unfocusedFrameCount = 0;
   bool _currentlyFocused = true;
 
@@ -447,6 +458,8 @@ class ProctoringHelper {
     required this.onViolationDetected,
     required this.capturePhotoCallback,
     this.sensorOrientation = 270,
+    this.lensDirection = CameraLensDirection.front,
+    this.referenceEmbedding = const [],
     this.onDetectionsUpdated,
     this.onFocusStateChanged,
   });
@@ -455,11 +468,10 @@ class ProctoringHelper {
     if (!UniversalPlatform.isAndroid && !UniversalPlatform.isIOS) return;
 
     try {
-      // 1. Inisialisasi ML Kit Face Detector (Berjalan di Native Thread Android/iOS)
       _faceDetector = FaceDetector(
         options: FaceDetectorOptions(
           performanceMode: FaceDetectorMode.fast,
-          enableTracking: true,
+          enableTracking: true, // ML Kit akan men-generate trackingId unik setiap terdeteksi wajah baru
           enableContours: false,
           enableLandmarks: false,
           enableClassification: false,
@@ -467,7 +479,6 @@ class ProctoringHelper {
         ),
       );
 
-      // 2. Inisialisasi YOLO di Background Isolate
       final ByteData modelData = await rootBundle.load(kYoloModelAssetPath);
       final Uint8List modelBytes = modelData.buffer.asUint8List();
 
@@ -492,7 +503,7 @@ class ProctoringHelper {
       });
 
       _isInitialized = await initCompleter.future;
-      debugPrint("✅ ProctoringHelper: YOLO + ML Kit Face Detector Initialized ($_isInitialized)");
+      debugPrint("✅ ProctoringHelper Initialized ($_isInitialized)");
     } catch (e) {
       debugPrint("❌ ProctoringHelper Error Initializing: $e");
     }
@@ -506,7 +517,7 @@ class ProctoringHelper {
   }
 
   // =======================================================================
-  // --- INFERENSI FRAME KAMERA (PARALEL YOLO + ML KIT) ---
+  // --- INFERENSI FRAME KAMERA ---
   // =======================================================================
   Future<void> processCameraFrame(CameraImage cameraImage) async {
     if (!_isInitialized || isPaused || _isolateSendPort == null || _receivePort == null) return;
@@ -527,13 +538,12 @@ class ProctoringHelper {
       _frameCompleter = Completer<List<dynamic>>();
       _isolateSendPort!.send([_receivePort!.sendPort, params]);
 
-      // Jalankan deteksi YOLO (Isolate) dan ML Kit Face Detection (Native Thread) secara paralel!
       final results = await Future.wait([
         _frameCompleter!.future,
         _detectFacesWithMlKit(cameraImage),
       ]);
 
-      final List<dynamic> rawResults = results[0] as List<dynamic>;
+      final List<dynamic> rawResults = results[0];
       final List<Face> faces = results[1] as List<Face>;
 
       final List<DetectionResult> finalDetections = rawResults.map((e) {
@@ -545,21 +555,82 @@ class ProctoringHelper {
         );
       }).toList();
 
-      // 1. Evaluasi Fokus Wajah (Blur Layar jika menghilang / menoleh)
       _evaluateFaceFocus(faces);
-
-      // 2. Gambar bounding box di layar kamera
       onDetectionsUpdated?.call(finalDetections);
-
-      // 3. Evaluasi pelanggaran berat (HP terdeteksi / Wajah hilang >= 60s / Banyak wajah >= 30s)
       await _evaluateViolations(finalDetections, faces);
+
+      // 🔹 VERIFIKASI WAJAH BACKGROUND (OPTIMASI DENGAN TRACKING ID)
+      if (referenceEmbedding.isNotEmpty && _currentlyFocused && faces.isNotEmpty && !_isVerifyingIdentity) {
+        Face primaryFace = faces.first;
+        if (faces.length > 1) {
+          primaryFace = faces.reduce((a, b) => (a.boundingBox.width * a.boundingBox.height) >= (b.boundingBox.width * b.boundingBox.height) ? a : b);
+        }
+
+        final currentTrackingId = primaryFace.trackingId;
+
+        // Hanya jalankan model TFLite FaceNet jika Tracking ID berubah dari yang sudah disahkan
+        if (currentTrackingId == null || currentTrackingId != _verifiedTrackingId) {
+          _verifyIdentityInBackground(cameraImage, primaryFace, currentTrackingId);
+        }
+      }
     } catch (e) {
       debugPrint("❌ Error Proses Kamera: $e");
     }
   }
 
+  // 🔹 FUNGSI VERIFIKASI BACKGROUND
+  Future<void> _verifyIdentityInBackground(CameraImage image, Face face, int? trackingId) async {
+    _isVerifyingIdentity = true;
+    try {
+      debugPrint("🔍 Memverifikasi Wajah Baru (TrackingID: $trackingId)...");
+      final isolateHelper = IsolateHelper();
+      final modelData = await rootBundle.load('assets/models/mobilefacenet.tflite');
+      await isolateHelper.init(
+        interpreterBytes: modelData.buffer.asUint8List(),
+        rootIsolateToken: RootIsolateToken.instance!,
+      );
+
+      final response = await isolateHelper.sendAndWait(
+        FrameRequest(
+          image: image,
+          face: face,
+          referenceEmbedding: referenceEmbedding,
+          sensorOrientation: sensorOrientation,
+          lensDirection: lensDirection,
+        ),
+      );
+
+      if (response.success && response.similarityScore >= 0.60) {
+        // Jika cocok: Kunci Tracking ID ini agar tidak diverifikasi lagi di frame berikutnya
+        if (trackingId != null) {
+          _verifiedTrackingId = trackingId;
+        }
+        _failedMatchCount = 0;
+        debugPrint("✅ Wajah Valid. Verifikasi dimatikan sementara.");
+      } else {
+        _failedMatchCount++;
+        debugPrint("⚠️ Wajah tidak cocok! (Percobaan $_failedMatchCount/5)");
+
+        if (_failedMatchCount >= 25) {
+          _failedMatchCount = 0;
+          await _triggerViolation(
+            "UNAUTHORIZED_PERSON",
+            "Identitas Tidak Cocok",
+            "Sistem mendeteksi bahwa orang yang mengerjakan ujian bukan pemilik akun yang sah.",
+          );
+        }
+      }
+
+      isolateHelper.dispose();
+    } catch (e) {
+      debugPrint("Error Identity Verification Background: $e");
+    } finally {
+      _isVerifyingIdentity = false;
+    }
+  }
+
   // =======================================================================
-  // --- ML KIT FACE DETECTION & KONVERSI INPUT IMAGE ---
+  // --- ML KIT FACE DETECTION ---
   // =======================================================================
   Future<List<Face>> _detectFacesWithMlKit(CameraImage image) async {
     if (_faceDetector == null) return const [];
@@ -648,9 +719,6 @@ class ProctoringHelper {
     return nv21;
   }
 
-  // =======================================================================
-  // --- EVALUASI FOKUS WAJAH (BLUR SAAT MENGHILANG / TIDAK FOKUS) ---
-  // =======================================================================
   void _evaluateFaceFocus(List<Face> faces) {
     if (isPaused) return;
 
@@ -665,7 +733,6 @@ class ProctoringHelper {
       return;
     }
 
-    // Ambil wajah utama (terbesar)
     Face primaryFace = faces.first;
     if (faces.length > 1) {
       primaryFace = faces.reduce(
@@ -673,9 +740,9 @@ class ProctoringHelper {
       );
     }
 
-    final double yaw = (primaryFace.headEulerAngleY ?? 0.0).abs(); // Menoleh kiri/kanan
-    final double pitch = (primaryFace.headEulerAngleX ?? 0.0).abs(); // Menunduk/mendongak
-    final double roll = (primaryFace.headEulerAngleZ ?? 0.0).abs(); // Miring
+    final double yaw = (primaryFace.headEulerAngleY ?? 0.0).abs();
+    final double pitch = (primaryFace.headEulerAngleX ?? 0.0).abs();
+    final double roll = (primaryFace.headEulerAngleZ ?? 0.0).abs();
 
     if (yaw > kMaxHeadYawAngle || pitch > kMaxHeadPitchAngle || roll > kMaxHeadRollAngle) {
       _unfocusedFrameCount++;
@@ -686,7 +753,6 @@ class ProctoringHelper {
         );
       }
     } else {
-      // Begitu wajah kembali fokus menghadap layar, langsung buka blur secara instan!
       _unfocusedFrameCount = 0;
       _updateFocusState(true, '');
     }
@@ -701,9 +767,6 @@ class ProctoringHelper {
     }
   }
 
-  // =======================================================================
-  // --- EVALUASI PELANGGARAN ---
-  // =======================================================================
   Future<void> _evaluateViolations(List<DetectionResult> finalDetections, List<Face> faces) async {
     bool isDeviceDetectedInThisFrame = false;
     int yoloPersonCount = 0;
@@ -716,7 +779,6 @@ class ProctoringHelper {
       }
     }
 
-    // ⚡ INSTANT TRIGGER: Perangkat terlarang terlihat >= 50% dekat layar
     if (isDeviceDetectedInThisFrame) {
       await _triggerViolation(
         "DEVICE_DETECTED",
@@ -727,8 +789,6 @@ class ProctoringHelper {
     }
 
     final now = DateTime.now();
-
-    // Gunakan kombinasi ML Kit Face & YOLO Person untuk akurasi maksimal
     final bool noPersonPresent = faces.isEmpty && yoloPersonCount == 0;
     final bool multiplePeoplePresent = faces.length > 1 || yoloPersonCount > 1;
 
@@ -768,7 +828,6 @@ class ProctoringHelper {
   Future<void> _triggerViolation(String type, String title, String message) async {
     isPaused = true;
     _resetCounters();
-    // Buka blur sementara saat dialog pelanggaran muncul agar tombol "Saya Mengerti" bisa diklik
     _updateFocusState(true, '');
 
     final Uint8List? rawScreenshotBytes = await capturePhotoCallback();
@@ -824,6 +883,8 @@ class ProctoringHelper {
     _noFaceSince = null;
     _multipleFaceSince = null;
     _unfocusedFrameCount = 0;
+    _failedMatchCount = 0;
+    _verifiedTrackingId = null; // 🔹 Reset tracker identity mismatch
   }
 
   void dispose() {

@@ -37,16 +37,17 @@ class OnlineExamFormController extends GetxController {
   final aiProctoringTolCtrl = TextEditingController(text: '2');
   final durationCtrl = TextEditingController(text: '90');
   final numberOfQuestionsController = TextEditingController();
-  final passingGradeCtrl = TextEditingController(text: '75'); // 🔹 FITUR BARU: Passing Grade
+  final passingGradeCtrl = TextEditingController(text: '75');
 
   // --- RX STATES ---
-  final selectedPlatforms = RxList<String>(['web', 'android', 'ios', 'windows']); // 🔹 Lowercase Standar
+  final selectedPlatforms = RxList<String>(['web', 'android', 'ios', 'windows']);
   final startDate = Rx<DateTime?>(null);
   final endDate = Rx<DateTime?>(null);
   final isRandomQuestion = RxBool(true);
   final kioskMode = RxBool(false);
   final disableScreenCapture = RxBool(false);
-  final viewStatisticAfterExamFinish = RxBool(false); // 🔹 FITUR BARU: Toggle Statistik
+  final viewStatisticAfterExamFinish = RxBool(false);
+  final needsFaceVerification = RxBool(false); // 隼 State untuk Verifikasi Wajah
 
   // Data Sources
   final parentEvent = Rxn<ExamEventModel>();
@@ -101,7 +102,7 @@ class OnlineExamFormController extends GetxController {
     aiProctoringTolCtrl.dispose();
     durationCtrl.dispose();
     numberOfQuestionsController.dispose();
-    passingGradeCtrl.dispose(); // 🔹 Dispose
+    passingGradeCtrl.dispose();
     super.onClose();
   }
 
@@ -135,6 +136,7 @@ class OnlineExamFormController extends GetxController {
     kioskMode.value = false;
     disableScreenCapture.value = false;
     viewStatisticAfterExamFinish.value = false;
+    needsFaceVerification.value = false; // 隼 Default
 
     durationCtrl.text = '90';
     passingGradeCtrl.text = '75';
@@ -142,9 +144,7 @@ class OnlineExamFormController extends GetxController {
     suspiciousTolCtrl.text = '3';
     aiProctoringTolCtrl.text = '2';
 
-    // Set nilai default dengan huruf kecil
     selectedPlatforms.assignAll(['web', 'android', 'ios', 'windows']);
-
     startDate.value = parentEvent.value?.startDate;
     endDate.value = parentEvent.value?.endDate;
     selectedCategory.value = parentEvent.value?.type ?? 'UAS';
@@ -222,7 +222,6 @@ class OnlineExamFormController extends GetxController {
     if (doc.exists) {
       final exam = OnlineExamModel.fromFirestore(doc);
 
-      // Setup controllers text
       titleCtrl.text = exam.title;
       codeCtrl.text = exam.code ?? '';
       startTokenCtrl.text = exam.startToken ?? '';
@@ -234,7 +233,6 @@ class OnlineExamFormController extends GetxController {
       aiProctoringTolCtrl.text = exam.aiProctoringTolerance.toString();
       numberOfQuestionsController.text = exam.numberOfQuestions?.toString() ?? '';
 
-      // Setup Rx states
       selectedSubject.value = exam.subjectId;
       selectedCategory.value = exam.category;
       isSuspicionProtectionEnabled.value = exam.enableSuspiciousProtection;
@@ -243,8 +241,8 @@ class OnlineExamFormController extends GetxController {
       disableScreenCapture.value = exam.disableScreenCapture;
       isRandomQuestion.value = exam.isRandomQuestion;
       viewStatisticAfterExamFinish.value = exam.viewStatisticAfterExamFinish;
+      needsFaceVerification.value = exam.needsFaceVerification; // 隼 Load Data
 
-      // 🔹 Normalisasi platform kotor bawaan database lama
       List<String> cleanPlatforms = [];
       for (var p in exam.supportedPlatforms) {
         String lower = p.toLowerCase();
@@ -276,7 +274,6 @@ class OnlineExamFormController extends GetxController {
     }
   }
 
-  // --- Logic Helpers ---
   void generateToken(TextEditingController ctrl) {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     final rnd = Random();
@@ -297,7 +294,6 @@ class OnlineExamFormController extends GetxController {
     }
   }
 
-  // --- STATE MODIFICATION METHODS (called by UI) ---
   void updateClassConfig(String classId, ExamTimeWindow schedule, List<String>? tIds, List<String>? pIds, List<String>? pwIds) {
     customClassSchedules[classId] = schedule;
 
@@ -348,7 +344,6 @@ class OnlineExamFormController extends GetxController {
     });
   }
 
-  // --- SAVE DATA WITH MANUAL VALIDATION ---
   Future<void> saveData() async {
     if (titleCtrl.text.trim().isEmpty) {
       AppSnackbar.error(context, AppHelper.translate("exam_title_is_required"));
@@ -431,19 +426,22 @@ class OnlineExamFormController extends GetxController {
         submissionAllowedInLastMinutes: int.tryParse(allowedTimeCtrl.text),
         classSchedules: finalSchedules,
         durationMinutes: int.tryParse(durationCtrl.text) ?? 90,
-        passingGrade: int.tryParse(passingGradeCtrl.text) ?? 75, // 🔹 Update data
+        passingGrade: int.tryParse(passingGradeCtrl.text) ?? 75,
         maxAttempts: _defaultMaxAttempts,
         isRandomQuestion: isRandomQuestion.value,
+
         enableSuspiciousProtection: isSuspicionProtectionEnabled.value,
         suspiciousTolerance: int.tryParse(suspiciousTolCtrl.text) ?? 3,
+
         enableAiProctoring: isAiProctoringEnabled.value,
         aiProctoringTolerance: int.tryParse(aiProctoringTolCtrl.text) ?? 2,
+
+        needsFaceVerification: needsFaceVerification.value, // 隼 Update data
+
         disableScreenCapture: disableScreenCapture.value,
         kioskMode: kioskMode.value,
-        viewStatisticAfterExamFinish: viewStatisticAfterExamFinish.value, // 🔹 Update data
-        // Simpan langsung karena state ini sudah lowercase dan unik dari awal load/set
+        viewStatisticAfterExamFinish: viewStatisticAfterExamFinish.value,
         supportedPlatforms: selectedPlatforms.toSet().toList(),
-
         numberOfQuestions: int.tryParse(numberOfQuestionsController.text),
         questions: examQuestions.toList(),
       );

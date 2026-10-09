@@ -1,18 +1,23 @@
 import 'dart:async';
 import 'dart:ui';
+import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:camera/camera.dart';
 import 'package:cloud_firestore/cloud_firestore.dart' as firestore;
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:kiosk_mode/kiosk_mode.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:no_screenshot/no_screenshot.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:screenshot/screenshot.dart';
+
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/online_exam/exam_result_model.dart';
@@ -49,6 +54,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   });
 
   final dbRefs = Get.find<FirestoreReferences>();
+  final userCtrl = Get.find<UserController>();
   final user = Get.find<UserController>().userData;
   final _noScreenshot = NoScreenshot.instance;
 
@@ -191,10 +197,8 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) async {
     if (state == AppLifecycleState.detached) return;
-    // Jangan anggap dialog sistem (izin kamera / loading awal) sebagai pelanggaran keluar aplikasi
     if (loading.value || _isRequestingPermission) return;
 
-    // 1. Cek izin kamera saat kembali ke aplikasi (Resumed)
     if (state == AppLifecycleState.resumed && isProctoringActive.value) {
       final status = await Permission.camera.status;
       if (!status.isGranted) {
@@ -213,7 +217,6 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       }
     }
 
-    // 2. Deteksi keluar aplikasi (App Switch)
     if (!(exam.value?.enableSuspiciousProtection ?? false) || warningDialogOpen.value) return;
 
     bool lostFocus = false;
@@ -286,11 +289,29 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
 
     final schoolId = Get.find<InstitutionSettingController>().schoolSetting.value?.id ?? 'UNKNOWN_SCHOOL';
 
+    // 🔹 MENGAMBIL REFERENCE EMBEDDING WAJAH UNTUK BACKGROUND VERIFICATION
+    List<double> referenceEmbedding = [];
+    if (exam.value?.needsFaceVerification == true) {
+      try {
+        final faceDoc = await dbRefs.userFacesRef.doc(user.value?.id).get();
+        if (faceDoc.exists) {
+          final rawData = faceDoc.data() as Map<String, dynamic>;
+          if (rawData['embedding'] != null) {
+            referenceEmbedding = List<double>.from(rawData['embedding']);
+          }
+        }
+      } catch (e) {
+        debugPrint("Error memuat Face Embedding untuk Background Proctoring: $e");
+      }
+    }
+
     proctoringHelper = ProctoringHelper(
       schoolId: schoolId,
       examId: examId,
       examResultId: examResultId ?? activeExamResult.value?.id ?? '',
       sensorOrientation: frontCamera.sensorOrientation,
+      lensDirection: frontCamera.lensDirection, // Pass lensa kamera
+      referenceEmbedding: referenceEmbedding, // Passing Embedding referensi
       onFocusStateChanged: (isFocused, reason) {
         if (focusWarningReasonNotifier.value != reason) {
           focusWarningReasonNotifier.value = reason;
@@ -347,7 +368,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       if (_isProcessingFrame || proctoringHelper?.isPaused == true || loading.value) return;
 
       _frameCount++;
-      if (_frameCount % 4 != 0) return;
+      if (_frameCount % 5 != 0) return;
 
       _isProcessingFrame = true;
       try {
@@ -474,7 +495,6 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
 
       if (UniversalPlatform.isAndroid || UniversalPlatform.isIOS) {
         if (exam.value?.kioskMode == true) {
-          // Jalankan tanpa mengunci jalannya inisialisasi soal
           startKioskMode().catchError((e) => debugPrint('Failed to start Kiosk Mode: $e'));
         }
       }
@@ -618,14 +638,12 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
         return;
       }
 
-      // 1. Isi questionMap terlebih dahulu sampai tuntas!
       final Map<String, QuestionModel> tempMap = {};
       for (final q in listQuestion) {
         tempMap[q.id] = q;
       }
       questionMap.assignAll(tempMap);
 
-      // 2. Baru isi questionIds dan state lainnya setelah questionMap siap
       questionIds.assignAll(qIds);
       isExamPaused.value = activeExamResult.value?.isPaused ?? false;
       proctorMessage.value = activeExamResult.value?.proctorMessage ?? '';
@@ -637,10 +655,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       getCurrentQuestion();
       viewQuestionAction();
 
-      // 3. Matikan loading agar PageView.builder langsung merender soal yang sudah lengkap
       loading.value = false;
-
-      // 4. Aktifkan kamera & AI Proctoring
       _initProctoringIfNeeded();
     } catch (e) {
       AppSnackbar.error(context, 'Error initializing exam: $e');

@@ -1,21 +1,30 @@
+import 'dart:io' show Platform;
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:device_info_plus/device_info_plus.dart';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
-// --- IMPORT UNTUK PRINT & PDF ---
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/features/backend/face_recognition/views/face_verification_view.dart';
 import 'package:skulhub/features/backend/online_exam/views/exam_player_screen.dart';
 import 'package:skulhub/features/backend/online_exam/views/exam_result_statistic_screen.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/online_exam/exam_result_model.dart';
 import 'package:skulhub/models/online_exam/online_exam_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
+// 🔹 IMPORT MODEL FACE DATA
+import 'package:skulhub/models/user/user_face_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
@@ -55,6 +64,10 @@ class OnlineExamDetailController extends GetxController {
   final leaderboard = <LeaderboardItem>[].obs;
   bool _hasFetchedLeaderboard = false;
 
+  // --- STATE DEVICE INFO ---
+  String currentDeviceId = '';
+  String currentDeviceInfo = '';
+
   // --- TIME CALIBRATION (Anti-Lag) ---
   Duration _timeOffset = Duration.zero;
   bool _isTimeCalibrated = false;
@@ -71,7 +84,33 @@ class OnlineExamDetailController extends GetxController {
   void onInit() {
     super.onInit();
     _calibrateTime();
-    _loadExamDetails();
+    _initializeApp();
+  }
+
+  Future<void> _initializeApp() async {
+    await _initDeviceData();
+    await _loadExamDetails();
+  }
+
+  Future<void> _initDeviceData() async {
+    DeviceInfoPlugin deviceInfoPlugin = DeviceInfoPlugin();
+    try {
+      if (kIsWeb) {
+        WebBrowserInfo webInfo = await deviceInfoPlugin.webBrowserInfo;
+        currentDeviceId = webInfo.vendor ?? webInfo.userAgent ?? 'web_browser';
+        currentDeviceInfo = webInfo.browserName.toString();
+      } else if (Platform.isAndroid) {
+        AndroidDeviceInfo androidInfo = await deviceInfoPlugin.androidInfo;
+        currentDeviceId = androidInfo.id;
+        currentDeviceInfo = "${androidInfo.brand} ${androidInfo.model}";
+      } else if (Platform.isIOS) {
+        IosDeviceInfo iosInfo = await deviceInfoPlugin.iosInfo;
+        currentDeviceId = iosInfo.identifierForVendor ?? 'ios_device';
+        currentDeviceInfo = iosInfo.name;
+      }
+    } catch (e) {
+      debugPrint("Gagal mengambil info perangkat: $e");
+    }
   }
 
   Future<void> _calibrateTime() async {
@@ -227,6 +266,14 @@ class OnlineExamDetailController extends GetxController {
     final currentExam = exam.value;
     if (currentExam == null) return false;
 
+    // --- CEK MULTI-DEVICE & STATUS LOGIN ---
+    if (activeResult != null) {
+      if (activeResult!.isLogin && activeResult!.deviceId != null && activeResult!.deviceId != currentDeviceId) {
+        AppSnackbar.error(context, 'Sesi Anda terkunci di perangkat lain (${activeResult!.deviceInfo ?? "Unknown"}). Silakan minta Proktor untuk mereset perangkat.');
+        return false;
+      }
+    }
+
     if (activeResult == null && examResults.length >= currentExam.maxAttempts) {
       AppSnackbar.error(context, AppHelper.translate("max_exam_attempts_reached"));
       return false;
@@ -253,10 +300,27 @@ class OnlineExamDetailController extends GetxController {
     return true;
   }
 
-  void startExam(BuildContext context, String classroomId, {String? examResultId, String? enteredToken}) {
+  // 🔹 FUNGSI UNTUK MENGUNGGAH BUKTI FOTO KE FIREBASE STORAGE
+  Future<String?> _uploadFaceProof(Uint8List bytes, String studentId) async {
+    try {
+      final fileName = 'face_verif_${studentId}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final ref = FirebaseStorage.instance.ref().child('exam_proofs/$examId/$fileName');
+
+      final uploadTask = await ref.putData(bytes, SettableMetadata(contentType: 'image/jpeg'));
+      return await uploadTask.ref.getDownloadURL();
+    } catch (e) {
+      debugPrint("Gagal mengunggah bukti wajah: $e");
+      return null;
+    }
+  }
+
+  // 🔹 MODIFIKASI FUNGSI START EXAM DENGAN FETCH KE userFacesRef
+  Future<void> startExam(BuildContext context, String classroomId, {String? examResultId, String? enteredToken}) async {
     final validToken = exam.value?.startToken;
     final requiresToken = validToken != null && validToken.isNotEmpty;
+    final requiresFaceAuth = exam.value?.needsFaceVerification ?? false;
 
+    // 1. Validasi Token Manual
     if (requiresToken) {
       if (enteredToken == null || enteredToken != validToken) {
         AppSnackbar.error(context, 'Token atau QR Code tidak valid.');
@@ -264,6 +328,72 @@ class OnlineExamDetailController extends GetxController {
       }
     }
 
+    String? uploadedImageUrl;
+
+    // 2. Proses Verifikasi Wajah (Jika Diaktifkan)
+    if (requiresFaceAuth) {
+      final currentUser = userController.userData.value;
+      if (currentUser == null || currentUser.id == null) return;
+
+      try {
+        // 🔹 AMBIL DATA WAJAH DARI KOLEKSI userFacesRef SEPERTI DI USER_ACCOUNT_CONTROLLER
+        final faceDoc = await dbRefs.userFacesRef.doc(currentUser.id).get();
+
+        if (!faceDoc.exists) {
+          AppSnackbar.error(context, "Data wajah Anda belum terdaftar. Silakan rekam wajah di menu Profil terlebih dahulu.");
+          return;
+        }
+
+        final faceData = UserFaceModel.fromFirestore(faceDoc);
+        final List<double>? userEmbedding = faceData.embedding;
+
+        if (userEmbedding == null || userEmbedding.isEmpty) {
+          AppSnackbar.error(context, "Data vektor wajah tidak valid. Silakan rekam ulang wajah di menu Profil.");
+          return;
+        }
+
+        // Navigasi ke FaceVerificationView dan tunggu hasilnya
+        final verifResult = await AppRoutes.pushScreen<Map<String, dynamic>>(
+          context: context,
+          child: FaceVerificationView(referenceEmbedding: userEmbedding),
+        );
+
+        // Cek apakah hasil pop valid dan isMatch bernilai true
+        if (verifResult == null || verifResult['isMatch'] != true) {
+          AppSnackbar.error(context, "Verifikasi wajah gagal atau dibatalkan.");
+          return;
+        }
+
+        // Jika berhasil, ambil byte image dan unggah
+        final Uint8List? imageBytes = verifResult['imageBytes'];
+        if (imageBytes != null) {
+          AppSnackbar.info(context, "Verifikasi sukses. Mengunggah bukti...");
+          uploadedImageUrl = await _uploadFaceProof(imageBytes, currentUser.id!);
+
+          if (uploadedImageUrl == null) {
+            AppSnackbar.error(context, "Gagal mengunggah bukti keamanan, silakan coba lagi.");
+            return;
+          }
+        }
+      } catch (e) {
+        debugPrint("Error fetching face data: $e");
+        AppSnackbar.error(context, "Terjadi kesalahan saat memuat data biometrik.");
+        return;
+      }
+    }
+
+    // 3. Simpan URL Wajah jika Melanjutkan Ujian (examResultId sudah ada)
+    if (examResultId != null && uploadedImageUrl != null) {
+      try {
+        await dbRefs.examResultsRef.doc(examResultId).update({
+          'faceVerificationUrls': FieldValue.arrayUnion([uploadedImageUrl]),
+        });
+      } catch (e) {
+        debugPrint("Gagal mengupdate array foto wajah: $e");
+      }
+    }
+
+    // 4. Lanjutkan ke Exam Player
     AppSnackbar.success(context, '${examResultId != null ? "Melanjutkan" : "Memulai"} ujian...');
     AppRoutes.pushGlobalScreen(
       child: ExamPlayerScreen(
@@ -271,6 +401,9 @@ class OnlineExamDetailController extends GetxController {
         examResultId: examResultId,
         classroomId: classroomId,
         examEventId: exam.value?.examEventId ?? '',
+        // 🔹 JIKA INI UJIAN BARU (examResultId == null), Anda perlu mengirim 'uploadedImageUrl' ke ExamPlayerScreen
+        // dengan menambahkan parameter 'initialFaceProofUrl' di constructor-nya agar disimpan saat dokumen ExamResult dibuat.
+        // initialFaceProofUrl: uploadedImageUrl,
         onExamSubmitted: (result) {
           _loadExamDetails();
         },
@@ -338,13 +471,11 @@ class OnlineExamDetailController extends GetxController {
       final doc = pw.Document();
       final timestamp = DateFormat('dd MMM yyyy, HH:mm').format(DateTime.now());
 
-      // Persiapan Top 3
       final topParticipants = currentLeaderboard.take(3).toList();
       LeaderboardItem? rank1 = topParticipants.isNotEmpty ? topParticipants[0] : null;
       LeaderboardItem? rank2 = topParticipants.length > 1 ? topParticipants[1] : null;
       LeaderboardItem? rank3 = topParticipants.length > 2 ? topParticipants[2] : null;
 
-      // --- MENGUMPULKAN DATA UNTUK HEADER LAPORAN ---
       String academicYear = currentExam?.academicYear ?? '-';
       String semester = currentExam?.semester ?? '-';
       String category = currentExam?.category ?? '-';
@@ -352,7 +483,6 @@ class OnlineExamDetailController extends GetxController {
       String kkm = '${currentExam?.passingGrade ?? 0}';
       String code = (currentExam?.code != null && currentExam!.code!.isNotEmpty) ? currentExam.code! : '-';
 
-      // Cari waktu mulai paling awal (Earliest Schedule)
       DateTime? earliestStart;
       if (currentExam != null && currentExam.classSchedules.isNotEmpty) {
         for (var schedule in currentExam.classSchedules.values) {
@@ -363,7 +493,6 @@ class OnlineExamDetailController extends GetxController {
       }
       String dateStr = earliestStart != null ? DateFormat('dd MMMM yyyy, HH:mm').format(earliestStart) : '-';
 
-      // Mapping ID Kelas ke Nama Kelas
       List<String> assignedClassNames = [];
       if (currentExam != null) {
         for (var classId in currentExam.assignedClassIds) {
@@ -373,7 +502,6 @@ class OnlineExamDetailController extends GetxController {
       assignedClassNames.sort((a, b) => a.compareTo(b));
       String classesStr = assignedClassNames.isNotEmpty ? assignedClassNames.join(', ') : '-';
 
-      // --- BUILD PDF DOCUMENT ---
       doc.addPage(
         pw.MultiPage(
           pageFormat: PdfPageFormat.a4,
@@ -393,9 +521,6 @@ class OnlineExamDetailController extends GetxController {
           },
           build: (pw.Context context) {
             return [
-              // ==========================================
-              // HEADER LAPORAN (Hanya 1x di atas halaman pertama)
-              // ==========================================
               pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.center,
                 children: [
@@ -415,9 +540,6 @@ class OnlineExamDetailController extends GetxController {
                 ],
               ),
 
-              // ==========================================
-              // INFO UJIAN GRID
-              // ==========================================
               pw.Row(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
@@ -446,9 +568,6 @@ class OnlineExamDetailController extends GetxController {
               ),
               pw.SizedBox(height: 24),
 
-              // ==========================================
-              // PODIUM TOP 3
-              // ==========================================
               if (topParticipants.isNotEmpty)
                 pw.Container(
                   margin: const pw.EdgeInsets.only(bottom: 32),
@@ -471,9 +590,6 @@ class OnlineExamDetailController extends GetxController {
               ),
               pw.SizedBox(height: 8),
 
-              // ==========================================
-              // TABEL PERINGKAT
-              // ==========================================
               pw.TableHelper.fromTextArray(
                 headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9, color: PdfColors.white),
                 cellPadding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 4),
@@ -492,7 +608,6 @@ class OnlineExamDetailController extends GetxController {
                   6: const pw.FlexColumnWidth(1.2),
                   7: const pw.FlexColumnWidth(1.0),
                 },
-                // Hader Nilai diubah menjadi "Nilai (%)"
                 headers: ['#', 'Nama Siswa', 'Kelas', 'Mulai', 'Selesai', 'Durasi', 'Pelanggaran', 'Nilai (%)'],
                 data: List<List<dynamic>>.generate(currentLeaderboard.length, (index) {
                   final item = currentLeaderboard[index];
@@ -503,7 +618,6 @@ class OnlineExamDetailController extends GetxController {
                   String duration = "${(result.timeSpentSeconds / 60).toStringAsFixed(0)}m ${result.timeSpentSeconds % 60}s";
                   int suspicious = result.suspiciousAttempts + (result.aiSuspiciousAttempts ?? 0);
 
-                  // Menghapus trailing .0 jika nilai bulat persis, jika tidak biarkan 1 desimal.
                   String formattedMark = result.markPercentage % 1 == 0 ? result.markPercentage.toInt().toString() : result.markPercentage.toStringAsFixed(1);
 
                   return [
@@ -519,7 +633,6 @@ class OnlineExamDetailController extends GetxController {
                             style: pw.TextStyle(color: PdfColors.red700, fontWeight: pw.FontWeight.bold, fontSize: 9),
                           )
                         : 'Aman',
-                    // Hapus string '%' dari konten baris
                     pw.Text(formattedMark, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9)),
                   ];
                 }),

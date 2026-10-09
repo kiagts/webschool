@@ -30,13 +30,13 @@ String? examPassingStatusRequest(ExamPassingStatus? value) {
 }
 
 // ==========================================
-// EXAM VIOLATION LOG MODEL (BARU)
+// EXAM VIOLATION LOG MODEL
 // ==========================================
 class ExamViolationLogModel {
-  final String type; // Contoh: 'APP_SWITCH', 'NO_FACE', 'MULTIPLE_FACES', 'DEVICE_DETECTED'
-  final String message; // Pesan detail peringatan
-  final Timestamp timestamp; // Waktu kejadian
-  final String? photoUrl; // Link foto bukti dari Firebase Storage (bisa null jika hanya app switch)
+  final String type;
+  final String message;
+  final Timestamp timestamp;
+  final String? photoUrl;
 
   ExamViolationLogModel({
     required this.type,
@@ -67,7 +67,6 @@ class ExamViolationLogModel {
 // ==========================================
 // EXAM ANSWER MODEL
 // ==========================================
-
 class ExamResultAnswerModel {
   String questionId;
   List<dynamic> mcqAnswer;
@@ -127,7 +126,6 @@ class ExamResultAnswerModel {
 // ==========================================
 // EXAM RESULT MODEL
 // ==========================================
-
 class ExamResultModel {
   final String id;
 
@@ -156,14 +154,22 @@ class ExamResultModel {
   // --- TRACKING PELANGGARAN ---
   int suspiciousAttempts;
   int aiSuspiciousAttempts;
-  List<ExamViolationLogModel> violationLogs; // Menyimpan histori detail pelanggaran
+  List<ExamViolationLogModel> violationLogs;
+
+  // --- INFO PERANGKAT & LOGIN ---
+  final String? deviceId;
+  final String? deviceInfo;
+  bool isLogin;
+
+  // --- BUKTI VERIFIKASI WAJAH ---
+  List<String> faceVerificationUrls; // Array untuk menyimpan histori URL foto wajah
 
   List<dynamic> questions;
   List<ExamResultAnswerModel> answers;
   String currentQuestionId;
 
   // ==========================================
-  // DART GETTERS (Calculated on the fly)
+  // DART GETTERS
   // ==========================================
   int get totalQuestionsCount => questions.length;
   int get answeredCount => answers.where((a) => a.mcqAnswer.isNotEmpty || a.subjectiveAnswer.isNotEmpty || a.answerFile.isNotEmpty || a.crosswordAnswer.isNotEmpty).length;
@@ -203,6 +209,11 @@ class ExamResultModel {
     this.aiSuspiciousAttempts = 0,
     this.violationLogs = const [],
 
+    this.deviceId,
+    this.deviceInfo,
+    this.isLogin = false,
+    this.faceVerificationUrls = const [],
+
     this.questions = const [],
     this.answers = const [],
     this.currentQuestionId = '',
@@ -225,7 +236,6 @@ class ExamResultModel {
       parsedAnswers = (data['answers'] as List).map((e) => ExamResultAnswerModel.fromMap(e as Map<String, dynamic>)).toList();
     }
 
-    // Parsing data pelanggaran
     List<ExamViolationLogModel> parsedLogs = [];
     if (data['violationLogs'] is List) {
       parsedLogs = (data['violationLogs'] as List).map((e) => ExamViolationLogModel.fromMap(e as Map<String, dynamic>)).toList();
@@ -258,6 +268,11 @@ class ExamResultModel {
       suspiciousAttempts: int.tryParse('${data['suspiciousAttempts']}') ?? 0,
       aiSuspiciousAttempts: int.tryParse('${data['aiSuspiciousAttempts']}') ?? 0,
       violationLogs: parsedLogs,
+
+      deviceId: data['deviceId'] as String?,
+      deviceInfo: data['deviceInfo'] as String?,
+      isLogin: data['isLogin'] is bool ? data['isLogin'] as bool : false,
+      faceVerificationUrls: data['faceVerificationUrls'] is List ? List<String>.from(data['faceVerificationUrls']) : [],
 
       questions: data['questions'] is List ? List<dynamic>.from(data['questions']) : [],
       answers: parsedAnswers,
@@ -300,6 +315,11 @@ class ExamResultModel {
       'suspiciousAttempts': suspiciousAttempts,
       'aiSuspiciousAttempts': aiSuspiciousAttempts,
       'violationLogs': violationLogs.map((l) => l.toMap()).toList(),
+
+      'deviceId': deviceId,
+      'deviceInfo': deviceInfo,
+      'isLogin': isLogin,
+      'faceVerificationUrls': faceVerificationUrls,
 
       'questions': questions,
       'answers': answers.map((a) => a.toMap()).toList(),

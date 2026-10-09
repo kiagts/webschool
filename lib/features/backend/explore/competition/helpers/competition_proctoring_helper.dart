@@ -26,7 +26,6 @@ const String kYoloModelAssetPath = 'assets/models/yolo26n_int8.tflite';
 const List<String> kForbiddenDeviceLabels = [
   'cell phone',
   'remote',
-  'laptop',
 ];
 
 // Keyakinan minimal 50% (0.50) untuk perangkat terlarang -> langsung trigger 1 frame

@@ -449,12 +449,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
             // Bebaskan memori GPU saat layar sedang fokus penuh (blur 0%)
             if (animValue <= 0.001) return const SizedBox.shrink();
 
-            // 1. Blur level 12.0: Cukup untuk menghancurkan teks agar tidak bisa dibaca,
-            // tapi layout UI di belakangnya tetap terlihat bentuknya.
             final double blurSigma = 12.0 * animValue;
-
-            // 2. Opacity diturunkan drastis (0.25 - 0.35) agar warna background tidak pekat
-            // sehingga soal di belakangnya terlihat membayang menembus filter.
             final double bgOpacity = (isDark ? 0.25 : 0.35) * animValue;
 
             return Positioned.fill(

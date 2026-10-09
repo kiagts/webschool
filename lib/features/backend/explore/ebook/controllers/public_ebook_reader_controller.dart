@@ -255,16 +255,29 @@ class PublicEbookReaderController extends GetxController {
     selectedTheme.value = mode;
   }
 
-  // 🔹 CSS EPUB DENGAN PEMUSATAN CANVAS
+  // 🌟 CSS EPUB: Bersih, Aman untuk Mobile & Tablet
   EpubTheme get currentEpubTheme {
-    const canvasCss = {
-      'touch-action': 'none !important',
-      '-webkit-user-select': 'none !important',
-      'user-select': 'none !important',
-      // 🔹 CSS untuk memastikan canvas berada di tengah horizontal
-      'display': 'block !important',
-      'margin-left': 'auto !important',
-      'margin-right': 'auto !important',
+    // Terapkan box-sizing dan pembatas lebar HANYA pada elemen isi (bukan body/html)
+    // agar kotak tabel/div (seperti Pasangan Logika) tidak meluber ke kanan.
+    const preventOverflowCss = {
+      'max-width': '100% !important',
+      'box-sizing': 'border-box !important',
+      'overflow-wrap': 'break-word !important',
+      'word-wrap': 'break-word !important',
+    };
+
+    // Pastikan media fleksibel
+    const mediaCss = {
+      'max-width': '100% !important',
+      'height': 'auto !important',
+      'object-fit': 'contain !important',
+      'box-sizing': 'border-box !important',
+    };
+
+    // Font dinamis yang aman
+    const fontCss = {
+      'font-size': 'clamp(16px, 2.5vw, 24px) !important',
+      'line-height': '1.6 !important',
     };
 
     switch (selectedTheme.value) {
@@ -274,15 +287,10 @@ class PublicEbookReaderController extends GetxController {
             'html, body': {
               'background-color': '#FBF0D9 !important',
               'color': '#382E25 !important',
-              'overscroll-behavior': 'none !important',
-              '-webkit-overscroll-behavior': 'none !important',
-              'margin': '0 auto !important',
+              ...fontCss,
             },
-            'canvas, .writing-canvas, .drawing-board': canvasCss,
-            'p, div, span, h1, h2, h3, h4, h5, h6, li, blockquote, article, section': {
-              'color': '#382E25 !important',
-              'background-color': 'transparent !important',
-            },
+            'div, section, article, p, blockquote, table, ul, li': preventOverflowCss,
+            'img, svg, iframe, video, audio, canvas': mediaCss,
             'a, a:link, a:visited': {
               'color': '#B45309 !important',
             },
@@ -294,15 +302,10 @@ class PublicEbookReaderController extends GetxController {
             'html, body': {
               'background-color': '#141414 !important',
               'color': '#E5E7EB !important',
-              'overscroll-behavior': 'none !important',
-              '-webkit-overscroll-behavior': 'none !important',
-              'margin': '0 auto !important',
+              ...fontCss,
             },
-            'canvas, .writing-canvas, .drawing-board': canvasCss,
-            'p, div, span, h1, h2, h3, h4, h5, h6, li, blockquote, article, section': {
-              'color': '#E5E7EB !important',
-              'background-color': 'transparent !important',
-            },
+            'div, section, article, p, blockquote, table, ul, li': preventOverflowCss,
+            'img, svg, iframe, video, audio, canvas': mediaCss,
             'a, a:link, a:visited': {
               'color': '#60A5FA !important',
             },
@@ -315,15 +318,10 @@ class PublicEbookReaderController extends GetxController {
             'html, body': {
               'background-color': '#FAFBFD !important',
               'color': '#1F2937 !important',
-              'overscroll-behavior': 'none !important',
-              '-webkit-overscroll-behavior': 'none !important',
-              'margin': '0 auto !important',
+              ...fontCss,
             },
-            'canvas, .writing-canvas, .drawing-board': canvasCss,
-            'p, div, span, h1, h2, h3, h4, h5, h6, li, blockquote, article, section': {
-              'color': '#1F2937 !important',
-              'background-color': 'transparent !important',
-            },
+            'div, section, article, p, blockquote, table, ul, li': preventOverflowCss,
+            'img, svg, iframe, video, audio, canvas': mediaCss,
             'a, a:link, a:visited': {
               'color': '#2563EB !important',
             },

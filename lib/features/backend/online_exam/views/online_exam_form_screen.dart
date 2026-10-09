@@ -30,7 +30,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
   @override
   void initState() {
     super.initState();
-    // 🔹 Simpan tag agar konsisten saat di-dispose
     _tag = 'exam_form_${widget.examId ?? 'new'}';
     controller = Get.put(
       OnlineExamFormController(context: context, eventId: widget.eventId, examId: widget.examId),
@@ -40,14 +39,12 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
 
   @override
   void dispose() {
-    // 🔹 WAJIB: Hapus instance dari memori saat layar ditutup (Fix Memory Leak)
     Get.delete<OnlineExamFormController>(tag: _tag);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    // === THEME ADAPTATION VARIABLES ===
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final bool isDesktop = ResponsiveBuilder.isDesktop(context);
     final bool isMobile = !isDesktop;
@@ -55,7 +52,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
     final Color scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
     final Color cardBg = Theme.of(context).cardColor;
 
-    // Adaptive colors based on theme
     final Color textMain = isDark ? Colors.white : Colors.black87;
     final Color textSub = isDark ? Colors.white70 : Colors.grey.shade600;
     final Color borderColor = isDark ? const Color(0xFF35384B) : Colors.grey.shade200;
@@ -82,7 +78,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1000), // Max Width Wrapper 1000
+          constraints: const BoxConstraints(maxWidth: 1000),
           child: Container(
             height: double.infinity,
             margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
@@ -111,8 +107,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                       inputBg: inputBg,
                     ),
                   ),
-
-                  // Loading Overlay
                   Obx(() {
                     if (controller.isLoading.value) {
                       return Container(
@@ -188,7 +182,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
               child: _buildDropdownWrapper(
                 label: 'Category',
                 textSub: textSub,
-                // 🔹 WAJIB DIBUNGKUS OBX AGAR RELOAD SAAT EDIT EXAM
                 child: Obx(
                   () => DropdownSearchFieldWidget<String>(
                     hintText: 'Select Category',
@@ -229,7 +222,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
               ),
             ),
             const SizedBox(width: 16, height: 16),
-            // 🔹 TAMBAHAN PASSING GRADE INPUT
             Expanded(
               child: _buildTextField(
                 controller: controller.passingGradeCtrl,
@@ -310,8 +302,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
           textSub: textSub,
           inputBg: inputBg,
         ),
-
-        // 🔹 TAMBAHAN TOGGLE STATISTIK & KUNCI JAWABAN
         Divider(height: 1, color: isDark ? Colors.white10 : Colors.grey.shade100, indent: 16, endIndent: 16),
         _buildFuturisticToggle(
           title: 'Tampilkan Statistik & Kunci',
@@ -375,6 +365,19 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                 inputBg: inputBg,
               ),
               Divider(height: 1, color: isDark ? Colors.white10 : Colors.grey.shade200, indent: 16, endIndent: 16),
+
+              // 隼 TAMBAHAN VERIFIKASI WAJAH
+              _buildFuturisticToggle(
+                title: 'Verifikasi Wajah',
+                subtitle: 'Wajibkan siswa memverifikasi wajah sebelum mulai ujian',
+                obsValue: controller.needsFaceVerification,
+                primaryColor: primaryColor,
+                textMain: textMain,
+                textSub: textSub,
+                inputBg: inputBg,
+              ),
+              Divider(height: 1, color: isDark ? Colors.white10 : Colors.grey.shade200, indent: 16, endIndent: 16),
+
               _buildFuturisticToggle(
                 title: 'Anti-Cheating',
                 subtitle: AppHelper.translate("detect_suspicious_activities"),
@@ -500,7 +503,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
     );
   }
 
-  // --- WIDGET HELPER: SECTION HEADER ---
   Widget _buildSectionHeader(String title, String subtitle, IconData icon, Color primaryColor, Color textMain, Color textSub) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -528,7 +530,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
     );
   }
 
-  // --- WIDGET HELPER: Responsive Row ---
   Widget _buildResponsiveRow({required bool isMobile, required List<Widget> children}) {
     if (isMobile) {
       final mobileChildren = children.map((child) {
@@ -541,7 +542,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: children);
   }
 
-  // --- REUSABLE WIDGETS ---
   Widget _labelWidget(String label, Color textSub) {
     return Text(
       label.toUpperCase(),
@@ -680,7 +680,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
     );
   }
 
-  // --- FUTURISTIC TOGGLE WITH INLINE INPUT ---
   Widget _buildFuturisticToggle({
     required String title,
     required String subtitle,
@@ -754,9 +753,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
     );
   }
 
-  // --- MODERN PLATFORM CHIPS ---
   Widget _buildPlatformChips(Color primaryColor, Color inputBg) {
-    // 🔹 MENGGUNAKAN KEY LOWERCASE STANDAR
     final platforms = [
       {'key': 'web', 'label': 'Web Browser'},
       {'key': 'android', 'label': AppHelper.translate("android_app") ?? 'Android App'},
@@ -812,7 +809,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
     );
   }
 
-  // --- MODERN CLASS CHIPS ---
   Widget _buildClassChips(Color primaryColor, bool isDark, Color inputBg, Color borderColor, Color textSub) {
     return Obx(
       () => controller.availableClasses.isEmpty
@@ -867,7 +863,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
     );
   }
 
-  // --- CLASS CONFIGURATION LIST ---
   Widget _buildClassConfigList(Color primaryColor, bool isDark, Color inputBg, Color textMain, Color textSub) {
     return Obx(() {
       if (controller.selectedClassIds.isEmpty) {
@@ -965,7 +960,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
     });
   }
 
-  // --- BOTTOM SHEET UNTUK MENAMPILKAN DAFTAR ROLE ---
   void _showRolesBottomSheet(BuildContext context, String classId, String className, List<String>? teachers, List<String>? proctors, List<String>? pengawas) {
     showModalBottomSheet(
       context: context,
@@ -1056,7 +1050,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
     );
   }
 
-  // --- DIALOG CONFIG KELAS DENGAN 3 TAB ROLE ---
   void _showConfigDialog(BuildContext context, String classId, String className) {
     ExamTimeWindow schedule = controller.getClassScheduleOrGlobal(classId);
     DateTime tempStart = schedule.start;
@@ -1125,8 +1118,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                       ],
                     ),
                     const SizedBox(height: 24),
-
-                    // --- FUTURISTIC TAB SELECTOR ---
                     Container(
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
@@ -1141,7 +1132,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                         ],
                       ),
                     ),
-
                     const SizedBox(height: 12),
                     SizedBox(
                       height: 45,
@@ -1169,8 +1159,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                       ),
                     ),
                     const SizedBox(height: 10),
-
-                    // --- LIST PEGAWAI BERDASARKAN TAB ---
                     Container(
                       constraints: const BoxConstraints(maxHeight: 180),
                       decoration: BoxDecoration(
@@ -1329,8 +1317,8 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
     final date = await showDatePicker(
       context: context,
       initialDate: initial,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2030),
+      firstDate: DateTime(2010),
+      lastDate: DateTime(2100),
       builder: (context, child) => Theme(data: Theme.of(context), child: child!),
     );
     if (date == null) return null;

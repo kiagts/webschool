@@ -1,3 +1,4 @@
+import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:get/get.dart';
@@ -1143,11 +1144,16 @@ class CompetitionActionMenuBottomSheet {
   ) {
     final isFinished = liveData.status == StageResultStatus.submitted || liveData.status == StageResultStatus.auto_submitted || liveData.status == StageResultStatus.suspended;
 
-    // ⚡ PERBAIKAN: Menu Pause/Resume akan tetap tampil baik saat ujian sedang jalan maupun di-pause
     final bool showTech = liveData.status == StageResultStatus.playing || liveData.status == StageResultStatus.paused;
 
     final bool showReactivate = isFinished;
     final bool showResetDelete = true;
+
+    // 🔹 Cek apakah ada device terdaftar di histori log perangkat
+    final bool hasDeviceLogs = liveData.deviceLogs.isNotEmpty;
+
+    // 🔹 Cek apakah stage membutuhkan verifikasi wajah
+    final bool needsFaceVerification = controller.stage.value?.needsFaceVerification ?? false;
 
     showModalBottomSheet(
       context: context,
@@ -1182,6 +1188,69 @@ class CompetitionActionMenuBottomSheet {
                 ),
                 const SizedBox(height: 20),
 
+                // =====================================
+                // 🔹 LOG PERANGKAT (DEVICE LOGS)
+                // =====================================
+                if (hasDeviceLogs) ...[
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).cardColor,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.blue.withOpacity(0.3)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(EvaIcons.smartphoneOutline, size: 20, color: Colors.blue),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                "Histori Perangkat",
+                                style: TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.w600),
+                              ),
+                              Text(liveData.deviceLogs.last.deviceInfo, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                            ],
+                          ),
+                        ),
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            backgroundColor: Colors.blue.withOpacity(0.1),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          onPressed: () {
+                            Navigator.pop(bottomContext);
+                            _showDeviceLogsDialog(context, student, liveData, controller);
+                          },
+                          child: const Text("Lihat Log", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+
+                // =====================================
+                // 🔹 KREDENSIAL TOKEN
+                // =====================================
+                _buildActionCard(
+                  context,
+                  icon: Icons.key,
+                  color: AppTheme.purple,
+                  title: "Kredensial Token",
+                  subtitle: "Lihat Start & End Token Stage",
+                  onTap: () {
+                    Navigator.pop(bottomContext);
+                    _showTokenCredentialsDialog(context, controller);
+                  },
+                ),
+                const SizedBox(height: 10),
+
+                // =====================================
+                // 🔹 LOG PELANGGARAN
+                // =====================================
                 if (liveData.violationLogs.isNotEmpty) ...[
                   _buildActionCard(
                     context,
@@ -1192,6 +1261,24 @@ class CompetitionActionMenuBottomSheet {
                     onTap: () {
                       Navigator.pop(bottomContext);
                       _showViolationLogs(context, student, liveData);
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                ],
+
+                // =====================================
+                // 🔹 LOG VERIFIKASI WAJAH
+                // =====================================
+                if (needsFaceVerification && liveData.faceVerificationUrls.isNotEmpty) ...[
+                  _buildActionCard(
+                    context,
+                    icon: EvaIcons.personDoneOutline,
+                    color: Colors.teal,
+                    title: "Verifikasi Wajah (${liveData.faceVerificationUrls.length})",
+                    subtitle: "Lihat foto histori wajah peserta",
+                    onTap: () {
+                      Navigator.pop(bottomContext);
+                      _showFaceVerificationLogs(context, student, liveData);
                     },
                   ),
                   const SizedBox(height: 10),
@@ -1542,6 +1629,159 @@ class CompetitionActionMenuBottomSheet {
     );
   }
 
+  // 🔹 DIALOG TAMPILKAN LOG PERANGKAT (DEVICE LOGS)
+  static void _showDeviceLogsDialog(BuildContext context, CompetitionParticipantModel student, CompetitionStageResultModel liveData, CompetitionMonitoringController controller) {
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        backgroundColor: Theme.of(context).cardColor,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 450, maxHeight: 500),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(color: Colors.blue.withOpacity(0.1), shape: BoxShape.circle),
+                      child: const Icon(EvaIcons.smartphoneOutline, color: Colors.blue, size: 20),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text("Histori Perangkat", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                          Text(student.name ?? 'Anonim', style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6), fontSize: 12)),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(EvaIcons.close, size: 20),
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Expanded(
+                  child: ListView.separated(
+                    itemCount: liveData.deviceLogs.length,
+                    separatorBuilder: (_, __) => const Divider(),
+                    itemBuilder: (ctx, idx) {
+                      final log = liveData.deviceLogs[idx];
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(EvaIcons.monitorOutline, size: 20, color: Colors.grey),
+                        title: Text(log.deviceInfo, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                        subtitle: Text('Device ID: ${log.deviceId}', style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor)),
+                        trailing: Text(
+                          DateFormat('dd MMM HH:mm').format(log.timestamp.toDate()),
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // 🔹 DIALOG TAMPILKAN KREDENSIAL TOKEN
+  static void _showTokenCredentialsDialog(BuildContext context, CompetitionMonitoringController controller) {
+    final stage = controller.stage.value;
+    if (stage == null) return;
+
+    final String startToken = stage.startToken ?? 'NOT SET';
+    final String endToken = stage.endToken ?? 'NOT SET';
+
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        backgroundColor: Theme.of(context).cardColor,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(color: AppTheme.purple.withOpacity(0.1), shape: BoxShape.circle),
+                      child: const Icon(Icons.key, color: AppTheme.purple, size: 20),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text("Kredensial Token", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                          Text(stage.title ?? 'Stage Ujian', style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6), fontSize: 12)),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(EvaIcons.close, size: 20),
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                _buildTokenBox(context, 'START TOKEN', startToken),
+                const SizedBox(height: 16),
+                _buildTokenBox(context, 'END TOKEN', endToken),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static Widget _buildTokenBox(BuildContext context, String label, String token) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontWeight: FontWeight.w700, letterSpacing: 1.0),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            token,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 2.0,
+              color: token == 'NOT SET' ? AppTheme.red : Theme.of(context).colorScheme.onSurface,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   static void _showViolationLogs(BuildContext context, CompetitionParticipantModel student, CompetitionStageResultModel liveData) {
     showModalBottomSheet(
       context: context,
@@ -1649,6 +1889,114 @@ class CompetitionActionMenuBottomSheet {
                                     ),
                                   ),
                                 ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // 🔹 MENAMPILKAN LOG FOTO VERIFIKASI WAJAH
+  static void _showFaceVerificationLogs(BuildContext context, CompetitionParticipantModel student, CompetitionStageResultModel liveData) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => DraggableScrollableSheet(
+        initialChildSize: 0.8,
+        minChildSize: 0.5,
+        maxChildSize: 0.95,
+        expand: false,
+        builder: (ctx, scrollCtrl) => Column(
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.symmetric(vertical: 16),
+                decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.2), borderRadius: BorderRadius.circular(10)),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(color: Colors.teal.withOpacity(0.08), shape: BoxShape.circle),
+                    child: const Icon(EvaIcons.personDoneOutline, color: Colors.teal, size: 20),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text("Log Verifikasi Wajah", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                        Text(student.name ?? AppHelper.translate("unknown_student"), style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Expanded(
+              child: liveData.faceVerificationUrls.isEmpty
+                  ? Center(
+                      child: Text("Siswa belum melakukan verifikasi wajah.", style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13)),
+                    )
+                  : GridView.builder(
+                      controller: scrollCtrl,
+                      padding: const EdgeInsets.all(20),
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        crossAxisSpacing: 16,
+                        mainAxisSpacing: 16,
+                        childAspectRatio: 0.75,
+                      ),
+                      itemCount: liveData.faceVerificationUrls.length,
+                      itemBuilder: (ctx, idx) {
+                        final String url = liveData.faceVerificationUrls[idx];
+                        return Container(
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).cardColor,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.teal.withOpacity(0.1)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: Colors.teal.withOpacity(0.1),
+                                  borderRadius: const BorderRadius.vertical(top: Radius.circular(11)),
+                                ),
+                                child: Text(
+                                  "Verifikasi #${idx + 1}",
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.teal),
+                                ),
+                              ),
+                              Expanded(
+                                child: ClipRRect(
+                                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(11)),
+                                  child: Image.network(
+                                    url,
+                                    fit: BoxFit.cover,
+                                    loadingBuilder: (ctx, child, progress) {
+                                      if (progress == null) return child;
+                                      return const LoadingAnimationWidget();
+                                    },
+                                  ),
+                                ),
+                              ),
                             ],
                           ),
                         );

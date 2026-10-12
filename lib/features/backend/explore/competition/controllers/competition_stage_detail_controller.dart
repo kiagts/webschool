@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:device_info_plus/device_info_plus.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,7 +11,7 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:universal_platform/universal_platform.dart'; // 🔹 IMPORT UNIVERSAL PLATFORM
+import 'package:universal_platform/universal_platform.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/face_recognition/views/face_verification_view.dart';
@@ -102,7 +104,8 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
   bool _isResolvingRoom = false;
   bool _isNavigatingToExam = false;
 
-  // Variabel untuk menampung URL Face Verification
+  String currentDeviceId = '';
+  String currentDeviceInfo = '';
   String? _verifiedFaceProofUrl;
 
   ParticipantTeamModel? get currentStageTeam {
@@ -255,6 +258,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
 
   Future<void> _initializeData() async {
     isLoading.value = true;
+    await _initDeviceData();
     await _syncInternetTime();
     _startClockTicker();
 
@@ -274,6 +278,27 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
     _listenToResultStatus();
 
     isLoading.value = false;
+  }
+
+  Future<void> _initDeviceData() async {
+    DeviceInfoPlugin deviceInfoPlugin = DeviceInfoPlugin();
+    try {
+      if (UniversalPlatform.isWeb) {
+        WebBrowserInfo webInfo = await deviceInfoPlugin.webBrowserInfo;
+        currentDeviceId = webInfo.vendor ?? webInfo.userAgent ?? 'web_browser';
+        currentDeviceInfo = webInfo.browserName.toString();
+      } else if (UniversalPlatform.isAndroid) {
+        AndroidDeviceInfo androidInfo = await deviceInfoPlugin.androidInfo;
+        currentDeviceId = androidInfo.id;
+        currentDeviceInfo = "${androidInfo.brand} ${androidInfo.model}";
+      } else if (UniversalPlatform.isIOS) {
+        IosDeviceInfo iosInfo = await deviceInfoPlugin.iosInfo;
+        currentDeviceId = iosInfo.identifierForVendor ?? 'ios_device';
+        currentDeviceInfo = iosInfo.name;
+      }
+    } catch (e) {
+      debugPrint("Gagal mengambil info perangkat: $e");
+    }
   }
 
   Future<void> _syncInternetTime() async {
@@ -944,6 +969,20 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
         return;
       }
 
+      // 🔹 CEK APAKAH SUDAH TERKUNCI DI DEVICE LAIN
+      if (currentStageResult.value != null) {
+        final result = currentStageResult.value!;
+        if (result.deviceId != null && result.deviceId != currentDeviceId) {
+          _showWarning(
+            context,
+            "Perangkat Terkunci",
+            "Sesi Anda sedang terkait di perangkat lain (${result.deviceInfo ?? 'Unknown'}). Harap lapor ke Panitia/Proktor untuk mereset perangkat Anda.",
+          );
+          isStarting.value = false;
+          return;
+        }
+      }
+
       final existingLog = participant.stageLogs?.firstWhereOrNull((log) => log.stageId == stageId);
       final bool isReady = existingLog?.status == ParticipantStageStatus.ready;
 
@@ -1058,6 +1097,19 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
       if (existingLog != null && existingLog.status == ParticipantStageStatus.in_progress) {
         final resultDocExists = currentStageResult.value != null;
         if (resultDocExists) {
+          // 🔹 UPDATE DEVICE LOGIN STATS KETIKA RESUME
+          await dbRefs.competitionStageResultRef(competitionId, stageId).doc(currentStageResult.value!.id).update({
+            'deviceId': currentDeviceId,
+            'deviceInfo': currentDeviceInfo,
+            'deviceLogs': FieldValue.arrayUnion([
+              {
+                'deviceId': currentDeviceId,
+                'deviceInfo': currentDeviceInfo,
+                'timestamp': Timestamp.now(),
+              },
+            ]),
+          });
+
           isStarting.value = false;
           await AppRoutes.pushScreen(
             context: context,
@@ -2083,6 +2135,18 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
             'isPaused': false,
             'totalMark': 0.0,
             'isPassed': false,
+
+            // 🔹 RECORD DEVICE SAAT BARU MULAI
+            'deviceId': currentDeviceId,
+            'deviceInfo': currentDeviceInfo,
+            'deviceLogs': [
+              {
+                'deviceId': currentDeviceId,
+                'deviceInfo': currentDeviceInfo,
+                'timestamp': Timestamp.now(),
+              },
+            ],
+
             if (_verifiedFaceProofUrl != null) 'faceVerificationUrls': [_verifiedFaceProofUrl],
           });
         } else {
@@ -2090,7 +2154,20 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
           final currentResultStatus = resultModel.status;
 
           if (currentResultStatus != StageResultStatus.submitted && currentResultStatus != StageResultStatus.auto_submitted && currentResultStatus != StageResultStatus.suspended) {
-            Map<String, dynamic> updateData = {'status': 'playing', 'isPaused': false};
+            Map<String, dynamic> updateData = {
+              'status': 'playing',
+              'isPaused': false,
+              // 🔹 RECORD DEVICE SAAT RESUME (DITAMBAHKAN KE LOG ARRAY)
+              'deviceId': currentDeviceId,
+              'deviceInfo': currentDeviceInfo,
+              'deviceLogs': FieldValue.arrayUnion([
+                {
+                  'deviceId': currentDeviceId,
+                  'deviceInfo': currentDeviceInfo,
+                  'timestamp': Timestamp.now(),
+                },
+              ]),
+            };
             if (_verifiedFaceProofUrl != null) {
               updateData['faceVerificationUrls'] = FieldValue.arrayUnion([_verifiedFaceProofUrl]);
             }

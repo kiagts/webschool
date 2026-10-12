@@ -835,6 +835,27 @@ class CompetitionMonitoringController extends GetxController {
       _showSnackBar(context, AppHelper.translate("failed_open_access", args: [e.toString()]), isError: true);
     }
   }
+
+  // =====================================
+  // 🔹 FUNGSI BARU: RESET DEVICE PESERTA
+  // =====================================
+  Future<void> resetParticipantDevice(BuildContext context, String userId) async {
+    try {
+      await dbRefs.competitionStageResultRef(competitionId, stageId).doc(userId).update({
+        'deviceId': null,
+        'deviceInfo': null,
+      });
+
+      if (context.mounted) {
+        _showSnackBar(context, "Sesi perangkat peserta berhasil di-reset.");
+      }
+    } catch (e) {
+      debugPrint('Failed to reset device session: $e');
+      if (context.mounted) {
+        _showSnackBar(context, "Gagal me-reset sesi perangkat: $e", isError: true);
+      }
+    }
+  }
 }
 
 // =========================================================================

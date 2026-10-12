@@ -155,7 +155,6 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
   Widget build(BuildContext context) {
     final isDesktop = ResponsiveBuilder.isDesktop(context);
 
-    // Scaffold hanya berisi Soal, Appbar, dan Bottombar
     final Widget mainScaffold = Scaffold(
       backgroundColor: _scaffoldBg,
       appBar: _buildAppBar(),
@@ -165,8 +164,6 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
         child: Stack(
           children: [
             _buildQuestionArea(isDesktop: isDesktop),
-
-            // Pesan Pengawas
             Obx(() {
               final isPaused = controller.isExamPaused.value;
               final msg = controller.proctorMessage.value;
@@ -191,7 +188,6 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
         type: MaterialType.transparency,
         child: Stack(
           children: [
-            // 1. Scaffold layar soal yang dibungkus oleh LoadingOverlay
             Obx(
               () => LoadingOverlay(
                 isLoading: controller.loading.value,
@@ -200,17 +196,9 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
                 child: mainScaffold,
               ),
             ),
-
-            // 2. Smooth Blur Focus Shield (Membungkus FULL layar di luar Scaffold)
             _buildFocusBlurShield(),
-
-            // 3. Kamera Proctoring (Tetap di atas blur agar peserta dapat melihat wajahnya)
             _buildCameraOverlay(),
-
-            // 4. Overlay Pause dari Pengawas (Menutupi Seluruh Layar)
             _buildPauseOverlay(),
-
-            // 5. Frosted Glass Blur saat proses Submit (Membungkus FULL layar)
             _buildSubmittingOverlay(),
           ],
         ),
@@ -417,7 +405,6 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
           duration: Duration(milliseconds: isFocused ? 280 : 380),
           curve: isFocused ? Curves.easeInCubic : Curves.easeOutCubic,
           builder: (context, animValue, _) {
-            // Bebaskan GPU jika layar dalam keadaan fokus (blur 0%)
             if (animValue <= 0.001) return const SizedBox.shrink();
 
             final double blurSigma = 12.0 * animValue;
@@ -425,7 +412,7 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
 
             return Positioned.fill(
               child: AbsorbPointer(
-                absorbing: !isFocused, // Mengunci interaksi seluruh layar
+                absorbing: !isFocused,
                 child: ClipRect(
                   child: BackdropFilter(
                     filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
@@ -1119,87 +1106,113 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
     );
   }
 
-  void _showSubmitWarningDialog() {
-    showDialog(
+  void _showSubmitWarningDialog() async {
+    controller.submitAlertDialogOpen.value = true;
+    final bool requiresToken = controller.requiresEndToken;
+    final TextEditingController tokenController = TextEditingController();
+
+    await showDialog(
       context: context,
-      builder: (ctx) => Center(
-        child: Material(
-          color: Colors.transparent,
-          child: Container(
-            width: 320,
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: _cardBg,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: _primarySoft.withOpacity(0.5)),
+      barrierDismissible: false,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: _cardBg,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: const Color(0xFF10B981).withOpacity(0.1),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(EvaIcons.checkmarkCircle2, color: Color(0xFF10B981)),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Remix.radar_line, color: _primarySoft, size: 40),
-                const SizedBox(height: 16),
-                Text(
-                  AppHelper.translate("transmit_data_confirm"),
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: _isDark ? Colors.white : const Color(0xFF0F172A),
+            const SizedBox(width: 12),
+            Text(
+              AppHelper.translate("transmit_data_confirm"),
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: _isDark ? Colors.white : const Color(0xFF0F172A),
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              AppHelper.translate("ensure_all_fragments_answered"),
+              style: TextStyle(color: _isDark ? Colors.grey.shade300 : Colors.grey.shade700, height: 1.5),
+            ),
+            if (requiresToken) ...[
+              const SizedBox(height: 20),
+              const Text("End Token Required", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: tokenController,
+                      decoration: InputDecoration(
+                        hintText: "Enter end token",
+                        filled: true,
+                        fillColor: _isDark ? Colors.grey.shade800 : Colors.grey.shade100,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide.none,
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  AppHelper.translate("ensure_all_fragments_answered"),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor),
-                ),
-                const SizedBox(height: 24),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: _isDark ? Colors.white : const Color(0xFF0F172A),
-                          side: BorderSide(color: _isDark ? Colors.white24 : Colors.black26),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        ),
-                        onPressed: () => ctx.pop(),
-                        child: Text(
-                          AppHelper.translate("review"),
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: _isDark ? Colors.white70 : const Color(0xFF0F172A),
-                          ),
-                        ),
+                  const SizedBox(width: 12),
+                  InkWell(
+                    onTap: () {
+                      dialogCtx.pop();
+                      controller.openScannerForEndToken(onInvalidToken: _showSubmitWarningDialog);
+                    },
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: _primarySoft,
+                        borderRadius: BorderRadius.circular(12),
                       ),
+                      child: const Icon(Icons.qr_code_scanner, color: Colors.white, size: 24),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: _primarySoft,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        ),
-                        onPressed: () {
-                          ctx.pop();
-                          controller.stopProctoring();
-                          controller.submitExam(context: context);
-                        },
-                        child: Text(
-                          AppHelper.translate("confirm_upper"),
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+        actionsPadding: const EdgeInsets.all(20),
+        actions: [
+          TextButton(
+            onPressed: () => dialogCtx.pop(),
+            child: Text(
+              "Review",
+              style: TextStyle(color: _isDark ? Colors.grey.shade400 : Colors.grey.shade600, fontWeight: FontWeight.bold),
             ),
           ),
-        ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF10B981),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            onPressed: () => controller.confirmSubmitWithToken(tokenController.text, dialogCtx),
+            child: const Text("Confirm"),
+          ),
+        ],
       ),
     );
+
+    controller.submitAlertDialogOpen.value = false;
+    tokenController.dispose();
   }
 }

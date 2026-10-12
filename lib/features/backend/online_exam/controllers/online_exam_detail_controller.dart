@@ -13,6 +13,7 @@ import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+import 'package:universal_platform/universal_platform.dart'; // 🔹 IMPORT UNIVERSAL PLATFORM
 
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/controller/user_controller.dart';
@@ -313,7 +314,9 @@ class OnlineExamDetailController extends GetxController {
   Future<void> startExam(BuildContext context, String classroomId, {String? examResultId, String? enteredToken}) async {
     final validToken = exam.value?.startToken;
     final requiresToken = validToken != null && validToken.isNotEmpty;
-    final requiresFaceAuth = exam.value?.needsFaceVerification ?? false;
+
+    // 🔹 PERBAIKAN: Wajibkan Face Auth HANYA jika dijalankan di Mobile
+    final requiresFaceAuth = (exam.value?.needsFaceVerification ?? false) && (UniversalPlatform.isAndroid || UniversalPlatform.isIOS);
 
     if (requiresToken) {
       if (enteredToken == null || enteredToken != validToken) {

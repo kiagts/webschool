@@ -2,26 +2,30 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:universal_platform/universal_platform.dart'; // 🔹 IMPORT UNIVERSAL PLATFORM
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/features/backend/face_recognition/views/face_verification_view.dart';
 import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_stage_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_team_model.dart';
 import 'package:skulhub/models/marketplace/competition/public_competition_model.dart';
 import 'package:skulhub/models/marketplace/competition/stage_room_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_stage_result_model.dart';
+import 'package:skulhub/models/user/user_face_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/features/backend/explore/competition/views/competition_player_screen.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/app_service.dart';
+import 'package:skulhub/utils/ui/app_snackbar.dart';
 
-// 🔹 Ditambahkan stagePendingAdmin dan stageFinishedAdmin[cite: 11]
 enum StageAccessStatus {
   notLoggedIn,
   notRegistered,
@@ -98,6 +102,9 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
   bool _isResolvingRoom = false;
   bool _isNavigatingToExam = false;
 
+  // Variabel untuk menampung URL Face Verification
+  String? _verifiedFaceProofUrl;
+
   ParticipantTeamModel? get currentStageTeam {
     return currentParticipant.value?.assignedTeams?.firstWhereOrNull((t) => t.stageId == stageId);
   }
@@ -121,7 +128,6 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
     return false;
   }
 
-  /// 🔹 Evaluasi hak akses komprehensif
   StageAccessStatus get stageAccessStatus {
     final currentUserId = userId;
     if (currentUserId == null || currentUserId.isEmpty) {
@@ -140,7 +146,6 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
       return StageAccessStatus.globallyEliminated;
     }
 
-    // 🔥 Pengecekan Status Manual Admin dari Stage Model[cite: 11]
     final currentStage = stage.value;
     if (currentStage != null) {
       if (currentStage.status == StageStatus.pending) {
@@ -873,7 +878,20 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
     }
   }
 
-  Future<void> startExecution(BuildContext context) async {
+  Future<String?> _uploadFaceProof(Uint8List bytes, String participantId) async {
+    try {
+      final fileName = 'face_verif_${participantId}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final ref = FirebaseStorage.instance.ref().child('competition_proofs/$competitionId/$stageId/$fileName');
+
+      final uploadTask = await ref.putData(bytes, SettableMetadata(contentType: 'image/jpeg'));
+      return await uploadTask.ref.getDownloadURL();
+    } catch (e) {
+      debugPrint("Gagal mengunggah bukti wajah: $e");
+      return null;
+    }
+  }
+
+  Future<void> startExecution(BuildContext context, {String? enteredToken}) async {
     if (isStarting.value) return;
 
     if (!canInteractWithStage) {
@@ -904,6 +922,102 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
       final participant = currentParticipant.value!;
       final currentStage = stage.value!;
 
+      // 🔹 PENGECEKAN PLATFORM PADA LEVEL CONTROLLER
+      bool isSupported = true;
+      final platforms = currentStage.supportedPlatforms;
+      if (platforms != null && platforms.isNotEmpty) {
+        isSupported = false;
+        for (String p in platforms) {
+          String platform = p.toLowerCase();
+          if (platform.contains('web') && UniversalPlatform.isWeb) isSupported = true;
+          if (platform.contains('android') && UniversalPlatform.isAndroid) isSupported = true;
+          if ((platform.contains('ios') || platform.contains('apple')) && UniversalPlatform.isIOS) isSupported = true;
+          if (platform.contains('windows') && UniversalPlatform.isWindows) isSupported = true;
+          if (platform.contains('macos') && UniversalPlatform.isMacOS) isSupported = true;
+          if (platform.contains('linux') && UniversalPlatform.isLinux) isSupported = true;
+        }
+      }
+
+      if (!isSupported) {
+        _showWarning(context, AppHelper.translate("access_denied"), "Perangkat atau sistem operasi yang Anda gunakan tidak diizinkan untuk menjalankan misi ini.");
+        isStarting.value = false;
+        return;
+      }
+
+      final existingLog = participant.stageLogs?.firstWhereOrNull((log) => log.stageId == stageId);
+      final bool isReady = existingLog?.status == ParticipantStageStatus.ready;
+
+      final validToken = currentStage.startToken;
+      final requiresToken = validToken != null && validToken.isNotEmpty;
+
+      if (requiresToken && !isReady) {
+        if (enteredToken == null || enteredToken != validToken) {
+          AppSnackbar.error(context, 'Token atau QR Code tidak valid.');
+          isStarting.value = false;
+          return;
+        }
+      }
+
+      _verifiedFaceProofUrl = null;
+
+      // 🔹 PERBAIKAN: Wajibkan Face Auth HANYA jika dijalankan di Mobile (Android/iOS)
+      final requiresFaceAuth = (currentStage.needsFaceVerification ?? false) && (UniversalPlatform.isAndroid || UniversalPlatform.isIOS);
+
+      if (requiresFaceAuth) {
+        final currentUser = userController.userData.value;
+        if (currentUser == null || currentUser.id == null) {
+          isStarting.value = false;
+          return;
+        }
+
+        try {
+          final faceDoc = await dbRefs.userFacesRef.doc(currentUser.id).get();
+
+          if (!faceDoc.exists) {
+            AppSnackbar.error(context, "Data wajah Anda belum terdaftar. Silakan rekam wajah di menu Profil terlebih dahulu.");
+            isStarting.value = false;
+            return;
+          }
+
+          final faceData = UserFaceModel.fromFirestore(faceDoc);
+          final List<double>? userEmbedding = faceData.embedding;
+
+          if (userEmbedding == null || userEmbedding.isEmpty) {
+            AppSnackbar.error(context, "Data vektor wajah tidak valid. Silakan rekam ulang wajah di menu Profil.");
+            isStarting.value = false;
+            return;
+          }
+
+          final verifResult = await AppRoutes.pushScreen<Map<String, dynamic>>(
+            context: context,
+            child: FaceVerificationView(referenceEmbedding: userEmbedding),
+          );
+
+          if (verifResult == null || verifResult['isMatch'] != true) {
+            AppSnackbar.error(context, "Verifikasi wajah gagal atau dibatalkan.");
+            isStarting.value = false;
+            return;
+          }
+
+          final Uint8List? imageBytes = verifResult['imageBytes'];
+          if (imageBytes != null) {
+            AppSnackbar.info(context, "Verifikasi sukses. Mengunggah bukti...");
+            _verifiedFaceProofUrl = await _uploadFaceProof(imageBytes, currentUser.id!);
+
+            if (_verifiedFaceProofUrl == null) {
+              AppSnackbar.error(context, "Gagal mengunggah bukti keamanan, silakan coba lagi.");
+              isStarting.value = false;
+              return;
+            }
+          }
+        } catch (e) {
+          debugPrint("Error fetching face data: $e");
+          AppSnackbar.error(context, "Terjadi kesalahan saat memuat data biometrik.");
+          isStarting.value = false;
+          return;
+        }
+      }
+
       final currentRoomId = fullCurrentRoom.value?.id;
       final currentTeam = currentStageTeam;
 
@@ -932,14 +1046,14 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
 
       if (start != null && now.isBefore(start)) {
         _showWarning(context, AppHelper.translate('mission_restricted'), AppHelper.translate('mission_terminal_not_authorized_to_open'));
+        isStarting.value = false;
         return;
       }
       if (end != null && now.isAfter(end)) {
         _showWarning(context, AppHelper.translate('mission_expired'), AppHelper.translate('operation_time_window_closed'));
+        isStarting.value = false;
         return;
       }
-
-      final existingLog = participant.stageLogs?.firstWhereOrNull((log) => log.stageId == stageId);
 
       if (existingLog != null && existingLog.status == ParticipantStageStatus.in_progress) {
         final resultDocExists = currentStageResult.value != null;
@@ -1003,6 +1117,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
             targetRoomIdToJoin = dbRefs.publicStageRoomRef(competitionId, stageId).doc().id;
           } else {
             _showWarning(context, AppHelper.translate('arena_full'), AppHelper.translate('max_arena_capacity_reached_wait_next_round', args: [maxRooms.toString()]));
+            isStarting.value = false;
             return;
           }
         }
@@ -1012,6 +1127,7 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
         if (currentStage.teamAssignmentMethod == TeamAssignmentMethod.self_select) {
           if (currentTeam == null || currentTeam.teamId == null || currentTeam.teamId!.isEmpty) {
             _showWarning(context, AppHelper.translate('deployment_blocked'), AppHelper.translate('mission_requires_squad_formation'));
+            isStarting.value = false;
             return;
           }
         } else {
@@ -1967,13 +2083,18 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
             'isPaused': false,
             'totalMark': 0.0,
             'isPassed': false,
+            if (_verifiedFaceProofUrl != null) 'faceVerificationUrls': [_verifiedFaceProofUrl],
           });
         } else {
           final resultModel = CompetitionStageResultModel.fromFirestore(resultSnap);
           final currentResultStatus = resultModel.status;
 
           if (currentResultStatus != StageResultStatus.submitted && currentResultStatus != StageResultStatus.auto_submitted && currentResultStatus != StageResultStatus.suspended) {
-            transaction.update(resultDocRef, {'status': 'playing', 'isPaused': false});
+            Map<String, dynamic> updateData = {'status': 'playing', 'isPaused': false};
+            if (_verifiedFaceProofUrl != null) {
+              updateData['faceVerificationUrls'] = FieldValue.arrayUnion([_verifiedFaceProofUrl]);
+            }
+            transaction.update(resultDocRef, updateData);
           }
         }
 
@@ -2063,4 +2184,153 @@ class CompetitionStageDetailController extends GetxController with WidgetsBindin
       ),
     );
   }
+}
+
+class _SliverAppBarDelegate extends SliverPersistentHeaderDelegate {
+  _SliverAppBarDelegate(this._tabBar, this.backgroundColor);
+  final TabBar _tabBar;
+  final Color backgroundColor;
+
+  @override
+  double get minExtent => _tabBar.preferredSize.height;
+  @override
+  double get maxExtent => _tabBar.preferredSize.height;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    return Container(color: backgroundColor, child: _tabBar);
+  }
+
+  @override
+  bool shouldRebuild(_SliverAppBarDelegate oldDelegate) => false;
+}
+
+class _QuickMenuData {
+  final String title;
+  final IconData icon;
+  final Color color;
+  final String infoTitle;
+  final String infoDesc;
+  _QuickMenuData({required this.title, required this.icon, required this.color, required this.infoTitle, required this.infoDesc});
+}
+
+class _ArenaVSPainter extends CustomPainter {
+  final Color color;
+  final bool isDark;
+
+  _ArenaVSPainter({required this.color, required this.isDark});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color.withOpacity(0.05)
+      ..style = PaintingStyle.fill;
+
+    final path = Path();
+    const double cut = 16.0;
+
+    path.moveTo(cut, 0);
+    path.lineTo(size.width, 0);
+    path.lineTo(size.width, size.height - cut);
+    path.lineTo(size.width - cut, size.height);
+    path.lineTo(0, size.height);
+    path.lineTo(0, cut);
+    path.close();
+
+    canvas.drawPath(path, paint);
+
+    final borderPaint = Paint()
+      ..color = color.withOpacity(0.3)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+
+    canvas.drawPath(path, borderPaint);
+
+    final accentPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0;
+
+    canvas.drawLine(const Offset(cut, 0), const Offset(cut + 30, 0), accentPaint);
+    canvas.drawLine(Offset(size.width - cut, size.height), Offset(size.width - cut - 30, size.height), accentPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _ResultCardBackgroundPainter extends CustomPainter {
+  final Color color;
+  final bool isDark;
+  final Color cardBg;
+  final Color borderColor;
+  _ResultCardBackgroundPainter({required this.color, required this.isDark, required this.cardBg, required this.borderColor});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Paint basePaint = Paint()
+      ..color = cardBg
+      ..style = PaintingStyle.fill;
+    final RRect rrect = RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, size.width, size.height), const Radius.circular(16));
+    canvas.drawRRect(rrect, basePaint);
+
+    final Paint fillPaint = Paint()
+      ..color = color.withOpacity(0.05)
+      ..style = PaintingStyle.fill;
+    canvas.drawRRect(rrect, fillPaint);
+
+    final borderP = Paint()
+      ..color = borderColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+    canvas.drawRRect(rrect, borderP);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _ModernSoftCardPainter extends CustomPainter {
+  final Color accentColor;
+  final Color bgColor;
+  final Color borderColor;
+  final bool isDark;
+
+  _ModernSoftCardPainter({
+    required this.accentColor,
+    required this.bgColor,
+    required this.borderColor,
+    required this.isDark,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const radius = Radius.circular(12);
+    final RRect rrect = RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, size.width, size.height), radius);
+
+    final bgPaint = Paint()
+      ..color = bgColor
+      ..style = PaintingStyle.fill;
+    canvas.drawRRect(rrect, bgPaint);
+
+    final borderPaint = Paint()
+      ..color = borderColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+    canvas.drawRRect(rrect, borderPaint);
+
+    final RRect accentRRect = RRect.fromRectAndCorners(
+      Rect.fromLTWH(0, 16, 4, size.height - 32),
+      topRight: const Radius.circular(4),
+      bottomRight: const Radius.circular(4),
+    );
+
+    final accentFill = Paint()
+      ..color = accentColor
+      ..style = PaintingStyle.fill;
+    canvas.drawRRect(accentRRect, accentFill);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

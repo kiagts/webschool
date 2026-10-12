@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:intl/intl.dart';
+import 'package:universal_platform/universal_platform.dart'; // 🔹 IMPORT UNIVERSAL PLATFORM
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/config/themes/app_theme.dart';
@@ -59,6 +61,64 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
     _tabController.dispose();
     Get.delete<CompetitionStageDetailController>(tag: widget.stageId);
     super.dispose();
+  }
+
+  // 🔹 FUNGSI DETEKSI PLATFORM SAAT INI
+  bool _isPlatformSupported(List<String>? supportedPlatforms) {
+    if (supportedPlatforms == null || supportedPlatforms.isEmpty) return true;
+
+    for (String p in supportedPlatforms) {
+      String platform = p.toLowerCase();
+      if (platform.contains('web') && UniversalPlatform.isWeb) return true;
+      if (platform.contains('android') && UniversalPlatform.isAndroid) return true;
+      if ((platform.contains('ios') || platform.contains('apple')) && UniversalPlatform.isIOS) return true;
+      if (platform.contains('windows') && UniversalPlatform.isWindows) return true;
+      if (platform.contains('macos') && UniversalPlatform.isMacOS) return true;
+      if (platform.contains('linux') && UniversalPlatform.isLinux) return true;
+    }
+    return false;
+  }
+
+  // 🔹 BUILDER CHIP PLATFORM
+  Widget _buildPlatformChip(BuildContext context, String platform) {
+    IconData icon;
+    switch (platform.toLowerCase()) {
+      case 'web':
+        icon = Icons.web;
+        break;
+      case 'android':
+        icon = Icons.android;
+        break;
+      case 'ios':
+      case 'apple':
+        icon = Icons.apple;
+        break;
+      case 'windows':
+        icon = Remix.windows_fill;
+        break;
+      default:
+        icon = Remix.device_line;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: _isDark ? const Color(0xFF27272A) : const Color(0xFFF9FAFB),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: _borderColor),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: _textMain.withOpacity(0.7)),
+          const SizedBox(width: 6),
+          Text(
+            platform,
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: _textMain),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showFuturisticInfoDialog(String title, String content, IconData icon, Color neonColor) {
@@ -158,6 +218,140 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
           child: Icon(Remix.information_line, size: 16, color: Theme.of(context).primaryColor.withOpacity(0.8)),
         ),
       ],
+    );
+  }
+
+  void _openBarcodeScanner(BuildContext context) async {
+    final MobileScannerController scannerController = MobileScannerController(
+      detectionSpeed: DetectionSpeed.noDuplicates,
+      facing: CameraFacing.back,
+    );
+
+    String? result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (scannerContext) => Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(
+            title: Text(AppHelper.translate("scan_qr_code"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+            backgroundColor: Colors.transparent,
+            foregroundColor: Colors.white,
+            elevation: 0,
+            leading: IconButton(
+              icon: const Icon(Icons.close, color: Colors.white),
+              onPressed: () => Navigator.pop(scannerContext),
+            ),
+          ),
+          extendBodyBehindAppBar: true,
+          body: Stack(
+            children: [
+              MobileScanner(
+                controller: scannerController,
+                onDetect: (capture) {
+                  if (capture.barcodes.isNotEmpty && capture.barcodes.first.rawValue != null) {
+                    Navigator.pop(scannerContext, capture.barcodes.first.rawValue!);
+                  }
+                },
+              ),
+              Center(
+                child: Container(
+                  width: 250,
+                  height: 250,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.8), width: 4),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Center(
+                    child: Text(
+                      AppHelper.translate("point_qr_here"),
+                      style: TextStyle(color: Colors.white.withOpacity(0.7), fontWeight: FontWeight.w600, fontSize: 13),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                bottom: 40,
+                left: 0,
+                right: 0,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.flash_on, color: Colors.white, size: 28),
+                      onPressed: () => scannerController.toggleTorch(),
+                    ),
+                    const SizedBox(width: 40),
+                    IconButton(
+                      icon: const Icon(Icons.flip_camera_ios, color: Colors.white, size: 28),
+                      onPressed: () => scannerController.switchCamera(),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    scannerController.dispose();
+    if (result != null && result.isNotEmpty) {
+      if (!context.mounted) return;
+      controller.startExecution(context, enteredToken: result);
+    }
+  }
+
+  void _openManualEntry(BuildContext context) {
+    final TextEditingController tokenController = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text(AppHelper.translate("exam_token"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+          content: SizedBox(
+            height: 45,
+            child: TextField(
+              controller: tokenController,
+              textAlignVertical: TextAlignVertical.center,
+              style: const TextStyle(fontSize: 13),
+              decoration: InputDecoration(
+                hintText: 'Masukkan token misi...',
+                hintStyle: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+                filled: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
+                fillColor: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.5),
+                prefixIcon: const Icon(Remix.key_2_fill, size: 18),
+              ),
+            ),
+          ),
+          actionsPadding: const EdgeInsets.all(16),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              style: TextButton.styleFrom(minimumSize: const Size(80, 45)),
+              child: Text(AppHelper.translate("cancel_id"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).primaryColor,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                elevation: 0,
+                minimumSize: const Size(100, 45),
+              ),
+              onPressed: () {
+                final code = tokenController.text.trim();
+                if (code.isNotEmpty) {
+                  Navigator.pop(dialogContext);
+                  controller.startExecution(context, enteredToken: code);
+                }
+              },
+              child: Text(AppHelper.translate("send_id"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -442,6 +636,31 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
               stage.description ?? 'Awaiting protocol assignment. Standby.',
               style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8), height: 1.6),
             ),
+          ),
+
+          // 🔹 TAMPILAN SUPPORTED PLATFORMS
+          const SizedBox(height: 24),
+          Text(
+            'SUPPORTED PLATFORMS',
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.grey.shade500, letterSpacing: 1.2),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: (stage.supportedPlatforms ?? ['web', 'android', 'ios', 'windows'])
+                .map<String>((p) {
+                  final lower = p.toString().toLowerCase();
+                  if (lower.contains('web')) return 'Web';
+                  if (lower.contains('android')) return 'Android';
+                  if (lower.contains('ios') || lower.contains('apple')) return 'iOS';
+                  if (lower.contains('windows')) return 'Windows';
+                  return p.toString();
+                })
+                .toSet()
+                .where((String p) => p.isNotEmpty)
+                .map<Widget>((p) => _buildPlatformChip(context, p))
+                .toList(),
           ),
 
           const SizedBox(height: 32),
@@ -1197,7 +1416,6 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
     );
   }
 
-  /// 🔹 Panel status misi yang mengevaluasi hak akses[cite: 12]
   Widget _buildMissionStatusPanel() {
     return Obx(() {
       final status = controller.stageAccessStatus;
@@ -1207,6 +1425,16 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
 
       if (controller.isStarting.value) {
         return const LoadingAnimationWidget();
+      }
+
+      // 🔹 PENGECEKAN PLATFORM PADA LEVEL UI
+      if (!_isPlatformSupported(currentStage?.supportedPlatforms)) {
+        return _buildWarningCard(
+          title: 'Platform Restricted',
+          message: 'Perangkat atau sistem operasi yang Anda gunakan saat ini tidak didukung untuk menjalankan misi ini.',
+          color: AppTheme.red,
+          icon: Remix.macbook_line,
+        );
       }
 
       switch (status) {
@@ -1253,7 +1481,6 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
             icon: Remix.prohibited_line,
           );
 
-        // 🔥 TAMBAHAN UI UNTUK STATUS PENDING (ADMIN)[cite: 12]
         case StageAccessStatus.stagePendingAdmin:
           return _buildWarningCard(
             title: 'Standby: Pending Authorization',
@@ -1262,7 +1489,6 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
             icon: Remix.lock_line,
           );
 
-        // 🔥 TAMBAHAN UI UNTUK STATUS FINISHED (ADMIN)[cite: 12]
         case StageAccessStatus.stageFinishedAdmin:
           return _buildWarningCard(
             title: 'Mission Closed',
@@ -1618,11 +1844,9 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
               shape: BoxShape.circle,
               color: _cardBg,
               border: Border.all(color: isMe ? primaryColor : _borderColor),
-              image: (p.avatarUrl != null && p.avatarUrl!.isNotEmpty)
-                  ? DecorationImage(image: NetworkImage(p.avatarUrl!)) // Memperbaiki kurung tutup yang kurang
-                  : null,
-            ), // Menutup BoxDecoration di sini
-            child: (p.avatarUrl == null || p.avatarUrl!.isEmpty) ? Icon(Remix.user_smile_line, size: 12, color: Theme.of(context).disabledColor) : null, // Memindahkan child agar sejajar dengan width/height/decoration di dalam Container
+              image: (p.avatarUrl != null && p.avatarUrl!.isNotEmpty) ? DecorationImage(image: NetworkImage(p.avatarUrl!)) : null,
+            ),
+            child: (p.avatarUrl == null || p.avatarUrl!.isEmpty) ? Icon(Remix.user_smile_line, size: 12, color: Theme.of(context).disabledColor) : null,
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -1713,6 +1937,8 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
     final bool isResume = logStatus == ParticipantStageStatus.in_progress;
     final bool isReady = logStatus == ParticipantStageStatus.ready;
 
+    final bool requiresToken = currentStage?.startToken != null && currentStage!.startToken!.trim().isNotEmpty;
+
     String btnText = 'Start Deployment';
     IconData btnIcon = Remix.play_fill;
 
@@ -1722,6 +1948,54 @@ class _CompetitionStageDetailScreenState extends State<CompetitionStageDetailScr
     } else if (isReady) {
       btnText = (currentStage?.isMultiplayer == true) ? 'Open Arena Radar' : 'Open Sync Radar';
       btnIcon = Remix.radar_line;
+    }
+
+    if (requiresToken && !isReady) {
+      return Row(
+        children: [
+          Expanded(
+            child: Container(
+              height: 48,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: [BoxShadow(color: primaryColor.withOpacity(0.2), blurRadius: 15, offset: const Offset(0, 5))],
+              ),
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: primaryColor.withOpacity(0.1),
+                  foregroundColor: primaryColor,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: () => _openManualEntry(context),
+                icon: const Icon(Remix.key_fill, size: 18),
+                label: const Text("Token Manual", style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Container(
+              height: 48,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: [BoxShadow(color: AppTheme.orange.withOpacity(0.2), blurRadius: 15, offset: const Offset(0, 5))],
+              ),
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.orange,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: () => _openBarcodeScanner(context),
+                icon: const Icon(Remix.qr_scan_2_line, size: 18),
+                label: const Text("Scan QR", style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              ),
+            ),
+          ),
+        ],
+      );
     }
 
     return Container(

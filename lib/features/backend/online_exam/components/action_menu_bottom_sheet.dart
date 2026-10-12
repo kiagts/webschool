@@ -34,6 +34,9 @@ class ActionMenuBottomSheet {
     // 🔹 Cek apakah ujian membutuhkan verifikasi wajah dari controller
     final bool needsFaceVerification = controller.exam.value?.needsFaceVerification ?? false;
 
+    // 🔹 Cek apakah device sedang terkunci pada sesi tertentu
+    final bool isDeviceLocked = liveData.isLogin == true && liveData.deviceId != null;
+
     showModalBottomSheet(
       context: context,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -66,6 +69,59 @@ class ActionMenuBottomSheet {
                 ),
 
                 const SizedBox(height: 24),
+
+                // =====================================
+                // 🔹 MENU BARU: INFO & RESET PERANGKAT
+                // =====================================
+                if (liveData.deviceInfo != null && liveData.deviceInfo!.isNotEmpty) ...[
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).cardColor,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.blue.withOpacity(0.3)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(EvaIcons.smartphoneOutline, size: 20, color: Colors.blue),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                "Perangkat Ujian",
+                                style: TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.w600),
+                              ),
+                              Text(liveData.deviceInfo!, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                            ],
+                          ),
+                        ),
+                        if (isDeviceLocked && canManageTech)
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              backgroundColor: Colors.blue.withOpacity(0.1),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            onPressed: () {
+                              Navigator.pop(bottomContext);
+                              _confirmAction(
+                                context,
+                                "Reset Sesi Perangkat",
+                                "Apakah Anda yakin ingin melepas kaitan perangkat ini? Siswa akan diizinkan masuk kembali menggunakan perangkat yang berbeda.",
+                                Colors.blue,
+                                () => controller.resetStudentDevice(context, liveData.id), // Pastikan method ini ada di controller Anda
+                              );
+                            },
+                            child: const Text("Reset Login", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                          )
+                        else if (!isDeviceLocked)
+                          const Text("Akses Terbuka", style: TextStyle(fontSize: 10, color: Colors.grey)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
 
                 // 1. SEMUA BISA: KIRIM PESAN & LIHAT LOG
                 if ((liveData.suspiciousAttempts + liveData.aiSuspiciousAttempts) > 0 || liveData.violationLogs.isNotEmpty) ...[
@@ -592,7 +648,7 @@ class ActionMenuBottomSheet {
     );
   }
 
-  // 🔹 WIDGET BARU: MENAMPILKAN LOG FOTO VERIFIKASI WAJAH
+  // 🔹 MENAMPILKAN LOG FOTO VERIFIKASI WAJAH
   static void _showFaceVerificationLogs(BuildContext context, UserModel student, ExamResultModel liveData) {
     showModalBottomSheet(
       context: context,

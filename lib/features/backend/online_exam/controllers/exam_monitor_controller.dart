@@ -40,7 +40,7 @@ class ExamMonitorController extends GetxController {
 
   // --- TIME CALIBRATION (Anti-Lag & Anti-Cheat) ---
   Duration _timeOffset = Duration.zero;
-  bool _isTimeCalibrated = false; // Akan kita gunakan untuk mencegah redundant call
+  bool _isTimeCalibrated = false;
 
   DateTime get trueTimeNowUtc => DateTime.now().toUtc().add(_timeOffset);
 
@@ -83,7 +83,6 @@ class ExamMonitorController extends GetxController {
   }
 
   Future<void> _calibrateTime() async {
-    // FIX WARNING: Menggunakan variabel ini agar jika sudah kalibrasi, tidak dipanggil ulang
     if (_isTimeCalibrated) return;
 
     try {
@@ -173,6 +172,28 @@ class ExamMonitorController extends GetxController {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
     );
+  }
+
+  // =====================================
+  // 🔹 FUNGSI BARU: RESET DEVICE / LOGIN
+  // =====================================
+  Future<void> resetStudentDevice(BuildContext context, String resultId) async {
+    try {
+      await dbRefs.examResultsRef.doc(resultId).update({
+        'deviceId': null,
+        'deviceInfo': null,
+        'isLogin': false,
+      });
+
+      if (context.mounted) {
+        showSnackBar(context, "Sesi login perangkat berhasil di-reset.");
+      }
+    } catch (e) {
+      debugPrint('Failed to reset device session: $e');
+      if (context.mounted) {
+        showSnackBar(context, "Gagal me-reset sesi perangkat: $e", isError: true);
+      }
+    }
   }
 
   // --- ACTIONS: MESSAGING ---
@@ -271,7 +292,6 @@ class ExamMonitorController extends GetxController {
         isScheduleEnded = true;
       }
 
-      // Validasi ketat di Backend
       if (!isAdmin) {
         if (!hasTechnicalRights(classId)) {
           showSnackBar(context, AppHelper.translate("no_technical_access_in_class"), isError: true);
@@ -310,7 +330,6 @@ class ExamMonitorController extends GetxController {
         isScheduleEnded = true;
       }
 
-      // Validasi ketat di Backend
       if (!isAdmin) {
         if (!hasTechnicalRights(classId)) {
           showSnackBar(context, AppHelper.translate("no_technical_access_in_class"), isError: true);
@@ -458,7 +477,6 @@ class ExamMonitorController extends GetxController {
 
       final examResult = ExamResultModel.fromFirestore(resultDoc);
 
-      // Menggunakan trueTimeNowUtc
       final now = trueTimeNowUtc;
       final spentTime = now.difference((examResult.startAt ?? Timestamp.now()).toDate().toUtc()).inSeconds;
 

@@ -316,9 +316,9 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       try {
         final faceDoc = await dbRefs.userFacesRef.doc(user.value?.id).get();
         if (faceDoc.exists) {
-          final rawData = faceDoc.data() as Map<String, dynamic>;
-          if (rawData['embedding'] != null) {
-            referenceEmbedding = List<double>.from(rawData['embedding']);
+          final faceData = UserFaceModel.fromFirestore(faceDoc);
+          if (faceData.embedding != null && faceData.embedding!.isNotEmpty) {
+            referenceEmbedding = faceData.embedding!;
           }
         }
       } catch (e) {

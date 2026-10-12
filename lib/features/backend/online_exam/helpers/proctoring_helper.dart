@@ -600,7 +600,7 @@ class ProctoringHelper {
         ),
       );
 
-      if (response.success && response.similarityScore >= 0.60) {
+      if (response.success && response.similarityScore >= 0.50) {
         if (trackingId != null) {
           _verifiedTrackingId = trackingId;
         }
@@ -615,7 +615,7 @@ class ProctoringHelper {
         _failedMatchCount++;
         debugPrint("⚠️ Wajah tidak cocok! (Percobaan $_failedMatchCount/5)");
 
-        if (_failedMatchCount >= 5) {
+        if (_failedMatchCount >= 25) {
           _failedMatchCount = 0;
           await _triggerViolation(
             "UNAUTHORIZED_PERSON",

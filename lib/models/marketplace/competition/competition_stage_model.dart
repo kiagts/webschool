@@ -1,14 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:skulhub/utils/helpers/enum_helper.dart';
 
-// 🔹 Enum Status Stage (Baru)
 enum StageStatus {
   pending,
   active,
   finished,
 }
 
-// 🔹 Enum Aturan Kriteria Kelulusan Stage
 enum PassingCriteriaType {
   global_score,
   global_quota,
@@ -18,21 +16,18 @@ enum PassingCriteriaType {
   final_winner,
 }
 
-// 🔹 Enum Metode Perhitungan Skor Tim
 enum TeamScoringMethod {
   average,
   sum,
   highest,
 }
 
-// 🔹 Enum Pembagian Anggota Tim
 enum TeamAssignmentMethod {
   auto,
   self_select,
   admin_assigned,
 }
 
-// 🔹 Enum Pembagian Peserta ke Ruangan (Room)
 enum RoomAssignmentMethod {
   auto,
   self_select,
@@ -48,12 +43,8 @@ class CompetitionStageModel {
   final String? imageUrl;
   final String? referenceId;
 
-  // 🔹 Status Kontrol Admin
   final StageStatus? status;
-
-  // 🔹 Tipe Enum untuk Kriteria Kelulusan
   final PassingCriteriaType? passingCriteriaType;
-
   final int? passingQuota;
   final double? minimumScore;
   final Timestamp? startDate;
@@ -62,6 +53,10 @@ class CompetitionStageModel {
   // Entry Rules
   final bool? requirePreviousStage;
   final String? prerequisiteStageId;
+
+  // Token Ujian
+  final String? startToken;
+  final String? endToken;
 
   // Exam Settings
   final int? numberOfQuestion;
@@ -75,13 +70,18 @@ class CompetitionStageModel {
   final bool? enableAiObjectDetection;
   final int? aiObjectTolerance;
 
+  // Verifikasi Wajah Awal
+  final bool? needsFaceVerification;
+
+  // 🔹 TAMBAHAN BARU: Allowed Platform
+  final List<String>? supportedPlatforms;
+
   // ==========================================
   // KONFIGURASI TIM / REGU
   // ==========================================
   final bool? isTeamBased;
   final int? teamSize;
 
-  // 🔹 Tipe Enum untuk Konfigurasi Tim
   final TeamScoringMethod? teamScoringMethod;
   final TeamAssignmentMethod? teamAssignmentMethod;
 
@@ -93,7 +93,6 @@ class CompetitionStageModel {
   final int? roomCapacity;
   final int? numberOfRooms;
 
-  // 🔹 Tipe Enum untuk Matchmaking Room
   final RoomAssignmentMethod? roomAssignmentMethod;
 
   CompetitionStageModel({
@@ -104,7 +103,7 @@ class CompetitionStageModel {
     this.description,
     this.imageUrl,
     this.referenceId,
-    this.status = StageStatus.pending, // 🔥 Default Status
+    this.status = StageStatus.pending,
     this.passingCriteriaType = PassingCriteriaType.global_score,
     this.passingQuota,
     this.minimumScore,
@@ -112,6 +111,8 @@ class CompetitionStageModel {
     this.endDate,
     this.requirePreviousStage = true,
     this.prerequisiteStageId,
+    this.startToken,
+    this.endToken,
     this.numberOfQuestion,
     this.questionIds,
     this.durationMinutes,
@@ -120,6 +121,8 @@ class CompetitionStageModel {
     this.suspiciousTolerance,
     this.enableAiObjectDetection = false,
     this.aiObjectTolerance,
+    this.needsFaceVerification = false,
+    this.supportedPlatforms = const ['web', 'android', 'ios', 'windows'], // Bawaan default
     this.isTeamBased = false,
     this.teamSize,
     this.teamScoringMethod,
@@ -153,7 +156,7 @@ class CompetitionStageModel {
       imageUrl: data['image_url'] as String?,
       referenceId: data['reference_id'] as String?,
 
-      status: stageStatusEnum(data['status'] as String?) ?? StageStatus.pending, // 🔥 Parse status
+      status: stageStatusEnum(data['status'] as String?) ?? StageStatus.pending,
       passingCriteriaType: passingCriteriaTypeEnum(data['passing_criteria_type'] as String?) ?? PassingCriteriaType.global_score,
 
       passingQuota: data['passing_quota'] as int?,
@@ -162,6 +165,9 @@ class CompetitionStageModel {
       endDate: safeTimestamp(data['end_date']),
       requirePreviousStage: data['require_previous_stage'] as bool? ?? true,
       prerequisiteStageId: data['prerequisite_stage_id'] as String?,
+      startToken: data['start_token'] as String?,
+      endToken: data['end_token'] as String?,
+
       numberOfQuestion: data['number_of_question'] as int?,
       questionIds: (data['question_ids'] as List?)?.map((e) => e.toString()).toList(),
       durationMinutes: data['duration_minutes'] as int?,
@@ -171,6 +177,11 @@ class CompetitionStageModel {
       suspiciousTolerance: data['suspicious_tolerance'] as int?,
       enableAiObjectDetection: data['enable_ai_object_detection'] as bool? ?? false,
       aiObjectTolerance: data['ai_object_tolerance'] as int?,
+      needsFaceVerification: data['needs_face_verification'] as bool? ?? false,
+
+      // 🔹 Menerapkan parsing List Platform dari Firestore
+      supportedPlatforms: List<String>.from(data['supported_platforms'] ?? ['web', 'android', 'ios', 'windows']).map((e) => e.toLowerCase()).toList(),
+
       isTeamBased: data['is_team_based'] as bool? ?? false,
       teamSize: data['team_size'] as int?,
 
@@ -195,7 +206,7 @@ class CompetitionStageModel {
       'image_url': imageUrl,
       'reference_id': referenceId,
 
-      'status': stageStatusString(status), // 🔥 Simpan status
+      'status': stageStatusString(status),
       'passing_criteria_type': passingCriteriaTypeString(passingCriteriaType),
 
       'passing_quota': passingQuota,
@@ -204,6 +215,8 @@ class CompetitionStageModel {
       'end_date': endDate,
       'require_previous_stage': requirePreviousStage,
       'prerequisite_stage_id': prerequisiteStageId,
+      'start_token': startToken,
+      'end_token': endToken,
       'number_of_question': numberOfQuestion,
       'question_ids': questionIds,
       'duration_minutes': durationMinutes,
@@ -213,6 +226,9 @@ class CompetitionStageModel {
       'suspicious_tolerance': suspiciousTolerance,
       'enable_ai_object_detection': enableAiObjectDetection,
       'ai_object_tolerance': aiObjectTolerance,
+      'needs_face_verification': needsFaceVerification,
+      'supported_platforms': supportedPlatforms, // 🔹 Push ke Firestore
+
       'is_team_based': isTeamBased,
       'team_size': teamSize,
 
@@ -238,7 +254,7 @@ class CompetitionStageModel {
     String? description,
     String? imageUrl,
     String? referenceId,
-    StageStatus? status, // 🔥 CopyWith
+    StageStatus? status,
     PassingCriteriaType? passingCriteriaType,
     int? passingQuota,
     double? minimumScore,
@@ -246,6 +262,8 @@ class CompetitionStageModel {
     Timestamp? endDate,
     bool? requirePreviousStage,
     String? prerequisiteStageId,
+    String? startToken,
+    String? endToken,
     int? numberOfQuestion,
     List<String>? questionIds,
     int? durationMinutes,
@@ -254,6 +272,8 @@ class CompetitionStageModel {
     int? suspiciousTolerance,
     bool? enableAiObjectDetection,
     int? aiObjectTolerance,
+    bool? needsFaceVerification,
+    List<String>? supportedPlatforms, // 🔹 Tambahan parameter CopyWith
     bool? isTeamBased,
     int? teamSize,
     TeamScoringMethod? teamScoringMethod,
@@ -272,7 +292,7 @@ class CompetitionStageModel {
       description: description ?? this.description,
       imageUrl: imageUrl ?? this.imageUrl,
       referenceId: referenceId ?? this.referenceId,
-      status: status ?? this.status, // 🔥 Set status
+      status: status ?? this.status,
       passingCriteriaType: passingCriteriaType ?? this.passingCriteriaType,
       passingQuota: passingQuota ?? this.passingQuota,
       minimumScore: minimumScore ?? this.minimumScore,
@@ -280,6 +300,8 @@ class CompetitionStageModel {
       endDate: endDate ?? this.endDate,
       requirePreviousStage: requirePreviousStage ?? this.requirePreviousStage,
       prerequisiteStageId: prerequisiteStageId ?? this.prerequisiteStageId,
+      startToken: startToken ?? this.startToken,
+      endToken: endToken ?? this.endToken,
       numberOfQuestion: numberOfQuestion ?? this.numberOfQuestion,
       questionIds: questionIds ?? this.questionIds,
       durationMinutes: durationMinutes ?? this.durationMinutes,
@@ -288,6 +310,8 @@ class CompetitionStageModel {
       suspiciousTolerance: suspiciousTolerance ?? this.suspiciousTolerance,
       enableAiObjectDetection: enableAiObjectDetection ?? this.enableAiObjectDetection,
       aiObjectTolerance: aiObjectTolerance ?? this.aiObjectTolerance,
+      needsFaceVerification: needsFaceVerification ?? this.needsFaceVerification,
+      supportedPlatforms: supportedPlatforms ?? this.supportedPlatforms, // 🔹 Set state copyWith
       isTeamBased: isTeamBased ?? this.isTeamBased,
       teamSize: teamSize ?? this.teamSize,
       teamScoringMethod: teamScoringMethod ?? this.teamScoringMethod,
@@ -300,7 +324,6 @@ class CompetitionStageModel {
     );
   }
 
-  // 🔹 Static Helper Functions yang terhubung ke EnumHelper
   static StageStatus? stageStatusEnum(String? value) => EnumHelper.mapStringKey(StageStatus.values)[value];
   static String? stageStatusString(StageStatus? value) => EnumHelper.mapEnumKey(StageStatus.values)[value];
 

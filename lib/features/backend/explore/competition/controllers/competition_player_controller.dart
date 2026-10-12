@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:ui';
+import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:camera/camera.dart';
 import 'package:cloud_firestore/cloud_firestore.dart' as firestore;
@@ -8,16 +10,19 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:no_screenshot/no_screenshot.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:screenshot/screenshot.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/marketplace/competition/competition_participant_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_stage_model.dart';
 import 'package:skulhub/models/marketplace/competition/competition_stage_result_model.dart';
 import 'package:skulhub/models/public_question/public_question_model.dart';
+import 'package:skulhub/models/user/user_face_model.dart'; // 🔹 IMPORT MODEL FACE
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
@@ -52,7 +57,6 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
   final loading = RxBool(false);
   final isSubmitting = false.obs;
 
-  // State reaktif terpisah agar UI (Pesan/Pause) efisien
   final isExamPaused = false.obs;
   final proctorMessage = ''.obs;
   final isMessageMinimized = false.obs;
@@ -61,6 +65,9 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
   final currentQuestionId = RxString('');
   final duration = RxInt(0);
   final warningDialogOpen = RxBool(false);
+  final submitAlertDialogOpen = RxBool(false);
+
+  bool get requiresEndToken => stage.value?.endToken != null && stage.value!.endToken!.isNotEmpty;
 
   // =======================================================================
   // --- STATE KAMERA, AI PROCTORING, & FOKUS WAJAH (ML KIT) ---
@@ -127,7 +134,6 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
     _noScreenshot.screenshotOff();
     WidgetsBinding.instance.addObserver(this);
 
-    // Otomatis buka pesan jika ada teguran baru
     ever(proctorMessage, (String msg) {
       if (msg.isNotEmpty) {
         isMessageMinimized.value = false;
@@ -206,10 +212,27 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
   }
 
   // =======================================================================
+  // --- FUNGSI MENGUNGGAH BUKTI WAJAH BACKGROUND ---
+  // =======================================================================
+  Future<String?> _uploadFaceProof(Uint8List bytes, String participantId) async {
+    try {
+      final fileName = 'bg_face_verif_${participantId}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final ref = FirebaseStorage.instance.ref().child('competition_proofs/$competitionId/$stageId/$fileName');
+
+      final uploadTask = await ref.putData(bytes, SettableMetadata(contentType: 'image/jpeg'));
+      return await uploadTask.ref.getDownloadURL();
+    } catch (e) {
+      debugPrint("Gagal mengunggah bukti re-verifikasi wajah: $e");
+      return null;
+    }
+  }
+
+  // =======================================================================
   // --- INISIALISASI KAMERA & AI PROCTORING ---
   // =======================================================================
   Future<void> _initProctoringIfNeeded() async {
     if (!UniversalPlatform.isAndroid && !UniversalPlatform.isIOS) return;
+
     if (isProctoringActive.value || isSubmitting.value) return;
 
     final isAiEnabled = stage.value?.enableAiObjectDetection ?? false;
@@ -248,11 +271,47 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
       return;
     }
 
+    List<double> referenceEmbedding = [];
+
+    // 🔹 PERBAIKAN: Menggunakan UserFaceModel.fromFirestore
+    if (stage.value?.needsFaceVerification == true) {
+      try {
+        final faceDoc = await dbRefs.userFacesRef.doc(user.value?.id).get();
+        if (faceDoc.exists) {
+          final faceData = UserFaceModel.fromFirestore(faceDoc);
+          if (faceData.embedding != null && faceData.embedding!.isNotEmpty) {
+            referenceEmbedding = faceData.embedding!;
+          }
+        }
+      } catch (e) {
+        debugPrint("Error memuat Face Embedding untuk Background Tracker: $e");
+      }
+    }
+
     proctoringHelper = CompetitionProctoringHelper(
       schoolId: 'competition_global',
       examId: competitionId,
       examResultId: activeResult.value?.id ?? 'unknown',
       sensorOrientation: frontCamera.sensorOrientation,
+      lensDirection: frontCamera.lensDirection,
+      referenceEmbedding: referenceEmbedding,
+      onBackgroundFaceVerified: (Uint8List imageBytes) {
+        final currentUser = user.value;
+        final resultId = activeResult.value?.id;
+        if (currentUser == null || resultId == null) return;
+
+        _uploadFaceProof(imageBytes, currentUser.id!).then((uploadedUrl) {
+          if (uploadedUrl != null) {
+            dbRefs
+                .competitionStageResultRef(competitionId, stageId)
+                .doc(resultId)
+                .update({
+                  'faceVerificationUrls': firestore.FieldValue.arrayUnion([uploadedUrl]),
+                })
+                .then((_) => debugPrint("✅ Bukti re-verifikasi wajah berhasil disimpan di Firestore."));
+          }
+        });
+      },
       onFocusStateChanged: (isFocused, reason) {
         if (focusWarningReasonNotifier.value != reason) {
           focusWarningReasonNotifier.value = reason;
@@ -321,7 +380,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
 
   void stopProctoring() {
     isProctoringActive.value = false;
-    isUserFocusedNotifier.value = true; // Hapus efek blur jika kamera dimatikan
+    isUserFocusedNotifier.value = true;
     proctoringHelper?.dispose();
     proctoringHelper = null;
     if (cameraController != null) {
@@ -408,7 +467,6 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
       final List<String> qIds = activeResult.value!.questionIds.map((e) => e.toString()).toList();
       totalTimeSeconds = activeResult.value!.totalTimeSeconds > 0 ? activeResult.value!.totalTimeSeconds : 1;
 
-      // Ambil seluruh chunk soal secara paralel
       final List<Future<firestore.QuerySnapshot>> chunkFutures = [];
       for (var i = 0; i < qIds.length; i += 10) {
         final chunk = qIds.sublist(i, i + 10 > qIds.length ? qIds.length : i + 10);
@@ -426,8 +484,6 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
         }
       }
       questionMap.assignAll(tempMap);
-
-      // Isi questionIds setelah map siap agar PageView merender soal dengan lengkap
       questionIds.assignAll(qIds);
 
       isExamPaused.value = activeResult.value?.isPaused ?? false;
@@ -473,7 +529,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
   void _handleKickOut(String message) {
     timer?.cancel();
     stopProctoring();
-    loading.value = true; // Mengunci UI agar blur & soal tertutup
+    loading.value = true;
 
     final ctx = _globalContext;
     if (ctx != null) {
@@ -488,7 +544,6 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
 
   void _listenToUpdates() {
     resultSubscription = dbRefs.competitionStageResultRef(competitionId, stageId).doc(activeResult.value!.id).snapshots().listen((snapshot) {
-      // Jika dokumen dihapus (di-Reset oleh pengawas), langsung lemparkan peserta!
       if (!snapshot.exists) {
         _handleKickOut("Data ujian Anda telah direset/dihapus oleh pengawas.");
         return;
@@ -497,7 +552,6 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
       final updated = CompetitionStageResultModel.fromFirestore(snapshot);
       final currentStatus = activeResult.value?.status;
 
-      // Jika dikumpulkan otomatis, atau disuspend
       if (!isSubmitting.value && (updated.status == StageResultStatus.submitted || updated.status == StageResultStatus.auto_submitted || updated.status == StageResultStatus.suspended)) {
         String msg = updated.status == StageResultStatus.suspended ? "Operasi Anda dihentikan paksa (Suspend) oleh Komandan." : "Operasi diselesaikan oleh pengawas.";
         _handleKickOut(updated.proctorMessage.isNotEmpty ? updated.proctorMessage : msg);
@@ -505,7 +559,6 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
         return;
       }
 
-      // Jika diubah menjadi pending
       if (updated.status == StageResultStatus.pending && currentStatus != updated.status) {
         _handleKickOut(updated.proctorMessage.isNotEmpty ? updated.proctorMessage : 'Sesi di-reset oleh pengawas. Silakan masuk kembali.');
         return;
@@ -674,7 +727,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
   }
 
   // =======================================================================
-  // --- PELANGGARAN, DIALOG PERINGATAN, & SUBMIT ---
+  // --- PELANGGARAN, DIALOG PERINGATAN, SCANNER END TOKEN & SUBMIT ---
   // =======================================================================
   Future<void> _logViolation(String type, String message, {String? photoUrl}) async {
     try {
@@ -843,7 +896,55 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
     );
   }
 
-  Future<void> submitExam({bool force = false, BuildContext? context}) async {
+  void openScannerForEndToken({required VoidCallback onInvalidToken}) {
+    final ctx = _globalContext;
+    if (ctx == null) return;
+
+    Navigator.of(ctx)
+        .push<String>(
+          MaterialPageRoute(
+            builder: (scannerCtx) => Scaffold(
+              appBar: AppBar(title: Text(AppHelper.translate("scan_end_token"))),
+              body: MobileScanner(
+                onDetect: (capture) {
+                  for (final barcode in capture.barcodes) {
+                    if (barcode.rawValue != null) {
+                      Navigator.pop(scannerCtx, barcode.rawValue);
+                      break;
+                    }
+                  }
+                },
+              ),
+            ),
+          ),
+        )
+        .then((scannedValue) {
+          if (scannedValue != null) {
+            if (scannedValue == stage.value?.endToken) {
+              submitExam();
+            } else {
+              if (ctx.mounted) AppSnackbar.error(ctx, 'Invalid End Token');
+              onInvalidToken();
+            }
+          }
+        });
+  }
+
+  void confirmSubmitWithToken(String inputToken, BuildContext dialogContext) {
+    if (requiresEndToken) {
+      if (inputToken.trim() == stage.value!.endToken) {
+        dialogContext.pop();
+        submitExam();
+      } else {
+        AppSnackbar.error(_globalContext ?? dialogContext, 'Invalid End Token');
+      }
+    } else {
+      dialogContext.pop();
+      submitExam();
+    }
+  }
+
+  Future<void> submitExam({bool force = false}) async {
     if (isSubmitting.value) return;
     isSubmitting.value = true;
     timer?.cancel();
@@ -942,12 +1043,12 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
       _showExecutionResultDialog(
         status,
         finalScorePercentage,
-        targetContext: context ?? _globalContext,
+        targetContext: _globalContext,
       );
     } catch (e) {
       debugPrint('Error submit: $e');
       isSubmitting.value = false;
-      final ctx = context ?? _globalContext;
+      final ctx = _globalContext;
       if (ctx != null) {
         AppSnackbar.error(
           ctx,

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
@@ -21,17 +20,21 @@ import 'package:skulhub/utils/ui/app_snackbar.dart';
 import '../controllers/exam_player_controller.dart';
 
 class SubjectiveQuestionExamPlayer extends StatefulWidget {
-  final ExamPlayerController controller; // Menggunakan ExamStartController
+  final ExamPlayerController controller;
   final QuestionModel question;
 
-  const SubjectiveQuestionExamPlayer({super.key, required this.question, required this.controller});
+  const SubjectiveQuestionExamPlayer({
+    super.key,
+    required this.question,
+    required this.controller,
+  });
 
   @override
   State<SubjectiveQuestionExamPlayer> createState() => _SubjectiveQuestionExamPlayerState();
 }
 
 class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPlayer> {
-  TextEditingController answerController = TextEditingController();
+  final TextEditingController answerController = TextEditingController();
   Timer? _debounce;
   bool isUploading = false;
 
@@ -46,48 +49,64 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
 
   @override
   void dispose() {
-    _debounce?.cancel();
+    if (_debounce?.isActive ?? false) {
+      _debounce?.cancel();
+      widget.controller.selectSubjectiveAnswer(
+        subjectiveAnswer: answerController.text,
+        subjectiveFile: fileUrl,
+        question: widget.question,
+      );
+    }
+    answerController.dispose();
     super.dispose();
   }
 
-  void initData() async {
-    // Menggunakan ExamResultAnswerModel
-    ExamResultAnswerModel? answer = widget.controller.listAnswer.firstWhereOrNull((element) => element.questionId == widget.question.id);
+  void initData() {
+    final ExamResultAnswerModel? answer = widget.controller.getAnswerForQuestion(widget.question.id);
     if (answer == null) return;
 
-    setState(() {
-      answerController.text = answer.subjectiveAnswer;
-      fileUrl = answer.answerFile;
-    });
+    answerController.text = answer.subjectiveAnswer;
+    fileUrl = answer.answerFile;
   }
 
   void _onTextChanged() {
     if (_debounce?.isActive ?? false) _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 500), () {
-      widget.controller.selectSubjectiveAnswer(subjectiveAnswer: answerController.text, subjectiveFile: fileUrl, question: widget.question);
+      if (!mounted) return;
+      widget.controller.selectSubjectiveAnswer(
+        subjectiveAnswer: answerController.text,
+        subjectiveFile: fileUrl,
+        question: widget.question,
+      );
     });
   }
 
   Future<void> uploadImage() async {
-    if (isUploading) return;
+    if (isUploading || fileImage == null) return;
 
     setState(() => isUploading = true);
-    if (fileImage == null) return;
 
     try {
-      TaskSnapshot? uploadTask = await StorageService.uploadFile(file: fileImage!, path: 'exam_answer', contentType: 'image/jpeg'); // Path bisa disesuaikan ke exam_answer
+      final TaskSnapshot? uploadTask = await StorageService.uploadFile(
+        file: fileImage!,
+        path: 'exam_answer',
+        contentType: 'image/jpeg',
+      );
       if (uploadTask != null) {
         fileUrl = await uploadTask.ref.getDownloadURL();
 
-        // Save to controller immediately after upload
-        widget.controller.selectSubjectiveAnswer(subjectiveAnswer: answerController.text, subjectiveFile: fileUrl, question: widget.question);
+        widget.controller.selectSubjectiveAnswer(
+          subjectiveAnswer: answerController.text,
+          subjectiveFile: fileUrl,
+          question: widget.question,
+        );
 
-        setState(() {
-          fileUrl;
-          fileImage = null; // Clear local file to show URL version
-        });
-
-        if (mounted) AppSnackbar.success(context, 'Image uploaded successfully');
+        if (mounted) {
+          setState(() {
+            fileImage = null;
+          });
+          AppSnackbar.success(context, 'Image uploaded successfully');
+        }
       }
     } catch (e) {
       if (mounted) AppSnackbar.error(context, 'Upload failed');
@@ -123,10 +142,12 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
                     icon: Remix.camera_line,
                     label: 'Camera',
                     onTap: () async {
-                      Navigator.pop(pickerContext);
-                      var getImage = await StorageService.getImage(source: ImageSource.camera, context: context);
-
-                      if (getImage == null) return;
+                      Navigator.of(pickerContext).pop();
+                      final getImage = await StorageService.getImage(
+                        source: ImageSource.camera,
+                        context: context,
+                      );
+                      if (getImage == null || !mounted) return;
                       setState(() => fileImage = getImage);
                     },
                   ),
@@ -134,9 +155,12 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
                     icon: Remix.gallery_line,
                     label: 'Gallery',
                     onTap: () async {
-                      Navigator.pop(pickerContext);
-                      var getImage = await StorageService.getImage(source: ImageSource.gallery, context: context);
-                      if (getImage == null) return;
+                      Navigator.of(pickerContext).pop();
+                      final getImage = await StorageService.getImage(
+                        source: ImageSource.gallery,
+                        context: context,
+                      );
+                      if (getImage == null || !mounted) return;
                       setState(() => fileImage = getImage);
                     },
                   ),
@@ -149,7 +173,11 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
     );
   }
 
-  Widget _buildPickerOption({required IconData icon, required String label, required VoidCallback onTap}) {
+  Widget _buildPickerOption({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
@@ -182,14 +210,12 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // --- Question Content ---
-            ViewQuestionContent(question: widget.question),
-
+            RepaintBoundary(
+              child: ViewQuestionContent(question: widget.question),
+            ),
             const SizedBox(height: 24),
             Divider(height: 1, color: Theme.of(context).dividerColor),
             const SizedBox(height: 24),
-
-            // --- Answer Input ---
             Text(
               AppHelper.translate("type_your_answer"),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -214,8 +240,6 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
               style: AppDecoration.inputTextStyle(context),
               onChanged: (value) => _onTextChanged(),
             ),
-
-            // --- Attachment Section ---
             if (widget.question.subjectiveAllowFileUpload ?? false) ...[
               const SizedBox(height: 32),
               Text(
@@ -235,13 +259,12 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
   }
 
   Widget _buildAttachmentZone() {
-    bool hasFile = fileImage != null;
-    bool hasUrl = fileUrl.isNotEmpty;
-    bool showUploadButton = hasFile && !isUploading;
+    final bool hasFile = fileImage != null;
+    final bool hasUrl = fileUrl.isNotEmpty;
+    final bool showUploadButton = hasFile && !isUploading;
 
     return Column(
       children: [
-        // 1. Image Preview Area
         InkWell(
           onTap: _showImagePicker,
           borderRadius: BorderRadius.circular(16),
@@ -254,7 +277,6 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
               border: Border.all(
                 color: (hasFile || hasUrl) ? Theme.of(context).primaryColor.withOpacity(0.5) : Theme.of(context).dividerColor,
                 width: (hasFile || hasUrl) ? 2 : 1,
-                style: (hasFile || hasUrl) ? BorderStyle.solid : BorderStyle.solid,
               ),
             ),
             child: (hasFile || hasUrl)
@@ -262,7 +284,6 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
                     borderRadius: BorderRadius.circular(14),
                     child: Stack(
                       children: [
-                        // The Image
                         Positioned.fill(
                           child: ImageFieldWidget(
                             width: double.infinity,
@@ -273,7 +294,6 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
                             onTap: _showImagePicker,
                           ),
                         ),
-                        // Change Button Overlay
                         Positioned(
                           bottom: 12,
                           right: 12,
@@ -290,13 +310,16 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
                                 const SizedBox(width: 6),
                                 Text(
                                   AppHelper.translate("change_label"),
-                                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                               ],
                             ),
                           ),
                         ),
-                        // Uploading Indicator Overlay
                         if (isUploading)
                           Container(
                             color: Colors.black.withOpacity(0.4),
@@ -320,8 +343,6 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
                   ),
           ),
         ),
-
-        // 2. Upload Action Button (Only visible when file selected but not uploaded)
         if (showUploadButton) ...[
           const SizedBox(height: 16),
           DynamicButton(
@@ -336,7 +357,11 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
                   const SizedBox(width: 8),
                   Text(
                     AppHelper.translate("upload_image"),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
                   ),
                 ],
               );

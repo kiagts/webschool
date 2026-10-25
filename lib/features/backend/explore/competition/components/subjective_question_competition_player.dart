@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/models/public_question/public_question_model.dart';
@@ -21,7 +20,11 @@ class SubjectiveQuestionCompetitionPlayer extends StatefulWidget {
   final CompetitionPlayerController controller;
   final PublicQuestionModel question;
 
-  const SubjectiveQuestionCompetitionPlayer({super.key, required this.question, required this.controller});
+  const SubjectiveQuestionCompetitionPlayer({
+    super.key,
+    required this.question,
+    required this.controller,
+  });
 
   @override
   State<SubjectiveQuestionCompetitionPlayer> createState() => _SubjectiveQuestionCompetitionPlayerState();
@@ -44,46 +47,63 @@ class _SubjectiveQuestionCompetitionPlayerState extends State<SubjectiveQuestion
 
   @override
   void dispose() {
-    _debounce?.cancel();
+    if (_debounce?.isActive ?? false) {
+      _debounce?.cancel();
+      widget.controller.answerSubjective(
+        widget.question.id,
+        answerController.text,
+        fileUrl: fileUrl,
+      );
+    }
+    answerController.dispose();
     super.dispose();
   }
 
   void initData() {
-    // 🔹 MENGAMBIL DATA DARI LIST ANSWER MODEL DI CONTROLLER
-    final answerModel = widget.controller.listAnswer.firstWhereOrNull((e) => e.questionId == widget.question.id);
-
+    final answerModel = widget.controller.getAnswerForQuestion(widget.question.id);
     if (answerModel != null) {
-      setState(() {
-        answerController.text = answerModel.subjectiveAnswer;
-        fileUrl = answerModel.answerFile;
-      });
+      answerController.text = answerModel.subjectiveAnswer;
+      fileUrl = answerModel.answerFile;
     }
   }
 
   void _onTextChanged() {
     if (_debounce?.isActive ?? false) _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 500), () {
-      widget.controller.answerSubjective(widget.question.id, answerController.text, fileUrl: fileUrl);
+      if (!mounted) return;
+      widget.controller.answerSubjective(
+        widget.question.id,
+        answerController.text,
+        fileUrl: fileUrl,
+      );
     });
   }
 
   Future<void> uploadImage() async {
-    if (isUploading) return;
+    if (isUploading || fileImage == null) return;
     setState(() => isUploading = true);
-    if (fileImage == null) return;
 
     try {
-      TaskSnapshot? uploadTask = await StorageService.uploadFile(file: fileImage!, path: 'competition_answers', contentType: 'image/jpeg');
+      final TaskSnapshot? uploadTask = await StorageService.uploadFile(
+        file: fileImage!,
+        path: 'competition_answers',
+        contentType: 'image/jpeg',
+      );
       if (uploadTask != null) {
         fileUrl = await uploadTask.ref.getDownloadURL();
 
-        // SIMPAN KE CONTROLLER SETELAH UPLOAD
-        widget.controller.answerSubjective(widget.question.id, answerController.text, fileUrl: fileUrl);
+        widget.controller.answerSubjective(
+          widget.question.id,
+          answerController.text,
+          fileUrl: fileUrl,
+        );
 
-        setState(() {
-          fileImage = null; // Hapus file lokal, gunakan URL
-        });
-        if (mounted) AppSnackbar.success(context, AppHelper.translate("data_fragment_uploaded_securely"));
+        if (mounted) {
+          setState(() {
+            fileImage = null;
+          });
+          AppSnackbar.success(context, AppHelper.translate("data_fragment_uploaded_securely"));
+        }
       }
     } catch (e) {
       if (mounted) AppSnackbar.error(context, 'Upload sequence failed.');
@@ -100,11 +120,20 @@ class _SubjectiveQuestionCompetitionPlayerState extends State<SubjectiveQuestion
         return Container(
           width: 300,
           padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
-          decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(24)),
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(24),
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(AppHelper.translate("upload_image_fragment"), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 14)),
+              Text(
+                AppHelper.translate("upload_image_fragment"),
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                ),
+              ),
               const SizedBox(height: 24),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -113,18 +142,24 @@ class _SubjectiveQuestionCompetitionPlayerState extends State<SubjectiveQuestion
                     icon: Remix.camera_line,
                     label: 'Camera',
                     onTap: () async {
-                      Navigator.pop(pickerContext);
-                      var getImage = await StorageService.getImage(source: ImageSource.camera, context: context);
-                      if (getImage != null) setState(() => fileImage = getImage);
+                      Navigator.of(pickerContext).pop();
+                      final getImage = await StorageService.getImage(
+                        source: ImageSource.camera,
+                        context: context,
+                      );
+                      if (getImage != null && mounted) setState(() => fileImage = getImage);
                     },
                   ),
                   _buildPickerOption(
                     icon: Remix.gallery_line,
                     label: 'Gallery',
                     onTap: () async {
-                      Navigator.pop(pickerContext);
-                      var getImage = await StorageService.getImage(source: ImageSource.gallery, context: context);
-                      if (getImage != null) setState(() => fileImage = getImage);
+                      Navigator.of(pickerContext).pop();
+                      final getImage = await StorageService.getImage(
+                        source: ImageSource.gallery,
+                        context: context,
+                      );
+                      if (getImage != null && mounted) setState(() => fileImage = getImage);
                     },
                   ),
                 ],
@@ -136,7 +171,11 @@ class _SubjectiveQuestionCompetitionPlayerState extends State<SubjectiveQuestion
     );
   }
 
-  Widget _buildPickerOption({required IconData icon, required String label, required VoidCallback onTap}) {
+  Widget _buildPickerOption({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
@@ -176,26 +215,44 @@ class _SubjectiveQuestionCompetitionPlayerState extends State<SubjectiveQuestion
               children: [
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(color: _primarySoft.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
+                  decoration: BoxDecoration(
+                    color: _primarySoft.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
                   child: Text(
                     PublicQuestionModel.questionTypeText(widget.question.questionType) ?? 'Subjective',
-                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: _primarySoft, letterSpacing: 0.5),
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: _primarySoft,
+                      letterSpacing: 0.5,
+                    ),
                   ),
                 ),
                 Text(
                   '${widget.question.mark?.toInt() ?? 10}',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).disabledColor),
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: Theme.of(context).disabledColor,
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 10),
-            ViewPublicQuestionContent(question: widget.question),
+            RepaintBoundary(
+              child: ViewPublicQuestionContent(question: widget.question),
+            ),
             const SizedBox(height: 24),
             Divider(height: 1, color: Theme.of(context).dividerColor.withOpacity(0.5)),
             const SizedBox(height: 24),
             Text(
               AppHelper.translate("input_data_parameters"),
-              style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 11, fontStyle: FontStyle.italic),
+              style: TextStyle(
+                color: Theme.of(context).disabledColor,
+                fontSize: 11,
+                fontStyle: FontStyle.italic,
+              ),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -228,7 +285,11 @@ class _SubjectiveQuestionCompetitionPlayerState extends State<SubjectiveQuestion
               const SizedBox(height: 32),
               Text(
                 AppHelper.translate("evidence_attachment_optional"),
-                style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 11, fontStyle: FontStyle.italic),
+                style: TextStyle(
+                  color: Theme.of(context).disabledColor,
+                  fontSize: 11,
+                  fontStyle: FontStyle.italic,
+                ),
               ),
               const SizedBox(height: 12),
               _buildAttachmentZone(isDark),
@@ -240,9 +301,9 @@ class _SubjectiveQuestionCompetitionPlayerState extends State<SubjectiveQuestion
   }
 
   Widget _buildAttachmentZone(bool isDark) {
-    bool hasFile = fileImage != null;
-    bool hasUrl = fileUrl.isNotEmpty;
-    bool showUploadButton = hasFile && !isUploading;
+    final bool hasFile = fileImage != null;
+    final bool hasUrl = fileUrl.isNotEmpty;
+    final bool showUploadButton = hasFile && !isUploading;
 
     return Column(
       children: [
@@ -255,7 +316,10 @@ class _SubjectiveQuestionCompetitionPlayerState extends State<SubjectiveQuestion
             decoration: BoxDecoration(
               color: isDark ? Colors.black.withOpacity(0.2) : _primarySoft.withOpacity(0.03),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: (hasFile || hasUrl) ? _primarySoft.withOpacity(0.5) : Theme.of(context).dividerColor.withOpacity(0.5), width: 1.5),
+              border: Border.all(
+                color: (hasFile || hasUrl) ? _primarySoft.withOpacity(0.5) : Theme.of(context).dividerColor.withOpacity(0.5),
+                width: 1.5,
+              ),
             ),
             child: (hasFile || hasUrl)
                 ? ClipRRect(
@@ -277,15 +341,23 @@ class _SubjectiveQuestionCompetitionPlayerState extends State<SubjectiveQuestion
                           right: 12,
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                            decoration: BoxDecoration(color: Colors.black.withOpacity(0.7), borderRadius: BorderRadius.circular(20)),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withOpacity(0.7),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Remix.camera_switch_line, color: Colors.white, size: 12),
-                                SizedBox(width: 6),
+                                const Icon(Remix.camera_switch_line, color: Colors.white, size: 12),
+                                const SizedBox(width: 6),
                                 Text(
                                   AppHelper.translate("replace_caps"),
-                                  style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.5),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.5,
+                                  ),
                                 ),
                               ],
                             ),
@@ -302,11 +374,19 @@ class _SubjectiveQuestionCompetitionPlayerState extends State<SubjectiveQuestion
                 : Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Remix.upload_cloud_2_line, size: 40, color: Theme.of(context).disabledColor),
+                      Icon(
+                        Remix.upload_cloud_2_line,
+                        size: 40,
+                        color: Theme.of(context).disabledColor,
+                      ),
                       const SizedBox(height: 12),
                       Text(
                         AppHelper.translate("tap_to_transmit_visual_data"),
-                        style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12, fontWeight: FontWeight.w600),
+                        style: TextStyle(
+                          color: Theme.of(context).disabledColor,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ],
                   ),
@@ -319,7 +399,14 @@ class _SubjectiveQuestionCompetitionPlayerState extends State<SubjectiveQuestion
             child: ElevatedButton.icon(
               onPressed: uploadImage,
               icon: const Icon(Remix.upload_2_line, size: 16),
-              label: Text(AppHelper.translate("encrypt_upload"), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
+              label: Text(
+                AppHelper.translate("encrypt_upload"),
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.5,
+                ),
+              ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: _primarySoft,
                 foregroundColor: Colors.white,

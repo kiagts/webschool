@@ -4,7 +4,6 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/models/public_question/public_question_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
@@ -16,11 +15,21 @@ import 'package:word_search_safety/word_search_safety.dart';
 
 import '../controllers/competition_player_controller.dart';
 
+class _DragSelection {
+  final Offset? start;
+  final Offset? end;
+  const _DragSelection({this.start, this.end});
+}
+
 class CrosswordQuestionCompetitionPlayer extends StatefulWidget {
   final CompetitionPlayerController controller;
   final PublicQuestionModel question;
 
-  const CrosswordQuestionCompetitionPlayer({super.key, required this.question, required this.controller});
+  const CrosswordQuestionCompetitionPlayer({
+    super.key,
+    required this.question,
+    required this.controller,
+  });
 
   @override
   State<CrosswordQuestionCompetitionPlayer> createState() => _CrosswordQuestionCompetitionPlayerState();
@@ -30,6 +39,7 @@ class _CrosswordQuestionCompetitionPlayerState extends State<CrosswordQuestionCo
   final WordSearchSafety wordSearch = WordSearchSafety();
 
   List<List<String>> grid = [];
+  String _encodedGrid = '';
   List<String> userSelectedAnswers = [];
   int maxAllowedAnswers = 0;
   List<SolvedWordData> solvedWordsDisplay = [];
@@ -38,14 +48,12 @@ class _CrosswordQuestionCompetitionPlayerState extends State<CrosswordQuestionCo
   List<List<String>> redoStack = [];
 
   int numBoxPerRow = 5;
-  Offset? dragStart;
-  Offset? dragEnd;
-  Offset? currentDragEnd;
+  final ValueNotifier<_DragSelection> _dragNotifier = ValueNotifier<_DragSelection>(const _DragSelection());
   bool isLoaded = false;
 
   final Color _primarySoft = const Color(0xFF6A82FB);
 
-  final List<Color> colorPalette = [
+  final List<Color> colorPalette = const [
     Colors.redAccent,
     Colors.blueAccent,
     Colors.green,
@@ -66,40 +74,40 @@ class _CrosswordQuestionCompetitionPlayerState extends State<CrosswordQuestionCo
     generateCrossWord();
   }
 
+  @override
+  void dispose() {
+    _dragNotifier.dispose();
+    super.dispose();
+  }
+
   Future<void> generateCrossWord() async {
     await Future.delayed(Duration.zero);
     List<List<String>>? puzzleGrid;
     bool shouldRestoreAnswers = false;
 
-    // 🔹 MENGAMBIL DATA DARI MODEL LIST ANSWER CONTROLLER
-    final existingAnswer = widget.controller.listAnswer.firstWhereOrNull((e) => e.questionId == widget.question.id);
+    final existingAnswer = widget.controller.getAnswerForQuestion(widget.question.id);
     String? savedGridString = existingAnswer?.crosswordGrid;
 
     bool isGridValid = false;
     if (savedGridString != null && savedGridString.isNotEmpty) {
       if (widget.question.crosswordLayouts != null && widget.question.crosswordLayouts!.isNotEmpty) {
-        if (widget.question.crosswordLayouts!.contains(savedGridString)) {
-          isGridValid = true;
-        } else {
-          isGridValid = false;
-        }
+        isGridValid = widget.question.crosswordLayouts!.contains(savedGridString);
       } else {
         isGridValid = true;
       }
     }
 
-    // Load Grid if Valid
     if (isGridValid) {
       try {
         List<dynamic> decoded = jsonDecode(savedGridString!);
         puzzleGrid = decoded.map((row) => List<String>.from(row)).toList();
+        _encodedGrid = savedGridString;
         shouldRestoreAnswers = true;
       } catch (e) {
         shouldRestoreAnswers = false;
       }
     }
 
-    // Fallback: Generate New Grid
     if (puzzleGrid == null) {
       shouldRestoreAnswers = false;
       if (widget.question.crosswordLayouts != null && widget.question.crosswordLayouts!.isNotEmpty) {
@@ -108,6 +116,7 @@ class _CrosswordQuestionCompetitionPlayerState extends State<CrosswordQuestionCo
           String encodedGrid = widget.question.crosswordLayouts![randomIndex];
           List<dynamic> decoded = jsonDecode(encodedGrid);
           puzzleGrid = decoded.map((row) => List<String>.from(row)).toList();
+          _encodedGrid = encodedGrid;
         } catch (e) {
           if (kDebugMode) debugPrint("Error decoding layout: $e");
         }
@@ -128,50 +137,47 @@ class _CrosswordQuestionCompetitionPlayerState extends State<CrosswordQuestionCo
             WSOrientation.diagonalUpBack,
           ]),
         );
-        final WSNewPuzzle newPuzzle = wordSearch.newPuzzle((widget.question.crosswordAnswers ?? []).map((e) => e.toLowerCase()).toList(), ws);
-        if (newPuzzle.errors!.isEmpty) puzzleGrid = newPuzzle.puzzle;
-      }
-
-      // Save initial state
-      if (puzzleGrid != null) {
-        widget.controller.answerCrossword(widget.question.id, [], jsonEncode(puzzleGrid));
+        final WSNewPuzzle newPuzzle = wordSearch.newPuzzle(
+          (widget.question.crosswordAnswers ?? []).map((e) => e.toLowerCase()).toList(),
+          ws,
+        );
+        if (newPuzzle.errors!.isEmpty && newPuzzle.puzzle != null) {
+          puzzleGrid = newPuzzle.puzzle;
+          _encodedGrid = jsonEncode(puzzleGrid);
+        }
       }
     }
 
-    // Apply State
     if (puzzleGrid != null) {
-      if (mounted) {
-        setState(() {
-          grid = puzzleGrid!;
-          isLoaded = true;
-        });
-      }
-
+      grid = puzzleGrid;
       if (shouldRestoreAnswers && existingAnswer != null && existingAnswer.crosswordAnswer.isNotEmpty) {
         List<String> savedAnswers = List<String>.from(existingAnswer.crosswordAnswer);
         userSelectedAnswers = savedAnswers.map((e) => e.toLowerCase()).toList();
       } else {
         userSelectedAnswers = [];
-        widget.controller.answerCrossword(widget.question.id, [], jsonEncode(grid));
       }
-      updateSolvedLocations();
+      isLoaded = true;
+      updateSolvedLocations(syncToController: !shouldRestoreAnswers);
     }
   }
 
-  void updateSolvedLocations() {
+  void updateSolvedLocations({bool syncToController = true}) {
     if (!mounted) return;
-    List<SolvedWordData> newDisplayList = [];
+    final List<SolvedWordData> newDisplayList = [];
     for (int i = 0; i < userSelectedAnswers.length; i++) {
-      String word = userSelectedAnswers[i];
+      final String word = userSelectedAnswers[i];
       final WSSolved solved = wordSearch.solvePuzzle(grid, [word]);
       if (solved.found != null && solved.found!.isNotEmpty) {
-        Color c = colorPalette[i % colorPalette.length];
+        final Color c = colorPalette[i % colorPalette.length];
         newDisplayList.add(SolvedWordData(word: word, location: solved.found!.first, color: c));
       }
     }
 
     setState(() => solvedWordsDisplay = newDisplayList);
-    widget.controller.answerCrossword(widget.question.id, userSelectedAnswers, jsonEncode(grid));
+    if (syncToController) {
+      if (_encodedGrid.isEmpty) _encodedGrid = jsonEncode(grid);
+      widget.controller.answerCrossword(widget.question.id, userSelectedAnswers, _encodedGrid);
+    }
   }
 
   void saveStateToHistory() {
@@ -180,115 +186,108 @@ class _CrosswordQuestionCompetitionPlayerState extends State<CrosswordQuestionCo
   }
 
   void addOrRemoveWord(String word) {
-    String reversedWord = word.split('').reversed.join('');
+    final String reversedWord = word.split('').reversed.join('');
     saveStateToHistory();
 
-    setState(() {
-      bool removed = false;
-      if (userSelectedAnswers.contains(word)) {
-        userSelectedAnswers.remove(word);
-        removed = true;
-      } else if (userSelectedAnswers.contains(reversedWord)) {
-        userSelectedAnswers.remove(reversedWord);
-        removed = true;
-      }
+    bool removed = false;
+    if (userSelectedAnswers.contains(word)) {
+      userSelectedAnswers.remove(word);
+      removed = true;
+    } else if (userSelectedAnswers.contains(reversedWord)) {
+      userSelectedAnswers.remove(reversedWord);
+      removed = true;
+    }
 
-      if (!removed) {
-        if (userSelectedAnswers.length >= maxAllowedAnswers) {
-          undoStack.removeLast();
-          AppSnackbar.error(context, "Max keywords reached: $maxAllowedAnswers.");
-          return;
-        }
-        userSelectedAnswers.add(word);
+    if (!removed) {
+      if (userSelectedAnswers.length >= maxAllowedAnswers) {
+        undoStack.removeLast();
+        AppSnackbar.error(context, "Max keywords reached: $maxAllowedAnswers.");
+        return;
       }
-      updateSolvedLocations();
-    });
+      userSelectedAnswers.add(word);
+    }
+    updateSolvedLocations();
   }
 
   void undo() {
     if (undoStack.isEmpty) return;
-    setState(() {
-      redoStack.add(List.from(userSelectedAnswers));
-      userSelectedAnswers = undoStack.removeLast();
-      updateSolvedLocations();
-    });
+    redoStack.add(List.from(userSelectedAnswers));
+    userSelectedAnswers = undoStack.removeLast();
+    updateSolvedLocations();
   }
 
   void redo() {
     if (redoStack.isEmpty) return;
-    setState(() {
-      undoStack.add(List.from(userSelectedAnswers));
-      userSelectedAnswers = redoStack.removeLast();
-      updateSolvedLocations();
-    });
+    undoStack.add(List.from(userSelectedAnswers));
+    userSelectedAnswers = redoStack.removeLast();
+    updateSolvedLocations();
   }
 
   void reset() {
     if (userSelectedAnswers.isEmpty) return;
     saveStateToHistory();
-    setState(() {
-      userSelectedAnswers.clear();
-      updateSolvedLocations();
-    });
+    userSelectedAnswers.clear();
+    updateSolvedLocations();
   }
 
   void deleteWord(String word) {
     saveStateToHistory();
-    setState(() {
-      userSelectedAnswers.remove(word);
-      updateSolvedLocations();
-    });
+    userSelectedAnswers.remove(word);
+    updateSolvedLocations();
   }
 
   void onPanStart(DragStartDetails details, double boxSize) {
-    setState(() {
-      dragStart = details.localPosition;
-      currentDragEnd = details.localPosition;
-    });
+    _dragNotifier.value = _DragSelection(
+      start: details.localPosition,
+      end: details.localPosition,
+    );
   }
 
   void onPanUpdate(DragUpdateDetails details, double boxSize) {
-    setState(() {
-      currentDragEnd = details.localPosition;
-    });
+    final current = _dragNotifier.value;
+    if (current.start == null) return;
+    _dragNotifier.value = _DragSelection(
+      start: current.start,
+      end: details.localPosition,
+    );
   }
 
   void onPanEnd(DragEndDetails details, double boxSize) {
+    final current = _dragNotifier.value;
+    final Offset? dragStart = current.start;
+    final Offset? currentDragEnd = current.end;
+    _dragNotifier.value = const _DragSelection();
+
     if (dragStart == null || currentDragEnd == null) return;
-    int startX = (dragStart!.dx / boxSize).floor();
-    int startY = (dragStart!.dy / boxSize).floor();
-    int endX = (currentDragEnd!.dx / boxSize).floor();
-    int endY = (currentDragEnd!.dy / boxSize).floor();
+    final int startX = (dragStart.dx / boxSize).floor();
+    final int startY = (dragStart.dy / boxSize).floor();
+    final int endX = (currentDragEnd.dx / boxSize).floor();
+    final int endY = (currentDragEnd.dy / boxSize).floor();
 
     if (startX < 0 || startX >= numBoxPerRow || startY < 0 || startY >= numBoxPerRow) return;
     if (endX < 0 || endX >= numBoxPerRow || endY < 0 || endY >= numBoxPerRow) return;
 
-    String formedWord = _getWordFromCoordinates(startX, startY, endX, endY);
+    final String formedWord = _getWordFromCoordinates(startX, startY, endX, endY);
     if (formedWord.isNotEmpty) addOrRemoveWord(formedWord.toLowerCase());
-
-    setState(() {
-      dragStart = null;
-      currentDragEnd = null;
-    });
   }
 
   String _getWordFromCoordinates(int startX, int startY, int endX, int endY) {
-    int dx = endX - startX;
-    int dy = endY - startY;
-    int stepX = dx == 0 ? 0 : (dx > 0 ? 1 : -1);
-    int stepY = dy == 0 ? 0 : (dy > 0 ? 1 : -1);
+    final int dx = endX - startX;
+    final int dy = endY - startY;
+    final int stepX = dx == 0 ? 0 : (dx > 0 ? 1 : -1);
+    final int stepY = dy == 0 ? 0 : (dy > 0 ? 1 : -1);
     if (dx != 0 && dy != 0 && dx.abs() != dy.abs()) return "";
 
-    String word = "";
+    final StringBuffer word = StringBuffer();
     int x = startX;
     int y = startY;
-    int length = max(dx.abs(), dy.abs()) + 1;
+    final int length = max(dx.abs(), dy.abs()) + 1;
     for (int i = 0; i < length; i++) {
-      word += grid[y][x];
+      word.write(grid[y][x]);
       x += stepX;
       y += stepY;
     }
-    return word;
+    return word.toString();
   }
 
   @override
@@ -297,7 +296,7 @@ class _CrosswordQuestionCompetitionPlayerState extends State<CrosswordQuestionCo
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        bool isDesktop = constraints.maxWidth > 900;
+        final bool isDesktop = constraints.maxWidth > 900;
         if (isDesktop) {
           return Padding(
             padding: const EdgeInsets.all(24.0),
@@ -313,10 +312,15 @@ class _CrosswordQuestionCompetitionPlayerState extends State<CrosswordQuestionCo
         } else {
           return Column(
             children: [
-              Padding(padding: EdgeInsets.all(ResponsiveBuilder.isMobile(context) ? 16 : 24), child: _buildGridSection()),
+              Padding(
+                padding: EdgeInsets.all(ResponsiveBuilder.isMobile(context) ? 16 : 24),
+                child: _buildGridSection(),
+              ),
               Expanded(
                 child: ListView(
-                  padding: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isMobile(context) ? 16 : 24),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: ResponsiveBuilder.isMobile(context) ? 16 : 24,
+                  ),
                   children: [
                     _buildAnswerListSection(),
                     const SizedBox(height: 24),
@@ -354,13 +358,30 @@ class _CrosswordQuestionCompetitionPlayerState extends State<CrosswordQuestionCo
             children: [
               Text(
                 AppHelper.translate("decode_matrix"),
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: Colors.grey),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.0,
+                  color: Colors.grey,
+                ),
               ),
               Row(
                 children: [
-                  IconButton(onPressed: userSelectedAnswers.isEmpty ? null : reset, icon: const Icon(Remix.refresh_line, size: 18), color: Colors.redAccent),
-                  IconButton(onPressed: undoStack.isEmpty ? null : undo, icon: const Icon(Remix.arrow_go_back_line, size: 18), color: _primarySoft),
-                  IconButton(onPressed: redoStack.isEmpty ? null : redo, icon: const Icon(Remix.arrow_go_forward_line, size: 18), color: _primarySoft),
+                  IconButton(
+                    onPressed: userSelectedAnswers.isEmpty ? null : reset,
+                    icon: const Icon(Remix.refresh_line, size: 18),
+                    color: Colors.redAccent,
+                  ),
+                  IconButton(
+                    onPressed: undoStack.isEmpty ? null : undo,
+                    icon: const Icon(Remix.arrow_go_back_line, size: 18),
+                    color: _primarySoft,
+                  ),
+                  IconButton(
+                    onPressed: redoStack.isEmpty ? null : redo,
+                    icon: const Icon(Remix.arrow_go_forward_line, size: 18),
+                    color: _primarySoft,
+                  ),
                 ],
               ),
             ],
@@ -378,28 +399,29 @@ class _CrosswordQuestionCompetitionPlayerState extends State<CrosswordQuestionCo
               padding: const EdgeInsets.all(16),
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  double availableSize = constraints.maxWidth;
-                  double boxSize = availableSize / numBoxPerRow;
-                  return RawGestureDetector(
-                    gestures: {
-                      EagerPanGestureRecognizer: GestureRecognizerFactoryWithHandlers<EagerPanGestureRecognizer>(
-                        () => EagerPanGestureRecognizer(),
-                        (EagerPanGestureRecognizer instance) {
-                          instance.onStart = (details) => onPanStart(details, boxSize);
-                          instance.onUpdate = (details) => onPanUpdate(details, boxSize);
-                          instance.onEnd = (details) => onPanEnd(details, boxSize);
-                        },
-                      ),
-                    },
-                    child: CustomPaint(
-                      size: Size(availableSize, availableSize),
-                      painter: CrosswordExamPainter(
-                        grid: grid,
-                        solvedData: solvedWordsDisplay,
-                        dragStart: dragStart,
-                        dragEnd: currentDragEnd,
-                        boxSize: boxSize,
-                        theme: Theme.of(context),
+                  final double availableSize = constraints.maxWidth;
+                  final double boxSize = availableSize / numBoxPerRow;
+                  return RepaintBoundary(
+                    child: RawGestureDetector(
+                      gestures: {
+                        EagerPanGestureRecognizer: GestureRecognizerFactoryWithHandlers<EagerPanGestureRecognizer>(
+                          () => EagerPanGestureRecognizer(),
+                          (EagerPanGestureRecognizer instance) {
+                            instance.onStart = (details) => onPanStart(details, boxSize);
+                            instance.onUpdate = (details) => onPanUpdate(details, boxSize);
+                            instance.onEnd = (details) => onPanEnd(details, boxSize);
+                          },
+                        ),
+                      },
+                      child: CustomPaint(
+                        size: Size(availableSize, availableSize),
+                        painter: CrosswordExamPainter(
+                          grid: grid,
+                          solvedData: solvedWordsDisplay,
+                          dragListenable: _dragNotifier,
+                          boxSize: boxSize,
+                          theme: Theme.of(context),
+                        ),
                       ),
                     ),
                   );
@@ -428,10 +450,13 @@ class _CrosswordQuestionCompetitionPlayerState extends State<CrosswordQuestionCo
             children: [
               Text(
                 AppHelper.translate("extracted_data"),
-                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.grey),
+                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.grey),
               ),
               Text(
-                AppHelper.translate("answers_out_of_max", args: [userSelectedAnswers.length.toString(), maxAllowedAnswers.toString()]),
+                AppHelper.translate(
+                  "answers_out_of_max",
+                  args: [userSelectedAnswers.length.toString(), maxAllowedAnswers.toString()],
+                ),
                 style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
               ),
             ],
@@ -446,7 +471,12 @@ class _CrosswordQuestionCompetitionPlayerState extends State<CrosswordQuestionCo
                   spacing: 8,
                   runSpacing: 8,
                   children: solvedWordsDisplay.isEmpty
-                      ? [Text(AppHelper.translate("matrix_empty"), style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 11))]
+                      ? [
+                          Text(
+                            AppHelper.translate("matrix_empty"),
+                            style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 11),
+                          ),
+                        ]
                       : solvedWordsDisplay.map((data) {
                           return Material(
                             color: Colors.transparent,
@@ -455,17 +485,17 @@ class _CrosswordQuestionCompetitionPlayerState extends State<CrosswordQuestionCo
                               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
                               label: Text(
                                 data.word.toUpperCase(),
-                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 10, letterSpacing: 0.5),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 10,
+                                  letterSpacing: 0.5,
+                                ),
                               ),
                               backgroundColor: data.color,
                               side: BorderSide.none,
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                              onPressed: () {
-                                setState(() {
-                                  userSelectedAnswers.remove(data.word);
-                                  updateSolvedLocations();
-                                });
-                              },
+                              onPressed: () => deleteWord(data.word),
                             ),
                           );
                         }).toList(),
@@ -487,15 +517,27 @@ class _CrosswordQuestionCompetitionPlayerState extends State<CrosswordQuestionCo
           children: [
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(color: _primarySoft.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
+              decoration: BoxDecoration(
+                color: _primarySoft.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(6),
+              ),
               child: Text(
                 AppHelper.translate("crossword_matrix"),
-                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF6A82FB), letterSpacing: 0.5),
+                style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF6A82FB),
+                  letterSpacing: 0.5,
+                ),
               ),
             ),
             Text(
               '${widget.question.mark?.toInt() ?? 10}',
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).disabledColor),
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: Theme.of(context).disabledColor,
+              ),
             ),
           ],
         ),
@@ -517,19 +559,19 @@ class SolvedWordData {
 class CrosswordExamPainter extends CustomPainter {
   final List<List<String>> grid;
   final List<SolvedWordData> solvedData;
-  final Offset? dragStart;
-  final Offset? dragEnd;
+  final ValueListenable<_DragSelection> dragListenable;
   final double boxSize;
   final ThemeData theme;
+
+  final TextPainter _textPainter = TextPainter(textDirection: TextDirection.ltr);
 
   CrosswordExamPainter({
     required this.grid,
     required this.solvedData,
+    required this.dragListenable,
     required this.boxSize,
     required this.theme,
-    this.dragStart,
-    this.dragEnd,
-  });
+  }) : super(repaint: dragListenable);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -589,30 +631,36 @@ class CrosswordExamPainter extends CustomPainter {
       canvas.drawLine(p1, p2, paintHighlight);
     }
 
-    if (dragStart != null && dragEnd != null) {
+    final drag = dragListenable.value;
+    if (drag.start != null && drag.end != null) {
       final Paint paintDrag = Paint()
         ..color = const Color(0xFF6A82FB).withOpacity(0.4)
         ..strokeCap = StrokeCap.round
         ..strokeWidth = boxSize * 0.6
         ..style = PaintingStyle.stroke;
-      canvas.drawLine(dragStart!, dragEnd!, paintDrag);
+      canvas.drawLine(drag.start!, drag.end!, paintDrag);
     }
 
-    TextStyle textStyle = TextStyle(fontSize: boxSize * 0.4, fontWeight: FontWeight.w700, color: theme.brightness == Brightness.dark ? Colors.white70 : Colors.black87);
+    final TextStyle textStyle = TextStyle(
+      fontSize: boxSize * 0.4,
+      fontWeight: FontWeight.w700,
+      color: theme.brightness == Brightness.dark ? Colors.white70 : Colors.black87,
+    );
 
     for (int y = 0; y < grid.length; y++) {
       for (int x = 0; x < grid[y].length; x++) {
         final rect = Rect.fromLTWH(x * spacing.dx, y * spacing.dy, spacing.dx, spacing.dy);
         canvas.drawRect(rect, paintGrid);
 
-        String char = grid[y][x];
+        final String char = grid[y][x];
         if (char.isNotEmpty) {
-          final textPainter = TextPainter(
-            text: TextSpan(text: char.toUpperCase(), style: textStyle),
-            textDirection: TextDirection.ltr,
-          )..layout();
-          final offset = Offset(rect.left + (rect.width - textPainter.width) / 2, rect.top + (rect.height - textPainter.height) / 2);
-          textPainter.paint(canvas, offset);
+          _textPainter.text = TextSpan(text: char.toUpperCase(), style: textStyle);
+          _textPainter.layout();
+          final offset = Offset(
+            rect.left + (rect.width - _textPainter.width) / 2,
+            rect.top + (rect.height - _textPainter.height) / 2,
+          );
+          _textPainter.paint(canvas, offset);
         }
       }
     }
@@ -620,7 +668,7 @@ class CrosswordExamPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CrosswordExamPainter oldDelegate) {
-    return oldDelegate.solvedData != solvedData || oldDelegate.dragEnd != dragEnd || oldDelegate.grid != grid;
+    return oldDelegate.solvedData != solvedData || oldDelegate.dragListenable != dragListenable || oldDelegate.grid != grid || oldDelegate.boxSize != boxSize;
   }
 }
 

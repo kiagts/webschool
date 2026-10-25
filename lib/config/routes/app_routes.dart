@@ -41,6 +41,9 @@ import 'package:skulhub/features/backend/learning_center/views/learning_center_s
 import 'package:skulhub/features/backend/payment/xendit/xendit_payment_status_screen.dart';
 import 'package:skulhub/features/backend/polling/views/polling_detail_screen.dart';
 import 'package:skulhub/features/backend/question/views/question_list_screen.dart';
+import 'package:skulhub/features/backend/report/views/attendance_report_screen.dart';
+import 'package:skulhub/features/backend/report/views/learning_activity_report_screen.dart';
+import 'package:skulhub/features/backend/report/views/user_subscription_report_screen.dart';
 import 'package:skulhub/features/backend/schedule/views/teacher_schedule_screen.dart';
 import 'package:skulhub/features/backend/setting/views/setting_management_screen.dart';
 import 'package:skulhub/features/backend/student_marks/views/student_marks_management_screen.dart';
@@ -128,6 +131,30 @@ class AppRoutes {
               state,
               type: TransitionType.fade,
               duration: const Duration(milliseconds: 600),
+            ),
+          ),
+
+          // --- ROUTE LAPORAN TERPADU ---
+          GoRoute(
+            path: AppUrl.attendanceReport,
+            pageBuilder: (context, state) => buildPageWithTransition(
+              const AttendanceReportScreen(),
+              state,
+            ),
+          ),
+          GoRoute(
+            path: AppUrl.learningActivityReport,
+            pageBuilder: (context, state) => buildPageWithTransition(
+              const LearningActivityReportScreen(),
+              state,
+            ),
+          ),
+          // --- ROUTE KHUSUS KEPALA SEKOLAH: USER SUBSCRIPTION REPORT ---
+          GoRoute(
+            path: AppUrl.userSubscriptionReport,
+            pageBuilder: (context, state) => buildPageWithTransition(
+              const UserSubscriptionReportScreen(),
+              state,
             ),
           ),
 
@@ -237,7 +264,6 @@ class AppRoutes {
             routes: [
               GoRoute(
                 path: ':id',
-                // KUNCI PERBAIKAN: Memaksa halaman ini dirender Full Screen menutupi navbar & header!
                 parentNavigatorKey: rootNavigatorKey,
                 redirect: (context, state) {
                   if (!ResponsiveBuilder.isMobile(context)) {
@@ -301,7 +327,6 @@ class AppRoutes {
             routes: [
               GoRoute(
                 path: ':id',
-                // Memaksa halaman ini dirender Full Screen menutupi navbar & header di HP!
                 parentNavigatorKey: rootNavigatorKey,
                 redirect: (context, state) {
                   if (!ResponsiveBuilder.isMobile(context)) {
@@ -385,8 +410,9 @@ class AppRoutes {
               state,
             ),
           ),
+
           GoRoute(
-            path: AppUrl.institutionAttendanceReport, // <--- ROUTE BARU
+            path: AppUrl.institutionAttendanceReport,
             pageBuilder: (context, state) => buildPageWithTransition(
               const AttendanceReportWrapper(),
               state,

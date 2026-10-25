@@ -33,6 +33,11 @@ class AppUrl {
   static const setting = '/setting';
   static const onlineExamEvent = '/online-exam-event';
 
+  // --- REPORTS & ANALYTICS ---
+  static const attendanceReport = '/attendance-report';
+  static const learningActivityReport = '/learning-activity-report';
+  static const userSubscriptionReport = '/user-subscription-report'; // <-- Khusus Kepala Sekolah (Principal)
+
   // --- ATTENDANCE ---
   static const institutionAttendanceReport = '/institution-attendance-report';
   static const teacherAttendance = '/teacher-attendance';

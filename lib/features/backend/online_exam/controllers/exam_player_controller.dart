@@ -1,24 +1,19 @@
 import 'dart:async';
 import 'dart:ui';
-import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:camera/camera.dart';
 import 'package:cloud_firestore/cloud_firestore.dart' as firestore;
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:kiosk_mode/kiosk_mode.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:no_screenshot/no_screenshot.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:screenshot/screenshot.dart';
-import 'package:firebase_storage/firebase_storage.dart';
-
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/online_exam/exam_result_model.dart';
@@ -43,7 +38,6 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   final String? examResultId;
   final String classroomId;
   final String examEventId;
-  // 🔹 Menerima URL wajah awal
   final String? initialFaceProofUrl;
   final BuildContext context;
   final Function(ExamResultModel)? onExamSubmitted;
@@ -82,6 +76,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   final qDuration = RxInt(0);
   final qProgressValue = RxDouble(0);
   final loading = RxBool(false);
+  final isSubmitting = RxBool(false);
   final warningDialogOpen = RxBool(false);
   final submitAlertDialogOpen = RxBool(false);
 
@@ -95,7 +90,8 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   final RxBool isProctoringActive = false.obs;
   bool _isProcessingFrame = false;
   bool _isRequestingPermission = false;
-  int _frameCount = 0;
+  bool _isScanningToken = false;
+  DateTime? _lastFrameProcessedAt;
   bool _cameraPosInitialized = false;
 
   final ValueNotifier<Offset> camPosNotifier = ValueNotifier<Offset>(Offset.zero);
@@ -110,6 +106,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   PageController pageController = PageController();
   Timer? timer;
   Timer? questionTimer;
+  Timer? _saveDebounceTimer;
   StreamSubscription<firestore.DocumentSnapshot>? examResultSubscription;
 
   // =======================================================================
@@ -145,6 +142,16 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     return "${currentUser?.regId ?? 'ID'} - ${currentUser?.name?.toUpperCase() ?? 'STUDENT'}";
   }
 
+  ExamResultAnswerModel? getAnswerForQuestion(String questionId) {
+    if (questionId.isEmpty) return null;
+    for (int i = 0; i < listAnswer.length; i++) {
+      if (listAnswer[i].questionId == questionId) {
+        return listAnswer[i];
+      }
+    }
+    return null;
+  }
+
   Color getQuestionStatusColor(ExamResultAnswerModel? answer) {
     if (answer == null) return Colors.grey.shade600;
     if (answer.inReview) return AppTheme.orange;
@@ -159,6 +166,16 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     _cameraPosInitialized = true;
     const double cameraWidth = 80.0;
     camPosNotifier.value = Offset((screenWidth / 2) - (cameraWidth / 2), topPadding);
+  }
+
+  void _safePopExamScreen() {
+    if (!context.mounted) return;
+    Navigator.of(context).popUntil((route) => route is! PopupRoute);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (context.mounted && context.canPop()) {
+        context.pop();
+      }
+    });
   }
 
   // =======================================================================
@@ -184,6 +201,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     _noScreenshot.screenshotOn();
     timer?.cancel();
     questionTimer?.cancel();
+    _saveDebounceTimer?.cancel();
     examResultSubscription?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     pageController.dispose();
@@ -202,7 +220,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) async {
     if (state == AppLifecycleState.detached) return;
-    if (loading.value || _isRequestingPermission) return;
+    if (loading.value || isSubmitting.value || _isRequestingPermission || _isScanningToken) return;
 
     if (state == AppLifecycleState.resumed && isProctoringActive.value) {
       final status = await Permission.camera.status;
@@ -270,7 +288,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   // =======================================================================
   Future<void> _initProctoringIfNeeded() async {
     if (!UniversalPlatform.isAndroid && !UniversalPlatform.isIOS) return;
-    if (isProctoringActive.value) return;
+    if (isProctoringActive.value || isSubmitting.value) return;
 
     final isAiEnabled = exam.value?.enableAiProctoring ?? false;
     if (!isAiEnabled) return;
@@ -310,7 +328,6 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
 
     final schoolId = Get.find<InstitutionSettingController>().schoolSetting.value?.id ?? 'UNKNOWN_SCHOOL';
 
-    // 🔹 Ambil Reference Embedding untuk Verifikasi Background
     List<double> referenceEmbedding = [];
     if (exam.value?.needsFaceVerification == true) {
       try {
@@ -333,20 +350,15 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       sensorOrientation: frontCamera.sensorOrientation,
       lensDirection: frontCamera.lensDirection,
       referenceEmbedding: referenceEmbedding,
-
-      // 🔹 TANGKAP GAMBAR RE-VERIFIKASI BACKGROUND DAN SIMPAN KE FIRESTORE
       onBackgroundFaceVerified: (Uint8List imageBytes) {
         final currentUser = user.value;
         final resultId = activeExamResult.value?.id;
         if (currentUser == null || resultId == null) return;
 
-        // Upload secara asinkron tanpa mem-freeze ujian
         _uploadFaceProof(imageBytes, currentUser.id!).then((uploadedUrl) {
           if (uploadedUrl != null) {
-            // Update lokal
             activeExamResult.value?.faceVerificationUrls.add(uploadedUrl);
 
-            // Simpan ke Firestore
             dbRefs.examResultsRef
                 .doc(resultId)
                 .update({
@@ -356,7 +368,6 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
           }
         });
       },
-
       onFocusStateChanged: (isFocused, reason) {
         if (focusWarningReasonNotifier.value != reason) {
           focusWarningReasonNotifier.value = reason;
@@ -400,7 +411,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
 
     await proctoringHelper!.initialize();
 
-    if (context.mounted) {
+    if (!isClosed && !isSubmitting.value && context.mounted) {
       isProctoringActive.value = true;
       _startAiStream();
     }
@@ -410,10 +421,15 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     if (cameraController == null || !cameraController!.value.isInitialized) return;
 
     cameraController!.startImageStream((CameraImage image) async {
-      if (_isProcessingFrame || proctoringHelper?.isPaused == true || loading.value) return;
+      if (_isProcessingFrame || proctoringHelper?.isPaused == true || loading.value || isSubmitting.value || _isScanningToken) {
+        return;
+      }
 
-      _frameCount++;
-      if (_frameCount % 5 != 0) return;
+      final now = DateTime.now();
+      if (_lastFrameProcessedAt != null && now.difference(_lastFrameProcessedAt!).inMilliseconds < 450) {
+        return;
+      }
+      _lastFrameProcessedAt = now;
 
       _isProcessingFrame = true;
       try {
@@ -428,13 +444,16 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
 
   void _disposeProctoringAndCamera() {
     isProctoringActive.value = false;
+    isUserFocusedNotifier.value = true;
     proctoringHelper?.dispose();
     proctoringHelper = null;
 
     if (cameraController != null) {
-      cameraController!.stopImageStream().catchError((_) {});
-      cameraController!.dispose();
+      final cam = cameraController;
       cameraController = null;
+      cam!.stopImageStream().catchError((_) {}).whenComplete(() {
+        cam.dispose().catchError((_) {});
+      });
     }
   }
 
@@ -450,9 +469,11 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
             children: [
               Icon(EvaIcons.cameraOutline, color: AppTheme.red, size: 28),
               const SizedBox(width: 10),
-              Text(
-                AppHelper.translate("camera_access_denied"),
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              Expanded(
+                child: Text(
+                  AppHelper.translate("camera_access_denied"),
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
               ),
             ],
           ),
@@ -463,7 +484,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
           actions: [
             TextButton(
               onPressed: () {
-                Navigator.pop(dialogCtx);
+                Navigator.of(dialogCtx).pop();
                 openAppSettings();
               },
               child: Text(AppHelper.translate("open_settings")),
@@ -474,7 +495,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
               onPressed: () {
-                Navigator.pop(dialogCtx);
+                Navigator.of(dialogCtx).pop();
                 _initProctoringIfNeeded();
               },
               child: Text(
@@ -571,7 +592,6 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
           final resetEnd = firestore.Timestamp.fromDate(now.add(Duration(minutes: durationMinutes)));
           final firstQuestionId = activeExamResult.value!.questions.isNotEmpty ? activeExamResult.value!.questions.first.toString() : '';
 
-          // 🔹 MENYIMPAN URL WAJAH SAAT UJIAN DI-RESET
           List<String> currentFaceUrls = List.from(activeExamResult.value!.faceVerificationUrls);
           if (initialFaceProofUrl != null) {
             currentFaceUrls.add(initialFaceProofUrl!);
@@ -642,7 +662,6 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
             debugPrint('Gagal memuat nama kelas: $e');
           }
 
-          // 🔹 MENYIMPAN URL WAJAH SAAT UJIAN BARU DIBUAT
           activeExamResult.value = ExamResultModel(
             id: dbRefs.examResultsRef.doc().id,
             runningYear: Get.find<InstitutionSettingController>().schoolSetting.value?.runningYear ?? '',
@@ -724,6 +743,11 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   // --- DIALOG PERINGATAN, SCANNER TOKEN, & SUBMIT ---
   // =======================================================================
   void openScannerForEndToken({required VoidCallback onInvalidToken}) {
+    if (!context.mounted) return;
+    _isScanningToken = true;
+    proctoringHelper?.isPaused = true;
+    bool hasPoppedScanner = false;
+
     Navigator.of(context)
         .push<String>(
           MaterialPageRoute(
@@ -731,9 +755,11 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
               appBar: AppBar(title: Text(AppHelper.translate("scan_end_token"))),
               body: MobileScanner(
                 onDetect: (capture) {
+                  if (hasPoppedScanner) return;
                   for (final barcode in capture.barcodes) {
                     if (barcode.rawValue != null) {
-                      Navigator.pop(scannerCtx, barcode.rawValue);
+                      hasPoppedScanner = true;
+                      Navigator.of(scannerCtx).pop(barcode.rawValue);
                       break;
                     }
                   }
@@ -743,29 +769,102 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
           ),
         )
         .then((scannedValue) {
+          _isScanningToken = false;
           if (scannedValue != null) {
-            if (scannedValue == exam.value?.endToken) {
+            if (scannedValue.trim() == (exam.value?.endToken ?? '').trim()) {
               submitExam();
             } else {
+              proctoringHelper?.resume();
               if (context.mounted) AppSnackbar.error(context, 'Invalid End Token');
               onInvalidToken();
             }
+          } else {
+            proctoringHelper?.resume();
           }
         });
   }
 
   void confirmSubmitWithToken(String inputToken, BuildContext dialogContext) {
     if (requiresEndToken) {
-      if (inputToken.trim() == exam.value!.endToken) {
-        dialogContext.pop();
-        submitExam();
+      if (inputToken.trim() == (exam.value?.endToken ?? '').trim()) {
+        FocusScope.of(dialogContext).unfocus();
+        Navigator.of(dialogContext).pop('SUBMIT');
+        Future.microtask(() => submitExam());
       } else {
         AppSnackbar.error(context, 'Invalid End Token');
       }
     } else {
-      dialogContext.pop();
-      submitExam();
+      FocusScope.of(dialogContext).unfocus();
+      Navigator.of(dialogContext).pop('SUBMIT');
+      Future.microtask(() => submitExam());
     }
+  }
+
+  Future<bool> _recordSuspiciousAttemptAndCheckForceSubmit() async {
+    final quizTolerance = exam.value?.suspiciousTolerance ?? 0;
+    final userAttempted = activeExamResult.value?.suspiciousAttempts ?? 0;
+
+    final newLog = ExamViolationLogModel(
+      type: 'APP_SWITCH',
+      message: 'Siswa keluar dari aplikasi.',
+      timestamp: firestore.Timestamp.now(),
+    );
+    activeExamResult.value?.violationLogs.add(newLog);
+
+    if (quizTolerance < 1) {
+      try {
+        await dbRefs.examResultsRef.doc(activeExamResult.value!.id).update({
+          'violationLogs': firestore.FieldValue.arrayUnion([newLog.toMap()]),
+        });
+      } catch (e) {
+        debugPrint("Gagal menyimpan log pelanggaran: $e");
+      }
+      return false;
+    }
+
+    final int nextAttempts = userAttempted + 1;
+    activeExamResult.value?.suspiciousAttempts = nextAttempts;
+
+    try {
+      await dbRefs.examResultsRef.doc(activeExamResult.value!.id).update({
+        'suspiciousAttempts': nextAttempts,
+        'violationLogs': firestore.FieldValue.arrayUnion([newLog.toMap()]),
+      });
+    } catch (e) {
+      debugPrint("Gagal menyimpan log pelanggaran APP_SWITCH: $e");
+    }
+
+    return nextAttempts > quizTolerance;
+  }
+
+  Future<bool> _recordAiSuspiciousAttemptAndCheckForceSubmit(
+    String type,
+    String message, {
+    String? photoUrl,
+  }) async {
+    final aiTolerance = exam.value?.aiProctoringTolerance ?? 0;
+    final userAiAttempted = activeExamResult.value?.aiSuspiciousAttempts ?? 0;
+    final int nextAttempts = userAiAttempted + 1;
+
+    final newLog = ExamViolationLogModel(
+      type: type,
+      message: message,
+      timestamp: firestore.Timestamp.now(),
+      photoUrl: photoUrl,
+    );
+    activeExamResult.value?.violationLogs.add(newLog);
+    activeExamResult.value?.aiSuspiciousAttempts = nextAttempts;
+
+    try {
+      await dbRefs.examResultsRef.doc(activeExamResult.value!.id).update({
+        'aiSuspiciousAttempts': nextAttempts,
+        'violationLogs': firestore.FieldValue.arrayUnion([newLog.toMap()]),
+      });
+    } catch (e) {
+      debugPrint("Gagal menyimpan log pelanggaran AI: $e");
+    }
+
+    return nextAttempts > aiTolerance;
   }
 
   Future<void> showWarningDialog(
@@ -776,7 +875,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     String? photoUrl,
     VoidCallback? onDialogClosed,
   }) async {
-    if (warningDialogOpen.value) {
+    if (warningDialogOpen.value || isSubmitting.value || !context.mounted) {
       if (onDialogClosed != null) {
         Future.delayed(const Duration(seconds: 3), onDialogClosed);
       }
@@ -784,28 +883,52 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     }
     warningDialogOpen.value = true;
 
+    final bool willExceedTolerance;
     if (isAiViolation) {
-      setAiSuspiciousAttempt(type, message, photoUrl: photoUrl);
+      final int aiTolerance = exam.value?.aiProctoringTolerance ?? 0;
+      final int nextAiAttempts = (activeExamResult.value?.aiSuspiciousAttempts ?? 0) + 1;
+      willExceedTolerance = nextAiAttempts > aiTolerance;
     } else {
-      setSuspiciousAttempt();
+      final int quizTolerance = exam.value?.suspiciousTolerance ?? 0;
+      final int nextAttempts = (activeExamResult.value?.suspiciousAttempts ?? 0) + 1;
+      willExceedTolerance = quizTolerance >= 1 && nextAttempts > quizTolerance;
+    }
+
+    // Jika sudah melebihi batas toleransi, jangan buka AppModal.show agar tidak bertumpuk;
+    // langsung catat pelanggaran dan lakukan force submit.
+    if (willExceedTolerance) {
+      if (isAiViolation) {
+        await _recordAiSuspiciousAttemptAndCheckForceSubmit(type, message, photoUrl: photoUrl);
+      } else {
+        await _recordSuspiciousAttemptAndCheckForceSubmit();
+      }
+      warningDialogOpen.value = false;
+      await submitExam(force: true);
+      return;
+    }
+
+    if (isAiViolation) {
+      _recordAiSuspiciousAttemptAndCheckForceSubmit(type, message, photoUrl: photoUrl);
+    } else {
+      _recordSuspiciousAttemptAndCheckForceSubmit();
     }
 
     await AppModal.show(
       context: context,
-      builder: (context) {
+      builder: (dialogCtx) {
         return WillPopScope(
           onWillPop: () async => false,
           child: BackdropFilter(
             filter: ImageFilter.blur(sigmaX: 12.0, sigmaY: 12.0),
             child: Container(
-              color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.4),
+              color: Theme.of(dialogCtx).scaffoldBackgroundColor.withOpacity(0.4),
               alignment: Alignment.center,
               child: Container(
                 padding: const EdgeInsets.all(24),
                 margin: const EdgeInsets.all(kSpacing),
                 constraints: const BoxConstraints(maxWidth: 400),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).cardColor,
+                  color: Theme.of(dialogCtx).cardColor,
                   borderRadius: BorderRadius.circular(24),
                   boxShadow: [
                     BoxShadow(
@@ -829,7 +952,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
                     const SizedBox(height: 20),
                     Text(
                       title,
-                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      style: Theme.of(dialogCtx).textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.3,
                       ),
@@ -838,8 +961,8 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
                     const SizedBox(height: 12),
                     Text(
                       message,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                      style: Theme.of(dialogCtx).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(dialogCtx).colorScheme.onSurface.withOpacity(0.6),
                         height: 1.5,
                         fontSize: 13,
                       ),
@@ -857,7 +980,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                         ),
                         onPressed: () async {
-                          context.pop();
+                          Navigator.of(dialogCtx).pop();
                           await Future.delayed(const Duration(seconds: 3));
                           warningDialogOpen.value = false;
                           if (onDialogClosed != null) {
@@ -890,6 +1013,8 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   void _listenToExamUpdates() {
     if (activeExamResult.value?.id == null) return;
     examResultSubscription = dbRefs.examResultsRef.doc(activeExamResult.value!.id).snapshots().listen((snapshot) {
+      if (isSubmitting.value) return;
+
       if (snapshot.exists) {
         final updated = ExamResultModel.fromFirestore(snapshot);
         final currentStatus = activeExamResult.value?.status;
@@ -897,6 +1022,9 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
         if ((updated.status == ExamResultStatus.submitted || updated.status == ExamResultStatus.auto_submitted || updated.status == ExamResultStatus.suspended) && currentStatus != updated.status) {
           activeExamResult.value = updated;
           timer?.cancel();
+          _saveDebounceTimer?.cancel();
+          examResultSubscription?.cancel();
+          _disposeProctoringAndCamera();
           loading.value = true;
 
           String kickMessage = updated.status == ExamResultStatus.suspended ? "Ujian Anda telah dihentikan paksa (Suspended) oleh Pengawas." : "Ujian diselesaikan oleh pengawas.";
@@ -907,28 +1035,31 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
           );
 
           if (onExamSubmitted != null) onExamSubmitted!(updated);
-          Future.delayed(const Duration(seconds: 1), () {
-            if (context.mounted) context.pop();
-          });
+          Future.delayed(const Duration(seconds: 1), _safePopExamScreen);
           return;
         }
 
         if (updated.status == ExamResultStatus.pending && currentStatus != updated.status) {
           timer?.cancel();
+          _saveDebounceTimer?.cancel();
+          examResultSubscription?.cancel();
+          _disposeProctoringAndCamera();
           loading.value = true;
           AppSnackbar.error(
             context,
             updated.proctorMessage.isNotEmpty ? updated.proctorMessage : 'Ujian Anda telah di-reset oleh pengawas. Silakan masuk kembali.',
           );
-          Future.delayed(const Duration(seconds: 1), () {
-            if (context.mounted) context.pop();
-          });
+          Future.delayed(const Duration(seconds: 1), _safePopExamScreen);
           return;
         }
 
         bool wasPaused = isExamPaused.value;
-        isExamPaused.value = updated.isPaused;
-        proctorMessage.value = updated.proctorMessage;
+        if (isExamPaused.value != updated.isPaused) {
+          isExamPaused.value = updated.isPaused;
+        }
+        if (proctorMessage.value != updated.proctorMessage) {
+          proctorMessage.value = updated.proctorMessage;
+        }
 
         if (currentStatus != updated.status || wasPaused != updated.isPaused || activeExamResult.value?.endAt != updated.endAt) {
           activeExamResult.value?.status = updated.status;
@@ -948,11 +1079,12 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
         }
       } else {
         timer?.cancel();
+        _saveDebounceTimer?.cancel();
+        examResultSubscription?.cancel();
+        _disposeProctoringAndCamera();
         loading.value = true;
         AppSnackbar.error(context, AppHelper.translate("exam_data_deleted_by_proctor"));
-        Future.delayed(const Duration(seconds: 1), () {
-          if (context.mounted) context.pop();
-        });
+        Future.delayed(const Duration(seconds: 1), _safePopExamScreen);
       }
     });
   }
@@ -972,7 +1104,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     duration.value = difference.inSeconds;
     timer?.cancel();
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (loading.value) return;
+      if (loading.value || isSubmitting.value) return;
       if (isExamPaused.value) {
         duration.value = activeExamResult.value?.remainingSeconds ?? duration.value;
       } else {
@@ -980,7 +1112,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
         activeExamResult.value?.remainingSeconds = duration.value;
         if (duration.value < 1) {
           timer?.cancel();
-          submitExam();
+          submitExam(force: true);
         }
       }
     });
@@ -1013,56 +1145,58 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   }
 
   void changePage(int page) {
-    if (page >= questionIds.length || page < 0) return;
+    if (page >= questionIds.length || page < 0 || page == activePage.value) return;
     if (duration.value < 1 && !loading.value) {
-      submitExam();
+      submitExam(force: true);
       return;
     }
-    saveAnswer();
     activePage.value = page;
     currentQuestion.value = questionIds[page];
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (pageController.hasClients) {
-        pageController.animateToPage(
-          page,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeInOut,
-        );
-      }
-    });
     viewQuestionAction();
+    _scheduleSaveAnswer();
+    if (pageController.hasClients) {
+      pageController.animateToPage(
+        page,
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+      );
+    }
   }
 
-  void selectMcqOption({required McqOptionModel option, required QuestionModel question}) async {
+  void selectMcqOption({required McqOptionModel option, required QuestionModel question}) {
     int index = listAnswer.indexWhere((element) => element.questionId == question.id);
     if (index == -1) {
       listAnswer.add(ExamResultAnswerModel(questionId: question.id, mcqAnswer: [option.id]));
     } else {
       ExamResultAnswerModel answer = listAnswer[index];
       if (question.questionType == QuestionType.mcqSingleAnswer) {
+        if (answer.mcqAnswer.length == 1 && answer.mcqAnswer.first == option.id) return;
         answer.mcqAnswer = [option.id];
       } else if (question.questionType == QuestionType.mcqMultipleAnswer) {
-        if ((answer.mcqAnswer).contains(option.id)) {
-          answer.mcqAnswer.remove(option.id);
+        final updated = List<dynamic>.from(answer.mcqAnswer);
+        if (updated.contains(option.id)) {
+          updated.remove(option.id);
         } else {
           int maxSelections = question.mcqAnswers?.length ?? question.mcqOptions!.length;
-          if ((answer.mcqAnswer.length) < maxSelections) {
-            answer.mcqAnswer = [...(answer.mcqAnswer), option.id];
+          if (updated.length < maxSelections) {
+            updated.add(option.id);
           } else {
             if (context.mounted) AppSnackbar.error(context, 'Maximum selections reached');
+            return;
           }
         }
+        answer.mcqAnswer = updated.toSet().toList();
       }
-      answer.mcqAnswer = answer.mcqAnswer.toSet().toList();
       listAnswer[index] = answer;
     }
+    _scheduleSaveAnswer();
   }
 
   void selectSubjectiveAnswer({
     required String subjectiveAnswer,
     required String subjectiveFile,
     required QuestionModel question,
-  }) async {
+  }) {
     int index = listAnswer.indexWhere((element) => element.questionId == question.id);
     if (index == -1) {
       listAnswer.add(
@@ -1075,33 +1209,41 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       );
     } else {
       ExamResultAnswerModel answer = listAnswer[index];
+      if (answer.subjectiveAnswer == subjectiveAnswer && answer.answerFile == subjectiveFile) {
+        return;
+      }
       answer.subjectiveAnswer = subjectiveAnswer;
       answer.answerFile = subjectiveFile;
       listAnswer[index] = answer;
     }
+    _scheduleSaveAnswer();
   }
 
   void selectCrosswordAnswer({
     required List<dynamic> answer,
     required String grid,
     required QuestionModel question,
-  }) async {
+  }) {
     int index = listAnswer.indexWhere((element) => element.questionId == question.id);
     if (index == -1) {
       listAnswer.add(
         ExamResultAnswerModel(
           questionId: question.id,
           mcqAnswer: [],
-          crosswordAnswer: answer,
+          crosswordAnswer: List<dynamic>.from(answer),
           crosswordGrid: grid,
         ),
       );
     } else {
       ExamResultAnswerModel ans = listAnswer[index];
-      ans.crosswordAnswer = answer;
+      if (ans.crosswordGrid == grid && listEquals(ans.crosswordAnswer, answer)) {
+        return;
+      }
+      ans.crosswordAnswer = List<dynamic>.from(answer);
       ans.crosswordGrid = grid;
       listAnswer[index] = ans;
     }
+    _scheduleSaveAnswer();
   }
 
   void next() {
@@ -1120,12 +1262,28 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       final answer = listAnswer[index];
       answer.inReview = !answer.inReview;
       listAnswer[index] = answer;
+    } else {
+      listAnswer.add(
+        ExamResultAnswerModel(
+          questionId: activeQuestionId,
+          mcqAnswer: [],
+          inReview: true,
+        ),
+      );
     }
-    saveAnswer();
+    _scheduleSaveAnswer();
   }
 
-  void saveAnswer() async {
-    if (activeExamResult.value?.id == null) return;
+  void _scheduleSaveAnswer() {
+    _saveDebounceTimer?.cancel();
+    _saveDebounceTimer = Timer(const Duration(milliseconds: 600), () {
+      saveAnswer();
+    });
+  }
+
+  Future<void> saveAnswer() async {
+    _saveDebounceTimer?.cancel();
+    if (activeExamResult.value?.id == null || isSubmitting.value) return;
     try {
       activeExamResult.value?.answers = listAnswer.toList();
       activeExamResult.value?.currentQuestionId = currentQuestion.value;
@@ -1140,45 +1298,40 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   }
 
   void setSuspiciousAttempt() async {
-    final quizTolerance = exam.value?.suspiciousTolerance ?? 0;
-    final userAttempted = activeExamResult.value?.suspiciousAttempts ?? 0;
-
-    await _logViolation('APP_SWITCH', 'Siswa keluar dari aplikasi.');
-
-    if (quizTolerance < 1) return;
-
-    activeExamResult.value?.suspiciousAttempts = userAttempted + 1;
-    await dbRefs.examResultsRef.doc(activeExamResult.value!.id).update({
-      'suspiciousAttempts': activeExamResult.value!.suspiciousAttempts,
-    });
-
-    if (activeExamResult.value!.suspiciousAttempts > quizTolerance) {
+    final shouldForceSubmit = await _recordSuspiciousAttemptAndCheckForceSubmit();
+    if (shouldForceSubmit) {
       await submitExam(force: true);
     }
   }
 
   void setAiSuspiciousAttempt(String type, String message, {String? photoUrl}) async {
-    final aiTolerance = exam.value?.aiProctoringTolerance ?? 0;
-    final userAiAttempted = activeExamResult.value?.aiSuspiciousAttempts ?? 0;
-
-    await _logViolation(type, message, photoUrl: photoUrl);
-
-    activeExamResult.value?.aiSuspiciousAttempts = userAiAttempted + 1;
-    await dbRefs.examResultsRef.doc(activeExamResult.value!.id).update({
-      'aiSuspiciousAttempts': activeExamResult.value!.aiSuspiciousAttempts,
-    });
-
-    if (activeExamResult.value!.aiSuspiciousAttempts > aiTolerance) {
-      submitExam(force: true);
+    final shouldForceSubmit = await _recordAiSuspiciousAttemptAndCheckForceSubmit(
+      type,
+      message,
+      photoUrl: photoUrl,
+    );
+    if (shouldForceSubmit) {
+      await submitExam(force: true);
     }
   }
 
   Future<void> submitExam({bool force = false}) async {
+    if (isSubmitting.value) return;
     if ((loading.value || activeExamResult.value?.status == ExamResultStatus.pending) && force == false) {
       return;
     }
+
+    isSubmitting.value = true;
     loading.value = true;
+    timer?.cancel();
+    questionTimer?.cancel();
+    _saveDebounceTimer?.cancel();
+    examResultSubscription?.cancel();
     _disposeProctoringAndCamera();
+
+    if (context.mounted) {
+      Navigator.of(context).popUntil((route) => route is! PopupRoute);
+    }
 
     try {
       double maxTotalMark = 0;
@@ -1186,8 +1339,12 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       ExamPassingStatus passingStatus;
       bool isValidated = true;
 
+      final Map<String, ExamResultAnswerModel> answerByQuestionId = {
+        for (final a in listAnswer) a.questionId: a,
+      };
+
       for (final questionId in questionIds) {
-        final answer = listAnswer.firstWhereOrNull((element) => element.questionId == questionId);
+        final answer = answerByQuestionId[questionId];
         final question = questionMap[questionId];
         if (question == null || question.mark == null) continue;
 
@@ -1293,7 +1450,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       activeExamResult.value?.passingStatus = passingStatus;
       activeExamResult.value?.finishAt = firestore.Timestamp.fromDate(internetTime);
       activeExamResult.value?.timeSpentSeconds = spentTime;
-      activeExamResult.value?.status = force && duration.value < 1 ? ExamResultStatus.auto_submitted : ExamResultStatus.submitted;
+      activeExamResult.value?.status = force ? ExamResultStatus.auto_submitted : ExamResultStatus.submitted;
       activeExamResult.value?.isValidated = isValidated;
       activeExamResult.value?.isGraded = isValidated;
 
@@ -1303,15 +1460,15 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
         onExamSubmitted!(activeExamResult.value!);
       }
 
-      if (context.mounted) {
-        if (warningDialogOpen.value || submitAlertDialogOpen.value) {
-          context.pop();
-        }
-        context.pop();
-      }
+      warningDialogOpen.value = false;
+      submitAlertDialogOpen.value = false;
+      _safePopExamScreen();
     } catch (e) {
-      AppSnackbar.error(context, 'Failed to submit exam: $e');
+      isSubmitting.value = false;
       loading.value = false;
+      if (context.mounted) {
+        AppSnackbar.error(context, 'Failed to submit exam: $e');
+      }
     }
   }
 }

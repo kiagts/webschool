@@ -3,7 +3,7 @@ import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
-import 'package:skulhub/config/routes/app_routes.dart'; // Ditambahkan untuk AppRoutes & TransitionType
+import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/controller/global_controller.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
@@ -41,10 +41,17 @@ class _SidebarState extends State<Sidebar> {
   final Rxn<InstitutionSettingModel> setting = Get.find<InstitutionSettingController>().schoolSetting;
 
   bool _isAdminExpanded = false;
+  bool _isReportsExpanded = false;
   bool _isAttendanceExpanded = false;
   bool _isManageLeaveExpanded = false;
   bool _isStudentMarksExpanded = false;
   String _appVersion = '';
+
+  bool _isPrincipalRole(String? role) {
+    if (role == null) return false;
+    final r = role.toLowerCase();
+    return r == 'principal' || r == 'headmaster' || r == 'kepala_sekolah';
+  }
 
   @override
   void initState() {
@@ -62,6 +69,9 @@ class _SidebarState extends State<Sidebar> {
   }
 
   void _syncWithRoute(String location) {
+    if (location.startsWith(AppUrl.attendanceReport) || location.startsWith(AppUrl.learningActivityReport) || location.startsWith(AppUrl.userSubscriptionReport)) {
+      setState(() => _isReportsExpanded = true);
+    }
     if (location.startsWith(AppUrl.teacherAttendance) || location.startsWith(AppUrl.subjectAttendanceTeacherReport) || location.startsWith(AppUrl.subjectAttendanceStudentReport) || location.startsWith(AppUrl.manageTeacherAttendance) || location.startsWith(AppUrl.institutionAttendanceReport)) {
       setState(() => _isAttendanceExpanded = true);
     }
@@ -115,6 +125,7 @@ class _SidebarState extends State<Sidebar> {
               child: Obx(() {
                 final role = user.value?.role;
                 final isAdmin = role == 'admin';
+                final isPrincipal = _isPrincipalRole(role);
                 final isTeacher = role == 'teacher';
                 final isStudent = role == 'student';
                 final isParent = role == 'parent';
@@ -143,25 +154,33 @@ class _SidebarState extends State<Sidebar> {
                       _buildSectionLabel("ACADEMICS & LEARNING", textInactive),
                     ],
 
-                    if (isAdmin || isTeacher || isStudent || isParent) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.inbox_2_line, label: "classroom", route: AppUrl.classroom), primaryColor, primarySoft, textInactive),
+                    if (isAdmin || isPrincipal || isTeacher || isStudent || isParent) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.inbox_2_line, label: "classroom", route: AppUrl.classroom), primaryColor, primarySoft, textInactive),
 
-                    if (isAdmin || isTeacher || isStudent || isStaff) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.medal_line, label: "co_curriculum", route: AppUrl.coCurriculum), primaryColor, primarySoft, textInactive),
+                    if (isAdmin || isPrincipal || isTeacher || isStudent || isStaff) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.medal_line, label: "co_curriculum", route: AppUrl.coCurriculum), primaryColor, primarySoft, textInactive),
 
                     if (isTeacher) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.calendar_event_line, label: "my_schedule", route: AppUrl.teacherSchedule), primaryColor, primarySoft, textInactive),
 
-                    if (isAdmin || isTeacher) ...[
+                    if (isAdmin || isPrincipal || isTeacher) ...[
                       _buildAnimatedNavItem(context, _NavItemData(icon: Remix.file_text_line, label: "study_program", route: AppUrl.studyProgram), primaryColor, primarySoft, textInactive),
                       _buildAnimatedNavItem(context, _NavItemData(icon: Remix.folder_line, label: "question_bank", route: AppUrl.questionBank), primaryColor, primarySoft, textInactive),
                     ],
 
                     if (!isParent && !isStaff) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.edit_box_line, label: "online_exam", route: AppUrl.onlineExamEvent), primaryColor, primarySoft, textInactive),
 
-                    if (isAdmin || isTeacher || isStudent || isParent) ...[
+                    if (isAdmin || isPrincipal || isTeacher || isStudent || isParent) ...[
                       const SizedBox(height: 12),
                       _buildSectionLabel("INTERACTIONS", textInactive),
                     ],
-                    if (isAdmin || isTeacher || isStudent) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.group_line, label: "community", route: AppUrl.community, totalNotif: notifCount > 0 ? notifCount : null), primaryColor, primarySoft, textInactive),
+                    if (isAdmin || isPrincipal || isTeacher || isStudent) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.group_line, label: "community", route: AppUrl.community, totalNotif: notifCount > 0 ? notifCount : null), primaryColor, primarySoft, textInactive),
                     _buildAnimatedNavItem(context, _NavItemData(icon: Remix.stack_overflow_line, label: "forum", route: AppUrl.forum), primaryColor, primarySoft, textInactive),
+
+                    // --- KELOMPOK REPORT (UNTUK ADMIN & KEPALA SEKOLAH) ---
+                    // Catatan: User Subscription Report hanya muncul untuk Kepala Sekolah (isPrincipal)
+                    if (isAdmin || isPrincipal) ...[
+                      const SizedBox(height: 12),
+                      _buildSectionLabel("REPORTS & ANALYTICS", textInactive),
+                      _buildReportsDropdown(context, primaryColor, textInactive),
+                    ],
 
                     const SizedBox(height: 12),
                     _buildSectionLabel("ADMINISTRATION", textInactive),
@@ -170,7 +189,7 @@ class _SidebarState extends State<Sidebar> {
                     if (isStudent) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.pie_chart_line, label: "institution_attendance", route: AppUrl.institutionAttendanceReport), primaryColor, primarySoft, textInactive),
                     if (isStudent && setting.value?.allowStudentViewMark == true) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.award_line, label: "student_mark", route: AppUrl.studentMarksReport), primaryColor, primarySoft, textInactive),
 
-                    if (isAdmin || isTeacher || isStaff) ...[
+                    if (isAdmin || isPrincipal || isTeacher || isStaff) ...[
                       if (!isStaff) _buildAttendanceDropdown(context, primaryColor, textInactive),
                       _buildManageLeaveDropdown(context, primaryColor, textInactive),
                       if (!isStaff) _buildStudentMarksDropdown(context, primaryColor, textInactive),
@@ -200,7 +219,6 @@ class _SidebarState extends State<Sidebar> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Menggunakan Obx agar reaktif merender badge sesuai tier pengguna saat ini
                 Obx(() => _buildSubscriptionBadge(context, primaryColor, textInactive)),
 
                 Text(
@@ -223,8 +241,7 @@ class _SidebarState extends State<Sidebar> {
     final isPremium = currentUser.isPremiumActive;
     final tierName = isPremium ? (currentUser.subscriptionDetails?.packageName ?? 'Premium') : 'Free Plan';
 
-    // Warna aksen soft minimalis
-    final Color accentColor = const Color(0xFFE56A63);
+    const Color accentColor = Color(0xFFE56A63);
     final Color activeColor = isPremium ? accentColor : textInactive;
 
     return Container(
@@ -426,11 +443,82 @@ class _SidebarState extends State<Sidebar> {
     );
   }
 
-  Widget _buildAttendanceDropdown(BuildContext context, Color primaryColor, Color textInactive) {
-    final userData = user.value;
+  // --- DROPDOWN REPORT GROUP ---
+  // Catatan: User Subscription Report HANYA ditampilkan untuk Kepala Sekolah (isPrincipal), BUKAN Admin
+  Widget _buildReportsDropdown(BuildContext context, Color primaryColor, Color textInactive) {
+    final role = user.value?.role;
+    final isPrincipal = _isPrincipalRole(role);
+
     return Column(
       children: [
-        _buildDropdownHeader(label: "attendance", icon: Remix.calendar_line, isExpanded: _isAttendanceExpanded, onTap: () => setState(() => _isAttendanceExpanded = !_isAttendanceExpanded), primaryColor: primaryColor, textInactive: textInactive),
+        _buildDropdownHeader(
+          label: "report",
+          icon: Remix.bar_chart_box_line,
+          isExpanded: _isReportsExpanded,
+          onTap: () => setState(() => _isReportsExpanded = !_isReportsExpanded),
+          primaryColor: primaryColor,
+          textInactive: textInactive,
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          child: _isReportsExpanded
+              ? Container(
+                  margin: const EdgeInsets.only(left: 20, bottom: 4),
+                  padding: const EdgeInsets.only(left: 8, top: 4, bottom: 2),
+                  decoration: BoxDecoration(
+                    border: Border(left: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1), width: 1.5)),
+                  ),
+                  child: Column(
+                    children: [
+                      _buildSubMenuItem(
+                        context,
+                        "attendance_report",
+                        AppUrl.attendanceReport,
+                        primaryColor,
+                        textInactive,
+                      ),
+                      _buildSubMenuItem(
+                        context,
+                        "learning_activity_report",
+                        AppUrl.learningActivityReport,
+                        primaryColor,
+                        textInactive,
+                      ),
+                      // Khusus Kepala Sekolah (Bukan Admin) untuk transparansi pembagian fee langganan
+                      //if (isPrincipal)
+                      _buildSubMenuItem(
+                        context,
+                        "user_subscription_report",
+                        AppUrl.userSubscriptionReport,
+                        primaryColor,
+                        textInactive,
+                      ),
+                    ],
+                  ),
+                )
+              : const SizedBox.shrink(),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAttendanceDropdown(BuildContext context, Color primaryColor, Color textInactive) {
+    final userData = user.value;
+    final role = userData?.role;
+    final isAdmin = role == 'admin';
+    final isPrincipal = _isPrincipalRole(role);
+    final isTeacher = role == 'teacher';
+
+    return Column(
+      children: [
+        _buildDropdownHeader(
+          label: "attendance",
+          icon: Remix.calendar_line,
+          isExpanded: _isAttendanceExpanded,
+          onTap: () => setState(() => _isAttendanceExpanded = !_isAttendanceExpanded),
+          primaryColor: primaryColor,
+          textInactive: textInactive,
+        ),
         AnimatedSize(
           duration: const Duration(milliseconds: 200),
           child: _isAttendanceExpanded
@@ -442,11 +530,46 @@ class _SidebarState extends State<Sidebar> {
                   ),
                   child: Column(
                     children: [
-                      if (userData?.role == 'admin' || userData?.role == 'teacher') _buildSubMenuItem(context, "institution_attendance", AppUrl.institutionAttendanceReport, primaryColor, textInactive),
-                      if (userData?.role == 'teacher') _buildSubMenuItem(context, "teacher_attendance", AppUrl.teacherAttendance, primaryColor, textInactive),
-                      if (userData?.role == 'admin') _buildSubMenuItem(context, "manage_teacher_attendance", AppUrl.manageTeacherAttendance, primaryColor, textInactive),
-                      if (userData?.role == 'admin' || userData?.role == 'teacher') _buildSubMenuItem(context, "subject_attendance_teacher", AppUrl.subjectAttendanceTeacherReport, primaryColor, textInactive),
-                      if (userData?.role == 'admin' || userData?.role == 'teacher') _buildSubMenuItem(context, "subject_attendance_student", AppUrl.subjectAttendanceStudentReport, primaryColor, textInactive),
+                      if (isAdmin || isPrincipal || isTeacher)
+                        _buildSubMenuItem(
+                          context,
+                          "institution_attendance",
+                          AppUrl.institutionAttendanceReport,
+                          primaryColor,
+                          textInactive,
+                        ),
+                      if (isTeacher)
+                        _buildSubMenuItem(
+                          context,
+                          "teacher_attendance",
+                          AppUrl.teacherAttendance,
+                          primaryColor,
+                          textInactive,
+                        ),
+                      if (isAdmin || isPrincipal)
+                        _buildSubMenuItem(
+                          context,
+                          "manage_teacher_attendance",
+                          AppUrl.manageTeacherAttendance,
+                          primaryColor,
+                          textInactive,
+                        ),
+                      if (isAdmin || isPrincipal || isTeacher)
+                        _buildSubMenuItem(
+                          context,
+                          "subject_attendance_teacher",
+                          AppUrl.subjectAttendanceTeacherReport,
+                          primaryColor,
+                          textInactive,
+                        ),
+                      if (isAdmin || isPrincipal || isTeacher)
+                        _buildSubMenuItem(
+                          context,
+                          "subject_attendance_student",
+                          AppUrl.subjectAttendanceStudentReport,
+                          primaryColor,
+                          textInactive,
+                        ),
                     ],
                   ),
                 )
@@ -458,6 +581,11 @@ class _SidebarState extends State<Sidebar> {
 
   Widget _buildManageLeaveDropdown(BuildContext context, Color primaryColor, Color textInactive) {
     final userData = user.value;
+    final role = userData?.role;
+    final isAdmin = role == 'admin';
+    final isPrincipal = _isPrincipalRole(role);
+    final isTeacher = role == 'teacher';
+
     return Column(
       children: [
         _buildDropdownHeader(label: "manage_leave", icon: Remix.file_paper_2_line, isExpanded: _isManageLeaveExpanded, onTap: () => setState(() => _isManageLeaveExpanded = !_isManageLeaveExpanded), primaryColor: primaryColor, textInactive: textInactive),
@@ -472,7 +600,7 @@ class _SidebarState extends State<Sidebar> {
                   ),
                   child: Column(
                     children: [
-                      if (userData?.role == 'admin' || userData?.role == 'teacher') _buildSubMenuItem(context, "student_permission", AppUrl.studentPermission, primaryColor, textInactive),
+                      if (isAdmin || isPrincipal || isTeacher) _buildSubMenuItem(context, "student_permission", AppUrl.studentPermission, primaryColor, textInactive),
                     ],
                   ),
                 )

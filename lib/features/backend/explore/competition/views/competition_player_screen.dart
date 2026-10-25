@@ -5,7 +5,6 @@ import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:go_router/go_router.dart';
 import 'package:loading_overlay/loading_overlay.dart';
 import 'package:percent_indicator/linear_percent_indicator.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
@@ -163,7 +162,9 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
         behavior: HitTestBehavior.translucent,
         child: Stack(
           children: [
-            _buildQuestionArea(isDesktop: isDesktop),
+            RepaintBoundary(
+              child: _buildQuestionArea(isDesktop: isDesktop),
+            ),
             Obx(() {
               final isPaused = controller.isExamPaused.value;
               final msg = controller.proctorMessage.value;
@@ -225,81 +226,92 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
             child: Icon(Remix.radar_line, size: 18, color: _primarySoft),
           ),
           const SizedBox(width: 12),
-          Obx(() {
-            if (controller.loading.value) return const SizedBox.shrink();
-            final questions = controller.questionIds;
-            final page = controller.activePage.value;
-            final qId = (page >= 0 && page < questions.length) ? questions[page] : '';
-            final qType = controller.questionMap[qId]?.questionType;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Question ${page + 1} / ${questions.length}',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: _isDark ? Colors.white : Colors.black87,
+          Expanded(
+            child: Obx(() {
+              if (controller.loading.value) return const SizedBox.shrink();
+              final questions = controller.questionIds;
+              final page = controller.activePage.value;
+              final qId = (page >= 0 && page < questions.length) ? questions[page] : '';
+              final qType = controller.questionMap[qId]?.questionType;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Question ${page + 1} / ${questions.length}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: _isDark ? Colors.white : Colors.black87,
+                    ),
                   ),
-                ),
-                Text(
-                  PublicQuestionModel.questionTypeText(qType) ?? '',
-                  style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor),
-                ),
-              ],
-            );
-          }),
+                  Text(
+                    PublicQuestionModel.questionTypeText(qType) ?? '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor),
+                  ),
+                ],
+              );
+            }),
+          ),
         ],
       ),
       actions: [
         Center(
-          child: Container(
-            margin: const EdgeInsets.only(right: 24),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: _redSoft.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Remix.timer_line, size: 16, color: _redSoft),
-                const SizedBox(width: 6),
-                Obx(
-                  () => Text(
-                    controller.formatTime(controller.duration.value),
-                    style: TextStyle(
-                      color: _redSoft,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+          child: RepaintBoundary(
+            child: Container(
+              margin: const EdgeInsets.only(right: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: _redSoft.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Remix.timer_line, size: 16, color: _redSoft),
+                  const SizedBox(width: 6),
+                  Obx(
+                    () => Text(
+                      controller.formatTime(controller.duration.value),
+                      style: TextStyle(
+                        color: _redSoft,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       ],
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(4),
-        child: Obx(() {
-          if (controller.loading.value) return const SizedBox.shrink();
-          final int remainingSeconds = controller.duration.value;
-          final double totalSeconds = controller.totalTimeSeconds.toDouble();
-          final double progressPercent = remainingSeconds / (totalSeconds > 0 ? totalSeconds : 1);
+        child: RepaintBoundary(
+          child: Obx(() {
+            if (controller.loading.value) return const SizedBox.shrink();
+            final int remainingSeconds = controller.duration.value;
+            final double totalSeconds = controller.totalTimeSeconds.toDouble();
+            final double progressPercent = remainingSeconds / (totalSeconds > 0 ? totalSeconds : 1);
 
-          return LinearPercentIndicator(
-            padding: EdgeInsets.zero,
-            linearGradient: const LinearGradient(
-              colors: [Color(0xFF2CBF6C), Color(0xFF6EDD30)],
-            ),
-            backgroundColor: Colors.transparent,
-            percent: progressPercent.clamp(0.0, 1.0),
-            lineHeight: 4,
-            animation: false,
-          );
-        }),
+            return LinearPercentIndicator(
+              padding: EdgeInsets.zero,
+              linearGradient: const LinearGradient(
+                colors: [Color(0xFF2CBF6C), Color(0xFF6EDD30)],
+              ),
+              backgroundColor: Colors.transparent,
+              percent: progressPercent.clamp(0.0, 1.0),
+              lineHeight: 4,
+              animation: false,
+            );
+          }),
+        ),
       ),
     );
   }
@@ -346,12 +358,15 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
                 child: PageView.builder(
                   controller: controller.pageController,
                   physics: const NeverScrollableScrollPhysics(),
+                  allowImplicitScrolling: false,
                   itemCount: questions.length,
                   itemBuilder: (context, index) {
                     final qId = questions[index];
                     final question = controller.questionMap[qId];
                     if (question == null) return const Center(child: LoadingAnimationWidget());
-                    return _buildQuestionComponent(question);
+                    return RepaintBoundary(
+                      child: _buildQuestionComponent(question),
+                    );
                   },
                 ),
               ),
@@ -635,12 +650,16 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          AppHelper.translate("message_from_supervisor"),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Colors.blue,
-                            fontSize: 13,
+                        Expanded(
+                          child: Text(
+                            AppHelper.translate("message_from_supervisor"),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: Colors.blue,
+                              fontSize: 13,
+                            ),
                           ),
                         ),
                         Tooltip(
@@ -833,17 +852,20 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
               padding: const EdgeInsets.fromLTRB(24, 20, 24, 10),
               child: Row(
                 children: [
-                  Text(
-                    AppHelper.translate("data_fragments"),
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: _isDark ? Colors.white : Colors.black87,
+                  Expanded(
+                    child: Text(
+                      AppHelper.translate("data_fragments"),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: _isDark ? Colors.white : Colors.black87,
+                      ),
                     ),
                   ),
-                  const Spacer(),
                   IconButton(
-                    onPressed: () => Navigator.pop(sheetContext),
+                    onPressed: () => Navigator.of(sheetContext).pop(),
                     icon: const Icon(Remix.close_line, size: 20),
                   ),
                 ],
@@ -862,9 +884,7 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
                 itemCount: controller.questionIds.length,
                 itemBuilder: (context, index) {
                   final qId = controller.questionIds[index];
-                  final answer = controller.listAnswer.firstWhereOrNull(
-                    (e) => e.questionId == qId,
-                  );
+                  final answer = controller.getAnswerForQuestion(qId);
                   final isCurrent = controller.activePage.value == index;
                   final statusColor = controller.getQuestionStatusColor(
                     answer,
@@ -875,7 +895,7 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
                   return InkWell(
                     onTap: () {
                       controller.changePage(index);
-                      Navigator.pop(sheetContext);
+                      Navigator.of(sheetContext).pop();
                     },
                     borderRadius: BorderRadius.circular(12),
                     child: Container(
@@ -914,8 +934,8 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
 
       return Container(
         padding: EdgeInsets.only(
-          left: isDesktop ? 40 : 24,
-          right: isDesktop ? 40 : 24,
+          left: isDesktop ? 40 : 16,
+          right: isDesktop ? 40 : 16,
           top: 12,
           bottom: 12 + MediaQuery.of(context).padding.bottom,
         ),
@@ -942,9 +962,7 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
                     final page = controller.activePage.value;
                     final questions = controller.questionIds;
                     final activeQId = (page >= 0 && page < questions.length) ? questions[page] : '';
-                    final answer = controller.listAnswer.firstWhereOrNull(
-                      (e) => e.questionId == activeQId,
-                    );
+                    final answer = controller.getAnswerForQuestion(activeQId);
                     final isReviewing = answer?.inReview ?? false;
                     final isSubmitting = controller.isSubmitting.value;
 
@@ -955,7 +973,7 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
                       onTap: isSubmitting ? () {} : controller.review,
                     );
                   }),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   Obx(() {
                     final isSubmitting = controller.isSubmitting.value;
                     return _buildToolButton(
@@ -973,101 +991,119 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
                   }),
                 ],
               ),
-              Obx(() {
-                final page = controller.activePage.value;
-                final totalQuestions = controller.questionIds.length;
-                final isFirstPage = page == 0;
-                final isLastPage = page + 1 >= totalQuestions;
-                final isSubmitting = controller.isSubmitting.value;
+              const SizedBox(width: 8),
+              Flexible(
+                child: Obx(() {
+                  final page = controller.activePage.value;
+                  final totalQuestions = controller.questionIds.length;
+                  final isFirstPage = page == 0;
+                  final isLastPage = page + 1 >= totalQuestions;
+                  final isSubmitting = controller.isSubmitting.value;
 
-                return Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (!isFirstPage)
-                      SizedBox(
-                        height: 42,
-                        child: TextButton.icon(
-                          onPressed: isSubmitting ? null : controller.previous,
-                          style: TextButton.styleFrom(
-                            foregroundColor: Theme.of(context).disabledColor,
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                          ),
-                          icon: const Icon(EvaIcons.arrowIosBack, size: 16),
-                          label: Text(
-                            AppHelper.translate("prev"),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 11,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                        ),
-                      ),
-                    const SizedBox(width: 8),
-                    if (!isLastPage)
-                      SizedBox(
-                        height: 42,
-                        child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: _primarySoft,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(horizontal: 24),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          ),
-                          onPressed: isSubmitting ? null : controller.next,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                AppHelper.translate("next"),
+                  return Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      if (!isFirstPage)
+                        Flexible(
+                          child: SizedBox(
+                            height: 42,
+                            child: TextButton.icon(
+                              onPressed: isSubmitting ? null : controller.previous,
+                              style: TextButton.styleFrom(
+                                foregroundColor: Theme.of(context).disabledColor,
+                                padding: EdgeInsets.symmetric(horizontal: isDesktop ? 16 : 10),
+                              ),
+                              icon: const Icon(EvaIcons.arrowIosBack, size: 16),
+                              label: Text(
+                                AppHelper.translate("prev"),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w700,
                                   fontSize: 11,
                                   letterSpacing: 0.5,
                                 ),
                               ),
-                              const SizedBox(width: 6),
-                              const Icon(EvaIcons.arrowIosForward, size: 16),
-                            ],
+                            ),
                           ),
                         ),
-                      )
-                    else
-                      SizedBox(
-                        height: 42,
-                        child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF10B981),
-                            disabledBackgroundColor: const Color(0xFF10B981).withOpacity(0.7),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(horizontal: 28),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      if (!isFirstPage) const SizedBox(width: 8),
+                      if (!isLastPage)
+                        Flexible(
+                          child: SizedBox(
+                            height: 42,
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: _primarySoft,
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                padding: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 16),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              ),
+                              onPressed: isSubmitting ? null : controller.next,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      AppHelper.translate("next"),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 11,
+                                        letterSpacing: 0.5,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  const Icon(EvaIcons.arrowIosForward, size: 16),
+                                ],
+                              ),
+                            ),
                           ),
-                          onPressed: isSubmitting ? null : _showSubmitWarningDialog,
-                          child: isSubmitting
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    color: Colors.white,
-                                    strokeWidth: 2.2,
-                                  ),
-                                )
-                              : Text(
-                                  AppHelper.translate("transmit"),
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 11,
-                                    letterSpacing: 0.5,
-                                  ),
-                                ),
+                        )
+                      else
+                        Flexible(
+                          child: SizedBox(
+                            height: 42,
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF10B981),
+                                disabledBackgroundColor: const Color(0xFF10B981).withOpacity(0.7),
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                padding: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 16),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              ),
+                              onPressed: isSubmitting ? null : _showSubmitWarningDialog,
+                              child: isSubmitting
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        color: Colors.white,
+                                        strokeWidth: 2.2,
+                                      ),
+                                    )
+                                  : Text(
+                                      AppHelper.translate("transmit"),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 11,
+                                        letterSpacing: 0.5,
+                                      ),
+                                    ),
+                            ),
+                          ),
                         ),
-                      ),
-                  ],
-                );
-              }),
+                    ],
+                  );
+                }),
+              ),
             ],
           ),
         ),
@@ -1106,59 +1142,160 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
     );
   }
 
-  void _showSubmitWarningDialog() async {
+  Future<void> _showSubmitWarningDialog() async {
+    if (!mounted || controller.submitAlertDialogOpen.value || controller.isSubmitting.value) return;
+    FocusScope.of(context).unfocus();
     controller.submitAlertDialogOpen.value = true;
-    final bool requiresToken = controller.requiresEndToken;
-    final TextEditingController tokenController = TextEditingController();
 
-    await showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogCtx) => AlertDialog(
-        backgroundColor: _cardBg,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: const Color(0xFF10B981).withOpacity(0.1),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(EvaIcons.checkmarkCircle2, color: Color(0xFF10B981)),
+    try {
+      final String? action = await showDialog<String>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogCtx) => _SubmitConfirmationDialog(
+          controller: controller,
+          cardBg: _cardBg,
+          primarySoft: _primarySoft,
+          isDark: _isDark,
+        ),
+      );
+
+      controller.submitAlertDialogOpen.value = false;
+      if (!mounted) return;
+
+      if (action == 'SCAN_QR') {
+        controller.openScannerForEndToken(onInvalidToken: _showSubmitWarningDialog);
+      } else if (action == 'SUBMIT') {
+        await controller.submitExam();
+      }
+    } finally {
+      controller.submitAlertDialogOpen.value = false;
+    }
+  }
+}
+
+// =======================================================================
+// ⚡ DIALOG KONFIRMASI SUBMIT TERISOLASI (AMAN DARI DISPOSED CONTROLLER)
+// =======================================================================
+class _SubmitConfirmationDialog extends StatefulWidget {
+  final CompetitionPlayerController controller;
+  final Color cardBg;
+  final Color primarySoft;
+  final bool isDark;
+
+  const _SubmitConfirmationDialog({
+    required this.controller,
+    required this.cardBg,
+    required this.primarySoft,
+    required this.isDark,
+  });
+
+  @override
+  State<_SubmitConfirmationDialog> createState() => _SubmitConfirmationDialogState();
+}
+
+class _SubmitConfirmationDialogState extends State<_SubmitConfirmationDialog> {
+  late final TextEditingController _tokenController;
+  String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    _tokenController = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _tokenController.dispose();
+    super.dispose();
+  }
+
+  void _handleConfirm() {
+    final bool requiresToken = widget.controller.requiresEndToken;
+    if (requiresToken) {
+      final String input = _tokenController.text.trim();
+      final String expected = (widget.controller.stage.value?.endToken ?? '').trim();
+      if (input != expected) {
+        setState(() {
+          _errorText = 'Invalid End Token';
+        });
+        return;
+      }
+    }
+    FocusScope.of(context).unfocus();
+    Navigator.of(context).pop('SUBMIT');
+  }
+
+  void _handleOpenScanner() {
+    FocusScope.of(context).unfocus();
+    Navigator.of(context).pop('SCAN_QR');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool requiresToken = widget.controller.requiresEndToken;
+
+    return AlertDialog(
+      backgroundColor: widget.cardBg,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      title: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: const Color(0xFF10B981).withOpacity(0.1),
+              shape: BoxShape.circle,
             ),
-            const SizedBox(width: 12),
-            Text(
+            child: const Icon(EvaIcons.checkmarkCircle2, color: Color(0xFF10B981)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
               AppHelper.translate("transmit_data_confirm"),
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: _isDark ? Colors.white : const Color(0xFF0F172A),
+                color: widget.isDark ? Colors.white : const Color(0xFF0F172A),
               ),
             ),
-          ],
-        ),
-        content: Column(
+          ),
+        ],
+      ),
+      content: SingleChildScrollView(
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               AppHelper.translate("ensure_all_fragments_answered"),
-              style: TextStyle(color: _isDark ? Colors.grey.shade300 : Colors.grey.shade700, height: 1.5),
+              style: TextStyle(
+                color: widget.isDark ? Colors.grey.shade300 : Colors.grey.shade700,
+                height: 1.5,
+              ),
             ),
             if (requiresToken) ...[
               const SizedBox(height: 20),
-              const Text("End Token Required", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+              const Text(
+                "End Token Required",
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+              ),
               const SizedBox(height: 10),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     child: TextField(
-                      controller: tokenController,
+                      controller: _tokenController,
+                      onChanged: (_) {
+                        if (_errorText != null) {
+                          setState(() => _errorText = null);
+                        }
+                      },
+                      onSubmitted: (_) => _handleConfirm(),
                       decoration: InputDecoration(
                         hintText: "Enter end token",
+                        errorText: _errorText,
                         filled: true,
-                        fillColor: _isDark ? Colors.grey.shade800 : Colors.grey.shade100,
+                        fillColor: widget.isDark ? Colors.grey.shade800 : Colors.grey.shade100,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide.none,
@@ -1169,15 +1306,12 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
                   ),
                   const SizedBox(width: 12),
                   InkWell(
-                    onTap: () {
-                      dialogCtx.pop();
-                      controller.openScannerForEndToken(onInvalidToken: _showSubmitWarningDialog);
-                    },
+                    onTap: _handleOpenScanner,
                     borderRadius: BorderRadius.circular(12),
                     child: Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: _primarySoft,
+                        color: widget.primarySoft,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: const Icon(Icons.qr_code_scanner, color: Colors.white, size: 24),
@@ -1188,31 +1322,34 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
             ],
           ],
         ),
-        actionsPadding: const EdgeInsets.all(20),
-        actions: [
-          TextButton(
-            onPressed: () => dialogCtx.pop(),
-            child: Text(
-              "Review",
-              style: TextStyle(color: _isDark ? Colors.grey.shade400 : Colors.grey.shade600, fontWeight: FontWeight.bold),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF10B981),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            onPressed: () => controller.confirmSubmitWithToken(tokenController.text, dialogCtx),
-            child: const Text("Confirm"),
-          ),
-        ],
       ),
+      actionsPadding: const EdgeInsets.all(20),
+      actions: [
+        TextButton(
+          onPressed: () {
+            FocusScope.of(context).unfocus();
+            Navigator.of(context).pop();
+          },
+          child: Text(
+            "Review",
+            style: TextStyle(
+              color: widget.isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFF10B981),
+            foregroundColor: Colors.white,
+            elevation: 0,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+          onPressed: _handleConfirm,
+          child: const Text("Confirm"),
+        ),
+      ],
     );
-
-    controller.submitAlertDialogOpen.value = false;
-    tokenController.dispose();
   }
 }

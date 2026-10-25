@@ -5,7 +5,6 @@ import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:go_router/go_router.dart';
 import 'package:loading_overlay/loading_overlay.dart';
 import 'package:percent_indicator/linear_percent_indicator.dart';
 import 'package:screenshot/screenshot.dart';
@@ -107,7 +106,7 @@ class ExamPlayerScreen extends StatefulWidget {
   final String? examResultId;
   final String classroomId;
   final String examEventId;
-  final String? initialFaceProofUrl; // 🔹 TAMBAHAN BARU
+  final String? initialFaceProofUrl;
   final Function(ExamResultModel)? onExamSubmitted;
 
   const ExamPlayerScreen({
@@ -116,7 +115,7 @@ class ExamPlayerScreen extends StatefulWidget {
     required this.examResultId,
     required this.classroomId,
     required this.examEventId,
-    this.initialFaceProofUrl, // 🔹 TAMBAHAN BARU
+    this.initialFaceProofUrl,
     this.onExamSubmitted,
   });
 
@@ -138,7 +137,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
         examResultId: widget.examResultId,
         classroomId: widget.classroomId,
         examEventId: widget.examEventId,
-        initialFaceProofUrl: widget.initialFaceProofUrl, // 🔹 PASSING KE CONTROLLER
+        initialFaceProofUrl: widget.initialFaceProofUrl,
         context: context,
         onExamSubmitted: widget.onExamSubmitted,
       ),
@@ -179,7 +178,9 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
                 horizontal: isDesktop ? desktopContentPadding : kSpacing,
                 vertical: kSpacing,
               ),
-              child: _buildQuestionArea(),
+              child: RepaintBoundary(
+                child: _buildQuestionArea(),
+              ),
             ),
             Positioned.fill(
               child: IgnorePointer(
@@ -217,7 +218,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
         children: [
           Obx(
             () => LoadingOverlay(
-              isLoading: controller.loading.value,
+              isLoading: controller.loading.value || controller.isSubmitting.value,
               color: Theme.of(context).scaffoldBackgroundColor,
               progressIndicator: const LoadingAnimationWidget(),
               child: mainScaffold,
@@ -264,54 +265,63 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
             child: const Icon(EvaIcons.questionMark, size: 18, color: AppTheme.deepBlue),
           ),
           const SizedBox(width: 12),
-          Obx(() {
-            final page = controller.activePage.value;
-            final total = controller.questionIds.length;
-            final question = controller.questionMap[controller.currentQuestion.value];
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Q ${page + 1} / $total',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: Theme.of(context).textTheme.titleLarge?.color,
+          Expanded(
+            child: Obx(() {
+              final page = controller.activePage.value;
+              final total = controller.questionIds.length;
+              final question = controller.questionMap[controller.currentQuestion.value];
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Q ${page + 1} / $total',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: Theme.of(context).textTheme.titleLarge?.color,
+                    ),
                   ),
-                ),
-                Text(
-                  QuestionModel.questionTypeText(question?.questionType) ?? '',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey),
-                ),
-              ],
-            );
-          }),
+                  Text(
+                    QuestionModel.questionTypeText(question?.questionType) ?? '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey),
+                  ),
+                ],
+              );
+            }),
+          ),
         ],
       ),
       actions: [
         Center(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: AppTheme.red.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(EvaIcons.clockOutline, size: 16, color: AppTheme.red),
-                const SizedBox(width: 4),
-                Obx(
-                  () => Text(
-                    AppHelper.formatCountDown(controller.duration.value),
-                    style: const TextStyle(
-                      color: AppTheme.red,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
-                      fontFeatures: [FontFeature.tabularFigures()],
+          child: RepaintBoundary(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppTheme.red.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(EvaIcons.clockOutline, size: 16, color: AppTheme.red),
+                  const SizedBox(width: 4),
+                  Obx(
+                    () => Text(
+                      AppHelper.formatCountDown(controller.duration.value),
+                      style: const TextStyle(
+                        color: AppTheme.red,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -353,22 +363,24 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
       ],
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(4),
-        child: Obx(() {
-          final int remainingSeconds = controller.duration.value;
-          double totalSeconds = (controller.exam.value?.durationMinutes ?? 0) * 60.0;
-          if (totalSeconds == 0) totalSeconds = 1;
-          final double progressPercent = (remainingSeconds / totalSeconds).clamp(0.0, 1.0);
-          final bool isUrgent = remainingSeconds < 300;
+        child: RepaintBoundary(
+          child: Obx(() {
+            final int remainingSeconds = controller.duration.value;
+            double totalSeconds = (controller.exam.value?.durationMinutes ?? 0) * 60.0;
+            if (totalSeconds == 0) totalSeconds = 1;
+            final double progressPercent = (remainingSeconds / totalSeconds).clamp(0.0, 1.0);
+            final bool isUrgent = remainingSeconds < 300;
 
-          return LinearPercentIndicator(
-            padding: EdgeInsets.zero,
-            linearGradient: isUrgent ? LinearGradient(colors: [AppTheme.red, AppTheme.orange]) : const LinearGradient(colors: [Color(0xFF2CBF6C), Color(0xFF6EDD30)]),
-            backgroundColor: Colors.transparent,
-            percent: progressPercent,
-            lineHeight: 4,
-            animation: false,
-          );
-        }),
+            return LinearPercentIndicator(
+              padding: EdgeInsets.zero,
+              linearGradient: isUrgent ? LinearGradient(colors: [AppTheme.red, AppTheme.orange]) : const LinearGradient(colors: [Color(0xFF2CBF6C), Color(0xFF6EDD30)]),
+              backgroundColor: Colors.transparent,
+              percent: progressPercent,
+              lineHeight: 4,
+              animation: false,
+            );
+          }),
+        ),
       ),
     );
   }
@@ -401,12 +413,15 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
             key: const PageStorageKey('exam_page_view'),
             controller: controller.pageController,
             physics: const NeverScrollableScrollPhysics(),
+            allowImplicitScrolling: false,
             itemCount: questions.length,
             itemBuilder: (context, index) {
               final questionId = questions[index];
               final question = controller.questionMap[questionId];
               if (question == null) return const Center(child: LoadingAnimationWidget());
-              return _buildQuestionItem(question);
+              return RepaintBoundary(
+                child: _buildQuestionItem(question),
+              );
             },
           );
         }),
@@ -449,7 +464,6 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
           duration: Duration(milliseconds: isFocused ? 280 : 380),
           curve: isFocused ? Curves.easeInCubic : Curves.easeOutCubic,
           builder: (context, animValue, _) {
-            // Bebaskan memori GPU saat layar sedang fokus penuh (blur 0%)
             if (animValue <= 0.001) return const SizedBox.shrink();
 
             final double blurSigma = 12.0 * animValue;
@@ -457,7 +471,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
 
             return Positioned.fill(
               child: AbsorbPointer(
-                absorbing: !isFocused, // Mengunci layar agar tidak bisa diklik saat tidak fokus
+                absorbing: !isFocused,
                 child: ClipRect(
                   child: BackdropFilter(
                     filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
@@ -523,7 +537,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
   Widget _buildCameraOverlay() {
     return Obx(() {
       final camCtrl = controller.cameraController;
-      if (!controller.isProctoringActive.value || controller.isExamPaused.value || controller.loading.value || camCtrl == null || !camCtrl.value.isInitialized) {
+      if (!controller.isProctoringActive.value || controller.isSubmitting.value || controller.isExamPaused.value || controller.loading.value || camCtrl == null || !camCtrl.value.isInitialized) {
         return const SizedBox.shrink();
       }
 
@@ -681,12 +695,16 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          AppHelper.translate("message_from_supervisor"),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Colors.blue,
-                            fontSize: 13,
+                        Expanded(
+                          child: Text(
+                            AppHelper.translate("message_from_supervisor"),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: Colors.blue,
+                              fontSize: 13,
+                            ),
                           ),
                         ),
                         Tooltip(
@@ -805,8 +823,8 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
 
       return Container(
         padding: EdgeInsets.only(
-          left: isDesktop ? desktopContentPadding : 24,
-          right: isDesktop ? desktopContentPadding : 24,
+          left: isDesktop ? desktopContentPadding : 16,
+          right: isDesktop ? desktopContentPadding : 16,
           top: 12,
           bottom: 12 + MediaQuery.of(context).padding.bottom,
         ),
@@ -824,14 +842,13 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Obx(() {
                   final page = controller.activePage.value;
                   final questions = controller.questionIds;
                   final activeQuestionId = (page >= 0 && page < questions.length) ? questions[page] : '';
-                  final answer = controller.listAnswer.firstWhereOrNull(
-                    (element) => element.questionId == activeQuestionId,
-                  );
+                  final answer = controller.getAnswerForQuestion(activeQuestionId);
                   final isReviewing = answer?.inReview ?? false;
 
                   return _buildToolButton(
@@ -842,7 +859,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
                     tooltip: "Mark for Review",
                   );
                 }),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 _buildToolButton(
                   icon: EvaIcons.gridOutline,
                   isActive: false,
@@ -856,111 +873,136 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
                 ),
               ],
             ),
-            Obx(() {
-              final page = controller.activePage.value;
-              final totalQuestions = controller.questionIds.length;
-              final isFirstPage = page == 0;
-              final isLast = page + 1 >= totalQuestions;
+            const SizedBox(width: 8),
+            Flexible(
+              child: Obx(() {
+                final page = controller.activePage.value;
+                final totalQuestions = controller.questionIds.length;
+                final isFirstPage = page == 0;
+                final isLast = page + 1 >= totalQuestions;
 
-              return Row(
-                children: [
-                  if (!isFirstPage)
-                    TextButton.icon(
-                      onPressed: controller.previous,
-                      style: TextButton.styleFrom(
-                        foregroundColor: isDark ? Colors.grey.shade300 : Colors.grey.shade600,
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    if (!isFirstPage)
+                      Flexible(
+                        child: TextButton.icon(
+                          onPressed: controller.previous,
+                          style: TextButton.styleFrom(
+                            foregroundColor: isDark ? Colors.grey.shade300 : Colors.grey.shade600,
+                            padding: EdgeInsets.symmetric(
+                              horizontal: isDesktop ? 12 : 8,
+                              vertical: 12,
+                            ),
+                          ),
+                          icon: const Icon(EvaIcons.arrowIosBack, size: 18),
+                          label: Text(
+                            AppHelper.translate("previous_label"),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
                       ),
-                      icon: const Icon(EvaIcons.arrowIosBack, size: 18),
-                      label: Text(
-                        AppHelper.translate("previous_label"),
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  const SizedBox(width: 8),
-                  if (!isLast)
-                    InkWell(
-                      onTap: controller.next,
-                      borderRadius: BorderRadius.circular(30),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        decoration: BoxDecoration(
-                          gradient: actionGradient,
+                    if (!isFirstPage) const SizedBox(width: 8),
+                    if (!isLast)
+                      Flexible(
+                        child: InkWell(
+                          onTap: controller.next,
                           borderRadius: BorderRadius.circular(30),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppTheme.blue.withOpacity(0.3),
-                              blurRadius: 10,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              AppHelper.translate("next_label"),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            const Icon(EvaIcons.arrowIosForward, color: Colors.white, size: 18),
-                          ],
-                        ),
-                      ),
-                    )
-                  else
-                    Obx(() {
-                      final canSubmit = controller.canSubmit;
-                      return InkWell(
-                        onTap: canSubmit ? _showSubmitDialog : null,
-                        borderRadius: BorderRadius.circular(30),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: canSubmit ? null : Colors.grey.shade400,
-                            gradient: canSubmit ? actionGradient : null,
-                            borderRadius: BorderRadius.circular(30),
-                            boxShadow: canSubmit
-                                ? [
-                                    BoxShadow(
-                                      color: AppTheme.blue.withOpacity(0.3),
-                                      blurRadius: 10,
-                                      offset: const Offset(0, 4),
-                                    ),
-                                  ]
-                                : [],
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                canSubmit
-                                    ? 'Finish'
-                                    : AppHelper.formatCountDown(
-                                        controller.secondsUntilSubmitAllowed,
-                                      ),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            decoration: BoxDecoration(
+                              gradient: actionGradient,
+                              borderRadius: BorderRadius.circular(30),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: AppTheme.blue.withOpacity(0.3),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 4),
                                 ),
-                              ),
-                              if (canSubmit) ...[
-                                const SizedBox(width: 8),
-                                const Icon(EvaIcons.checkmarkCircle2, color: Colors.white, size: 18),
                               ],
-                            ],
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    AppHelper.translate("next_label"),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                const Icon(EvaIcons.arrowIosForward, color: Colors.white, size: 18),
+                              ],
+                            ),
                           ),
                         ),
-                      );
-                    }),
-                ],
-              );
-            }),
+                      )
+                    else
+                      Flexible(
+                        child: Obx(() {
+                          final canSubmit = controller.canSubmit;
+                          final isSubmitting = controller.isSubmitting.value;
+                          return InkWell(
+                            onTap: (canSubmit && !isSubmitting) ? _showSubmitDialog : null,
+                            borderRadius: BorderRadius.circular(30),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: canSubmit ? null : Colors.grey.shade400,
+                                gradient: canSubmit ? actionGradient : null,
+                                borderRadius: BorderRadius.circular(30),
+                                boxShadow: canSubmit
+                                    ? [
+                                        BoxShadow(
+                                          color: AppTheme.blue.withOpacity(0.3),
+                                          blurRadius: 10,
+                                          offset: const Offset(0, 4),
+                                        ),
+                                      ]
+                                    : [],
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      canSubmit
+                                          ? 'Finish'
+                                          : AppHelper.formatCountDown(
+                                              controller.secondsUntilSubmitAllowed,
+                                            ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ),
+                                  if (canSubmit) ...[
+                                    const SizedBox(width: 8),
+                                    const Icon(EvaIcons.checkmarkCircle2, color: Colors.white, size: 18),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          );
+                        }),
+                      ),
+                  ],
+                );
+              }),
+            ),
           ],
         ),
       );
@@ -1017,15 +1059,18 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
               padding: const EdgeInsets.fromLTRB(24, 20, 24, 10),
               child: Row(
                 children: [
-                  Text(
-                    AppHelper.translate("question_overview"),
-                    style: Theme.of(sheetContext).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
+                  Expanded(
+                    child: Text(
+                      AppHelper.translate("question_overview"),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(sheetContext).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                  const Spacer(),
                   IconButton(
-                    onPressed: () => Navigator.pop(sheetContext),
+                    onPressed: () => Navigator.of(sheetContext).pop(),
                     icon: Icon(
                       EvaIcons.close,
                       color: Theme.of(sheetContext).iconTheme.color?.withOpacity(0.5),
@@ -1047,9 +1092,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
                 itemCount: controller.questionIds.length,
                 itemBuilder: (context, index) {
                   final questionId = controller.questionIds[index];
-                  final answer = controller.listAnswer.firstWhereOrNull(
-                    (element) => element.questionId == questionId,
-                  );
+                  final answer = controller.getAnswerForQuestion(questionId);
                   final isCurrent = controller.activePage.value == index;
                   final statusColor = controller.getQuestionStatusColor(answer);
                   final isDark = Theme.of(sheetContext).brightness == Brightness.dark;
@@ -1057,7 +1100,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
                   return InkWell(
                     onTap: () {
                       controller.changePage(index);
-                      Navigator.pop(sheetContext);
+                      Navigator.of(sheetContext).pop();
                     },
                     borderRadius: BorderRadius.circular(16),
                     child: Container(
@@ -1356,29 +1399,105 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
   }
 
   Future<void> _showSubmitDialog() async {
+    if (!mounted || controller.submitAlertDialogOpen.value || controller.isSubmitting.value) return;
+    FocusScope.of(context).unfocus();
     controller.submitAlertDialogOpen.value = true;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bool requiresToken = controller.requiresEndToken;
-    final TextEditingController tokenController = TextEditingController();
 
-    await showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogCtx) => AlertDialog(
-        backgroundColor: Theme.of(context).cardColor,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: AppTheme.green.withOpacity(0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(EvaIcons.checkmarkCircle2, color: AppTheme.green),
+    try {
+      final String? action = await showDialog<String>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogCtx) => _ExamSubmitConfirmationDialog(
+          controller: controller,
+        ),
+      );
+
+      controller.submitAlertDialogOpen.value = false;
+      if (!mounted) return;
+
+      if (action == 'SCAN_QR') {
+        controller.openScannerForEndToken(onInvalidToken: _showSubmitDialog);
+      } else if (action == 'SUBMIT') {
+        await controller.submitExam();
+      }
+    } finally {
+      controller.submitAlertDialogOpen.value = false;
+    }
+  }
+}
+
+// =======================================================================
+// ⚡ DIALOG KONFIRMASI SUBMIT UJIAN TERISOLASI (AMAN DARI DISPOSED CONTROLLER)
+// =======================================================================
+class _ExamSubmitConfirmationDialog extends StatefulWidget {
+  final ExamPlayerController controller;
+
+  const _ExamSubmitConfirmationDialog({
+    required this.controller,
+  });
+
+  @override
+  State<_ExamSubmitConfirmationDialog> createState() => _ExamSubmitConfirmationDialogState();
+}
+
+class _ExamSubmitConfirmationDialogState extends State<_ExamSubmitConfirmationDialog> {
+  late final TextEditingController _tokenController;
+  String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    _tokenController = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _tokenController.dispose();
+    super.dispose();
+  }
+
+  void _handleConfirm() {
+    final bool requiresToken = widget.controller.requiresEndToken;
+    if (requiresToken) {
+      final String input = _tokenController.text.trim();
+      final String expected = (widget.controller.exam.value?.endToken ?? '').trim();
+      if (input != expected) {
+        setState(() {
+          _errorText = 'Invalid End Token';
+        });
+        return;
+      }
+    }
+    FocusScope.of(context).unfocus();
+    Navigator.of(context).pop('SUBMIT');
+  }
+
+  void _handleOpenScanner() {
+    FocusScope.of(context).unfocus();
+    Navigator.of(context).pop('SCAN_QR');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final bool requiresToken = widget.controller.requiresEndToken;
+
+    return AlertDialog(
+      backgroundColor: Theme.of(context).cardColor,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      title: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: AppTheme.green.withOpacity(0.1),
+              shape: BoxShape.circle,
             ),
-            const SizedBox(width: 12),
-            Text(
+            child: Icon(EvaIcons.checkmarkCircle2, color: AppTheme.green),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
               AppHelper.translate('finish_exam').toTitleCase(),
               style: TextStyle(
                 fontSize: 18,
@@ -1386,9 +1505,11 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
                 color: Theme.of(context).textTheme.titleLarge?.color,
               ),
             ),
-          ],
-        ),
-        content: Column(
+          ),
+        ],
+      ),
+      content: SingleChildScrollView(
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1407,12 +1528,20 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
               ),
               const SizedBox(height: 10),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     child: TextField(
-                      controller: tokenController,
+                      controller: _tokenController,
+                      onChanged: (_) {
+                        if (_errorText != null) {
+                          setState(() => _errorText = null);
+                        }
+                      },
+                      onSubmitted: (_) => _handleConfirm(),
                       decoration: InputDecoration(
                         hintText: AppHelper.translate("enter_end_token"),
+                        errorText: _errorText,
                         filled: true,
                         fillColor: isDark ? Colors.grey.shade800 : Colors.grey.shade100,
                         border: OutlineInputBorder(
@@ -1425,10 +1554,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
                   ),
                   const SizedBox(width: 12),
                   InkWell(
-                    onTap: () {
-                      dialogCtx.pop();
-                      controller.openScannerForEndToken(onInvalidToken: _showSubmitDialog);
-                    },
+                    onTap: _handleOpenScanner,
                     borderRadius: BorderRadius.circular(12),
                     child: Container(
                       padding: const EdgeInsets.all(12),
@@ -1444,34 +1570,34 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
             ],
           ],
         ),
-        actionsPadding: const EdgeInsets.all(20),
-        actions: [
-          TextButton(
-            onPressed: () => dialogCtx.pop(),
-            child: Text(
-              AppHelper.translate('cancel').toSentenceCase(),
-              style: TextStyle(
-                color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.green,
-              foregroundColor: Colors.white,
-              elevation: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            onPressed: () => controller.confirmSubmitWithToken(tokenController.text, dialogCtx),
-            child: Text(AppHelper.translate('yes_submit').toSentenceCase()),
-          ),
-        ],
       ),
+      actionsPadding: const EdgeInsets.all(20),
+      actions: [
+        TextButton(
+          onPressed: () {
+            FocusScope.of(context).unfocus();
+            Navigator.of(context).pop();
+          },
+          child: Text(
+            AppHelper.translate('cancel').toSentenceCase(),
+            style: TextStyle(
+              color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppTheme.green,
+            foregroundColor: Colors.white,
+            elevation: 0,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+          onPressed: _handleConfirm,
+          child: Text(AppHelper.translate('yes_submit').toSentenceCase()),
+        ),
+      ],
     );
-
-    controller.submitAlertDialogOpen.value = false;
-    tokenController.dispose();
   }
 }

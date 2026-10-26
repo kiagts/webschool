@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
@@ -130,15 +130,22 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
         return Scaffold(
           backgroundColor: viewportBg,
           body: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Remix.error_warning_line, size: 36, color: txt.withOpacity(0.5)),
-                const SizedBox(height: 12),
-                Text(controller.errorMessage.value, style: TextStyle(color: txt, fontSize: 13)),
-                const SizedBox(height: 16),
-                TextButton(onPressed: () => context.pop(), child: const Text('Kembali')),
-              ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Remix.error_warning_line, size: 36, color: txt.withOpacity(0.5)),
+                  const SizedBox(height: 12),
+                  Text(
+                    controller.errorMessage.value,
+                    style: TextStyle(color: txt, fontSize: 13),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 16),
+                  TextButton(onPressed: () => context.pop(), child: const Text('Kembali')),
+                ],
+              ),
             ),
           ),
         );
@@ -163,34 +170,29 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
           body: Stack(
             alignment: Alignment.center,
             children: [
-              // 🌟 LOGIKA RASIO DINAMIS MENGGUNAKAN LAYOUT BUILDER
+              // 🌟 LOGIKA RASIO DINAMIS & RESPONSIF MENGGUNAKAN LAYOUT BUILDER
               Positioned.fill(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final availableHeight = constraints.maxHeight;
                     final availableWidth = constraints.maxWidth;
 
-                    // Syarat: Boleh memanjang, tapi tidak boleh terlalu kotak.
-                    // Batas maksimal lebar adalah 75% dari tinggi (rasio 3:4 portrait).
-                    final maxAllowedWidth = availableHeight * 0.75;
+                    final isFitCard = controller.layoutMode.value == EpubLayoutMode.fitCard;
+                    final maxAllowedWidth = isFitCard ? (availableHeight * 0.75).clamp(320.0, 620.0) : (availableHeight * 0.88).clamp(320.0, 820.0);
 
-                    // Ambil yang paling kecil: jika layar memanjang (HP), pakai lebar layar.
-                    // Jika layar kotak/landscape, potong lebarnya ke maxAllowedWidth.
                     final finalWidth = availableWidth > maxAllowedWidth ? maxAllowedWidth : availableWidth;
-
-                    // Aktifkan bayangan kertas hanya jika ada sisa ruang (tidak menempel di tepi layar)
                     final applyPaperEffect = finalWidth < availableWidth;
 
                     return Center(
                       child: Container(
                         width: finalWidth,
-                        height: availableHeight, // Selalu FULL HEIGHT
+                        height: availableHeight,
                         decoration: BoxDecoration(
                           color: paperBg,
                           boxShadow: applyPaperEffect ? _getPaperShadow(theme) : null,
                           border: applyPaperEffect ? _getPaperBorder(theme) : null,
                         ),
-                        child: isEpub ? _buildFlutterEpubViewer(ebook.epubUrl ?? '') : _buildPdfEngine(ebook.pdfUrl ?? '', paperBg),
+                        child: isEpub ? _buildCustomEpubViewer(paperBg) : _buildPdfEngine(ebook.pdfUrl ?? '', paperBg),
                       ),
                     );
                   },
@@ -340,9 +342,13 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
                     final current = controller.currentPage.value;
                     final total = controller.totalPages.value;
                     final pct = controller.readingPercentage.value.toStringAsFixed(0);
+                    final subTotal = controller.totalChapterSubPages.value;
+                    final subCur = controller.currentChapterSubPage.value;
+
+                    final subPageBadge = (isEpub && subTotal > 1) ? ' • Layar $subCur/$subTotal' : '';
 
                     return Text(
-                      isEpub ? 'Hal $current / $total ($pct%)' : 'Hal. $current / $total',
+                      isEpub ? 'Hal $current / $total$subPageBadge ($pct%)' : 'Hal. $current / $total',
                       style: const TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w600,
@@ -373,7 +379,7 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
                 IconButton(
                   onPressed: _showAppearanceSheet,
                   icon: Icon(Remix.font_size_2, color: txt, size: 19),
-                  tooltip: 'Tema Tampilan',
+                  tooltip: 'Pengaturan Tampilan, Animasi & Ukuran Huruf',
                 ),
               ],
             ),
@@ -440,24 +446,35 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
                   final current = controller.currentPage.value;
                   final total = controller.totalPages.value;
                   final pct = controller.readingPercentage.value.toStringAsFixed(0);
+                  final chapters = controller.epubChapters;
+                  final currentTitle = (isEpub && current >= 1 && current <= chapters.length) ? chapters[current - 1].title : 'Hal. $current / $total';
 
-                  return Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        isEpub ? 'Hal. $current / $total' : 'Hal. $current / $total',
-                        style: TextStyle(color: txt, fontSize: 11, fontWeight: FontWeight.w700),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
+                  return InkWell(
+                    onTap: _showTableOfContents,
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            isEpub ? 'Hal. $current / $total' : 'Hal. $current / $total',
+                            style: TextStyle(color: txt, fontSize: 11, fontWeight: FontWeight.w700),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            isEpub ? '$pct% selesai • $currentTitle' : '$pct% selesai',
+                            style: TextStyle(color: txt.withOpacity(0.55), fontSize: 9.5, fontWeight: FontWeight.w500),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '$pct% selesai',
-                        style: TextStyle(color: txt.withOpacity(0.55), fontSize: 9.5, fontWeight: FontWeight.w500),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
+                    ),
                   );
                 }),
               ),
@@ -472,15 +489,15 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
                       color: const Color(0xFF059669).withOpacity(0.12),
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: Row(
+                    child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Text(
+                        Text(
                           'Berikutnya',
                           style: TextStyle(color: Color(0xFF059669), fontSize: 11.5, fontWeight: FontWeight.w700),
                         ),
-                        const SizedBox(width: 4),
-                        const Icon(Remix.arrow_right_s_line, color: Color(0xFF059669), size: 18),
+                        SizedBox(width: 4),
+                        Icon(Remix.arrow_right_s_line, color: Color(0xFF059669), size: 18),
                       ],
                     ),
                   ),
@@ -493,33 +510,36 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
     );
   }
 
-  // --- ENGINE 1: EPUB Viewer ---
-  Widget _buildFlutterEpubViewer(String epubUrl) {
-    if (epubUrl.isEmpty) {
-      return const Center(child: Text('URL EPUB tidak tersedia.'));
-    }
-
+  // --- ENGINE 1: CUSTOM DART EPUB SPA VIEWER (MOUNT SEKALI • ZERO RELOAD • TRANSISI 60FPS) ---
+  Widget _buildCustomEpubViewer(Color paperBg) {
     return Obx(() {
-      final activeTheme = controller.selectedTheme.value;
+      final dataUri = controller.spaBookDataUri.value;
 
-      return EpubViewer(
-        key: ValueKey('epub_engine_${widget.ebookId}_${activeTheme.name}'),
-        epubController: controller.epubController,
-        epubSource: EpubSource.fromUrl(epubUrl),
-        initialCfi: controller.lastCfi.value.isNotEmpty ? controller.lastCfi.value : null,
-        displaySettings: EpubDisplaySettings(
-          flow: EpubFlow.paginated,
-          snap: false,
-          useSnapAnimationAndroid: false,
-          spread: EpubSpread.none,
-          allowScriptedContent: true,
-          theme: controller.currentEpubTheme,
+      if (dataUri.isEmpty) {
+        return const Center(child: LoadingAnimationWidget());
+      }
+
+      return Container(
+        color: paperBg,
+        child: InAppWebView(
+          key: ValueKey('custom_epub_spa_${widget.ebookId}'),
+          initialUrlRequest: URLRequest(url: WebUri(dataUri)),
+          initialSettings: InAppWebViewSettings(
+            javaScriptEnabled: true,
+            mediaPlaybackRequiresUserGesture: false,
+            allowsInlineMediaPlayback: true,
+            transparentBackground: true,
+            supportZoom: true,
+            builtInZoomControls: false,
+            displayZoomControls: false,
+            verticalScrollBarEnabled: true,
+            horizontalScrollBarEnabled: false,
+            disableHorizontalScroll: true,
+          ),
+          onWebViewCreated: controller.onWebViewCreated,
+          onLoadStop: (webCtrl, _) => controller.onWebViewLoadStop(webCtrl),
+          onConsoleMessage: (_, consoleMessage) => controller.onWebViewConsoleMessage(consoleMessage),
         ),
-        onEpubLoaded: controller.onEpubLoaded,
-        onChaptersLoaded: controller.onEpubChaptersLoaded,
-        onRelocated: controller.onEpubRelocated,
-        onTouchDown: (x, y) {},
-        onTouchUp: (x, y) {},
       );
     });
   }
@@ -559,7 +579,7 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
             final isEpub = controller.isEpub.value;
 
             return Container(
-              height: MediaQuery.of(context).size.height * 0.7,
+              height: MediaQuery.of(context).size.height * 0.72,
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
                 color: barBg,
@@ -580,7 +600,7 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        isEpub ? 'Daftar Halaman' : 'Daftar Halaman',
+                        isEpub ? 'Daftar Isi & Halaman (${controller.epubChapters.length})' : 'Daftar Halaman',
                         style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: txtCol),
                       ),
                       IconButton(
@@ -595,7 +615,7 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
                     child: isEpub
                         ? ListView.separated(
                             itemCount: controller.epubChapters.length,
-                            separatorBuilder: (_, __) => Divider(color: txtCol.withOpacity(0.06)),
+                            separatorBuilder: (_, __) => Divider(color: txtCol.withOpacity(0.06), height: 1),
                             itemBuilder: (ctx, i) {
                               final chap = controller.epubChapters[i];
                               final chapNum = i + 1;
@@ -603,7 +623,24 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
 
                               return ListTile(
                                 dense: true,
-                                contentPadding: EdgeInsets.zero,
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                leading: Container(
+                                  width: 26,
+                                  height: 26,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: isCurrent ? const Color(0xFF059669).withOpacity(0.15) : txtCol.withOpacity(0.06),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    '$chapNum',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: isCurrent ? const Color(0xFF059669) : txtCol.withOpacity(0.7),
+                                    ),
+                                  ),
+                                ),
                                 title: Text(
                                   chap.title.isNotEmpty ? chap.title : 'Bab $chapNum',
                                   style: TextStyle(
@@ -612,6 +649,7 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
                                     color: isCurrent ? const Color(0xFF059669) : txtCol,
                                   ),
                                 ),
+                                trailing: isCurrent ? const Icon(Remix.checkbox_circle_fill, color: Color(0xFF059669), size: 18) : null,
                                 onTap: () {
                                   controller.jumpToChapter(chap.href, chapNum);
                                   Navigator.pop(ctx);
@@ -668,47 +706,214 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
             final currentTheme = controller.selectedTheme.value;
             final barBg = _getBarBg(currentTheme);
             final txtCol = _getText(currentTheme);
+            final isEpub = controller.isEpub.value;
+            final scalePct = (controller.fontScale.value * 100).round();
 
             return Container(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
               decoration: BoxDecoration(
                 color: barBg,
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(color: txtCol.withOpacity(0.2), borderRadius: BorderRadius.circular(2)),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 36,
+                        height: 4,
+                        decoration: BoxDecoration(color: txtCol.withOpacity(0.2), borderRadius: BorderRadius.circular(2)),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Pengaturan Tampilan Baca',
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: txtCol),
+                        ),
+                        IconButton(
+                          icon: Icon(Remix.close_line, color: txtCol, size: 20),
+                          tooltip: 'Tutup',
+                          onPressed: () => Navigator.of(ctx).pop(),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'Tema Warna Kertas',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: txtCol.withOpacity(0.75)),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildThemeBtn(
+                            'Terang',
+                            ReaderThemeMode.light,
+                            const Color(0xFFFFFFFF),
+                            const Color(0xFF1E293B),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _buildThemeBtn(
+                            'Sepia',
+                            ReaderThemeMode.sepia,
+                            const Color(0xFFFAF1DC),
+                            const Color(0xFF382E25),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _buildThemeBtn(
+                            'Gelap',
+                            ReaderThemeMode.dark,
+                            const Color(0xFF1B1D22),
+                            const Color(0xFFE2E8F0),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (isEpub) ...[
+                      const SizedBox(height: 16),
                       Text(
-                        'Tema Tampilan',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: txtCol),
+                        'Gaya Animasi Pergantian Halaman',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: txtCol.withOpacity(0.75)),
                       ),
-                      IconButton(
-                        icon: Icon(Remix.close_line, color: txtCol, size: 20),
-                        tooltip: 'Tutup',
-                        onPressed: () => Navigator.of(ctx).pop(),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _buildAnimStyleBtn(
+                              label: '3D Buku',
+                              style: EpubPageTransitionStyle.bookCurl3D,
+                              icon: Remix.book_open_line,
+                              txtCol: txtCol,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _buildAnimStyleBtn(
+                              label: 'Geser Halus',
+                              style: EpubPageTransitionStyle.smoothSlide,
+                              icon: Remix.slideshow_line,
+                              txtCol: txtCol,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _buildAnimStyleBtn(
+                              label: 'Fokus Sinematik',
+                              style: EpubPageTransitionStyle.gentleMorph,
+                              icon: Remix.sparkling_line,
+                              txtCol: txtCol,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'Mode Tata Letak EPUB',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: txtCol.withOpacity(0.75)),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _buildLayoutModeBtn(
+                              label: 'Mengalir (Panjang)',
+                              subtitle: 'Bebas scroll & anti-terpotong',
+                              mode: EpubLayoutMode.reflowable,
+                              txtCol: txtCol,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _buildLayoutModeBtn(
+                              label: 'Kartu A5 Proporsional',
+                              subtitle: 'Ukuran buku A5 + scroll',
+                              mode: EpubLayoutMode.fitCard,
+                              txtCol: txtCol,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Skala Huruf & Konten ($scalePct%)',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: txtCol.withOpacity(0.75)),
+                          ),
+                          if (scalePct != 95)
+                            InkWell(
+                              onTap: controller.resetFontScale,
+                              child: const Text(
+                                'Reset 95% (Ideal)',
+                                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF059669)),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          _buildZoomButton(
+                            label: 'A-',
+                            onTap: () => controller.adjustFontScale(-0.05),
+                            txtCol: txtCol,
+                          ),
+                          Expanded(
+                            child: SliderTheme(
+                              data: SliderTheme.of(context).copyWith(
+                                activeTrackColor: const Color(0xFF059669),
+                                inactiveTrackColor: txtCol.withOpacity(0.12),
+                                thumbColor: const Color(0xFF059669),
+                                overlayColor: const Color(0xFF059669).withOpacity(0.15),
+                              ),
+                              child: Slider(
+                                value: controller.fontScale.value.clamp(0.75, 1.45),
+                                min: 0.75,
+                                max: 1.45,
+                                divisions: 14,
+                                onChanged: (val) {
+                                  final delta = val - controller.fontScale.value;
+                                  controller.adjustFontScale(delta);
+                                },
+                              ),
+                            ),
+                          ),
+                          _buildZoomButton(
+                            label: 'A+',
+                            onTap: () => controller.adjustFontScale(0.05),
+                            txtCol: txtCol,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      SwitchListTile.adaptive(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        activeColor: const Color(0xFF059669),
+                        title: Text(
+                          'Scroll Layar Bertahap pada Bab Panjang',
+                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: txtCol),
+                        ),
+                        subtitle: Text(
+                          'Tombol Berikutnya menggulir isi bab ke bawah lebih dulu sebelum pindah bab',
+                          style: TextStyle(fontSize: 11, color: txtCol.withOpacity(0.65)),
+                        ),
+                        value: controller.smartScrollNavigation.value,
+                        onChanged: controller.toggleSmartScrollNavigation,
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      _buildThemeBtn('Terang', ReaderThemeMode.light, const Color(0xFFFFFFFF), const Color(0xFF1E293B)),
-                      _buildThemeBtn('Sepia', ReaderThemeMode.sepia, const Color(0xFFFAF1DC), const Color(0xFF382E25)),
-                      _buildThemeBtn('Gelap', ReaderThemeMode.dark, const Color(0xFF1B1D22), const Color(0xFFE2E8F0)),
-                    ],
-                  ),
-                  const SizedBox(height: 40),
-                ],
+                  ],
+                ),
               ),
             );
           }),
@@ -720,20 +925,133 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
   Widget _buildThemeBtn(String label, ReaderThemeMode mode, Color fill, Color text) {
     final isSelected = controller.selectedTheme.value == mode;
     return InkWell(
-      onTap: () {
-        controller.changeTheme(mode);
-      },
+      onTap: () => controller.changeTheme(mode),
       borderRadius: BorderRadius.circular(10),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        alignment: Alignment.center,
         decoration: BoxDecoration(
           color: fill,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: isSelected ? const Color(0xFF059669) : Colors.black12, width: isSelected ? 2 : 1),
+          border: Border.all(
+            color: isSelected ? const Color(0xFF059669) : Colors.black12,
+            width: isSelected ? 2 : 1,
+          ),
         ),
         child: Text(
           label,
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: text),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAnimStyleBtn({
+    required String label,
+    required EpubPageTransitionStyle style,
+    required IconData icon,
+    required Color txtCol,
+  }) {
+    final isSelected = controller.transitionStyle.value == style;
+    return InkWell(
+      onTap: () => controller.changeTransitionStyle(style),
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+        decoration: BoxDecoration(
+          color: isSelected ? const Color(0xFF059669).withOpacity(0.10) : txtCol.withOpacity(0.04),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isSelected ? const Color(0xFF059669) : txtCol.withOpacity(0.12),
+            width: isSelected ? 1.8 : 1,
+          ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 17,
+              color: isSelected ? const Color(0xFF059669) : txtCol.withOpacity(0.75),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: isSelected ? const Color(0xFF059669) : txtCol,
+              ),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLayoutModeBtn({
+    required String label,
+    required String subtitle,
+    required EpubLayoutMode mode,
+    required Color txtCol,
+  }) {
+    final isSelected = controller.layoutMode.value == mode;
+    return InkWell(
+      onTap: () => controller.changeLayoutMode(mode),
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: isSelected ? const Color(0xFF059669).withOpacity(0.10) : txtCol.withOpacity(0.04),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isSelected ? const Color(0xFF059669) : txtCol.withOpacity(0.12),
+            width: isSelected ? 1.8 : 1,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: isSelected ? const Color(0xFF059669) : txtCol,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              style: TextStyle(fontSize: 10.5, color: txtCol.withOpacity(0.65)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildZoomButton({
+    required String label,
+    required VoidCallback onTap,
+    required Color txtCol,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: txtCol.withOpacity(0.06),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: txtCol.withOpacity(0.12)),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: txtCol),
         ),
       ),
     );

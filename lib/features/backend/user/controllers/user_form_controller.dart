@@ -78,18 +78,6 @@ class UserFormController extends GetxController {
   final selectedClassroomSecondary = Rxn<ClassroomModel>();
   final admissionPrimary = Rxn<StudentAdmissionModel>();
   final admissionSecondary = Rxn<StudentAdmissionModel>();
-  // final faculties = RxList<FacultyModel>([]);
-  // final departments = RxList<DepartmentModel>([]);
-  // final trackMajors = RxList<TrackMajorModel>([]);
-  // final studyYears = RxList<StudyYearModel>([]);
-  // final sections = RxList<SectionModel>([]);
-  // final classrooms = RxList<ClassroomModel>([]);
-  // final facultiesSecondary = RxList<FacultyModel>([]);
-  // final departmentsSecondary = RxList<DepartmentModel>([]);
-  // final trackMajorsSecondary = RxList<TrackMajorModel>([]);
-  // final studyYearsSecondary = RxList<StudyYearModel>([]);
-  // final sectionsSecondary = RxList<SectionModel>([]);
-  // final classroomsSecondary = RxList<ClassroomModel>([]);
   final existingAdmissions = RxList<StudentAdmissionModel>([]);
   final isCounselor = RxBool(false);
 
@@ -221,7 +209,6 @@ class UserFormController extends GetxController {
   Future<List<FacultyModel>> fetchFaculties({required bool isPrimary}) async {
     QuerySnapshot snapshot = await dbRefs.facultyRef.get();
     var list = snapshot.docs.map((doc) => FacultyModel.fromFirestore(doc)).toList();
-    //(isPrimary ? faculties : facultiesSecondary).assignAll(list);
     return list;
   }
 
@@ -230,7 +217,6 @@ class UserFormController extends GetxController {
     if (faculty == null) return [];
     QuerySnapshot snapshot = await dbRefs.departmentsRef.where('faculty_id', isEqualTo: faculty.id).get();
     var list = snapshot.docs.map((doc) => DepartmentModel.fromFirestore(doc)).toList();
-    //(isPrimary ? departments : departmentsSecondary).assignAll(list);
     return list;
   }
 
@@ -245,23 +231,19 @@ class UserFormController extends GetxController {
     }
     QuerySnapshot snapshot = await query.get();
     var list = snapshot.docs.map((doc) => TrackMajorModel.fromFirestore(doc)).toList();
-    //(isPrimary ? trackMajors : trackMajorsSecondary).assignAll(list);
     return list;
   }
 
   Future<List<StudyYearModel>> fetchStudyYears({required bool isPrimary}) async {
     QuerySnapshot snapshot = await dbRefs.studyYearRef.get();
     var list = snapshot.docs.map((doc) => StudyYearModel.fromFirestore(doc)).toList();
-    //(isPrimary ? studyYears : studyYearsSecondary).assignAll(list);
     return list;
   }
 
   Future<List<SectionModel>> fetchSections({required bool isPrimary}) async {
     TrackMajorModel? trackMajor = isPrimary ? selectedTrackMajor.value : selectedTrackMajorSecondary.value;
-    //StudyYearModel? studyYear = isPrimary ? selectedStudyYear.value : selectedStudyYearSecondary.value;
     Query query = dbRefs.sectionRef;
     if (trackMajor != null) query = query.where('track_major_id', isEqualTo: trackMajor.id);
-    //if (studyYear != null) query = query.where('study_year_id', isEqualTo: studyYear.id);
     if (setting.schoolSetting.value?.type == 'university') {
       FacultyModel? faculty = isPrimary ? selectedFaculty.value : selectedFacultySecondary.value;
       DepartmentModel? department = isPrimary ? selectedDepartment.value : selectedDepartmentSecondary.value;
@@ -270,7 +252,6 @@ class UserFormController extends GetxController {
     }
     QuerySnapshot snapshot = await query.get();
     var list = snapshot.docs.map((doc) => SectionModel.fromFirestore(doc)).toList();
-    //(isPrimary ? sections : sectionsSecondary).assignAll(list);
     return list;
   }
 
@@ -290,54 +271,42 @@ class UserFormController extends GetxController {
     }
     QuerySnapshot snapshot = await query.get();
     var list = snapshot.docs.map((doc) => ClassroomModel.fromFirestore(doc)).toList();
-    //(isPrimary ? classrooms : classroomsSecondary).assignAll(list);
     return list;
   }
 
   void resetDownstreamSelectionsPrimary({bool facultyChanged = false, bool departmentChanged = false, bool trackMajorChanged = false, bool studyYearChanged = false, bool sectionChanged = false}) {
     if (facultyChanged) {
       selectedDepartment.value = null;
-      //departments.clear();
     }
     if (facultyChanged || departmentChanged) {
       selectedTrackMajor.value = null;
-      //trackMajors.clear();
     }
     if (facultyChanged || departmentChanged || trackMajorChanged) {
       selectedStudyYear.value = null;
-      //studyYears.clear();
     }
     if (facultyChanged || departmentChanged || trackMajorChanged) {
       selectedSection.value = null;
-      //sections.clear();
     }
-
     if (facultyChanged || departmentChanged || trackMajorChanged || studyYearChanged || sectionChanged) {
       selectedClassroom.value = null;
-      //classrooms.clear();
     }
   }
 
   void resetDownstreamSelectionsSecondary({bool facultyChanged = false, bool departmentChanged = false, bool trackMajorChanged = false, bool studyYearChanged = false, bool sectionChanged = false}) {
     if (facultyChanged) {
       selectedDepartmentSecondary.value = null;
-      //departmentsSecondary.clear();
     }
     if (facultyChanged || departmentChanged) {
       selectedTrackMajorSecondary.value = null;
-      //trackMajorsSecondary.clear();
     }
     if (facultyChanged || departmentChanged || trackMajorChanged) {
       selectedStudyYearSecondary.value = null;
-      //studyYearsSecondary.clear();
     }
     if (facultyChanged || departmentChanged || trackMajorChanged) {
       selectedSectionSecondary.value = null;
-      //sectionsSecondary.clear();
     }
     if (facultyChanged || departmentChanged || trackMajorChanged || studyYearChanged || sectionChanged) {
       selectedClassroomSecondary.value = null;
-      //classroomsSecondary.clear();
     }
   }
 
@@ -462,13 +431,17 @@ class UserFormController extends GetxController {
 
       searchIndex.removeWhere((e) => e == '');
 
+      final bool isPrincipalRole = userType.value == UserType.principal;
+      final bool hasRegId = userType.value == UserType.student || userType.value == UserType.teacher || userType.value == UserType.staff || isPrincipalRole;
+      final bool hasOccupation = userType.value == UserType.parent || userType.value == UserType.staff || isPrincipalRole;
+
       UserModel dataUser = UserModel(
         id: currentUserId,
         name: nameController.text,
         email: emailController.text.toLowerCase().trim(),
-        regId: regIdController.text.trim(),
+        regId: hasRegId ? regIdController.text.trim() : null,
         teacherCode: userType.value == UserType.teacher ? teacherCodeController.text.trim() : null,
-        occupation: occupationController.text,
+        occupation: hasOccupation ? (occupationController.text.trim().isEmpty && isPrincipalRole ? 'Principal' : occupationController.text.trim()) : null,
         description: descriptionController.text,
         phone: phoneController.text.trim(),
         address: addressController.text,
@@ -479,9 +452,11 @@ class UserFormController extends GetxController {
         agencyId: setting.schoolSetting.value?.agencyId,
         role: UserModel.userTypeString(userType.value),
         searchIndex: searchIndex,
-        status: UserStatus.active,
-        subscriptionTier: 'free',
-        isCounselor: isCounselor.value,
+        status: userData?.status ?? UserStatus.active,
+        subscriptionTier: userData?.subscriptionTier ?? 'free',
+        isCounselor: (userType.value == UserType.teacher || userType.value == UserType.staff) ? isCounselor.value : false,
+        canManageTeacherAttendance: userData?.canManageTeacherAttendance ?? isPrincipalRole,
+        canShowTeacherAttendaceReport: userData?.canShowTeacherAttendaceReport ?? isPrincipalRole,
       );
 
       if (userType.value == UserType.student) {
@@ -645,14 +620,9 @@ class UserFormController extends GetxController {
         AppSnackbar.success(context, AppHelper.translate('password_updated_successfully').toSentenceCase());
         updatePasswordController.clear();
       }
-
-      // 1. Tangkap error spesifik dari Firebase Functions terlebih dahulu
     } on FirebaseFunctionsException catch (e) {
-      print('🔥 Firebase Function Error [${e.code}]: ${e.message}');
-
       String errorMessage = AppHelper.translate('failed_to_update_password').toSentenceCase();
 
-      // Terjemahkan kode error Firebase menjadi pesan yang jelas
       switch (e.code) {
         case 'not-found':
           errorMessage = 'Sistem Error: Nama fungsi tidak ditemukan. Cek ejaan fungsi di Node.js dan Flutter.';
@@ -664,7 +634,7 @@ class UserFormController extends GetxController {
           errorMessage = 'Sesi Anda tidak valid atau belum login.';
           break;
         case 'invalid-argument':
-          errorMessage = 'Data tidak valid: ${e.message}'; // Mengambil pesan dari HttpsError di Node.js
+          errorMessage = 'Data tidak valid: ${e.message}';
           break;
         case 'unavailable':
         case 'deadline-exceeded':
@@ -677,12 +647,8 @@ class UserFormController extends GetxController {
       if (context.mounted) {
         AppSnackbar.error(context, errorMessage);
       }
-
-      // 2. Tangkap error umum lainnya (misal: koneksi internet mati, Exception buatan sendiri)
     } catch (e) {
-      print('⚠️ General Error: $e');
       if (context.mounted) {
-        // Hilangkan teks "Exception: " bawaan Dart agar UI lebih bersih
         String cleanError = e.toString().replaceAll('Exception: ', '');
         AppSnackbar.error(context, cleanError);
       }
@@ -718,13 +684,11 @@ class UserFormController extends GetxController {
         throw Exception(AppHelper.translate('failed_to_update_email').toSentenceCase());
       }
 
-      // Update Firestore with the new email
       final userRef = dbRefs.userRef.doc(userData!.id);
       await userRef.update({'email': updateEmailController.text.toLowerCase().trim()});
 
       if (context.mounted) {
         AppSnackbar.success(context, AppHelper.translate('email_updated_successfully').toSentenceCase());
-        // Sync the main email field so the UI reflects the new value
         emailController.text = updateEmailController.text;
         updateEmailController.clear();
       }

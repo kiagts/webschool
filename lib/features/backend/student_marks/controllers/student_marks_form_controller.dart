@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
@@ -45,8 +46,12 @@ class StudentMarksFormController extends GetxController {
   final titleTX = TextEditingController();
   final descriptionTX = TextEditingController();
   final maxScoreTX = TextEditingController(text: '100');
-  final weightTX = TextEditingController(text: '100'); // Assuming 100%
+  final weightTX = TextEditingController(text: '100');
   final singleNoteTX = TextEditingController();
+  final quickFillScoreTX = TextEditingController(text: '80');
+
+  // Persistent per-student score TextEditingControllers so filtering/scrolling never loses input
+  final Map<String, TextEditingController> scoreControllers = {};
 
   // Reactive String Variables for UI updates
   final titleRx = ''.obs;
@@ -59,6 +64,10 @@ class StudentMarksFormController extends GetxController {
   // Structure: { studentId: { 'score': 85.0, 'note': 'Good job' } }
   final studentMarksStatus = RxMap<String, Map<String, dynamic>>();
 
+  // Interactive Form Filter & Search State
+  final studentSearchQuery = ''.obs;
+  final studentFilterMode = 'all'.obs; // 'all' | 'ungraded' | 'graded' | 'remedial' (<60%)
+
   final isLoading = RxBool(false);
   final saving = RxBool(false);
   final firstLoading = RxBool(true);
@@ -67,10 +76,103 @@ class StudentMarksFormController extends GetxController {
 
   CollectionReference get marksRef => firestoreRefs.studentMarksRef;
 
+  double get currentMaxScore {
+    final val = double.tryParse(maxScoreRx.value) ?? 100.0;
+    return val > 0 ? val : 100.0;
+  }
+
+  Map<String, num> get liveGradeStats {
+    int graded = 0;
+    int ungraded = 0;
+    int safe = 0; // >= 80%
+    int warning = 0; // 60 - 79%
+    int remedial = 0; // < 60%
+    double sum = 0.0;
+    double highest = 0.0;
+    double lowest = currentMaxScore;
+
+    for (final s in listStudent) {
+      final raw = studentMarksStatus[s.id]?['score'];
+      if (raw != null) {
+        final double val = (raw as num).toDouble();
+        graded++;
+        sum += val;
+        if (val > highest) highest = val;
+        if (val < lowest) lowest = val;
+
+        final double pct = (val / currentMaxScore) * 100.0;
+        if (pct >= 80) {
+          safe++;
+        } else if (pct >= 60) {
+          warning++;
+        } else {
+          remedial++;
+        }
+      } else {
+        ungraded++;
+      }
+    }
+
+    if (graded == 0) lowest = 0.0;
+    final double avg = graded > 0 ? sum / graded : 0.0;
+
+    return {
+      'graded': graded,
+      'ungraded': ungraded,
+      'safe': safe,
+      'warning': warning,
+      'remedial': remedial,
+      'average': avg,
+      'highest': highest,
+      'lowest': lowest,
+    };
+  }
+
+  List<UserModel> get filteredStudents {
+    final q = studentSearchQuery.value.trim().toLowerCase();
+    final f = studentFilterMode.value;
+    final max = currentMaxScore;
+
+    return listStudent.where((student) {
+      final sid = student.id ?? '';
+      final data = studentMarksStatus[sid] ?? {};
+      final score = data['score'];
+      final note = (data['note'] ?? '').toString().toLowerCase();
+
+      if (q.isNotEmpty) {
+        final nameMatch = (student.name ?? '').toLowerCase().contains(q);
+        if (!nameMatch && !note.contains(q)) return false;
+      }
+
+      if (f == 'ungraded') return score == null;
+      if (f == 'graded') return score != null;
+      if (f == 'remedial') {
+        if (score == null) return false;
+        final pct = ((score as num).toDouble() / max) * 100.0;
+        return pct < 60.0;
+      }
+      return true;
+    }).toList();
+  }
+
   @override
   void onInit() {
     super.onInit();
     initData();
+  }
+
+  @override
+  void onClose() {
+    for (final c in scoreControllers.values) {
+      c.dispose();
+    }
+    titleTX.dispose();
+    descriptionTX.dispose();
+    maxScoreTX.dispose();
+    weightTX.dispose();
+    singleNoteTX.dispose();
+    quickFillScoreTX.dispose();
+    super.onClose();
   }
 
   void initData() async {
@@ -78,9 +180,16 @@ class StudentMarksFormController extends GetxController {
       firstLoading.value = true;
       isLoading.value = true;
       runningYear = institutionSettingController.schoolSetting.value?.runningYear;
-      isAdmin.value = user.value?.role == 'admin';
+      final role = user.value?.role ?? '';
+      isAdmin.value = role == 'admin' || role == 'principal';
 
-      await getStudent();
+      // Parallelize student list & server time fetch
+      final initResults = await Future.wait([
+        getStudent(),
+        AppService.getInternetTime(),
+      ]);
+
+      final DateTime serverNow = (initResults[1] as DateTime?) ?? DateTime.now();
 
       if (initialMark != null) {
         titleTX.text = initialMark!.title ?? '';
@@ -109,8 +218,27 @@ class StudentMarksFormController extends GetxController {
           );
         }
       } else {
-        dateTime.value = Timestamp.fromDate((await AppService.getInternetTime() ?? DateTime.now()));
+        dateTime.value = Timestamp.fromDate(serverNow);
+        if (MarkType.values.isNotEmpty && selectedMarkType.value == null) {
+          selectedMarkType.value = MarkType.values.first;
+        }
+        if (titleTX.text.isEmpty) {
+          titleTX.text = 'Penilaian ${subject.name ?? ""} - ${DateFormat('d MMM yyyy').format(serverNow)}';
+          titleRx.value = titleTX.text;
+        }
       }
+
+      // Initialize per-student score controllers
+      for (final student in listStudent) {
+        final sid = student.id ?? '';
+        if (!studentMarksStatus.containsKey(sid)) {
+          studentMarksStatus[sid] = {'score': null, 'note': ''};
+        }
+        final existingScore = studentMarksStatus[sid]?['score'];
+        final formatted = existingScore != null ? ((existingScore as num) % 1 == 0 ? existingScore.toInt().toString() : existingScore.toString()) : '';
+        scoreControllers[sid] = TextEditingController(text: formatted);
+      }
+      studentMarksStatus.refresh();
     } catch (e) {
       debugPrint('Error in initData: $e');
     } finally {
@@ -121,24 +249,56 @@ class StudentMarksFormController extends GetxController {
 
   Future<void> getStudent() async {
     try {
-      listStudent.value = await UserService.getStudentByClass(classroom.id ?? 'xxx');
-      listStudent.sort((a, b) => (a.name?.toLowerCase() ?? '').compareTo(b.name?.toLowerCase() ?? ''));
+      final fetched = await UserService.getStudentByClass(classroom.id ?? 'xxx');
+      fetched.sort((a, b) => (a.name?.toLowerCase() ?? '').compareTo(b.name?.toLowerCase() ?? ''));
+      listStudent.assignAll(fetched);
 
       if (initialMark == null) {
         for (var student in listStudent) {
           studentMarksStatus[student.id ?? ''] = {'score': null, 'note': ''};
         }
-      } else {
-        // Ensure all current students are in the map even if they weren't graded previously
-        for (var student in listStudent) {
-          if (!studentMarksStatus.containsKey(student.id)) {
-            studentMarksStatus[student.id ?? ''] = {'score': null, 'note': ''};
-          }
-        }
       }
     } catch (e) {
       debugPrint('Error fetching students: $e');
     }
+  }
+
+  TextEditingController getScoreController(String studentId) {
+    return scoreControllers.putIfAbsent(studentId, () {
+      final existingScore = studentMarksStatus[studentId]?['score'];
+      return TextEditingController(text: existingScore?.toString() ?? '');
+    });
+  }
+
+  // Quick fill empty scores or all scores
+  void fillEmptyScoresWith(double scoreVal) {
+    final max = currentMaxScore;
+    final clamped = scoreVal.clamp(0.0, max);
+    final strVal = clamped % 1 == 0 ? clamped.toInt().toString() : clamped.toStringAsFixed(1);
+
+    for (final student in listStudent) {
+      final sid = student.id ?? '';
+      if (studentMarksStatus[sid]?['score'] == null) {
+        studentMarksStatus[sid] = {
+          'score': clamped,
+          'note': studentMarksStatus[sid]?['note'] ?? '',
+        };
+        scoreControllers[sid]?.text = strVal;
+      }
+    }
+    studentMarksStatus.refresh();
+  }
+
+  void clearAllScores() {
+    for (final student in listStudent) {
+      final sid = student.id ?? '';
+      studentMarksStatus[sid] = {
+        'score': null,
+        'note': studentMarksStatus[sid]?['note'] ?? '',
+      };
+      scoreControllers[sid]?.clear();
+    }
+    studentMarksStatus.refresh();
   }
 
   Future<void> deleteMark(BuildContext context) async {
@@ -156,8 +316,13 @@ class StudentMarksFormController extends GetxController {
     }
   }
 
-  // Updated to accept and update the RxString directly
-  void editTextInput(BuildContext context, {required TextEditingController controller, required String title, bool isNumeric = false, required RxString rxValue}) {
+  void editTextInput(
+    BuildContext context, {
+    required TextEditingController controller,
+    required String title,
+    bool isNumeric = false,
+    required RxString rxValue,
+  }) {
     AppModal.show(
       context: context,
       builder: (p0) => inputSheet(
@@ -165,7 +330,7 @@ class StudentMarksFormController extends GetxController {
         controller: controller,
         isNumeric: isNumeric,
         onSubmit: () {
-          rxValue.value = controller.text; // Updates the UI reactively
+          rxValue.value = controller.text;
           Navigator.pop(p0);
         },
       ),
@@ -190,14 +355,15 @@ class StudentMarksFormController extends GetxController {
   }
 
   void updateStudentScore(String studentId, String scoreStr) {
-    if (scoreStr.isEmpty) {
+    if (scoreStr.trim().isEmpty) {
       studentMarksStatus[studentId]?['score'] = null;
     } else {
-      double? parsedScore = double.tryParse(scoreStr);
+      final double? parsedScore = double.tryParse(scoreStr.trim());
       if (parsedScore != null) {
         studentMarksStatus[studentId]?['score'] = parsedScore;
       }
     }
+    studentMarksStatus.refresh();
   }
 
   void updateStudentNote(BuildContext parentContext, String? studentId, String note) {
@@ -219,19 +385,24 @@ class StudentMarksFormController extends GetxController {
       return;
     }
 
-    double maxScore = double.tryParse(maxScoreTX.text) ?? 100.0;
-    double weight = double.tryParse(weightTX.text) ?? 100.0;
+    final double maxScore = double.tryParse(maxScoreTX.text) ?? 100.0;
+    final double weight = double.tryParse(weightTX.text) ?? 100.0;
 
     if (maxScore <= 0 || weight <= 0) {
-      AppSnackbar.error(context, AppHelper.translate('max_score_and_weight_must_be_greater_than_zero'));
+      AppSnackbar.error(
+        context,
+        AppHelper.translate('max_score_and_weight_must_be_greater_than_zero'),
+      );
       return;
     }
 
-    // Validate if any entered score exceeds max score
     for (var entry in studentMarksStatus.entries) {
-      var score = entry.value['score'];
-      if (score != null && score > maxScore) {
-        AppSnackbar.error(context, "${AppHelper.translate('score_cannot_exceed_max_score')} ($maxScore) ${AppHelper.translate('for_some_students')}");
+      final score = entry.value['score'];
+      if (score != null && (score as num) > maxScore) {
+        AppSnackbar.error(
+          context,
+          "${AppHelper.translate('score_cannot_exceed_max_score')} ($maxScore) ${AppHelper.translate('for_some_students')}",
+        );
         return;
       }
     }
@@ -239,9 +410,9 @@ class StudentMarksFormController extends GetxController {
     try {
       isLoading.value = true;
       saving.value = true;
-      DocumentReference ref = marksRef.doc(initialMark?.id);
+      final DocumentReference ref = marksRef.doc(initialMark?.id);
 
-      StudentMarksModel data = StudentMarksModel(
+      final StudentMarksModel data = StudentMarksModel(
         id: ref.id,
         title: titleTX.text.trim(),
         description: descriptionTX.text.trim(),
@@ -274,26 +445,37 @@ class StudentMarksFormController extends GetxController {
     return AppHelper.dateFormat(timestamp: timestamp ?? Timestamp.now(), format: 'yyyy-MM-dd hh:mm a');
   }
 
-  Widget inputSheet({VoidCallback? onSubmit, required TextEditingController controller, required String title, bool isNumeric = false}) => Container(
+  Widget inputSheet({
+    VoidCallback? onSubmit,
+    required TextEditingController controller,
+    required String title,
+    bool isNumeric = false,
+  }) => Container(
     constraints: const BoxConstraints(maxWidth: 500),
     decoration: BoxDecoration(
       color: Theme.of(context).cardColor,
       borderRadius: BorderRadius.circular(kBorderRadius),
     ),
-    margin: EdgeInsets.all(kSpacing),
+    margin: const EdgeInsets.all(kSpacing),
     padding: const EdgeInsets.all(kSpacing),
     child: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: kSpacing * 2,
+      spacing: kSpacing * 1.5,
       children: [
         Text(
           title,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 18, fontWeight: FontWeight.w700),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
         ),
         TextField(
           style: AppDecoration.inputTextStyle(context),
-          decoration: AppDecoration.customInputDecoration(context, hintText: AppHelper.translate('type_here').toSentenceCase()),
+          decoration: AppDecoration.customInputDecoration(
+            context,
+            hintText: AppHelper.translate('type_here').toSentenceCase(),
+          ),
           controller: controller,
           maxLines: isNumeric ? 1 : 3,
           keyboardType: isNumeric ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.multiline,
@@ -309,7 +491,11 @@ class StudentMarksFormController extends GetxController {
             builder: (isHovered) {
               return Text(
                 AppHelper.translate('save').toSentenceCase(),
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, color: Colors.white),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
               );
             },
           ),

@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:math';
+import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -38,6 +38,18 @@ class QuizDetailController extends GetxController {
   final RxBool verifyLoading = false.obs;
   final FirestoreReferences dbRefs = Get.find<FirestoreReferences>();
 
+  StreamSubscription<QuerySnapshot>? _resultsSubscription;
+  Timer? _scheduleTicker;
+
+  // Time calibration offset so we don't make repeated slow network time calls
+  Duration _timeOffset = Duration.zero;
+  bool _isTimeCalibrated = false;
+
+  DateTime get calibratedNow => DateTime.now().add(_timeOffset);
+
+  bool get isStudent => user.value?.role == 'student';
+  bool get isTeacherOrAdmin => ['admin', 'principal', 'teacher'].contains(user.value?.role);
+
   @override
   void onInit() {
     super.onInit();
@@ -46,143 +58,215 @@ class QuizDetailController extends GetxController {
       AppSnackbar.error(context, errorMessage.value);
       return;
     }
-    if (user.value?.role == 'student') {
-      // FIX: Only call fetchQuizResults.
-      // validateQuizAvailability will be called internally after data is loaded.
-      fetchQuizResults();
-    }
-    isLoading.value = false;
+
+    _initializeQuizDetail();
+
+    // Periodically re-check schedule window transitions (start / end time)
+    _scheduleTicker = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (isStudent) {
+        validateQuizAvailability(useCachedTime: true);
+      }
+    });
   }
 
   @override
   void onClose() {
+    _resultsSubscription?.cancel();
+    _scheduleTicker?.cancel();
     token.dispose();
     super.onClose();
   }
 
-  Future<void> fetchQuizResults() async {
-    if (user.value?.id == null) {
-      errorMessage.value = 'User ID not found';
-      AppSnackbar.error(context, errorMessage.value);
-      return;
-    }
+  Future<void> _initializeQuizDetail() async {
     isFetchingQuizResults.value = true;
+    await _calibrateInternetTime();
+    _listenToQuizResults();
+  }
+
+  Future<void> _calibrateInternetTime() async {
+    if (_isTimeCalibrated) return;
     try {
-      final querySnapshot = await dbRefs.quizResultRef
-          .where('userId', isEqualTo: user.value!.id)
-          .where('classroomId', isEqualTo: classroomId)
-          .where('activityId', isEqualTo: activity.id)
-          .where(
-            'programId',
-            isEqualTo: programId,
-          )
-          .get();
-      List<QuizResultModel> results = querySnapshot.docs.map((doc) => QuizResultModel.fromFirestore(doc)).toList();
-      results.sort((a, b) => (a.startAt ?? Timestamp.now()).compareTo(b.startAt ?? Timestamp.now()));
-
-      quizResults.assignAll(results);
-
-      // FIX: Validate availability ONLY after results are fetched and assigned
-      await validateQuizAvailability();
+      final internetTime = await AppService.getInternetTime();
+      if (internetTime != null) {
+        _timeOffset = internetTime.difference(DateTime.now());
+        _isTimeCalibrated = true;
+      }
     } catch (e) {
-      errorMessage.value = 'Failed to fetch quiz results: $e';
-      AppSnackbar.error(context, errorMessage.value);
-    } finally {
-      isFetchingQuizResults.value = false;
+      debugPrint('Failed to calibrate time in QuizDetailController: $e');
     }
   }
 
-  Future<void> validateQuizAvailability() async {
+  /// Real-time stream listener:
+  /// - For students: listens to their own attempts in this classroom & activity
+  /// - For teachers/admins: listens to all class attempts for live overview stats
+  void _listenToQuizResults() {
+    final currentUserId = user.value?.id;
+    if (currentUserId == null || currentUserId.isEmpty) {
+      errorMessage.value = 'User ID not found';
+      isFetchingQuizResults.value = false;
+      return;
+    }
+
+    _resultsSubscription?.cancel();
+
+    Query query = dbRefs.quizResultRef.where('classroomId', isEqualTo: classroomId).where('activityId', isEqualTo: activity.id).where('programId', isEqualTo: programId);
+
+    if (isStudent) {
+      query = query.where('userId', isEqualTo: currentUserId);
+    }
+
+    _resultsSubscription = query.snapshots().listen(
+      (snapshot) {
+        final results = snapshot.docs.where((doc) => doc.exists).map((doc) => QuizResultModel.fromFirestore(doc)).toList();
+
+        // Sort oldest to newest for student attempt numbering (#1, #2, ...)
+        results.sort(
+          (a, b) => (a.startAt ?? Timestamp.now()).compareTo(b.startAt ?? Timestamp.now()),
+        );
+
+        quizResults.assignAll(results);
+        isFetchingQuizResults.value = false;
+
+        if (isStudent) {
+          validateQuizAvailability(useCachedTime: true);
+        }
+      },
+      onError: (Object e) {
+        debugPrint('Error listening to quizResults in QuizDetailController: $e');
+        errorMessage.value = 'Gagal memuat data kuis: $e';
+        isFetchingQuizResults.value = false;
+      },
+    );
+  }
+
+  /// Manual refresh fallback (kept for API compatibility)
+  Future<void> fetchQuizResults() async {
+    await _calibrateInternetTime();
+    _listenToQuizResults();
+  }
+
+  DateTime? get scheduleStartTime => activity.classSchedules?[classroomId]?['startTime']?.toDate();
+
+  DateTime? get scheduleEndTime => activity.classSchedules?[classroomId]?['endTime']?.toDate();
+
+  bool get isScheduleActive {
+    final now = calibratedNow;
+    final start = scheduleStartTime;
+    final end = scheduleEndTime;
+    if (start == null || end == null) return false;
+    return now.isAfter(start) && now.isBefore(end);
+  }
+
+  bool get isScheduleUpcoming {
+    final now = calibratedNow;
+    final start = scheduleStartTime;
+    if (start == null) return false;
+    return now.isBefore(start);
+  }
+
+  bool get isScheduleEnded {
+    final now = calibratedNow;
+    final end = scheduleEndTime;
+    if (end == null) return false;
+    return now.isAfter(end);
+  }
+
+  /// Returns any active (pending / in-progress) attempt for the student
+  QuizResultModel? get activeAttempt {
+    for (final res in quizResults.reversed) {
+      if (res.status == QuizResultStatus.pending || res.status == QuizResultStatus.progress) {
+        return res;
+      }
+    }
+    return null;
+  }
+
+  bool hasPendingOrInProgressQuiz() => activeAttempt != null;
+
+  Future<void> validateQuizAvailability({bool useCachedTime = false}) async {
     if (user.value?.id == null) {
       errorMessage.value = 'User ID not found';
       canStartQuiz.value = false;
-      AppSnackbar.error(context, errorMessage.value);
       return;
+    }
+
+    if (!useCachedTime && !_isTimeCalibrated) {
+      await _calibrateInternetTime();
     }
 
     final maxAttempts = activity.quizNumberOfAttempt ?? 1;
     final attemptCount = quizResults.length;
-    final hasPendingOrInProgressQuiz = quizResults.any((result) => result.status == QuizResultStatus.pending || result.status == QuizResultStatus.progress);
+    final hasActive = hasPendingOrInProgressQuiz();
+    final withinWindow = isScheduleActive;
 
-    final now = await AppService.getInternetTime() ?? DateTime.now();
-    final startTime = activity.classSchedules?[classroomId]?['startTime']?.toDate();
-    final endTime = activity.classSchedules?[classroomId]?['endTime']?.toDate();
-    final isWithinTime = startTime != null && endTime != null && now.isAfter(startTime) && now.isBefore(endTime);
+    // If maxAttempts <= 0, treat as unlimited; otherwise enforce attemptCount < maxAttempts
+    final underAttemptLimit = maxAttempts <= 0 || attemptCount < maxAttempts;
 
-    // Logic: Allowed if attempts < max AND no active quiz AND within time window
-    canStartQuiz.value = attemptCount < maxAttempts && !hasPendingOrInProgressQuiz && isWithinTime;
+    canStartQuiz.value = underAttemptLimit && !hasActive && withinWindow;
 
-    // Optional: You can set specific error messages here if needed for debugging
-    if (!isWithinTime) errorMessage.value = 'Quiz is not available at this time.';
+    if (!withinWindow) {
+      errorMessage.value = 'Quiz is not available at this time.';
+    } else {
+      errorMessage.value = '';
+    }
   }
 
-  bool hasPendingOrInProgressQuiz() {
-    return quizResults.any((result) => result.status == QuizResultStatus.pending || result.status == QuizResultStatus.progress);
-  }
-
-  void triggerStartQuiz() async {
+  Future<void> triggerStartQuiz() async {
     if (isLoading.value) return;
     isLoading.value = true;
 
     try {
-      DateTime? internetTime = await AppService.getInternetTime();
-      if (internetTime == null) {
-        AppSnackbar.error(context, 'No Internet Connection');
-        isLoading.value = false;
-        return;
+      if (!_isTimeCalibrated) {
+        final internetTime = await AppService.getInternetTime();
+        if (internetTime == null) {
+          AppSnackbar.error(context, 'No Internet Connection');
+          return;
+        }
+        _timeOffset = internetTime.difference(DateTime.now());
+        _isTimeCalibrated = true;
       }
 
-      final startTime = activity.classSchedules?[classroomId]?['startTime']?.toDate();
-      final endTime = activity.classSchedules?[classroomId]?['endTime']?.toDate();
-      if (startTime != null && internetTime.isBefore(startTime)) {
+      final now = calibratedNow;
+      final startTime = scheduleStartTime;
+      final endTime = scheduleEndTime;
+
+      if (startTime != null && now.isBefore(startTime)) {
         AppSnackbar.error(context, 'Quiz is not yet started');
-        isLoading.value = false;
         return;
       }
 
-      if (endTime != null && internetTime.isAfter(endTime)) {
+      if (endTime != null && now.isAfter(endTime)) {
         AppSnackbar.error(context, 'Quiz is already ended');
-        isLoading.value = false;
         return;
       }
 
       await checkUserAttempt();
-      isLoading.value = false;
     } catch (e) {
       AppSnackbar.error(context, e.toString());
+    } finally {
       isLoading.value = false;
     }
   }
 
-  void triggerResumeQuiz(String quizResultId) async {
+  Future<void> triggerResumeQuiz(String quizResultId) async {
     if (isLoading.value) return;
     isLoading.value = true;
 
     try {
-      final querySnapshot = await dbRefs.quizResultRef.where('id', isEqualTo: quizResultId).where('userId', isEqualTo: user.value?.id).get();
+      // Check in-memory list first for instant response, then fallback to direct doc read
+      QuizResultModel? quizResult = quizResults.firstWhereOrNull((r) => r.id == quizResultId);
 
-      if (querySnapshot.docs.isEmpty) {
-        AppSnackbar.error(context, 'Quiz result not found');
-        isLoading.value = false;
-        return;
+      if (quizResult == null) {
+        final docSnapshot = await dbRefs.quizResultRef.doc(quizResultId).get();
+        if (!docSnapshot.exists) {
+          AppSnackbar.error(context, 'Quiz result not found');
+          return;
+        }
+        quizResult = QuizResultModel.fromFirestore(docSnapshot);
       }
 
-      QuizResultModel quizResult = QuizResultModel.fromFirestore(querySnapshot.docs.first);
       if (quizResult.status == QuizResultStatus.pending || quizResult.status == QuizResultStatus.progress) {
-        AppRoutes.pushGlobalScreen(
-          child: QuizTakingScreen(
-            activityId: activity.id,
-            quizResultId: quizResult.id,
-            classroomId: classroomId,
-            programId: programId,
-            onQuizSubmitted: (QuizResultModel updatedResult) {
-              quizResults.removeWhere((result) => result.id == updatedResult.id);
-              quizResults.add(updatedResult);
-              quizResults.sort((a, b) => (a.startAt ?? Timestamp.now()).compareTo(b.startAt ?? Timestamp.now()));
-              validateQuizAvailability();
-            },
-          ),
-        );
+        _navigateToQuizTaking(quizResult.id!);
       } else {
         AppSnackbar.error(context, 'This quiz attempt is already completed');
       }
@@ -194,97 +278,82 @@ class QuizDetailController extends GetxController {
   }
 
   Future<void> checkUserAttempt() async {
-    Query query = dbRefs.quizResultRef.where('userId', isEqualTo: user.value?.id ?? '').where('activityId', isEqualTo: activity.id).where('classroomId', isEqualTo: classroomId);
-
-    QuerySnapshot checkAttemptQuery = await query.get();
-
-    if (checkAttemptQuery.size < 1) {
-      await setNewQuizResult();
-    } else {
-      QuizResultModel quizResult = QuizResultModel.fromFirestore(checkAttemptQuery.docs.first);
-      // Logic for existing attempt but not finished (edge case handled by resume usually)
-      if (quizResult.status != QuizResultStatus.finish) {
-        AppRoutes.pushGlobalScreen(
-          child: QuizTakingScreen(
-            activityId: activity.id,
-            quizResultId: quizResult.id,
-            classroomId: classroomId,
-            programId: programId,
-            onQuizSubmitted: (QuizResultModel updatedResult) {
-              quizResults.removeWhere((result) => result.id == updatedResult.id);
-              quizResults.add(updatedResult);
-              quizResults.sort((a, b) => (a.startAt ?? Timestamp.now()).compareTo(b.startAt ?? Timestamp.now()));
-              validateQuizAvailability();
-            },
-          ),
-        );
-      } else {
-        // Check max attempts
-        if ((activity.quizNumberOfAttempt ?? 0) > 0) {
-          if (checkAttemptQuery.size < (activity.quizNumberOfAttempt ?? 0)) {
-            await setNewQuizResult();
-          } else {
-            // This is the fallback safety, but UI should prevent it first
-            AppSnackbar.error(context, 'You have reached the maximum number of attempts.');
-            return;
-          }
-        } else {
-          // 0 means unlimited? or if not set. Usually > 0.
-          // Assuming 0/null logic is handled in validateQuizAvailability as '1' or 'unlimited'
-          await setNewQuizResult();
-        }
-      }
-    }
-  }
-
-  Future<void> setNewQuizResult() async {
-    DocumentReference ref = dbRefs.quizResultRef.doc();
-    DateTime? startTime = await AppService.getInternetTime();
-    if (startTime == null) {
-      AppSnackbar.error(context, 'No Internet Connection');
+    // 1. Check if ANY existing attempt is still pending or in progress
+    final existingActive = activeAttempt;
+    if (existingActive != null && existingActive.id != null) {
+      _navigateToQuizTaking(existingActive.id!);
       return;
     }
 
-    DateTime endTime = startTime.add(Duration(minutes: activity.quizDuration ?? 0));
-    Timestamp startTimestamp = Timestamp.fromDate(startTime);
-    Timestamp endTimestamp = Timestamp.fromDate(endTime);
+    // 2. Verify against Firestore in case another device created an attempt
+    final querySnapshot = await dbRefs.quizResultRef.where('userId', isEqualTo: user.value?.id ?? '').where('activityId', isEqualTo: activity.id).where('classroomId', isEqualTo: classroomId).where('programId', isEqualTo: programId).get();
 
-    List quizQuestions = activity.quizQuestions ?? [];
-    List<String> questions = [];
-    int numberOfQuestion = quizQuestions.length < (activity.quizNumberOfQuestion ?? 0) ? quizQuestions.length : (activity.quizNumberOfQuestion ?? 0);
+    final remoteResults = querySnapshot.docs.where((doc) => doc.exists).map((doc) => QuizResultModel.fromFirestore(doc)).toList();
 
-    if (activity.quizRandomQuestion ?? false) {
-      final random = Random();
-      while (questions.length < numberOfQuestion) {
-        int randomIndex = random.nextInt(quizQuestions.length);
-        dynamic randomQuestion = quizQuestions[randomIndex];
-        if (!questions.contains(randomQuestion)) {
-          questions.add(randomQuestion);
-        }
-        await Future.delayed(const Duration(microseconds: 1));
-      }
-    } else {
-      questions = [...quizQuestions.take(numberOfQuestion).map((e) => e)];
-      await Future.delayed(const Duration(microseconds: 1));
+    // Check if any remote attempt is still unfinished
+    final unfinishedRemote = remoteResults.firstWhereOrNull(
+      (r) => r.status == QuizResultStatus.pending || r.status == QuizResultStatus.progress,
+    );
+
+    if (unfinishedRemote != null && unfinishedRemote.id != null) {
+      _navigateToQuizTaking(unfinishedRemote.id!);
+      return;
     }
 
-    // --- FIX START: Get correct Running Year (e.g., "2025-2026") ---
-    String currentRunningYear = Get.find<InstitutionSettingController>().schoolSetting.value?.runningYear ?? '';
+    // 3. Enforce max attempts limit
+    final maxAttempts = activity.quizNumberOfAttempt ?? 1;
+    if (maxAttempts > 0 && remoteResults.length >= maxAttempts) {
+      AppSnackbar.error(
+        context,
+        'You have reached the maximum number of attempts.',
+      );
+      return;
+    }
 
-    // If empty or invalid format (no hyphen), calculate it manually
+    await setNewQuizResult();
+  }
+
+  Future<void> setNewQuizResult() async {
+    final DocumentReference ref = dbRefs.quizResultRef.doc();
+    if (!_isTimeCalibrated) {
+      await _calibrateInternetTime();
+    }
+    final DateTime startTime = calibratedNow;
+    final DateTime endTime = startTime.add(Duration(minutes: activity.quizDuration ?? 0));
+    final Timestamp startTimestamp = Timestamp.fromDate(startTime);
+    final Timestamp endTimestamp = Timestamp.fromDate(endTime);
+
+    // Safe, O(N) question selection without infinite loop risk
+    final rawPool = (activity.quizQuestions ?? []).map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList();
+    // Deduplicate question IDs to prevent infinite loop when sampling
+    final uniquePool = rawPool.toSet().toList();
+    final requestedCount = activity.quizNumberOfQuestion ?? uniquePool.length;
+    final targetCount = math.min(uniquePool.length, math.max(0, requestedCount));
+
+    List<String> selectedQuestions;
+    if (activity.quizRandomQuestion ?? false) {
+      final shuffled = [...uniquePool]..shuffle(math.Random());
+      selectedQuestions = shuffled.take(targetCount).toList();
+    } else {
+      selectedQuestions = uniquePool.take(targetCount).toList();
+    }
+
+    // Determine Running Year (e.g., "2025-2026")
+    String currentRunningYear = '';
+    if (Get.isRegistered<InstitutionSettingController>()) {
+      currentRunningYear = Get.find<InstitutionSettingController>().schoolSetting.value?.runningYear ?? '';
+    }
+
     if (currentRunningYear.isEmpty || !currentRunningYear.contains('-')) {
-      final now = DateTime.now();
-      final int currentYear = now.year;
-      // If currently Jan-Jun (months 1-6), it belongs to previous academic year start
-      if (now.month < 7) {
+      final int currentYear = startTime.year;
+      if (startTime.month < 7) {
         currentRunningYear = '${currentYear - 1}-$currentYear';
       } else {
         currentRunningYear = '$currentYear-${currentYear + 1}';
       }
     }
-    // --- FIX END ---
 
-    QuizResultModel data = QuizResultModel(
+    final QuizResultModel data = QuizResultModel(
       id: ref.id,
       activityId: activity.id,
       classroomId: classroomId,
@@ -294,26 +363,34 @@ class QuizDetailController extends GetxController {
       startAt: startTimestamp,
       endAt: endTimestamp,
       status: QuizResultStatus.pending,
-      questions: questions,
+      questions: selectedQuestions,
       passingGrade: activity.quizPassingGrade,
       questionTimer: activity.quizQuestionTimer,
       runningYear: currentRunningYear,
     );
 
     await ref.set(data.toFirestore(), SetOptions(merge: true));
+    _navigateToQuizTaking(ref.id);
+  }
 
-    // Navigate
+  void _navigateToQuizTaking(String quizResultId) {
     AppRoutes.pushGlobalScreen(
       child: QuizTakingScreen(
         activityId: activity.id,
-        quizResultId: data.id,
+        quizResultId: quizResultId,
         classroomId: classroomId,
         programId: programId,
         onQuizSubmitted: (QuizResultModel updatedResult) {
-          quizResults.removeWhere((result) => result.id == updatedResult.id);
-          quizResults.add(updatedResult);
-          quizResults.sort((a, b) => (a.startAt ?? Timestamp.now()).compareTo(b.startAt ?? Timestamp.now()));
-          validateQuizAvailability();
+          final idx = quizResults.indexWhere((result) => result.id == updatedResult.id);
+          if (idx != -1) {
+            quizResults[idx] = updatedResult;
+          } else {
+            quizResults.add(updatedResult);
+          }
+          quizResults.sort(
+            (a, b) => (a.startAt ?? Timestamp.now()).compareTo(b.startAt ?? Timestamp.now()),
+          );
+          validateQuizAvailability(useCachedTime: true);
         },
       ),
     );

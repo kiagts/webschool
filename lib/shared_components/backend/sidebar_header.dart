@@ -1,9 +1,10 @@
 // sidebar_header.dart
-import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
 
 class SidebarHeader extends StatelessWidget {
   final bool insideDrawer;
@@ -13,182 +14,142 @@ class SidebarHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final institutionSettingController = Get.find<InstitutionSettingController>();
-    final primaryColor = Theme.of(context).primaryColor;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    // Palet gradasi dari AppTheme (Biru ke Pink/Merah Soft)
-    const Color gradStart = Color(0xFF6A82FB);
-    const Color gradEnd = Color(0xFFFC5C7D);
+    final theme = Theme.of(context);
+    final primaryColor = theme.primaryColor;
+    final isDark = theme.brightness == Brightness.dark;
+    final borderColor = isDark ? Colors.white.withOpacity(0.06) : theme.dividerColor.withOpacity(0.08);
+    final textPrimary = theme.colorScheme.onSurface;
+    final textSecondary = theme.hintColor;
 
     return Obx(() {
       final settings = institutionSettingController.schoolSetting.value;
       final semesterText = settings?.semester ?? '';
       final runningYear = settings?.runningYear ?? '2026-2027';
-      final schoolName = settings?.name ?? 'Institution Name';
+      final schoolName = settings?.name ?? 'Institution';
 
-      // --- Logika Progress Bar Semester ---
       final String semLower = semesterText.toLowerCase();
       final bool isOdd = semLower.contains('odd') || semLower.contains('ganjil') || semLower == '1';
-      final double progressValue = isOdd ? 0.3 : 0.8;
-      final String displaySemester = AppHelper.translate(semesterText).toUpperCase();
+      final double progressValue = isOdd ? 0.45 : 0.85;
+      final String displaySemester = semesterText.isEmpty ? '-' : AppHelper.translate(semesterText).toTitleCase();
 
       return Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          // Panel "Soft Kotak" bergaya Glassmorphism
-          color: isDark ? Colors.white.withOpacity(0.03) : primaryColor.withOpacity(0.04),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isDark ? Colors.white.withOpacity(0.05) : primaryColor.withOpacity(0.1),
-            width: 1, // Garis tepi sangat tipis dan elegan
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: primaryColor.withOpacity(0.02),
-              blurRadius: 10,
-              spreadRadius: 2,
-            ),
-          ],
+          color: isDark ? Colors.white.withOpacity(0.025) : theme.scaffoldBackgroundColor.withOpacity(0.65),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: borderColor, width: 1),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            // Nama Sekolah (Sangat clean, tanpa logo)
-            Text(
-              schoolName,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-                height: 1.2,
-                letterSpacing: 0.5,
-                color: Theme.of(context).colorScheme.onSurface,
-              ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 8),
-
-            // Indikator Academic Year & Status Aktif
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: Theme.of(context).cardColor.withOpacity(0.5),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: primaryColor.withOpacity(0.15)),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(EvaIcons.calendarOutline, size: 12, color: primaryColor),
-                  const SizedBox(width: 6),
-                  Text(
-                    "AY $runningYear",
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: primaryColor,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  // Titik hijau neon ala Sci-Fi
-                  Container(
-                    width: 4,
-                    height: 4,
-                    decoration: const BoxDecoration(color: Color(0xFF38ef7d), shape: BoxShape.circle),
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    AppHelper.translate("active_caps"),
-                    style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Color(0xFF38ef7d), letterSpacing: 0.5),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 10),
-
-            // --- FUTURISTIC SEMESTER PROGRESS INDICATOR ---
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Text(
-                  AppHelper.translate("semester_progress"),
-                  style: TextStyle(
-                    fontSize: 8.5,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.5,
-                    color: Theme.of(context).disabledColor,
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: primaryColor.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    Remix.building_4_line,
+                    size: 17,
+                    color: primaryColor,
                   ),
                 ),
-                Text(
-                  displaySemester.isEmpty ? "N/A" : displaySemester,
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w800,
-                    color: isOdd ? gradStart : gradEnd,
-                    letterSpacing: 1.0,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        schoolName,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: textPrimary,
+                          height: 1.2,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 3),
+                      Row(
+                        children: [
+                          Text(
+                            "AY $runningYear",
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w500,
+                              color: textSecondary,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Container(
+                            width: 5,
+                            height: 5,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF10B981),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              AppHelper.translate("active_caps").toTitleCase(),
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF10B981),
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-
-            // Linear Progress Bar (Tipis, Glow, dan Seamless)
-            LayoutBuilder(
-              builder: (context, constraints) {
-                return Container(
-                  height: 4, // Ketebalan bar dibuat tipis 4px
-                  width: constraints.maxWidth,
-                  decoration: BoxDecoration(
-                    color: isDark ? Colors.white10 : Colors.black.withOpacity(0.05),
-                    borderRadius: BorderRadius.circular(4),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  AppHelper.translate("semester_progress").toTitleCase(),
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w500,
+                    color: textSecondary,
                   ),
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 1200),
-                        curve: Curves.easeOutQuart,
-                        width: constraints.maxWidth * progressValue,
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [gradStart, gradEnd],
-                            begin: Alignment.centerLeft,
-                            end: Alignment.centerRight,
-                          ),
-                          borderRadius: BorderRadius.circular(4),
-                          boxShadow: [
-                            BoxShadow(
-                              color: gradEnd.withOpacity(0.4), // Soft Glow merah/pink
-                              blurRadius: 6,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                      ),
-                      // Titik Glow putih menyala di ujung progress bar
-                      AnimatedPositioned(
-                        duration: const Duration(milliseconds: 1200),
-                        curve: Curves.easeOutQuart,
-                        left: (constraints.maxWidth * progressValue) - 4,
-                        top: -2,
-                        child: Container(
-                          height: 8,
-                          width: 8,
-                          decoration: const BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                            boxShadow: [BoxShadow(color: Colors.white, blurRadius: 4, spreadRadius: 1)],
-                          ),
-                        ),
-                      ),
-                    ],
+                ),
+                Text(
+                  displaySemester,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: primaryColor,
                   ),
-                );
-              },
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: SizedBox(
+                height: 4,
+                width: double.infinity,
+                child: LinearProgressIndicator(
+                  value: progressValue,
+                  backgroundColor: isDark ? Colors.white.withOpacity(0.08) : Colors.black.withOpacity(0.05),
+                  valueColor: AlwaysStoppedAnimation<Color>(primaryColor),
+                ),
+              ),
             ),
           ],
         ),

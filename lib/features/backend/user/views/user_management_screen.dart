@@ -80,7 +80,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).cardColor,
       appBar: AppBar(
-        title: Text(AppHelper.translate("user_management"), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)), // Diperhalus ukurannya
+        title: Text(AppHelper.translate("user_management"), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
         elevation: 0,
         backgroundColor: Theme.of(context).cardColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
@@ -96,7 +96,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _buildStatisticsRow(isMobile: true),
-                  const SizedBox(height: 12), // Compact spacing
+                  const SizedBox(height: 12),
                   Row(
                     children: [
                       Expanded(child: searchWidget()),
@@ -104,7 +104,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                       topMenu(isMobile: true),
                     ],
                   ),
-                  const SizedBox(height: 12), // Compact spacing
+                  const SizedBox(height: 12),
                   _buildFilterChips(),
                 ],
               ),
@@ -121,7 +121,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: Text(AppHelper.translate("user_management"), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)), // Diperhalus
+        title: Text(AppHelper.translate("user_management"), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
         elevation: 0,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
@@ -136,7 +136,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
                 color: Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(16), // Radius diturunkan untuk kesan compact modern
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
                 boxShadow: [
                   BoxShadow(color: Colors.black.withOpacity(0.015), blurRadius: 20, offset: const Offset(0, 4)),
@@ -146,7 +146,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                 children: [
                   // Desktop Header
                   Padding(
-                    padding: const EdgeInsets.all(20), // Compact padding
+                    padding: const EdgeInsets.all(20),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -158,18 +158,18 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                               children: [
                                 Text(
                                   AppHelper.translate("users_overview"),
-                                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600, fontSize: 18), // Font weight lebih soft, ukuran proporsional
+                                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600, fontSize: 18),
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
                                   AppHelper.translate("manage_all_students_teachers_parents_staff"),
-                                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 12), // Ukuran diperhalus
+                                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 12),
                                 ),
                               ],
                             ),
                             Row(
                               children: [
-                                SizedBox(width: 240, child: searchWidget()), // Sedikit lebih compact
+                                SizedBox(width: 240, child: searchWidget()),
                                 const SizedBox(width: 12),
                                 topMenu(),
                               ],
@@ -197,7 +197,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
   // --- KARTU STATISTIK ---
   Widget _buildStatisticsRow({bool isMobile = false}) {
     return Obx(() {
-      int total = controller.totalTeachers.value + controller.totalStudents.value + controller.totalParents.value + controller.totalStaff.value;
+      int total = controller.totalPrincipals.value + controller.totalTeachers.value + controller.totalStudents.value + controller.totalParents.value + controller.totalStaff.value;
 
       if (isMobile) {
         return SingleChildScrollView(
@@ -206,6 +206,8 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
           child: Row(
             children: [
               _statCard("Total Users", total, EvaIcons.peopleOutline, Colors.blue, isMobile: true),
+              const SizedBox(width: 8),
+              _statCard("Principal", controller.totalPrincipals.value, EvaIcons.awardOutline, Colors.indigo, isMobile: true),
               const SizedBox(width: 8),
               _statCard("Teachers", controller.totalTeachers.value, EvaIcons.briefcaseOutline, Colors.purple, isMobile: true),
               const SizedBox(width: 8),
@@ -223,6 +225,8 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
         children: [
           Expanded(child: _statCard("Total Users", total, EvaIcons.peopleOutline, Colors.blue, isMobile: false)),
           const SizedBox(width: 10),
+          Expanded(child: _statCard("Principal", controller.totalPrincipals.value, EvaIcons.awardOutline, Colors.indigo, isMobile: false)),
+          const SizedBox(width: 10),
           Expanded(child: _statCard("Teachers", controller.totalTeachers.value, EvaIcons.briefcaseOutline, Colors.purple, isMobile: false)),
           const SizedBox(width: 10),
           Expanded(child: _statCard("Students", controller.totalStudents.value, EvaIcons.bookOpenOutline, Colors.orange, isMobile: false)),
@@ -237,17 +241,17 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
 
   Widget _statCard(String title, int count, IconData icon, Color color, {bool isMobile = false}) {
     return Container(
-      width: isMobile ? 140 : null, // Lebih compact untuk mobile
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12), // Padding direduksi agar proporsional
+      width: isMobile ? 140 : null,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: Theme.of(context).scaffoldBackgroundColor,
-        borderRadius: BorderRadius.circular(10), // Radius lebih soft
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
       ),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(6), // Padding icon direduksi
+            padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(color: color.withOpacity(0.1), shape: BoxShape.circle),
             child: Icon(icon, color: color, size: 18),
           ),
@@ -258,12 +262,12 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
               children: [
                 Text(
                   title,
-                  style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontWeight: FontWeight.w500), // Diturunkan dari bold ke w500
+                  style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontWeight: FontWeight.w500),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
-                Text(count.toString(), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)), // Dari w900 (terlalu kaku) menjadi w700
+                Text(count.toString(), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
               ],
             ),
           ),
@@ -281,6 +285,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
         child: Row(
           children: [
             _buildFilterChip('all', AppHelper.translate("all_users")),
+            _buildFilterChip('principal', 'Principal'),
             _buildFilterChip('teacher', 'Teachers'),
             _buildFilterChip('student', 'Students'),
             _buildFilterChip('parent', 'Parents'),
@@ -304,17 +309,17 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
           onTap: () => _updateFilter(value),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8), // Sedikit lebih rapat
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
               color: isSelected ? primary : Theme.of(context).scaffoldBackgroundColor,
-              borderRadius: BorderRadius.circular(10), // Lebih kotak minimalis dibanding 20 (pill)
+              borderRadius: BorderRadius.circular(10),
               border: Border.all(color: isSelected ? primary : Theme.of(context).dividerColor.withOpacity(0.1)),
             ),
             child: Text(
               label,
               style: TextStyle(
                 fontSize: 11,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500, // Hindari full bold
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                 color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
               ),
             ),
@@ -329,7 +334,6 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     height: 45,
     child: TextField(
       controller: _searchTextController,
-      // Hapus setState dari onChanged, cukup panggil fungsi debounce
       onChanged: _onSearchTextChanged,
       style: AppDecoration.inputTextStyle(context)?.copyWith(fontSize: 12),
       decoration:
@@ -339,8 +343,6 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
             bgColor: Theme.of(context).scaffoldBackgroundColor,
             borderRadius: 10,
             prefixIcon: Icon(EvaIcons.searchOutline, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
-
-            // Gunakan ValueListenableBuilder untuk mendengarkan perubahan dari controller
             suffixIcon: ValueListenableBuilder<TextEditingValue>(
               valueListenable: _searchTextController,
               builder: (context, value, child) {
@@ -451,7 +453,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
   Widget _buildMainContent({bool isDesktop = false}) {
     return Obx(() {
       if (controller.firstLoading.value) {
-        return SizedBox(height: 300, child: const Center(child: LoadingAnimationWidget()));
+        return const SizedBox(height: 300, child: Center(child: LoadingAnimationWidget()));
       }
 
       if (controller.items.isEmpty) {
@@ -469,7 +471,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
       }
 
       return SingleChildScrollView(
-        padding: const EdgeInsets.all(20), // Compact layout
+        padding: const EdgeInsets.all(20),
         physics: const BouncingScrollPhysics(),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -479,7 +481,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
               physics: const NeverScrollableScrollPhysics(),
               padding: EdgeInsets.zero,
               itemCount: controller.items.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 6), // Jarak antar item dirapatkan
+              separatorBuilder: (_, __) => const SizedBox(height: 6),
               itemBuilder: (context, index) {
                 final user = controller.items[index];
                 return _buildCompactUserRow(user);
@@ -499,7 +501,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (controller.isLoading.value)
-                        SizedBox(
+                        const SizedBox(
                           width: 14,
                           height: 14,
                           child: LoadingAnimationWidget(),
@@ -528,9 +530,9 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
       final canSelect = controller.selectedUsers.length < controller.maxSelection || isSelected;
 
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10), // Padding yang lebih tipis
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: isSelected ? Theme.of(context).primaryColor.withOpacity(0.04) : Theme.of(context).scaffoldBackgroundColor, // Background selection lebih soft
+          color: isSelected ? Theme.of(context).primaryColor.withOpacity(0.04) : Theme.of(context).scaffoldBackgroundColor,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: isSelected ? Theme.of(context).primaryColor.withOpacity(0.2) : Theme.of(context).dividerColor.withOpacity(0.04)),
         ),
@@ -553,7 +555,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
             const SizedBox(width: 12),
             ImageWidget(
               imageUrl: user.image ?? '',
-              width: 36, // Ukuran avatar dirampingkan
+              width: 36,
               height: 36,
               initial: AppHelper.getInitials(user.name),
               bgColor: AppHelper.getBgImageColor(user.id),
@@ -566,7 +568,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                 children: [
                   Text(
                     user.name ?? 'Unknown',
-                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13), // Bold diturunkan ke w600
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -604,7 +606,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
               onSelected: (value) {
                 if (value == 'view') {
                   if (user.role == 'student') AppRoutes.pushGlobalScreen(child: StudentProfileScreen(userData: user));
-                  if (user.role == 'teacher') AppRoutes.pushGlobalScreen(child: TeacherProfileScreen(userData: user));
+                  if (user.role == 'teacher' || user.role == 'principal') AppRoutes.pushGlobalScreen(child: TeacherProfileScreen(userData: user));
                   if (user.role == 'parent') AppRoutes.pushGlobalScreen(child: ParentProfileScreen(userData: user));
                 } else if (value == 'edit') {
                   AppRoutes.pushGlobalScreen(child: UserFormScreen(user: user)).then((r) {
@@ -635,7 +637,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                         children: [
                           Icon(EvaIcons.eyeOutline, size: 16, color: Theme.of(context).primaryColor),
                           const SizedBox(width: 10),
-                          Text(AppHelper.translate("view_profile"), style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12)),
+                          Text(AppHelper.translate("view_profile"), style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 12)),
                         ],
                       ),
                     ),
@@ -645,7 +647,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                       children: [
                         const Icon(EvaIcons.editOutline, size: 16, color: Colors.orange),
                         const SizedBox(width: 10),
-                        Text(AppHelper.translate("edit"), style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12)),
+                        Text(AppHelper.translate("edit"), style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 12)),
                       ],
                     ),
                   ),
@@ -657,7 +659,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                         const SizedBox(width: 10),
                         Text(
                           AppHelper.translate("delete_label"),
-                          style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12, color: Colors.redAccent),
+                          style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 12, color: Colors.redAccent),
                         ),
                       ],
                     ),

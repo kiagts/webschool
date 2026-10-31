@@ -220,7 +220,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
                                 ),
                                 backgroundColor: Colors.deepPurple,
                                 hoverColor: Colors.deepPurple.withOpacity(0.8),
-                                padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
+                                padding: const EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
                                 borderRadius: BorderRadius.circular(5),
                               ),
                             ),
@@ -261,7 +261,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
                                 ),
                                 backgroundColor: Colors.orange,
                                 hoverColor: Colors.orange.withOpacity(0.8),
-                                padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
+                                padding: const EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
                                 borderRadius: BorderRadius.circular(5),
                               ),
                             ),
@@ -374,6 +374,9 @@ class _UserFormScreenState extends State<UserFormScreen> {
                       controller.isGuardianDetailSelected.value = false;
                       controller.isDualAdmission.value = false;
                     }
+                    if (val != UserType.teacher && val != UserType.staff) {
+                      controller.isCounselor.value = false;
+                    }
                   },
           );
         }).toList(),
@@ -406,7 +409,6 @@ class _UserFormScreenState extends State<UserFormScreen> {
     decoration: AppDecoration.customInputDecoration(
       context,
       labelText: AppHelper.translate('gender').toTitleCase(),
-
       prefixIcon: Icon(Remix.genderless_line, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
     ),
     items: ['male', 'female', 'other'].map((gender) {
@@ -439,8 +441,8 @@ class _UserFormScreenState extends State<UserFormScreen> {
   Widget getExtraField() => EasySeparatedColumn(
     separatorBuilder: (context, index) => const SizedBox(height: kSpacing),
     children: [
-      // 1. TAMBAHKAN UserType.staff di sini agar Staff memiliki field Registration ID (NIP/NIK)
-      if (controller.userType.value == UserType.student || controller.userType.value == UserType.teacher || controller.userType.value == UserType.staff)
+      // 1. TAMBAHKAN UserType.principal & UserType.staff agar memiliki field Registration ID (NIP/NIK)
+      if (controller.userType.value == UserType.student || controller.userType.value == UserType.teacher || controller.userType.value == UserType.staff || controller.userType.value == UserType.principal)
         FormBuilderTextField(
           name: 'registration_id',
           controller: controller.regIdController,
@@ -467,14 +469,14 @@ class _UserFormScreenState extends State<UserFormScreen> {
           validator: FormBuilderValidators.maxLength(4, errorText: AppHelper.translate('teacher_code_max_length', args: ['4']).toSentenceCase()),
         ),
 
-      // 2. TAMBAHKAN UserType.staff di sini agar bisa memasukkan posisi jabatannya (misal: Satpam, TU)
-      if (controller.userType.value == UserType.parent || controller.userType.value == UserType.staff)
+      // 2. TAMBAHKAN UserType.principal & UserType.staff agar bisa memasukkan posisi jabatannya
+      if (controller.userType.value == UserType.parent || controller.userType.value == UserType.staff || controller.userType.value == UserType.principal)
         FormBuilderTextField(
           name: 'occupation',
           controller: controller.occupationController,
           decoration: AppDecoration.customInputDecoration(
             context,
-            labelText: AppHelper.translate('occupation').toTitleCase(), // Bisa diganti jadi 'Jabatan/Pekerjaan' di terjemahan
+            labelText: AppHelper.translate('occupation').toTitleCase(),
             hintText: AppHelper.translate('occupation').toTitleCase(),
             prefixIcon: Icon(EvaIcons.briefcaseOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
           ),
@@ -489,7 +491,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
               onChanged: (value) => controller.isCounselor.value = value ?? false,
             ),
             Text(
-              AppHelper.translate('is_counselor').toTitleCase(), // Pastikan key 'is_counselor' ada di file translasi Anda
+              AppHelper.translate('is_counselor').toTitleCase(),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
             ),
           ],

@@ -25,28 +25,222 @@ class UserController extends GetxController {
   final userData = Rxn<UserModel>();
   final selectedStudent = Rxn<UserModel>();
 
+  /// 🔹 State reaktif GetX khusus untuk memantau perubahan ID atau Role user.
+  /// Karena menggunakan RxString, GetX otomatis mengabaikan update jika nilainya sama
+  /// (misal saat hanya `online` atau `last_activity` yang berubah di Firestore).
+  final authRouteKey = ''.obs;
+
   final officerData = Rxn<AttendanceOfficerModel>();
   bool get isAttendanceOfficer => officerData.value != null && officerData.value!.isActive;
 
   final auth = FirebaseAuth.instance;
   final dbRefs = Get.find<FirestoreReferences>();
-  final navigationService = NavigationService(AppRoutes.router);
+  late final NavigationService navigationService = NavigationService(AppRoutes.router);
 
   StreamSubscription<User?>? _authSubscription;
   StreamSubscription? _userSubscription;
   StreamSubscription? _officerSubscription;
+  Worker? _userChangeWorker;
+  Worker? _routeKeyWorker;
 
   static const _userCacheKey = 'cached_user';
+
+  // ===========================================================================
+  // 🔹 ROLE HELPERS & DYNAMIC ROUTES CONFIGURATION
+  // ===========================================================================
+  String get currentUserId => (userData.value?.id ?? '').trim();
+  String get currentRole => (userData.value?.role ?? '').toLowerCase().trim();
+
+  bool get isAdmin => currentRole == 'admin';
+  bool get isPrincipal => currentRole == 'principal' || currentRole == 'headmaster' || currentRole == 'kepala_sekolah';
+  bool get isTeacher => currentRole == 'teacher';
+  bool get isStudent => currentRole == 'student';
+  bool get isParent => currentRole == 'parent';
+  bool get isStaff => currentRole == 'staff';
+
+  /// 🔹 Sinkronisasi key GetX berdasarkan kombinasi ID dan Role
+  void _syncAuthRouteKey() {
+    final u = userData.value;
+    if (u == null) {
+      authRouteKey.value = isLoading.value ? 'boot_loading' : 'guest';
+      return;
+    }
+    // Hanya berubah jika ID user berubah atau Role (beserta izin route) berubah
+    authRouteKey.value = '${u.id ?? ''}:${currentRole}:${u.canManageTeacherAttendance}:${u.canShowTeacherAttendaceReport}';
+  }
+
+  /// 🔹 Default landing route setelah login berdasarkan role
+  String get defaultRouteByRole {
+    if (userData.value == null) return AppUrl.login;
+    return AppUrl.dashboard;
+  }
+
+  /// 🔹 Daftar route backend yang diizinkan secara dinamis berdasarkan role user
+  Set<String> get allowedRoutes {
+    final user = userData.value;
+    if (user == null) return <String>{};
+
+    // Route dasar yang bisa diakses semua role yang sudah login
+    final Set<String> routes = {
+      AppUrl.home,
+      AppUrl.dashboard,
+      AppUrl.explore,
+      AppUrl.forum,
+      AppUrl.support,
+      AppUrl.event,
+    };
+
+    if (isAdmin) {
+      routes.addAll({
+        AppUrl.classroom,
+        AppUrl.coCurriculum,
+        AppUrl.studyProgram,
+        AppUrl.questionBank,
+        AppUrl.onlineExamEvent,
+        AppUrl.community,
+        // Reports & Analytics
+        AppUrl.attendanceReport,
+        AppUrl.learningActivityReport,
+        AppUrl.studentMarksOverallReport,
+        // Administration - Attendance
+        AppUrl.institutionAttendanceReport,
+        AppUrl.manageTeacherAttendance,
+        AppUrl.subjectAttendanceTeacherReport,
+        AppUrl.subjectAttendanceStudentReport,
+        // Administration - Leave, Marks, Billing
+        AppUrl.studentPermission,
+        AppUrl.studentMarksManagement,
+        AppUrl.billing,
+        // System Management
+        AppUrl.masterManagement,
+        AppUrl.setting,
+      });
+    } else if (isPrincipal) {
+      routes.addAll({
+        AppUrl.classroom,
+        AppUrl.coCurriculum,
+        AppUrl.onlineExamEvent,
+        // Reports & Analytics
+        AppUrl.attendanceReport,
+        AppUrl.learningActivityReport,
+        AppUrl.studentMarksOverallReport,
+        AppUrl.userSubscriptionReport,
+        // Administration
+        AppUrl.studentPermission,
+        AppUrl.billing,
+      });
+    } else if (isTeacher) {
+      routes.addAll({
+        AppUrl.classroom,
+        AppUrl.coCurriculum,
+        AppUrl.teacherSchedule,
+        AppUrl.studyProgram,
+        AppUrl.questionBank,
+        AppUrl.onlineExamEvent,
+        AppUrl.community,
+        // Administration - Attendance
+        AppUrl.institutionAttendanceReport,
+        AppUrl.teacherAttendance,
+        AppUrl.subjectAttendanceTeacherReport,
+        AppUrl.subjectAttendanceStudentReport,
+        // Administration - Leave & Marks
+        AppUrl.studentPermission,
+        AppUrl.studentMarksManagement,
+      });
+      if (user.canManageTeacherAttendance) {
+        routes.add(AppUrl.manageTeacherAttendance);
+      }
+      if (user.canShowTeacherAttendaceReport) {
+        routes.add(AppUrl.attendanceReport);
+      }
+    } else if (isStudent) {
+      routes.addAll({
+        AppUrl.classroom,
+        AppUrl.coCurriculum,
+        AppUrl.onlineExamEvent,
+        AppUrl.community,
+        AppUrl.institutionAttendanceReport,
+        AppUrl.studentMarksReport,
+        AppUrl.billing,
+      });
+    } else if (isParent) {
+      routes.addAll({
+        AppUrl.classroom,
+        AppUrl.institutionAttendanceReport,
+        AppUrl.billing,
+      });
+    } else if (isStaff) {
+      routes.addAll({
+        AppUrl.coCurriculum,
+        AppUrl.studentPermission,
+      });
+      if (user.canManageTeacherAttendance) {
+        routes.add(AppUrl.manageTeacherAttendance);
+      }
+      if (user.canShowTeacherAttendaceReport) {
+        routes.add(AppUrl.attendanceReport);
+      }
+    }
+
+    return routes;
+  }
+
+  /// 🔹 Mengecek apakah sebuah path/location cocok dengan prefix route
+  bool _matchesRoutePrefix(String location, String routePrefix) {
+    if (routePrefix == '/') return location == '/';
+    return location == routePrefix || location.startsWith('$routePrefix/') || location.startsWith('$routePrefix?');
+  }
+
+  /// 🔹 Mengecek apakah user saat ini berhak mengakses route tertentu
+  bool canAccessRoute(String routeLocation) {
+    if (userData.value == null) return false;
+    final cleanLocation = routeLocation.trim();
+    if (cleanLocation.isEmpty) return false;
+
+    for (final allowed in allowedRoutes) {
+      if (_matchesRoutePrefix(cleanLocation, allowed)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// 🔹 Route guard untuk GoRouter redirect:
+  /// Mengembalikan `AppUrl.login` jika belum login, atau `defaultRouteByRole` jika halaman tidak sesuai rolenya
+  String? guardRoute(String matchedLocation) {
+    if (isLoading.value) return null;
+    if (userData.value == null) return AppUrl.login;
+    if (canAccessRoute(matchedLocation)) return null;
+    return defaultRouteByRole;
+  }
 
   @override
   void onInit() {
     super.onInit();
-    _loadCachedUser();
-    initData();
+    // 1. Setiap kali userData atau isLoading berubah, hitung ulang `authRouteKey` (id + role)
+    _userChangeWorker = everAll([userData, isLoading], (_) => _syncAuthRouteKey());
+
+    // 2. `ever(authRouteKey)` HANYA terpanggil ketika `id` atau `role` benar-benar berubah!
+    // Gunakan addPostFrameCallback agar tidak menabrak siklus build/redirect GoRouter yang sedang berjalan.
+    _routeKeyWorker = ever<String>(authRouteKey, (_) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        AppRoutes.syncDynamicRoutes(this);
+      });
+    });
+
+    _bootstrapAuth();
+  }
+
+  Future<void> _bootstrapAuth() async {
+    await _loadCachedUser();
+    await initData();
+    _syncAuthRouteKey();
   }
 
   @override
   void onClose() {
+    _userChangeWorker?.dispose();
+    _routeKeyWorker?.dispose();
     _authSubscription?.cancel();
     _userSubscription?.cancel();
     _officerSubscription?.cancel();
@@ -80,24 +274,26 @@ class UserController extends GetxController {
 
   /// 🔹 Init User
   Future<void> initData() async {
-    isLoading.value = true;
     final currentUser = auth.currentUser;
 
     if (currentUser == null) {
+      if (userData.value != null) {
+        userData.value = null;
+        await _clearCache();
+      }
       isLoading.value = false;
       return;
     }
+
+    isLoading.value = true;
 
     // 1. Validasi server Firebase Auth
     try {
       await currentUser.reload();
     } on FirebaseAuthException catch (e) {
-      // OFFLINE SUPPORT: Abaikan jika error karena tidak ada internet
       if (e.code == 'network-request-failed') {
         debugPrint("⚠️ Offline mode: Tidak ada internet untuk reload(). Lanjut pakai cache.");
-      }
-      // Logout jika akun dihapus atau dinonaktifkan di console Auth
-      else if (e.code == 'user-not-found' || e.code == 'user-disabled' || e.code == 'user-token-expired') {
+      } else if (e.code == 'user-not-found' || e.code == 'user-disabled' || e.code == 'user-token-expired') {
         await logOut();
         return;
       }
@@ -129,7 +325,6 @@ class UserController extends GetxController {
         userData.value = user;
         await _cacheUser(user);
       } else {
-        // OFFLINE SUPPORT: Pastikan data tidak kosong karena memori cache offline kosong
         if (!doc.metadata.isFromCache) {
           await logOut();
           return;
@@ -148,11 +343,9 @@ class UserController extends GetxController {
           debugPrint("⚠️ FCM Init tertunda karena offline: $e");
         }
       }
-    } catch (e, st) {
+    } catch (e) {
       debugPrint("⚠️ initData fetch error (mungkin offline): $e");
 
-      // OFFLINE SUPPORT FALLBACK: Jika fetch ke Firestore gagal total (timeout),
-      // namun ada data di SharedPreferences, izinkan user lanjut masuk.
       if (userData.value != null) {
         debugPrint("✅ Fallback: Melanjutkan masuk dengan data dari SharedPreferences.");
         _subscribeToUserUpdates(updatedUser.uid);
@@ -198,6 +391,10 @@ class UserController extends GetxController {
       userData.value = user;
       await _cacheUser(user);
 
+      // Pastikan authRouteKey (id & role) langsung ter-update sebelum navigasi
+      _syncAuthRouteKey();
+      AppRoutes.syncDynamicRoutes(this);
+
       _subscribeToUserUpdates(user.id!);
       _subscribeToOfficerUpdates(user.id!);
 
@@ -207,7 +404,7 @@ class UserController extends GetxController {
         _subscribeUserToTopics(user);
       }
 
-      navigationService.replaceTo(AppUrl.dashboard);
+      navigationService.replaceTo(defaultRouteByRole);
     } on FirebaseAuthException catch (e) {
       String errorMessage = "Login failed";
       switch (e.code) {
@@ -268,6 +465,9 @@ class UserController extends GetxController {
       _clearUserData();
       await _clearCache();
 
+      _syncAuthRouteKey();
+      AppRoutes.syncDynamicRoutes(this);
+
       if (UniversalPlatform.isMobile) {
         await FcmService.deleteUserFcmToken();
         await LocalNotificationService.cancelAllNotifications();
@@ -293,8 +493,6 @@ class UserController extends GetxController {
               userData.value = user;
               await _cacheUser(user);
             } else {
-              // OFFLINE SUPPORT: Pastikan data benar-benar dihapus dari SERVER,
-              // bukan dihapus secara semu karena kehilangan koneksi
               if (!snapshot.metadata.isFromCache) {
                 await logOut();
               }

@@ -20,8 +20,9 @@ class DashboardWrapper extends StatelessWidget {
     return Obx(() {
       switch (userController.userData.value?.role) {
         case 'admin':
+          return const AdminDashboardScreen();
+        case 'principal':
           return PrincipalDashboardScreen();
-        //return const AdminDashboardScreen();
         case 'teacher':
           return TeacherDashboardScreen();
         case 'student':

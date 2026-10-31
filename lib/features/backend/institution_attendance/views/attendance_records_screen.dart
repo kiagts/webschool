@@ -1,4 +1,5 @@
-import 'dart:ui';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -6,17 +7,15 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/institution_attendance/views/institution_attendance_recap_screen.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 
-import 'dynamic_qr_attendance_screen.dart';
 import '../controllers/attendance_records_controller.dart';
 import 'barcode_attendance_screen.dart';
-
-import 'package:skulhub/controller/user_controller.dart';
+import 'dynamic_qr_attendance_screen.dart';
 
 class AttendanceRecordsScreen extends StatefulWidget {
   const AttendanceRecordsScreen({super.key});
@@ -28,21 +27,22 @@ class AttendanceRecordsScreen extends StatefulWidget {
 class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
   late AttendanceRecordsController controller;
   final userController = Get.find<UserController>();
+  final TextEditingController _searchController = TextEditingController();
 
-  // --- FUTURISTIC SOFT PASTEL PALETTE ---
-  final Color _primarySoft = const Color(0xFF5B8DEF);
-  final Color _colorPresent = const Color(0xFF2DD4BF); // Mint Cyan
-  final Color _colorAbsent = const Color(0xFFE56A63); // Soft Coral Red
-  final Color _colorPerm = const Color(0xFF818CF8); // Soft Indigo
-  final Color _colorSick = const Color(0xFFFBBF24); // Warm Amber
-  final Color _colorLate = const Color(0xFFF9AC53); // Soft Orange
+  // --- MODERN MINIMALIST PALETTE ---
+  final Color _primarySoft = const Color(0xFF4F46E5); // Indigo
+  final Color _colorPresent = const Color(0xFF10B981); // Emerald
+  final Color _colorAbsent = const Color(0xFFF43F5E); // Rose
+  final Color _colorPerm = const Color(0xFF3B82F6); // Blue
+  final Color _colorSick = const Color(0xFFF59E0B); // Amber
+  final Color _colorLate = const Color(0xFFF97316); // Orange
 
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
   Color get _cardBg => Theme.of(context).cardColor;
-  Color get _scaffoldBg => _isDark ? Theme.of(context).scaffoldBackgroundColor : const Color(0xFFF4F7FC);
-  Color get _borderColor => Theme.of(context).dividerColor.withOpacity(0.08);
+  Color get _scaffoldBg => _isDark ? Theme.of(context).scaffoldBackgroundColor : const Color(0xFFF8FAFC);
+  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.08) : const Color(0xFFE2E8F0).withOpacity(0.9);
   Color get _textPrimary => Theme.of(context).colorScheme.onSurface;
-  Color get _textSecondary => Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
+  Color get _textSecondary => Theme.of(context).colorScheme.onSurface.withOpacity(0.55);
 
   @override
   void initState() {
@@ -52,7 +52,10 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
 
   @override
   void dispose() {
-    Get.delete<AttendanceRecordsController>();
+    _searchController.dispose();
+    if (Get.isRegistered<AttendanceRecordsController>()) {
+      Get.delete<AttendanceRecordsController>();
+    }
     super.dispose();
   }
 
@@ -61,16 +64,12 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
     final DateTime? picked = await showDatePicker(
       context: context,
       initialDate: controller.selectedDate.value,
-
-      /// 1 tahun ke belakang
       firstDate: DateTime(now.year - 1, now.month, now.day),
-
-      /// 1 minggu ke depan
       lastDate: now.add(const Duration(days: 7)),
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: ColorScheme.light(primary: Theme.of(context).primaryColor),
+            colorScheme: _isDark ? ColorScheme.dark(primary: _primarySoft) : ColorScheme.light(primary: _primarySoft),
           ),
           child: child!,
         );
@@ -85,59 +84,104 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
     showModalBottomSheet(
       context: context,
       backgroundColor: _cardBg,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (ctx) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      AppHelper.translate("select_class"),
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: _textPrimary),
-                    ),
-                    IconButton(
-                      icon: Icon(Remix.close_line, color: _textSecondary),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      onPressed: () => Navigator.pop(ctx),
-                    ),
-                  ],
-                ),
-              ),
-              Divider(height: 1, color: _borderColor),
-              Flexible(
-                child: Obx(
-                  () => ListView.builder(
-                    shrinkWrap: true,
-                    physics: const BouncingScrollPhysics(),
-                    itemCount: controller.availableClasses.length,
-                    itemBuilder: (context, index) {
-                      final className = controller.availableClasses[index];
-                      final isSelected = controller.selectedClassFilter.value == className;
-
-                      return ListTile(
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
-                        title: Text(
-                          className,
-                          style: TextStyle(fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500, fontSize: 13, color: isSelected ? _primarySoft : _textPrimary),
-                        ),
-                        trailing: isSelected ? Icon(Remix.check_line, color: _primarySoft, size: 18) : null,
-                        onTap: () {
-                          controller.selectedClassFilter.value = className;
-                          Navigator.pop(ctx);
-                        },
-                      );
-                    },
+        final maxH = MediaQuery.of(ctx).size.height * 0.75;
+        return ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxH),
+          child: SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 10),
+                Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: _borderColor,
+                    borderRadius: BorderRadius.circular(4),
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
-            ],
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        AppHelper.translate("select_class"),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                          color: _textPrimary,
+                        ),
+                      ),
+                      InkWell(
+                        onTap: () => Navigator.pop(ctx),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: _scaffoldBg,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: _borderColor),
+                          ),
+                          child: Icon(
+                            Remix.close_line,
+                            size: 16,
+                            color: _textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Divider(height: 1, color: _borderColor),
+                Flexible(
+                  child: Obx(
+                    () => ListView.builder(
+                      shrinkWrap: true,
+                      physics: const BouncingScrollPhysics(),
+                      itemCount: controller.availableClasses.length,
+                      itemBuilder: (context, index) {
+                        final className = controller.availableClasses[index];
+                        final isSelected = controller.selectedClassFilter.value == className;
+
+                        return ListTile(
+                          dense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 2,
+                          ),
+                          title: Text(
+                            className,
+                            style: TextStyle(
+                              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                              fontSize: 13,
+                              color: isSelected ? _primarySoft : _textPrimary,
+                            ),
+                          ),
+                          trailing: isSelected
+                              ? Icon(
+                                  Remix.check_line,
+                                  color: _primarySoft,
+                                  size: 18,
+                                )
+                              : null,
+                          onTap: () {
+                            controller.selectedClassFilter.value = className;
+                            Navigator.pop(ctx);
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+            ),
           ),
         );
       },
@@ -145,79 +189,121 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
   }
 
   void _showMethodsBottomSheet() {
-    final isToday = controller.selectedDate.value.day == DateTime.now().day && controller.selectedDate.value.month == DateTime.now().month && controller.selectedDate.value.year == DateTime.now().year;
+    final now = DateTime.now();
+    final sel = controller.selectedDate.value;
+    final isToday = sel.day == now.day && sel.month == now.month && sel.year == now.year;
 
     showModalBottomSheet(
       context: context,
       backgroundColor: _cardBg,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (ctx) {
         return SafeArea(
-          child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: !isToday
-                  ? Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Remix.information_line, size: 48, color: _colorLate.withOpacity(0.8)),
-                        const SizedBox(height: 16),
-                        Text(
-                          AppHelper.translate("only_available_today"),
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _textPrimary),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(
+                    color: _borderColor,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      isToday ? AppHelper.translate("select_attendance_method") : AppHelper.translate("only_available_today"),
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: _textPrimary,
+                      ),
+                    ),
+                    InkWell(
+                      onTap: () => Navigator.pop(ctx),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: _scaffoldBg,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: _borderColor),
                         ),
-                        const SizedBox(height: 8),
+                        child: Icon(
+                          Remix.close_line,
+                          size: 16,
+                          color: _textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                if (!isToday) ...[
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: _scaffoldBg,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: _borderColor),
+                    ),
+                    child: Column(
+                      children: [
+                        Icon(
+                          Remix.information_line,
+                          size: 36,
+                          color: _colorLate,
+                        ),
+                        const SizedBox(height: 10),
                         Text(
                           AppHelper.translate("operational_attendance_tool_only_today"),
                           textAlign: TextAlign.center,
                           style: TextStyle(color: _textSecondary, fontSize: 12),
                         ),
-                        const SizedBox(height: 24),
-                      ],
-                    )
-                  : Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          AppHelper.translate("select_attendance_method"),
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _textPrimary),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(AppHelper.translate("use_methods_to_record_attendance"), style: TextStyle(color: _textSecondary, fontSize: 12)),
-                        const SizedBox(height: 24),
-
-                        _buildBottomSheetOption(
-                          icon: Remix.qr_scan_2_line,
-                          color: _primarySoft,
-                          title: AppHelper.translate("scanner_station"),
-                          subtitle: AppHelper.translate("admin_scans_id_card"),
-                          onTap: () {
-                            Navigator.pop(ctx);
-                            final sessionTitle = controller.availableSessions.firstWhereOrNull((s) => s.id == controller.selectedSessionId.value)?.title;
-                            AppRoutes.pushGlobalScreen(
-                              child: BarcodeAttendanceScreen(
-                                eventId: controller.selectedSessionId.value,
-                                eventTitle: sessionTitle,
-                              ),
-                            ).then((_) => controller.changeSession(controller.selectedSessionId.value));
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                        _buildBottomSheetOption(
-                          icon: Remix.computer_line,
-                          color: _colorPresent,
-                          title: AppHelper.translate("qr_kiosk"),
-                          subtitle: AppHelper.translate("open_fullscreen_qr_scan"),
-                          onTap: () {
-                            Navigator.pop(ctx);
-                            AppRoutes.pushGlobalScreen(child: DynamicQrAttendanceScreen());
-                          },
-                        ),
                       ],
                     ),
+                  ),
+                ] else ...[
+                  _buildBottomSheetOption(
+                    icon: Remix.qr_scan_2_line,
+                    color: _primarySoft,
+                    title: AppHelper.translate("scanner_station"),
+                    subtitle: AppHelper.translate("admin_scans_id_card"),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      final sessionTitle = controller.availableSessions.firstWhereOrNull((s) => s.id == controller.selectedSessionId.value)?.title;
+                      AppRoutes.pushGlobalScreen(
+                        child: BarcodeAttendanceScreen(
+                          eventId: controller.selectedSessionId.value,
+                          eventTitle: sessionTitle,
+                        ),
+                      ).then((_) => controller.refreshAllData());
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  _buildBottomSheetOption(
+                    icon: Remix.computer_line,
+                    color: _colorPresent,
+                    title: AppHelper.translate("qr_kiosk"),
+                    subtitle: AppHelper.translate("open_fullscreen_qr_scan"),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      AppRoutes.pushGlobalScreen(
+                        child: DynamicQrAttendanceScreen(),
+                      );
+                    },
+                  ),
+                ],
+              ],
             ),
           ),
         );
@@ -225,105 +311,65 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
     );
   }
 
-  Widget _buildBottomSheetOption({required IconData icon, required Color color, required String title, required String subtitle, required VoidCallback onTap}) {
+  Widget _buildBottomSheetOption({
+    required IconData icon,
+    required Color color,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(14),
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: color.withOpacity(0.05),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: color.withOpacity(0.1)),
+          color: _scaffoldBg,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: _borderColor),
         ),
         child: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: color.withOpacity(0.12), shape: BoxShape.circle),
-              child: Icon(icon, color: color, size: 20),
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, color: color, size: 19),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     title,
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: _textPrimary),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                      color: _textPrimary,
+                    ),
                   ),
                   const SizedBox(height: 2),
-                  Text(subtitle, style: TextStyle(color: _textSecondary, fontSize: 11)),
+                  Text(
+                    subtitle,
+                    style: TextStyle(color: _textSecondary, fontSize: 11),
+                  ),
                 ],
               ),
             ),
-            Icon(Remix.arrow_right_s_line, color: color.withOpacity(0.5), size: 18),
+            Icon(Remix.arrow_right_s_line, color: _textSecondary, size: 18),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildPillFilter({required IconData icon, required String text, required VoidCallback onTap, bool isPrimary = false, Color? customColor}) {
-    final color = customColor ?? _primarySoft;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(30),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          decoration: BoxDecoration(
-            color: isPrimary ? color.withOpacity(0.1) : (_isDark ? Colors.white.withOpacity(0.05) : Colors.black.withOpacity(0.04)),
-            borderRadius: BorderRadius.circular(30),
-            border: Border.all(color: isPrimary ? color.withOpacity(0.3) : Colors.transparent, width: 1),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 14, color: isPrimary ? color : _textPrimary),
-              const SizedBox(width: 6),
-              Text(
-                text,
-                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11, color: isPrimary ? color : _textPrimary, letterSpacing: 0.3),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatusChip(String? rawStatus) {
-    if (rawStatus == null) return Text("-", style: TextStyle(fontSize: 10, color: _textSecondary));
-
-    String text = AppHelper.translate("on_time");
-    Color color = _colorPresent;
-
-    if (rawStatus == 'late') {
-      text = AppHelper.translate("late_status");
-      color = _colorLate;
-    } else if (rawStatus == 'early') {
-      text = AppHelper.translate("early_leave_status");
-      color = _colorSick;
-    } else if (rawStatus == 'late_checkout') {
-      text = AppHelper.translate("overtime_status");
-      color = _colorPerm;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
-      child: Text(
-        text,
-        style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: color),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    final bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    final bool isMobile = ResponsiveBuilder.isMobile(context);
 
     return Scaffold(
       backgroundColor: _scaffoldBg,
@@ -339,13 +385,28 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
         ),
         title: Text(
           AppHelper.translate("attendance_records_caps"),
-          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textSecondary, letterSpacing: 1.5),
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: _textSecondary,
+            letterSpacing: 1.2,
+          ),
         ),
+        actions: [
+          IconButton(
+            tooltip: "Muat Ulang Data",
+            icon: Icon(Remix.refresh_line, size: 18, color: _textSecondary),
+            onPressed: () => controller.refreshAllData(forceRefreshStaticCache: true),
+          ),
+          const SizedBox(width: 8),
+        ],
       ),
       floatingActionButton: Obx(() {
         final isAdmin = userController.userData.value?.role == 'admin';
         final isOfficer = userController.isAttendanceOfficer;
-        final currentSession = controller.availableSessions.firstWhereOrNull((s) => s.id == controller.selectedSessionId.value);
+        final currentSession = controller.availableSessions.firstWhereOrNull(
+          (s) => s.id == controller.selectedSessionId.value,
+        );
         final isCurrentSessionHoliday = controller.isHolidayState.value && currentSession?.type == 'daily';
 
         if (isCurrentSessionHoliday) return const SizedBox.shrink();
@@ -354,17 +415,18 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
           return FloatingActionButton.extended(
             onPressed: _showMethodsBottomSheet,
             backgroundColor: _primarySoft,
-            elevation: 4,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            label: Row(
-              children: [
-                Icon(Remix.scan_2_line, color: Colors.white, size: 18),
-                SizedBox(width: 6),
-                Text(
-                  AppHelper.translate("attendance_method"),
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
-                ),
-              ],
+            elevation: 2,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            icon: const Icon(Remix.scan_2_line, color: Colors.white, size: 17),
+            label: Text(
+              AppHelper.translate("attendance_method"),
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+                fontSize: 12,
+              ),
             ),
           );
         }
@@ -379,160 +441,181 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
             decoration: BoxDecoration(
               color: _cardBg,
               borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-              boxShadow: [
-                if (isDesktop && !_isDark) BoxShadow(color: _primarySoft.withOpacity(0.05), blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10)),
-              ],
-              border: Border.all(color: _isDark ? Colors.white10 : _borderColor, width: 1),
+              border: Border.all(color: _borderColor, width: 1),
             ),
             child: ClipRRect(
               borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
               child: Obx(() {
-                if (controller.isLoading.value) return const Center(child: LoadingAnimationWidget());
+                if (controller.isLoading.value) {
+                  return const Center(child: LoadingAnimationWidget());
+                }
 
-                final currentSession = controller.availableSessions.firstWhereOrNull((s) => s.id == controller.selectedSessionId.value);
+                final currentSession = controller.availableSessions.firstWhereOrNull(
+                  (s) => s.id == controller.selectedSessionId.value,
+                );
                 final isCurrentSessionHoliday = controller.isHolidayState.value && currentSession?.type == 'daily';
 
                 return CustomScrollView(
                   physics: const BouncingScrollPhysics(),
                   slivers: [
-                    // --- SECTION 1: HEADER & STATS ---
+                    // --- SECTION 1: TOP BAR, SESSION CHIPS & CATCHY ANALYTICS GRAPH ---
                     SliverToBoxAdapter(
                       child: Padding(
-                        padding: const EdgeInsets.all(24.0),
+                        padding: EdgeInsets.fromLTRB(
+                          isMobile ? 16 : 24,
+                          18,
+                          isMobile ? 16 : 24,
+                          14,
+                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              physics: const BouncingScrollPhysics(),
-                              child: Row(
-                                children: [
-                                  _buildPillFilter(
-                                    icon: Remix.calendar_event_line,
-                                    text: DateFormat('dd MMM yyyy').format(controller.selectedDate.value),
-                                    isPrimary: true,
-                                    onTap: () => _pickDate(context),
+                            // Top Row: Date Picker + Institution Recap Shortcut
+                            Row(
+                              children: [
+                                InkWell(
+                                  onTap: () => _pickDate(context),
+                                  borderRadius: BorderRadius.circular(9),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 11,
+                                      vertical: 7.5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: _scaffoldBg,
+                                      borderRadius: BorderRadius.circular(9),
+                                      border: Border.all(color: _borderColor),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Remix.calendar_event_line,
+                                          size: 14,
+                                          color: _primarySoft,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          DateFormat('dd MMM yyyy').format(
+                                            controller.selectedDate.value,
+                                          ),
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 11.5,
+                                            color: _textPrimary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                  const SizedBox(width: 12),
-                                  Obx(() {
-                                    final isAdmin = userController.userData.value?.role == 'admin';
-                                    final isOfficer = userController.isAttendanceOfficer;
-                                    final canRecap = userController.officerData.value?.canRecapAttendance == true;
+                                ),
+                                const Spacer(),
+                                Obx(() {
+                                  final isAdmin = userController.userData.value?.role == 'admin';
+                                  final isOfficer = userController.isAttendanceOfficer;
+                                  final canRecap = userController.officerData.value?.canRecapAttendance == true;
 
-                                    if (isAdmin || (isOfficer && canRecap)) {
-                                      return _buildPillFilter(
-                                        icon: Remix.file_list_3_line,
-                                        text: AppHelper.translate("institution_recap"),
-                                        isPrimary: true,
-                                        customColor: _colorLate,
-                                        onTap: () => AppRoutes.pushGlobalScreen(child: InstitutionAttendanceRecapScreen()),
-                                      );
-                                    }
-                                    return const SizedBox.shrink();
-                                  }),
-                                ],
-                              ),
+                                  if (isAdmin || (isOfficer && canRecap)) {
+                                    return InkWell(
+                                      onTap: () => AppRoutes.pushGlobalScreen(
+                                        child: const InstitutionAttendanceRecapScreen(),
+                                      ),
+                                      borderRadius: BorderRadius.circular(9),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 11,
+                                          vertical: 7.5,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: _primarySoft.withOpacity(0.10),
+                                          borderRadius: BorderRadius.circular(9),
+                                          border: Border.all(
+                                            color: _primarySoft.withOpacity(0.3),
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Remix.file_list_3_line,
+                                              size: 14,
+                                              color: _primarySoft,
+                                            ),
+                                            const SizedBox(width: 5),
+                                            Text(
+                                              AppHelper.translate("institution_recap"),
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: 11.5,
+                                                color: _primarySoft,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                  return const SizedBox.shrink();
+                                }),
+                              ],
                             ),
-                            const SizedBox(height: 24),
 
+                            // Session Selector (if multiple sessions)
                             if (controller.availableSessions.length > 1) ...[
-                              Text(
-                                AppHelper.translate("session_event_schedule"),
-                                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: _textPrimary),
-                              ),
                               const SizedBox(height: 12),
                               SizedBox(
-                                height: 36,
+                                height: 32,
                                 child: ListView.separated(
                                   scrollDirection: Axis.horizontal,
+                                  physics: const BouncingScrollPhysics(),
                                   itemCount: controller.availableSessions.length,
-                                  separatorBuilder: (context, index) => const SizedBox(width: 8),
+                                  separatorBuilder: (_, __) => const SizedBox(width: 6),
                                   itemBuilder: (context, index) {
                                     final session = controller.availableSessions[index];
                                     final isSelected = controller.selectedSessionId.value == session.id;
                                     return GestureDetector(
                                       onTap: () => controller.changeSession(session.id),
-                                      child: AnimatedContainer(
-                                        duration: const Duration(milliseconds: 200),
-                                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                        ),
                                         decoration: BoxDecoration(
-                                          color: isSelected ? _primarySoft : _borderColor,
-                                          borderRadius: BorderRadius.circular(20),
-                                          boxShadow: isSelected ? [BoxShadow(color: _primarySoft.withOpacity(0.3), blurRadius: 6, offset: const Offset(0, 3))] : [],
+                                          color: isSelected ? _textPrimary : _scaffoldBg,
+                                          borderRadius: BorderRadius.circular(8),
+                                          border: Border.all(
+                                            color: isSelected ? _textPrimary : _borderColor,
+                                          ),
                                         ),
                                         alignment: Alignment.center,
                                         child: Text(
                                           session.title,
-                                          style: TextStyle(fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500, color: isSelected ? Colors.white : _textSecondary, fontSize: 11),
+                                          style: TextStyle(
+                                            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                                            color: isSelected ? _cardBg : _textSecondary,
+                                            fontSize: 11,
+                                          ),
                                         ),
                                       ),
                                     );
                                   },
                                 ),
                               ),
-                              const SizedBox(height: 24),
                             ],
 
-                            if (isCurrentSessionHoliday) ...[
-                              Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
-                                decoration: BoxDecoration(
-                                  color: _colorPresent.withOpacity(0.05),
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(color: _colorPresent.withOpacity(0.15)),
-                                ),
-                                child: Column(
-                                  children: [
-                                    Icon(Remix.emotion_laugh_line, size: 56, color: _colorPresent),
-                                    const SizedBox(height: 16),
-                                    Text(
-                                      AppHelper.translate("holiday_label"),
-                                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: _colorPresent),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      controller.holidayMessageState.value.isNotEmpty ? controller.holidayMessageState.value : AppHelper.translate("no_daily_attendance_holiday"),
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(fontSize: 12, color: _textSecondary, fontWeight: FontWeight.w500),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ] else ...[
-                              LayoutBuilder(
-                                builder: (context, constraints) {
-                                  final double spacing = 12.0;
-                                  final int crossAxisCount = isDesktop ? 6 : 3;
-                                  final width = (constraints.maxWidth - (spacing * (crossAxisCount - 1))) / crossAxisCount;
+                            const SizedBox(height: 14),
 
-                                  return Wrap(
-                                    spacing: spacing,
-                                    runSpacing: spacing,
-                                    children: [
-                                      _buildCompactStatCard(width, AppHelper.translate("check_in_verb"), controller.inPresentCount.value, Remix.login_circle_line, _colorPresent, 'in_present'),
-                                      _buildCompactStatCard(width, AppHelper.translate("in_late"), controller.inLateCount.value, Remix.time_line, _colorLate, 'in_late'),
-                                      _buildCompactStatCard(width, AppHelper.translate("absent_in"), controller.inAbsentCount.value, Remix.close_circle_line, _colorAbsent, 'in_absent'),
-
-                                      _buildCompactStatCard(width, AppHelper.translate("check_out_verb"), controller.outPresentCount.value, Remix.logout_circle_line, _primarySoft, 'out_present'),
-                                      _buildCompactStatCard(width, AppHelper.translate("out_early"), controller.outEarlyCount.value, Remix.history_line, _colorSick, 'out_early'),
-                                      _buildCompactStatCard(width, AppHelper.translate("absent_out"), controller.outAbsentCount.value, Remix.close_circle_line, _colorAbsent, 'out_absent'),
-                                    ],
-                                  );
-                                },
-                              ),
-                            ],
+                            if (isCurrentSessionHoliday) _buildHolidayBanner() else _buildCatchyAnalyticsAndFilterCard(isMobile),
                           ],
                         ),
                       ),
                     ),
 
-                    // --- SECTION 2: STICKY FILTERS ---
+                    // --- SECTION 2: STICKY SMART VIEW & SEARCH HEADER ---
                     if (!isCurrentSessionHoliday)
                       SliverPersistentHeader(
                         pinned: true,
                         delegate: _StickyFilterDelegate(
-                          height: 120,
+                          height: 98,
                           child: Container(
                             color: _cardBg,
                             child: Column(
@@ -540,90 +623,165 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                               children: [
                                 Row(
                                   children: [
-                                    Text(
-                                      AppHelper.translate("student_list"),
-                                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: _textPrimary),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                      decoration: BoxDecoration(
-                                        color: _primarySoft.withOpacity(0.1),
-                                        borderRadius: BorderRadius.circular(20),
-                                      ),
-                                      child: Text(
-                                        "${controller.totalStudents.value} ${AppHelper.translate("total_label")}",
-                                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: _primarySoft),
-                                      ),
-                                    ),
-                                    const Spacer(),
-                                    // --- TOMBOL RESET FILTER ---
                                     Obx(() {
-                                      if (controller.activeFilters.isNotEmpty) {
-                                        return InkWell(
-                                          onTap: () => controller.toggleFilter('all'),
-                                          borderRadius: BorderRadius.circular(20),
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                            decoration: BoxDecoration(
-                                              color: _colorAbsent.withOpacity(0.1),
-                                              borderRadius: BorderRadius.circular(20),
-                                              border: Border.all(color: _colorAbsent.withOpacity(0.3)),
+                                      final filteredCount = controller.filteredStudentRecords.length;
+                                      final totalCount = controller.totalStudents.value;
+                                      return Text(
+                                        filteredCount == totalCount ? "${AppHelper.translate("student_list")} ($totalCount)" : "${AppHelper.translate("student_list")} ($filteredCount / $totalCount)",
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 12.5,
+                                          color: _textPrimary,
+                                        ),
+                                      );
+                                    }),
+                                    const Spacer(),
+                                    // Smart View Mode Toggle: Ringkas vs Per Kelas
+                                    Obx(() {
+                                      final isByClass = controller.smartViewMode.value == 'by_class';
+                                      return Container(
+                                        padding: const EdgeInsets.all(2.5),
+                                        decoration: BoxDecoration(
+                                          color: _scaffoldBg,
+                                          borderRadius: BorderRadius.circular(8),
+                                          border: Border.all(color: _borderColor),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            _buildViewModeChip(
+                                              label: "Ringkas",
+                                              icon: Remix.list_check_2,
+                                              active: !isByClass,
+                                              onTap: () => controller.smartViewMode.value = 'compact',
                                             ),
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                Icon(Remix.close_circle_line, size: 12, color: _colorAbsent),
-                                                const SizedBox(width: 4),
-                                                Text(
-                                                  AppHelper.translate("reset_filter"),
-                                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: _colorAbsent),
-                                                ),
-                                              ],
+                                            _buildViewModeChip(
+                                              label: "Per Kelas",
+                                              icon: Remix.folders_line,
+                                              active: isByClass,
+                                              onTap: () => controller.smartViewMode.value = 'by_class',
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    }),
+                                    Obx(() {
+                                      final hasFilter = controller.activeFilters.isNotEmpty || (controller.selectedClassFilter.value != controller.allClassesLabel);
+                                      if (!hasFilter) {
+                                        return const SizedBox.shrink();
+                                      }
+                                      return Padding(
+                                        padding: const EdgeInsets.only(left: 8),
+                                        child: InkWell(
+                                          onTap: () {
+                                            controller.toggleFilter('all');
+                                            controller.selectedClassFilter.value = controller.allClassesLabel;
+                                          },
+                                          child: Text(
+                                            "Reset",
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                              color: _colorAbsent,
                                             ),
                                           ),
-                                        );
-                                      }
-                                      return const SizedBox.shrink();
+                                        ),
+                                      );
                                     }),
                                   ],
                                 ),
-                                const SizedBox(height: 12),
+                                const SizedBox(height: 8),
                                 Row(
                                   children: [
                                     Expanded(
                                       child: SizedBox(
-                                        height: 38,
-                                        child: TextField(
-                                          onChanged: (val) => controller.searchQuery.value = val,
-                                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
-                                          decoration: InputDecoration(
-                                            hintText: AppHelper.translate("search_student_name"),
-                                            hintStyle: TextStyle(fontSize: 11, color: _textSecondary),
-                                            prefixIcon: Icon(Remix.search_line, size: 16, color: _textSecondary),
-                                            filled: true,
-                                            fillColor: _scaffoldBg,
-                                            contentPadding: const EdgeInsets.symmetric(vertical: 0),
-                                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+                                        height: 36,
+                                        child: Obx(
+                                          () => TextField(
+                                            controller: _searchController,
+                                            onChanged: (val) => controller.searchQuery.value = val,
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w500,
+                                              color: _textPrimary,
+                                            ),
+                                            decoration: InputDecoration(
+                                              hintText: AppHelper.translate("search_student_name"),
+                                              hintStyle: TextStyle(
+                                                fontSize: 11.5,
+                                                color: _textSecondary,
+                                              ),
+                                              prefixIcon: Icon(
+                                                Remix.search_line,
+                                                size: 15,
+                                                color: _textSecondary,
+                                              ),
+                                              suffixIcon: controller.searchQuery.value.isNotEmpty
+                                                  ? IconButton(
+                                                      icon: Icon(
+                                                        Remix.close_circle_fill,
+                                                        size: 15,
+                                                        color: _textSecondary,
+                                                      ),
+                                                      onPressed: () {
+                                                        _searchController.clear();
+                                                        controller.searchQuery.value = '';
+                                                      },
+                                                    )
+                                                  : null,
+                                              filled: true,
+                                              fillColor: _scaffoldBg,
+                                              contentPadding: EdgeInsets.zero,
+                                              border: OutlineInputBorder(
+                                                borderRadius: BorderRadius.circular(9),
+                                                borderSide: BorderSide(color: _borderColor),
+                                              ),
+                                              enabledBorder: OutlineInputBorder(
+                                                borderRadius: BorderRadius.circular(9),
+                                                borderSide: BorderSide(color: _borderColor),
+                                              ),
+                                            ),
                                           ),
                                         ),
                                       ),
                                     ),
-                                    const SizedBox(width: 12),
+                                    const SizedBox(width: 8),
                                     InkWell(
                                       onTap: _showClassFilterBottomSheet,
-                                      borderRadius: BorderRadius.circular(10),
+                                      borderRadius: BorderRadius.circular(9),
                                       child: Obx(() {
                                         final isFiltered = controller.selectedClassFilter.value != controller.allClassesLabel;
                                         return Container(
-                                          height: 38,
-                                          width: 38,
-                                          decoration: BoxDecoration(
-                                            color: isFiltered ? _primarySoft.withOpacity(0.1) : _scaffoldBg,
-                                            borderRadius: BorderRadius.circular(10),
-                                            border: Border.all(color: isFiltered ? _primarySoft.withOpacity(0.3) : Colors.transparent),
+                                          height: 36,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
                                           ),
-                                          child: Icon(Remix.filter_3_line, size: 16, color: isFiltered ? _primarySoft : _textSecondary),
+                                          decoration: BoxDecoration(
+                                            color: isFiltered ? _primarySoft.withOpacity(0.10) : _scaffoldBg,
+                                            borderRadius: BorderRadius.circular(9),
+                                            border: Border.all(
+                                              color: isFiltered ? _primarySoft.withOpacity(0.4) : _borderColor,
+                                            ),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                Remix.filter_3_line,
+                                                size: 14,
+                                                color: isFiltered ? _primarySoft : _textSecondary,
+                                              ),
+                                              const SizedBox(width: 5),
+                                              Text(
+                                                isFiltered ? controller.selectedClassFilter.value : "Kelas",
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: isFiltered ? _primarySoft : _textPrimary,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
                                         );
                                       }),
                                     ),
@@ -635,44 +793,84 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                         ),
                       ),
 
-                    // --- SECTION 3: LIST SISWA ---
+                    // --- SECTION 3: SMART VIEW STUDENT LIST (COMPACT OR BY CLASS) ---
                     if (!isCurrentSessionHoliday)
                       SliverPadding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        sliver: controller.isFetchingRecords.value
-                            ? const SliverToBoxAdapter(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: isMobile ? 16 : 24,
+                        ),
+                        sliver: Obx(() {
+                          if (controller.isFetchingRecords.value) {
+                            return const SliverToBoxAdapter(
+                              child: Padding(
+                                padding: EdgeInsets.all(40.0),
+                                child: Center(child: LoadingAnimationWidget()),
+                              ),
+                            );
+                          }
+
+                          final records = controller.filteredStudentRecords;
+                          if (records.isEmpty) {
+                            return SliverToBoxAdapter(
+                              child: Center(
                                 child: Padding(
-                                  padding: EdgeInsets.all(40.0),
-                                  child: Center(child: LoadingAnimationWidget()),
-                                ),
-                              )
-                            : controller.filteredStudentRecords.isEmpty
-                            ? SliverToBoxAdapter(
-                                child: Center(
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(40.0),
-                                    child: Column(
-                                      children: [
-                                        Icon(Remix.inbox_archive_line, size: 40, color: _textSecondary.withOpacity(0.3)),
-                                        const SizedBox(height: 12),
-                                        Text(AppHelper.translate("no_student_found"), style: TextStyle(color: _textSecondary, fontSize: 12)),
-                                      ],
-                                    ),
+                                  padding: const EdgeInsets.all(40.0),
+                                  child: Column(
+                                    children: [
+                                      Icon(
+                                        Remix.inbox_archive_line,
+                                        size: 36,
+                                        color: _textSecondary.withOpacity(0.3),
+                                      ),
+                                      const SizedBox(height: 10),
+                                      Text(
+                                        AppHelper.translate("no_student_found"),
+                                        style: TextStyle(
+                                          color: _textSecondary,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              )
-                            : SliverList(
-                                delegate: SliverChildBuilderDelegate(
-                                  (context, index) {
-                                    final data = controller.filteredStudentRecords[index];
-                                    return _buildCompactStudentRow(data);
-                                  },
-                                  childCount: controller.filteredStudentRecords.length,
-                                ),
                               ),
+                            );
+                          }
+
+                          // MODE 1: SMART VIEW PER KELAS (ACCORDION UNTUK BIG DATA)
+                          if (controller.smartViewMode.value == 'by_class') {
+                            final grouped = controller.groupedByClass;
+                            final classNames = grouped.keys.toList();
+
+                            return SliverList(
+                              delegate: SliverChildBuilderDelegate(
+                                (context, index) {
+                                  final clsName = classNames[index];
+                                  final clsRecords = grouped[clsName]!;
+                                  return _buildClassGroupAccordion(
+                                    clsName,
+                                    clsRecords,
+                                  );
+                                },
+                                childCount: classNames.length,
+                              ),
+                            );
+                          }
+
+                          // MODE 2: DAFTAR RINGKAS (VIRTUALIZED SLIVER LIST)
+                          return SliverList(
+                            delegate: SliverChildBuilderDelegate(
+                              (context, index) {
+                                final data = records[index];
+                                return _buildMinimalistStudentRow(data);
+                              },
+                              childCount: records.length,
+                            ),
+                          );
+                        }),
                       ),
 
-                    const SliverToBoxAdapter(child: SizedBox(height: 100)),
+                    const SliverToBoxAdapter(child: SizedBox(height: 90)),
                   ],
                 );
               }),
@@ -683,142 +881,712 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
     );
   }
 
-  // --- WIDGET BANTUAN ---
-
-  Widget _buildCompactStatCard(double width, String label, int value, IconData icon, Color color, String filterKey) {
-    final isSelected = controller.activeFilters.contains(filterKey);
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () => controller.toggleFilter(filterKey),
-        borderRadius: BorderRadius.circular(12),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          width: width,
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
-          decoration: BoxDecoration(
-            color: isSelected ? color.withOpacity(0.08) : (_isDark ? const Color(0xFF1E1E1E) : const Color(0xFFFAFAFA)),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: isSelected ? color : _borderColor, width: isSelected ? 1.5 : 1),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(color: color.withOpacity(0.12), borderRadius: BorderRadius.circular(8)),
-                child: Icon(icon, color: color, size: 14),
+  Widget _buildViewModeChip({
+    required String label,
+    required IconData icon,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: active ? _cardBg : Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 11.5,
+              color: active ? _textPrimary : _textSecondary,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                color: active ? _textPrimary : _textSecondary,
               ),
-              const SizedBox(height: 10),
-              Text(
-                value.toString(),
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: _textPrimary),
-              ),
-              Text(
-                label,
-                style: TextStyle(fontSize: 10, fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600, color: isSelected ? color : _textSecondary),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildCompactStudentRow(Map<String, dynamic> data) {
-    final status = data['status'];
-    final bool isAbsent = status == 'absent';
+  Widget _buildHolidayBanner() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 20),
+      decoration: BoxDecoration(
+        color: _scaffoldBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _borderColor),
+      ),
+      child: Column(
+        children: [
+          Icon(Remix.calendar_check_line, size: 42, color: _colorPresent),
+          const SizedBox(height: 12),
+          Text(
+            AppHelper.translate("holiday_label"),
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: _textPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            controller.holidayMessageState.value.isNotEmpty ? controller.holidayMessageState.value : AppHelper.translate("no_daily_attendance_holiday"),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 12,
+              color: _textSecondary,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
-    Color globalColor = _colorPresent;
-    IconData globalIcon = Remix.check_line;
+  // ===========================================================================
+  // CATCHY VISUAL ANALYTICS CARD (DUAL CHECK-IN/OUT RING + ARRIVAL BARS + CHIPS)
+  // ===========================================================================
+  Widget _buildCatchyAnalyticsAndFilterCard(bool isMobile) {
+    return Obx(() {
+      final int total = controller.totalStudents.value;
+      final int inPresent = controller.inPresentCount.value;
+      final int inLate = controller.inLateCount.value;
+      final int inAbsent = controller.inAbsentCount.value;
 
-    if (isAbsent) {
-      globalColor = _colorAbsent;
-      globalIcon = Remix.close_line;
-    } else if (status == 'late' || status == 'late_and_early') {
-      globalColor = _colorLate;
-      globalIcon = Remix.time_line;
+      final int outPresent = controller.outPresentCount.value;
+      final int outEarly = controller.outEarlyCount.value;
+      final int outAbsent = controller.outAbsentCount.value;
+
+      final int totalCheckedIn = inPresent + inLate;
+      final int totalCheckedOut = outPresent + outEarly;
+      final int checkInRate = total > 0 ? ((totalCheckedIn / total) * 100).round() : 0;
+      final int checkOutRate = total > 0 ? ((totalCheckedOut / total) * 100).round() : 0;
+
+      final buckets = controller.arrivalDistributionBuckets;
+      final bool hasArrivalData = buckets.any((b) => (b.onTime + b.late) > 0);
+
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: _scaffoldBg,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: _borderColor),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                // Dual Concentric Ring: Outer = Check-In, Inner = Check-Out
+                SizedBox(
+                  width: 72,
+                  height: 72,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      CustomPaint(
+                        size: const Size(72, 72),
+                        painter: _DualCheckInOutRingPainter(
+                          total: total,
+                          inOnTime: inPresent,
+                          inLate: inLate,
+                          outOnTime: outPresent,
+                          outEarly: outEarly,
+                          isDark: _isDark,
+                        ),
+                      ),
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            "$checkInRate%",
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              color: _textPrimary,
+                              height: 1.0,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            "Masuk",
+                            style: TextStyle(
+                              fontSize: 8.5,
+                              fontWeight: FontWeight.w600,
+                              color: _textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 16),
+
+                // Progress Comparison Bars (Check-In vs Check-Out)
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildProgressComparisonRow(
+                        label: "Tap Masuk",
+                        doneCount: totalCheckedIn,
+                        total: total,
+                        ratePercent: checkInRate,
+                        primaryRatio: total > 0 ? inPresent / total : 0,
+                        secondaryRatio: total > 0 ? inLate / total : 0,
+                        primaryColor: _colorPresent,
+                        secondaryColor: _colorLate,
+                      ),
+                      const SizedBox(height: 10),
+                      _buildProgressComparisonRow(
+                        label: "Tap Pulang",
+                        doneCount: totalCheckedOut,
+                        total: total,
+                        ratePercent: checkOutRate,
+                        primaryRatio: total > 0 ? outPresent / total : 0,
+                        secondaryRatio: total > 0 ? outEarly / total : 0,
+                        primaryColor: _primarySoft,
+                        secondaryColor: _colorSick,
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Desktop / Tablet: Arrival Time Mini Histogram
+                if (!isMobile && hasArrivalData) ...[
+                  const SizedBox(width: 18),
+                  Container(
+                    width: 1,
+                    height: 58,
+                    color: _borderColor,
+                  ),
+                  const SizedBox(width: 16),
+                  SizedBox(
+                    width: 185,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          "Distribusi Jam Masuk",
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: _textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        SizedBox(
+                          height: 44,
+                          width: double.infinity,
+                          child: CustomPaint(
+                            painter: _ArrivalHistogramPainter(
+                              buckets: buckets,
+                              onTimeColor: _colorPresent,
+                              lateColor: _colorLate,
+                              textColor: _textSecondary,
+                              isDark: _isDark,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+
+            // Mobile: Show Arrival Time Histogram nicely below if there is check-in data
+            if (isMobile && hasArrivalData) ...[
+              const SizedBox(height: 12),
+              Divider(height: 1, color: _borderColor),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    "Grafik Jam Kedatangan Siswa",
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: _textSecondary,
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      _buildLegendDot(_colorPresent, "Tepat"),
+                      const SizedBox(width: 8),
+                      _buildLegendDot(_colorLate, "Telat"),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              SizedBox(
+                height: 42,
+                width: double.infinity,
+                child: CustomPaint(
+                  painter: _ArrivalHistogramPainter(
+                    buckets: buckets,
+                    onTimeColor: _colorPresent,
+                    lateColor: _colorLate,
+                    textColor: _textSecondary,
+                    isDark: _isDark,
+                  ),
+                ),
+              ),
+            ],
+
+            const SizedBox(height: 12),
+            Divider(height: 1, color: _borderColor),
+            const SizedBox(height: 10),
+
+            // Interactive Filter Chips (Check-In & Check-Out)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              child: Row(
+                children: [
+                  _buildFilterMetricChip(
+                    keyId: 'in_present',
+                    label: "Masuk Tepat",
+                    count: inPresent,
+                    dotColor: _colorPresent,
+                  ),
+                  const SizedBox(width: 6),
+                  _buildFilterMetricChip(
+                    keyId: 'in_late',
+                    label: "Masuk Telat",
+                    count: inLate,
+                    dotColor: _colorLate,
+                  ),
+                  const SizedBox(width: 6),
+                  _buildFilterMetricChip(
+                    keyId: 'in_absent',
+                    label: "Belum Tap Masuk",
+                    count: inAbsent,
+                    dotColor: _colorAbsent,
+                  ),
+                  Container(
+                    width: 1,
+                    height: 18,
+                    margin: const EdgeInsets.symmetric(horizontal: 8),
+                    color: _borderColor,
+                  ),
+                  _buildFilterMetricChip(
+                    keyId: 'out_present',
+                    label: "Pulang Tepat",
+                    count: outPresent,
+                    dotColor: _primarySoft,
+                  ),
+                  const SizedBox(width: 6),
+                  _buildFilterMetricChip(
+                    keyId: 'out_early',
+                    label: "Pulang Cepat",
+                    count: outEarly,
+                    dotColor: _colorSick,
+                  ),
+                  const SizedBox(width: 6),
+                  _buildFilterMetricChip(
+                    keyId: 'out_absent',
+                    label: "Belum Tap Pulang",
+                    count: outAbsent,
+                    dotColor: Colors.grey,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
+  Widget _buildLegendDot(Color color, String text) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 6,
+          height: 6,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          text,
+          style: TextStyle(
+            fontSize: 9.5,
+            fontWeight: FontWeight.w500,
+            color: _textSecondary,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildProgressComparisonRow({
+    required String label,
+    required int doneCount,
+    required int total,
+    required int ratePercent,
+    required double primaryRatio,
+    required double secondaryRatio,
+    required Color primaryColor,
+    required Color secondaryColor,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: _textPrimary,
+              ),
+            ),
+            Text(
+              "$doneCount/$total ($ratePercent%)",
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                color: _textSecondary,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 5),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: SizedBox(
+            height: 6,
+            width: double.infinity,
+            child: CustomPaint(
+              painter: _StackedProgressBarPainter(
+                primaryRatio: primaryRatio,
+                secondaryRatio: secondaryRatio,
+                primaryColor: primaryColor,
+                secondaryColor: secondaryColor,
+                isDark: _isDark,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFilterMetricChip({
+    required String keyId,
+    required String label,
+    required int count,
+    required Color dotColor,
+  }) {
+    final bool isSelected = controller.activeFilters.contains(keyId);
+
+    return InkWell(
+      onTap: () => controller.toggleFilter(keyId),
+      borderRadius: BorderRadius.circular(8),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5.5),
+        decoration: BoxDecoration(
+          color: isSelected ? dotColor.withOpacity(0.12) : _cardBg,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: isSelected ? dotColor.withOpacity(0.55) : _borderColor,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(
+                color: dotColor,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 5),
+            Text(
+              "$label ($count)",
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                color: isSelected ? dotColor : _textPrimary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ===========================================================================
+  // SMART VIEW: COLLAPSIBLE CLASS GROUP ACCORDION (UNTUK BIG DATA)
+  // ===========================================================================
+  Widget _buildClassGroupAccordion(
+    String className,
+    List<Map<String, dynamic>> records,
+  ) {
+    return Obx(() {
+      final bool isExpanded = controller.expandedClassGroups.contains(className);
+      final summary = controller.getClassSummary(records);
+
+      return Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        decoration: BoxDecoration(
+          color: _cardBg,
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(color: _borderColor),
+        ),
+        child: Column(
+          children: [
+            InkWell(
+              onTap: () => controller.toggleClassGroup(className),
+              borderRadius: BorderRadius.circular(13),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _scaffoldBg,
+                        borderRadius: BorderRadius.circular(7),
+                        border: Border.all(color: _borderColor),
+                      ),
+                      child: Text(
+                        className,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                          color: _textPrimary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      "${summary.total} Siswa",
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: _textSecondary,
+                      ),
+                    ),
+                    const Spacer(),
+                    _buildMiniCounterDot(_colorPresent, summary.inPresent),
+                    const SizedBox(width: 8),
+                    if (summary.inLate > 0) ...[
+                      _buildMiniCounterDot(_colorLate, summary.inLate),
+                      const SizedBox(width: 8),
+                    ],
+                    _buildMiniCounterDot(_colorAbsent, summary.inAbsent),
+                    const SizedBox(width: 8),
+                    Icon(
+                      isExpanded ? Remix.arrow_up_s_line : Remix.arrow_down_s_line,
+                      size: 17,
+                      color: _textSecondary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (isExpanded) ...[
+              Divider(height: 1, color: _borderColor),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Column(
+                  children: records.map((data) => _buildMinimalistStudentRow(data)).toList(),
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    });
+  }
+
+  Widget _buildMiniCounterDot(Color color, int count) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 6,
+          height: 6,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 3.5),
+        Text(
+          "$count",
+          style: TextStyle(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w600,
+            color: _textPrimary,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ===========================================================================
+  // MINIMALIST & EASY-TO-UNDERSTAND STUDENT ROW
+  // ===========================================================================
+  Widget _buildMinimalistStudentRow(Map<String, dynamic> data) {
+    final String status = (data['status'] ?? 'absent').toString();
+    final bool hasCheckedIn = data['check_in_time'] != null;
+    final bool hasCheckedOut = data['check_out_time'] != null;
+
+    Color statusDotColor = _colorAbsent;
+    if (hasCheckedIn) {
+      if (status == 'late' || status == 'late_and_early' || data['check_in_status'] == 'late') {
+        statusDotColor = _colorLate;
+      } else {
+        statusDotColor = _colorPresent;
+      }
     }
 
-    final inTimeStr = data['check_in_time'] != null ? DateFormat('HH:mm').format((data['check_in_time'] as Timestamp).toDate()) : '--:--';
+    final String inTimeStr = hasCheckedIn ? DateFormat('HH:mm').format((data['check_in_time'] as Timestamp).toDate()) : '--:--';
 
-    final hasCheckedIn = data['check_in_time'] != null;
-    final hasCheckedOut = data['check_out_time'] != null;
-    final isNoCheckout = hasCheckedIn && !hasCheckedOut;
+    final String outTimeStr = hasCheckedOut ? DateFormat('HH:mm').format((data['check_out_time'] as Timestamp).toDate()) : '--:--';
 
-    final outTimeStr = hasCheckedOut ? DateFormat('HH:mm').format((data['check_out_time'] as Timestamp).toDate()) : (isNoCheckout ? AppHelper.translate("not_yet") : '--:--');
+    final String name = (data['name'] ?? '-').toString();
+    final String className = (data['class_name'] ?? '-').toString();
+    final String? scannedBy = data['scanned_by'] as String?;
 
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      padding: const EdgeInsets.symmetric(vertical: 11),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: _borderColor)),
       ),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: globalColor.withOpacity(0.12), shape: BoxShape.circle),
-            child: Icon(globalIcon, color: globalColor, size: 16),
+          // Clean Initial Avatar with Status Dot
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                width: 35,
+                height: 35,
+                decoration: BoxDecoration(
+                  color: _scaffoldBg,
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(color: _borderColor),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  name.isNotEmpty ? name[0].toUpperCase() : '?',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12.5,
+                    color: _textPrimary,
+                  ),
+                ),
+              ),
+              Positioned(
+                right: -2,
+                bottom: -2,
+                child: Container(
+                  width: 9,
+                  height: 9,
+                  decoration: BoxDecoration(
+                    color: statusDotColor,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: _cardBg, width: 1.5),
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 11),
+
+          // Student Name, Class & Scanner Info
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  data['name'],
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: _textPrimary),
+                  name,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                    color: _textPrimary,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 3),
                 Row(
                   children: [
                     Text(
-                      data['class_name'],
-                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: _textSecondary),
+                      className,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        color: _textSecondary,
+                      ),
                     ),
-                    if (data['scanned_by'] != null) ...[
-                      const SizedBox(width: 6),
-                      Icon(Remix.user_location_line, size: 10, color: _textSecondary),
-                      const SizedBox(width: 2),
-                      Text("${AppHelper.translate("via_label")} ${data['scanned_by']}", style: TextStyle(fontSize: 9, color: _textSecondary)),
+                    if (scannedBy != null && scannedBy.isNotEmpty) ...[
+                      Text(
+                        " • ",
+                        style: TextStyle(fontSize: 10, color: _textSecondary),
+                      ),
+                      Flexible(
+                        child: Text(
+                          "${AppHelper.translate("via_label")} $scannedBy",
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: _textSecondary,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ],
                   ],
                 ),
               ],
             ),
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          const SizedBox(width: 8),
+
+          // Clear Side-by-Side Check-In & Check-Out Time Pills
+          Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                children: [
-                  Icon(Remix.login_circle_line, size: 12, color: _textSecondary),
-                  const SizedBox(width: 4),
-                  Text(
-                    inTimeStr,
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, color: _textPrimary),
-                  ),
-                  const SizedBox(width: 6),
-                  _buildStatusChip(data['check_in_status']),
-                ],
+              _buildTimeTapPill(
+                label: "Masuk",
+                timeStr: inTimeStr,
+                hasTapped: hasCheckedIn,
+                rawStatus: data['check_in_status'] as String?,
+                isCheckOut: false,
               ),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  Icon(Remix.logout_circle_line, size: 12, color: _textSecondary),
-                  const SizedBox(width: 4),
-                  Text(
-                    outTimeStr,
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, color: isNoCheckout ? _colorAbsent : _textPrimary),
-                  ),
-                  const SizedBox(width: 6),
-                  _buildStatusChip(data['check_out_status']),
-                ],
+              const SizedBox(width: 6),
+              _buildTimeTapPill(
+                label: "Pulang",
+                timeStr: outTimeStr,
+                hasTapped: hasCheckedOut,
+                rawStatus: data['check_out_status'] as String?,
+                isCheckOut: true,
               ),
             ],
           ),
@@ -826,9 +1594,335 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
       ),
     );
   }
+
+  Widget _buildTimeTapPill({
+    required String label,
+    required String timeStr,
+    required bool hasTapped,
+    required String? rawStatus,
+    required bool isCheckOut,
+  }) {
+    Color dotColor = Colors.grey;
+    String statusText = "Belum";
+
+    if (hasTapped) {
+      if (!isCheckOut) {
+        if (rawStatus == 'late' || rawStatus == 'late_and_early') {
+          dotColor = _colorLate;
+          statusText = "Telat";
+        } else {
+          dotColor = _colorPresent;
+          statusText = "Tepat";
+        }
+      } else {
+        if (rawStatus == 'early' || rawStatus == 'late_and_early') {
+          dotColor = _colorSick;
+          statusText = "Cepat";
+        } else {
+          dotColor = _primarySoft;
+          statusText = "Tepat";
+        }
+      }
+    }
+
+    return Container(
+      width: 66,
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+      decoration: BoxDecoration(
+        color: _scaffoldBg,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: _borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 8.5,
+                  fontWeight: FontWeight.w600,
+                  color: _textSecondary,
+                ),
+              ),
+              Container(
+                width: 5,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: hasTapped ? dotColor : _textSecondary.withOpacity(0.3),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(
+            timeStr,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: hasTapped ? _textPrimary : _textSecondary,
+            ),
+          ),
+          Text(
+            statusText,
+            style: TextStyle(
+              fontSize: 8.5,
+              fontWeight: FontWeight.w600,
+              color: hasTapped ? dotColor : _textSecondary.withOpacity(0.6),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-// --- DELEGATE UNTUK STICKY HEADER FILTER ---
+// =============================================================================
+// CUSTOM PAINTERS: DUAL CONCENTRIC RING, STACKED PROGRESS & ARRIVAL HISTOGRAM
+// =============================================================================
+class _DualCheckInOutRingPainter extends CustomPainter {
+  final int total;
+  final int inOnTime;
+  final int inLate;
+  final int outOnTime;
+  final int outEarly;
+  final bool isDark;
+
+  _DualCheckInOutRingPainter({
+    required this.total,
+    required this.inOnTime,
+    required this.inLate,
+    required this.outOnTime,
+    required this.outEarly,
+    required this.isDark,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Color trackColor = (isDark ? Colors.white : Colors.black).withOpacity(0.07);
+
+    // Outer Ring (Check-In)
+    const double outerStroke = 5.5;
+    final Rect outerRect = const Offset(outerStroke / 2, outerStroke / 2) & Size(size.width - outerStroke, size.height - outerStroke);
+
+    // Inner Ring (Check-Out)
+    const double innerStroke = 4.5;
+    const double gap = 4.0;
+    final double innerInset = outerStroke + gap + innerStroke / 2;
+    final Rect innerRect = Offset(innerInset, innerInset) & Size(size.width - innerInset * 2, size.height - innerInset * 2);
+
+    final Paint outerTrack = Paint()
+      ..color = trackColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = outerStroke;
+
+    final Paint innerTrack = Paint()
+      ..color = trackColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = innerStroke;
+
+    canvas.drawArc(outerRect, 0, math.pi * 2, false, outerTrack);
+    canvas.drawArc(innerRect, 0, math.pi * 2, false, innerTrack);
+
+    if (total <= 0) return;
+
+    // Draw Outer Ring (Check-In: Emerald + Orange)
+    double startOuter = -math.pi / 2;
+    if (inOnTime > 0) {
+      final sweep = (inOnTime / total) * math.pi * 2;
+      canvas.drawArc(
+        outerRect,
+        startOuter,
+        sweep,
+        false,
+        Paint()
+          ..color = const Color(0xFF10B981)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = outerStroke
+          ..strokeCap = StrokeCap.butt,
+      );
+      startOuter += sweep;
+    }
+    if (inLate > 0) {
+      final sweep = (inLate / total) * math.pi * 2;
+      canvas.drawArc(
+        outerRect,
+        startOuter,
+        sweep,
+        false,
+        Paint()
+          ..color = const Color(0xFFF97316)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = outerStroke
+          ..strokeCap = StrokeCap.butt,
+      );
+    }
+
+    // Draw Inner Ring (Check-Out: Indigo + Amber)
+    double startInner = -math.pi / 2;
+    if (outOnTime > 0) {
+      final sweep = (outOnTime / total) * math.pi * 2;
+      canvas.drawArc(
+        innerRect,
+        startInner,
+        sweep,
+        false,
+        Paint()
+          ..color = const Color(0xFF4F46E5)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = innerStroke
+          ..strokeCap = StrokeCap.butt,
+      );
+      startInner += sweep;
+    }
+    if (outEarly > 0) {
+      final sweep = (outEarly / total) * math.pi * 2;
+      canvas.drawArc(
+        innerRect,
+        startInner,
+        sweep,
+        false,
+        Paint()
+          ..color = const Color(0xFFF59E0B)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = innerStroke
+          ..strokeCap = StrokeCap.butt,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DualCheckInOutRingPainter oldDelegate) => true;
+}
+
+class _StackedProgressBarPainter extends CustomPainter {
+  final double primaryRatio;
+  final double secondaryRatio;
+  final Color primaryColor;
+  final Color secondaryColor;
+  final bool isDark;
+
+  _StackedProgressBarPainter({
+    required this.primaryRatio,
+    required this.secondaryRatio,
+    required this.primaryColor,
+    required this.secondaryColor,
+    required this.isDark,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Paint bgPaint = Paint()..color = (isDark ? Colors.white : Colors.black).withOpacity(0.07);
+    canvas.drawRect(Offset.zero & size, bgPaint);
+
+    final double pW = (size.width * primaryRatio).clamp(0.0, size.width);
+    final double sW = (size.width * secondaryRatio).clamp(0.0, size.width - pW);
+
+    if (pW > 0) {
+      canvas.drawRect(
+        Rect.fromLTWH(0, 0, pW, size.height),
+        Paint()..color = primaryColor,
+      );
+    }
+    if (sW > 0) {
+      canvas.drawRect(
+        Rect.fromLTWH(pW, 0, sW, size.height),
+        Paint()..color = secondaryColor,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _StackedProgressBarPainter oldDelegate) => true;
+}
+
+class _ArrivalHistogramPainter extends CustomPainter {
+  final List<({String label, int onTime, int late})> buckets;
+  final Color onTimeColor;
+  final Color lateColor;
+  final Color textColor;
+  final bool isDark;
+
+  _ArrivalHistogramPainter({
+    required this.buckets,
+    required this.onTimeColor,
+    required this.lateColor,
+    required this.textColor,
+    required this.isDark,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (buckets.isEmpty) return;
+
+    const double labelH = 13.0;
+    final double chartH = size.height - labelH - 3;
+    final int n = buckets.length;
+    final double slotW = size.width / n;
+    final double barW = math.min(14.0, slotW * 0.46);
+
+    int maxCount = 1;
+    for (final b in buckets) {
+      final tot = b.onTime + b.late;
+      if (tot > maxCount) maxCount = tot;
+    }
+
+    for (int i = 0; i < n; i++) {
+      final b = buckets[i];
+      final double cx = (i + 0.5) * slotW;
+      final Rect trackRect = Rect.fromLTWH(cx - barW / 2, 0, barW, chartH);
+
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(trackRect, const Radius.circular(3.5)),
+        Paint()..color = (isDark ? Colors.white : Colors.black).withOpacity(0.06),
+      );
+
+      final int tot = b.onTime + b.late;
+      if (tot > 0) {
+        final double totH = (tot / maxCount) * chartH;
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(cx - barW / 2, chartH - totH, barW, totH),
+            const Radius.circular(3.5),
+          ),
+          Paint()..color = lateColor,
+        );
+
+        if (b.onTime > 0) {
+          final double onH = (b.onTime / maxCount) * chartH;
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromLTWH(cx - barW / 2, chartH - onH, barW, onH),
+              const Radius.circular(3.5),
+            ),
+            Paint()..color = onTimeColor,
+          );
+        }
+      }
+
+      final tp = TextPainter(
+        text: TextSpan(
+          text: b.label,
+          style: TextStyle(
+            fontSize: 8.5,
+            fontWeight: FontWeight.w600,
+            color: textColor,
+          ),
+        ),
+        textDirection: ui.TextDirection.ltr,
+      )..layout();
+
+      tp.paint(canvas, Offset(cx - tp.width / 2, chartH + 2));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ArrivalHistogramPainter oldDelegate) => true;
+}
+
 class _StickyFilterDelegate extends SliverPersistentHeaderDelegate {
   final Widget child;
   final double height;
@@ -836,18 +1930,17 @@ class _StickyFilterDelegate extends SliverPersistentHeaderDelegate {
   _StickyFilterDelegate({required this.child, required this.height});
 
   @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 12.0, sigmaY: 12.0),
-        child: Container(
-          height: height,
-          color: Theme.of(context).cardColor.withOpacity(0.9),
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          alignment: Alignment.center,
-          child: child,
-        ),
-      ),
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return Container(
+      height: height,
+      color: Theme.of(context).cardColor,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      alignment: Alignment.center,
+      child: child,
     );
   }
 

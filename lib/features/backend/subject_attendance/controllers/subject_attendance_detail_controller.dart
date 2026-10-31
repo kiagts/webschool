@@ -10,21 +10,22 @@ import 'package:skulhub/utils/services/user_service.dart';
 class SubjectAttendanceDetailController extends GetxController {
   final FirestoreReferences firestoreRefs = FirestoreReferences.instance;
 
-  // Passed via Constructor
   final SubjectAttendanceModel attendanceRecord;
 
   SubjectAttendanceDetailController({required this.attendanceRecord});
 
-  // Observable Data
   final isLoading = false.obs;
   final subject = Rxn<SubjectModel>();
   final classroom = Rxn<ClassroomModel>();
   final teacher = Rxn<UserModel>();
 
-  // List of students combined with their status
   final studentList = <StudentAttendanceStatus>[].obs;
 
-  // Stats for this specific session
+  // Interactive UI State
+  final selectedFilter = 'all'.obs; // 'all' | 'attention' | 'present' | 'absent' | 'sick' | 'permission'
+  final searchQuery = ''.obs;
+  final touchedPieIndex = (-1).obs;
+
   final stats = <String, int>{
     'present': 0,
     'absent': 0,
@@ -33,24 +34,63 @@ class SubjectAttendanceDetailController extends GetxController {
     'unknown': 0,
   }.obs;
 
+  int get nonPresentCount => (stats['absent'] ?? 0) + (stats['sick'] ?? 0) + (stats['permission'] ?? 0);
+
+  double get attendancePercentage {
+    final total = studentList.length;
+    if (total == 0) return 0.0;
+    return ((stats['present'] ?? 0) / total) * 100.0;
+  }
+
+  List<StudentAttendanceStatus> get filteredStudentList {
+    final q = searchQuery.value.trim().toLowerCase();
+    final f = selectedFilter.value;
+
+    return studentList.where((item) {
+      if (q.isNotEmpty) {
+        final nameMatch = (item.student.name ?? '').toLowerCase().contains(q);
+        final noteMatch = item.note.toLowerCase().contains(q);
+        if (!nameMatch && !noteMatch) return false;
+      }
+
+      if (f == 'attention') {
+        return item.status == 'absent' || item.status == 'sick' || item.status == 'permission';
+      }
+      if (f != 'all') {
+        return item.status == f;
+      }
+      return true;
+    }).toList();
+  }
+
+  void toggleFilter(String filterKey) {
+    if (selectedFilter.value == filterKey) {
+      selectedFilter.value = 'all';
+    } else {
+      selectedFilter.value = filterKey;
+    }
+  }
+
   @override
   void onInit() {
     super.onInit();
     _initData();
   }
 
-  void _initData() async {
+  Future<void> _initData() async {
     isLoading.value = true;
     try {
+      // Execute all 4 fetches concurrently in a single network round-trip
       await Future.wait([
         _fetchSubject(),
         _fetchClassroom(),
         _fetchTeacher(),
+        _fetchStudentsAndMapStatus(),
       ]);
 
-      await _fetchStudentsAndMapStatus();
       _calculateStats();
     } catch (e) {
+      // ignore: avoid_print
       print("Error loading detail: $e");
     } finally {
       isLoading.value = false;
@@ -65,6 +105,7 @@ class SubjectAttendanceDetailController extends GetxController {
         subject.value = SubjectModel.fromFirestore(doc);
       }
     } catch (e) {
+      // ignore: avoid_print
       print("Error fetching subject: $e");
     }
   }
@@ -77,6 +118,7 @@ class SubjectAttendanceDetailController extends GetxController {
         classroom.value = ClassroomModel.fromFirestore(doc);
       }
     } catch (e) {
+      // ignore: avoid_print
       print("Error fetching classroom: $e");
     }
   }
@@ -87,6 +129,7 @@ class SubjectAttendanceDetailController extends GetxController {
       final user = await UserService.getUserById(attendanceRecord.teacherId!);
       teacher.value = user;
     } catch (e) {
+      // ignore: avoid_print
       print("Error fetching teacher: $e");
     }
   }
@@ -95,9 +138,7 @@ class SubjectAttendanceDetailController extends GetxController {
     if ((attendanceRecord.classroomId ?? '').isEmpty) return;
 
     try {
-      List<UserModel> students = await UserService.getStudentByClass(attendanceRecord.classroomId!);
-
-      // Sort: Name A-Z
+      final List<UserModel> students = await UserService.getStudentByClass(attendanceRecord.classroomId!);
       students.sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
 
       final attData = attendanceRecord.attendanceData ?? {};
@@ -112,21 +153,24 @@ class SubjectAttendanceDetailController extends GetxController {
           final data = attData[uid];
           if (data is Map) {
             status = data['status']?.toString() ?? 'unknown';
-            note = data['note']?.toString() ?? '';
+            note = (data['note'] ?? data['notes'] ?? '')?.toString() ?? '';
           } else if (data is String) {
             status = data;
           }
         }
 
+        final normalized = status.toLowerCase() == 'alpha' ? 'absent' : status.toLowerCase();
+
         return StudentAttendanceStatus(
           student: student,
-          status: status.toLowerCase(),
+          status: normalized,
           note: note,
         );
       }).toList();
 
       studentList.assignAll(mapped);
     } catch (e) {
+      // ignore: avoid_print
       print("Error fetching students: $e");
     }
   }
@@ -163,7 +207,7 @@ class SubjectAttendanceDetailController extends GetxController {
 
   String getSlotText() {
     final slots = attendanceRecord.slotNumbers;
-    if (slots == null || slots.isEmpty) return 'General';
+    if (slots == null || slots.isEmpty) return 'Umum';
     final sorted = List.from(slots)..sort();
     return sorted.join(', ');
   }
@@ -174,5 +218,9 @@ class StudentAttendanceStatus {
   final String status;
   final String note;
 
-  StudentAttendanceStatus({required this.student, required this.status, required this.note});
+  StudentAttendanceStatus({
+    required this.student,
+    required this.status,
+    required this.note,
+  });
 }

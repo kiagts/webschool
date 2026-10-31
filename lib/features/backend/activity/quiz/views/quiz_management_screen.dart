@@ -1,29 +1,20 @@
-import 'dart:ui';
+import 'dart:math' as math;
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:excel/excel.dart' as excel_package;
-import 'package:file_saver/file_saver.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/controller/user_controller.dart';
-import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/activity/quiz_result_model.dart';
-import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
-import 'package:skulhub/reference/firebase_reference.dart';
-import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/ui/app_dialog.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
-import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 import '../controllers/quiz_management_controller.dart';
+import 'quiz_question_statistic_screen.dart';
 import 'quiz_result_statistic_screen.dart';
 import 'quiz_result_validation_screen.dart';
 
@@ -44,23 +35,21 @@ class QuizManagementScreen extends StatefulWidget {
 }
 
 class _QuizManagementScreenState extends State<QuizManagementScreen> {
-  final dbRefs = Get.find<FirestoreReferences>();
-  UserModel? get user => Get.find<UserController>().userData.value;
   late QuizManagementController controller;
-  bool isExporting = false;
-
-  // ── Futuristic Soft Palette ───────────────────────────────────────────────
-  final Color _primarySoft = const Color(0xFF7BAAF7);
-  final Color _emeraldSoft = const Color(0xFF6EE7B7);
-  final Color _roseSoft = const Color(0xFFE56A63);
-  final Color _orangeSoft = const Color(0xFFFCD34D);
+  final TextEditingController _searchController = TextEditingController();
 
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
-  Color get _cardBg => Theme.of(context).cardColor;
-  Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
-  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.08) : Theme.of(context).dividerColor.withOpacity(0.1);
-  Color get _textMain => Theme.of(context).colorScheme.onSurface;
-  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
+  Color get _scaffoldBg => _isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
+  Color get _cardBg => _isDark ? const Color(0xFF1E293B) : Colors.white;
+  Color get _borderColor => _isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+  Color get _textMain => _isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+  Color get _textSub => _isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+
+  Color get _primarySoft => const Color(0xFF6366F1); // Indigo
+  Color get _emeraldSoft => const Color(0xFF10B981); // Emerald
+  Color get _roseSoft => const Color(0xFFF43F5E); // Rose
+  Color get _orangeSoft => const Color(0xFFF59E0B); // Amber
+  Color get _blueSoft => const Color(0xFF3B82F6); // Blue
 
   @override
   void initState() {
@@ -77,188 +66,9 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
 
   @override
   void dispose() {
-    Get.delete<QuizManagementController>(tag: widget.activityId);
+    _searchController.dispose();
     super.dispose();
   }
-
-  // --- Logic: Export Excel (Unchanged) ---
-  void exportToExcel() async {
-    if (isExporting) return;
-    setState(() => isExporting = true);
-
-    final excel = excel_package.Excel.createExcel();
-    final String sheetName = 'Quiz Report';
-    excel.rename(excel.getDefaultSheet()!, sheetName);
-    final excel_package.Sheet sheet = excel[sheetName];
-
-    Activity? quiz;
-    ClassroomModel? classroom;
-    DocumentSnapshot quizDoc = await dbRefs.activityRef.doc(widget.activityId).get();
-    DocumentSnapshot classDoc = await dbRefs.classroomRef.doc(widget.classroomId).get();
-
-    if (quizDoc.exists) quiz = Activity.fromFirebase(quizDoc);
-    if (classDoc.exists) classroom = ClassroomModel.fromFirestore(classDoc);
-
-    final borderSideSubtle = excel_package.Border(
-      borderStyle: excel_package.BorderStyle.Thin,
-      borderColorHex: excel_package.ExcelColor.fromHexString('FFD6D6D6'),
-    );
-
-    final baseStyle = excel_package.CellStyle(
-      fontFamily: excel_package.getFontFamily(excel_package.FontFamily.Calibri),
-      fontSize: 10,
-      verticalAlign: excel_package.VerticalAlign.Center,
-      horizontalAlign: excel_package.HorizontalAlign.Center,
-      leftBorder: borderSideSubtle,
-      rightBorder: borderSideSubtle,
-      topBorder: borderSideSubtle,
-      bottomBorder: borderSideSubtle,
-    );
-
-    final headerStyle = baseStyle.copyWith(
-      fontSizeVal: 11,
-      boldVal: true,
-      fontColorHexVal: excel_package.ExcelColor.white,
-      backgroundColorHexVal: excel_package.ExcelColor.fromHexString('FF1565C0'),
-    );
-
-    final titleStyle = excel_package.CellStyle(
-      fontSize: 13,
-      bold: true,
-      fontFamily: excel_package.getFontFamily(excel_package.FontFamily.Calibri),
-      horizontalAlign: excel_package.HorizontalAlign.Left,
-      verticalAlign: excel_package.VerticalAlign.Center,
-    );
-
-    final passStyle = baseStyle.copyWith(
-      backgroundColorHexVal: excel_package.ExcelColor.fromHexString('FFE8F5E9'),
-      fontColorHexVal: excel_package.ExcelColor.fromHexString('FF2E7D32'),
-      boldVal: true,
-    );
-
-    final failStyle = baseStyle.copyWith(
-      backgroundColorHexVal: excel_package.ExcelColor.fromHexString('FFFFEBEE'),
-      fontColorHexVal: excel_package.ExcelColor.fromHexString('FFC62828'),
-      boldVal: true,
-    );
-
-    final nameStyle = baseStyle.copyWith(horizontalAlignVal: excel_package.HorizontalAlign.Left);
-
-    List<String> columns = ['No', 'Student Name', 'Mark (%)', 'Status', 'Start Time', AppHelper.translate("finish_time"), AppHelper.translate("duration_min"), 'Flags', 'Attempts'];
-    int colCount = columns.length;
-
-    sheet.merge(excel_package.CellIndex.indexByString("A1"), excel_package.CellIndex.indexByColumnRow(columnIndex: colCount - 1, rowIndex: 0));
-    var titleCell = sheet.cell(excel_package.CellIndex.indexByString("A1"));
-    titleCell.value = excel_package.TextCellValue((quiz?.title ?? 'Quiz Report').toUpperCase());
-    titleCell.cellStyle = titleStyle;
-    sheet.setRowHeight(0, 30.0);
-
-    sheet.merge(excel_package.CellIndex.indexByString("A2"), excel_package.CellIndex.indexByColumnRow(columnIndex: colCount - 1, rowIndex: 1));
-    var classCell = sheet.cell(excel_package.CellIndex.indexByString("A2"));
-    classCell.value = excel_package.TextCellValue("Classroom: ${classroom?.name ?? '-'} | Generated: ${AppHelper.dateFormat(timestamp: Timestamp.now(), format: 'dd MMM yyyy, HH:mm')}");
-    classCell.cellStyle = titleStyle.copyWith(fontSizeVal: 11, boldVal: false);
-    sheet.setRowHeight(1, 20.0);
-
-    sheet.setRowHeight(2, 10.0);
-
-    int headerRowIndex = 3;
-    sheet.setRowHeight(headerRowIndex, 25.0);
-
-    for (var i = 0; i < columns.length; i++) {
-      _setCell(sheet, i, headerRowIndex, columns[i], headerStyle);
-    }
-
-    int studentCount = 1;
-    int currentRowIndex = headerRowIndex + 1;
-
-    for (UserModel student in controller.listStudent) {
-      List<QuizResultModel> quizResults = controller.listResults.where((element) => element.userId == student.id).toList();
-      quizResults.sort((a, b) => (b.startAt ?? Timestamp.now()).compareTo(a.startAt ?? Timestamp.now()));
-
-      sheet.setRowHeight(currentRowIndex, 22.0);
-
-      if (quizResults.isEmpty) {
-        _setCell(sheet, 0, currentRowIndex, studentCount, baseStyle);
-        _setCell(sheet, 1, currentRowIndex, student.name ?? '', nameStyle);
-        for (int c = 2; c < columns.length; c++) {
-          _setCell(sheet, c, currentRowIndex, '-', baseStyle);
-        }
-        currentRowIndex++;
-      } else {
-        for (var i = 0; i < quizResults.length; i++) {
-          sheet.setRowHeight(currentRowIndex, 22.0);
-          QuizResultModel result = quizResults[i];
-
-          excel_package.CellStyle statusStyle = baseStyle;
-          String statusText = '-';
-
-          if (result.status == QuizResultStatus.finish) {
-            if (result.passingStatus == QuizResultPassingStatus.passed) {
-              statusStyle = passStyle;
-              statusText = "PASSED";
-            } else {
-              statusStyle = failStyle;
-              statusText = "FAILED";
-            }
-          }
-
-          _setCell(sheet, 0, currentRowIndex, i == 0 ? studentCount : '', baseStyle);
-          _setCell(sheet, 1, currentRowIndex, i == 0 ? (student.name ?? '') : '', nameStyle);
-          _setCell(sheet, 2, currentRowIndex, (result.markPercentage ?? 0).toStringAsFixed(1), baseStyle);
-          _setCell(sheet, 3, currentRowIndex, statusText, statusStyle);
-          _setCell(sheet, 4, currentRowIndex, AppHelper.dateFormat(timestamp: result.startAt, format: 'dd/MM/yy HH:mm'), baseStyle);
-          _setCell(sheet, 5, currentRowIndex, AppHelper.dateFormat(timestamp: result.finishAt, format: 'dd/MM/yy HH:mm'), baseStyle);
-          _setCell(sheet, 6, currentRowIndex, (result.timeSpent! / 60).toStringAsFixed(0), baseStyle);
-          _setCell(sheet, 7, currentRowIndex, (result.suspiciousAttempted ?? 0).toString(), baseStyle);
-          _setCell(sheet, 8, currentRowIndex, quizResults.length.toString(), baseStyle);
-
-          currentRowIndex++;
-        }
-      }
-      studentCount++;
-    }
-
-    sheet.setColumnWidth(0, 8.0);
-    sheet.setColumnWidth(1, 35.0);
-    for (var i = 2; i < columns.length; i++) {
-      sheet.setColumnAutoFit(i);
-    }
-    sheet.setColumnWidth(4, 18.0);
-    sheet.setColumnWidth(5, 18.0);
-
-    String fileName = '${DateTime.now().millisecondsSinceEpoch}_${classroom?.name}_${quiz?.title}';
-    var fileBytes = excel.save();
-
-    if (fileBytes == null) {
-      if (context.mounted) AppSnackbar.error(context, AppHelper.translate('excel_encoding_failed').toSentenceCase());
-      setState(() => isExporting = false);
-      return;
-    }
-
-    Uint8List uint8list = Uint8List.fromList(fileBytes);
-
-    if (kIsWeb) {
-      await FileSaver.instance.saveFile(name: fileName, bytes: uint8list, fileExtension: 'xlsx', mimeType: MimeType.microsoftExcel);
-    } else {
-      await FileSaver.instance.saveAs(name: fileName, bytes: uint8list, fileExtension: 'xlsx', mimeType: MimeType.microsoftExcel);
-    }
-
-    setState(() => isExporting = false);
-  }
-
-  void _setCell(excel_package.Sheet sheet, int col, int row, dynamic value, excel_package.CellStyle style) {
-    var cell = sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: col, rowIndex: row));
-    if (value is int) {
-      cell.value = excel_package.IntCellValue(value);
-    } else if (value is double) {
-      cell.value = excel_package.DoubleCellValue(value);
-    } else {
-      cell.value = excel_package.TextCellValue(value.toString());
-    }
-    cell.cellStyle = style;
-  }
-
-  // --- UI Build ---
 
   @override
   Widget build(BuildContext context) {
@@ -266,688 +76,1352 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
 
     return Scaffold(
       backgroundColor: _scaffoldBg,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: true,
-        iconTheme: IconThemeData(color: _textMain),
-        leading: IconButton(
-          onPressed: () => AppRoutes.goBack(context: context),
-          icon: const Icon(Remix.arrow_left_s_line, size: 22),
-        ),
-        title: Text(
-          AppHelper.translate('quiz_result').toUpperCase(),
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _textSub, letterSpacing: 1.5),
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 8.0),
-            child: isExporting
-                ? const Padding(
-                    padding: EdgeInsets.all(12.0),
-                    child: SizedBox(width: 18, height: 18, child: LoadingAnimationWidget()),
-                  )
-                : IconButton(
-                    onPressed: exportToExcel,
-                    icon: Icon(Remix.file_excel_2_line, color: _emeraldSoft, size: 20),
-                    tooltip: AppHelper.translate('export_to_excel'),
-                  ),
-          ),
-        ],
-      ),
-      body: Obx(() {
-        if (controller.firstLoading.value) return const Center(child: LoadingAnimationWidget());
+      appBar: _buildMinimalAppBar(isDesktop),
+      body: Stack(
+        children: [
+          Obx(() {
+            if (controller.firstLoading.value) {
+              return const Center(child: LoadingAnimationWidget());
+            }
 
-        return Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1000),
-            child: Container(
-              height: double.infinity,
-              margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
-              decoration: BoxDecoration(
-                color: _cardBg,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                border: Border.all(color: _borderColor),
-                boxShadow: [
-                  if (isDesktop && !_isDark)
-                    BoxShadow(
-                      color: _primarySoft.withOpacity(0.04),
-                      blurRadius: 40,
-                      spreadRadius: -5,
-                      offset: const Offset(0, 10),
-                    ),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            final filteredStudents = controller.filteredStudents;
+
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1000),
                 child: CustomScrollView(
                   physics: const BouncingScrollPhysics(),
                   slivers: [
-                    // Summary Section
                     SliverToBoxAdapter(
                       child: Padding(
-                        padding: EdgeInsets.fromLTRB(isDesktop ? 32 : 16, 24, isDesktop ? 32 : 16, 24),
-                        child: _buildSummaryCard(context, isDesktop),
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _buildCatchyMinimalistAnalyticsCard(isDesktop),
+                            const SizedBox(height: 14),
+                            _buildFilterAndSearchToolbar(isDesktop),
+                          ],
+                        ),
                       ),
                     ),
-
-                    // Desktop Sticky Header
-                    if (isDesktop && controller.listStudent.isNotEmpty)
-                      SliverPersistentHeader(
-                        pinned: true,
-                        delegate: _StickyTableHeaderDelegate(
-                          height: 48.0,
-                          child: _buildDesktopTableHeader(),
-                        ),
+                    SliverPadding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 6,
                       ),
-
-                    // Empty State
-                    if (controller.listStudent.isEmpty)
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.all(40.0),
-                          child: Center(
-                            child: Column(
-                              children: [
-                                Icon(Remix.inbox_line, size: 48, color: _textSub.withOpacity(0.3)),
-                                const SizedBox(height: 16),
-                                Text(AppHelper.translate('no_student_available'), style: TextStyle(color: _textSub)),
-                              ],
+                      sliver: filteredStudents.isEmpty
+                          ? SliverToBoxAdapter(
+                              child: _buildEmptyStudentState(),
+                            )
+                          : SliverList(
+                              delegate: SliverChildBuilderDelegate(
+                                (context, index) {
+                                  final student = filteredStudents[index];
+                                  return Padding(
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child: _buildMinimalStudentCard(
+                                      student,
+                                      index + 1,
+                                    ),
+                                  );
+                                },
+                                childCount: filteredStudents.length,
+                              ),
                             ),
-                          ),
-                        ),
-                      )
-                    // Desktop Table Body
-                    else if (isDesktop)
-                      SliverList(
-                        delegate: SliverChildListDelegate(_generateDesktopTableRows(context)),
-                      )
-                    // Mobile Cards Body
-                    else
-                      SliverPadding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        sliver: SliverList(
-                          delegate: SliverChildBuilderDelegate(
-                            (context, index) => _buildMobileStudentCard(controller.listStudent[index], index + 1),
-                            childCount: controller.listStudent.length,
-                          ),
-                        ),
-                      ),
-
-                    // Spacer Bottom
-                    const SliverToBoxAdapter(child: SizedBox(height: 50)),
+                    ),
+                    const SliverPadding(padding: EdgeInsets.only(bottom: 40)),
                   ],
                 ),
               ),
-            ),
-          ),
-        );
-      }),
-    );
-  }
+            );
+          }),
 
-  Widget _buildSummaryCard(BuildContext context, bool isDesktop) {
-    final totalStudents = controller.listStudent.length;
-    int submittedCount = 0;
-    int unattemptedCount = 0;
-    int passedCount = 0;
-    double totalBestMarks = 0;
-
-    for (var student in controller.listStudent) {
-      List<QuizResultModel> studentResults = controller.listResults.where((r) => r.userId == student.id).toList();
-
-      if (studentResults.isEmpty) {
-        unattemptedCount++;
-      } else {
-        submittedCount++;
-        double bestMark = 0;
-        bool isPassed = false;
-
-        for (var result in studentResults) {
-          final mark = result.markPercentage ?? 0;
-          if (mark > bestMark) bestMark = mark;
-          if (result.passingStatus == QuizResultPassingStatus.passed) isPassed = true;
-        }
-        if (isPassed) passedCount++;
-        totalBestMarks += bestMark;
-      }
-    }
-
-    final avgMark = submittedCount > 0 ? (totalBestMarks / submittedCount).toStringAsFixed(1) : "0";
-
-    if (isDesktop) {
-      return Container(
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: _scaffoldBg,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: _borderColor),
-        ),
-        child: Row(
-          children: [
-            Expanded(child: _buildStatItem("Submitted", "$submittedCount / $totalStudents", Remix.file_list_3_line, _primarySoft)),
-            Container(width: 1, height: 40, color: _borderColor, margin: const EdgeInsets.symmetric(horizontal: 16)),
-            Expanded(child: _buildStatItem("Unattempted", unattemptedCount.toString(), Remix.prohibited_line, _textSub)),
-            Container(width: 1, height: 40, color: _borderColor, margin: const EdgeInsets.symmetric(horizontal: 16)),
-            Expanded(child: _buildStatItem("Passed", passedCount.toString(), Remix.check_double_line, _emeraldSoft)),
-            Container(width: 1, height: 40, color: _borderColor, margin: const EdgeInsets.symmetric(horizontal: 16)),
-            Expanded(child: _buildStatItem(AppHelper.translate("avg_mark"), avgMark, Remix.percent_line, _orangeSoft)),
-          ],
-        ),
-      );
-    } else {
-      return Column(
-        children: [
-          Row(
-            children: [
-              Expanded(child: _buildStatItem("Submitted", "$submittedCount / $totalStudents", Remix.file_list_3_line, _primarySoft, isCard: true)),
-              const SizedBox(width: 12),
-              Expanded(child: _buildStatItem("Unattempted", unattemptedCount.toString(), Remix.prohibited_line, _textSub, isCard: true)),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(child: _buildStatItem("Passed", passedCount.toString(), Remix.check_double_line, _emeraldSoft, isCard: true)),
-              const SizedBox(width: 12),
-              Expanded(child: _buildStatItem(AppHelper.translate("avg_mark"), avgMark, Remix.percent_line, _orangeSoft, isCard: true)),
-            ],
-          ),
-        ],
-      );
-    }
-  }
-
-  Widget _buildStatItem(String label, String value, IconData icon, Color color, {bool isCard = false}) {
-    Widget content = Column(
-      crossAxisAlignment: isCard ? CrossAxisAlignment.start : CrossAxisAlignment.center,
-      children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: color, size: 14),
-            const SizedBox(width: 6),
-            Text(
-              label.toUpperCase(),
-              style: TextStyle(color: _textSub, fontSize: 10, fontWeight: FontWeight.w600, letterSpacing: 0.5),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Text(
-          value,
-          style: TextStyle(color: _textMain, fontSize: 20, fontWeight: FontWeight.bold, letterSpacing: -0.5),
-        ),
-      ],
-    );
-
-    if (isCard) {
-      return Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: _scaffoldBg,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: _borderColor),
-        ),
-        child: content,
-      );
-    }
-    return content;
-  }
-
-  // ── CORE WIDGETS ─────────────────────────────────────────────────────────
-  Widget _buildMarkBadge(double? mark) {
-    if (mark == null)
-      return Text(
-        '-',
-        style: TextStyle(color: _textSub, fontWeight: FontWeight.bold, fontSize: 13),
-      );
-    Color color = mark >= 80 ? _emeraldSoft : (mark >= 60 ? _primarySoft : (mark >= 40 ? _orangeSoft : _roseSoft));
-    return Text(
-      "${mark.toStringAsFixed(1)}%",
-      style: TextStyle(fontWeight: FontWeight.w800, color: color, fontSize: 13),
-    );
-  }
-
-  Widget _buildStatusBadge(QuizResultModel? result) {
-    if (result == null) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(color: _textSub.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
-        child: Text(
-          AppHelper.translate("unattempted_caps"),
-          style: TextStyle(color: _textSub, fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 0.5),
-        ),
-      );
-    }
-
-    String text = "PENDING";
-    Color color = _textSub;
-
-    if (result.status == QuizResultStatus.progress) {
-      text = "IN PROGRESS";
-      color = _primarySoft;
-    } else if (result.status == QuizResultStatus.finish) {
-      if (!(result.isValidated ?? false)) {
-        text = "VALIDATE";
-        color = _orangeSoft;
-      } else if (result.passingStatus == QuizResultPassingStatus.passed) {
-        text = "PASSED";
-        color = _emeraldSoft;
-      } else {
-        text = "FAILED";
-        color = _roseSoft;
-      }
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
-      child: Text(
-        text,
-        style: TextStyle(color: color, fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 0.5),
-      ),
-    );
-  }
-
-  Widget _buildActionMenu(QuizResultModel? result, UserModel student) {
-    if (result == null) return const SizedBox.shrink();
-
-    return Center(
-      child: PopupMenuButton<String>(
-        icon: Icon(Remix.more_2_fill, size: 18, color: _textSub),
-        color: _cardBg,
-        elevation: 4,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        onSelected: (value) => _handleAction(value, result, student),
-        itemBuilder: (context) => [
-          if (result.status == QuizResultStatus.finish && !(result.isValidated ?? false)) _buildPopupItem('validate', 'Validate', Remix.check_double_line, _orangeSoft),
-          _buildPopupItem('details', 'Details', Remix.file_list_2_line, null),
-          _buildPopupItem('statistic', 'Statistic', Remix.bar_chart_line, null),
-          PopupMenuDivider(color: _borderColor),
-          _buildPopupItem('reset', 'Reset Attempt', Remix.refresh_line, _roseSoft),
-        ],
-      ),
-    );
-  }
-
-  PopupMenuItem<String> _buildPopupItem(String value, String label, IconData icon, Color? color) {
-    final c = color ?? _textMain;
-    return PopupMenuItem<String>(
-      value: value,
-      child: Row(
-        children: [
-          Icon(icon, size: 16, color: c),
-          const SizedBox(width: 12),
-          Text(
-            label,
-            style: TextStyle(color: c, fontSize: 12, fontWeight: FontWeight.w500),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ── DESKTOP TABLE ────────────────────────────────────────────────────────
-  Widget _buildDesktopTableHeader() {
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 12.0, sigmaY: 12.0),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          decoration: BoxDecoration(
-            color: _cardBg.withOpacity(0.9),
-            border: Border(
-              top: BorderSide(color: _borderColor),
-              bottom: BorderSide(color: _borderColor),
-            ),
-          ),
-          // Penggunaan SizedBox/Expanded yang identik dengan Body agar 100% align
-          child: Row(
-            children: [
-              SizedBox(width: 40, child: _th("#", alignCenter: true)),
-              _thSortable("Student", ResultSortBy.numberOfAttempts, isExpanded: true),
-              _thSortable("Mark", ResultSortBy.totalMark, width: 90),
-              _thSortable("Status", ResultSortBy.passingStatus, width: 110),
-              _thSortable("Start Time", ResultSortBy.startDate, width: 130),
-              _thSortable("Time", ResultSortBy.timeSpent, width: 80, alignCenter: true),
-              _thSortable("Flags", ResultSortBy.suspiciousAttempt, width: 70, alignCenter: true),
-              SizedBox(width: 60, child: _th("Act", alignCenter: true)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _th(String text, {bool alignCenter = false}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 14.0),
-      child: Text(
-        text.toUpperCase(),
-        textAlign: alignCenter ? TextAlign.center : TextAlign.left,
-        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: _textSub, letterSpacing: 0.5),
-      ),
-    );
-  }
-
-  Widget _thSortable(String text, ResultSortBy sortKey, {double? width, bool isExpanded = false, bool alignCenter = false}) {
-    Widget content = InkWell(
-      onTap: () => controller.toggleSort(sortKey),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 14.0),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: alignCenter ? MainAxisAlignment.center : MainAxisAlignment.start,
-          children: [
-            Text(
-              text.toUpperCase(),
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: controller.sortBy.value == sortKey ? _primarySoft : _textSub,
-                letterSpacing: 0.5,
-              ),
-            ),
-            const SizedBox(width: 4),
-            if (controller.sortBy.value == sortKey)
-              Icon(
-                controller.sortAscending.value ? Remix.arrow_up_s_fill : Remix.arrow_down_s_fill,
-                size: 12,
-                color: _primarySoft,
-              )
-            else
-              Icon(Remix.arrow_up_down_fill, size: 12, color: _textSub.withOpacity(0.3)),
-          ],
-        ),
-      ),
-    );
-
-    if (isExpanded) return Expanded(child: content);
-    return SizedBox(width: width, child: content);
-  }
-
-  List<Widget> _generateDesktopTableRows(BuildContext context) {
-    List<Widget> rows = [];
-    int studentIndex = 1;
-
-    for (var student in controller.listStudent) {
-      List<QuizResultModel> studentResults = controller.listResults.where((r) => r.userId == student.id).toList();
-      studentResults.sort((a, b) => (b.startAt ?? Timestamp.now()).compareTo(a.startAt ?? Timestamp.now()));
-
-      if (studentResults.isEmpty) {
-        rows.add(_buildDesktopSingleRow(student, studentIndex, 0, []));
-      } else {
-        for (int i = 0; i < studentResults.length; i++) {
-          rows.add(_buildDesktopSingleRow(student, studentIndex, i, studentResults));
-        }
-      }
-      studentIndex++;
-    }
-    return rows;
-  }
-
-  Widget _buildDesktopSingleRow(UserModel student, int index, int resultIndex, List<QuizResultModel> results) {
-    final isFirst = resultIndex == 0;
-    final result = results.isEmpty ? null : results[resultIndex];
-    final attemptCount = results.length;
-    final attemptNumber = attemptCount - resultIndex;
-
-    // Horizontal padding menyamakan dengan header
-    return Container(
-      decoration: BoxDecoration(
-        color: isFirst ? Colors.transparent : _textSub.withOpacity(0.02),
-        border: Border(bottom: BorderSide(color: _borderColor)),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Row(
-        children: [
-          // No
-          SizedBox(
-            width: 40,
-            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12), child: isFirst ? _tdText(index.toString(), alignCenter: true, isMuted: true) : const SizedBox.shrink()),
-          ),
-          // Student
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-              child: isFirst
-                  ? _tdStudent(student, attemptCount)
-                  : Row(
-                      children: [
-                        const SizedBox(width: 40),
-                        Icon(Remix.corner_down_right_line, size: 14, color: _textSub.withOpacity(0.5)),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Attempt $attemptNumber',
-                          style: TextStyle(fontSize: 11, color: _textSub, fontWeight: FontWeight.w500),
+          // Loading Overlay for Excel / Vector PDF Export
+          Obx(() {
+            final busy = controller.isExporting.value || controller.isExportingPdf.value;
+            if (!busy) return const SizedBox.shrink();
+            return Container(
+              color: Colors.black.withOpacity(0.4),
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 20,
+                  ),
+                  constraints: const BoxConstraints(maxWidth: 300),
+                  decoration: BoxDecoration(
+                    color: _cardBg,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: _borderColor),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        width: 28,
+                        height: 28,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          valueColor: AlwaysStoppedAnimation<Color>(_primarySoft),
                         ),
-                      ],
-                    ),
-            ),
-          ),
-          // Mark
-          SizedBox(
-            width: 90,
-            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12), child: _buildMarkBadge(result?.markPercentage)),
-          ),
-          // Status
-          SizedBox(
-            width: 110,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-              child: Align(alignment: Alignment.centerLeft, child: _buildStatusBadge(result)),
-            ),
-          ),
-          // Start Time
-          SizedBox(
-            width: 130,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-              child: _tdText(result?.startAt != null ? AppHelper.dateFormat(timestamp: result!.startAt, format: 'dd MMM, HH:mm') : '-'),
-            ),
-          ),
-          // Time Spent
-          SizedBox(
-            width: 80,
-            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12), child: _tdText(result?.timeSpent != null ? '${(result!.timeSpent! / 60).toStringAsFixed(0)}m' : '-', alignCenter: true)),
-          ),
-          // Flags
-          SizedBox(
-            width: 70,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-              child: _tdText(result?.suspiciousAttempted?.toString() ?? '-', alignCenter: true, isMuted: result?.suspiciousAttempted == null || result!.suspiciousAttempted == 0),
-            ),
-          ),
-          // Actions
-          SizedBox(
-            width: 60,
-            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12), child: _buildActionMenu(result, student)),
-          ),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        controller.isExportingPdf.value ? 'Mengekspor PDF...' : 'Mengekspor Excel...',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: _textMain,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        controller.exportStatusMessage.value.isNotEmpty ? controller.exportStatusMessage.value : 'Mohon tunggu sebentar...',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 11.5, color: _textSub),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }),
         ],
       ),
     );
   }
 
-  Widget _tdText(String text, {bool alignCenter = false, bool isMuted = false}) {
-    return Text(
-      text,
-      textAlign: alignCenter ? TextAlign.center : TextAlign.left,
-      style: TextStyle(
-        fontSize: 13,
-        color: isMuted ? _textSub : _textMain,
-        fontWeight: isMuted ? FontWeight.w500 : FontWeight.w600,
+  // ── 1. MINIMALIST APP BAR ─────────────────────────────────────────────────
+  PreferredSizeWidget _buildMinimalAppBar(bool isDesktop) {
+    return AppBar(
+      backgroundColor: _cardBg,
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
+      leading: IconButton(
+        icon: Icon(Remix.arrow_left_line, color: _textMain, size: 20),
+        onPressed: () => Navigator.pop(context),
+      ),
+      titleSpacing: 0,
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            AppHelper.translate('quiz_management').toTitleCase(),
+            style: TextStyle(
+              color: _textMain,
+              fontWeight: FontWeight.w600,
+              fontSize: 15,
+            ),
+          ),
+          Obx(
+            () => Text(
+              '${controller.listStudent.length} siswa • ${controller.listResults.length} percobaan',
+              style: TextStyle(
+                color: _textSub,
+                fontSize: 11,
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          child: OutlinedButton.icon(
+            onPressed: _openQuestionStatisticsScreen,
+            icon: Icon(Remix.bar_chart_2_line, size: 15, color: _textMain),
+            label: Text(
+              isDesktop ? 'Statistik Soal' : 'Soal',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
+                color: _textMain,
+              ),
+            ),
+            style: OutlinedButton.styleFrom(
+              side: BorderSide(color: _borderColor),
+              backgroundColor: _scaffoldBg,
+              padding: EdgeInsets.symmetric(horizontal: isDesktop ? 12 : 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Padding(
+          padding: const EdgeInsets.only(right: 12, top: 9, bottom: 9),
+          child: OutlinedButton.icon(
+            onPressed: _showExportOptionsBottomSheet,
+            icon: Icon(Remix.download_2_line, size: 15, color: _primarySoft),
+            label: Text(
+              'Export',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: _primarySoft,
+              ),
+            ),
+            style: OutlinedButton.styleFrom(
+              side: BorderSide(color: _primarySoft.withOpacity(0.35)),
+              backgroundColor: _primarySoft.withOpacity(0.05),
+              padding: EdgeInsets.symmetric(horizontal: isDesktop ? 12 : 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+          ),
+        ),
+      ],
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(1),
+        child: Container(height: 1, color: _borderColor),
       ),
     );
   }
 
-  Widget _tdStudent(UserModel student, int attempts) {
-    return Row(
-      children: [
-        ImageWidget(
-          imageUrl: student.image,
-          width: 28,
-          height: 28,
-          borderRadius: 14,
-          initialFontSize: 10,
-          initial: AppHelper.getInitials(student.name),
-          bgColor: AppHelper.getBgImageColor(student.id),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                student.name ?? 'Unknown',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: _textMain),
-              ),
-              if (attempts > 1)
-                Text(
-                  "$attempts Attempts",
-                  style: TextStyle(fontSize: 10, color: _primarySoft, fontWeight: FontWeight.w600),
-                ),
-            ],
-          ),
-        ),
-      ],
+  void _openQuestionStatisticsScreen() {
+    AppRoutes.pushScreen(
+      context: context,
+      child: QuizQuestionStatisticScreen(controller: controller),
     );
   }
 
-  // ── MOBILE CARD LIST TILE ────────────────────────────────────────────────
-  Widget _buildMobileStudentCard(UserModel student, int index) {
-    List<QuizResultModel> studentResults = controller.listResults.where((r) => r.userId == student.id).toList();
-    studentResults.sort((a, b) => (b.startAt ?? Timestamp.now()).compareTo(a.startAt ?? Timestamp.now()));
+  // ── 2. CATCHY & USER-FRIENDLY MINIMALIST ANALYTICS CARD ───────────────────
+  Widget _buildCatchyMinimalistAnalyticsCard(bool isDesktop) {
+    final totalStudents = controller.listStudent.length;
+    int submitted = 0;
+    int passed = 0;
+    int failed = 0;
+    int needValidate = 0;
+    int working = 0;
+    int unattempted = 0;
+    final scores = <double>[];
+
+    for (final student in controller.listStudent) {
+      final results = controller.getStudentResults(student.id);
+      if (results.isEmpty) {
+        unattempted++;
+      } else {
+        final latest = results.first;
+        if (latest.status == QuizResultStatus.finish) {
+          submitted++;
+          scores.add(latest.markPercentage ?? 0.0);
+          if (latest.isValidated ?? false) {
+            if (latest.passingStatus == QuizResultPassingStatus.passed) {
+              passed++;
+            } else {
+              failed++;
+            }
+          } else {
+            needValidate++;
+          }
+        } else {
+          working++;
+        }
+      }
+    }
+
+    final avgScore = scores.isNotEmpty ? scores.reduce((a, b) => a + b) / scores.length : 0.0;
+    final completionRate = totalStudents > 0 ? (submitted / totalStudents) * 100.0 : 0.0;
+    final qStats = controller.computeQuestionStatistics();
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _scaffoldBg.withOpacity(0.2),
-        borderRadius: BorderRadius.circular(16),
+        color: _cardBg,
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: _borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header Student
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
+          if (isDesktop)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                CircleAvatar(
-                  radius: 14,
-                  backgroundColor: _primarySoft.withOpacity(0.1),
-                  child: Text(
-                    '$index',
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 10, color: _primarySoft),
+                Expanded(
+                  flex: 6,
+                  child: _buildDonutAndMetricStrip(
+                    totalStudents: totalStudents,
+                    passed: passed,
+                    failed: failed,
+                    needValidate: needValidate,
+                    working: working,
+                    unattempted: unattempted,
+                    avgScore: avgScore,
+                    completionRate: completionRate,
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(child: _tdStudent(student, studentResults.length)),
+                Container(
+                  width: 1,
+                  height: 86,
+                  margin: const EdgeInsets.symmetric(horizontal: 20),
+                  color: _borderColor,
+                ),
+                Expanded(
+                  flex: 4,
+                  child: _buildScoreDistributionHistogram(scores),
+                ),
               ],
-            ),
-          ),
-          Divider(height: 1, color: _borderColor),
-
-          // Attempts List / Unattempted state
-          if (studentResults.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Align(alignment: Alignment.centerLeft, child: _buildStatusBadge(null)),
             )
           else
-            ListView.separated(
-              shrinkWrap: true,
-              padding: EdgeInsets.zero, // Hapus inner padding dari listview
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: studentResults.length,
-              separatorBuilder: (_, __) => Divider(height: 1, color: _borderColor.withOpacity(0.5)),
-              itemBuilder: (context, i) {
-                final res = studentResults[i];
-                final attemptNumber = studentResults.length - i;
-
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  child: Row(
-                    children: [
-                      // Score, Status, Details
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                if (studentResults.length > 1) ...[
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(color: _textSub.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
-                                    child: Text(
-                                      'ATTEMPT $attemptNumber',
-                                      style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: _textSub),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                ],
-                                _buildStatusBadge(res),
-                                const SizedBox(width: 8),
-                                _buildMarkBadge(res.markPercentage),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            Row(
-                              children: [
-                                Icon(Remix.time_line, size: 12, color: _textSub),
-                                const SizedBox(width: 4),
-                                Text(
-                                  res.startAt != null ? AppHelper.dateFormat(timestamp: res.startAt, format: 'dd MMM, HH:mm') : '-',
-                                  style: TextStyle(fontSize: 11, color: _textSub, fontWeight: FontWeight.w500),
-                                ),
-                                const SizedBox(width: 12),
-                                Icon(Remix.timer_line, size: 12, color: _textSub),
-                                const SizedBox(width: 4),
-                                Text(
-                                  res.timeSpent != null ? '${(res.timeSpent! / 60).toStringAsFixed(0)}m' : '-',
-                                  style: TextStyle(fontSize: 11, color: _textSub, fontWeight: FontWeight.w500),
-                                ),
-                                if (res.suspiciousAttempted != null && res.suspiciousAttempted! > 0) ...[
-                                  const SizedBox(width: 12),
-                                  Icon(Remix.error_warning_line, size: 12, color: _orangeSoft),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    '${res.suspiciousAttempted} Flags',
-                                    style: TextStyle(fontSize: 11, color: _orangeSoft, fontWeight: FontWeight.w500),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      // Actions
-                      _buildActionMenu(res, student),
-                    ],
-                  ),
-                );
-              },
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildDonutAndMetricStrip(
+                  totalStudents: totalStudents,
+                  passed: passed,
+                  failed: failed,
+                  needValidate: needValidate,
+                  working: working,
+                  unattempted: unattempted,
+                  avgScore: avgScore,
+                  completionRate: completionRate,
+                ),
+                const SizedBox(height: 14),
+                Divider(height: 1, color: _borderColor),
+                const SizedBox(height: 12),
+                _buildScoreDistributionHistogram(scores),
+              ],
             ),
+
+          if (qStats.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Divider(height: 1, color: _borderColor),
+            const SizedBox(height: 10),
+            _buildSubtleQuestionInsightRow(qStats),
+          ],
         ],
       ),
     );
   }
 
-  // ── HANDLERS ─────────────────────────────────────────────────────────────
-  void _handleAction(String value, QuizResultModel result, UserModel student) async {
+  Widget _buildDonutAndMetricStrip({
+    required int totalStudents,
+    required int passed,
+    required int failed,
+    required int needValidate,
+    required int working,
+    required int unattempted,
+    required double avgScore,
+    required double completionRate,
+  }) {
+    final safeTotal = math.max(1, totalStudents);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            SizedBox(
+              width: 68,
+              height: 68,
+              child: CustomPaint(
+                painter: _QuizDonutChartPainter(
+                  segments: [
+                    MapEntry(passed / safeTotal, _emeraldSoft),
+                    MapEntry(failed / safeTotal, _roseSoft),
+                    MapEntry(needValidate / safeTotal, _orangeSoft),
+                    MapEntry(working / safeTotal, _blueSoft),
+                    MapEntry(unattempted / safeTotal, _borderColor),
+                  ],
+                  bgTrackColor: _borderColor.withOpacity(0.5),
+                ),
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '${avgScore.toStringAsFixed(0)}%',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: _textMain,
+                        ),
+                      ),
+                      Text(
+                        'Rata-rata',
+                        style: TextStyle(
+                          fontSize: 8.5,
+                          color: _textSub,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Progres Kelas',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: _textMain,
+                        ),
+                      ),
+                      Text(
+                        '${completionRate.toStringAsFixed(0)}% Selesai',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: _primarySoft,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  // Multi-segment Class Status Bar
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: SizedBox(
+                      height: 6,
+                      child: Row(
+                        children: [
+                          if (passed > 0)
+                            Expanded(
+                              flex: passed,
+                              child: Container(color: _emeraldSoft),
+                            ),
+                          if (needValidate > 0)
+                            Expanded(
+                              flex: needValidate,
+                              child: Container(color: _orangeSoft),
+                            ),
+                          if (failed > 0)
+                            Expanded(
+                              flex: failed,
+                              child: Container(color: _roseSoft),
+                            ),
+                          if (working > 0)
+                            Expanded(
+                              flex: working,
+                              child: Container(color: _blueSoft),
+                            ),
+                          if (unattempted > 0 || totalStudents == 0)
+                            Expanded(
+                              flex: math.max(1, unattempted),
+                              child: Container(color: _borderColor.withOpacity(0.7)),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 6,
+                    children: [
+                      _buildLegendStatItem('Lulus', passed, _emeraldSoft, 'Passed'),
+                      _buildLegendStatItem('Gagal', failed, _roseSoft, 'Failed'),
+                      if (needValidate > 0)
+                        _buildLegendStatItem(
+                          'Validasi',
+                          needValidate,
+                          _orangeSoft,
+                          'Validate',
+                        ),
+                      _buildLegendStatItem('Mengerjakan', working, _blueSoft, 'Working'),
+                      _buildLegendStatItem(
+                        'Belum',
+                        unattempted,
+                        _textSub,
+                        'Unattempted',
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLegendStatItem(
+    String label,
+    int count,
+    Color color,
+    String filterKey,
+  ) {
+    final isSelected = controller.selectedFilter.value == filterKey;
+    return InkWell(
+      onTap: () {
+        controller.setFilter(isSelected ? 'All' : filterKey);
+      },
+      borderRadius: BorderRadius.circular(6),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            '$label ',
+            style: TextStyle(
+              fontSize: 11,
+              color: isSelected ? _textMain : _textSub,
+              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+            ),
+          ),
+          Text(
+            '$count',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: _textMain,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildScoreDistributionHistogram(List<double> scores) {
+    final buckets = [
+      {'label': '86–100', 'count': scores.where((s) => s >= 86).length},
+      {
+        'label': '71–85',
+        'count': scores.where((s) => s >= 71 && s < 86).length,
+      },
+      {
+        'label': '56–70',
+        'count': scores.where((s) => s >= 56 && s < 71).length,
+      },
+      {'label': '≤ 55', 'count': scores.where((s) => s < 56).length},
+    ];
+
+    final maxCount = math.max(
+      1,
+      buckets.map((b) => b['count'] as int).fold<int>(0, math.max),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Sebaran Nilai',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: _textSub,
+          ),
+        ),
+        const SizedBox(height: 6),
+        ...buckets.map((b) {
+          final cnt = b['count'] as int;
+          final ratio = (cnt / maxCount).clamp(0.0, 1.0);
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 5),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 44,
+                  child: Text(
+                    b['label'] as String,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      color: _textSub,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: LinearProgressIndicator(
+                      value: ratio,
+                      minHeight: 5,
+                      backgroundColor: _borderColor.withOpacity(0.5),
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        _primarySoft.withOpacity(0.75),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 22,
+                  child: Text(
+                    '$cnt',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: _textMain,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  Widget _buildSubtleQuestionInsightRow(List<QuizQuestionStatItem> qStats) {
+    final easyCnt = qStats.where((q) => q.difficultyLabel == 'Mudah').length;
+    final medCnt = qStats.where((q) => q.difficultyLabel == 'Sedang').length;
+    final hardCnt = qStats.where((q) => q.difficultyLabel == 'Sulit').length;
+
+    return InkWell(
+      onTap: _openQuestionStatisticsScreen,
+      borderRadius: BorderRadius.circular(6),
+      child: Row(
+        children: [
+          Icon(Remix.bar_chart_grouped_line, size: 14, color: _primarySoft),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              'Analisis ${qStats.length} Butir Soal:  $easyCnt Mudah  •  $medCnt Sedang  •  $hardCnt Sulit',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                color: _textSub,
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            'Lihat Analisis Soal',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: _primarySoft,
+            ),
+          ),
+          Icon(Remix.arrow_right_s_line, size: 14, color: _primarySoft),
+        ],
+      ),
+    );
+  }
+
+  // ── 3. FILTER CHIPS, SEARCH & SORT TOOLBAR ────────────────────────────────
+  Widget _buildFilterAndSearchToolbar(bool isDesktop) {
+    final filterItems = [
+      {'key': 'All', 'label': 'Semua'},
+      {'key': 'Submitted', 'label': 'Selesai'},
+      {'key': 'Passed', 'label': 'Lulus'},
+      {'key': 'Failed', 'label': 'Gagal'},
+      {'key': 'Validate', 'label': 'Validasi'},
+      {'key': 'Working', 'label': 'Mengerjakan'},
+      {'key': 'Unattempted', 'label': 'Belum Mulai'},
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: SizedBox(
+                height: 36,
+                child: TextField(
+                  controller: _searchController,
+                  onChanged: controller.setSearchQuery,
+                  style: TextStyle(fontSize: 12, color: _textMain),
+                  decoration: InputDecoration(
+                    hintText: 'Cari nama siswa...',
+                    hintStyle: TextStyle(fontSize: 12, color: _textSub),
+                    prefixIcon: Icon(Remix.search_line, size: 15, color: _textSub),
+                    suffixIcon: Obx(
+                      () => controller.searchQuery.value.isNotEmpty
+                          ? IconButton(
+                              icon: Icon(
+                                Remix.close_circle_fill,
+                                size: 15,
+                                color: _textSub,
+                              ),
+                              onPressed: () {
+                                _searchController.clear();
+                                controller.setSearchQuery('');
+                              },
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                    filled: true,
+                    fillColor: _cardBg,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide(color: _borderColor),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide(color: _borderColor),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide(color: _primarySoft),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            _buildSortDropdown(),
+          ],
+        ),
+        const SizedBox(height: 10),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          child: Obx(
+            () => Row(
+              children: filterItems.map((f) {
+                final key = f['key']!;
+                final selected = controller.selectedFilter.value == key;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(
+                    label: Text(
+                      f['label']!,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                        color: selected ? Colors.white : _textSub,
+                      ),
+                    ),
+                    selected: selected,
+                    selectedColor: _primarySoft,
+                    backgroundColor: _cardBg,
+                    side: BorderSide(
+                      color: selected ? _primarySoft : _borderColor,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) => controller.setFilter(key),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSortDropdown() {
+    return Obx(
+      () => Container(
+        height: 36,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: _cardBg,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: _borderColor),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DropdownButtonHideUnderline(
+              child: DropdownButton<ResultSortBy>(
+                value: controller.sortBy.value,
+                dropdownColor: _cardBg,
+                icon: const SizedBox.shrink(),
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w500,
+                  color: _textMain,
+                ),
+                onChanged: (val) {
+                  if (val != null) controller.toggleSort(val);
+                },
+                items: ResultSortBy.values.map((s) {
+                  return DropdownMenuItem(
+                    value: s,
+                    child: Text(resultSortByToString(s) ?? ''),
+                  );
+                }).toList(),
+              ),
+            ),
+            const SizedBox(width: 4),
+            InkWell(
+              onTap: () => controller.toggleSort(controller.sortBy.value),
+              child: Icon(
+                controller.sortAscending.value ? Remix.sort_asc : Remix.sort_desc,
+                size: 15,
+                color: _textSub,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── 4. MINIMALIST STUDENT CARD WITH WORK PROGRESS INDICATOR ───────────────
+  Widget _buildMinimalStudentCard(UserModel student, int orderNumber) {
+    final studentResults = controller.getStudentResults(student.id);
+    final latestResult = studentResults.isNotEmpty ? studentResults.first : null;
+
+    String statusText = 'Belum mulai';
+    Color statusColor = _textSub.withOpacity(0.5);
+
+    if (latestResult != null) {
+      if (latestResult.status == QuizResultStatus.finish) {
+        if (latestResult.isValidated ?? false) {
+          if (latestResult.passingStatus == QuizResultPassingStatus.passed) {
+            statusText = 'Lulus';
+            statusColor = _emeraldSoft;
+          } else {
+            statusText = 'Gagal';
+            statusColor = _roseSoft;
+          }
+        } else {
+          statusText = 'Perlu validasi';
+          statusColor = _orangeSoft;
+        }
+      } else {
+        statusText = 'Mengerjakan';
+        statusColor = _blueSoft;
+      }
+    }
+
+    final totalQuestions = latestResult?.questions?.length ?? controller.listQuestions.length;
+    final answeredCount = latestResult?.answers?.length ?? 0;
+    final progressRatio = totalQuestions > 0 ? (answeredCount / totalQuestions).clamp(0.0, 1.0) : 0.0;
+    final scorePct = latestResult?.markPercentage ?? 0.0;
+    final suspiciousFlags = latestResult?.suspiciousAttempted ?? 0;
+
+    final metaParts = <String>[];
+    if (latestResult != null) {
+      if (studentResults.length > 1) {
+        metaParts.add('${studentResults.length}x attempt');
+      }
+      if (latestResult.timeSpent != null) {
+        metaParts.add('${(latestResult.timeSpent! / 60).toStringAsFixed(0)}m');
+      }
+      if (latestResult.startAt != null) {
+        metaParts.add(
+          AppHelper.dateFormat(
+            timestamp: latestResult.startAt,
+            format: 'dd MMM, HH:mm',
+          ),
+        );
+      }
+    } else {
+      metaParts.add('Belum memulai kuis');
+    }
+
+    return InkWell(
+      onTap: () {
+        if (studentResults.isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                '${student.name ?? "Siswa"} belum memulai kuis ini.',
+              ),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+          return;
+        }
+        _showStudentActionBottomSheet(student, studentResults);
+      },
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: _cardBg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: _borderColor),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                // Minimalist Number / Avatar
+                CircleAvatar(
+                  radius: 16,
+                  backgroundColor: _scaffoldBg,
+                  backgroundImage: (student.image != null && student.image!.isNotEmpty) ? NetworkImage(student.image!) : null,
+                  child: (student.image == null || student.image!.isEmpty)
+                      ? Text(
+                          '$orderNumber',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            color: _textSub,
+                          ),
+                        )
+                      : null,
+                ),
+                const SizedBox(width: 12),
+
+                // Student Name & Compact Metadata Line
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              student.name ?? 'Siswa',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: _textMain,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: statusColor,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            statusText,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                              color: _textSub,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              metaParts.join('  •  '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: _textSub,
+                              ),
+                            ),
+                          ),
+                          if (suspiciousFlags > 0) ...[
+                            const SizedBox(width: 6),
+                            Text(
+                              '• $suspiciousFlags flag',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w500,
+                                color: _orangeSoft,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(width: 12),
+
+                // Right Side: Clean Score & Subtle Menu Icon
+                if (latestResult != null) ...[
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        '${scorePct.toStringAsFixed(0)}%',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: _textMain,
+                        ),
+                      ),
+                      Text(
+                        '${(latestResult.totalMark ?? 0).toStringAsFixed(1)}/${(latestResult.maxMark ?? 0).toStringAsFixed(0)}',
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: _textSub,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(Remix.more_2_line, size: 16, color: _textSub),
+                ] else
+                  Text(
+                    '-',
+                    style: TextStyle(fontSize: 12, color: _textSub),
+                  ),
+              ],
+            ),
+
+            // Sleek, Minimalist Work Progress Indicator Row
+            if (latestResult != null || totalQuestions > 0) ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(3),
+                      child: LinearProgressIndicator(
+                        value: progressRatio,
+                        minHeight: 4,
+                        backgroundColor: _borderColor.withOpacity(0.55),
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          latestResult == null ? _borderColor : statusColor.withOpacity(0.85),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    '$answeredCount/${totalQuestions > 0 ? totalQuestions : answeredCount} soal (${(progressRatio * 100).toStringAsFixed(0)}%)',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w500,
+                      color: _textSub,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── 5. ACTION MENU BOTTOM SHEET ───────────────────────────────────────────
+  void _showStudentActionBottomSheet(
+    UserModel student,
+    List<QuizResultModel> attempts,
+  ) {
+    int selectedAttemptIdx = 0;
+
+    showModalBottomSheet(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final currentResult = attempts[selectedAttemptIdx];
+            final attemptNum = attempts.length - selectedAttemptIdx;
+            final score = currentResult.markPercentage ?? 0.0;
+
+            return Container(
+              constraints: const BoxConstraints(maxWidth: 480),
+              decoration: BoxDecoration(
+                color: _cardBg,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+                border: Border.all(color: _borderColor),
+              ),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 36,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: _borderColor,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 18,
+                          backgroundColor: _scaffoldBg,
+                          backgroundImage: (student.image != null && student.image!.isNotEmpty) ? NetworkImage(student.image!) : null,
+                          child: (student.image == null || student.image!.isEmpty)
+                              ? Text(
+                                  AppHelper.getInitials(student.name ?? 'S'),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: _textMain,
+                                  ),
+                                )
+                              : null,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                student.name ?? 'Siswa',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: _textMain,
+                                ),
+                              ),
+                              Text(
+                                'Attempt #$attemptNum • Skor ${score.toStringAsFixed(1)}% (${(currentResult.totalMark ?? 0).toStringAsFixed(1)}/${(currentResult.maxMark ?? 0).toStringAsFixed(1)})',
+                                style: TextStyle(fontSize: 11.5, color: _textSub),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.pop(sheetCtx),
+                          icon: Icon(
+                            Remix.close_line,
+                            size: 18,
+                            color: _textSub,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (attempts.length > 1) ...[
+                      const SizedBox(height: 12),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: List.generate(attempts.length, (i) {
+                            final att = attempts[i];
+                            final no = attempts.length - i;
+                            final isSel = i == selectedAttemptIdx;
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: ChoiceChip(
+                                label: Text(
+                                  'Attempt #$no (${(att.markPercentage ?? 0).toStringAsFixed(0)}%)',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w500,
+                                    color: isSel ? Colors.white : _textMain,
+                                  ),
+                                ),
+                                selected: isSel,
+                                selectedColor: _primarySoft,
+                                backgroundColor: _scaffoldBg,
+                                visualDensity: VisualDensity.compact,
+                                onSelected: (_) => setSheetState(() => selectedAttemptIdx = i),
+                              ),
+                            );
+                          }),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 14),
+                    Divider(height: 1, color: _borderColor),
+                    const SizedBox(height: 10),
+                    _buildBottomSheetActionTile(
+                      icon: Remix.edit_box_line,
+                      color: _primarySoft,
+                      title: 'Validasi & Nilai Jawaban',
+                      subtitle: 'Periksa jawaban siswa dan beri nilai esai',
+                      onTap: () {
+                        Navigator.pop(sheetCtx);
+                        _handleAction('validate', currentResult, student);
+                      },
+                    ),
+                    _buildBottomSheetActionTile(
+                      icon: Remix.pie_chart_box_line,
+                      color: _emeraldSoft,
+                      title: 'Statistik Jawaban Siswa',
+                      subtitle: 'Lihat rincian ketepatan per butir soal',
+                      onTap: () {
+                        Navigator.pop(sheetCtx);
+                        _handleAction('statistic', currentResult, student);
+                      },
+                    ),
+                    _buildBottomSheetActionTile(
+                      icon: Remix.information_line,
+                      color: _blueSoft,
+                      title: 'Detail Waktu & Flag',
+                      subtitle: 'Ringkasan waktu pengerjaan dan jumlah flag',
+                      onTap: () {
+                        Navigator.pop(sheetCtx);
+                        _handleAction('details', currentResult, student);
+                      },
+                    ),
+                    _buildBottomSheetActionTile(
+                      icon: Remix.delete_bin_6_line,
+                      color: _roseSoft,
+                      title: 'Reset Percobaan',
+                      subtitle: 'Hapus data percobaan #$attemptNum',
+                      onTap: () {
+                        Navigator.pop(sheetCtx);
+                        _handleAction('reset', currentResult, student);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildBottomSheetActionTile({
+    required IconData icon,
+    required Color color,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: _scaffoldBg.withOpacity(0.5),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: _borderColor),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 18, color: color),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: _textMain,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      style: TextStyle(fontSize: 11, color: _textSub),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Remix.arrow_right_s_line, size: 16, color: _textSub),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ── 6. EXPORT OPTIONS BOTTOM SHEET (ROOT NAVIGATOR = TRUE) ────────────────
+  void _showExportOptionsBottomSheet() {
+    showModalBottomSheet(
+      context: context,
+      useRootNavigator: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) {
+        return Container(
+          constraints: const BoxConstraints(maxWidth: 460),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          decoration: BoxDecoration(
+            color: _cardBg,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+            border: Border.all(color: _borderColor),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: _borderColor,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Export Laporan Kuis',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: _textMain,
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.pop(sheetCtx),
+                      icon: Icon(Remix.close_line, size: 18, color: _textSub),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                _buildBottomSheetActionTile(
+                  icon: Remix.ri_file_pdf_2_line,
+                  color: _roseSoft,
+                  title: 'Export PDF',
+                  subtitle: 'Ringkasan grafik vektor, analisis butir soal, dan tabel nilai siswa',
+                  onTap: () {
+                    Navigator.pop(sheetCtx);
+                    controller.exportToPdf(context: context);
+                  },
+                ),
+                _buildBottomSheetActionTile(
+                  icon: Remix.file_excel_2_line,
+                  color: _emeraldSoft,
+                  title: 'Export Excel (.xlsx)',
+                  subtitle: 'Sheet 1: Rekap Nilai Siswa • Sheet 2: Analisis Butir Soal',
+                  onTap: () {
+                    Navigator.pop(sheetCtx);
+                    controller.exportToExcel(context: context);
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  // ── 7. HANDLERS & MODALS ──────────────────────────────────────────────────
+  void _handleAction(
+    String value,
+    QuizResultModel result,
+    UserModel student,
+  ) async {
     switch (value) {
       case 'details':
         AppModal.show(
           context: context,
-          builder: (context) => _buildDetailModal(result),
+          builder: (context) => _buildDetailModal(result, student),
         );
         break;
       case 'statistic':
@@ -973,59 +1447,94 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
     }
   }
 
-  Widget _buildDetailModal(QuizResultModel result) {
+  Widget _buildDetailModal(QuizResultModel result, UserModel student) {
     final score = result.markPercentage ?? 0;
     final isPassed = result.passingStatus == QuizResultPassingStatus.passed;
     final color = isPassed ? _emeraldSoft : _roseSoft;
 
     return Container(
       width: double.infinity,
-      constraints: const BoxConstraints(maxWidth: 400),
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(color: _cardBg, borderRadius: BorderRadius.circular(24)),
+      constraints: const BoxConstraints(maxWidth: 380),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: _cardBg,
+        borderRadius: BorderRadius.circular(20),
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(shape: BoxShape.circle, color: color.withOpacity(0.1)),
-            child: Text(
-              score.toStringAsFixed(0),
-              style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: color),
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  student.name ?? 'Detail Percobaan',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: _textMain,
+                  ),
+                ),
+              ),
+              IconButton(
+                onPressed: () => Navigator.pop(context),
+                icon: Icon(Remix.close_line, color: _textSub, size: 18),
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
           Text(
-            isPassed ? "PASSED" : "FAILED",
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: color),
+            '${score.toStringAsFixed(0)}%',
+            style: TextStyle(
+              fontSize: 28,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
           ),
-          const SizedBox(height: 24),
-          Divider(color: _borderColor),
+          const SizedBox(height: 4),
+          Text(
+            isPassed ? 'Lulus' : 'Belum Lulus',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
           const SizedBox(height: 16),
-
-          _buildInfoRow("Total Mark", "${(result.totalMark ?? 0).toStringAsFixed(1)} / ${(result.maxMark ?? 0).toStringAsFixed(1)}"),
-          _buildInfoRow("Time Spent", AppHelper.formatCountDown(result.timeSpent ?? 0)),
-          _buildInfoRow("Start Time", AppHelper.dateFormat(timestamp: result.startAt, format: 'dd MMM yyyy, HH:mm')),
-          if (result.finishAt != null) _buildInfoRow(AppHelper.translate("finish_time"), AppHelper.dateFormat(timestamp: result.finishAt, format: 'dd MMM yyyy, HH:mm')),
-          _buildInfoRow("Questions", "${result.answers?.length ?? 0} answered"),
-          _buildInfoRow("Suspicious", "${result.suspiciousAttempted ?? 0} flags"),
-
-          const SizedBox(height: 24),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: () => Navigator.pop(context),
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                backgroundColor: _primarySoft,
-                elevation: 0,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              child: Text(
-                AppHelper.translate("close_en"),
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+          Divider(color: _borderColor),
+          const SizedBox(height: 12),
+          _buildInfoRow(
+            'Total Poin',
+            '${(result.totalMark ?? 0).toStringAsFixed(1)} / ${(result.maxMark ?? 0).toStringAsFixed(1)}',
+          ),
+          _buildInfoRow(
+            'Durasi',
+            AppHelper.formatCountDown(result.timeSpent ?? 0),
+          ),
+          _buildInfoRow(
+            'Waktu Mulai',
+            AppHelper.dateFormat(
+              timestamp: result.startAt,
+              format: 'dd MMM yyyy, HH:mm',
+            ),
+          ),
+          if (result.finishAt != null)
+            _buildInfoRow(
+              AppHelper.translate('finish_time'),
+              AppHelper.dateFormat(
+                timestamp: result.finishAt,
+                format: 'dd MMM yyyy, HH:mm',
               ),
             ),
+          _buildInfoRow(
+            'Terjawab',
+            '${result.answers?.length ?? 0} / ${result.questions?.length ?? 0} soal',
+          ),
+          _buildInfoRow(
+            'Flag',
+            '${result.suspiciousAttempted ?? 0}',
           ),
         ],
       ),
@@ -1034,31 +1543,94 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
 
   Widget _buildInfoRow(String label, String value) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12.0),
+      padding: const EdgeInsets.only(bottom: 8.0),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label, style: TextStyle(color: _textSub, fontSize: 12)),
           Text(
             value,
-            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: _textMain),
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 12,
+              color: _textMain,
+            ),
           ),
         ],
       ),
     );
   }
+
+  Widget _buildEmptyStudentState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(40),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Remix.user_search_line, size: 38, color: _textSub),
+            const SizedBox(height: 10),
+            Text(
+              'Tidak ada siswa yang cocok',
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: _textMain,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Coba ubah filter status atau kata kunci pencarian.',
+              style: TextStyle(fontSize: 11.5, color: _textSub),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
-class _StickyTableHeaderDelegate extends SliverPersistentHeaderDelegate {
-  final Widget child;
-  final double height;
-  _StickyTableHeaderDelegate({required this.child, this.height = 48.0});
+class _QuizDonutChartPainter extends CustomPainter {
+  final List<MapEntry<double, Color>> segments;
+  final Color bgTrackColor;
+
+  _QuizDonutChartPainter({
+    required this.segments,
+    required this.bgTrackColor,
+  });
+
   @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) => SizedBox.expand(child: child);
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = math.min(size.width, size.height) / 2 - 5;
+    const strokeW = 7.5;
+
+    final trackPaint = Paint()
+      ..color = bgTrackColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeW;
+    canvas.drawCircle(center, radius, trackPaint);
+
+    double startAngle = -math.pi / 2;
+    for (final seg in segments) {
+      if (seg.key <= 0.001) continue;
+      final sweep = seg.key.clamp(0.0, 1.0) * 2 * math.pi;
+      final paint = Paint()
+        ..color = seg.value
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeW
+        ..strokeCap = StrokeCap.butt;
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: radius),
+        startAngle,
+        sweep,
+        false,
+        paint,
+      );
+      startAngle += sweep;
+    }
+  }
+
   @override
-  double get maxExtent => height;
-  @override
-  double get minExtent => height;
-  @override
-  bool shouldRebuild(covariant _StickyTableHeaderDelegate oldDelegate) => oldDelegate.child != child || oldDelegate.height != height;
+  bool shouldRepaint(covariant _QuizDonutChartPainter oldDelegate) => true;
 }

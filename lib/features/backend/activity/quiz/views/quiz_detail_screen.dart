@@ -1,18 +1,18 @@
+import 'dart:math' as math;
+
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/config/themes/app_theme.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/features/backend/activity/quiz/views/quiz_management_screen.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/activity/quiz_result_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
-import 'package:skulhub/utils/helpers/app_helper.dart'; // Import app_helper.dart dipertahankan
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
 import '../controllers/quiz_detail_controller.dart';
@@ -35,16 +35,20 @@ class QuizDetailScreen extends StatefulWidget {
 
 class _QuizDetailScreenState extends State<QuizDetailScreen> {
   late final QuizDetailController controller;
-  final ScrollController _scrollController = ScrollController();
-  final ValueNotifier<bool> _showTitleInAppBar = ValueNotifier<bool>(false);
 
-  // --- Design Variables (Senada dengan StudyProgram) ---
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
-  Color get _cardBg => Theme.of(context).cardColor;
-  Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
-  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.05) : Theme.of(context).dividerColor.withOpacity(0.08);
-  Color get _textMain => Theme.of(context).colorScheme.onSurface;
-  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
+  Color get _scaffoldBg => _isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
+  Color get _cardBg => _isDark ? const Color(0xFF1E293B) : Colors.white;
+  Color get _borderColor => _isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+  Color get _textMain => _isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+  Color get _textSub => _isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+
+  Color get _indigo => const Color(0xFF6366F1);
+  Color get _emerald => const Color(0xFF10B981);
+  Color get _rose => const Color(0xFFF43F5E);
+  Color get _amber => const Color(0xFFF59E0B);
+  Color get _blue => const Color(0xFF3B82F6);
+  Color get _slate => const Color(0xFF94A3B8);
 
   @override
   void initState() {
@@ -58,382 +62,315 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
       ),
       tag: widget.activity.id,
     );
-    _scrollController.addListener(_onScroll);
-  }
-
-  void _onScroll() {
-    _showTitleInAppBar.value = _scrollController.offset > 50;
-  }
-
-  String _formatTimestamp(Timestamp? timestamp) {
-    if (timestamp == null) return 'N/A';
-    final dateTime = timestamp.toDate();
-    return DateFormat('dd MMM yyyy, hh:mm a').format(dateTime);
-  }
-
-  // --- BOTTOM SHEET DETAILS ---
-  void _showResultDetails(BuildContext context, QuizResultModel result) {
-    bool isPassed = result.passingStatus == QuizResultPassingStatus.passed;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => Container(
-        decoration: BoxDecoration(
-          color: _scaffoldBg,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Handle Bar
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Theme.of(context).dividerColor.withOpacity(0.2),
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            Text(
-              AppHelper.translate("attempt_details"),
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _textMain),
-            ),
-            const SizedBox(height: 24),
-
-            // Score Summary Card
-            if (result.isValidated ?? false)
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: _cardBg,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: _borderColor),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(AppHelper.translate("total_score"), style: TextStyle(fontSize: 11, color: _textSub)),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${result.totalMark?.toStringAsFixed(1) ?? 0} / ${result.maxMark?.toStringAsFixed(1) ?? 0}',
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _textMain),
-                        ),
-                      ],
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: (isPassed ? AppTheme.green : AppTheme.red).withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(30),
-                      ),
-                      child: Text(
-                        '${result.markPercentage?.toStringAsFixed(0)}%',
-                        style: TextStyle(
-                          color: isPassed ? AppTheme.green : AppTheme.red,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 16,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            const SizedBox(height: 24),
-
-            // Details List
-            _buildDetailRow(context, EvaIcons.calendarOutline, AppHelper.translate("started"), _formatTimestamp(result.startAt)),
-            Divider(height: 24, color: _borderColor),
-            _buildDetailRow(context, EvaIcons.flagOutline, AppHelper.translate("finished"), result.finishAt != null ? _formatTimestamp(result.finishAt) : AppHelper.translate("in_progress")),
-            Divider(height: 24, color: _borderColor),
-            _buildDetailRow(context, EvaIcons.clockOutline, AppHelper.translate("status"), (result.status?.name ?? AppHelper.translate("unknown")).toUpperCase()),
-
-            const SizedBox(height: 32),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () => context.pop(),
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  elevation: 0,
-                ),
-                child: Text(
-                  AppHelper.translate("close"),
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDetailRow(BuildContext context, IconData icon, String label, String value) {
-    return Row(
-      children: [
-        Icon(icon, size: 18, color: _textSub),
-        const SizedBox(width: 12),
-        Text(
-          label,
-          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _textMain),
-        ),
-        const Spacer(),
-        Text(value, style: TextStyle(fontSize: 11, color: _textSub)),
-      ],
-    );
   }
 
   @override
   void dispose() {
     Get.delete<QuizDetailController>(tag: widget.activity.id);
-    _scrollController.removeListener(_onScroll);
-    _scrollController.dispose();
-    _showTitleInAppBar.dispose();
     super.dispose();
   }
 
-  PreferredSizeWidget _buildCompactAppBar() {
-    return AppBar(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      scrolledUnderElevation: 0,
-      centerTitle: true,
-      iconTheme: IconThemeData(color: _textMain),
-      leading: IconButton(
-        onPressed: () => context.pop(),
-        icon: const Icon(EvaIcons.arrowBack, size: 22),
-      ),
-      title: ValueListenableBuilder<bool>(
-        valueListenable: _showTitleInAppBar,
-        builder: (context, showTitle, _) {
-          return AnimatedOpacity(
-            opacity: showTitle ? 1.0 : 0.0,
-            duration: const Duration(milliseconds: 200),
-            child: Text(
-              widget.activity.title.toUpperCase(),
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textSub, letterSpacing: 1.2),
-            ),
-          );
-        },
-      ),
-    );
+  String _formatTimestamp(
+    Timestamp? timestamp, {
+    String pattern = 'dd MMM yyyy, HH:mm',
+  }) {
+    if (timestamp == null) return '-';
+    return DateFormat(pattern).format(timestamp.toDate());
   }
 
   @override
   Widget build(BuildContext context) {
     final isDesktop = ResponsiveBuilder.isDesktop(context);
-    final double hPadding = isDesktop ? 32.0 : 16.0;
 
     return Scaffold(
       backgroundColor: _scaffoldBg,
-      appBar: _buildCompactAppBar(),
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1000),
-          child: Container(
-            height: double.infinity,
-            margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
-            decoration: BoxDecoration(
-              color: _cardBg,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-              boxShadow: [
-                if (isDesktop && !_isDark)
-                  BoxShadow(
-                    color: Theme.of(context).primaryColor.withOpacity(0.08),
-                    blurRadius: 40,
-                    spreadRadius: -5,
-                    offset: const Offset(0, 10),
+      appBar: _buildMinimalAppBar(),
+      body: Obx(() {
+        if (controller.isFetchingQuizResults.value && controller.quizResults.isEmpty) {
+          return const Center(child: LoadingAnimationWidget());
+        }
+
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1000),
+            child: CustomScrollView(
+              physics: const BouncingScrollPhysics(),
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+                  sliver: SliverList(
+                    delegate: SliverChildListDelegate([
+                      // 1. Quiz Overview, Schedule & Spec Strip Card
+                      _buildQuizOverviewCard(isDesktop),
+                      const SizedBox(height: 14),
+
+                      // 2. Clean, Spacious Modern Graph Card
+                      if (controller.isStudent) _buildStudentPerformanceGraphCard() else if (controller.isTeacherOrAdmin) _buildTeacherClassSnapshotGraphCard(),
+
+                      // 3. Quiz Instructions (if present)
+                      if (widget.activity.quizInstruction != null && widget.activity.quizInstruction!.trim().isNotEmpty) ...[
+                        const SizedBox(height: 14),
+                        _buildInstructionsCard(),
+                      ],
+
+                      const SizedBox(height: 18),
+
+                      // 4. Primary Action Button & Attempt History
+                      if (controller.isStudent) ...[
+                        _buildStudentPrimaryAction(),
+                        if (controller.quizResults.isNotEmpty) ...[
+                          const SizedBox(height: 22),
+                          _buildStudentAttemptHistoryList(),
+                        ],
+                      ] else if (controller.isTeacherOrAdmin) ...[
+                        _buildTeacherManageButton(),
+                      ],
+                    ]),
                   ),
+                ),
               ],
-              border: Border.all(color: _borderColor, width: 1),
-            ),
-            child: ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-              child: CustomScrollView(
-                controller: _scrollController,
-                physics: const BouncingScrollPhysics(),
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: hPadding,
-                        vertical: 24,
-                      ),
-                      child: Obx(() {
-                        if (controller.isLoading.value && controller.isFetchingQuizResults.value) {
-                          return const SizedBox(height: 300, child: LoadingAnimationWidget());
-                        }
-
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // 1. Header Section
-                            _buildHeaderSection(context),
-                            const SizedBox(height: 24),
-
-                            // 2. Timeline (Dates)
-                            _buildTimelineSection(context),
-                            const SizedBox(height: 16),
-
-                            // 3. Stats Grid
-                            _buildStatsGrid(context),
-                            const SizedBox(height: 16),
-
-                            // 4. Instructions
-                            if (widget.activity.quizInstruction != null && widget.activity.quizInstruction!.isNotEmpty) _buildInstructionsSection(context),
-
-                            const SizedBox(height: 32),
-
-                            // 5. Action Buttons & History
-                            if (controller.user.value?.role == 'student') ...[
-                              _buildStudentStartButton(context),
-                              const SizedBox(height: 32),
-                              _buildQuizHistory(context),
-                            ] else if (controller.user.value?.role == 'admin' || controller.user.value?.role == 'teacher')
-                              _buildTeacherActions(context),
-
-                            const SizedBox(height: 40),
-                          ],
-                        );
-                      }),
-                    ),
-                  ),
-                ],
-              ),
             ),
           ),
+        );
+      }),
+    );
+  }
+
+  // ── 1. MINIMALIST APP BAR ─────────────────────────────────────────────────
+  PreferredSizeWidget _buildMinimalAppBar() {
+    String scheduleLabel = 'Terjadwal';
+    Color scheduleColor = _slate;
+
+    if (controller.isScheduleActive) {
+      scheduleLabel = 'Berlangsung';
+      scheduleColor = _emerald;
+    } else if (controller.isScheduleUpcoming) {
+      scheduleLabel = 'Belum Mulai';
+      scheduleColor = _amber;
+    } else if (controller.isScheduleEnded) {
+      scheduleLabel = 'Berakhir';
+      scheduleColor = _rose;
+    }
+
+    return AppBar(
+      backgroundColor: _cardBg,
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
+      leading: IconButton(
+        onPressed: () => context.pop(),
+        icon: Icon(Remix.arrow_left_line, color: _textMain, size: 20),
+      ),
+      titleSpacing: 0,
+      title: Text(
+        AppHelper.translate('quiz_activity').toTitleCase(),
+        style: TextStyle(
+          color: _textMain,
+          fontWeight: FontWeight.w600,
+          fontSize: 15,
         ),
       ),
-    );
-  }
-
-  // --- WIDGET HELPERS ---
-
-  Widget _buildSoftCard({
-    required BuildContext context,
-    required Widget child,
-    EdgeInsetsGeometry? padding,
-  }) {
-    return Container(
-      padding: padding ?? const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: _isDark ? const Color(0xFF1E1E1E) : _cardBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _borderColor),
-        boxShadow: [
-          if (!_isDark)
-            BoxShadow(
-              color: Colors.black.withOpacity(0.02),
-              blurRadius: 15,
-              offset: const Offset(0, 4),
-            ),
-        ],
-      ),
-      child: child,
-    );
-  }
-
-  Widget _buildHeaderSection(BuildContext context) {
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: AppTheme.blue.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(30),
-            border: Border.all(color: AppTheme.blue.withOpacity(0.2)),
-          ),
+      actions: [
+        Padding(
+          padding: const EdgeInsets.only(right: 16),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(EvaIcons.edit2Outline, size: 12, color: AppTheme.blue),
+              Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(
+                  color: scheduleColor,
+                  shape: BoxShape.circle,
+                ),
+              ),
               const SizedBox(width: 6),
               Text(
-                AppHelper.translate("quiz_activity").toUpperCase(),
+                scheduleLabel,
                 style: TextStyle(
-                  color: AppTheme.blue,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.2,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: scheduleColor,
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        Text(
-          widget.activity.title,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 18,
-            color: _textMain,
-            letterSpacing: -0.2,
-            height: 1.2,
-          ),
-        ),
-        if (widget.activity.briefDescription != null && widget.activity.briefDescription!.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Text(
-              widget.activity.briefDescription!,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: _textSub,
-                height: 1.5,
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-        ],
       ],
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(1),
+        child: Container(height: 1, color: _borderColor),
+      ),
     );
   }
 
-  Widget _buildTimelineSection(BuildContext context) {
-    final startTime = widget.activity.classSchedules?[widget.classroomId]?['startTime'];
-    final endTime = widget.activity.classSchedules?[widget.classroomId]?['endTime'];
+  // ── 2. QUIZ OVERVIEW, TIMELINE & SPEC STRIP CARD ──────────────────────────
+  Widget _buildQuizOverviewCard(bool isDesktop) {
+    final startTs = widget.activity.classSchedules?[widget.classroomId]?['startTime'] as Timestamp?;
+    final endTs = widget.activity.classSchedules?[widget.classroomId]?['endTime'] as Timestamp?;
 
-    return _buildSoftCard(
-      context: context,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-      child: Row(
+    final durationMins = widget.activity.quizDuration ?? 0;
+    final questionCount = widget.activity.quizNumberOfQuestion ?? 0;
+    final passingGrade = widget.activity.quizPassingGrade ?? 0;
+    final maxAttempts = widget.activity.quizNumberOfAttempt ?? 1;
+    final isRandom = widget.activity.quizRandomQuestion ?? false;
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: _cardBg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: _buildDateItem(
-              context,
-              AppHelper.translate('start_date').toUpperCase(),
-              startTime,
-              EvaIcons.calendarOutline,
-              AppTheme.blue,
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: _indigo.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(Remix.questionnaire_line, size: 18, color: _indigo),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.activity.title,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: _textMain,
+                        height: 1.25,
+                      ),
+                    ),
+                    if (widget.activity.briefDescription != null && widget.activity.briefDescription!.trim().isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        widget.activity.briefDescription!.trim(),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: _textSub,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (isRandom) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _scaffoldBg,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: _borderColor),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Remix.shuffle_line, size: 11, color: _textSub),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Soal Acak',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: _textSub,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
           ),
+
+          const SizedBox(height: 16),
+          Divider(height: 1, color: _borderColor),
+          const SizedBox(height: 14),
+
+          // Schedule Row (Start & End Time)
+          Row(
+            children: [
+              Expanded(
+                child: _buildScheduleColumn(
+                  icon: Remix.calendar_check_line,
+                  label: AppHelper.translate('start_date'),
+                  value: _formatTimestamp(startTs),
+                  color: _blue,
+                ),
+              ),
+              Container(
+                width: 1,
+                height: 30,
+                margin: const EdgeInsets.symmetric(horizontal: 12),
+                color: _borderColor,
+              ),
+              Expanded(
+                child: _buildScheduleColumn(
+                  icon: Remix.calendar_close_line,
+                  label: AppHelper.translate('end_date'),
+                  value: _formatTimestamp(endTs),
+                  color: _rose,
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 14),
+
+          // 4-Column Equal-Width Spec Strip
           Container(
-            height: 32,
-            width: 1,
-            color: _borderColor,
-            margin: const EdgeInsets.symmetric(horizontal: 16),
-          ),
-          Expanded(
-            child: _buildDateItem(
-              context,
-              AppHelper.translate('end_date').toUpperCase(),
-              endTime,
-              EvaIcons.flagOutline,
-              AppTheme.red,
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: BoxDecoration(
+              color: _scaffoldBg,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: _borderColor),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _buildSpecCol(
+                    'Durasi',
+                    '$durationMins mnt',
+                    Remix.timer_line,
+                  ),
+                ),
+                Container(width: 1, height: 26, color: _borderColor),
+                Expanded(
+                  child: _buildSpecCol(
+                    'Soal',
+                    '$questionCount butir',
+                    Remix.file_list_3_line,
+                  ),
+                ),
+                Container(width: 1, height: 26, color: _borderColor),
+                Expanded(
+                  child: _buildSpecCol(
+                    'KKM',
+                    '$passingGrade%',
+                    Remix.award_line,
+                  ),
+                ),
+                Container(width: 1, height: 26, color: _borderColor),
+                Expanded(
+                  child: _buildSpecCol(
+                    'Kesempatan',
+                    '${maxAttempts}x',
+                    Remix.refresh_line,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -441,52 +378,41 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
     );
   }
 
-  Widget _buildDateItem(BuildContext context, String label, Timestamp? timestamp, IconData icon, Color color) {
-    final dateStr = _formatTimestamp(timestamp);
-    final dateParts = dateStr.split(',');
-
+  Widget _buildScheduleColumn({
+    required IconData icon,
+    required String label,
+    required String value,
+    required Color color,
+  }) {
     return Row(
       children: [
-        Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: color.withOpacity(0.08),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Icon(icon, color: color, size: 20),
-        ),
-        const SizedBox(width: 12),
+        Icon(icon, size: 16, color: color),
+        const SizedBox(width: 8),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w500,
                   color: _textSub,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.8,
-                  fontSize: 9,
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 2),
               Text(
-                dateParts[0],
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
                   color: _textMain,
                 ),
               ),
-              if (dateParts.length > 1)
-                Text(
-                  dateParts[1].trim(),
-                  style: TextStyle(
-                    color: _textSub,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
             ],
           ),
         ),
@@ -494,100 +420,493 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
     );
   }
 
-  Widget _buildStatsGrid(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final double itemWidth = (constraints.maxWidth - 16) / 2;
-        return Wrap(
-          spacing: 16,
-          runSpacing: 16,
+  Widget _buildSpecCol(String label, String value, IconData icon) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            SizedBox(
-              width: itemWidth,
-              child: _buildStatPill(
-                context,
-                AppHelper.translate('duration'),
-                '${widget.activity.quizDuration ?? 0} ${AppHelper.translate("mins")}',
-                EvaIcons.clockOutline,
-                AppTheme.orange,
-              ),
-            ),
-            SizedBox(
-              width: itemWidth,
-              child: _buildStatPill(
-                context,
-                AppHelper.translate('questions'),
-                '${widget.activity.quizNumberOfQuestion ?? 0} ${AppHelper.translate("items")}',
-                EvaIcons.listOutline,
-                AppTheme.purple,
-              ),
-            ),
-            SizedBox(
-              width: itemWidth,
-              child: _buildStatPill(
-                context,
-                AppHelper.translate('passing_grade'),
-                '${widget.activity.quizPassingGrade ?? 0}',
-                EvaIcons.awardOutline,
-                AppTheme.green,
-              ),
-            ),
-            SizedBox(
-              width: itemWidth,
-              child: _buildStatPill(
-                context,
-                AppHelper.translate('attempts_allowed'),
-                '${widget.activity.quizNumberOfAttempt ?? 1} ${AppHelper.translate("max")}',
-                EvaIcons.refreshOutline,
-                AppTheme.blue,
+            Icon(icon, size: 12, color: _indigo),
+            const SizedBox(width: 4),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: _textMain,
               ),
             ),
           ],
-        );
-      },
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          style: TextStyle(fontSize: 10, color: _textSub),
+        ),
+      ],
     );
   }
 
-  Widget _buildStatPill(BuildContext context, String label, String value, IconData icon, Color color) {
+  // ── 3A. STUDENT PERSONAL PERFORMANCE GRAPH CARD (CLEAN & SPACIOUS) ────────
+  Widget _buildStudentPerformanceGraphCard() {
+    final results = controller.quizResults;
+    final maxAttempts = math.max(1, widget.activity.quizNumberOfAttempt ?? 1);
+    final usedAttempts = results.length;
+    final passingGrade = (widget.activity.quizPassingGrade ?? 0).toDouble();
+
+    final validatedFinished = results
+        .where(
+          (r) => r.status == QuizResultStatus.finish && (r.isValidated ?? false),
+        )
+        .toList();
+
+    double bestScore = 0.0;
+    double avgScore = 0.0;
+    if (validatedFinished.isNotEmpty) {
+      final scList = validatedFinished.map((r) => r.markPercentage ?? 0.0).toList();
+      bestScore = scList.reduce(math.max);
+      avgScore = scList.reduce((a, b) => a + b) / scList.length;
+    } else if (results.isNotEmpty) {
+      bestScore = results.last.markPercentage ?? 0.0;
+    }
+
+    final isPassed = bestScore >= passingGrade && validatedFinished.isNotEmpty;
+    final ringColor = results.isEmpty ? _slate : (validatedFinished.isEmpty ? _amber : (isPassed ? _emerald : _rose));
+
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: _isDark ? const Color(0xFF1E1E1E) : _cardBg,
-        borderRadius: BorderRadius.circular(16),
+        color: _cardBg,
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: _borderColor),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
-            child: Icon(icon, color: color, size: 16),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  value,
+          // Overflow-safe Header Row
+          Row(
+            children: [
+              Icon(Remix.bar_chart_box_line, size: 16, color: _indigo),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Capaian & Progres Anda',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 12,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
                     color: _textMain,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  label.toUpperCase(),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: _indigo.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  '$usedAttempts/$maxAttempts Attempt',
                   style: TextStyle(
-                    color: _textSub,
-                    fontSize: 9,
+                    fontSize: 10.5,
                     fontWeight: FontWeight.w600,
+                    color: _indigo,
                   ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          Row(
+            children: [
+              // Spacious Radial Score Donut (80x80)
+              SizedBox(
+                width: 80,
+                height: 80,
+                child: CustomPaint(
+                  painter: _DetailDonutPainter(
+                    segments: [
+                      MapEntry(
+                        (bestScore / 100.0).clamp(0.0, 1.0),
+                        ringColor,
+                      ),
+                    ],
+                    bgTrackColor: _borderColor.withOpacity(0.55),
+                  ),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          results.isEmpty ? '-' : '${bestScore.toStringAsFixed(0)}%',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: _textMain,
+                            height: 1.1,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Terbaik',
+                          style: TextStyle(fontSize: 9, color: _textSub),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 18),
+
+              // Attempt Trend Bars or Readiness Info
+              Expanded(
+                child: results.isEmpty
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Belum Ada Riwayat Pengerjaan',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: _textMain,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Anda memiliki $maxAttempts kesempatan mengerjakan. Pastikan koneksi stabil sebelum memulai.',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: _textSub,
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ...List.generate(results.length, (i) {
+                            final r = results[i];
+                            final isPending = r.status == QuizResultStatus.pending || r.status == QuizResultStatus.progress;
+                            final isVal = r.isValidated ?? false;
+                            final totalQ = r.questions?.length ?? (widget.activity.quizNumberOfQuestion ?? 1);
+                            final ansQ = r.answers?.length ?? 0;
+
+                            final double ratio = isPending ? (totalQ > 0 ? (ansQ / totalQ).clamp(0.0, 1.0) : 0.0) : ((r.markPercentage ?? 0.0) / 100.0).clamp(0.0, 1.0);
+
+                            final Color barColor = isPending ? _blue : (!isVal ? _amber : ((r.passingStatus == QuizResultPassingStatus.passed) ? _emerald : _rose));
+
+                            final String rightText = isPending ? '$ansQ/$totalQ' : (isVal ? '${(r.markPercentage ?? 0).toStringAsFixed(0)}%' : 'Validasi');
+
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 7),
+                              child: Row(
+                                children: [
+                                  SizedBox(
+                                    width: 34,
+                                    child: Text(
+                                      '#${i + 1}',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: _textSub,
+                                      ),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(4),
+                                      child: LinearProgressIndicator(
+                                        value: ratio,
+                                        minHeight: 6,
+                                        backgroundColor: _borderColor.withOpacity(0.5),
+                                        valueColor: AlwaysStoppedAnimation<Color>(
+                                          barColor,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  SizedBox(
+                                    width: 48,
+                                    child: Text(
+                                      rightText,
+                                      textAlign: TextAlign.right,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: barColor,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }),
+                          if (validatedFinished.length > 1)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Text(
+                                'Rata-rata skor: ${avgScore.toStringAsFixed(1)}%',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  color: _textSub,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── 3B. TEACHER / ADMIN LIVE CLASS SNAPSHOT GRAPH CARD (MODERN & CLEAN) ──
+  Widget _buildTeacherClassSnapshotGraphCard() {
+    final results = controller.quizResults;
+    final totalAttempts = results.length;
+    final uniqueStudents = results.map((r) => r.userId).whereType<String>().toSet().length;
+
+    int passed = 0;
+    int failed = 0;
+    int needValidate = 0;
+    int working = 0;
+    final scores = <double>[];
+
+    for (final r in results) {
+      if (r.status == QuizResultStatus.finish) {
+        scores.add(r.markPercentage ?? 0.0);
+        if (r.isValidated ?? false) {
+          if (r.passingStatus == QuizResultPassingStatus.passed) {
+            passed++;
+          } else {
+            failed++;
+          }
+        } else {
+          needValidate++;
+        }
+      } else {
+        working++;
+      }
+    }
+
+    final avgScore = scores.isNotEmpty ? scores.reduce((a, b) => a + b) / scores.length : 0.0;
+    final maxScore = scores.isNotEmpty ? scores.reduce(math.max) : 0.0;
+    final passRate = (passed + failed) > 0 ? (passed / (passed + failed)) * 100.0 : 0.0;
+    final safeTotal = math.max(1, totalAttempts);
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: _cardBg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 1. Clean Overflow-Proof Header Row
+          Row(
+            children: [
+              Icon(Remix.donut_chart_line, size: 16, color: _indigo),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Partisipasi & Capaian Kelas',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: _textMain,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: _indigo.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  '$uniqueStudents Siswa',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: _indigo,
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 18),
+
+          // 2. Spacious Radial Donut Ring + Segmented Progress Overview
+          Row(
+            children: [
+              SizedBox(
+                width: 80,
+                height: 80,
+                child: CustomPaint(
+                  painter: _DetailDonutPainter(
+                    segments: [
+                      MapEntry(passed / safeTotal, _emerald),
+                      MapEntry(failed / safeTotal, _rose),
+                      MapEntry(needValidate / safeTotal, _amber),
+                      MapEntry(working / safeTotal, _blue),
+                    ],
+                    bgTrackColor: _borderColor.withOpacity(0.55),
+                  ),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${avgScore.toStringAsFixed(0)}%',
+                          style: TextStyle(
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.w700,
+                            color: _textMain,
+                            height: 1.1,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Rata-rata',
+                          style: TextStyle(
+                            fontSize: 9,
+                            color: _textSub,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 18),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            'Kelulusan ${passRate.toStringAsFixed(0)}%',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: _textMain,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          '$totalAttempts Attempt',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            color: _textSub,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    // Modern Segmented Bar
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: SizedBox(
+                        height: 7,
+                        child: Row(
+                          children: [
+                            if (passed > 0)
+                              Expanded(
+                                flex: passed,
+                                child: Container(color: _emerald),
+                              ),
+                            if (needValidate > 0)
+                              Expanded(
+                                flex: needValidate,
+                                child: Container(color: _amber),
+                              ),
+                            if (failed > 0)
+                              Expanded(
+                                flex: failed,
+                                child: Container(color: _rose),
+                              ),
+                            if (working > 0)
+                              Expanded(
+                                flex: working,
+                                child: Container(color: _blue),
+                              ),
+                            if (totalAttempts == 0)
+                              Expanded(
+                                child: Container(
+                                  color: _borderColor.withOpacity(0.7),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Nilai tertinggi: ${maxScore.toStringAsFixed(0)}%  •  KKM: ${widget.activity.quizPassingGrade ?? 0}%',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: _textSub,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 16),
+
+          // 3. Clean 4-Column Equal-Width Status Strip (Matches Top Card Spec Strip!)
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: BoxDecoration(
+              color: _scaffoldBg,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: _borderColor),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _buildStatusMetricCol('Lulus', '$passed', _emerald),
+                ),
+                Container(width: 1, height: 26, color: _borderColor),
+                Expanded(
+                  child: _buildStatusMetricCol('Gagal', '$failed', _rose),
+                ),
+                Container(width: 1, height: 26, color: _borderColor),
+                Expanded(
+                  child: _buildStatusMetricCol(
+                    'Validasi',
+                    '$needValidate',
+                    _amber,
+                  ),
+                ),
+                Container(width: 1, height: 26, color: _borderColor),
+                Expanded(
+                  child: _buildStatusMetricCol('Aktif', '$working', _blue),
                 ),
               ],
             ),
@@ -597,32 +916,71 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
     );
   }
 
-  Widget _buildInstructionsSection(BuildContext context) {
-    return _buildSoftCard(
-      context: context,
-      padding: const EdgeInsets.all(20),
+  Widget _buildStatusMetricCol(String label, String value, Color color) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 5),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: _textMain,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 10, color: _textSub),
+        ),
+      ],
+    );
+  }
+
+  // ── 4. INSTRUCTIONS CARD ──────────────────────────────────────────────────
+  Widget _buildInstructionsCard() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: _cardBg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _borderColor),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(EvaIcons.fileTextOutline, size: 18, color: Theme.of(context).colorScheme.primary),
-              const SizedBox(width: 8),
+              Icon(Remix.file_text_line, size: 15, color: _indigo),
+              const SizedBox(width: 7),
               Text(
-                AppHelper.translate("instructions").toTitleCase(),
+                AppHelper.translate('instructions').toTitleCase(),
                 style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12.5,
                   color: _textMain,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           Text(
-            widget.activity.quizInstruction!,
+            widget.activity.quizInstruction!.trim(),
             style: TextStyle(
-              height: 1.6,
+              height: 1.55,
               fontSize: 12,
               color: _textSub,
             ),
@@ -632,342 +990,594 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
     );
   }
 
-  Widget _buildStudentStartButton(BuildContext context) {
-    return Obx(() {
-      if (controller.isFetchingQuizResults.value) return const SizedBox.shrink();
+  // ── 5. STUDENT PRIMARY ACTION BUTTON ──────────────────────────────────────
+  Widget _buildStudentPrimaryAction() {
+    final active = controller.activeAttempt;
 
-      final hasActiveQuiz = controller.hasPendingOrInProgressQuiz();
+    if (active != null && active.id != null) {
+      final totalQ = active.questions?.length ?? (widget.activity.quizNumberOfQuestion ?? 0);
+      final ansQ = active.answers?.length ?? 0;
 
-      if (!hasActiveQuiz && controller.canStartQuiz.value) {
-        return Center(
-          child: Container(
-            width: ResponsiveBuilder.isDesktop(context) ? 300 : double.infinity,
-            decoration: BoxDecoration(
-              gradient: AppTheme.primaryGradient,
-              borderRadius: BorderRadius.circular(30),
-              boxShadow: [
-                BoxShadow(
-                  color: AppTheme.primaryGradient.colors.first.withOpacity(0.3),
-                  blurRadius: 15,
-                  offset: const Offset(0, 8),
-                ),
-              ],
-            ),
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: controller.isLoading.value ? null : () => controller.triggerStartQuiz(),
-                borderRadius: BorderRadius.circular(30),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Center(
-                    child: controller.isLoading.value
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: LoadingAnimationWidget(),
-                          )
-                        : Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(EvaIcons.paperPlane, color: Colors.white, size: 18),
-                              const SizedBox(width: 10),
-                              Text(
-                                AppHelper.translate("start_quiz").toUpperCase(),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 1.0,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ],
-                          ),
-                  ),
-                ),
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: _indigo.withOpacity(0.06),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: _indigo.withOpacity(0.3)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: _indigo.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(10),
               ),
+              child: Icon(Remix.play_circle_line, color: _indigo, size: 22),
             ),
-          ),
-        );
-      } else if (!hasActiveQuiz && !controller.canStartQuiz.value) {
-        // Disabled State
-        return Center(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.error.withOpacity(0.05),
-              borderRadius: BorderRadius.circular(30),
-              border: Border.all(color: Theme.of(context).colorScheme.error.withOpacity(0.2)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(EvaIcons.alertTriangleOutline, size: 16, color: Theme.of(context).colorScheme.error.withOpacity(0.8)),
-                const SizedBox(width: 8),
-                Text(
-                  controller.quizResults.length >= (widget.activity.quizNumberOfAttempt ?? 1) ? AppHelper.translate("max_quiz_attempts_reached") : AppHelper.translate("quiz_currently_unavailable"),
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: Theme.of(context).colorScheme.error.withOpacity(0.9),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      }
-      return const SizedBox.shrink();
-    });
-  }
-
-  Widget _buildQuizHistory(BuildContext context) {
-    return Obx(() {
-      if (controller.quizResults.isEmpty) return const SizedBox.shrink();
-
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 12),
-            child: Text(
-              AppHelper.translate("your_attempts").toTitleCase(),
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: _textMain,
-              ),
-            ),
-          ),
-          ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            padding: EdgeInsets.zero,
-            itemCount: controller.quizResults.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 12),
-            itemBuilder: (context, index) {
-              final result = controller.quizResults[index];
-              return _buildResultSoftCard(context, result, index + 1);
-            },
-          ),
-        ],
-      );
-    });
-  }
-
-  Widget _buildResultSoftCard(BuildContext context, QuizResultModel result, int attemptNumber) {
-    bool isPending = result.status == QuizResultStatus.pending || result.status == QuizResultStatus.progress;
-    bool isFinished = result.status == QuizResultStatus.finish;
-    bool isValidated = result.isValidated ?? false;
-    bool isPassed = result.passingStatus == QuizResultPassingStatus.passed;
-
-    Color statusColor = isPending
-        ? Colors.amber
-        : (isFinished && !isValidated)
-        ? Colors.blue
-        : isPassed
-        ? AppTheme.green
-        : AppTheme.red;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: _isDark ? const Color(0xFF1E1E1E) : _cardBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _borderColor),
-        boxShadow: [
-          if (!_isDark)
-            BoxShadow(
-              color: Colors.black.withOpacity(0.02),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          onTap: isFinished ? () => _showResultDetails(context, result) : null,
-          borderRadius: BorderRadius.circular(16),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: IntrinsicHeight(
-              child: Row(
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Colored strip
-                  Container(width: 4, color: statusColor.withOpacity(0.8)),
-
-                  // Main Content
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Row(
-                            children: [
-                              Text(
-                                AppHelper.translate("attempt_number", args: [attemptNumber.toString()]),
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: _textMain,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-
-                              // --- STATUS BADGES ---
-                              if (isPending)
-                                _buildStatusBadge(context, AppHelper.translate("in_progress_caps"), Colors.amber)
-                              else if (isFinished)
-                                isValidated ? _buildStatusBadge(context, isPassed ? AppHelper.translate("passed") : AppHelper.translate("failed"), isPassed ? AppTheme.green : AppTheme.red) : _buildStatusBadge(context, AppHelper.translate("reviewing"), Colors.blue),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              _buildSmallDetail(context, EvaIcons.calendarOutline, _formatTimestamp(result.startAt)),
-                            ],
-                          ),
-                        ],
-                      ),
+                  Text(
+                    'Sesi Kuis Sedang Berlangsung',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: _textMain,
                     ),
                   ),
-
-                  // Right Side: Action Button OR Big Score + Raw Score
-                  if (isFinished && isValidated)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 16, left: 12),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          // Big Percentage
-                          Text(
-                            '${result.markPercentage?.toStringAsFixed(0)}%',
-                            style: TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w800,
-                              color: statusColor,
-                              letterSpacing: -1.0,
-                              height: 1.0,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          // Raw Score (Total/Max)
-                          Text(
-                            '${result.totalMark?.toStringAsFixed(1) ?? 0} / ${result.maxMark?.toStringAsFixed(1) ?? 0}',
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: _textSub,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  else if (isPending)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 16),
-                      child: Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          onTap: controller.isLoading.value ? null : () => controller.triggerResumeQuiz(result.id),
-                          customBorder: const CircleBorder(),
-                          child: Container(
-                            height: 40,
-                            width: 40,
-                            decoration: BoxDecoration(
-                              color: Colors.amber.shade100,
-                              shape: BoxShape.circle,
-                            ),
-                            alignment: Alignment.center,
-                            child: controller.isLoading.value
-                                ? const SizedBox(
-                                    height: 16,
-                                    width: 16,
-                                    child: LoadingAnimationWidget(),
-                                  )
-                                : Icon(EvaIcons.playCircleOutline, color: Colors.amber.shade900, size: 22),
-                          ),
-                        ),
-                      ),
-                    ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Progres saat ini: $ansQ dari $totalQ soal terjawab',
+                    style: TextStyle(fontSize: 11.5, color: _textSub),
+                  ),
                 ],
               ),
             ),
+            const SizedBox(width: 10),
+            ElevatedButton.icon(
+              onPressed: controller.isLoading.value ? null : () => controller.triggerResumeQuiz(active.id!),
+              icon: const Icon(
+                Remix.arrow_right_line,
+                size: 15,
+                color: Colors.white,
+              ),
+              label: const Text(
+                'Lanjutkan',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _indigo,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 11,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (controller.canStartQuiz.value) {
+      return SizedBox(
+        width: double.infinity,
+        height: 46,
+        child: ElevatedButton.icon(
+          onPressed: controller.isLoading.value ? null : () => controller.triggerStartQuiz(),
+          icon: controller.isLoading.value
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Icon(
+                  Remix.send_plane_fill,
+                  size: 16,
+                  color: Colors.white,
+                ),
+          label: Text(
+            AppHelper.translate('start_quiz').toUpperCase(),
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+              fontSize: 12.5,
+              letterSpacing: 0.6,
+            ),
+          ),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: _indigo,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
         ),
-      ),
-    );
-  }
+      );
+    }
 
-  Widget _buildStatusBadge(BuildContext context, String text, Color color) {
+    final reachedMax = controller.quizResults.length >= (widget.activity.quizNumberOfAttempt ?? 1);
+    final reasonText = reachedMax ? AppHelper.translate('max_quiz_attempts_reached') : AppHelper.translate('quiz_currently_unavailable');
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withOpacity(0.2)),
+        color: _cardBg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _borderColor),
       ),
-      child: Text(
-        text,
-        style: TextStyle(
-          color: color,
-          fontSize: 9,
-          fontWeight: FontWeight.bold,
-        ),
+      child: Row(
+        children: [
+          Icon(Remix.information_line, size: 16, color: _amber),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              reasonText,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: _textSub,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildSmallDetail(BuildContext context, IconData icon, String text) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+  // ── 6. STUDENT ATTEMPT HISTORY LIST ───────────────────────────────────────
+  Widget _buildStudentAttemptHistoryList() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 12, color: _textSub),
-        const SizedBox(width: 4),
         Text(
-          text,
+          AppHelper.translate('your_attempts').toTitleCase(),
           style: TextStyle(
-            color: _textSub,
-            fontSize: 10,
-            fontWeight: FontWeight.w500,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: _textMain,
           ),
+        ),
+        const SizedBox(height: 10),
+        ListView.separated(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: EdgeInsets.zero,
+          itemCount: controller.quizResults.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 8),
+          itemBuilder: (context, index) {
+            final result = controller.quizResults[index];
+            return _buildMinimalAttemptCard(result, index + 1);
+          },
         ),
       ],
     );
   }
 
-  Widget _buildTeacherActions(BuildContext context) {
-    return Center(
-      child: Material(
-        color: Theme.of(context).colorScheme.primary,
-        borderRadius: BorderRadius.circular(30),
-        elevation: 2,
-        shadowColor: Theme.of(context).colorScheme.primary.withOpacity(0.2),
-        child: InkWell(
-          onTap: () => AppRoutes.pushGlobalScreen(
-            child: QuizManagementScreen(activityId: widget.activity.id, classroomId: widget.classroomId, programId: widget.programId),
-          ),
-          borderRadius: BorderRadius.circular(30),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
+  Widget _buildMinimalAttemptCard(QuizResultModel result, int attemptNumber) {
+    final isPending = result.status == QuizResultStatus.pending || result.status == QuizResultStatus.progress;
+    final isFinished = result.status == QuizResultStatus.finish;
+    final isValidated = result.isValidated ?? false;
+    final isPassed = result.passingStatus == QuizResultPassingStatus.passed;
+
+    String statusLabel = 'Mengerjakan';
+    Color statusColor = _blue;
+    if (isFinished) {
+      if (isValidated) {
+        statusLabel = isPassed ? AppHelper.translate('passed') : AppHelper.translate('failed');
+        statusColor = isPassed ? _emerald : _rose;
+      } else {
+        statusLabel = AppHelper.translate('reviewing');
+        statusColor = _amber;
+      }
+    }
+
+    final totalQ = result.questions?.length ?? (widget.activity.quizNumberOfQuestion ?? 0);
+    final ansQ = result.answers?.length ?? 0;
+    final progressRatio = totalQ > 0 ? (ansQ / totalQ).clamp(0.0, 1.0) : 0.0;
+
+    return InkWell(
+      onTap: isFinished ? () => _showResultDetails(context, result, attemptNumber) : (result.id != null ? () => controller.triggerResumeQuiz(result.id!) : null),
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: _cardBg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: _borderColor),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                const Icon(EvaIcons.gridOutline, color: Colors.white, size: 18),
-                const SizedBox(width: 8),
-                Text(
-                  AppHelper.translate("manage_quiz_result").toTitleCase(),
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _scaffoldBg,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: _borderColor),
+                  ),
+                  child: Text(
+                    '#$attemptNumber',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: _textMain,
+                    ),
+                  ),
                 ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              AppHelper.translate(
+                                'attempt_number',
+                                args: [attemptNumber.toString()],
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: _textMain,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: statusColor,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            statusLabel,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                              color: statusColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${_formatTimestamp(result.startAt)}  •  $ansQ/$totalQ soal',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 11, color: _textSub),
+                      ),
+                    ],
+                  ),
+                ),
+                if (isFinished && isValidated) ...[
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        '${(result.markPercentage ?? 0).toStringAsFixed(0)}%',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: statusColor,
+                        ),
+                      ),
+                      Text(
+                        '${(result.totalMark ?? 0).toStringAsFixed(1)}/${(result.maxMark ?? 0).toStringAsFixed(0)}',
+                        style: TextStyle(fontSize: 10, color: _textSub),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(width: 6),
+                  Icon(Remix.arrow_right_s_line, size: 16, color: _textSub),
+                ] else if (isPending) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _indigo.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      'Lanjutkan',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: _indigo,
+                      ),
+                    ),
+                  ),
+                ] else
+                  Icon(Remix.arrow_right_s_line, size: 16, color: _textSub),
               ],
             ),
+            if (isPending && totalQ > 0) ...[
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: LinearProgressIndicator(
+                  value: progressRatio,
+                  minHeight: 3.5,
+                  backgroundColor: _borderColor.withOpacity(0.5),
+                  valueColor: AlwaysStoppedAnimation<Color>(_blue),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── 7. TEACHER / ADMIN ACTION BUTTON ──────────────────────────────────────
+  Widget _buildTeacherManageButton() {
+    return SizedBox(
+      width: double.infinity,
+      height: 46,
+      child: ElevatedButton.icon(
+        onPressed: () => AppRoutes.pushGlobalScreen(
+          child: QuizManagementScreen(
+            activityId: widget.activity.id,
+            classroomId: widget.classroomId,
+            programId: widget.programId,
+          ),
+        ),
+        icon: const Icon(
+          Remix.dashboard_line,
+          size: 16,
+          color: Colors.white,
+        ),
+        label: Text(
+          AppHelper.translate('manage_quiz_result').toTitleCase(),
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w600,
+            fontSize: 13,
+          ),
+        ),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: _indigo,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
           ),
         ),
       ),
     );
   }
+
+  // ── 8. ATTEMPT DETAIL BOTTOM SHEET ────────────────────────────────────────
+  void _showResultDetails(
+    BuildContext context,
+    QuizResultModel result,
+    int attemptNumber,
+  ) {
+    final isValidated = result.isValidated ?? false;
+    final isPassed = result.passingStatus == QuizResultPassingStatus.passed;
+    final statusColor = !isValidated ? _amber : (isPassed ? _emerald : _rose);
+
+    showModalBottomSheet(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) => Container(
+        constraints: const BoxConstraints(maxWidth: 440),
+        decoration: BoxDecoration(
+          color: _cardBg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          border: Border.all(color: _borderColor),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: _borderColor,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    '${AppHelper.translate("attempt_details")} #$attemptNumber',
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      color: _textMain,
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(sheetCtx),
+                    icon: Icon(Remix.close_line, size: 18, color: _textSub),
+                  ),
+                ],
+              ),
+              if (isValidated) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: _scaffoldBg,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: _borderColor),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            AppHelper.translate('total_score'),
+                            style: TextStyle(fontSize: 11, color: _textSub),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${(result.totalMark ?? 0).toStringAsFixed(1)} / ${(result.maxMark ?? 0).toStringAsFixed(1)} Poin',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: _textMain,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: statusColor.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Text(
+                          '${(result.markPercentage ?? 0).toStringAsFixed(0)}%',
+                          style: TextStyle(
+                            color: statusColor,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              _buildDetailRow(
+                Remix.calendar_line,
+                AppHelper.translate('started'),
+                _formatTimestamp(result.startAt),
+              ),
+              Divider(height: 20, color: _borderColor),
+              _buildDetailRow(
+                Remix.checkbox_circle_line,
+                AppHelper.translate('finished'),
+                result.finishAt != null ? _formatTimestamp(result.finishAt) : AppHelper.translate('in_progress'),
+              ),
+              Divider(height: 20, color: _borderColor),
+              _buildDetailRow(
+                Remix.timer_line,
+                AppHelper.translate('duration'),
+                AppHelper.formatCountDown(result.timeSpent ?? 0),
+              ),
+              Divider(height: 20, color: _borderColor),
+              _buildDetailRow(
+                Remix.flag_line,
+                AppHelper.translate('status'),
+                (result.status?.name ?? AppHelper.translate('unknown')).toUpperCase(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDetailRow(IconData icon, String label, String value) {
+    return Row(
+      children: [
+        Icon(icon, size: 16, color: _textSub),
+        const SizedBox(width: 10),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: _textSub,
+          ),
+        ),
+        const Spacer(),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: _textMain,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DetailDonutPainter extends CustomPainter {
+  final List<MapEntry<double, Color>> segments;
+  final Color bgTrackColor;
+
+  _DetailDonutPainter({
+    required this.segments,
+    required this.bgTrackColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = math.min(size.width, size.height) / 2 - 4;
+    const strokeW = 6.5;
+
+    final trackPaint = Paint()
+      ..color = bgTrackColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeW;
+    canvas.drawCircle(center, radius, trackPaint);
+
+    double startAngle = -math.pi / 2;
+    for (final seg in segments) {
+      if (seg.key <= 0.001) continue;
+      final sweep = seg.key.clamp(0.0, 1.0) * 2 * math.pi;
+      final paint = Paint()
+        ..color = seg.value
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeW
+        ..strokeCap = StrokeCap.butt;
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: radius),
+        startAngle,
+        sweep,
+        false,
+        paint,
+      );
+      startAngle += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DetailDonutPainter oldDelegate) => true;
 }

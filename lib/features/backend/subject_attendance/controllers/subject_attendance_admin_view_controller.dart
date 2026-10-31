@@ -1,8 +1,9 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
+import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp;
 import 'package:get/get.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
@@ -22,8 +23,28 @@ import 'package:skulhub/utils/services/app_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
-// Date Range Picker Import
-import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp;
+class SessionTrendPoint {
+  final SubjectAttendanceModel attendance;
+  final String dateLabel;
+  final int present;
+  final int sick;
+  final int permission;
+  final int absent;
+  final int totalStudents;
+
+  SessionTrendPoint({
+    required this.attendance,
+    required this.dateLabel,
+    required this.present,
+    required this.sick,
+    required this.permission,
+    required this.absent,
+    required this.totalStudents,
+  });
+
+  double get presentRate => totalStudents > 0 ? (present / totalStudents) * 100.0 : 0.0;
+  int get nonPresentCount => sick + permission + absent;
+}
 
 class SubjectAttendanceAdminViewController extends GetxController {
   final ClassroomModel classroom;
@@ -32,6 +53,11 @@ class SubjectAttendanceAdminViewController extends GetxController {
   final firestoreRefs = FirestoreReferences.instance;
   final InstitutionSettingController institutionSettingController = Get.find<InstitutionSettingController>();
   Rxn<UserModel> get user => Get.find<UserController>().userData;
+
+  bool get isAdminOrPrincipal {
+    final r = user.value?.role ?? '';
+    return r == 'admin' || r == 'principal';
+  }
 
   String? runningYear;
   final teachingAssignments = RxList<TeachingAssignmentModel>();
@@ -51,6 +77,13 @@ class SubjectAttendanceAdminViewController extends GetxController {
   final canEditSelectedAttendance = RxBool(false);
   final invalidSlotsDetected = RxMap<String, bool>({});
 
+  // --- Interactive UI State (Charts, Search, Filter, Sort) ---
+  final selectedChartMode = 0.obs; // 0 = Distribusi Kehadiran (Donut), 1 = Tren per Pertemuan (Bar)
+  final touchedPieIndex = (-1).obs;
+  final studentSearchQuery = ''.obs;
+  final studentFilterMode = 'all'.obs; // 'all' | 'warning' (<75% or has absent) | 'perfect' (100%)
+  final studentSortMode = 'name'.obs; // 'name' | 'lowest' | 'highest'
+
   @override
   void onReady() {
     super.onReady();
@@ -58,19 +91,56 @@ class SubjectAttendanceAdminViewController extends GetxController {
     initData();
   }
 
-  void initData() async {
+  Future<void> initData() async {
     isLoading.value = true;
-    await fetchSubjectsTeachingAssignments();
-    await fetchDayConfigs();
-    await fetchStudents();
-    isLoading.value = false;
+    try {
+      // Run all initial lookups in parallel for maximum speed
+      await Future.wait([
+        fetchSubjectsTeachingAssignments(),
+        fetchDayConfigs(),
+        fetchStudents(),
+        fetchTeacherSlots(),
+      ]);
+
+      // Auto-select first subject so user immediately sees charts & data
+      if (subjects.isNotEmpty && selectedSubject.value == null) {
+        selectedSubject.value = subjects.first;
+        await getAttendance();
+      }
+    } catch (e) {
+      debugPrint('Error in SubjectAttendanceAdminViewController.initData: $e');
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  Future<void> fetchTeacherSlots() async {
+    if (runningYear == null || runningYear!.isEmpty) return;
+    try {
+      Query<Map<String, dynamic>> q = firestoreRefs.scheduleRef.doc(runningYear).collection('timeslot').where('classroomId', isEqualTo: classroom.id);
+      if (!isAdminOrPrincipal && user.value?.id != null) {
+        q = q.where('teacherId', isEqualTo: user.value!.id);
+      }
+      final snap = await q.get();
+      teacherSlots.assignAll(
+        snap.docs.map((doc) {
+          final mapData = doc.data();
+          final s = ScheduleSlot.fromJson(mapData);
+          s.slotNumber = mapData['slotNumber'] is int ? mapData['slotNumber'] as int : int.tryParse(mapData['slotNumber']?.toString() ?? '');
+          return s;
+        }).toList(),
+      );
+    } catch (e) {
+      debugPrint('Error fetching teacher slots: $e');
+    }
   }
 
   Future<void> fetchStudents() async {
     gettingStudent.value = true;
     try {
-      listStudent.assignAll(await UserService.getStudentByClass(classroom.id!));
-      listStudent.sort((a, b) => ((a.name ?? '').trim().toLowerCase()).compareTo((b.name ?? '').trim().toLowerCase()));
+      final fetched = await UserService.getStudentByClass(classroom.id!);
+      fetched.sort((a, b) => ((a.name ?? '').trim().toLowerCase()).compareTo((b.name ?? '').trim().toLowerCase()));
+      listStudent.assignAll(fetched);
     } catch (e) {
       debugPrint('Error fetching students: $e');
     } finally {
@@ -85,18 +155,17 @@ class SubjectAttendanceAdminViewController extends GetxController {
     int sick = 0;
     int na = 0;
 
-    // Total expected records = Sessions * Students
-    // N/A is calculated as remaining checks not found in the explicit status
-
     for (var attendance in listData) {
       for (var student in listStudent) {
-        final status = attendance.attendanceData?[student.id]?['status'] ?? '';
+        final raw = attendance.attendanceData?[student.id];
+        final String status = raw is Map ? (raw['status'] ?? '').toString().toLowerCase() : (raw is String ? raw.toLowerCase() : '');
 
         switch (status) {
           case 'present':
             present++;
             break;
           case 'absent':
+          case 'alpha':
             absent++;
             break;
           case 'permission':
@@ -121,21 +190,106 @@ class SubjectAttendanceAdminViewController extends GetxController {
     };
   }
 
+  // Chronological session points (Oldest -> Newest) for the Interactive Session Bar Chart
+  List<SessionTrendPoint> get sessionTrendPoints {
+    if (listData.isEmpty) return [];
+    final chronological = listData.reversed.toList();
+    final totalStuds = listStudent.length;
+
+    return chronological.map((att) {
+      int p = 0, s = 0, perm = 0, a = 0;
+      for (final student in listStudent) {
+        final raw = att.attendanceData?[student.id];
+        final String st = raw is Map ? (raw['status'] ?? '').toString().toLowerCase() : (raw is String ? raw.toLowerCase() : '');
+        if (st == 'present') {
+          p++;
+        } else if (st == 'sick') {
+          s++;
+        } else if (st == 'permission') {
+          perm++;
+        } else if (st == 'absent' || st == 'alpha') {
+          a++;
+        }
+      }
+      final dt = att.dateTime?.toDate() ?? DateTime.now();
+      return SessionTrendPoint(
+        attendance: att,
+        dateLabel: DateFormat('d MMM').format(dt),
+        present: p,
+        sick: s,
+        permission: perm,
+        absent: a,
+        totalStudents: totalStuds,
+      );
+    }).toList();
+  }
+
+  double getStudentAttendanceRate(String studentId) {
+    if (listData.isEmpty) return 0.0;
+    final p = int.tryParse(getTotalAttendance(status: 'present', studentId: studentId)) ?? 0;
+    return p / listData.length;
+  }
+
+  int getStudentStatusCount(String studentId, String status) {
+    return int.tryParse(getTotalAttendance(status: status, studentId: studentId)) ?? 0;
+  }
+
+  List<UserModel> get filteredStudents {
+    final q = studentSearchQuery.value.trim().toLowerCase();
+    final filter = studentFilterMode.value;
+    final sort = studentSortMode.value;
+
+    List<UserModel> result = listStudent.where((s) {
+      final sid = s.id ?? '';
+      if (q.isNotEmpty && !(s.name ?? '').toLowerCase().contains(q)) {
+        return false;
+      }
+      if (filter == 'warning') {
+        final rate = getStudentAttendanceRate(sid);
+        final absentCnt = getStudentStatusCount(sid, 'absent');
+        return rate < 0.75 || absentCnt > 0;
+      }
+      if (filter == 'perfect') {
+        final rate = getStudentAttendanceRate(sid);
+        return rate >= 0.999;
+      }
+      return true;
+    }).toList();
+
+    if (sort == 'lowest') {
+      result.sort((a, b) => getStudentAttendanceRate(a.id ?? '').compareTo(getStudentAttendanceRate(b.id ?? '')));
+    } else if (sort == 'highest') {
+      result.sort((a, b) => getStudentAttendanceRate(b.id ?? '').compareTo(getStudentAttendanceRate(a.id ?? '')));
+    } else {
+      result.sort((a, b) => ((a.name ?? '').trim().toLowerCase()).compareTo((b.name ?? '').trim().toLowerCase()));
+    }
+
+    return result;
+  }
+
   Future<void> fetchSubjectsTeachingAssignments() async {
-    String? teacherId = user.value?.role == 'admin' ? null : user.value?.id;
+    final String? teacherId = isAdminOrPrincipal ? null : user.value?.id;
     Query query = firestoreRefs.teachingAssignmentRef;
     if (teacherId != null && teacherId.isNotEmpty) {
       query = query.where('teacher_id', isEqualTo: teacherId);
     }
     query = query.where('classroom_id', isEqualTo: classroom.id ?? 'xxx');
     query = query.where('running_year', isEqualTo: runningYear);
-    QuerySnapshot snapshot = await query.get();
+    final QuerySnapshot snapshot = await query.get();
 
-    teachingAssignments.assignAll(snapshot.docs.map<TeachingAssignmentModel>((document) => TeachingAssignmentModel.fromFirestore(document)));
-    subjects.assignAll(await AcademyService.getSubjectByListId(teachingAssignments.map((e) => e.subjectId).toSet().toList()));
+    teachingAssignments.assignAll(
+      snapshot.docs.map<TeachingAssignmentModel>((document) => TeachingAssignmentModel.fromFirestore(document)),
+    );
+    final subjectIds = teachingAssignments.map((e) => e.subjectId).toSet().toList();
+    if (subjectIds.isNotEmpty) {
+      final fetchedSubjects = await AcademyService.getSubjectByListId(subjectIds);
+      fetchedSubjects.sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));
+      subjects.assignAll(fetchedSubjects);
+    } else {
+      subjects.clear();
+    }
   }
 
-  // --- Updated getAttendance: Client Side Sorting ---
   Future<void> getAttendance() async {
     if (selectedSubject.value == null) {
       listData.clear();
@@ -149,21 +303,16 @@ class SubjectAttendanceAdminViewController extends GetxController {
     try {
       Query query = firestoreRefs.subjectAttendanceRef.where('classroom_id', isEqualTo: classroom.id).where('subject_id', isEqualTo: selectedSubject.value!.id).where('running_year', isEqualTo: runningYear);
 
-      // Apply Date Range Filter
       if (selectedDateRange.value != null) {
-        DateTime start = DateUtils.dateOnly(selectedDateRange.value!.start);
-        DateTime end = DateUtils.dateOnly(selectedDateRange.value!.end).add(const Duration(days: 1));
+        final DateTime start = DateUtils.dateOnly(selectedDateRange.value!.start);
+        final DateTime end = DateUtils.dateOnly(selectedDateRange.value!.end).add(const Duration(days: 1));
 
         query = query.where('date_time', isGreaterThanOrEqualTo: Timestamp.fromDate(start)).where('date_time', isLessThan: Timestamp.fromDate(end));
       }
 
-      // REMOVED: query = query.orderBy('date_time', descending: true);
-
-      QuerySnapshot snapshot = await query.get();
+      final QuerySnapshot snapshot = await query.get();
 
       listData.assignAll(snapshot.docs.map((doc) => SubjectAttendanceModel.fromFirestore(doc)).toList());
-
-      // ADDED: Client side sorting (Newest first)
       listData.sort((a, b) => (b.dateTime ?? Timestamp.now()).compareTo(a.dateTime ?? Timestamp.now()));
 
       await validateAllAttendanceSlots();
@@ -174,15 +323,13 @@ class SubjectAttendanceAdminViewController extends GetxController {
     }
   }
 
-  // --- Functions Preserved from your snippets ---
-
   void getToAdd(BuildContext context) async {
     if (selectedSubject.value == null) {
       AppSnackbar.error(context, AppHelper.translate('select_subject').toSentenceCase());
       isLoading.value = false;
       return;
     }
-    String? teacherId = teachingAssignments.firstWhereOrNull((e) => e.subjectId == selectedSubject.value?.id)?.teacherId;
+    final String? teacherId = teachingAssignments.firstWhereOrNull((e) => e.subjectId == selectedSubject.value?.id)?.teacherId ?? user.value?.id;
     if (teacherId == null) return;
 
     final add = await AppRoutes.pushGlobalScreen(
@@ -194,7 +341,6 @@ class SubjectAttendanceAdminViewController extends GetxController {
     );
     if (add != null) {
       listData.add(add);
-      // Re-sort after adding
       listData.sort((a, b) => (b.dateTime ?? Timestamp.now()).compareTo(a.dateTime ?? Timestamp.now()));
       index.value = listData.indexWhere((element) => element.id == add.id);
       if (index.value == -1) {
@@ -217,7 +363,7 @@ class SubjectAttendanceAdminViewController extends GetxController {
     }
 
     final attendance = listData[index.value];
-    String? teacherId = teachingAssignments.firstWhereOrNull((e) => e.subjectId == selectedSubject.value?.id)?.teacherId;
+    final String? teacherId = teachingAssignments.firstWhereOrNull((e) => e.subjectId == selectedSubject.value?.id)?.teacherId ?? attendance.teacherId;
     if (teacherId == null) return;
 
     final edit = await AppRoutes.pushGlobalScreen(
@@ -233,7 +379,6 @@ class SubjectAttendanceAdminViewController extends GetxController {
       final editIndex = listData.indexWhere((att) => att.id == edit.id);
       if (editIndex != -1) {
         listData[editIndex] = edit;
-        // Re-sort after editing
         listData.sort((a, b) => (b.dateTime ?? Timestamp.now()).compareTo(a.dateTime ?? Timestamp.now()));
         index.value = listData.indexWhere((element) => element.id == edit.id);
         if (index.value == -1) {
@@ -252,8 +397,6 @@ class SubjectAttendanceAdminViewController extends GetxController {
     }
   }
 
-  // --- End of Preserved Functions ---
-
   Future<Timestamp> getServerTime() async {
     try {
       final result = await AppService.getInternetTime();
@@ -268,13 +411,13 @@ class SubjectAttendanceAdminViewController extends GetxController {
   }
 
   Future<void> fetchDayConfigs() async {
-    if (runningYear == null) return;
+    if (runningYear == null || runningYear!.isEmpty) return;
     try {
-      DocumentSnapshot settingsDoc = await firestoreRefs.scheduleRef.doc(runningYear).get();
+      final DocumentSnapshot settingsDoc = await firestoreRefs.scheduleRef.doc(runningYear).get();
       if (settingsDoc.exists) {
         final data = settingsDoc.data() as Map<String, dynamic>?;
         if (data != null && data.containsKey('dayConfigs')) {
-          List<dynamic> configs = data['dayConfigs'];
+          final List<dynamic> configs = data['dayConfigs'];
           dayConfigs.value = configs.map((json) => DayConfig.fromJson(json)).toList();
           for (var config in dayConfigs) {
             config.ensureTimeRanges();
@@ -297,7 +440,7 @@ class SubjectAttendanceAdminViewController extends GetxController {
       invalidSlotsDetected.clear();
       return;
     }
-    if (user.value?.role == 'admin') {
+    if (isAdminOrPrincipal || teacherSlots.isEmpty) {
       for (var attendance in listData) {
         invalidSlotsDetected[attendance.id!] = false;
       }
@@ -323,20 +466,10 @@ class SubjectAttendanceAdminViewController extends GetxController {
       canEditSelectedAttendance.value = false;
       return;
     }
-    if (user.value?.role == 'admin' || user.value?.role == 'teacher') {
+    if (isAdminOrPrincipal || user.value?.role == 'teacher') {
       canEditSelectedAttendance.value = true;
       return;
     }
-
-    // final attendance = listData[index.value];
-    // final serverTime = await getServerTime();
-    // final creationTime = attendance.dateTime!;
-    // final difference = serverTime.toDate().difference(creationTime.toDate()).inHours;
-    //
-    // bool isTeacher = user.value?.id == attendance.teacherId;
-    // bool isRecent = difference < 24;
-    //
-    // canEditSelectedAttendance.value = isTeacher && isRecent;
   }
 
   void deleteAttendance(BuildContext context, String attendanceId) async {
@@ -344,8 +477,7 @@ class SubjectAttendanceAdminViewController extends GetxController {
     final attendance = listData.firstWhereOrNull((att) => att.id == attendanceId);
     if (attendance == null) return;
 
-    // Only Admin or the Creator (Teacher) can delete
-    if (user.value?.role != 'admin' && user.value?.id != attendance.teacherId) {
+    if (!isAdminOrPrincipal && user.value?.id != attendance.teacherId) {
       AppSnackbar.error(context, AppHelper.translate('permission_denied'));
       return;
     }
@@ -371,7 +503,10 @@ class SubjectAttendanceAdminViewController extends GetxController {
   String getTotalAttendance({required String status, required String studentId}) {
     int count = 0;
     for (var attendance in listData) {
-      if ((attendance.attendanceData?[studentId]?['status'] ?? '') == status) {
+      final raw = attendance.attendanceData?[studentId];
+      final String st = raw is Map ? (raw['status'] ?? '').toString().toLowerCase() : (raw is String ? raw.toLowerCase() : '');
+      final normalized = st == 'alpha' ? 'absent' : st;
+      if (normalized == status) {
         count++;
       }
     }

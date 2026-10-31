@@ -1,46 +1,44 @@
 // backend_appbar.dart
 import 'package:easy_localization/easy_localization.dart';
-import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/language/language.dart';
 import 'package:skulhub/config/language/language_bottomsheet.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/controller/global_controller.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/notification_controller.dart';
 import 'package:skulhub/controller/theme_controller.dart';
-import 'package:skulhub/controller/global_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/notification_screen.dart';
 import 'package:skulhub/features/backend/user/views/user_profile_screen.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
+import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/helpers/notification_helper.dart';
-import 'package:skulhub/shared_components/responsive_builder.dart';
 
 class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const BackendAppBar({super.key});
+  final String? currentLocation;
+
+  const BackendAppBar({super.key, this.currentLocation});
 
   @override
   Size get preferredSize => const Size.fromHeight(56);
 
-  Widget _buildSoftIconButton(
+  Widget _buildMinimalIconButton(
     BuildContext context, {
-    required IconData icon,
+    required Widget icon,
     required VoidCallback onTap,
     Widget? badge,
-    double iconSize = 18,
-    EdgeInsetsGeometry padding = const EdgeInsets.all(8),
   }) {
-    final iconColor = Theme.of(context).colorScheme.onSurface;
-
-    final button = InkWell(
+    final btn = InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
       child: Padding(
-        padding: padding,
-        child: Icon(icon, color: iconColor, size: iconSize),
+        padding: const EdgeInsets.all(8.0),
+        child: icon,
       ),
     );
 
@@ -48,113 +46,156 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
       return Stack(
         clipBehavior: Clip.none,
         children: [
-          button,
-          Positioned(right: -2, top: -2, child: badge),
+          btn,
+          Positioned(right: 2, top: 2, child: badge),
         ],
       );
     }
-    return button;
+    return btn;
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final bool isDesktop = ResponsiveBuilder.isDesktop(context);
     final globalController = Get.find<GlobalController>();
     final userController = Get.find<UserController>();
     final notificationController = Get.find<NotificationController>();
     final institutionSetting = Get.find<InstitutionSettingController>();
-    final primaryColor = Theme.of(context).primaryColor;
+    final primaryColor = theme.primaryColor;
+    final borderColor = isDark ? Colors.white.withOpacity(0.06) : theme.dividerColor.withOpacity(0.07);
 
     return AppBar(
-      // Menggunakan warna solid dari cardColor (putih di light mode, gelap di dark mode)
-      backgroundColor: Theme.of(context).cardColor,
-      surfaceTintColor: Colors.transparent, // Mencegah warna berubah saat di-scroll
+      backgroundColor: theme.cardColor,
+      surfaceTintColor: Colors.transparent,
       elevation: 0,
-      shadowColor: ResponsiveBuilder.isDesktop(context) ? Theme.of(context).colorScheme.onSurface.withOpacity(0.05) : Theme.of(context).colorScheme.onSurface.withOpacity(0.2),
-      scrolledUnderElevation: 0.5,
+      scrolledUnderElevation: 0,
       centerTitle: false,
-      titleSpacing: ResponsiveBuilder.isDesktop(context) ? 20 : 0,
-      leadingWidth: ResponsiveBuilder.isDesktop(context) ? 0 : 60,
-
-      leading: !ResponsiveBuilder.isDesktop(context)
+      titleSpacing: isDesktop ? 20 : 0,
+      leadingWidth: isDesktop ? 0 : 56,
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(1),
+        child: Container(height: 1, color: borderColor),
+      ),
+      leading: !isDesktop
           ? Padding(
-              padding: const EdgeInsets.only(left: 16.0, top: 6, bottom: 6),
-              child: _buildSoftIconButton(
-                context,
-                icon: EvaIcons.menu,
-                iconSize: 22,
-                padding: const EdgeInsets.all(6),
-                onTap: globalController.toggleDrawer,
+              padding: const EdgeInsets.only(left: 12.0),
+              child: Center(
+                child: _buildMinimalIconButton(
+                  context,
+                  icon: Icon(
+                    Remix.menu_2_line,
+                    size: 20,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                  onTap: globalController.toggleDrawer,
+                ),
               ),
             )
           : null,
-
       title: Obx(() {
         final logoUrl = institutionSetting.schoolSetting.value?.logo;
         return Row(
           children: [
-            if (ResponsiveBuilder.isDesktop(context)) const SizedBox(width: 4),
-            if (!ResponsiveBuilder.isDesktop(context)) const SizedBox(width: 8),
-            (logoUrl != null && logoUrl.isNotEmpty) ? ImageWidget(imageUrl: logoUrl, height: 40) : Icon(EvaIcons.briefcaseOutline, color: primaryColor, size: 18),
+            if (isDesktop) const SizedBox(width: 4),
+            if (!isDesktop) const SizedBox(width: 6),
+            (logoUrl != null && logoUrl.isNotEmpty) ? ImageWidget(imageUrl: logoUrl, height: 34) : Icon(Remix.building_4_line, color: primaryColor, size: 20),
           ],
         );
       }),
-
-      // flexibleSpace DIHAPUS SEPENUHNYA
       actions: [
+        // 1. Minimal Theme Switcher
         Obx(() {
           final themeController = Get.find<ThemeController>();
-          return _buildSoftIconButton(
+          final bool darkActive = themeController.isDark.value;
+          return _buildMinimalIconButton(
             context,
-            icon: themeController.isDark.value ? EvaIcons.moon : EvaIcons.sun,
             onTap: () => themeController.swapTheme(context),
+            icon: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
+              child: Icon(
+                darkActive ? Remix.moon_line : Remix.sun_line,
+                key: ValueKey<bool>(darkActive),
+                size: 19,
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
           );
         }),
-        const SizedBox(width: 6),
+        const SizedBox(width: 4),
 
+        // 2. Minimal Notification Bell
         MenuAnchor(
-          alignmentOffset: const Offset(-140, 10),
+          alignmentOffset: const Offset(-260, 8),
           style: MenuStyle(
             padding: WidgetStateProperty.all(EdgeInsets.zero),
-            backgroundColor: WidgetStateProperty.all(Theme.of(context).cardColor),
+            backgroundColor: WidgetStateProperty.all(theme.cardColor),
+            surfaceTintColor: WidgetStateProperty.all(Colors.transparent),
             elevation: WidgetStateProperty.all(10),
-            shape: WidgetStateProperty.all(RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+            side: WidgetStateProperty.all(BorderSide(color: borderColor)),
+            shape: WidgetStateProperty.all(
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            ),
           ),
-          menuChildren: [_buildNotificationMenu(context, notificationController, userController)],
+          menuChildren: [
+            _buildNotificationMenu(context, notificationController, userController),
+          ],
           builder: (context, controller, child) {
             return Obx(() {
               final unreadCount = notificationController.unreadCount.value;
               Widget? badge;
               if (unreadCount > 0) {
                 badge = Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(color: Theme.of(context).colorScheme.error, shape: BoxShape.circle),
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                  constraints: const BoxConstraints(minWidth: 14, minHeight: 14),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.error,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: theme.cardColor, width: 1.5),
+                  ),
+                  alignment: Alignment.center,
                   child: Text(
-                    "$unreadCount",
-                    style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.bold),
+                    unreadCount > 99 ? '99+' : "$unreadCount",
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 8,
+                      fontWeight: FontWeight.w600,
+                      height: 1,
+                    ),
                   ),
                 );
               }
-              return _buildSoftIconButton(
+              return _buildMinimalIconButton(
                 context,
-                icon: EvaIcons.bellOutline,
                 badge: badge,
+                icon: Icon(
+                  Remix.notification_3_line,
+                  size: 19,
+                  color: theme.colorScheme.onSurface,
+                ),
                 onTap: () => controller.isOpen ? controller.close() : controller.open(),
               );
             });
           },
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 8),
 
+        // 3. Minimal Profile Avatar Trigger
         Padding(
           padding: const EdgeInsets.only(right: 16.0),
           child: MenuAnchor(
-            alignmentOffset: const Offset(-160, 10),
+            alignmentOffset: const Offset(-175, 8),
             style: MenuStyle(
               padding: WidgetStateProperty.all(EdgeInsets.zero),
-              backgroundColor: WidgetStateProperty.all(Theme.of(context).cardColor),
+              backgroundColor: WidgetStateProperty.all(theme.cardColor),
+              surfaceTintColor: WidgetStateProperty.all(Colors.transparent),
               elevation: WidgetStateProperty.all(10),
-              shape: WidgetStateProperty.all(RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+              side: WidgetStateProperty.all(BorderSide(color: borderColor)),
+              shape: WidgetStateProperty.all(
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              ),
             ),
             menuChildren: [_buildProfileMenu(context, userController)],
             builder: (context, controller, child) {
@@ -162,27 +203,32 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
                 final user = userController.userData.value;
                 return InkWell(
                   onTap: () => controller.isOpen ? controller.close() : controller.open(),
-                  borderRadius: BorderRadius.circular(30),
+                  borderRadius: BorderRadius.circular(24),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).cardColor,
-                      borderRadius: BorderRadius.circular(30),
-                      border: Border.all(color: isDark ? Colors.white10 : Colors.transparent, width: 1.5),
-                      boxShadow: [BoxShadow(color: primaryColor.withOpacity(0.05), blurRadius: 6, offset: const Offset(0, 2))],
+                      color: theme.cardColor,
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: borderColor, width: 1),
                     ),
                     child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         ImageWidget(
                           width: 26,
                           height: 26,
-                          borderRadius: 26,
+                          borderRadius: 13,
                           imageUrl: user?.image,
                           bgColor: AppHelper.getBgImageColor(user?.id),
                           initial: AppHelper.getInitials(user?.name),
+                          initialFontSize: 9.5,
                         ),
                         const SizedBox(width: 4),
-                        Icon(EvaIcons.chevronDown, size: 16, color: Theme.of(context).disabledColor),
+                        Icon(
+                          Remix.arrow_down_s_line,
+                          size: 15,
+                          color: theme.hintColor,
+                        ),
                       ],
                     ),
                   ),
@@ -195,7 +241,14 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
     );
   }
 
-  Widget _buildNotificationMenu(BuildContext context, NotificationController nc, UserController uc) {
+  Widget _buildNotificationMenu(
+    BuildContext context,
+    NotificationController nc,
+    UserController uc,
+  ) {
+    final theme = Theme.of(context);
+    final primaryColor = theme.primaryColor;
+
     return SizedBox(
       width: 320,
       child: Obx(() {
@@ -209,45 +262,44 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
                     AppHelper.translate('notifications').toTitleCase(),
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                   ),
                   if (unreadCount > 0)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).primaryColor.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(12),
+                        color: primaryColor.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
-                        "$unreadCount New",
+                        "$unreadCount",
                         style: TextStyle(
                           fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: Theme.of(context).primaryColor,
+                          fontWeight: FontWeight.w600,
+                          color: primaryColor,
                         ),
                       ),
                     ),
                 ],
               ),
             ),
-
             if (latestNotifications.isEmpty)
               Padding(
-                padding: const EdgeInsets.all(40.0),
+                padding: const EdgeInsets.all(36.0),
                 child: Center(
                   child: Column(
                     children: [
-                      Icon(EvaIcons.bellOffOutline, size: 36, color: Theme.of(context).disabledColor),
-                      const SizedBox(height: 10),
+                      Icon(Remix.notification_off_line, size: 32, color: theme.disabledColor),
+                      const SizedBox(height: 8),
                       Text(
                         AppHelper.translate("no_notifications"),
-                        style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12),
+                        style: TextStyle(color: theme.disabledColor, fontSize: 12),
                       ),
                     ],
                   ),
@@ -261,28 +313,27 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
                     if (!isRead) nc.markAsRead(notification.id);
                     NotificationHelper.navigateTo(context, notification);
                   },
-                  hoverColor: Theme.of(context).primaryColor.withOpacity(0.04),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
                     decoration: BoxDecoration(
-                      color: isRead ? Colors.transparent : Theme.of(context).primaryColor.withOpacity(0.04),
+                      color: isRead ? Colors.transparent : primaryColor.withOpacity(0.04),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Container(
-                          padding: const EdgeInsets.all(8),
+                          padding: const EdgeInsets.all(7),
                           decoration: BoxDecoration(
-                            color: isRead ? Theme.of(context).disabledColor.withOpacity(0.1) : Theme.of(context).primaryColor.withOpacity(0.1),
+                            color: isRead ? theme.disabledColor.withOpacity(0.1) : primaryColor.withOpacity(0.1),
                             shape: BoxShape.circle,
                           ),
                           child: Icon(
-                            EvaIcons.bellOutline,
-                            size: 16,
-                            color: isRead ? Theme.of(context).disabledColor : Theme.of(context).primaryColor,
+                            Remix.notification_3_line,
+                            size: 15,
+                            color: isRead ? theme.disabledColor : primaryColor,
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 11),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -291,17 +342,17 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
                                 notification.title,
                                 style: TextStyle(
                                   fontSize: 12,
-                                  fontWeight: isRead ? FontWeight.normal : FontWeight.bold,
+                                  fontWeight: isRead ? FontWeight.w400 : FontWeight.w600,
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
-                              const SizedBox(height: 4),
+                              const SizedBox(height: 3),
                               Text(
                                 notification.message,
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.8),
+                                  color: theme.hintColor,
                                 ),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
@@ -314,27 +365,26 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
                   ),
                 );
               }),
-
             if (latestNotifications.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.all(12.0),
+                padding: const EdgeInsets.all(10.0),
                 child: InkWell(
                   onTap: () => AppRoutes.pushGlobalScreen(child: const NotificationsScreen()),
                   borderRadius: BorderRadius.circular(10),
                   child: Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    padding: const EdgeInsets.symmetric(vertical: 9),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: Theme.of(context).primaryColor.withOpacity(0.05),
+                      color: primaryColor.withOpacity(0.06),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(
                       AppHelper.translate('show_all').toTitleCase(),
                       style: TextStyle(
                         fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: Theme.of(context).primaryColor,
+                        fontWeight: FontWeight.w600,
+                        color: primaryColor,
                       ),
                     ),
                   ),
@@ -347,80 +397,100 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
   }
 
   Widget _buildProfileMenu(BuildContext context, UserController uc) {
+    final theme = Theme.of(context);
     final user = uc.userData.value;
+    final currentLang = Language.languageList().firstWhere(
+      (element) => Locale(element.languageCode) == context.locale,
+      orElse: () => Language.languageList().first,
+    );
+
     return SizedBox(
-      width: 220,
+      width: 224,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
-            padding: const EdgeInsets.all(16.0),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
             child: Row(
               children: [
                 ImageWidget(
-                  width: 36,
-                  height: 36,
-                  borderRadius: 36,
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
                   imageUrl: user?.image,
                   initial: AppHelper.getInitials(user?.name),
                   bgColor: AppHelper.getBgImageColor(user?.id),
+                  initialFontSize: 11,
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(user?.name ?? "Guest", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13), maxLines: 1),
-                      Text(user?.email ?? "-", style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor), maxLines: 1),
+                      Text(
+                        user?.name ?? "Guest",
+                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Text(
+                        user?.email ?? "-",
+                        style: TextStyle(fontSize: 10.5, color: theme.hintColor),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ],
                   ),
                 ),
               ],
             ),
           ),
+          Divider(height: 1, color: theme.dividerColor.withOpacity(0.08)),
           const SizedBox(height: 4),
-
           _buildHoverTile(
             context,
-            icon: EvaIcons.personOutline,
-            title: "My Profile",
-            color: Theme.of(context).colorScheme.onSurface,
+            icon: Remix.user_line,
+            title: AppHelper.translate("my_profile").toTitleCase(),
+            color: theme.colorScheme.onSurface,
             onTap: () => AppRoutes.pushGlobalScreen(
-              child: UserProfileScreen(
-                userId: user?.id ?? 'xxx',
-              ),
+              child: UserProfileScreen(userId: user?.id ?? 'xxx'),
             ),
           ),
-
           _buildHoverTile(
             context,
             iconWidget: Text(
-              Language.languageList().firstWhere((element) => Locale(element.languageCode) == context.locale).flag,
-              style: const TextStyle(fontSize: 16),
+              currentLang.flag,
+              style: const TextStyle(fontSize: 15),
             ),
-            title: Language.languageList().firstWhere((element) => Locale(element.languageCode) == context.locale).name,
-            color: Theme.of(context).colorScheme.onSurface,
+            title: currentLang.name,
+            color: theme.colorScheme.onSurface,
             onTap: () => showModalBottomSheet(
               context: context,
               useRootNavigator: true,
               builder: (context) => const LanguageBottomSheet(),
             ),
           ),
-
           _buildHoverTile(
             context,
-            icon: EvaIcons.logOutOutline,
-            title: "Logout",
-            color: Theme.of(context).colorScheme.error,
+            icon: Remix.logout_box_r_line,
+            title: AppHelper.translate("logout").toTitleCase(),
+            color: theme.colorScheme.error,
             onTap: () => uc.logOut(),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
         ],
       ),
     );
   }
 
-  Widget _buildHoverTile(BuildContext context, {IconData? icon, Widget? iconWidget, required String title, required Color color, required VoidCallback onTap}) {
+  Widget _buildHoverTile(
+    BuildContext context, {
+    IconData? icon,
+    Widget? iconWidget,
+    required String title,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       child: InkWell(
@@ -428,15 +498,16 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
         borderRadius: BorderRadius.circular(8),
         hoverColor: color.withOpacity(0.05),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8.5),
           child: Row(
             children: [
-              if (iconWidget != null) iconWidget else if (icon != null) Icon(icon, size: 18, color: color),
-
-              const SizedBox(width: 12),
-              Text(
-                title,
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: color),
+              if (iconWidget != null) iconWidget else if (icon != null) Icon(icon, size: 17, color: color),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: color),
+                ),
               ),
             ],
           ),

@@ -37,7 +37,9 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
 
   @override
   void dispose() {
-    Get.delete<BarcodeAttendanceController>(tag: widget.eventId ?? 'daily_attendance');
+    Get.delete<BarcodeAttendanceController>(
+      tag: widget.eventId ?? 'daily_attendance',
+    );
     super.dispose();
   }
 
@@ -46,13 +48,17 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
       context: context,
       backgroundColor: Theme.of(context).cardColor,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (context) => Obx(() {
         final items = controller.unsyncedQueue.entries.toList();
 
         return Container(
           padding: const EdgeInsets.all(24),
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.75),
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.75,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -62,14 +68,29 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(AppHelper.translate("offline_queue"), style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                       Text(
-                        AppHelper.translate("data_not_sent_to_cloud", args: [items.length.toString()]),
-                        style: TextStyle(fontSize: 12, color: Colors.grey),
+                        AppHelper.translate("offline_queue"),
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        AppHelper.translate(
+                          "data_not_sent_to_cloud",
+                          args: [items.length.toString()],
+                        ),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey,
+                        ),
                       ),
                     ],
                   ),
-                  IconButton(icon: const Icon(EvaIcons.close), onPressed: () => Navigator.pop(context)),
+                  IconButton(
+                    icon: const Icon(EvaIcons.close),
+                    onPressed: () => Navigator.pop(context),
+                  ),
                 ],
               ),
               const SizedBox(height: 24),
@@ -77,17 +98,29 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                 children: [
                   Expanded(
                     child: DynamicButton(
-                      onTap: controller.isSyncing.value ? null : () => controller.syncPendingData(showNotification: true),
+                      onTap: controller.isSyncing.value
+                          ? null
+                          : () => controller.syncPendingData(
+                              showNotification: true,
+                            ),
                       backgroundColor: Theme.of(context).primaryColor,
                       borderRadius: BorderRadius.circular(16),
                       builder: (_) => Center(
                         child: Padding(
                           padding: const EdgeInsets.all(14.0),
                           child: controller.isSyncing.value
-                              ? const SizedBox(height: 18, width: 18, child: LoadingAnimationWidget())
+                              ? const SizedBox(
+                                  height: 18,
+                                  width: 18,
+                                  child: LoadingAnimationWidget(),
+                                )
                               : Text(
                                   AppHelper.translate("sync_now"),
-                                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                  ),
                                 ),
                         ),
                       ),
@@ -100,7 +133,9 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                         : () => AppDialog.show(
                             context: context,
                             title: "Hapus Semua Antrean?",
-                            content: AppHelper.translate("unsynced_attendance_data_lost"),
+                            content: AppHelper.translate(
+                              "unsynced_attendance_data_lost",
+                            ),
                             confirmText: "Hapus Semua",
                             onConfirm: () => controller.clearAllQueue(),
                           ),
@@ -108,7 +143,10 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                     borderRadius: BorderRadius.circular(16),
                     builder: (_) => const Padding(
                       padding: EdgeInsets.all(14.0),
-                      child: Icon(EvaIcons.trash2Outline, color: Colors.redAccent),
+                      child: Icon(
+                        EvaIcons.trash2Outline,
+                        color: Colors.redAccent,
+                      ),
                     ),
                   ),
                 ],
@@ -121,9 +159,16 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(EvaIcons.cloudUploadOutline, size: 48, color: Colors.grey.withOpacity(0.3)),
+                            Icon(
+                              EvaIcons.cloudUploadOutline,
+                              size: 48,
+                              color: Colors.grey.withOpacity(0.3),
+                            ),
                             const SizedBox(height: 12),
-                            Text(AppHelper.translate("all_data_synced"), style: TextStyle(color: Colors.grey)),
+                            Text(
+                              AppHelper.translate("all_data_synced"),
+                              style: const TextStyle(color: Colors.grey),
+                            ),
                           ],
                         ),
                       )
@@ -136,7 +181,10 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                           final data = items[index].value['record_data'];
 
                           final className = controller.studentCache[studentId]?['class_name'] ?? '-';
-                          final isCheckOutQueue = data.containsKey('check_out_time');
+                          final scheduleBadge = controller.getStudentScheduleBadge(studentId);
+                          final isCheckOutQueue = data.containsKey(
+                            'check_out_time',
+                          );
 
                           final rawStatus = isCheckOutQueue ? data['check_out_status'] : data['check_in_status'];
 
@@ -161,36 +209,90 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                             decoration: BoxDecoration(
                               color: statusColor.withOpacity(0.03),
                               borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: statusColor.withOpacity(0.1)),
+                              border: Border.all(
+                                color: statusColor.withOpacity(0.1),
+                              ),
                             ),
                             child: Row(
                               children: [
                                 Container(
                                   padding: const EdgeInsets.all(8),
-                                  decoration: BoxDecoration(color: statusColor.withOpacity(0.1), shape: BoxShape.circle),
-                                  child: Icon(isCheckOutQueue ? EvaIcons.logOutOutline : EvaIcons.logInOutline, color: statusColor, size: 16),
+                                  decoration: BoxDecoration(
+                                    color: statusColor.withOpacity(0.1),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    isCheckOutQueue ? EvaIcons.logOutOutline : EvaIcons.logInOutline,
+                                    color: statusColor,
+                                    size: 16,
+                                  ),
                                 ),
                                 const SizedBox(width: 14),
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(data['student_name'] ?? 'Unknown', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                                      Text(
+                                        data['student_name'] ?? 'Unknown',
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
                                       const SizedBox(height: 4),
-                                      Row(
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 4,
+                                        crossAxisAlignment: WrapCrossAlignment.center,
                                         children: [
                                           Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                            decoration: BoxDecoration(color: Colors.grey.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 6,
+                                              vertical: 2,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: Colors.grey.withOpacity(
+                                                0.1,
+                                              ),
+                                              borderRadius: BorderRadius.circular(4),
+                                            ),
                                             child: Text(
                                               className,
-                                              style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.grey),
+                                              style: const TextStyle(
+                                                fontSize: 9,
+                                                fontWeight: FontWeight.bold,
+                                                color: Colors.grey,
+                                              ),
                                             ),
                                           ),
-                                          const SizedBox(width: 6),
+                                          if (scheduleBadge != null)
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(
+                                                horizontal: 6,
+                                                vertical: 2,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: const Color(
+                                                  0xFF6366F1,
+                                                ).withOpacity(0.1),
+                                                borderRadius: BorderRadius.circular(4),
+                                              ),
+                                              child: Text(
+                                                scheduleBadge,
+                                                style: const TextStyle(
+                                                  fontSize: 9,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: Color(0xFF6366F1),
+                                                ),
+                                              ),
+                                            ),
                                           Text(
                                             statusQueueText,
-                                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: statusColor),
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w600,
+                                              color: statusColor,
+                                            ),
                                           ),
                                         ],
                                       ),
@@ -198,7 +300,11 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                                   ),
                                 ),
                                 IconButton(
-                                  icon: const Icon(EvaIcons.trashOutline, size: 18, color: Colors.redAccent),
+                                  icon: const Icon(
+                                    EvaIcons.trashOutline,
+                                    size: 18,
+                                    color: Colors.redAccent,
+                                  ),
                                   onPressed: () => controller.removeFromQueue(studentId),
                                 ),
                               ],
@@ -222,7 +328,10 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: Text(headerTitle, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        title: Text(
+          headerTitle,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+        ),
         centerTitle: true,
         elevation: 0,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -230,7 +339,9 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
         actions: [
           Obx(() {
             final pendingCount = controller.pendingSyncCount.value;
-            if (pendingCount == 0 && !controller.isSyncing.value) return const SizedBox.shrink();
+            if (pendingCount == 0 && !controller.isSyncing.value) {
+              return const SizedBox.shrink();
+            }
 
             return Padding(
               padding: const EdgeInsets.only(right: 8.0, top: 10, bottom: 10),
@@ -242,15 +353,32 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                   decoration: BoxDecoration(
                     color: controller.isSyncing.value ? Colors.blue.withOpacity(0.1) : Colors.orange.withOpacity(0.1),
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: controller.isSyncing.value ? Colors.blue.withOpacity(0.3) : Colors.orange.withOpacity(0.3)),
+                    border: Border.all(
+                      color: controller.isSyncing.value ? Colors.blue.withOpacity(0.3) : Colors.orange.withOpacity(0.3),
+                    ),
                   ),
                   child: Row(
                     children: [
-                      if (controller.isSyncing.value) const SizedBox(width: 12, height: 12, child: LoadingAnimationWidget()) else const Icon(EvaIcons.cloudUploadOutline, color: Colors.orange, size: 16),
+                      if (controller.isSyncing.value)
+                        const SizedBox(
+                          width: 12,
+                          height: 12,
+                          child: LoadingAnimationWidget(),
+                        )
+                      else
+                        const Icon(
+                          EvaIcons.cloudUploadOutline,
+                          color: Colors.orange,
+                          size: 16,
+                        ),
                       const SizedBox(width: 6),
                       Text(
                         controller.isSyncing.value ? "Syncing..." : "$pendingCount pending",
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: controller.isSyncing.value ? Colors.blue : Colors.orange.shade700),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: controller.isSyncing.value ? Colors.blue : Colors.orange.shade700,
+                        ),
                       ),
                     ],
                   ),
@@ -290,7 +418,11 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                   Text(
                     AppHelper.translate("preparing_student_db"),
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Theme.of(context).disabledColor, fontWeight: FontWeight.w600, height: 1.4),
+                    style: TextStyle(
+                      color: Theme.of(context).disabledColor,
+                      fontWeight: FontWeight.w600,
+                      height: 1.4,
+                    ),
                   ),
                 ],
               ),
@@ -330,7 +462,10 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
         children: [
           _buildTypeToggle(),
           const SizedBox(height: 16),
-          SizedBox(height: MediaQuery.of(context).size.height * 0.45, child: _buildScannerArea()),
+          SizedBox(
+            height: MediaQuery.of(context).size.height * 0.45,
+            child: _buildScannerArea(),
+          ),
           const SizedBox(height: 24),
           _buildLogArea(isMobile: true),
         ],
@@ -342,7 +477,9 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
     return Container(
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.5),
+        color: Theme.of(
+          context,
+        ).colorScheme.surfaceContainerHighest.withOpacity(0.5),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Obx(() {
@@ -373,7 +510,13 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
     );
   }
 
-  Widget _buildToggleButton({required String title, required IconData icon, required bool isSelected, required Color activeColor, required VoidCallback onTap}) {
+  Widget _buildToggleButton({
+    required String title,
+    required IconData icon,
+    required bool isSelected,
+    required Color activeColor,
+    required VoidCallback onTap,
+  }) {
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
@@ -382,12 +525,24 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
         decoration: BoxDecoration(
           color: isSelected ? Theme.of(context).cardColor : Colors.transparent,
           borderRadius: BorderRadius.circular(16),
-          boxShadow: isSelected ? [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4))] : [],
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.05),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ]
+              : [],
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 18, color: isSelected ? activeColor : Theme.of(context).disabledColor),
+            Icon(
+              icon,
+              size: 18,
+              color: isSelected ? activeColor : Theme.of(context).disabledColor,
+            ),
             const SizedBox(width: 8),
             Text(
               title,
@@ -404,13 +559,16 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
   }
 
   Widget _buildScannerArea() {
+    final overrideCount = controller.activeClassOverrideCount;
+
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4))],
+        border: Border.all(
+          color: Theme.of(context).dividerColor.withOpacity(0.06),
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -418,22 +576,85 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.2),
-              border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.05))),
+              color: Theme.of(
+                context,
+              ).colorScheme.surfaceContainerHighest.withOpacity(0.2),
+              border: Border(
+                bottom: BorderSide(
+                  color: Theme.of(context).dividerColor.withOpacity(0.05),
+                ),
+              ),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.1), shape: BoxShape.circle),
-                      child: Obx(() => Icon(controller.isCameraMode.value ? EvaIcons.cameraOutline : Icons.usb_rounded, color: Theme.of(context).primaryColor, size: 18)),
-                    ),
-                    const SizedBox(width: 12),
-                    Obx(() => Text(controller.isCameraMode.value ? "Mode Kamera" : "Mode USB Scanner", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13))),
-                  ],
+                Expanded(
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Theme.of(
+                            context,
+                          ).primaryColor.withOpacity(0.1),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Obx(
+                          () => Icon(
+                            controller.isCameraMode.value ? EvaIcons.cameraOutline : Icons.usb_rounded,
+                            color: Theme.of(context).primaryColor,
+                            size: 18,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Flexible(
+                        child: Obx(
+                          () => Text(
+                            controller.isCameraMode.value ? "Mode Kamera" : "Mode USB Scanner",
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (overrideCount > 0) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF6366F1).withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Remix.git_branch_line,
+                                size: 11,
+                                color: Color(0xFF6366F1),
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                'Multi-Jadwal Kelas ($overrideCount)',
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF6366F1),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
                 Obx(
                   () => Switch(
@@ -454,15 +675,15 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                   children: [
                     Obx(
                       () => controller.loadingScanner.value
-                          ? LoadingAnimationWidget()
+                          ? const LoadingAnimationWidget()
                           : MobileScanner(
                               controller: controller.cameraController,
                               onDetect: (capture) {
-                                print('oncapture');
                                 final List<Barcode> barcodes = capture.barcodes;
                                 if (barcodes.isNotEmpty && barcodes.first.rawValue != null) {
-                                  print(barcodes.first.rawValue!);
-                                  controller.processBarcode(barcodes.first.rawValue!);
+                                  controller.processBarcode(
+                                    barcodes.first.rawValue!,
+                                  );
                                 }
                               },
                             ),
@@ -473,7 +694,10 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                           width: 220,
                           height: 220,
                           decoration: BoxDecoration(
-                            border: Border.all(color: controller.isCheckOutMode.value ? Colors.orange.withOpacity(0.8) : Colors.green.withOpacity(0.8), width: 3),
+                            border: Border.all(
+                              color: controller.isCheckOutMode.value ? Colors.orange.withOpacity(0.8) : Colors.green.withOpacity(0.8),
+                              width: 3,
+                            ),
                             borderRadius: BorderRadius.circular(24),
                           ),
                         ),
@@ -487,12 +711,21 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.qr_code_scanner_rounded, size: 64, color: Theme.of(context).primaryColor.withOpacity(0.3)),
+                      Icon(
+                        Icons.qr_code_scanner_rounded,
+                        size: 64,
+                        color: Theme.of(context).primaryColor.withOpacity(0.3),
+                      ),
                       const SizedBox(height: 16),
                       Text(
                         AppHelper.translate("ensure_cursor_in_box"),
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onSurface.withOpacity(0.5),
+                        ),
                       ),
                       const SizedBox(height: 24),
                       TextField(
@@ -500,20 +733,38 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                         focusNode: controller.externalScannerFocus,
                         autofocus: true,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, letterSpacing: 2),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                          letterSpacing: 2,
+                        ),
                         decoration: InputDecoration(
                           hintText: AppHelper.translate("focus_typing_here"),
-                          hintStyle: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13, letterSpacing: 0),
+                          hintStyle: TextStyle(
+                            color: Theme.of(context).disabledColor,
+                            fontSize: 13,
+                            letterSpacing: 0,
+                          ),
                           filled: true,
-                          fillColor: Theme.of(context).dividerColor.withOpacity(0.05),
-                          contentPadding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+                          fillColor: Theme.of(
+                            context,
+                          ).dividerColor.withOpacity(0.05),
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 20,
+                            horizontal: 16,
+                          ),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(16),
                             borderSide: BorderSide.none,
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(16),
-                            borderSide: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.3), width: 1.5),
+                            borderSide: BorderSide(
+                              color: Theme.of(
+                                context,
+                              ).primaryColor.withOpacity(0.3),
+                              width: 1.5,
+                            ),
                           ),
                         ),
                         onSubmitted: (value) => controller.processBarcode(value),
@@ -534,19 +785,36 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
+        border: Border.all(
+          color: Theme.of(context).dividerColor.withOpacity(0.06),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: isMobile ? MainAxisSize.min : MainAxisSize.max,
         children: [
           Padding(
-            padding: const EdgeInsets.only(left: 20, right: 20, top: 16, bottom: 8),
+            padding: const EdgeInsets.only(
+              left: 20,
+              right: 20,
+              top: 16,
+              bottom: 8,
+            ),
             child: Row(
               children: [
-                Icon(EvaIcons.clockOutline, size: 18, color: Theme.of(context).primaryColor),
+                Icon(
+                  EvaIcons.clockOutline,
+                  size: 18,
+                  color: Theme.of(context).primaryColor,
+                ),
                 const SizedBox(width: 8),
-                Text(AppHelper.translate("history_label"), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                Text(
+                  AppHelper.translate("history_label"),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
+                ),
                 const Spacer(),
                 Obx(() {
                   final isSearching = controller.searchQuery.value.isNotEmpty;
@@ -555,13 +823,25 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
 
                   if (isSearching) {
                     return Text(
-                      AppHelper.translate("search_results_showing", args: [showing.toString()]),
-                      style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor),
+                      AppHelper.translate(
+                        "search_results_showing",
+                        args: [showing.toString()],
+                      ),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Theme.of(context).disabledColor,
+                      ),
                     );
                   } else {
                     return Text(
-                      AppHelper.translate("latest_20_total", args: [total.toString()]),
-                      style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor),
+                      AppHelper.translate(
+                        "latest_20_total",
+                        args: [total.toString()],
+                      ),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Theme.of(context).disabledColor,
+                      ),
                     );
                   }
                 }),
@@ -575,23 +855,36 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
               onChanged: (val) => controller.searchQuery.value = val,
               decoration: InputDecoration(
                 hintText: AppHelper.translate("search_student_name"),
-                hintStyle: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor),
-                prefixIcon: Icon(EvaIcons.searchOutline, size: 18, color: Theme.of(context).disabledColor),
+                hintStyle: TextStyle(
+                  fontSize: 13,
+                  color: Theme.of(context).disabledColor,
+                ),
+                prefixIcon: Icon(
+                  EvaIcons.searchOutline,
+                  size: 18,
+                  color: Theme.of(context).disabledColor,
+                ),
                 isDense: true,
                 filled: true,
                 fillColor: Theme.of(context).scaffoldBackgroundColor,
                 contentPadding: const EdgeInsets.symmetric(vertical: 10),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                  borderSide: BorderSide(
+                    color: Theme.of(context).dividerColor.withOpacity(0.08),
+                  ),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                  borderSide: BorderSide(
+                    color: Theme.of(context).dividerColor.withOpacity(0.08),
+                  ),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.3)),
+                  borderSide: BorderSide(
+                    color: Theme.of(context).primaryColor.withOpacity(0.3),
+                  ),
                 ),
               ),
               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
@@ -611,9 +904,21 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(EvaIcons.inboxOutline, size: 40, color: Theme.of(context).disabledColor.withOpacity(0.3)),
+                          Icon(
+                            EvaIcons.inboxOutline,
+                            size: 40,
+                            color: Theme.of(
+                              context,
+                            ).disabledColor.withOpacity(0.3),
+                          ),
                           const SizedBox(height: 12),
-                          Text(AppHelper.translate("no_data_found"), style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12)),
+                          Text(
+                            AppHelper.translate("no_data_found"),
+                            style: TextStyle(
+                              color: Theme.of(context).disabledColor,
+                              fontSize: 12,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -623,12 +928,17 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                 return ListView.separated(
                   shrinkWrap: isMobile,
                   physics: isMobile ? const NeverScrollableScrollPhysics() : const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
                   itemCount: scansList.length,
                   separatorBuilder: (context, index) => const SizedBox(height: 10),
                   itemBuilder: (context, index) {
                     return Obx(() {
-                      if (index >= scansList.length) return const SizedBox.shrink();
+                      if (index >= scansList.length) {
+                        return const SizedBox.shrink();
+                      }
 
                       final record = scansList[index];
 
@@ -657,6 +967,9 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                       }
 
                       final className = controller.studentCache[record.id]?['class_name'] ?? '-';
+                      final scheduleBadge = controller.getStudentScheduleBadge(
+                        record.id,
+                      );
 
                       return AnimatedContainer(
                         duration: const Duration(milliseconds: 300),
@@ -664,14 +977,23 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                         decoration: BoxDecoration(
                           color: statusColor.withOpacity(0.03),
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: statusColor.withOpacity(0.1)),
+                          border: Border.all(
+                            color: statusColor.withOpacity(0.1),
+                          ),
                         ),
                         child: Row(
                           children: [
                             Container(
                               padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(color: statusColor.withOpacity(0.1), shape: BoxShape.circle),
-                              child: Icon(isCheckOutTab ? EvaIcons.logOutOutline : EvaIcons.logInOutline, color: statusColor, size: 16),
+                              decoration: BoxDecoration(
+                                color: statusColor.withOpacity(0.1),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                isCheckOutTab ? EvaIcons.logOutOutline : EvaIcons.logInOutline,
+                                color: statusColor,
+                                size: 16,
+                              ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -680,25 +1002,69 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                                 children: [
                                   Text(
                                     record.studentName,
-                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 13,
+                                    ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                   const SizedBox(height: 4),
-                                  Row(
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
                                     children: [
                                       Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                        decoration: BoxDecoration(color: Colors.grey.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: Colors.grey.withOpacity(0.1),
+                                          borderRadius: BorderRadius.circular(
+                                            4,
+                                          ),
+                                        ),
                                         child: Text(
                                           className,
-                                          style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.grey),
+                                          style: const TextStyle(
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.grey,
+                                          ),
                                         ),
                                       ),
-                                      const SizedBox(width: 6),
+                                      if (scheduleBadge != null)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: const Color(
+                                              0xFF6366F1,
+                                            ).withOpacity(0.1),
+                                            borderRadius: BorderRadius.circular(
+                                              4,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            scheduleBadge,
+                                            style: const TextStyle(
+                                              fontSize: 9,
+                                              fontWeight: FontWeight.w600,
+                                              color: Color(0xFF6366F1),
+                                            ),
+                                          ),
+                                        ),
                                       Text(
                                         statusText,
-                                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: statusColor),
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w600,
+                                          color: statusColor,
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -708,15 +1074,33 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
-                                Text(timeToShow != null ? DateFormat('HH:mm:ss').format(timeToShow.toDate()) : '--:--', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+                                Text(
+                                  timeToShow != null
+                                      ? DateFormat(
+                                          'HH:mm:ss',
+                                        ).format(timeToShow.toDate())
+                                      : '--:--',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 12,
+                                  ),
+                                ),
                                 const SizedBox(height: 4),
                                 Row(
                                   children: [
-                                    Icon(isUnsynced ? EvaIcons.wifiOffOutline : EvaIcons.cloudUploadOutline, size: 10, color: isUnsynced ? Colors.orange : Colors.green),
+                                    Icon(
+                                      isUnsynced ? EvaIcons.wifiOffOutline : EvaIcons.cloudUploadOutline,
+                                      size: 10,
+                                      color: isUnsynced ? Colors.orange : Colors.green,
+                                    ),
                                     const SizedBox(width: 2),
                                     Text(
                                       isUnsynced ? "Offline" : "Tersinkron",
-                                      style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: isUnsynced ? Colors.orange.shade700 : Colors.green.shade700),
+                                      style: TextStyle(
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.bold,
+                                        color: isUnsynced ? Colors.orange.shade700 : Colors.green.shade700,
+                                      ),
                                     ),
                                   ],
                                 ),

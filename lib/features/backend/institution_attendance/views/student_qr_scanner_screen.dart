@@ -1,4 +1,3 @@
-import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
@@ -20,7 +19,6 @@ class StudentQrScannerScreen extends StatefulWidget {
 class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
   late StudentQrScannerController controller;
 
-  // Futuristic Soft Palette
   final Color _primarySoft = const Color(0xFF5B8DEF);
   final Color _emeraldSoft = const Color(0xFF10B981);
   final Color _roseSoft = const Color(0xFFFB7185);
@@ -30,7 +28,7 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
   Color get _cardBg => Theme.of(context).cardColor;
   Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
-  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.05) : Theme.of(context).dividerColor.withOpacity(0.08);
+  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.06) : Theme.of(context).dividerColor.withOpacity(0.06);
   Color get _textMain => Theme.of(context).colorScheme.onSurface;
   Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
 
@@ -81,7 +79,12 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
       ),
       title: Text(
         AppHelper.translate("choose_attendance_schedule"),
-        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textSub, letterSpacing: 1.2),
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: _textSub,
+          letterSpacing: 1.2,
+        ),
       ),
     );
   }
@@ -100,9 +103,6 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
           decoration: BoxDecoration(
             color: _cardBg,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-            boxShadow: [
-              if (isDesktop && !_isDark) BoxShadow(color: _primarySoft.withOpacity(0.1), blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10)),
-            ],
             border: Border.all(color: _borderColor, width: 1),
           ),
           child: ClipRRect(
@@ -115,7 +115,10 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
                     children: [
                       const LoadingAnimationWidget(),
                       const SizedBox(height: 16),
-                      Text(AppHelper.translate("preparing_today_schedule"), style: TextStyle(color: _textSub)),
+                      Text(
+                        AppHelper.translate("preparing_today_schedule"),
+                        style: TextStyle(color: _textSub),
+                      ),
                     ],
                   ),
                 );
@@ -126,9 +129,16 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Remix.calendar_close_line, size: 64, color: _textSub.withOpacity(0.3)),
+                      Icon(
+                        Remix.calendar_close_line,
+                        size: 64,
+                        color: _textSub.withOpacity(0.3),
+                      ),
                       const SizedBox(height: 16),
-                      Text(AppHelper.translate("no_attendance_schedule_today"), style: TextStyle(color: _textSub)),
+                      Text(
+                        AppHelper.translate("no_attendance_schedule_today"),
+                        style: TextStyle(color: _textSub),
+                      ),
                     ],
                   ),
                 );
@@ -167,15 +177,12 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
   }
 
   Widget _buildSessionCard(AttendanceSessionUI session) {
-    // Deteksi apakah device adalah mobile
     bool isMobile = ResponsiveBuilder.isMobile(context);
 
-    // Tentukan padding dan margin dinamis
     final double cardPadding = isMobile ? 16.0 : 24.0;
     final double holidayPadding = isMobile ? 20.0 : 32.0;
     final double bottomMargin = isMobile ? 16.0 : 24.0;
 
-    // === TAMPILAN KHUSUS JIKA HARI INI LIBUR / SPECIAL CASE NON-AKTIF ===
     if (session.isHoliday) {
       final displayTitle = session.title == 'Holiday' ? 'Today is Free!' : session.title;
       final displayDesc = session.description ?? session.holidayMessage ?? 'Tidak ada absensi yang perlu dilakukan hari ini.';
@@ -185,10 +192,7 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
         decoration: BoxDecoration(
           color: _isDark ? const Color(0xFF1E1E1E) : _cardBg,
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: _emeraldSoft.withOpacity(0.3)),
-          boxShadow: [
-            if (!_isDark) BoxShadow(color: _emeraldSoft.withOpacity(0.05), blurRadius: 15, offset: const Offset(0, 8)),
-          ],
+          border: Border.all(color: _emeraldSoft.withOpacity(0.25)),
         ),
         child: Padding(
           padding: EdgeInsets.all(holidayPadding),
@@ -201,19 +205,34 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
                   color: _emeraldSoft.withOpacity(0.1),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(Remix.emotion_happy_line, color: _emeraldSoft, size: 48),
+                child: Icon(
+                  Remix.emotion_happy_line,
+                  color: _emeraldSoft,
+                  size: 48,
+                ),
               ),
               const SizedBox(height: 20),
               Text(
                 displayTitle,
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: _emeraldSoft, height: 1.2, letterSpacing: -0.5),
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                  color: _emeraldSoft,
+                  height: 1.2,
+                  letterSpacing: -0.5,
+                ),
               ),
               const SizedBox(height: 12),
               Text(
                 displayDesc,
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, color: _textSub, fontWeight: FontWeight.w500, height: 1.4),
+                style: TextStyle(
+                  fontSize: 13,
+                  color: _textSub,
+                  fontWeight: FontWeight.w500,
+                  height: 1.4,
+                ),
               ),
             ],
           ),
@@ -221,14 +240,12 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
       );
     }
 
-    // === TAMPILAN NORMAL (ABSENSI AKTIF) ===
     return Container(
       margin: EdgeInsets.only(bottom: bottomMargin),
       decoration: BoxDecoration(
         color: _isDark ? const Color(0xFF1E1E1E) : _cardBg,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: _borderColor),
-        boxShadow: [if (!_isDark) BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 20, offset: const Offset(0, 10))],
       ),
       child: Padding(
         padding: EdgeInsets.all(cardPadding),
@@ -255,11 +272,45 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        session.title,
-                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: isMobile ? 15 : 16, color: _textMain, letterSpacing: -0.2),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              session.title,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: isMobile ? 15 : 16,
+                                color: _textMain,
+                                letterSpacing: -0.2,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (session.scheduleGroupBadge != null) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(
+                                  0xFF6366F1,
+                                ).withOpacity(0.12),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                session.scheduleGroupBadge!,
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF6366F1),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -313,7 +364,11 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
                     color: _emeraldSoft,
                     isDisabled: session.hasCheckedIn,
                     isMobile: isMobile,
-                    onTap: () => controller.startScan(session.id, session.title, 'checkin'),
+                    onTap: () => controller.startScan(
+                      session.id,
+                      session.title,
+                      'checkin',
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -324,7 +379,11 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
                     color: _roseSoft,
                     isDisabled: !session.hasCheckedIn || session.hasCheckedOut,
                     isMobile: isMobile,
-                    onTap: () => controller.startScan(session.id, session.title, 'checkout'),
+                    onTap: () => controller.startScan(
+                      session.id,
+                      session.title,
+                      'checkout',
+                    ),
                   ),
                 ),
               ],
@@ -335,8 +394,14 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
     );
   }
 
-  // WIDGET KOTAK INFORMASI WAKTU
-  Widget _buildTimeInfoBox({required String label, required String timeRange, required String? scannedTime, required String statusText, required Color statusColor, required bool isMobile}) {
+  Widget _buildTimeInfoBox({
+    required String label,
+    required String timeRange,
+    required String? scannedTime,
+    required String statusText,
+    required Color statusColor,
+    required bool isMobile,
+  }) {
     bool hasScanned = scannedTime != null;
 
     return Container(
@@ -354,9 +419,18 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
             children: [
               Text(
                 label,
-                style: TextStyle(fontSize: isMobile ? 9 : 10, fontWeight: FontWeight.bold, color: _textSub),
+                style: TextStyle(
+                  fontSize: isMobile ? 9 : 10,
+                  fontWeight: FontWeight.bold,
+                  color: _textSub,
+                ),
               ),
-              if (hasScanned) Icon(Remix.checkbox_circle_fill, size: isMobile ? 12 : 14, color: statusColor),
+              if (hasScanned)
+                Icon(
+                  Remix.checkbox_circle_fill,
+                  size: isMobile ? 12 : 14,
+                  color: statusColor,
+                ),
             ],
           ),
           const SizedBox(height: 6),
@@ -368,7 +442,11 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
               Expanded(
                 child: Text(
                   timeRange,
-                  style: TextStyle(fontSize: isMobile ? 10 : 11, fontWeight: FontWeight.w600, color: _textMain.withOpacity(0.8)),
+                  style: TextStyle(
+                    fontSize: isMobile ? 10 : 11,
+                    fontWeight: FontWeight.w600,
+                    color: _textMain.withOpacity(0.8),
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -384,16 +462,31 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
               children: [
                 Text(
                   scannedTime,
-                  style: TextStyle(fontSize: isMobile ? 16 : 18, fontWeight: FontWeight.w900, color: _textMain, letterSpacing: -0.5),
+                  style: TextStyle(
+                    fontSize: isMobile ? 16 : 18,
+                    fontWeight: FontWeight.w900,
+                    color: _textMain,
+                    letterSpacing: -0.5,
+                  ),
                 ),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                    decoration: BoxDecoration(color: statusColor.withOpacity(0.15), borderRadius: BorderRadius.circular(6)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: statusColor.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
                     child: Text(
                       statusText,
-                      style: TextStyle(fontSize: isMobile ? 8 : 9, fontWeight: FontWeight.w800, color: statusColor),
+                      style: TextStyle(
+                        fontSize: isMobile ? 8 : 9,
+                        fontWeight: FontWeight.w800,
+                        color: statusColor,
+                      ),
                       textAlign: TextAlign.center,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -405,14 +498,26 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
           else
             Text(
               "--:--",
-              style: TextStyle(fontSize: isMobile ? 16 : 18, fontWeight: FontWeight.w900, color: Colors.grey, letterSpacing: -0.5),
+              style: TextStyle(
+                fontSize: isMobile ? 16 : 18,
+                fontWeight: FontWeight.w900,
+                color: Colors.grey,
+                letterSpacing: -0.5,
+              ),
             ),
         ],
       ),
     );
   }
 
-  Widget _buildActionBtn({required String title, required IconData icon, required Color color, required bool isDisabled, required bool isMobile, required VoidCallback onTap}) {
+  Widget _buildActionBtn({
+    required String title,
+    required IconData icon,
+    required Color color,
+    required bool isDisabled,
+    required bool isMobile,
+    required VoidCallback onTap,
+  }) {
     return Material(
       color: isDisabled ? Theme.of(context).disabledColor.withOpacity(0.05) : color.withOpacity(0.1),
       borderRadius: BorderRadius.circular(16),
@@ -424,11 +529,19 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
           padding: EdgeInsets.symmetric(vertical: isMobile ? 12 : 14),
           child: Column(
             children: [
-              Icon(icon, color: isDisabled ? Theme.of(context).disabledColor : color, size: isMobile ? 20 : 24),
+              Icon(
+                icon,
+                color: isDisabled ? Theme.of(context).disabledColor : color,
+                size: isMobile ? 20 : 24,
+              ),
               const SizedBox(height: 6),
               Text(
                 title,
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: isMobile ? 11 : 12, color: isDisabled ? Theme.of(context).disabledColor : color),
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: isMobile ? 11 : 12,
+                  color: isDisabled ? Theme.of(context).disabledColor : color,
+                ),
               ),
             ],
           ),
@@ -458,7 +571,12 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
           left: 0,
           right: 0,
           child: Container(
-            padding: EdgeInsets.only(top: MediaQuery.of(context).padding.top + 10, bottom: 20, left: 16, right: 16),
+            padding: EdgeInsets.only(
+              top: MediaQuery.of(context).padding.top + 10,
+              bottom: 20,
+              left: 16,
+              right: 16,
+            ),
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
@@ -469,7 +587,11 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
             child: Row(
               children: [
                 IconButton(
-                  icon: const Icon(Remix.close_line, color: Colors.white, size: 32),
+                  icon: const Icon(
+                    Remix.close_line,
+                    color: Colors.white,
+                    size: 32,
+                  ),
                   onPressed: () => controller.cancelScan(),
                 ),
                 const Spacer(),
@@ -500,7 +622,10 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
           child: Column(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 12,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.black.withOpacity(0.8),
                   borderRadius: BorderRadius.circular(30),
@@ -509,12 +634,19 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
                   children: [
                     Text(
                       controller.selectedMode == 'checkin' ? "Scan untuk Masuk" : "Scan untuk Pulang",
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       controller.selectedSessionTitle ?? '',
-                      style: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 12),
+                      style: TextStyle(
+                        color: Colors.white.withOpacity(0.7),
+                        fontSize: 12,
+                      ),
                     ),
                   ],
                 ),
@@ -535,7 +667,11 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
                     const SizedBox(height: 20),
                     Text(
                       AppHelper.translate("verifying"),
-                      style: TextStyle(color: Colors.white.withOpacity(0.9), fontWeight: FontWeight.bold, fontSize: 15),
+                      style: TextStyle(
+                        color: Colors.white.withOpacity(0.9),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                      ),
                     ),
                   ],
                 ),

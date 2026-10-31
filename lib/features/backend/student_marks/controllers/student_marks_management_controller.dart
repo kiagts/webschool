@@ -6,10 +6,9 @@ import 'package:excel/excel.dart' as excel_package;
 import 'package:file_saver/file_saver.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp;
-
+import 'package:get/get.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
@@ -26,19 +25,75 @@ import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
+class AssessmentChartPoint {
+  final StudentMarksModel mark;
+  final String shortLabel;
+  final double avgPercent;
+  final double highPercent;
+  final double lowPercent;
+  final double avgRaw;
+  final double highRaw;
+  final double lowRaw;
+  final int gradedCount;
+
+  AssessmentChartPoint({
+    required this.mark,
+    required this.shortLabel,
+    required this.avgPercent,
+    required this.highPercent,
+    required this.lowPercent,
+    required this.avgRaw,
+    required this.highRaw,
+    required this.lowRaw,
+    required this.gradedCount,
+  });
+}
+
+class StudentComputedSummary {
+  final UserModel student;
+  final double totalWeightedScore;
+  final double totalWeightAttempted;
+  final double averagePercent;
+  final int gradedCount;
+  final int totalAssessments;
+  final List<double> trendPoints;
+
+  StudentComputedSummary({
+    required this.student,
+    required this.totalWeightedScore,
+    required this.totalWeightAttempted,
+    required this.averagePercent,
+    required this.gradedCount,
+    required this.totalAssessments,
+    required this.trendPoints,
+  });
+}
+
 class StudentMarksManagementController extends GetxController {
   final firestoreRefs = FirestoreReferences.instance;
   final instCtrl = Get.find<InstitutionSettingController>();
   Rxn<UserModel> get user => Get.find<UserController>().userData;
 
+  bool get isAdminOrPrincipal {
+    final role = user.value?.role ?? '';
+    return role == 'admin' || role == 'principal';
+  }
+
   final isLoading = RxBool(false);
   final firstLoading = RxBool(true);
-  final isExporting = RxBool(false); // Variabel state untuk tombol Export
+  final isExporting = RxBool(false);
 
   // Filters
   final selectedDateRange = Rxn<drp.DateRange>();
   final selectedClassroom = Rxn<ClassroomModel>();
   final selectedSubject = Rxn<SubjectModel>();
+
+  // Interactive UI State
+  final selectedChartTab = 0.obs; // 0 = Distribusi Predikat (Donut), 1 = Perbandingan Penilaian (Bar)
+  final touchedPieIndex = (-1).obs;
+  final studentSearchQuery = ''.obs;
+  final studentFilterMode = 'all'.obs; // 'all' | 'safe' (>=80) | 'warning' (60-79) | 'critical' (<60) | 'incomplete'
+  final studentSortMode = 'name'.obs; // 'name' | 'highest' | 'lowest'
 
   // Data
   final listData = RxList<StudentMarksModel>([]);
@@ -46,7 +101,6 @@ class StudentMarksManagementController extends GetxController {
   final listSubject = RxList<SubjectModel>([]);
   final listStudent = RxList<UserModel>([]);
 
-  // Track teaching assignments to map correct teacherId
   final teachingAssignments = RxList<TeachingAssignmentModel>([]);
 
   CollectionReference get marksRef => firestoreRefs.studentMarksRef;
@@ -62,19 +116,34 @@ class StudentMarksManagementController extends GetxController {
     try {
       selectedDateRange.value = null;
 
-      if (user.value?.role == 'admin') {
+      if (isAdminOrPrincipal) {
         listClassroom.value = await AcademyService.getClassroom();
       } else if (user.value?.role == 'teacher') {
-        var classes = await AcademyService.getTeacherClassroom(user.value!.id!);
-        var seen = <String>{};
+        final classes = await AcademyService.getTeacherClassroom(user.value!.id!);
+        final seen = <String>{};
         listClassroom.value = classes.where((c) => seen.add(c.id ?? '')).toList();
       }
       listClassroom.sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
 
+      // Auto-select first classroom so user doesn't land on an empty screen
+      if (selectedClassroom.value == null && listClassroom.isNotEmpty) {
+        selectedClassroom.value = listClassroom.first;
+      }
+
       if (selectedClassroom.value != null) {
-        await fetchSubjectsAndAssignments();
-        await getStudents();
-        await fetchData();
+        // Fetch subjects/assignments and students in parallel
+        await Future.wait([
+          fetchSubjectsAndAssignments(),
+          getStudents(),
+        ]);
+
+        if (selectedSubject.value == null && listSubject.isNotEmpty) {
+          selectedSubject.value = listSubject.first;
+        }
+
+        if (selectedSubject.value != null) {
+          await fetchData();
+        }
       }
     } catch (e) {
       debugPrint("Error init marks data: $e");
@@ -86,7 +155,7 @@ class StudentMarksManagementController extends GetxController {
   Future<void> fetchSubjectsAndAssignments() async {
     if (selectedClassroom.value == null) return;
     try {
-      String? teacherId = user.value?.role == 'admin' ? null : user.value?.id;
+      final String? teacherId = isAdminOrPrincipal ? null : user.value?.id;
       final runningYear = instCtrl.schoolSetting.value?.runningYear ?? '';
 
       Query query = firestoreRefs.teachingAssignmentRef;
@@ -96,13 +165,17 @@ class StudentMarksManagementController extends GetxController {
       query = query.where('classroom_id', isEqualTo: selectedClassroom.value!.id);
       query = query.where('running_year', isEqualTo: runningYear);
 
-      QuerySnapshot snapshot = await query.get();
+      final QuerySnapshot snapshot = await query.get();
 
-      teachingAssignments.assignAll(snapshot.docs.map<TeachingAssignmentModel>((document) => TeachingAssignmentModel.fromFirestore(document)));
+      teachingAssignments.assignAll(
+        snapshot.docs.map<TeachingAssignmentModel>((document) => TeachingAssignmentModel.fromFirestore(document)),
+      );
 
       if (teachingAssignments.isNotEmpty) {
-        listSubject.assignAll(await AcademyService.getSubjectByListId(teachingAssignments.map((e) => e.subjectId).toSet().toList()));
-        listSubject.sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
+        final subjectIds = teachingAssignments.map((e) => e.subjectId).toSet().toList();
+        final fetchedSubjects = await AcademyService.getSubjectByListId(subjectIds);
+        fetchedSubjects.sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
+        listSubject.assignAll(fetchedSubjects);
       } else {
         listSubject.clear();
       }
@@ -114,15 +187,19 @@ class StudentMarksManagementController extends GetxController {
   Future<void> getStudents() async {
     if (selectedClassroom.value == null) return;
     try {
-      listStudent.value = await UserService.getStudentByClass(selectedClassroom.value!.id!);
-      listStudent.sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
+      final fetched = await UserService.getStudentByClass(selectedClassroom.value!.id!);
+      fetched.sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
+      listStudent.assignAll(fetched);
     } catch (e) {
       debugPrint("Error fetching students: $e");
     }
   }
 
   Future<void> fetchData() async {
-    if (selectedClassroom.value == null || selectedSubject.value == null) return;
+    if (selectedClassroom.value == null || selectedSubject.value == null) {
+      listData.clear();
+      return;
+    }
 
     isLoading.value = true;
     try {
@@ -131,19 +208,21 @@ class StudentMarksManagementController extends GetxController {
       Query query = marksRef.where('classroom_id', isEqualTo: selectedClassroom.value!.id).where('subject_id', isEqualTo: selectedSubject.value!.id).where('running_year', isEqualTo: runningYear);
 
       if (selectedDateRange.value != null) {
-        query = query.where('date_time', isGreaterThanOrEqualTo: Timestamp.fromDate(selectedDateRange.value!.start)).where('date_time', isLessThanOrEqualTo: Timestamp.fromDate(selectedDateRange.value!.end));
+        final start = DateUtils.dateOnly(selectedDateRange.value!.start);
+        final end = DateUtils.dateOnly(selectedDateRange.value!.end).add(const Duration(days: 1));
+        query = query.where('date_time', isGreaterThanOrEqualTo: Timestamp.fromDate(start)).where('date_time', isLessThan: Timestamp.fromDate(end));
       }
 
       if (user.value?.role == 'teacher') {
         query = query.where('teacher_id', isEqualTo: user.value?.id);
       }
 
-      QuerySnapshot snapshot = await query.get();
-      List<StudentMarksModel> marks = snapshot.docs.map((doc) => StudentMarksModel.fromFirestore(doc)).toList();
+      final QuerySnapshot snapshot = await query.get();
+      final List<StudentMarksModel> marks = snapshot.docs.map((doc) => StudentMarksModel.fromFirestore(doc)).toList();
 
       marks.sort((a, b) => (a.dateTime ?? Timestamp.now()).compareTo(b.dateTime ?? Timestamp.now()));
 
-      listData.value = marks;
+      listData.assignAll(marks);
     } catch (e) {
       debugPrint('Error fetching marks: $e');
     } finally {
@@ -151,11 +230,55 @@ class StudentMarksManagementController extends GetxController {
     }
   }
 
+  // Instant optimistic single-score update without full screen reload
+  Future<bool> updateSingleStudentScore({
+    required StudentMarksModel mark,
+    required String studentId,
+    required double? score,
+    required String note,
+  }) async {
+    try {
+      final Map<String, dynamic> updatedMarksData = Map<String, dynamic>.from(mark.marksData ?? {});
+      updatedMarksData[studentId] = {
+        'score': score,
+        'note': note.trim(),
+      };
+
+      await marksRef.doc(mark.id).update({'marks_data': updatedMarksData});
+
+      // Update local state immediately using a new immutable StudentMarksModel instance
+      final idx = listData.indexWhere((m) => m.id == mark.id);
+      if (idx != -1) {
+        final existing = listData[idx];
+        listData[idx] = StudentMarksModel(
+          id: existing.id,
+          title: existing.title,
+          description: existing.description,
+          teacherId: existing.teacherId,
+          subjectId: existing.subjectId,
+          classroomId: existing.classroomId,
+          markType: existing.markType,
+          weight: existing.weight,
+          maxScore: existing.maxScore,
+          marksData: updatedMarksData,
+          dateTime: existing.dateTime,
+          runningYear: existing.runningYear,
+          createdAt: existing.createdAt,
+        );
+        listData.refresh();
+      }
+      return true;
+    } catch (e) {
+      debugPrint('Error updating single score: $e');
+      return false;
+    }
+  }
+
   Future<void> deleteMark(BuildContext context, String markId) async {
     final mark = listData.firstWhereOrNull((m) => m.id == markId);
     if (mark == null) return;
 
-    if (user.value?.role != 'admin' && user.value?.id != mark.teacherId) {
+    if (!isAdminOrPrincipal && user.value?.id != mark.teacherId) {
       AppSnackbar.error(context, AppHelper.translate('permission_denied').toSentenceCase());
       return;
     }
@@ -173,7 +296,109 @@ class StudentMarksManagementController extends GetxController {
     }
   }
 
-  // --- STATS CALCULATIONS ---
+  // ===========================================================================
+  // COMPUTED ANALYTICS, DISTRIBUTIONS & FILTERS
+  // ===========================================================================
+
+  StudentComputedSummary computeStudentSummary(UserModel student) {
+    double totalWeightedScore = 0.0;
+    double totalWeightAttempted = 0.0;
+    int gradedCount = 0;
+    final List<double> trendPoints = [];
+
+    for (final mark in listData) {
+      final raw = mark.marksData?[student.id]?['score'];
+      if (raw != null) {
+        final double s = (raw as num).toDouble();
+        final double max = mark.maxScore > 0 ? mark.maxScore : 100.0;
+        totalWeightedScore += (s / max) * mark.weight;
+        totalWeightAttempted += mark.weight;
+        gradedCount++;
+      }
+      if (totalWeightAttempted > 0) {
+        trendPoints.add((totalWeightedScore / totalWeightAttempted) * 100.0);
+      }
+    }
+
+    final double avgPercent = totalWeightAttempted > 0 ? (totalWeightedScore / totalWeightAttempted) * 100.0 : 0.0;
+
+    return StudentComputedSummary(
+      student: student,
+      totalWeightedScore: totalWeightedScore,
+      totalWeightAttempted: totalWeightAttempted,
+      averagePercent: avgPercent,
+      gradedCount: gradedCount,
+      totalAssessments: listData.length,
+      trendPoints: trendPoints,
+    );
+  }
+
+  List<StudentComputedSummary> get filteredStudentSummaries {
+    final q = studentSearchQuery.value.trim().toLowerCase();
+    final filter = studentFilterMode.value;
+    final sort = studentSortMode.value;
+
+    final allSummaries = listStudent.map(computeStudentSummary).toList();
+
+    final filtered = allSummaries.where((item) {
+      if (q.isNotEmpty && !(item.student.name ?? '').toLowerCase().contains(q)) {
+        return false;
+      }
+      if (filter == 'safe') {
+        return item.totalWeightAttempted > 0 && item.averagePercent >= 80.0;
+      }
+      if (filter == 'warning') {
+        return item.totalWeightAttempted > 0 && item.averagePercent >= 60.0 && item.averagePercent < 80.0;
+      }
+      if (filter == 'critical') {
+        return item.totalWeightAttempted > 0 && item.averagePercent < 60.0;
+      }
+      if (filter == 'incomplete') {
+        return item.gradedCount < item.totalAssessments;
+      }
+      return true;
+    }).toList();
+
+    if (sort == 'highest') {
+      filtered.sort((a, b) => b.averagePercent.compareTo(a.averagePercent));
+    } else if (sort == 'lowest') {
+      filtered.sort((a, b) => a.averagePercent.compareTo(b.averagePercent));
+    } else {
+      filtered.sort(
+        (a, b) => (a.student.name ?? '').toLowerCase().compareTo((b.student.name ?? '').toLowerCase()),
+      );
+    }
+
+    return filtered;
+  }
+
+  List<AssessmentChartPoint> get assessmentChartPoints {
+    return listData.map((mark) {
+      final double max = mark.maxScore > 0 ? mark.maxScore : 100.0;
+      final double avgRaw = getAverageScore(mark);
+      final double hiRaw = getHighestScore(mark);
+      final double loRaw = getLowestScore(mark);
+      int count = 0;
+      for (final s in listStudent) {
+        if (mark.marksData?[s.id]?['score'] != null) count++;
+      }
+
+      final String rawTitle = (mark.title ?? 'Penilaian').trim();
+      final String shortLabel = rawTitle.length > 10 ? '${rawTitle.substring(0, 9)}…' : rawTitle;
+
+      return AssessmentChartPoint(
+        mark: mark,
+        shortLabel: shortLabel,
+        avgPercent: ((avgRaw / max) * 100.0).clamp(0.0, 100.0),
+        highPercent: ((hiRaw / max) * 100.0).clamp(0.0, 100.0),
+        lowPercent: ((loRaw / max) * 100.0).clamp(0.0, 100.0),
+        avgRaw: avgRaw,
+        highRaw: hiRaw,
+        lowRaw: loRaw,
+        gradedCount: count,
+      );
+    }).toList();
+  }
 
   double getAverageScore(StudentMarksModel mark) {
     if (mark.marksData == null || mark.marksData!.isEmpty) return 0.0;
@@ -195,7 +420,7 @@ class StudentMarksManagementController extends GetxController {
     for (var student in listStudent) {
       final studentMark = mark.marksData![student.id];
       if (studentMark != null && studentMark['score'] != null) {
-        double score = (studentMark['score'] as num).toDouble();
+        final double score = (studentMark['score'] as num).toDouble();
         if (score > highest) highest = score;
       }
     }
@@ -209,7 +434,7 @@ class StudentMarksManagementController extends GetxController {
     for (var student in listStudent) {
       final studentMark = mark.marksData![student.id];
       if (studentMark != null && studentMark['score'] != null) {
-        double score = (studentMark['score'] as num).toDouble();
+        final double score = (studentMark['score'] as num).toDouble();
         if (score < lowest) lowest = score;
         found = true;
       }
@@ -218,7 +443,6 @@ class StudentMarksManagementController extends GetxController {
   }
 
   // --- EXPORT TO EXCEL ---
-
   Future<void> exportToExcel(BuildContext context) async {
     if (isExporting.value) return;
     if (listData.isEmpty || listStudent.isEmpty) {
@@ -234,11 +458,26 @@ class StudentMarksManagementController extends GetxController {
       excel.rename(defaultSheet, 'Marks Record');
       final excel_package.Sheet sheet = excel['Marks Record'];
 
-      final softBorder = excel_package.Border(borderStyle: excel_package.BorderStyle.Thin, borderColorHex: excel_package.ExcelColor.fromHexString("#D3D3D3"));
-      final headerBorder = excel_package.Border(borderStyle: excel_package.BorderStyle.Thin, borderColorHex: excel_package.ExcelColor.fromHexString("#A9A9A9"));
+      final softBorder = excel_package.Border(
+        borderStyle: excel_package.BorderStyle.Thin,
+        borderColorHex: excel_package.ExcelColor.fromHexString("#D3D3D3"),
+      );
+      final headerBorder = excel_package.Border(
+        borderStyle: excel_package.BorderStyle.Thin,
+        borderColorHex: excel_package.ExcelColor.fromHexString("#A9A9A9"),
+      );
 
-      final metaStyle = excel_package.CellStyle(fontFamily: excel_package.getFontFamily(excel_package.FontFamily.Calibri), fontSize: 12, verticalAlign: excel_package.VerticalAlign.Center);
-      final titleStyle = excel_package.CellStyle(fontFamily: excel_package.getFontFamily(excel_package.FontFamily.Calibri), fontSize: 18, bold: true, verticalAlign: excel_package.VerticalAlign.Center);
+      final metaStyle = excel_package.CellStyle(
+        fontFamily: excel_package.getFontFamily(excel_package.FontFamily.Calibri),
+        fontSize: 12,
+        verticalAlign: excel_package.VerticalAlign.Center,
+      );
+      final titleStyle = excel_package.CellStyle(
+        fontFamily: excel_package.getFontFamily(excel_package.FontFamily.Calibri),
+        fontSize: 18,
+        bold: true,
+        verticalAlign: excel_package.VerticalAlign.Center,
+      );
       final tableHeaderStyle = excel_package.CellStyle(
         fontFamily: excel_package.getFontFamily(excel_package.FontFamily.Calibri),
         bold: true,
@@ -250,11 +489,18 @@ class StudentMarksManagementController extends GetxController {
         leftBorder: headerBorder,
         rightBorder: headerBorder,
       );
-      final dataStyle = excel_package.CellStyle(horizontalAlign: excel_package.HorizontalAlign.Center, verticalAlign: excel_package.VerticalAlign.Center, topBorder: softBorder, bottomBorder: softBorder, leftBorder: softBorder, rightBorder: softBorder);
+      final dataStyle = excel_package.CellStyle(
+        horizontalAlign: excel_package.HorizontalAlign.Center,
+        verticalAlign: excel_package.VerticalAlign.Center,
+        topBorder: softBorder,
+        bottomBorder: softBorder,
+        leftBorder: softBorder,
+        rightBorder: softBorder,
+      );
 
-      String subjectName = selectedSubject.value?.name ?? 'Unknown';
-      String className = selectedClassroom.value?.name ?? '-';
-      String generatedTime = DateFormat('dd MMM yyyy HH:mm').format(DateTime.now());
+      final String subjectName = selectedSubject.value?.name ?? 'Unknown';
+      final String className = selectedClassroom.value?.name ?? '-';
+      final String generatedTime = DateFormat('dd MMM yyyy HH:mm').format(DateTime.now());
 
       sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: 0))
         ..value = excel_package.TextCellValue('Rekap Nilai Siswa')
@@ -270,10 +516,10 @@ class StudentMarksManagementController extends GetxController {
         ..value = excel_package.TextCellValue("Dicetak: $generatedTime")
         ..cellStyle = metaStyle;
 
-      int headerRowIndex = 5;
-      List<String> headers = ['No', 'Nama Siswa'];
+      const int headerRowIndex = 5;
+      final List<String> headers = ['No', 'Nama Siswa'];
       for (var mark in listData) {
-        String dateStr = mark.dateTime != null ? DateFormat('dd/MM').format(mark.dateTime!.toDate()) : '-';
+        final String dateStr = mark.dateTime != null ? DateFormat('dd/MM').format(mark.dateTime!.toDate()) : '-';
         headers.add('${mark.title}\n$dateStr (Max: ${mark.maxScore.toInt()})');
       }
       headers.addAll(['Total Skor Terbobot', 'Rata-rata %']);
@@ -287,7 +533,7 @@ class StudentMarksManagementController extends GetxController {
 
       int rowIndex = headerRowIndex + 1;
       for (int i = 0; i < listStudent.length; i++) {
-        UserModel student = listStudent[i];
+        final UserModel student = listStudent[i];
         sheet.setRowHeight(rowIndex, 25.0);
 
         sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: rowIndex))
@@ -307,9 +553,9 @@ class StudentMarksManagementController extends GetxController {
 
           if (score != null) {
             cellVal = score.toString();
-            double s = (score as num).toDouble();
-            double max = mark.maxScore > 0 ? mark.maxScore : 100.0;
-            double w = mark.weight;
+            final double s = (score as num).toDouble();
+            final double max = mark.maxScore > 0 ? mark.maxScore : 100.0;
+            final double w = mark.weight;
             totalWeightedScore += (s / max) * w;
             totalWeightAttempted += w;
           }
@@ -320,15 +566,19 @@ class StudentMarksManagementController extends GetxController {
           colIndex++;
         }
 
-        double averagePercent = totalWeightAttempted > 0 ? (totalWeightedScore / totalWeightAttempted) * 100 : 0.0;
+        final double averagePercent = totalWeightAttempted > 0 ? (totalWeightedScore / totalWeightAttempted) * 100 : 0.0;
 
         sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: colIndex, rowIndex: rowIndex))
-          ..value = excel_package.TextCellValue(totalWeightAttempted > 0 ? totalWeightedScore.toStringAsFixed(1) : '-')
+          ..value = excel_package.TextCellValue(
+            totalWeightAttempted > 0 ? totalWeightedScore.toStringAsFixed(1) : '-',
+          )
           ..cellStyle = dataStyle;
         colIndex++;
 
         sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: colIndex, rowIndex: rowIndex))
-          ..value = excel_package.TextCellValue(totalWeightAttempted > 0 ? "${averagePercent.toStringAsFixed(1)}%" : '-')
+          ..value = excel_package.TextCellValue(
+            totalWeightAttempted > 0 ? "${averagePercent.toStringAsFixed(1)}%" : '-',
+          )
           ..cellStyle = dataStyle;
 
         rowIndex++;
@@ -336,12 +586,22 @@ class StudentMarksManagementController extends GetxController {
 
       final fileBytes = excel.save();
       if (fileBytes != null) {
-        String fileName = 'StudentMarks_${subjectName.replaceAll(" ", "_")}_${DateTime.now().millisecondsSinceEpoch}';
-        Uint8List uint8list = Uint8List.fromList(fileBytes);
+        final String fileName = 'StudentMarks_${subjectName.replaceAll(" ", "_")}_${DateTime.now().millisecondsSinceEpoch}';
+        final Uint8List uint8list = Uint8List.fromList(fileBytes);
         if (kIsWeb) {
-          await FileSaver.instance.saveFile(name: fileName, bytes: uint8list, fileExtension: 'xlsx', mimeType: MimeType.microsoftExcel);
+          await FileSaver.instance.saveFile(
+            name: fileName,
+            bytes: uint8list,
+            fileExtension: 'xlsx',
+            mimeType: MimeType.microsoftExcel,
+          );
         } else {
-          await FileSaver.instance.saveAs(name: fileName, bytes: uint8list, fileExtension: 'xlsx', mimeType: MimeType.microsoftExcel);
+          await FileSaver.instance.saveAs(
+            name: fileName,
+            bytes: uint8list,
+            fileExtension: 'xlsx',
+            mimeType: MimeType.microsoftExcel,
+          );
         }
         AppSnackbar.success(context, AppHelper.translate('save') ?? 'Exported Successfully');
       }
@@ -354,13 +614,20 @@ class StudentMarksManagementController extends GetxController {
   }
 
   // --- FILTERS AND NAVIGATION ---
-
   void onClassroomChanged(ClassroomModel? val) async {
     selectedClassroom.value = val;
     selectedSubject.value = null;
     listData.clear();
-    await fetchSubjectsAndAssignments();
-    await getStudents();
+
+    // Run subject & student fetches in parallel
+    await Future.wait([
+      fetchSubjectsAndAssignments(),
+      getStudents(),
+    ]);
+
+    if (listSubject.isNotEmpty) {
+      selectedSubject.value = listSubject.first;
+    }
     await fetchData();
   }
 
@@ -371,14 +638,20 @@ class StudentMarksManagementController extends GetxController {
 
   void navigateToForm(BuildContext context, {StudentMarksModel? mark}) async {
     if (selectedClassroom.value == null || selectedSubject.value == null) {
-      AppSnackbar.error(context, AppHelper.translate('please_select_class_and_subject_first').toSentenceCase());
+      AppSnackbar.error(
+        context,
+        AppHelper.translate('please_select_class_and_subject_first').toSentenceCase(),
+      );
       return;
     }
 
-    String? actualTeacherId = teachingAssignments.firstWhereOrNull((e) => e.subjectId == selectedSubject.value?.id)?.teacherId;
+    final String? actualTeacherId = teachingAssignments.firstWhereOrNull((e) => e.subjectId == selectedSubject.value?.id)?.teacherId ?? mark?.teacherId ?? user.value?.id;
 
     if (actualTeacherId == null) {
-      AppSnackbar.error(context, AppHelper.translate('teacher_assignment_not_found_for_this_subject').toSentenceCase());
+      AppSnackbar.error(
+        context,
+        AppHelper.translate('teacher_assignment_not_found_for_this_subject').toSentenceCase(),
+      );
       return;
     }
 

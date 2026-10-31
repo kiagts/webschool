@@ -1,8 +1,9 @@
 import 'dart:convert';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:skulhub/utils/helpers/enum_helper.dart';
 
-enum UserType { teacher, student, parent, adminDepartment, staff }
+enum UserType { principal, teacher, student, parent, adminDepartment, staff }
 
 enum UserStatus { active, inactive }
 
@@ -122,6 +123,9 @@ class UserModel {
     if (subscriptionEndDate == null) return false;
     return subscriptionEndDate!.toDate().isAfter(DateTime.now());
   }
+
+  /// 🔹 Helper untuk cek apakah user adalah Kepala Sekolah (Principal)
+  bool get isPrincipal => role == 'principal';
 
   /// 🔹 Firestore → Model
   factory UserModel.fromFirestore(DocumentSnapshot document) {

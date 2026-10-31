@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp;
+import 'package:get/get.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
@@ -13,7 +13,28 @@ import 'package:skulhub/models/teracher/teaching_assignment_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
-import 'package:skulhub/utils/services/app_service.dart';
+
+class SubjectPerformanceSummary {
+  final SubjectModel subject;
+  final List<StudentMarksModel> marks;
+  final double totalWeightedScore;
+  final double totalWeightAttempted;
+  final double averagePercent;
+  final double highestPercent;
+  final double lowestPercent;
+  final List<double> trendPoints;
+
+  SubjectPerformanceSummary({
+    required this.subject,
+    required this.marks,
+    required this.totalWeightedScore,
+    required this.totalWeightAttempted,
+    required this.averagePercent,
+    required this.highestPercent,
+    required this.lowestPercent,
+    required this.trendPoints,
+  });
+}
 
 class StudentMarksReportController extends GetxController {
   final firestoreRefs = FirestoreReferences.instance;
@@ -27,6 +48,13 @@ class StudentMarksReportController extends GetxController {
   final selectedDateRange = Rxn<drp.DateRange>();
   final selectedClassroom = Rxn<ClassroomModel>();
   final selectedSubject = Rxn<SubjectModel>();
+
+  // Interactive UI State
+  final selectedChartMode = 0.obs; // 0 = Perbandingan Antar Mapel (Bar), 1 = Proporsi Predikat (Donut)
+  final touchedPieIndex = (-1).obs;
+  final subjectSearchQuery = ''.obs;
+  final subjectFilterMode = 'all'.obs; // 'all' | 'safe' (>=80) | 'warning' (60-79) | 'critical' (<60)
+  final subjectSortMode = 'name'.obs; // 'name' | 'highest' | 'lowest'
 
   // Data
   final listData = RxList<StudentMarksModel>([]);
@@ -42,20 +70,18 @@ class StudentMarksReportController extends GetxController {
   Future<void> initData() async {
     firstLoading.value = true;
     try {
-      DateTime now = await AppService.getInternetTime() ?? DateTime.now();
-      // selectedDateRange.value = drp.DateRange(
-      //   DateTime(now.year, now.month, 1),
-      //   DateTime(now.year, now.month + 1, 0, 23, 59, 59),
-      // );
-
       final studentId = user.value?.id ?? 'xxx';
-      listClassroom.value = await AcademyService.getStudentClassroom(studentId);
-      listClassroom.sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
+      final fetchedClassrooms = await AcademyService.getStudentClassroom(studentId);
+      fetchedClassrooms.sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
+      listClassroom.assignAll(fetchedClassrooms);
 
       if (listClassroom.isNotEmpty) {
         selectedClassroom.value = listClassroom.first;
-        await fetchSubjectsAndAssignments();
-        await fetchData();
+        // Run subjects and marks fetches concurrently in a single network round-trip
+        await Future.wait([
+          fetchSubjectsAndAssignments(),
+          fetchData(),
+        ]);
       }
     } catch (e) {
       debugPrint("Error init student marks report data: $e");
@@ -73,13 +99,16 @@ class StudentMarksReportController extends GetxController {
       query = query.where('classroom_id', isEqualTo: selectedClassroom.value!.id);
       query = query.where('running_year', isEqualTo: runningYear);
 
-      QuerySnapshot snapshot = await query.get();
+      final QuerySnapshot snapshot = await query.get();
 
-      List<TeachingAssignmentModel> assignments = snapshot.docs.map<TeachingAssignmentModel>((document) => TeachingAssignmentModel.fromFirestore(document)).toList();
+      final List<TeachingAssignmentModel> assignments = snapshot.docs.map<TeachingAssignmentModel>((document) => TeachingAssignmentModel.fromFirestore(document)).toList();
 
       if (assignments.isNotEmpty) {
-        listSubject.assignAll(await AcademyService.getSubjectByListId(assignments.map((e) => e.subjectId).toSet().toList()));
-        listSubject.sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
+        final fetchedSubjects = await AcademyService.getSubjectByListId(
+          assignments.map((e) => e.subjectId).toSet().toList(),
+        );
+        fetchedSubjects.sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
+        listSubject.assignAll(fetchedSubjects);
       } else {
         listSubject.clear();
       }
@@ -103,20 +132,23 @@ class StudentMarksReportController extends GetxController {
       query = query.where('running_year', isEqualTo: runningYear);
 
       if (selectedDateRange.value != null) {
-        query = query.where('date_time', isGreaterThanOrEqualTo: selectedDateRange.value!.start);
-        query = query.where('date_time', isLessThanOrEqualTo: selectedDateRange.value!.end);
+        final start = DateUtils.dateOnly(selectedDateRange.value!.start);
+        final end = DateUtils.dateOnly(selectedDateRange.value!.end).add(const Duration(days: 1));
+        query = query.where('date_time', isGreaterThanOrEqualTo: Timestamp.fromDate(start)).where('date_time', isLessThan: Timestamp.fromDate(end));
       }
 
-      QuerySnapshot snapshot = await query.get();
+      final QuerySnapshot snapshot = await query.get();
       List<StudentMarksModel> marks = snapshot.docs.map((e) => StudentMarksModel.fromFirestore(e)).toList();
 
       final studentId = user.value?.id;
       if (studentId != null) {
-        // Filter marks to ensure it contains scores for this specific student
         marks = marks.where((m) => m.marksData?.containsKey(studentId) ?? false).toList();
       }
 
-      marks.sort((a, b) => (b.dateTime?.toDate() ?? DateTime.now()).compareTo(a.dateTime?.toDate() ?? DateTime.now()));
+      // Sort chronologically Oldest -> Newest for accurate trend computation
+      marks.sort(
+        (a, b) => (a.dateTime?.toDate() ?? DateTime.now()).compareTo(b.dateTime?.toDate() ?? DateTime.now()),
+      );
       listData.assignAll(marks);
     } catch (e) {
       debugPrint("Error fetching marks data: $e");
@@ -125,13 +157,89 @@ class StudentMarksReportController extends GetxController {
     }
   }
 
-  // --- FILTERS ---
+  List<SubjectModel> get activeSubjects {
+    if (selectedSubject.value != null) return [selectedSubject.value!];
+    return listSubject.where((subject) => listData.any((mark) => mark.subjectId == subject.id)).toList();
+  }
+
+  List<SubjectPerformanceSummary> get allSubjectSummaries {
+    final studentId = user.value?.id;
+    if (studentId == null) return [];
+
+    return activeSubjects.map((subject) {
+      final subjectMarks = listData.where((m) => m.subjectId == subject.id).toList();
+      double totalWeightedScore = 0.0;
+      double totalWeightAttempted = 0.0;
+      double highestPct = 0.0;
+      double lowestPct = 100.0;
+      bool hasScore = false;
+      final List<double> trendPoints = [];
+
+      for (final mark in subjectMarks) {
+        final score = mark.marksData?[studentId]?['score'];
+        if (score != null) {
+          final double s = (score as num).toDouble();
+          final double max = mark.maxScore > 0 ? mark.maxScore : 100.0;
+          final double pct = ((s / max) * 100.0).clamp(0.0, 100.0);
+          totalWeightedScore += (s / max) * mark.weight;
+          totalWeightAttempted += mark.weight;
+          if (pct > highestPct) highestPct = pct;
+          if (pct < lowestPct) lowestPct = pct;
+          hasScore = true;
+          trendPoints.add(pct);
+        }
+      }
+
+      if (!hasScore) lowestPct = 0.0;
+      final double avgPercent = totalWeightAttempted > 0 ? (totalWeightedScore / totalWeightAttempted) * 100.0 : 0.0;
+
+      return SubjectPerformanceSummary(
+        subject: subject,
+        marks: subjectMarks.reversed.toList(), // Newest first for detail list
+        totalWeightedScore: totalWeightedScore,
+        totalWeightAttempted: totalWeightAttempted,
+        averagePercent: avgPercent,
+        highestPercent: highestPct,
+        lowestPercent: lowestPct,
+        trendPoints: trendPoints,
+      );
+    }).toList();
+  }
+
+  List<SubjectPerformanceSummary> get filteredSubjectSummaries {
+    final q = subjectSearchQuery.value.trim().toLowerCase();
+    final f = subjectFilterMode.value;
+    final sort = subjectSortMode.value;
+
+    final list = allSubjectSummaries.where((item) {
+      if (q.isNotEmpty && !(item.subject.name ?? '').toLowerCase().contains(q)) {
+        return false;
+      }
+      if (f == 'safe') return item.averagePercent >= 80.0;
+      if (f == 'warning') return item.averagePercent >= 60.0 && item.averagePercent < 80.0;
+      if (f == 'critical') return item.averagePercent < 60.0;
+      return true;
+    }).toList();
+
+    if (sort == 'highest') {
+      list.sort((a, b) => b.averagePercent.compareTo(a.averagePercent));
+    } else if (sort == 'lowest') {
+      list.sort((a, b) => a.averagePercent.compareTo(b.averagePercent));
+    } else {
+      list.sort((a, b) => (a.subject.name ?? '').toLowerCase().compareTo((b.subject.name ?? '').toLowerCase()));
+    }
+
+    return list;
+  }
+
   void onClassroomChanged(ClassroomModel? val) async {
     selectedClassroom.value = val;
     selectedSubject.value = null;
     listData.clear();
-    await fetchSubjectsAndAssignments();
-    await fetchData();
+    await Future.wait([
+      fetchSubjectsAndAssignments(),
+      fetchData(),
+    ]);
   }
 
   void onSubjectChanged(SubjectModel? val) async {

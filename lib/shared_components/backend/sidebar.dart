@@ -1,3 +1,4 @@
+// sidebar.dart
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
@@ -19,25 +20,44 @@ import 'sidebar_header.dart';
 
 class _NavItemData {
   final IconData icon;
+  final IconData? activeIcon;
   final String label;
   final String route;
   final int? totalNotif;
 
-  _NavItemData({required this.icon, required this.label, required this.route, this.totalNotif});
+  const _NavItemData({
+    required this.icon,
+    this.activeIcon,
+    required this.label,
+    required this.route,
+    this.totalNotif,
+  });
+}
+
+class _SubMenuItemData {
+  final String label;
+  final String route;
+
+  const _SubMenuItemData({required this.label, required this.route});
 }
 
 class Sidebar extends StatefulWidget {
   final String currentLocation;
   final bool insideDrawer;
 
-  const Sidebar({super.key, required this.currentLocation, this.insideDrawer = false});
+  const Sidebar({
+    super.key,
+    required this.currentLocation,
+    this.insideDrawer = false,
+  });
 
   @override
   State<Sidebar> createState() => _SidebarState();
 }
 
 class _SidebarState extends State<Sidebar> {
-  final Rxn<UserModel> user = Get.find<UserController>().userData;
+  final UserController userController = Get.find<UserController>();
+  late final Rxn<UserModel> user = userController.userData;
   final Rxn<InstitutionSettingModel> setting = Get.find<InstitutionSettingController>().schoolSetting;
 
   bool _isAdminExpanded = false;
@@ -46,12 +66,6 @@ class _SidebarState extends State<Sidebar> {
   bool _isManageLeaveExpanded = false;
   bool _isStudentMarksExpanded = false;
   String _appVersion = '';
-
-  bool _isPrincipalRole(String? role) {
-    if (role == null) return false;
-    final r = role.toLowerCase();
-    return r == 'principal' || r == 'headmaster' || r == 'kepala_sekolah';
-  }
 
   @override
   void initState() {
@@ -69,7 +83,7 @@ class _SidebarState extends State<Sidebar> {
   }
 
   void _syncWithRoute(String location) {
-    if (location.startsWith(AppUrl.attendanceReport) || location.startsWith(AppUrl.learningActivityReport) || location.startsWith(AppUrl.userSubscriptionReport)) {
+    if (location.startsWith(AppUrl.attendanceReport) || location.startsWith(AppUrl.learningActivityReport) || location.startsWith(AppUrl.studentMarksOverallReport) || location.startsWith(AppUrl.userSubscriptionReport)) {
       setState(() => _isReportsExpanded = true);
     }
     if (location.startsWith(AppUrl.teacherAttendance) || location.startsWith(AppUrl.subjectAttendanceTeacherReport) || location.startsWith(AppUrl.subjectAttendanceStudentReport) || location.startsWith(AppUrl.manageTeacherAttendance) || location.startsWith(AppUrl.institutionAttendanceReport)) {
@@ -90,9 +104,11 @@ class _SidebarState extends State<Sidebar> {
   Future<void> _fetchAppVersion() async {
     try {
       PackageInfo packageInfo = await PackageInfo.fromPlatform();
-      if (mounted) setState(() => _appVersion = "${packageInfo.version} (${packageInfo.buildNumber})");
+      if (mounted) {
+        setState(() => _appVersion = "${packageInfo.version} (${packageInfo.buildNumber})");
+      }
     } catch (e) {
-      if (mounted) setState(() => _appVersion = "Unknown");
+      if (mounted) setState(() => _appVersion = "");
     }
   }
 
@@ -105,31 +121,48 @@ class _SidebarState extends State<Sidebar> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color primaryColor = Theme.of(context).primaryColor;
-    final Color primarySoft = primaryColor.withOpacity(0.08);
-    final Color textInactive = isDark ? Colors.grey.shade400 : const Color(0xFF6B7280);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final Color primaryColor = theme.primaryColor;
+    final Color primarySoft = primaryColor.withOpacity(isDark ? 0.12 : 0.08);
+    final Color textInactive = isDark ? Colors.grey.shade400 : const Color(0xFF64748B);
+    final Color borderColor = isDark ? Colors.white.withOpacity(0.06) : theme.dividerColor.withOpacity(0.07);
 
     return Container(
-      width: 280,
+      width: 268,
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        border: widget.insideDrawer ? null : Border(right: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.05), width: 1.5)),
+        color: theme.cardColor,
+        border: widget.insideDrawer ? null : Border(right: BorderSide(color: borderColor, width: 1)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
               child: Obx(() {
-                final role = user.value?.role;
-                final isAdmin = role == 'admin';
-                final isPrincipal = _isPrincipalRole(role);
-                final isTeacher = role == 'teacher';
-                final isStudent = role == 'student';
-                final isParent = role == 'parent';
-                final isStaff = role == 'staff';
+                final _ = user.value;
+                final isAdmin = userController.isAdmin;
+                final isPrincipal = userController.isPrincipal;
+                final isTeacher = userController.isTeacher;
+                final isStudent = userController.isStudent;
+                final isParent = userController.isParent;
+                final isStaff = userController.isStaff;
+
+                final bool canShowReportsGroup = userController.canAccessRoute(AppUrl.attendanceReport) || userController.canAccessRoute(AppUrl.learningActivityReport) || userController.canAccessRoute(AppUrl.studentMarksOverallReport) || userController.canAccessRoute(AppUrl.userSubscriptionReport);
+
+                final bool canShowAttendanceAdminDropdown =
+                    !isPrincipal &&
+                    !isStudent &&
+                    !isParent &&
+                    (userController.canAccessRoute(AppUrl.institutionAttendanceReport) ||
+                        userController.canAccessRoute(AppUrl.teacherAttendance) ||
+                        userController.canAccessRoute(AppUrl.manageTeacherAttendance) ||
+                        userController.canAccessRoute(AppUrl.subjectAttendanceTeacherReport) ||
+                        userController.canAccessRoute(AppUrl.subjectAttendanceStudentReport));
+
+                final bool canShowStudentMarksAdminDropdown = !isPrincipal && userController.canAccessRoute(AppUrl.studentMarksManagement);
 
                 int notifCount = 0;
                 if (Get.isRegistered<LearningCenterController>()) {
@@ -139,93 +172,313 @@ class _SidebarState extends State<Sidebar> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const SizedBox(height: 16),
                     SidebarHeader(insideDrawer: widget.insideDrawer),
-                    const SizedBox(height: 8),
-                    _buildSectionLabel("OVERVIEW", textInactive),
-                    _buildAnimatedNavItem(context, _NavItemData(icon: Remix.home_5_line, label: "dashboard", route: AppUrl.dashboard), primaryColor, primarySoft, textInactive),
+                    const SizedBox(height: 16),
 
-                    const SizedBox(height: 12),
-                    _buildSectionLabel("DISCOVER", textInactive),
-                    _buildAnimatedNavItem(context, _NavItemData(icon: Remix.compass_3_line, label: "explore", route: AppUrl.explore), primaryColor, primarySoft, textInactive),
+                    // OVERVIEW
+                    _buildSectionLabel(AppHelper.translate("overview"), textInactive),
+                    _SidebarNavItem(
+                      data: const _NavItemData(
+                        icon: Remix.home_5_line,
+                        activeIcon: Remix.home_5_fill,
+                        label: "dashboard",
+                        route: AppUrl.dashboard,
+                      ),
+                      isSelected: widget.currentLocation.startsWith(AppUrl.dashboard),
+                      primaryColor: primaryColor,
+                      primarySoft: primarySoft,
+                      textInactive: textInactive,
+                      onTap: () => _navigate(context, AppUrl.dashboard),
+                    ),
+                    _SidebarNavItem(
+                      data: const _NavItemData(
+                        icon: Remix.global_line,
+                        activeIcon: Remix.global_fill,
+                        label: "explore",
+                        route: AppUrl.explore,
+                      ),
+                      isSelected: widget.currentLocation.startsWith(AppUrl.explore),
+                      primaryColor: primaryColor,
+                      primarySoft: primarySoft,
+                      textInactive: textInactive,
+                      onTap: () => _navigate(context, AppUrl.explore),
+                    ),
 
+                    // ACADEMICS & LEARNING
                     if (!isParent && !isStaff) ...[
                       const SizedBox(height: 12),
-                      _buildSectionLabel("ACADEMICS & LEARNING", textInactive),
+                      _buildSectionLabel(
+                        AppHelper.translate("academics_and_learning"),
+                        textInactive,
+                      ),
                     ],
 
-                    if (isAdmin || isPrincipal || isTeacher || isStudent || isParent) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.inbox_2_line, label: "classroom", route: AppUrl.classroom), primaryColor, primarySoft, textInactive),
+                    if (userController.canAccessRoute(AppUrl.classroom))
+                      _SidebarNavItem(
+                        data: const _NavItemData(
+                          icon: Remix.inbox_2_line,
+                          activeIcon: Remix.inbox_2_fill,
+                          label: "classroom",
+                          route: AppUrl.classroom,
+                        ),
+                        isSelected: widget.currentLocation.startsWith(AppUrl.classroom),
+                        primaryColor: primaryColor,
+                        primarySoft: primarySoft,
+                        textInactive: textInactive,
+                        onTap: () => _navigate(context, AppUrl.classroom),
+                      ),
 
-                    if (isAdmin || isPrincipal || isTeacher || isStudent || isStaff) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.medal_line, label: "co_curriculum", route: AppUrl.coCurriculum), primaryColor, primarySoft, textInactive),
+                    if (userController.canAccessRoute(AppUrl.coCurriculum))
+                      _SidebarNavItem(
+                        data: const _NavItemData(
+                          icon: Remix.medal_line,
+                          activeIcon: Remix.medal_fill,
+                          label: "co_curriculum",
+                          route: AppUrl.coCurriculum,
+                        ),
+                        isSelected: widget.currentLocation.startsWith(AppUrl.coCurriculum),
+                        primaryColor: primaryColor,
+                        primarySoft: primarySoft,
+                        textInactive: textInactive,
+                        onTap: () => _navigate(context, AppUrl.coCurriculum),
+                      ),
 
-                    if (isTeacher) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.calendar_event_line, label: "my_schedule", route: AppUrl.teacherSchedule), primaryColor, primarySoft, textInactive),
+                    if (userController.canAccessRoute(AppUrl.teacherSchedule))
+                      _SidebarNavItem(
+                        data: const _NavItemData(
+                          icon: Remix.calendar_event_line,
+                          activeIcon: Remix.calendar_event_fill,
+                          label: "my_schedule",
+                          route: AppUrl.teacherSchedule,
+                        ),
+                        isSelected: widget.currentLocation.startsWith(AppUrl.teacherSchedule),
+                        primaryColor: primaryColor,
+                        primarySoft: primarySoft,
+                        textInactive: textInactive,
+                        onTap: () => _navigate(context, AppUrl.teacherSchedule),
+                      ),
 
-                    if (isAdmin || isPrincipal || isTeacher) ...[
-                      _buildAnimatedNavItem(context, _NavItemData(icon: Remix.file_text_line, label: "study_program", route: AppUrl.studyProgram), primaryColor, primarySoft, textInactive),
-                      _buildAnimatedNavItem(context, _NavItemData(icon: Remix.folder_line, label: "question_bank", route: AppUrl.questionBank), primaryColor, primarySoft, textInactive),
-                    ],
+                    if (userController.canAccessRoute(AppUrl.studyProgram))
+                      _SidebarNavItem(
+                        data: const _NavItemData(
+                          icon: Remix.file_text_line,
+                          activeIcon: Remix.file_text_fill,
+                          label: "study_program",
+                          route: AppUrl.studyProgram,
+                        ),
+                        isSelected: widget.currentLocation.startsWith(AppUrl.studyProgram),
+                        primaryColor: primaryColor,
+                        primarySoft: primarySoft,
+                        textInactive: textInactive,
+                        onTap: () => _navigate(context, AppUrl.studyProgram),
+                      ),
 
-                    if (!isParent && !isStaff) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.edit_box_line, label: "online_exam", route: AppUrl.onlineExamEvent), primaryColor, primarySoft, textInactive),
+                    if (userController.canAccessRoute(AppUrl.questionBank))
+                      _SidebarNavItem(
+                        data: const _NavItemData(
+                          icon: Remix.folder_line,
+                          activeIcon: Remix.folder_fill,
+                          label: "question_bank",
+                          route: AppUrl.questionBank,
+                        ),
+                        isSelected: widget.currentLocation.startsWith(AppUrl.questionBank),
+                        primaryColor: primaryColor,
+                        primarySoft: primarySoft,
+                        textInactive: textInactive,
+                        onTap: () => _navigate(context, AppUrl.questionBank),
+                      ),
 
+                    if (userController.canAccessRoute(AppUrl.onlineExamEvent))
+                      _SidebarNavItem(
+                        data: const _NavItemData(
+                          icon: Remix.edit_box_line,
+                          activeIcon: Remix.edit_box_fill,
+                          label: "online_exam",
+                          route: AppUrl.onlineExamEvent,
+                        ),
+                        isSelected: widget.currentLocation.startsWith(AppUrl.onlineExamEvent),
+                        primaryColor: primaryColor,
+                        primarySoft: primarySoft,
+                        textInactive: textInactive,
+                        onTap: () => _navigate(context, AppUrl.onlineExamEvent),
+                      ),
+
+                    // INTERACTIONS
                     if (isAdmin || isPrincipal || isTeacher || isStudent || isParent) ...[
                       const SizedBox(height: 12),
-                      _buildSectionLabel("INTERACTIONS", textInactive),
+                      _buildSectionLabel(AppHelper.translate("interactions"), textInactive),
                     ],
-                    if (isAdmin || isPrincipal || isTeacher || isStudent) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.group_line, label: "community", route: AppUrl.community, totalNotif: notifCount > 0 ? notifCount : null), primaryColor, primarySoft, textInactive),
-                    _buildAnimatedNavItem(context, _NavItemData(icon: Remix.stack_overflow_line, label: "forum", route: AppUrl.forum), primaryColor, primarySoft, textInactive),
 
-                    // --- KELOMPOK REPORT (UNTUK ADMIN & KEPALA SEKOLAH) ---
-                    // Catatan: User Subscription Report hanya muncul untuk Kepala Sekolah (isPrincipal)
-                    if (isAdmin || isPrincipal) ...[
+                    if (userController.canAccessRoute(AppUrl.community))
+                      _SidebarNavItem(
+                        data: _NavItemData(
+                          icon: Remix.bubble_chart_line,
+                          activeIcon: Remix.bubble_chart_fill,
+                          label: "community",
+                          route: AppUrl.community,
+                          totalNotif: notifCount > 0 ? notifCount : null,
+                        ),
+                        isSelected: widget.currentLocation.startsWith(AppUrl.community),
+                        primaryColor: primaryColor,
+                        primarySoft: primarySoft,
+                        textInactive: textInactive,
+                        onTap: () => _navigate(context, AppUrl.community),
+                      ),
+
+                    if (userController.canAccessRoute(AppUrl.forum))
+                      _SidebarNavItem(
+                        data: const _NavItemData(
+                          icon: Remix.stack_overflow_line,
+                          activeIcon: Remix.stack_overflow_fill,
+                          label: "forum",
+                          route: AppUrl.forum,
+                        ),
+                        isSelected: widget.currentLocation.startsWith(AppUrl.forum),
+                        primaryColor: primaryColor,
+                        primarySoft: primarySoft,
+                        textInactive: textInactive,
+                        onTap: () => _navigate(context, AppUrl.forum),
+                      ),
+
+                    // REPORTS & ANALYTICS
+                    if (canShowReportsGroup) ...[
                       const SizedBox(height: 12),
-                      _buildSectionLabel("REPORTS & ANALYTICS", textInactive),
-                      _buildReportsDropdown(context, primaryColor, textInactive),
+                      _buildSectionLabel(
+                        AppHelper.translate("reports_and_analytics"),
+                        textInactive,
+                      ),
+                      _buildReportsDropdown(context, primaryColor, primarySoft, textInactive),
                     ],
 
+                    // ADMINISTRATION
                     const SizedBox(height: 12),
-                    _buildSectionLabel("ADMINISTRATION", textInactive),
+                    _buildSectionLabel(AppHelper.translate("administration"), textInactive),
 
-                    if (isParent) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.pie_chart_line, label: "daily_attendance_report", route: AppUrl.institutionAttendanceReport), primaryColor, primarySoft, textInactive),
-                    if (isStudent) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.pie_chart_line, label: "institution_attendance", route: AppUrl.institutionAttendanceReport), primaryColor, primarySoft, textInactive),
-                    if (isStudent && setting.value?.allowStudentViewMark == true) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.award_line, label: "student_mark", route: AppUrl.studentMarksReport), primaryColor, primarySoft, textInactive),
+                    if (isParent && userController.canAccessRoute(AppUrl.institutionAttendanceReport))
+                      _SidebarNavItem(
+                        data: const _NavItemData(
+                          icon: Remix.pie_chart_line,
+                          activeIcon: Remix.pie_chart_fill,
+                          label: "daily_attendance_report",
+                          route: AppUrl.institutionAttendanceReport,
+                        ),
+                        isSelected: widget.currentLocation.startsWith(AppUrl.institutionAttendanceReport),
+                        primaryColor: primaryColor,
+                        primarySoft: primarySoft,
+                        textInactive: textInactive,
+                        onTap: () => _navigate(context, AppUrl.institutionAttendanceReport),
+                      ),
+
+                    if (isStudent && userController.canAccessRoute(AppUrl.institutionAttendanceReport))
+                      _SidebarNavItem(
+                        data: const _NavItemData(
+                          icon: Remix.pie_chart_line,
+                          activeIcon: Remix.pie_chart_fill,
+                          label: "institution_attendance",
+                          route: AppUrl.institutionAttendanceReport,
+                        ),
+                        isSelected: widget.currentLocation.startsWith(AppUrl.institutionAttendanceReport),
+                        primaryColor: primaryColor,
+                        primarySoft: primarySoft,
+                        textInactive: textInactive,
+                        onTap: () => _navigate(context, AppUrl.institutionAttendanceReport),
+                      ),
+
+                    if (isStudent && setting.value?.allowStudentViewMark == true && userController.canAccessRoute(AppUrl.studentMarksReport))
+                      _SidebarNavItem(
+                        data: const _NavItemData(
+                          icon: Remix.award_line,
+                          activeIcon: Remix.award_fill,
+                          label: "student_mark",
+                          route: AppUrl.studentMarksReport,
+                        ),
+                        isSelected: widget.currentLocation.startsWith(AppUrl.studentMarksReport),
+                        primaryColor: primaryColor,
+                        primarySoft: primarySoft,
+                        textInactive: textInactive,
+                        onTap: () => _navigate(context, AppUrl.studentMarksReport),
+                      ),
 
                     if (isAdmin || isPrincipal || isTeacher || isStaff) ...[
-                      if (!isStaff) _buildAttendanceDropdown(context, primaryColor, textInactive),
-                      _buildManageLeaveDropdown(context, primaryColor, textInactive),
-                      if (!isStaff) _buildStudentMarksDropdown(context, primaryColor, textInactive),
+                      if (canShowAttendanceAdminDropdown) _buildAttendanceDropdown(context, primaryColor, primarySoft, textInactive),
+                      if (userController.canAccessRoute(AppUrl.studentPermission)) _buildManageLeaveDropdown(context, primaryColor, primarySoft, textInactive),
+                      if (canShowStudentMarksAdminDropdown)
+                        _buildStudentMarksDropdown(
+                          context,
+                          primaryColor,
+                          primarySoft,
+                          textInactive,
+                        ),
                     ],
 
-                    if (!isTeacher && !isStaff) _buildAnimatedNavItem(context, _NavItemData(icon: Remix.bank_card_line, label: "billing_payment", route: AppUrl.billing), primaryColor, primarySoft, textInactive),
+                    if (userController.canAccessRoute(AppUrl.billing))
+                      _SidebarNavItem(
+                        data: const _NavItemData(
+                          icon: Remix.bank_card_line,
+                          activeIcon: Remix.bank_card_fill,
+                          label: "billing_payment",
+                          route: AppUrl.billing,
+                        ),
+                        isSelected: widget.currentLocation.startsWith(AppUrl.billing),
+                        primaryColor: primaryColor,
+                        primarySoft: primarySoft,
+                        textInactive: textInactive,
+                        onTap: () => _navigate(context, AppUrl.billing),
+                      ),
 
+                    // SYSTEM
                     const SizedBox(height: 12),
-                    _buildSectionLabel("SYSTEM", textInactive),
-                    if (isAdmin) _buildAdminDropdown(context, primaryColor, textInactive),
-                    _buildAnimatedNavItem(context, _NavItemData(icon: Remix.question_line, label: "support", route: AppUrl.support), primaryColor, primarySoft, textInactive),
+                    _buildSectionLabel(AppHelper.translate("system"), textInactive),
+                    if (isAdmin) _buildAdminDropdown(context, primaryColor, primarySoft, textInactive),
+                    _SidebarNavItem(
+                      data: const _NavItemData(
+                        icon: Remix.question_line,
+                        activeIcon: Remix.question_fill,
+                        label: "support",
+                        route: AppUrl.support,
+                      ),
+                      isSelected: widget.currentLocation.startsWith(AppUrl.support),
+                      primaryColor: primaryColor,
+                      primarySoft: primarySoft,
+                      textInactive: textInactive,
+                      onTap: () => _navigate(context, AppUrl.support),
+                    ),
 
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 16),
                   ],
                 );
               }),
             ),
           ),
 
-          // AREA STICKY BAWAH (Badge Subscription & Versi Aplikasi)
+          // Sticky Footer (Subscription Badge + Version)
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
             decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.05))),
+              border: Border(top: BorderSide(color: borderColor, width: 1)),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Obx(() => _buildSubscriptionBadge(context, primaryColor, textInactive)),
-
-                Text(
-                  _appVersion.isEmpty ? "Loading..." : "App Version $_appVersion",
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: textInactive.withOpacity(0.5), fontSize: 10, fontWeight: FontWeight.w400, letterSpacing: 0.5),
+                Obx(
+                  () => _buildSubscriptionBadge(
+                    context,
+                    primaryColor,
+                    textInactive,
+                    borderColor,
+                  ),
                 ),
+                if (_appVersion.isNotEmpty)
+                  Text(
+                    "${AppHelper.translate('app_version').toTitleCase()} $_appVersion",
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: textInactive.withOpacity(0.55),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w400,
+                    ),
+                  ),
               ],
             ),
           ),
@@ -234,18 +487,23 @@ class _SidebarState extends State<Sidebar> {
     );
   }
 
-  Widget _buildSubscriptionBadge(BuildContext context, Color primaryColor, Color textInactive) {
+  Widget _buildSubscriptionBadge(
+    BuildContext context,
+    Color primaryColor,
+    Color textInactive,
+    Color borderColor,
+  ) {
     final currentUser = user.value;
     if (currentUser == null) return const SizedBox.shrink();
 
     final isPremium = currentUser.isPremiumActive;
-    final tierName = isPremium ? (currentUser.subscriptionDetails?.packageName ?? 'Premium') : 'Free Plan';
+    final tierName = isPremium ? (currentUser.subscriptionDetails?.packageName ?? AppHelper.translate('premium')) : AppHelper.translate('free_plan');
 
     const Color accentColor = Color(0xFFE56A63);
     final Color activeColor = isPremium ? accentColor : textInactive;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 8),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -255,46 +513,50 @@ class _SidebarState extends State<Sidebar> {
               type: TransitionType.slideFromBottom,
             );
           },
-          borderRadius: BorderRadius.circular(8),
-          hoverColor: activeColor.withOpacity(0.04),
-          child: Padding(
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: borderColor),
+            ),
             child: Row(
               children: [
                 Icon(
                   isPremium ? Remix.vip_diamond_line : Remix.shield_user_line,
-                  color: activeColor,
-                  size: 18,
+                  color: isPremium ? activeColor : primaryColor,
+                  size: 17,
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        AppHelper.translate("plan_and_billing"),
+                        AppHelper.translate("plan_and_billing").toTitleCase(),
                         style: TextStyle(
-                          fontSize: 9,
-                          color: textInactive.withOpacity(0.7),
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.5,
+                          fontSize: 9.5,
+                          color: textInactive,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
-                      const SizedBox(height: 2),
                       Text(
                         tierName.toTitleCase(),
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 11.5,
                           color: isPremium ? activeColor : Theme.of(context).colorScheme.onSurface,
                           fontWeight: FontWeight.w600,
                         ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ],
                   ),
                 ),
                 Icon(
                   Remix.arrow_right_s_line,
-                  color: textInactive.withOpacity(0.4),
+                  color: textInactive.withOpacity(0.5),
                   size: 16,
                 ),
               ],
@@ -307,353 +569,393 @@ class _SidebarState extends State<Sidebar> {
 
   Widget _buildSectionLabel(String text, Color color) {
     return Padding(
-      padding: const EdgeInsets.only(left: 10, bottom: 6, top: 4),
+      padding: const EdgeInsets.only(left: 10, bottom: 5, top: 2),
       child: Text(
-        text,
+        text.toUpperCase(),
         style: TextStyle(
-          color: color.withOpacity(0.5),
-          fontSize: 9,
+          color: color.withOpacity(0.55),
+          fontSize: 9.5,
           fontWeight: FontWeight.w600,
-          letterSpacing: 1.2,
+          letterSpacing: 0.9,
         ),
       ),
     );
   }
 
-  Widget _buildAnimatedNavItem(BuildContext context, _NavItemData item, Color primaryColor, Color primarySoft, Color textInactive) {
-    bool isSelected = widget.currentLocation.startsWith(item.route);
+  // ===========================================================================
+  // MINIMALIST COLLAPSIBLE GROUP
+  // ===========================================================================
+  Widget _buildCollapsibleGroup({
+    required BuildContext context,
+    required String label,
+    required IconData icon,
+    required bool isExpanded,
+    required VoidCallback onToggle,
+    required List<_SubMenuItemData> items,
+    required Color primaryColor,
+    required Color primarySoft,
+    required Color textInactive,
+  }) {
+    if (items.isEmpty) return const SizedBox.shrink();
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 6),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => _navigate(context, item.route),
-          borderRadius: BorderRadius.circular(8),
-          hoverColor: primarySoft,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-            decoration: BoxDecoration(
-              color: isSelected ? primarySoft : Colors.transparent,
-              borderRadius: BorderRadius.circular(8),
-              border: isSelected ? Border(left: BorderSide(color: primaryColor, width: 2)) : null,
+    final bool hasActiveChild = items.any((it) => widget.currentLocation.startsWith(it.route));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 2),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onToggle,
+              borderRadius: BorderRadius.circular(10),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  color: hasActiveChild && !isExpanded ? primarySoft : Colors.transparent,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      icon,
+                      size: 18,
+                      color: (hasActiveChild || isExpanded) ? primaryColor : textInactive,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        AppHelper.translate(label).toTitleCase(),
+                        style: TextStyle(
+                          color: (hasActiveChild || isExpanded) ? Theme.of(context).colorScheme.onSurface : textInactive,
+                          fontWeight: (hasActiveChild || isExpanded) ? FontWeight.w600 : FontWeight.w400,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                    ),
+                    AnimatedRotation(
+                      turns: isExpanded ? 0.5 : 0.0,
+                      duration: const Duration(milliseconds: 200),
+                      curve: Curves.easeOutCubic,
+                      child: Icon(
+                        Remix.arrow_down_s_line,
+                        color: (hasActiveChild || isExpanded) ? primaryColor : textInactive,
+                        size: 16,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-            child: Row(
-              children: [
-                Icon(item.icon, color: isSelected ? primaryColor : textInactive, size: 18),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    AppHelper.translate(item.label).toTitleCase(),
-                    style: TextStyle(
-                      color: isSelected ? primaryColor : textInactive,
-                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                      fontSize: 13,
+          ),
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: isExpanded
+              ? Container(
+                  margin: const EdgeInsets.only(left: 19, bottom: 4),
+                  padding: const EdgeInsets.only(left: 10, top: 2, bottom: 2),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      left: BorderSide(
+                        color: Theme.of(context).dividerColor.withOpacity(0.12),
+                        width: 1,
+                      ),
                     ),
                   ),
-                ),
-                if ((item.totalNotif ?? 0) > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(color: Theme.of(context).colorScheme.error, borderRadius: BorderRadius.circular(4)),
+                  child: Column(
+                    children: items.map((sub) {
+                      final bool isSubSelected = widget.currentLocation.startsWith(sub.route);
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 2),
+                        child: Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            onTap: () => _navigate(context, sub.route),
+                            borderRadius: BorderRadius.circular(8),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 160),
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7.5),
+                              decoration: BoxDecoration(
+                                color: isSubSelected ? primarySoft : Colors.transparent,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      AppHelper.translate(sub.label).toTitleCase(),
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: isSubSelected ? FontWeight.w600 : FontWeight.w400,
+                                        color: isSubSelected ? primaryColor : textInactive,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                )
+              : const SizedBox.shrink(),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildReportsDropdown(
+    BuildContext context,
+    Color primaryColor,
+    Color primarySoft,
+    Color textInactive,
+  ) {
+    final List<_SubMenuItemData> items = [
+      if (userController.canAccessRoute(AppUrl.attendanceReport)) const _SubMenuItemData(label: "attendance_report", route: AppUrl.attendanceReport),
+      if (userController.canAccessRoute(AppUrl.learningActivityReport))
+        const _SubMenuItemData(
+          label: "learning_activity_report",
+          route: AppUrl.learningActivityReport,
+        ),
+      if (userController.canAccessRoute(AppUrl.studentMarksOverallReport))
+        const _SubMenuItemData(
+          label: "student_marks_report",
+          route: AppUrl.studentMarksOverallReport,
+        ),
+      if (userController.canAccessRoute(AppUrl.userSubscriptionReport))
+        const _SubMenuItemData(
+          label: "user_subscription_report",
+          route: AppUrl.userSubscriptionReport,
+        ),
+    ];
+
+    return _buildCollapsibleGroup(
+      context: context,
+      label: "report",
+      icon: Remix.bar_chart_box_line,
+      isExpanded: _isReportsExpanded,
+      onToggle: () => setState(() => _isReportsExpanded = !_isReportsExpanded),
+      items: items,
+      primaryColor: primaryColor,
+      primarySoft: primarySoft,
+      textInactive: textInactive,
+    );
+  }
+
+  Widget _buildAttendanceDropdown(
+    BuildContext context,
+    Color primaryColor,
+    Color primarySoft,
+    Color textInactive,
+  ) {
+    final List<_SubMenuItemData> items = [
+      if (userController.canAccessRoute(AppUrl.institutionAttendanceReport))
+        const _SubMenuItemData(
+          label: "institution_attendance",
+          route: AppUrl.institutionAttendanceReport,
+        ),
+      if (userController.canAccessRoute(AppUrl.teacherAttendance)) const _SubMenuItemData(label: "teacher_attendance", route: AppUrl.teacherAttendance),
+      if (userController.canAccessRoute(AppUrl.manageTeacherAttendance))
+        const _SubMenuItemData(
+          label: "manage_teacher_attendance",
+          route: AppUrl.manageTeacherAttendance,
+        ),
+      if (userController.canAccessRoute(AppUrl.subjectAttendanceTeacherReport))
+        const _SubMenuItemData(
+          label: "subject_attendance_teacher",
+          route: AppUrl.subjectAttendanceTeacherReport,
+        ),
+      if (userController.canAccessRoute(AppUrl.subjectAttendanceStudentReport))
+        const _SubMenuItemData(
+          label: "subject_attendance_student",
+          route: AppUrl.subjectAttendanceStudentReport,
+        ),
+    ];
+
+    return _buildCollapsibleGroup(
+      context: context,
+      label: "attendance",
+      icon: Remix.calendar_line,
+      isExpanded: _isAttendanceExpanded,
+      onToggle: () => setState(() => _isAttendanceExpanded = !_isAttendanceExpanded),
+      items: items,
+      primaryColor: primaryColor,
+      primarySoft: primarySoft,
+      textInactive: textInactive,
+    );
+  }
+
+  Widget _buildManageLeaveDropdown(
+    BuildContext context,
+    Color primaryColor,
+    Color primarySoft,
+    Color textInactive,
+  ) {
+    final List<_SubMenuItemData> items = [
+      if (userController.canAccessRoute(AppUrl.studentPermission)) const _SubMenuItemData(label: "student_permission", route: AppUrl.studentPermission),
+    ];
+
+    return _buildCollapsibleGroup(
+      context: context,
+      label: "manage_leave",
+      icon: Remix.file_paper_2_line,
+      isExpanded: _isManageLeaveExpanded,
+      onToggle: () => setState(() => _isManageLeaveExpanded = !_isManageLeaveExpanded),
+      items: items,
+      primaryColor: primaryColor,
+      primarySoft: primarySoft,
+      textInactive: textInactive,
+    );
+  }
+
+  Widget _buildStudentMarksDropdown(
+    BuildContext context,
+    Color primaryColor,
+    Color primarySoft,
+    Color textInactive,
+  ) {
+    final List<_SubMenuItemData> items = [
+      if (userController.canAccessRoute(AppUrl.studentMarksManagement))
+        const _SubMenuItemData(
+          label: "student_marks_management",
+          route: AppUrl.studentMarksManagement,
+        ),
+    ];
+
+    return _buildCollapsibleGroup(
+      context: context,
+      label: "student_marks",
+      icon: Remix.award_line,
+      isExpanded: _isStudentMarksExpanded,
+      onToggle: () => setState(() => _isStudentMarksExpanded = !_isStudentMarksExpanded),
+      items: items,
+      primaryColor: primaryColor,
+      primarySoft: primarySoft,
+      textInactive: textInactive,
+    );
+  }
+
+  Widget _buildAdminDropdown(
+    BuildContext context,
+    Color primaryColor,
+    Color primarySoft,
+    Color textInactive,
+  ) {
+    final List<_SubMenuItemData> items = [
+      if (userController.canAccessRoute(AppUrl.masterManagement)) const _SubMenuItemData(label: "master_management", route: AppUrl.masterManagement),
+      if (userController.canAccessRoute(AppUrl.setting)) const _SubMenuItemData(label: "school_setting", route: AppUrl.setting),
+    ];
+
+    return _buildCollapsibleGroup(
+      context: context,
+      label: "management",
+      icon: Remix.shield_check_line,
+      isExpanded: _isAdminExpanded,
+      onToggle: () => setState(() => _isAdminExpanded = !_isAdminExpanded),
+      items: items,
+      primaryColor: primaryColor,
+      primarySoft: primarySoft,
+      textInactive: textInactive,
+    );
+  }
+}
+
+class _SidebarNavItem extends StatefulWidget {
+  final _NavItemData data;
+  final bool isSelected;
+  final Color primaryColor;
+  final Color primarySoft;
+  final Color textInactive;
+  final VoidCallback onTap;
+
+  const _SidebarNavItem({
+    required this.data,
+    required this.isSelected,
+    required this.primaryColor,
+    required this.primarySoft,
+    required this.textInactive,
+    required this.onTap,
+  });
+
+  @override
+  State<_SidebarNavItem> createState() => _SidebarNavItemState();
+}
+
+class _SidebarNavItemState extends State<_SidebarNavItem> {
+  bool _isHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final bool active = widget.isSelected;
+    final IconData displayIcon = active ? (widget.data.activeIcon ?? widget.data.icon) : widget.data.icon;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _isHovered = true),
+        onExit: (_) => setState(() => _isHovered = false),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: widget.onTap,
+            borderRadius: BorderRadius.circular(10),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+              decoration: BoxDecoration(
+                color: active ? widget.primarySoft : (_isHovered ? theme.colorScheme.onSurface.withOpacity(0.035) : Colors.transparent),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    displayIcon,
+                    color: active ? widget.primaryColor : (_isHovered ? theme.colorScheme.onSurface : widget.textInactive),
+                    size: 18,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
                     child: Text(
-                      (item.totalNotif! > 99) ? '99+' : item.totalNotif.toString(),
-                      style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                      AppHelper.translate(widget.data.label).toTitleCase(),
+                      style: TextStyle(
+                        color: active ? widget.primaryColor : (_isHovered ? theme.colorScheme.onSurface : widget.textInactive),
+                        fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                        fontSize: 12.5,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-              ],
+                  if ((widget.data.totalNotif ?? 0) > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.error,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        (widget.data.totalNotif! > 99) ? '99+' : widget.data.totalNotif.toString(),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildDropdownHeader({required String label, required IconData icon, required bool isExpanded, required VoidCallback onTap, required Color primaryColor, required Color textInactive}) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 2),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(8),
-          hoverColor: primaryColor.withOpacity(0.04),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: isExpanded ? primaryColor.withOpacity(0.04) : Colors.transparent),
-            child: Row(
-              children: [
-                Icon(icon, size: 18, color: isExpanded ? primaryColor : textInactive),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    AppHelper.translate(label).toTitleCase(),
-                    style: TextStyle(
-                      color: isExpanded ? Theme.of(context).colorScheme.onSurface : textInactive,
-                      fontWeight: isExpanded ? FontWeight.w600 : FontWeight.w400,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                Icon(isExpanded ? Remix.arrow_up_s_line : Remix.arrow_down_s_line, color: isExpanded ? primaryColor : textInactive, size: 16),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSubMenuItem(BuildContext context, String label, String route, Color primaryColor, Color textInactive) {
-    bool isSelected = widget.currentLocation.startsWith(route);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 2),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => _navigate(context, route),
-          borderRadius: BorderRadius.circular(6),
-          hoverColor: primaryColor.withOpacity(0.04),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: isSelected ? primaryColor.withOpacity(0.06) : Colors.transparent,
-              borderRadius: BorderRadius.circular(6),
-              border: isSelected ? Border(left: BorderSide(color: primaryColor.withOpacity(0.5), width: 2)) : null,
-            ),
-            child: Row(
-              children: [
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    AppHelper.translate(label).toTitleCase(),
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: isSelected ? FontWeight.w500 : FontWeight.w400,
-                      color: isSelected ? Theme.of(context).colorScheme.onSurface : textInactive,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  // --- DROPDOWN REPORT GROUP ---
-  // Catatan: User Subscription Report HANYA ditampilkan untuk Kepala Sekolah (isPrincipal), BUKAN Admin
-  Widget _buildReportsDropdown(BuildContext context, Color primaryColor, Color textInactive) {
-    final role = user.value?.role;
-    final isPrincipal = _isPrincipalRole(role);
-
-    return Column(
-      children: [
-        _buildDropdownHeader(
-          label: "report",
-          icon: Remix.bar_chart_box_line,
-          isExpanded: _isReportsExpanded,
-          onTap: () => setState(() => _isReportsExpanded = !_isReportsExpanded),
-          primaryColor: primaryColor,
-          textInactive: textInactive,
-        ),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 200),
-          child: _isReportsExpanded
-              ? Container(
-                  margin: const EdgeInsets.only(left: 20, bottom: 4),
-                  padding: const EdgeInsets.only(left: 8, top: 4, bottom: 2),
-                  decoration: BoxDecoration(
-                    border: Border(left: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1), width: 1.5)),
-                  ),
-                  child: Column(
-                    children: [
-                      _buildSubMenuItem(
-                        context,
-                        "attendance_report",
-                        AppUrl.attendanceReport,
-                        primaryColor,
-                        textInactive,
-                      ),
-                      _buildSubMenuItem(
-                        context,
-                        "learning_activity_report",
-                        AppUrl.learningActivityReport,
-                        primaryColor,
-                        textInactive,
-                      ),
-                      // Khusus Kepala Sekolah (Bukan Admin) untuk transparansi pembagian fee langganan
-                      //if (isPrincipal)
-                      _buildSubMenuItem(
-                        context,
-                        "user_subscription_report",
-                        AppUrl.userSubscriptionReport,
-                        primaryColor,
-                        textInactive,
-                      ),
-                    ],
-                  ),
-                )
-              : const SizedBox.shrink(),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildAttendanceDropdown(BuildContext context, Color primaryColor, Color textInactive) {
-    final userData = user.value;
-    final role = userData?.role;
-    final isAdmin = role == 'admin';
-    final isPrincipal = _isPrincipalRole(role);
-    final isTeacher = role == 'teacher';
-
-    return Column(
-      children: [
-        _buildDropdownHeader(
-          label: "attendance",
-          icon: Remix.calendar_line,
-          isExpanded: _isAttendanceExpanded,
-          onTap: () => setState(() => _isAttendanceExpanded = !_isAttendanceExpanded),
-          primaryColor: primaryColor,
-          textInactive: textInactive,
-        ),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 200),
-          child: _isAttendanceExpanded
-              ? Container(
-                  margin: const EdgeInsets.only(left: 20, bottom: 4),
-                  padding: const EdgeInsets.only(left: 8, top: 4, bottom: 2),
-                  decoration: BoxDecoration(
-                    border: Border(left: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1), width: 1.5)),
-                  ),
-                  child: Column(
-                    children: [
-                      if (isAdmin || isPrincipal || isTeacher)
-                        _buildSubMenuItem(
-                          context,
-                          "institution_attendance",
-                          AppUrl.institutionAttendanceReport,
-                          primaryColor,
-                          textInactive,
-                        ),
-                      if (isTeacher)
-                        _buildSubMenuItem(
-                          context,
-                          "teacher_attendance",
-                          AppUrl.teacherAttendance,
-                          primaryColor,
-                          textInactive,
-                        ),
-                      if (isAdmin || isPrincipal)
-                        _buildSubMenuItem(
-                          context,
-                          "manage_teacher_attendance",
-                          AppUrl.manageTeacherAttendance,
-                          primaryColor,
-                          textInactive,
-                        ),
-                      if (isAdmin || isPrincipal || isTeacher)
-                        _buildSubMenuItem(
-                          context,
-                          "subject_attendance_teacher",
-                          AppUrl.subjectAttendanceTeacherReport,
-                          primaryColor,
-                          textInactive,
-                        ),
-                      if (isAdmin || isPrincipal || isTeacher)
-                        _buildSubMenuItem(
-                          context,
-                          "subject_attendance_student",
-                          AppUrl.subjectAttendanceStudentReport,
-                          primaryColor,
-                          textInactive,
-                        ),
-                    ],
-                  ),
-                )
-              : const SizedBox.shrink(),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildManageLeaveDropdown(BuildContext context, Color primaryColor, Color textInactive) {
-    final userData = user.value;
-    final role = userData?.role;
-    final isAdmin = role == 'admin';
-    final isPrincipal = _isPrincipalRole(role);
-    final isTeacher = role == 'teacher';
-
-    return Column(
-      children: [
-        _buildDropdownHeader(label: "manage_leave", icon: Remix.file_paper_2_line, isExpanded: _isManageLeaveExpanded, onTap: () => setState(() => _isManageLeaveExpanded = !_isManageLeaveExpanded), primaryColor: primaryColor, textInactive: textInactive),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 200),
-          child: _isManageLeaveExpanded
-              ? Container(
-                  margin: const EdgeInsets.only(left: 20, bottom: 4),
-                  padding: const EdgeInsets.only(left: 8, top: 4, bottom: 2),
-                  decoration: BoxDecoration(
-                    border: Border(left: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1), width: 1.5)),
-                  ),
-                  child: Column(
-                    children: [
-                      if (isAdmin || isPrincipal || isTeacher) _buildSubMenuItem(context, "student_permission", AppUrl.studentPermission, primaryColor, textInactive),
-                    ],
-                  ),
-                )
-              : const SizedBox.shrink(),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildStudentMarksDropdown(BuildContext context, Color primaryColor, Color textInactive) {
-    return Column(
-      children: [
-        _buildDropdownHeader(label: "student_marks", icon: Remix.award_line, isExpanded: _isStudentMarksExpanded, onTap: () => setState(() => _isStudentMarksExpanded = !_isStudentMarksExpanded), primaryColor: primaryColor, textInactive: textInactive),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 200),
-          child: _isStudentMarksExpanded
-              ? Container(
-                  margin: const EdgeInsets.only(left: 20, bottom: 4),
-                  padding: const EdgeInsets.only(left: 8, top: 4, bottom: 2),
-                  decoration: BoxDecoration(
-                    border: Border(left: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1), width: 1.5)),
-                  ),
-                  child: Column(children: [_buildSubMenuItem(context, "student_marks_management", AppUrl.studentMarksManagement, primaryColor, textInactive)]),
-                )
-              : const SizedBox.shrink(),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildAdminDropdown(BuildContext context, Color primaryColor, Color textInactive) {
-    return Column(
-      children: [
-        _buildDropdownHeader(label: "management", icon: Remix.shield_check_line, isExpanded: _isAdminExpanded, onTap: () => setState(() => _isAdminExpanded = !_isAdminExpanded), primaryColor: primaryColor, textInactive: textInactive),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 200),
-          child: _isAdminExpanded
-              ? Container(
-                  margin: const EdgeInsets.only(left: 20, bottom: 4),
-                  padding: const EdgeInsets.only(left: 8, top: 4, bottom: 2),
-                  decoration: BoxDecoration(
-                    border: Border(left: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1), width: 1.5)),
-                  ),
-                  child: Column(
-                    children: [
-                      _buildSubMenuItem(context, "master_management", AppUrl.masterManagement, primaryColor, textInactive),
-                      _buildSubMenuItem(context, "school_setting", AppUrl.setting, primaryColor, textInactive),
-                    ],
-                  ),
-                )
-              : const SizedBox.shrink(),
-        ),
-      ],
     );
   }
 }

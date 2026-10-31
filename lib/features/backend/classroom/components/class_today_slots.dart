@@ -5,17 +5,22 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
+import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
+import 'package:skulhub/features/backend/subject_attendance/views/subject_attendance_detail_screen.dart';
 import 'package:skulhub/models/attendance/subject_attendance_model.dart';
 import 'package:skulhub/models/schedule/academic_schedule_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
-import 'package:skulhub/utils/services/app_service.dart';
-import 'package:skulhub/utils/services/firebase_service.dart';
+import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
+import 'package:skulhub/utils/services/app_service.dart';
+import 'package:skulhub/utils/services/firebase_service.dart';
+import 'package:skulhub/utils/services/user_service.dart';
 
 // --- MODEL HELPER ---
 class TodayRoutineEntry {
@@ -37,6 +42,22 @@ class TodayRoutineEntry {
   bool get isClass => slotData != null && !isFreePeriod;
 }
 
+class StudentSlotAbsenceItem {
+  final UserModel student;
+  final String status; // 'absent', 'sick', 'permission', 'present', 'unknown'
+  final String note;
+  final List<int> affectedSlots;
+  final String sourceLabel;
+
+  StudentSlotAbsenceItem({
+    required this.student,
+    required this.status,
+    required this.note,
+    this.affectedSlots = const [],
+    this.sourceLabel = '',
+  });
+}
+
 class ClassTodaySlots extends StatefulWidget {
   final String classroomId;
   final UserModel user;
@@ -49,20 +70,23 @@ class ClassTodaySlots extends StatefulWidget {
 class _ClassTodaySlotsState extends State<ClassTodaySlots> {
   Timer? _timer;
 
-  // Soft Modern Color Palette for Live Card
   final Color liveColor = const Color(0xFF3B82F6);
   final Color urgentColor = const Color(0xFFE56A63);
+  final Color emeraldColor = const Color(0xFF10B981);
+  final Color amberColor = const Color(0xFFF59E0B);
+  final Color indigoColor = const Color(0xFF6366F1);
+
+  String get _tag => '${widget.classroomId}_${widget.user.id ?? "anon"}';
 
   ClassTodaySlotsController get controller => Get.put(
     ClassTodaySlotsController(classroomId: widget.classroomId, user: widget.user),
-    tag: widget.classroomId,
+    tag: _tag,
   );
 
   @override
   void initState() {
     super.initState();
-    // Update progress bar every 10 seconds
-    _timer = Timer.periodic(const Duration(seconds: 10), (timer) {
+    _timer = Timer.periodic(const Duration(seconds: 15), (timer) {
       if (mounted && controller.isSelectedDateToday) {
         setState(() {});
       }
@@ -72,13 +96,16 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
   @override
   void dispose() {
     _timer?.cancel();
+    final tagToDelete = _tag;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (Get.isRegistered<ClassTodaySlotsController>(tag: widget.classroomId)) {
-        Get.delete<ClassTodaySlotsController>(tag: widget.classroomId);
+      if (Get.isRegistered<ClassTodaySlotsController>(tag: tagToDelete)) {
+        Get.delete<ClassTodaySlotsController>(tag: tagToDelete);
       }
     });
     super.dispose();
   }
+
+  bool get _isStudentOrParentView => widget.user.role == 'student' || widget.user.role == 'parent';
 
   @override
   Widget build(BuildContext context) {
@@ -86,19 +113,18 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
       () => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 1. SECTION HEADER
-          _buildSectionHeader(
-            title: AppHelper.translate('class_schedule').toTitleCase(),
-            icon: EvaIcons.calendarOutline,
-            color: liveColor,
-          ),
+          // 1. SECTION HEADER + SUMMARY PILLS
+          _buildSectionHeader(context),
+          const SizedBox(height: 10),
 
-          // 2. DATE NAVIGATOR
+          // 2. COMPACT DATE NAVIGATOR WITH "HARI INI" JUMP
           _buildDateNavigator(context),
+          const SizedBox(height: 12),
 
-          const SizedBox(height: 16),
+          // 3. DAILY ABSENCE & PERMISSION MONITOR BANNER (For Teachers / Admin / Principal)
+          if (!_isStudentOrParentView && !controller.isSlotsLoading.value) _buildDailyAbsenceMonitorBanner(context),
 
-          // 3. CONTENT
+          // 4. CONTENT TIMELINE
           controller.isSlotsLoading.value
               ? _buildLoadingState(context)
               : controller.todayEntries.isEmpty
@@ -109,84 +135,306 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
     );
   }
 
-  Widget _buildSectionHeader({required String title, required IconData icon, required Color color}) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: color.withOpacity(0.12),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 18, color: color),
+  Widget _buildSectionHeader(BuildContext context) {
+    final theme = Theme.of(context);
+    final classEntries = controller.todayEntries.where((e) => e.isClass).toList();
+    final attendedCount = classEntries.where((e) {
+      if (_isStudentOrParentView) {
+        return e.slotData?.studentStatus != null;
+      }
+      return e.slotData?.status == AppHelper.translate("already_set");
+    }).length;
+
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(7),
+          decoration: BoxDecoration(
+            color: liveColor.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(9),
           ),
-          const SizedBox(width: 12),
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: Theme.of(context).colorScheme.onSurface,
-              letterSpacing: 0.2,
+          child: Icon(Remix.calendar_todo_line, size: 15, color: liveColor),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                AppHelper.translate('class_schedule').toTitleCase(),
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: theme.colorScheme.onSurface,
+                ),
+              ),
+              Text(
+                classEntries.isEmpty ? 'Jadwal pelajaran harian kelas' : '${classEntries.length} sesi pelajaran • $attendedCount sesi tercatat absensi (Ketuk slot untuk detail)',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w400,
+                  color: theme.hintColor,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+        if (!controller.isSelectedDateToday)
+          InkWell(
+            onTap: () => controller.changeDate(DateTime.now()),
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+              decoration: BoxDecoration(
+                color: liveColor.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Remix.calendar_check_line, size: 12, color: liveColor),
+                  const SizedBox(width: 4),
+                  Text(
+                    AppHelper.translate('today'),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: liveColor,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-        ],
-      ),
+      ],
     );
   }
 
   Widget _buildDateNavigator(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
 
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 4),
-      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
+      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isDark ? Colors.white.withOpacity(0.08) : Colors.grey.withOpacity(0.06), width: 1.2),
-        boxShadow: [
-          if (!isDark) BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10, offset: const Offset(0, 4)),
-        ],
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: theme.dividerColor.withOpacity(0.07)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           IconButton(
             onPressed: controller.previousDay,
-            icon: Icon(EvaIcons.chevronLeft, color: Theme.of(context).disabledColor),
-            splashRadius: 20,
+            icon: Icon(EvaIcons.chevronLeft, color: theme.hintColor, size: 20),
+            splashRadius: 18,
+            visualDensity: VisualDensity.compact,
           ),
-          InkWell(
-            onTap: () => _showDatePicker(context),
-            borderRadius: BorderRadius.circular(12),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: Column(
-                children: [
-                  Text(
-                    controller.isSelectedDateToday ? AppHelper.translate('today') : DateFormat('EEEE', 'en_US').format(controller.selectedDate.value), // Strict en_US for EEE
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: Theme.of(context).colorScheme.onSurface),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    DateFormat('d MMMM yyyy').format(controller.selectedDate.value),
-                    style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w500),
-                  ),
-                ],
+          Expanded(
+            child: InkWell(
+              onTap: () => _showDatePicker(context),
+              borderRadius: BorderRadius.circular(10),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (controller.isSelectedDateToday) ...[
+                          Container(
+                            width: 6,
+                            height: 6,
+                            margin: const EdgeInsets.only(right: 6),
+                            decoration: BoxDecoration(
+                              color: liveColor,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ],
+                        Flexible(
+                          child: Text(
+                            controller.isSelectedDateToday ? AppHelper.translate('today') : DateFormat('EEEE', 'en_US').format(controller.selectedDate.value),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12.5,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      DateFormat('d MMMM yyyy').format(controller.selectedDate.value),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: theme.hintColor,
+                        fontWeight: FontWeight.w400,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
           IconButton(
             onPressed: controller.nextDay,
-            icon: Icon(EvaIcons.chevronRight, color: Theme.of(context).disabledColor),
-            splashRadius: 20,
+            icon: Icon(EvaIcons.chevronRight, color: theme.hintColor, size: 20),
+            splashRadius: 18,
+            visualDensity: VisualDensity.compact,
           ),
         ],
       ),
     );
+  }
+
+  // ===========================================================================
+  // DAILY ABSENCE & PERMISSION BANNER FOR TEACHERS / ADMIN / PRINCIPAL
+  // ===========================================================================
+  Widget _buildDailyAbsenceMonitorBanner(BuildContext context) {
+    final theme = Theme.of(context);
+    final nonPresentList = controller.dailyNonPresentStudents;
+
+    final int sickCount = nonPresentList.where((e) => e.status == 'sick').length;
+    final int permCount = nonPresentList.where((e) => e.status == 'permission').length;
+    final int absentCount = nonPresentList.where((e) => e.status == 'absent').length;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => _showDailyAbsenceSummarySheet(context),
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            decoration: BoxDecoration(
+              color: nonPresentList.isNotEmpty ? amberColor.withOpacity(0.06) : emeraldColor.withOpacity(0.06),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: nonPresentList.isNotEmpty ? amberColor.withOpacity(0.25) : emeraldColor.withOpacity(0.22),
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    color: nonPresentList.isNotEmpty ? amberColor.withOpacity(0.14) : emeraldColor.withOpacity(0.14),
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Icon(
+                    nonPresentList.isNotEmpty ? Remix.user_search_line : Remix.shield_check_line,
+                    size: 16,
+                    color: nonPresentList.isNotEmpty ? const Color(0xFFD97706) : emeraldColor,
+                  ),
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        nonPresentList.isNotEmpty ? '${nonPresentList.length} Siswa Tidak Hadir / Izin pada Tanggal Ini' : 'Semua Siswa Hadir / Belum Ada Catatan Absen Tanggal Ini',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        nonPresentList.isNotEmpty
+                            ? nonPresentList.take(3).map((e) => '${e.student.name ?? "Siswa"} (${_statusShortLabel(e.status)})').join(', ') + (nonPresentList.length > 3 ? ' +${nonPresentList.length - 3} lainnya' : '')
+                            : 'Ketuk untuk memeriksa daftar kehadiran seluruh siswa kelas (${controller.classStudents.length} siswa)',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w400,
+                          color: theme.hintColor,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                if (nonPresentList.isNotEmpty) ...[
+                  if (absentCount > 0) _buildMiniCountBadge('A: $absentCount', urgentColor),
+                  if (sickCount > 0) ...[
+                    const SizedBox(width: 4),
+                    _buildMiniCountBadge('S: $sickCount', amberColor),
+                  ],
+                  if (permCount > 0) ...[
+                    const SizedBox(width: 4),
+                    _buildMiniCountBadge('I: $permCount', liveColor),
+                  ],
+                  const SizedBox(width: 6),
+                ],
+                Icon(Remix.arrow_right_s_line, size: 16, color: theme.hintColor),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMiniCountBadge(String text, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 9.5,
+          fontWeight: FontWeight.w600,
+          color: color,
+        ),
+      ),
+    );
+  }
+
+  String _statusShortLabel(String status) {
+    switch (status.toLowerCase()) {
+      case 'present':
+        return 'Hadir';
+      case 'sick':
+        return 'Sakit';
+      case 'permission':
+        return 'Izin';
+      case 'absent':
+      case 'alpha':
+        return 'Alpha';
+      default:
+        return 'Belum Dicek';
+    }
+  }
+
+  Color _statusColor(String status) {
+    switch (status.toLowerCase()) {
+      case 'present':
+        return emeraldColor;
+      case 'sick':
+        return amberColor;
+      case 'permission':
+        return liveColor;
+      case 'absent':
+      case 'alpha':
+        return urgentColor;
+      default:
+        return Colors.grey;
+    }
   }
 
   Future<void> _showDatePicker(BuildContext context) async {
@@ -211,14 +459,646 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
     }
   }
 
-  // --- DIALOG DETAIL ABSENSI ---
+  // ===========================================================================
+  // SLOT TAP HANDLER (Supports Both Student/Parent AND Teacher/Admin/Principal)
+  // ===========================================================================
+  void _handleSlotCardTap(BuildContext context, ScheduleSlotData slot) {
+    if (_isStudentOrParentView) {
+      _showStudentAttendanceDialog(context, slot);
+    } else {
+      _showTeacherSlotAttendanceSheet(context, slot);
+    }
+  }
+
+  // --- SHEET 1: TEACHER / ADMIN / PRINCIPAL SLOT ATTENDANCE INSPECTOR ---
+  void _showTeacherSlotAttendanceSheet(BuildContext context, ScheduleSlotData slot) {
+    final theme = Theme.of(context);
+    final RxString filterStatus = 'attention'.obs; // 'attention' | 'all' | 'present'
+    final RxString searchQuery = ''.obs;
+
+    // Build student list for this slot (or fallback to daily recap if slot not yet attended)
+    final bool hasSlotAttendance = slot.attendanceModel != null;
+    final List<StudentSlotAbsenceItem> slotStudents = controller.getStudentsForSlot(slot);
+    final int nonPresentCount = slotStudents.where((s) => s.status == 'absent' || s.status == 'sick' || s.status == 'permission').length;
+
+    // Default to 'all' if nobody is absent/sick/permission
+    if (nonPresentCount == 0) {
+      filterStatus.value = 'all';
+    }
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) {
+        return DraggableScrollableSheet(
+          initialChildSize: 0.75,
+          minChildSize: 0.45,
+          maxChildSize: 0.92,
+          expand: false,
+          builder: (_, scrollController) {
+            return Container(
+              decoration: BoxDecoration(
+                color: theme.cardColor,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                border: Border.all(color: theme.dividerColor.withOpacity(0.08)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 10),
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: theme.dividerColor.withOpacity(0.2),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                  // Header
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: liveColor.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(Remix.calendar_check_line, color: liveColor, size: 20),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: liveColor.withOpacity(0.1),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      'Slot #${slot.slotNumber} • ${slot.timeRange.startTime.format(context)} - ${slot.timeRange.endTime.format(context)}',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w600,
+                                        color: liveColor,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                slot.subject,
+                                style: TextStyle(
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: theme.colorScheme.onSurface,
+                                ),
+                              ),
+                              Text(
+                                'Pengajar: ${slot.teacher} • ${DateFormat('d MMM yyyy').format(controller.selectedDate.value)}',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: theme.hintColor,
+                                  fontWeight: FontWeight.w400,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (hasSlotAttendance)
+                          InkWell(
+                            onTap: () {
+                              Navigator.pop(sheetCtx);
+                              AppRoutes.pushGlobalScreen(
+                                child: SubjectAttendanceDetailScreen(
+                                  attendanceRecord: slot.attendanceModel!,
+                                ),
+                              );
+                            },
+                            borderRadius: BorderRadius.circular(10),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                              decoration: BoxDecoration(
+                                color: liveColor.withOpacity(0.1),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Remix.external_link_line, size: 13, color: liveColor),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'Layar Penuh',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: liveColor,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+
+                  // Status Banner if not yet attended by subject teacher
+                  if (!hasSlotAttendance)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: amberColor.withOpacity(0.08),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: amberColor.withOpacity(0.25)),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Remix.information_line, size: 15, color: amberColor),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Guru mapel belum menginput absensi pada slot ini. Menampilkan status kehadiran harian / izin siswa.',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: theme.colorScheme.onSurface.withOpacity(0.85),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                  // Filter Pills & Search
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Obx(() {
+                      final int pCount = slotStudents.where((e) => e.status == 'present').length;
+                      return SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            _buildSheetFilterChip(
+                              theme,
+                              label: 'Alpha / Izin / Sakit ($nonPresentCount)',
+                              isSelected: filterStatus.value == 'attention',
+                              activeColor: urgentColor,
+                              onTap: () => filterStatus.value = 'attention',
+                            ),
+                            const SizedBox(width: 8),
+                            _buildSheetFilterChip(
+                              theme,
+                              label: 'Semua Siswa (${slotStudents.length})',
+                              isSelected: filterStatus.value == 'all',
+                              activeColor: liveColor,
+                              onTap: () => filterStatus.value = 'all',
+                            ),
+                            const SizedBox(width: 8),
+                            _buildSheetFilterChip(
+                              theme,
+                              label: 'Hadir ($pCount)',
+                              isSelected: filterStatus.value == 'present',
+                              activeColor: emeraldColor,
+                              onTap: () => filterStatus.value = 'present',
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                  ),
+                  const SizedBox(height: 10),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: SizedBox(
+                      height: 38,
+                      child: TextField(
+                        onChanged: (v) => searchQuery.value = v,
+                        style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface),
+                        decoration: InputDecoration(
+                          hintText: 'Cari nama siswa...',
+                          hintStyle: TextStyle(fontSize: 12, color: theme.hintColor),
+                          prefixIcon: Icon(Remix.search_line, size: 15, color: theme.hintColor),
+                          filled: true,
+                          fillColor: theme.scaffoldBackgroundColor,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide(color: theme.dividerColor.withOpacity(0.08)),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide(color: theme.dividerColor.withOpacity(0.08)),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Divider(height: 1, color: theme.dividerColor.withOpacity(0.07)),
+
+                  // Student List
+                  Expanded(
+                    child: Obx(() {
+                      final q = searchQuery.value.trim().toLowerCase();
+                      final f = filterStatus.value;
+
+                      final filtered = slotStudents.where((item) {
+                        if (q.isNotEmpty && !(item.student.name ?? '').toLowerCase().contains(q)) {
+                          return false;
+                        }
+                        if (f == 'attention') {
+                          return item.status == 'absent' || item.status == 'sick' || item.status == 'permission';
+                        }
+                        if (f == 'present') {
+                          return item.status == 'present';
+                        }
+                        return true;
+                      }).toList();
+
+                      if (filtered.isEmpty) {
+                        return Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24.0),
+                            child: Text(
+                              f == 'attention' ? 'Tidak ada siswa yang Alpha, Sakit, atau Izin pada sesi ini.' : 'Data siswa tidak ditemukan.',
+                              style: TextStyle(fontSize: 12.5, color: theme.hintColor),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        );
+                      }
+
+                      return ListView.separated(
+                        controller: scrollController,
+                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+                        itemCount: filtered.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 8),
+                        itemBuilder: (_, idx) {
+                          final item = filtered[idx];
+                          final sColor = _statusColor(item.status);
+                          return Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: theme.scaffoldBackgroundColor.withOpacity(0.45),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: theme.dividerColor.withOpacity(0.07)),
+                            ),
+                            child: Row(
+                              children: [
+                                ImageWidget(
+                                  width: 34,
+                                  height: 34,
+                                  borderRadius: 17,
+                                  imageUrl: item.student.image,
+                                  initial: AppHelper.getInitials(item.student.name),
+                                  bgColor: AppHelper.getBgImageColor(item.student.id),
+                                  initialFontSize: 11,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        item.student.name ?? 'Siswa',
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: theme.colorScheme.onSurface,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      if (item.note.isNotEmpty || item.sourceLabel.isNotEmpty) ...[
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          item.note.isNotEmpty ? '${item.sourceLabel.isNotEmpty ? "${item.sourceLabel}: " : ""}${item.note}' : item.sourceLabel,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            color: theme.hintColor,
+                                          ),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: sColor.withOpacity(0.12),
+                                    borderRadius: BorderRadius.circular(7),
+                                  ),
+                                  child: Text(
+                                    _statusShortLabel(item.status).toUpperCase(),
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                      color: sColor,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      );
+                    }),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // --- SHEET 2: DAILY ABSENCE & PERMISSION SUMMARY ACROSS ALL SLOTS ---
+  void _showDailyAbsenceSummarySheet(BuildContext context) {
+    final theme = Theme.of(context);
+    final RxString filterStatus = 'attention'.obs;
+    final allDailyStudents = controller.dailyAllStudentsSummary;
+    final nonPresentCount = controller.dailyNonPresentStudents.length;
+
+    if (nonPresentCount == 0) {
+      filterStatus.value = 'all';
+    }
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) {
+        return DraggableScrollableSheet(
+          initialChildSize: 0.72,
+          minChildSize: 0.45,
+          maxChildSize: 0.92,
+          expand: false,
+          builder: (_, scrollController) {
+            return Container(
+              decoration: BoxDecoration(
+                color: theme.cardColor,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                border: Border.all(color: theme.dividerColor.withOpacity(0.08)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 10),
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: theme.dividerColor.withOpacity(0.2),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: amberColor.withOpacity(0.12),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(Remix.user_search_line, color: amberColor, size: 20),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Rekap Kehadiran & Izin Harian Kelas',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: theme.colorScheme.onSurface,
+                                ),
+                              ),
+                              Text(
+                                DateFormat('EEEE, d MMMM yyyy').format(controller.selectedDate.value),
+                                style: TextStyle(fontSize: 11.5, color: theme.hintColor),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Obx(() {
+                      return Row(
+                        children: [
+                          _buildSheetFilterChip(
+                            theme,
+                            label: 'Tidak Hadir / Izin ($nonPresentCount)',
+                            isSelected: filterStatus.value == 'attention',
+                            activeColor: urgentColor,
+                            onTap: () => filterStatus.value = 'attention',
+                          ),
+                          const SizedBox(width: 8),
+                          _buildSheetFilterChip(
+                            theme,
+                            label: 'Semua Siswa (${allDailyStudents.length})',
+                            isSelected: filterStatus.value == 'all',
+                            activeColor: liveColor,
+                            onTap: () => filterStatus.value = 'all',
+                          ),
+                        ],
+                      );
+                    }),
+                  ),
+                  const SizedBox(height: 10),
+                  Divider(height: 1, color: theme.dividerColor.withOpacity(0.07)),
+                  Expanded(
+                    child: Obx(() {
+                      final items = filterStatus.value == 'attention' ? controller.dailyNonPresentStudents : allDailyStudents;
+
+                      if (items.isEmpty) {
+                        return Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24.0),
+                            child: Text(
+                              'Tidak ada siswa yang tercatat Alpha, Sakit, atau Izin pada tanggal ini.',
+                              style: TextStyle(fontSize: 12.5, color: theme.hintColor),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        );
+                      }
+
+                      return ListView.separated(
+                        controller: scrollController,
+                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+                        itemCount: items.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 8),
+                        itemBuilder: (_, idx) {
+                          final item = items[idx];
+                          final sColor = _statusColor(item.status);
+                          return Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: theme.scaffoldBackgroundColor.withOpacity(0.45),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: theme.dividerColor.withOpacity(0.07)),
+                            ),
+                            child: Row(
+                              children: [
+                                ImageWidget(
+                                  width: 34,
+                                  height: 34,
+                                  borderRadius: 17,
+                                  imageUrl: item.student.image,
+                                  initial: AppHelper.getInitials(item.student.name),
+                                  bgColor: AppHelper.getBgImageColor(item.student.id),
+                                  initialFontSize: 11,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        item.student.name ?? 'Siswa',
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: theme.colorScheme.onSurface,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 4,
+                                        children: [
+                                          if (item.affectedSlots.isNotEmpty)
+                                            Text(
+                                              'Slot: ${item.affectedSlots.map((s) => "#$s").join(", ")}',
+                                              style: TextStyle(
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.w500,
+                                                color: liveColor,
+                                              ),
+                                            ),
+                                          if (item.sourceLabel.isNotEmpty)
+                                            Text(
+                                              '• ${item.sourceLabel}',
+                                              style: TextStyle(
+                                                fontSize: 10.5,
+                                                color: theme.hintColor,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                      if (item.note.isNotEmpty) ...[
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          'Catatan: ${item.note}',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontStyle: FontStyle.italic,
+                                            color: theme.hintColor,
+                                          ),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: sColor.withOpacity(0.12),
+                                    borderRadius: BorderRadius.circular(7),
+                                  ),
+                                  child: Text(
+                                    _statusShortLabel(item.status).toUpperCase(),
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                      color: sColor,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      );
+                    }),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildSheetFilterChip(
+    ThemeData theme, {
+    required String label,
+    required bool isSelected,
+    required Color activeColor,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(9),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: isSelected ? activeColor.withOpacity(0.12) : theme.scaffoldBackgroundColor,
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(
+            color: isSelected ? activeColor.withOpacity(0.35) : theme.dividerColor.withOpacity(0.08),
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+            color: isSelected ? activeColor : theme.hintColor,
+          ),
+        ),
+      ),
+    );
+  }
+
+  // --- DIALOG DETAIL ABSENSI (STUDENT / PARENT VIEW) ---
   void _showStudentAttendanceDialog(BuildContext context, ScheduleSlotData slot) {
-    if (widget.user.role != 'student') return;
+    if (!_isStudentOrParentView) return;
 
     showDialog(
       context: context,
       builder: (context) {
-        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final theme = Theme.of(context);
         final hasAttendance = slot.studentStatus != null;
 
         Color statusColor = Colors.grey;
@@ -228,12 +1108,12 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
         if (hasAttendance) {
           switch (slot.studentStatus!.toLowerCase()) {
             case 'present':
-              statusColor = const Color(0xFF10B981);
+              statusColor = emeraldColor;
               statusLabel = AppHelper.translate('present');
               statusIcon = EvaIcons.checkmarkCircle2;
               break;
             case 'sick':
-              statusColor = const Color(0xFFF59E0B);
+              statusColor = amberColor;
               statusLabel = AppHelper.translate('sick');
               statusIcon = EvaIcons.thermometer;
               break;
@@ -257,14 +1137,13 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
         }
 
         return Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          backgroundColor: Theme.of(context).cardColor,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          backgroundColor: theme.cardColor,
           insetPadding: const EdgeInsets.all(20),
-          elevation: 10,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
+            constraints: const BoxConstraints(maxWidth: 380),
             child: Padding(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.all(22),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.center,
@@ -272,89 +1151,118 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                   Text(
                     slot.subject,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: theme.colorScheme.onSurface,
+                    ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   Text(
                     slot.teacher,
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w500),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: theme.hintColor,
+                      fontWeight: FontWeight.w400,
+                    ),
                   ),
-                  const SizedBox(height: 24),
-
+                  const SizedBox(height: 20),
                   if (!hasAttendance) ...[
                     Container(
-                      padding: const EdgeInsets.all(20),
+                      padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).dividerColor.withOpacity(0.05),
+                        color: theme.dividerColor.withOpacity(0.05),
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(EvaIcons.calendarOutline, size: 40, color: Theme.of(context).disabledColor),
+                      child: Icon(EvaIcons.calendarOutline, size: 34, color: theme.hintColor),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     Text(
                       AppHelper.translate('teacher_not_attended_yet'),
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                        color: theme.colorScheme.onSurface,
+                      ),
                       textAlign: TextAlign.center,
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 6),
                     Text(
                       AppHelper.translate('please_wait_for_teacher'),
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12),
+                      style: TextStyle(color: theme.hintColor, fontSize: 12),
                     ),
                   ] else ...[
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
                       decoration: BoxDecoration(
                         color: statusColor.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(30),
-                        border: Border.all(color: statusColor.withOpacity(0.2)),
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: statusColor.withOpacity(0.22)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(statusIcon, color: statusColor, size: 20),
-                          const SizedBox(width: 10),
+                          Icon(statusIcon, color: statusColor, size: 18),
+                          const SizedBox(width: 8),
                           Text(
                             statusLabel.toUpperCase(),
-                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: statusColor, letterSpacing: 0.5),
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: statusColor,
+                              letterSpacing: 0.4,
+                            ),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 18),
                     Container(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: isDark ? Colors.grey.withOpacity(0.05) : Colors.grey.withOpacity(0.03),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Colors.grey.withOpacity(0.1)),
+                        color: theme.scaffoldBackgroundColor.withOpacity(0.5),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: theme.dividerColor.withOpacity(0.08)),
                       ),
                       child: Column(
-                        spacing: 12,
                         children: [
-                          _buildDetailRow(context, AppHelper.translate('time_slot'), "${slot.timeRange.startTime.format(context)} - ${slot.timeRange.endTime.format(context)}"),
-                          _buildDetailRow(context, AppHelper.translate('attendance_date'), slot.attendanceTime != null ? DateFormat('d MMMM yyyy, HH:mm').format(slot.attendanceTime!) : "-"),
-                          _buildDetailRow(context, AppHelper.translate('note'), (slot.attendanceNote != null && slot.attendanceNote!.isNotEmpty) ? slot.attendanceNote! : AppHelper.translate('no_note'), isNote: true),
+                          _buildDetailRow(
+                            context,
+                            AppHelper.translate('time_slot'),
+                            "${slot.timeRange.startTime.format(context)} - ${slot.timeRange.endTime.format(context)}",
+                          ),
+                          const SizedBox(height: 10),
+                          _buildDetailRow(
+                            context,
+                            AppHelper.translate('attendance_date'),
+                            slot.attendanceTime != null ? DateFormat('d MMM yyyy, HH:mm').format(slot.attendanceTime!) : "-",
+                          ),
+                          const SizedBox(height: 10),
+                          _buildDetailRow(
+                            context,
+                            AppHelper.translate('note'),
+                            (slot.attendanceNote != null && slot.attendanceNote!.isNotEmpty) ? slot.attendanceNote! : AppHelper.translate('no_note'),
+                            isNote: true,
+                          ),
                         ],
                       ),
                     ),
                   ],
-
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 20),
                   SizedBox(
                     width: double.infinity,
                     child: TextButton(
                       onPressed: () => Navigator.pop(context),
                       style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
                         backgroundColor: liveColor.withOpacity(0.1),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                       child: Text(
                         AppHelper.translate('close'),
-                        style: TextStyle(fontWeight: FontWeight.bold, color: liveColor),
+                        style: TextStyle(fontWeight: FontWeight.w600, color: liveColor, fontSize: 13),
                       ),
                     ),
                   ),
@@ -368,20 +1276,26 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
   }
 
   Widget _buildDetailRow(BuildContext context, String label, String value, {bool isNote = false}) {
+    final theme = Theme.of(context);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          width: 110,
+          width: 105,
           child: Text(
             label,
-            style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w600),
+            style: TextStyle(fontSize: 11.5, color: theme.hintColor, fontWeight: FontWeight.w500),
           ),
         ),
         Expanded(
           child: Text(
             value,
-            style: TextStyle(fontSize: 12, fontWeight: isNote ? FontWeight.w500 : FontWeight.bold, color: isNote ? Theme.of(context).disabledColor : Theme.of(context).colorScheme.onSurface, fontStyle: isNote && value == AppHelper.translate('no_note') ? FontStyle.italic : FontStyle.normal),
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: isNote ? FontWeight.w400 : FontWeight.w600,
+              color: isNote ? theme.hintColor : theme.colorScheme.onSurface,
+              fontStyle: isNote && value == AppHelper.translate('no_note') ? FontStyle.italic : FontStyle.normal,
+            ),
             textAlign: TextAlign.right,
           ),
         ),
@@ -397,8 +1311,8 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        int columns = width > 600 ? (width > 900 ? 4 : 3) : 2;
-        final double spacing = 12.0;
+        final int columns = width > 640 ? (width > 920 ? 4 : 3) : 2;
+        const double spacing = 10.0;
         final double itemWidth = (width - ((columns - 1) * spacing)) / columns;
 
         return Wrap(
@@ -430,14 +1344,14 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
             }
 
             return FadeInUp(
-              duration: const Duration(milliseconds: 300),
+              duration: const Duration(milliseconds: 220),
               child: SizedBox(
                 width: (entry.isBreak || (isCurrent && entry.slotData != null && width < 600)) ? width : itemWidth,
                 child: entry.isBreak
                     ? _buildCompactBreak(context, entry.breakConfig!, isPast)
                     : (isCurrent && entry.slotData != null)
                     ? _buildLiveClassCard(context, entry, progress)
-                    : (entry.isFreePeriod ? _buildCompactEmptySlot(context, isPast) : _buildCompactClassCard(context, entry.slotData!, isPast)),
+                    : (entry.isFreePeriod ? _buildCompactEmptySlot(context, entry.slotNumber, isPast) : _buildCompactClassCard(context, entry.slotData!, isPast)),
               ),
             );
           }).toList(),
@@ -446,30 +1360,20 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
     );
   }
 
-  // --- CARD 1: LIVE CLASS (FUTURISTIC & ENGAGING) ---
+  // --- CARD 1: LIVE CLASS ---
   Widget _buildLiveClassCard(BuildContext context, TodayRoutineEntry entry, double progress) {
     final slot = entry.slotData!;
-    final percentage = (progress * 100).toInt();
-    final isStudent = widget.user.role == 'student';
     final theme = Theme.of(context);
 
     return InkWell(
-      onTap: isStudent ? () => _showStudentAttendanceDialog(context, slot) : null,
-      borderRadius: BorderRadius.circular(20),
+      onTap: () => _handleSlotCardTap(context, slot),
+      borderRadius: BorderRadius.circular(16),
       child: Container(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(15),
         decoration: BoxDecoration(
           color: theme.cardColor,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: liveColor.withOpacity(0.4), width: 1.5),
-          boxShadow: [
-            BoxShadow(
-              color: liveColor.withOpacity(0.15),
-              blurRadius: 24,
-              offset: const Offset(0, 8),
-              spreadRadius: 2,
-            ),
-          ],
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: liveColor.withOpacity(0.35), width: 1.3),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -478,92 +1382,102 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(color: urgentColor.withOpacity(0.15), borderRadius: BorderRadius.circular(8)),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: urgentColor.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(7),
+                  ),
                   child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Pulse(
                         infinite: true,
-                        child: Icon(EvaIcons.radioOutline, color: urgentColor, size: 14),
+                        child: Icon(EvaIcons.radioOutline, color: urgentColor, size: 12),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 5),
                       Text(
                         AppHelper.translate('ongoing').toUpperCase(),
-                        style: TextStyle(color: urgentColor, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.5),
+                        style: TextStyle(
+                          color: urgentColor,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.4,
+                        ),
                       ),
                     ],
                   ),
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: liveColor.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    "${entry.timeRange!.startTime.format(context)} - ${entry.timeRange!.endTime.format(context)}",
-                    style: TextStyle(fontWeight: FontWeight.w700, color: liveColor, fontSize: 11),
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: liveColor.withOpacity(0.09),
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                    child: Text(
+                      "${entry.timeRange!.startTime.format(context)} - ${entry.timeRange!.endTime.format(context)}",
+                      style: TextStyle(fontWeight: FontWeight.w600, color: liveColor, fontSize: 10.5),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-
+            const SizedBox(height: 12),
             Text(
               slot.subject,
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: theme.colorScheme.onSurface, letterSpacing: -0.2),
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: theme.colorScheme.onSurface,
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 2),
             Text(
               slot.teacher,
-              style: TextStyle(color: theme.disabledColor, fontSize: 13, fontWeight: FontWeight.w500),
+              style: TextStyle(color: theme.hintColor, fontSize: 12, fontWeight: FontWeight.w400),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-
-            const SizedBox(height: 20),
-
-            // Futuristic Progress Bar
-            Stack(
-              children: [
-                Container(
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: theme.dividerColor.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                AnimatedContainer(
-                  duration: const Duration(seconds: 1),
-                  curve: Curves.easeOutQuint,
-                  height: 8,
-                  width: progress * (MediaQuery.of(context).size.width - 36), // Approximate width calculation
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [liveColor.withOpacity(0.6), liveColor],
+            const SizedBox(height: 14),
+            LayoutBuilder(
+              builder: (context, barConstraints) {
+                return Stack(
+                  children: [
+                    Container(
+                      height: 6,
+                      width: barConstraints.maxWidth,
+                      decoration: BoxDecoration(
+                        color: theme.dividerColor.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                     ),
-                    borderRadius: BorderRadius.circular(10),
-                    boxShadow: [
-                      BoxShadow(color: liveColor.withOpacity(0.4), blurRadius: 6, offset: const Offset(0, 2)),
-                    ],
-                  ),
-                ),
-              ],
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 500),
+                      curve: Curves.easeOutCubic,
+                      height: 6,
+                      width: (barConstraints.maxWidth * progress).clamp(0.0, barConstraints.maxWidth),
+                      decoration: BoxDecoration(
+                        color: liveColor,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 8),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  "${(progress * 100).toStringAsFixed(1)}%",
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: liveColor),
+                  "${(progress * 100).toStringAsFixed(0)}% ${AppHelper.translate('completed')}",
+                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500, color: liveColor),
                 ),
-                Text(
-                  AppHelper.translate('completed'),
-                  style: TextStyle(fontSize: 10, color: theme.disabledColor, fontWeight: FontWeight.w600),
-                ),
+                if (_isStudentOrParentView) _buildStudentAttendanceStatus(slot.studentStatus) else _buildTeacherAttendanceStatus(slot, false),
               ],
             ),
           ],
@@ -572,65 +1486,96 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
     );
   }
 
-  // --- CARD 2: COMPACT SLOT (CLEAN & MINIMALIST) ---
+  // --- CARD 2: COMPACT SLOT (Clickable for All Roles to Inspect Attendance) ---
   Widget _buildCompactClassCard(BuildContext context, ScheduleSlotData slot, bool isPast) {
-    final isStudent = widget.user.role == 'student';
-    final bool isTeacherMissed = !isStudent && isPast && (slot.status == 'N/A' || slot.status == null);
+    final bool isTeacherMissed = !_isStudentOrParentView && isPast && (slot.status == 'N/A' || slot.status == null);
     final theme = Theme.of(context);
 
     return Opacity(
-      opacity: isPast ? 0.5 : 1.0,
+      opacity: isPast ? 0.82 : 1.0,
       child: InkWell(
-        onTap: isStudent ? () => _showStudentAttendanceDialog(context, slot) : null,
-        borderRadius: BorderRadius.circular(16),
+        onTap: () => _handleSlotCardTap(context, slot),
+        borderRadius: BorderRadius.circular(14),
         child: Container(
-          height: 115, // More compact
+          height: 118,
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: theme.cardColor,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: isTeacherMissed ? urgentColor.withOpacity(0.3) : theme.dividerColor.withOpacity(0.06), width: 1.2),
-            boxShadow: [
-              BoxShadow(color: theme.shadowColor.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4)),
-            ],
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isTeacherMissed ? urgentColor.withOpacity(0.32) : theme.dividerColor.withOpacity(0.07),
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  Icon(EvaIcons.clockOutline, size: 12, color: isTeacherMissed ? urgentColor : theme.disabledColor),
-                  const SizedBox(width: 4),
-                  Text(
-                    "${slot.timeRange.startTime.format(context)} - ${slot.timeRange.endTime.format(context)}",
-                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: isTeacherMissed ? urgentColor : theme.disabledColor),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                    decoration: BoxDecoration(
+                      color: theme.primaryColor.withOpacity(0.08),
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                    child: Text(
+                      '#${slot.slotNumber}',
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w600,
+                        color: theme.primaryColor,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      "${slot.timeRange.startTime.format(context)} - ${slot.timeRange.endTime.format(context)}",
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w500,
+                        color: isTeacherMissed ? urgentColor : theme.hintColor,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Icon(
+                    Remix.eye_line,
+                    size: 12,
+                    color: theme.hintColor.withOpacity(0.5),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
-
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       slot.subject,
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: theme.colorScheme.onSurface, letterSpacing: -0.2),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12.5,
+                        color: theme.colorScheme.onSurface,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 2),
                     Text(
                       slot.teacher,
-                      style: TextStyle(color: theme.disabledColor.withOpacity(0.6), fontSize: 11, fontWeight: FontWeight.w500),
+                      style: TextStyle(
+                        color: theme.hintColor,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w400,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
               ),
-
-              if (isStudent) _buildStudentAttendanceStatus(slot.studentStatus) else _buildTeacherAttendanceStatus(slot, isTeacherMissed),
+              if (_isStudentOrParentView) _buildStudentAttendanceStatus(slot.studentStatus) else _buildTeacherAttendanceStatus(slot, isTeacherMissed),
             ],
           ),
         ),
@@ -640,18 +1585,30 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
 
   // --- HELPER: STATUS ABSENSI ---
   Widget _buildStudentAttendanceStatus(String? status) {
+    final theme = Theme.of(context);
     if (status == null) {
       return Container(
-        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
-        decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.05), borderRadius: BorderRadius.circular(6)),
+        padding: const EdgeInsets.symmetric(vertical: 3.5, horizontal: 7),
+        decoration: BoxDecoration(
+          color: theme.dividerColor.withOpacity(0.05),
+          borderRadius: BorderRadius.circular(6),
+        ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(EvaIcons.moreHorizontalOutline, size: 12, color: Theme.of(context).disabledColor),
+            Icon(EvaIcons.moreHorizontalOutline, size: 11, color: theme.hintColor),
             const SizedBox(width: 4),
-            Text(
-              AppHelper.translate('not_attended'),
-              style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: Theme.of(context).disabledColor),
+            Flexible(
+              child: Text(
+                AppHelper.translate('not_attended'),
+                style: TextStyle(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w500,
+                  color: theme.hintColor,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ],
         ),
@@ -665,54 +1622,58 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
 
     switch (status.toLowerCase()) {
       case 'present':
-        bg = const Color(0xFF10B981).withOpacity(0.12);
-        text = const Color(0xFF10B981);
+        bg = emeraldColor.withOpacity(0.1);
+        text = emeraldColor;
         label = AppHelper.translate('present');
         icon = EvaIcons.checkmarkCircle2;
         break;
       case 'sick':
-        bg = const Color(0xFFF59E0B).withOpacity(0.12);
+        bg = amberColor.withOpacity(0.1);
         text = const Color(0xFFD97706);
         label = AppHelper.translate('sick');
         icon = EvaIcons.thermometer;
         break;
       case 'permission':
-        bg = liveColor.withOpacity(0.12);
+        bg = liveColor.withOpacity(0.1);
         text = liveColor;
         label = AppHelper.translate('permission');
         icon = EvaIcons.info;
         break;
       case 'absent':
       case 'alpha':
-        bg = urgentColor.withOpacity(0.12);
+        bg = urgentColor.withOpacity(0.1);
         text = urgentColor;
         label = AppHelper.translate('absent');
         icon = EvaIcons.closeCircle;
         break;
       case 'late':
-        bg = const Color(0xFFF59E0B).withOpacity(0.12);
+        bg = amberColor.withOpacity(0.1);
         text = const Color(0xFFD97706);
         label = AppHelper.translate('late');
         icon = EvaIcons.clock;
         break;
       default:
-        bg = Theme.of(context).dividerColor.withOpacity(0.05);
-        text = Theme.of(context).disabledColor;
+        bg = theme.dividerColor.withOpacity(0.05);
+        text = theme.hintColor;
         label = status;
         icon = EvaIcons.questionMarkCircle;
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+      padding: const EdgeInsets.symmetric(vertical: 3.5, horizontal: 7),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 12, color: text),
+          Icon(icon, size: 11, color: text),
           const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: text),
+          Flexible(
+            child: Text(
+              label,
+              style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: text),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ],
       ),
@@ -720,9 +1681,22 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
   }
 
   Widget _buildTeacherAttendanceStatus(ScheduleSlotData slot, bool isMissed) {
+    if (slot.status == AppHelper.translate("already_set") && slot.attendanceStats != null) {
+      final stats = slot.attendanceStats!;
+      return Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          _buildTinyStat(EvaIcons.checkmarkCircle2, emeraldColor, stats['present'] ?? 0),
+          _buildTinyStat(EvaIcons.thermometer, amberColor, stats['sick'] ?? 0),
+          _buildTinyStat(EvaIcons.info, liveColor, stats['permission'] ?? 0),
+          _buildTinyStat(EvaIcons.closeCircle, urgentColor, stats['absent'] ?? 0),
+        ],
+      );
+    }
+
     if (isMissed) {
       return Container(
-        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+        padding: const EdgeInsets.symmetric(vertical: 3.5, horizontal: 7),
         decoration: BoxDecoration(
           color: urgentColor.withOpacity(0.1),
           borderRadius: BorderRadius.circular(6),
@@ -730,71 +1704,86 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(EvaIcons.alertTriangleOutline, size: 12, color: urgentColor),
+            Icon(EvaIcons.alertTriangleOutline, size: 11, color: urgentColor),
             const SizedBox(width: 4),
-            Text(
-              AppHelper.translate('no_attendance'),
-              style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: urgentColor),
+            Flexible(
+              child: Text(
+                '${AppHelper.translate('no_attendance')} • Cek Izin',
+                style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: urgentColor),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ],
         ),
       );
     }
 
-    if (slot.status == AppHelper.translate("already_set") && slot.attendanceStats != null) {
-      final stats = slot.attendanceStats!;
-      return Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          _buildTinyStat(EvaIcons.checkmarkCircle2, const Color(0xFF10B981), stats['present'] ?? 0),
-          _buildTinyStat(EvaIcons.thermometer, const Color(0xFFF59E0B), stats['sick'] ?? 0),
-          _buildTinyStat(EvaIcons.info, liveColor, stats['permission'] ?? 0),
-          _buildTinyStat(EvaIcons.closeCircle, urgentColor, stats['absent'] ?? 0),
-        ],
-      );
-    }
-
-    return Text(
-      AppHelper.translate('waiting'),
-      style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor, fontStyle: FontStyle.italic, fontWeight: FontWeight.w500),
+    return Row(
+      children: [
+        Icon(Remix.information_line, size: 11, color: Theme.of(context).hintColor),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            '${AppHelper.translate('waiting')} • Ketuk untuk cek izin',
+            style: TextStyle(
+              fontSize: 9.5,
+              color: Theme.of(context).hintColor,
+              fontWeight: FontWeight.w400,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
     );
   }
 
   Widget _buildTinyStat(IconData icon, Color color, int count) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(5),
+      ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, size: 10, color: color),
-          const SizedBox(width: 2),
+          const SizedBox(width: 2.5),
           Text(
             "$count",
-            style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: color),
+            style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: color),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildCompactEmptySlot(BuildContext context, bool isPast) {
+  Widget _buildCompactEmptySlot(BuildContext context, int? slotNumber, bool isPast) {
+    final theme = Theme.of(context);
     return Opacity(
-      opacity: 0.4,
+      opacity: isPast ? 0.38 : 0.65,
       child: Container(
-        height: 115,
+        height: 118,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1), width: 1.2, style: BorderStyle.solid),
+          color: theme.cardColor.withOpacity(0.5),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: theme.dividerColor.withOpacity(0.08)),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(EvaIcons.minusCircleOutline, size: 20, color: Theme.of(context).disabledColor),
+            Icon(EvaIcons.minusCircleOutline, size: 18, color: theme.hintColor),
             const SizedBox(height: 4),
             Text(
-              AppHelper.translate('empty'),
-              style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 10, fontWeight: FontWeight.w600),
+              slotNumber != null ? 'Jam #$slotNumber • ${AppHelper.translate('empty')}' : AppHelper.translate('empty'),
+              style: TextStyle(
+                color: theme.hintColor,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ],
         ),
@@ -803,34 +1792,40 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
   }
 
   Widget _buildCompactBreak(BuildContext context, BreakConfig config, bool isPast) {
-    final separatorColor = Theme.of(context).dividerColor.withOpacity(0.05);
+    final separatorColor = Theme.of(context).dividerColor.withOpacity(0.07);
 
     return Opacity(
-      opacity: isPast ? 0.5 : 1.0,
+      opacity: isPast ? 0.55 : 1.0,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.symmetric(vertical: 2),
         child: Row(
           children: [
-            Expanded(child: Divider(color: separatorColor, thickness: 1.5)),
+            Expanded(child: Divider(color: separatorColor, thickness: 1)),
             Container(
-              margin: const EdgeInsets.symmetric(horizontal: 12),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              margin: const EdgeInsets.symmetric(horizontal: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
               decoration: BoxDecoration(
                 color: config.color.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(16),
               ),
               child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(EvaIcons.bellOutline, size: 12, color: config.color),
-                  const SizedBox(width: 6),
+                  Icon(EvaIcons.bellOutline, size: 11, color: config.color),
+                  const SizedBox(width: 5),
                   Text(
                     config.name.toUpperCase(),
-                    style: TextStyle(color: config.color, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.5),
+                    style: TextStyle(
+                      color: config.color,
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.4,
+                    ),
                   ),
                 ],
               ),
             ),
-            Expanded(child: Divider(color: separatorColor, thickness: 1.5)),
+            Expanded(child: Divider(color: separatorColor, thickness: 1)),
           ],
         ),
       ),
@@ -838,47 +1833,63 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
   }
 
   Widget _buildLoadingState(BuildContext context) {
+    final theme = Theme.of(context);
     return Wrap(
-      spacing: 12,
-      runSpacing: 12,
+      spacing: 10,
+      runSpacing: 10,
       children: List.generate(
         4,
         (index) => Container(
-          width: 150,
-          height: 115,
-          decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.05), borderRadius: BorderRadius.circular(16)),
+          width: 155,
+          height: 118,
+          decoration: BoxDecoration(
+            color: theme.dividerColor.withOpacity(0.05),
+            borderRadius: BorderRadius.circular(14),
+          ),
         ),
       ),
     );
   }
 
   Widget _buildEmptyState(BuildContext context) {
-    return Center(
-      child: Container(
-        margin: const EdgeInsets.all(20),
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.06)),
-        ),
-        child: Column(
-          children: [
-            Icon(EvaIcons.calendarOutline, size: 36, color: Theme.of(context).disabledColor.withOpacity(0.5)),
-            const SizedBox(height: 12),
-            Text(
-              AppHelper.translate('no_schedule'),
-              style: TextStyle(color: Theme.of(context).disabledColor, fontWeight: FontWeight.w600, fontSize: 13),
+    final theme = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 18),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: theme.dividerColor.withOpacity(0.06)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: theme.dividerColor.withOpacity(0.06),
+              shape: BoxShape.circle,
             ),
-          ],
-        ),
+            child: Icon(EvaIcons.calendarOutline, size: 20, color: theme.hintColor),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Text(
+              AppHelper.translate('no_schedule'),
+              style: TextStyle(
+                color: theme.hintColor,
+                fontWeight: FontWeight.w500,
+                fontSize: 12.5,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
 // ---------------------------------------------------------------------------
-// CONTROLLER (Tetap sama)
+// CONTROLLER (Optimized with Parallel Queries & Full Slot Attendance Details)
 // ---------------------------------------------------------------------------
 class ClassTodaySlotsController extends GetxController {
   final String classroomId;
@@ -892,6 +1903,12 @@ class ClassTodaySlotsController extends GetxController {
   final RxList<DayConfig> _dayConfigs = <DayConfig>[].obs;
   final todayEntries = RxList<TodayRoutineEntry>([]);
   final isSlotsLoading = RxBool(true);
+
+  // Cached class students & daily attendance records for cross-teacher inspection
+  final RxList<UserModel> classStudents = <UserModel>[].obs;
+  final RxList<StudentSlotAbsenceItem> dailyNonPresentStudents = <StudentSlotAbsenceItem>[].obs;
+  final RxList<StudentSlotAbsenceItem> dailyAllStudentsSummary = <StudentSlotAbsenceItem>[].obs;
+  Map<String, dynamic> _dailyRecapMap = {};
 
   String get selectedDayName => DateFormat('EEEE', 'en_US').format(selectedDate.value);
   bool get isSelectedDateToday {
@@ -930,15 +1947,75 @@ class ClassTodaySlotsController extends GetxController {
     _fetchData();
   }
 
+  List<StudentSlotAbsenceItem> getStudentsForSlot(ScheduleSlotData slot) {
+    final attData = slot.attendanceModel?.attendanceData ?? {};
+    final List<StudentSlotAbsenceItem> result = [];
+
+    for (final student in classStudents) {
+      final uid = student.id ?? '';
+      String status = 'unknown';
+      String note = '';
+      String source = '';
+
+      if (attData.containsKey(uid)) {
+        final raw = attData[uid];
+        if (raw is Map) {
+          status = (raw['status'] ?? 'unknown').toString().toLowerCase();
+          note = (raw['note'] ?? raw['remarks'] ?? '').toString();
+        } else if (raw is String) {
+          status = raw.toLowerCase();
+        }
+        source = 'Absensi Mapel';
+      } else if (_dailyRecapMap.containsKey(uid)) {
+        final recapRaw = _dailyRecapMap[uid];
+        if (recapRaw is Map) {
+          status = (recapRaw['final_status'] ?? recapRaw['status'] ?? 'unknown').toString().toLowerCase();
+          note = (recapRaw['notes'] ?? recapRaw['note'] ?? '').toString();
+          source = 'Rekap Harian Sekolah';
+        }
+      }
+
+      result.add(
+        StudentSlotAbsenceItem(
+          student: student,
+          status: status,
+          note: note,
+          affectedSlots: [slot.slotNumber],
+          sourceLabel: source,
+        ),
+      );
+    }
+
+    // Sort: non-present first, then alphabetically
+    int priority(String s) {
+      if (s == 'absent' || s == 'alpha') return 0;
+      if (s == 'sick') return 1;
+      if (s == 'permission') return 2;
+      if (s == 'present') return 3;
+      return 4;
+    }
+
+    result.sort((a, b) {
+      final pCmp = priority(a.status).compareTo(priority(b.status));
+      if (pCmp != 0) return pCmp;
+      return (a.student.name ?? '').toLowerCase().compareTo((b.student.name ?? '').toLowerCase());
+    });
+
+    return result;
+  }
+
   Future<void> _fetchData() async {
     try {
       isSlotsLoading.value = true;
       todayEntries.clear();
+      dailyNonPresentStudents.clear();
+      dailyAllStudentsSummary.clear();
+      _dailyRecapMap = {};
 
       final runningYear = institutionSettingController.schoolSetting.value?.runningYear ?? '2025-2026';
 
       if (_dayConfigs.isEmpty) {
-        DocumentSnapshot settingsDoc = await dbRefs.scheduleRef.doc(runningYear).get();
+        final DocumentSnapshot settingsDoc = await dbRefs.scheduleRef.doc(runningYear).get();
         if (settingsDoc.exists) {
           final data = settingsDoc.data() as Map<String, dynamic>?;
           if (data != null && data.containsKey('dayConfigs')) {
@@ -949,40 +2026,75 @@ class ClassTodaySlotsController extends GetxController {
 
       final dayConfig = _dayConfigs.firstWhereOrNull((c) => c.day == selectedDayName) ?? DayConfig(day: selectedDayName, isActive: false);
 
+      final startOfDay = DateTime(selectedDate.value.year, selectedDate.value.month, selectedDate.value.day);
+      final endOfDay = DateTime(selectedDate.value.year, selectedDate.value.month, selectedDate.value.day, 23, 59, 59);
+      final dateStr = DateFormat('dd-MM-yyyy').format(selectedDate.value);
+      final recapDocId = '${dateStr}_$classroomId';
+
+      // Parallelize timeslot, daily subject attendance, daily institution recap, and class students
+      final initialResults = await Future.wait([
+        dbRefs.scheduleRef.doc(runningYear).collection('timeslot').where('day', isEqualTo: selectedDayName).where('classroomId', isEqualTo: classroomId).get(),
+        dbRefs.subjectAttendanceRef.where('classroom_id', isEqualTo: classroomId).where('date_time', isGreaterThanOrEqualTo: Timestamp.fromDate(startOfDay)).where('date_time', isLessThan: Timestamp.fromDate(endOfDay)).where('running_year', isEqualTo: runningYear).get(),
+        dbRefs.institutionAttendanceRecapRef.doc(recapDocId).get(),
+        if (classStudents.isEmpty) UserService.getStudentByClass(classroomId),
+      ]);
+
+      final snapshot = initialResults[0] as QuerySnapshot;
+      final attendanceSnap = initialResults[1] as QuerySnapshot;
+      final recapDoc = initialResults[2] as DocumentSnapshot;
+      if (initialResults.length > 3) {
+        final fetchedStudents = initialResults[3] as List<UserModel>;
+        fetchedStudents.sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
+        classStudents.assignAll(fetchedStudents);
+      }
+
+      if (recapDoc.exists) {
+        final rData = recapDoc.data() as Map<String, dynamic>?;
+        if (rData != null && rData['attendance_data'] is Map) {
+          _dailyRecapMap = Map<String, dynamic>.from(rData['attendance_data'] as Map);
+        }
+      }
+
+      final List<SubjectAttendanceModel> dailyAttendance = attendanceSnap.docs.map((doc) => SubjectAttendanceModel.fromFirestore(doc)).toList();
+
+      // Build daily summary of students across institution recap & all subject slots
+      _buildDailyStudentAbsenceSummary(dailyAttendance);
+
       if (!dayConfig.isActive || dayConfig.slots == 0) {
         isSlotsLoading.value = false;
         return;
       }
 
-      final snapshot = await dbRefs.scheduleRef.doc(runningYear).collection('timeslot').where('day', isEqualTo: selectedDayName).where('classroomId', isEqualTo: classroomId).get();
-
       final Map<int, ScheduleSlot> slotDataMap = {};
       for (var doc in snapshot.docs) {
-        final data = doc.data();
-        int? slotNum = data['slotNumber'] is int ? data['slotNumber'] : int.tryParse(data['slotNumber'].toString());
+        final data = doc.data() as Map<String, dynamic>;
+        final int? slotNum = data['slotNumber'] is int ? data['slotNumber'] as int : int.tryParse(data['slotNumber']?.toString() ?? '');
         if (slotNum != null) slotDataMap[slotNum] = ScheduleSlot.fromJson(data);
       }
 
       final subjectIds = slotDataMap.values.map((s) => s.subjectId).whereType<String>().toSet().toList();
       final teacherIds = slotDataMap.values.map((s) => s.teacherId).whereType<String>().toSet().toList();
 
-      List<SubjectModel> subjects = await FirebaseService.getItemsByListId<SubjectModel>(collectionRef: dbRefs.subjectRef, listIds: subjectIds, fromFirestore: SubjectModel.fromFirestore);
-      List<UserModel> teachers = await FirebaseService.getItemsByListId<UserModel>(collectionRef: dbRefs.userRef, listIds: teacherIds, fromFirestore: UserModel.fromFirestore);
+      final metaResults = await Future.wait([
+        FirebaseService.getItemsByListId<SubjectModel>(
+          collectionRef: dbRefs.subjectRef,
+          listIds: subjectIds,
+          fromFirestore: SubjectModel.fromFirestore,
+        ),
+        FirebaseService.getItemsByListId<UserModel>(
+          collectionRef: dbRefs.userRef,
+          listIds: teacherIds,
+          fromFirestore: UserModel.fromFirestore,
+        ),
+      ]);
+
+      final subjects = metaResults[0] as List<SubjectModel>;
+      final teachers = metaResults[1] as List<UserModel>;
 
       final subjectMap = {for (var s in subjects) s.id ?? '': s};
       final teacherMap = {for (var t in teachers) t.id ?? '': t};
 
-      List<SubjectAttendanceModel> dailyAttendance = [];
-      try {
-        final startOfDay = DateTime(selectedDate.value.year, selectedDate.value.month, selectedDate.value.day);
-        final endOfDay = DateTime(selectedDate.value.year, selectedDate.value.month, selectedDate.value.day, 23, 59, 59);
-
-        final attendanceSnap = await dbRefs.subjectAttendanceRef.where('classroom_id', isEqualTo: classroomId).where('date_time', isGreaterThanOrEqualTo: Timestamp.fromDate(startOfDay)).where('date_time', isLessThan: Timestamp.fromDate(endOfDay)).where('running_year', isEqualTo: runningYear).get();
-
-        dailyAttendance = attendanceSnap.docs.map((doc) => SubjectAttendanceModel.fromFirestore(doc)).toList();
-      } catch (e) {
-        debugPrint("Attendance fetch error: $e");
-      }
+      final bool isStudentOrParent = user.role == 'student' || user.role == 'parent';
 
       for (int i = 1; i <= dayConfig.slots; i++) {
         final timeRange = _getTimeRangeForSlot(i, dayConfig);
@@ -998,7 +2110,9 @@ class ClassTodaySlotsController extends GetxController {
           Map<String, int>? teacherStats;
           String slotStatus = 'N/A';
 
-          final matchingAttendance = dailyAttendance.firstWhereOrNull((att) => att.subjectId == rawSlot.subjectId && (att.slotNumbers?.contains(i) ?? false));
+          final matchingAttendance = dailyAttendance.firstWhereOrNull(
+            (att) => att.subjectId == rawSlot.subjectId && (att.slotNumbers?.contains(i) ?? false),
+          );
 
           if (matchingAttendance != null) {
             slotStatus = AppHelper.translate("already_set");
@@ -1006,7 +2120,7 @@ class ClassTodaySlotsController extends GetxController {
               attendanceTime = (matchingAttendance.dateTime as Timestamp).toDate();
             }
 
-            if (user.role == 'teacher' || user.role == 'admin') {
+            if (!isStudentOrParent) {
               int present = 0, sick = 0, perm = 0, absent = 0;
               final data = matchingAttendance.attendanceData ?? {};
               data.forEach((_, val) {
@@ -1017,24 +2131,25 @@ class ClassTodaySlotsController extends GetxController {
                   s = val.toLowerCase();
                 }
 
-                if (s == 'present')
+                if (s == 'present') {
                   present++;
-                else if (s == 'sick')
+                } else if (s == 'sick') {
                   sick++;
-                else if (s == 'permission')
+                } else if (s == 'permission') {
                   perm++;
-                else if (s == 'absent' || s == 'alpha')
+                } else if (s == 'absent' || s == 'alpha') {
                   absent++;
+                }
               });
               teacherStats = {'present': present, 'sick': sick, 'permission': perm, 'absent': absent};
             }
 
-            if (user.role == 'student' && matchingAttendance.attendanceData != null) {
+            if (isStudentOrParent && matchingAttendance.attendanceData != null) {
               final myData = matchingAttendance.attendanceData![user.id];
               if (myData != null) {
                 if (myData is Map) {
-                  studentStatus = myData['status'];
-                  studentNote = myData['note'] ?? myData['remarks'];
+                  studentStatus = myData['status']?.toString();
+                  studentNote = (myData['note'] ?? myData['remarks'])?.toString();
                 } else if (myData is String) {
                   studentStatus = myData;
                 }
@@ -1057,6 +2172,7 @@ class ClassTodaySlotsController extends GetxController {
                 attendanceStats: teacherStats,
                 attendanceNote: studentNote,
                 attendanceTime: attendanceTime,
+                attendanceModel: matchingAttendance,
               ),
             ),
           );
@@ -1082,6 +2198,96 @@ class ClassTodaySlotsController extends GetxController {
     }
   }
 
+  void _buildDailyStudentAbsenceSummary(List<SubjectAttendanceModel> dailyAttendance) {
+    final List<StudentSlotAbsenceItem> allSummary = [];
+    final List<StudentSlotAbsenceItem> nonPresent = [];
+
+    for (final student in classStudents) {
+      final uid = student.id ?? '';
+      if (uid.isEmpty) continue;
+
+      String worstStatus = 'unknown';
+      String combinedNote = '';
+      String sourceLabel = '';
+      final Set<int> missedSlots = {};
+
+      // 1. Check Institution Daily Recap first
+      if (_dailyRecapMap.containsKey(uid)) {
+        final r = _dailyRecapMap[uid];
+        if (r is Map) {
+          final st = (r['final_status'] ?? r['status'] ?? '').toString().toLowerCase();
+          if (st.isNotEmpty) {
+            worstStatus = st == 'alpha' ? 'absent' : st;
+            combinedNote = (r['notes'] ?? r['note'] ?? '').toString();
+            sourceLabel = 'Absensi Harian';
+          }
+        }
+      }
+
+      // 2. Check all Subject Attendance records on this date
+      for (final att in dailyAttendance) {
+        final sData = att.attendanceData?[uid];
+        if (sData != null) {
+          String st = '';
+          String nt = '';
+          if (sData is Map) {
+            st = (sData['status'] ?? '').toString().toLowerCase();
+            nt = (sData['note'] ?? sData['remarks'] ?? '').toString();
+          } else if (sData is String) {
+            st = sData.toLowerCase();
+          }
+          if (st == 'alpha') st = 'absent';
+
+          if (st == 'absent' || st == 'sick' || st == 'permission') {
+            if (att.slotNumbers != null) {
+              missedSlots.addAll(att.slotNumbers!);
+            }
+            if (worstStatus == 'unknown' || worstStatus == 'present' || st == 'absent') {
+              worstStatus = st;
+            }
+            if (nt.isNotEmpty && combinedNote.isEmpty) {
+              combinedNote = nt;
+            }
+            if (sourceLabel.isEmpty) {
+              sourceLabel = 'Absensi Mapel';
+            }
+          } else if (st == 'present' && worstStatus == 'unknown') {
+            worstStatus = 'present';
+            if (sourceLabel.isEmpty) sourceLabel = 'Absensi Mapel';
+          }
+        }
+      }
+
+      final sortedSlots = missedSlots.toList()..sort();
+      final item = StudentSlotAbsenceItem(
+        student: student,
+        status: worstStatus,
+        note: combinedNote,
+        affectedSlots: sortedSlots,
+        sourceLabel: sourceLabel,
+      );
+
+      allSummary.add(item);
+      if (worstStatus == 'absent' || worstStatus == 'sick' || worstStatus == 'permission') {
+        nonPresent.add(item);
+      }
+    }
+
+    int priority(String s) {
+      if (s == 'absent') return 0;
+      if (s == 'sick') return 1;
+      if (s == 'permission') return 2;
+      if (s == 'present') return 3;
+      return 4;
+    }
+
+    nonPresent.sort((a, b) => priority(a.status).compareTo(priority(b.status)));
+    allSummary.sort((a, b) => priority(a.status).compareTo(priority(b.status)));
+
+    dailyNonPresentStudents.assignAll(nonPresent);
+    dailyAllStudentsSummary.assignAll(allSummary);
+  }
+
   TimeRange _getTimeRangeForSlot(int slotNum, DayConfig dayConfig) {
     if (slotNum > 0 && slotNum <= dayConfig.timeRanges.length) {
       return dayConfig.timeRanges[slotNum - 1];
@@ -1104,6 +2310,7 @@ class ScheduleSlotData {
   final Map<String, int>? attendanceStats;
   final String? attendanceNote;
   final DateTime? attendanceTime;
+  final SubjectAttendanceModel? attendanceModel;
 
   ScheduleSlotData({
     required this.subject,
@@ -1116,5 +2323,6 @@ class ScheduleSlotData {
     this.attendanceStats,
     this.attendanceNote,
     this.attendanceTime,
+    this.attendanceModel,
   });
 }

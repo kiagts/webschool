@@ -1,22 +1,73 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:skulhub/models/classroom/classroom_model.dart';
+import 'package:skulhub/models/institution_attendance/institution_attendance_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
-
-import 'package:skulhub/models/institution_attendance/institution_attendance_model.dart';
 
 class DaySetting {
   final RxBool isActive;
   final TextEditingController startTime;
   final TextEditingController endTime;
 
-  DaySetting({required bool active, required String start, required String end}) : isActive = active.obs, startTime = TextEditingController(text: start), endTime = TextEditingController(text: end);
+  DaySetting({
+    required bool active,
+    required String start,
+    required String end,
+  }) : isActive = active.obs,
+       startTime = TextEditingController(text: start),
+       endTime = TextEditingController(text: end);
 
   void dispose() {
     startTime.dispose();
     endTime.dispose();
+  }
+}
+
+/// Form state for a custom per-class / shift attendance schedule override
+class ClassScheduleOverrideForm {
+  final String id;
+  final TextEditingController nameController;
+  final RxList<String> selectedClassroomIds;
+  final Map<String, DaySetting> schedules;
+  final TextEditingController checkInEarlyTolerance;
+  final TextEditingController checkInLateTolerance;
+  final TextEditingController checkOutEarlyTolerance;
+  final TextEditingController checkOutLateTolerance;
+  final RxBool isExpanded;
+
+  ClassScheduleOverrideForm({
+    required this.id,
+    required String name,
+    required List<String> classroomIds,
+    required this.schedules,
+    int inEarly = 60,
+    int inLate = 15,
+    int outEarly = 30,
+    int outLate = 60,
+    bool initiallyExpanded = true,
+  }) : nameController = TextEditingController(text: name),
+       selectedClassroomIds = RxList<String>(classroomIds),
+       checkInEarlyTolerance = TextEditingController(text: inEarly.toString()),
+       checkInLateTolerance = TextEditingController(text: inLate.toString()),
+       checkOutEarlyTolerance = TextEditingController(
+         text: outEarly.toString(),
+       ),
+       checkOutLateTolerance = TextEditingController(text: outLate.toString()),
+       isExpanded = initiallyExpanded.obs;
+
+  void dispose() {
+    nameController.dispose();
+    for (final day in schedules.values) {
+      day.dispose();
+    }
+    checkInEarlyTolerance.dispose();
+    checkInLateTolerance.dispose();
+    checkOutEarlyTolerance.dispose();
+    checkOutLateTolerance.dispose();
   }
 }
 
@@ -25,9 +76,15 @@ class AttendanceSettingController extends GetxController {
   final isLoading = true.obs;
   final isSaving = false.obs;
 
+  // Active tab: 'student_default' | 'class_overrides' | 'teacher'
+  final RxString activeTab = 'student_default'.obs;
+
   final ruleData = Rxn<InstitutionAttendanceModel>();
 
-  // --- 4 Toleransi Untuk Siswa ---
+  // Daftar kelas aktif di sekolah untuk dipilih pada jadwal khusus kelas
+  final RxList<ClassroomModel> availableClassrooms = <ClassroomModel>[].obs;
+
+  // --- 4 Toleransi Untuk Siswa Reguler (Default) ---
   final studentCheckInEarlyTolerance = TextEditingController();
   final studentCheckInLateTolerance = TextEditingController();
   final studentCheckOutEarlyTolerance = TextEditingController();
@@ -39,10 +96,22 @@ class AttendanceSettingController extends GetxController {
   final teacherCheckOutEarlyTolerance = TextEditingController();
   final teacherCheckOutLateTolerance = TextEditingController();
 
-  // Pengaturan per hari
+  // Pengaturan per hari (Reguler Siswa & Guru)
   final studentSchedules = <String, DaySetting>{};
   final teacherSchedules = <String, DaySetting>{};
-  final List<String> days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+
+  // Pengaturan jadwal khusus per kelas / shift
+  final RxList<ClassScheduleOverrideForm> classOverrides = <ClassScheduleOverrideForm>[].obs;
+
+  final List<String> days = const [
+    'monday',
+    'tuesday',
+    'wednesday',
+    'thursday',
+    'friday',
+    'saturday',
+    'sunday',
+  ];
 
   final BuildContext context;
   AttendanceSettingController({required this.context});
@@ -60,6 +129,9 @@ class AttendanceSettingController extends GetxController {
       studentSchedules[day]?.dispose();
       teacherSchedules[day]?.dispose();
     }
+    for (final override in classOverrides) {
+      override.dispose();
+    }
     studentCheckInEarlyTolerance.dispose();
     studentCheckInLateTolerance.dispose();
     studentCheckOutEarlyTolerance.dispose();
@@ -74,15 +146,32 @@ class AttendanceSettingController extends GetxController {
   void _initScheduleMaps() {
     for (var day in days) {
       bool defaultActive = (day != 'saturday' && day != 'sunday');
-      studentSchedules[day] = DaySetting(active: defaultActive, start: '07:00', end: '15:00');
-      teacherSchedules[day] = DaySetting(active: defaultActive, start: '06:30', end: '15:30');
+      studentSchedules[day] = DaySetting(
+        active: defaultActive,
+        start: '07:00',
+        end: '15:00',
+      );
+      teacherSchedules[day] = DaySetting(
+        active: defaultActive,
+        start: '06:30',
+        end: '15:30',
+      );
     }
   }
 
   Future<void> fetchRule() async {
     isLoading.value = true;
     try {
-      final doc = await dbRefs.attendanceRuleRef.get();
+      final results = await Future.wait([
+        dbRefs.attendanceRuleRef.get(),
+        AcademyService.getClassroom().catchError((_) => <ClassroomModel>[]),
+      ]);
+
+      final doc = results[0] as DocumentSnapshot;
+      final classrooms = List<ClassroomModel>.from(results[1] as List);
+      classrooms.sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));
+      availableClassrooms.assignAll(classrooms);
+
       if (doc.exists) {
         ruleData.value = InstitutionAttendanceModel.fromFirestore(doc);
       } else {
@@ -91,7 +180,12 @@ class AttendanceSettingController extends GetxController {
       _populateFields();
     } catch (e) {
       debugPrint('Error fetching attendance rule: $e');
-      if (context.mounted) AppSnackbar.error(context, AppHelper.translate("failed_to_load_settings_id"));
+      if (context.mounted) {
+        AppSnackbar.error(
+          context,
+          AppHelper.translate("failed_to_load_settings_id"),
+        );
+      }
     } finally {
       isLoading.value = false;
     }
@@ -102,14 +196,23 @@ class AttendanceSettingController extends GetxController {
     final tRules = <String, DailyTimeRule>{};
     for (var day in days) {
       bool active = (day != 'saturday' && day != 'sunday');
-      sRules[day] = DailyTimeRule(isActive: active, startTime: '07:00', endTime: '15:00');
-      tRules[day] = DailyTimeRule(isActive: active, startTime: '06:30', endTime: '15:30');
+      sRules[day] = DailyTimeRule(
+        isActive: active,
+        startTime: '07:00',
+        endTime: '15:00',
+      );
+      tRules[day] = DailyTimeRule(
+        isActive: active,
+        startTime: '06:30',
+        endTime: '15:30',
+      );
     }
     return InstitutionAttendanceModel(
       id: 'attendance_rule',
       institutionId: dbRefs.schoolId.value ?? '',
       teacherRule: AttendanceRule(dailyRules: tRules),
       studentRule: AttendanceRule(dailyRules: sRules),
+      classScheduleOverrides: const [],
     );
   }
 
@@ -141,9 +244,129 @@ class AttendanceSettingController extends GetxController {
       teacherSchedules[day]!.startTime.text = tDay.startTime;
       teacherSchedules[day]!.endTime.text = tDay.endTime;
     }
+
+    // Populasikan Jadwal Khusus Per Kelas (Overrides)
+    for (final old in classOverrides) {
+      old.dispose();
+    }
+    final loadedOverrides = <ClassScheduleOverrideForm>[];
+    for (final ov in ruleData.value!.classScheduleOverrides) {
+      final ovSchedules = <String, DaySetting>{};
+      for (final day in days) {
+        final dRule = ov.rule.dailyRules[day] ?? DailyTimeRule();
+        ovSchedules[day] = DaySetting(
+          active: dRule.isActive,
+          start: dRule.startTime,
+          end: dRule.endTime,
+        );
+      }
+      loadedOverrides.add(
+        ClassScheduleOverrideForm(
+          id: ov.id,
+          name: ov.name,
+          classroomIds: List<String>.from(ov.classroomIds),
+          schedules: ovSchedules,
+          inEarly: ov.rule.checkInEarlyTolerance,
+          inLate: ov.rule.checkInLateTolerance,
+          outEarly: ov.rule.checkOutEarlyTolerance,
+          outLate: ov.rule.checkOutLateTolerance,
+          initiallyExpanded: false,
+        ),
+      );
+    }
+    classOverrides.assignAll(loadedOverrides);
+  }
+
+  // --- HELPER MANAJEMEN JADWAL KHUSUS KELAS ---
+
+  void addClassOverride() {
+    final newSchedules = <String, DaySetting>{};
+    for (final day in days) {
+      final defaultDay = studentSchedules[day]!;
+      newSchedules[day] = DaySetting(
+        active: defaultDay.isActive.value,
+        start: defaultDay.startTime.text,
+        end: defaultDay.endTime.text,
+      );
+    }
+
+    final index = classOverrides.length + 1;
+    classOverrides.add(
+      ClassScheduleOverrideForm(
+        id: 'override_${DateTime.now().millisecondsSinceEpoch}_$index',
+        name: 'Jadwal Khusus #$index',
+        classroomIds: [],
+        schedules: newSchedules,
+        inEarly: int.tryParse(studentCheckInEarlyTolerance.text) ?? 60,
+        inLate: int.tryParse(studentCheckInLateTolerance.text) ?? 15,
+        outEarly: int.tryParse(studentCheckOutEarlyTolerance.text) ?? 30,
+        outLate: int.tryParse(studentCheckOutLateTolerance.text) ?? 60,
+        initiallyExpanded: true,
+      ),
+    );
+  }
+
+  void removeClassOverride(int index) {
+    if (index < 0 || index >= classOverrides.length) return;
+    final removed = classOverrides.removeAt(index);
+    removed.dispose();
+  }
+
+  /// Assigns or unassigns a classroom to a specific override.
+  /// Ensures a classroom belongs to at most ONE override at a time.
+  void toggleClassroomInOverride(int overrideIndex, String classroomId) {
+    if (overrideIndex < 0 || overrideIndex >= classOverrides.length) return;
+    final target = classOverrides[overrideIndex];
+
+    if (target.selectedClassroomIds.contains(classroomId)) {
+      target.selectedClassroomIds.remove(classroomId);
+    } else {
+      // Hapus dari grup override lain agar tidak bentrok
+      for (var i = 0; i < classOverrides.length; i++) {
+        if (i != overrideIndex) {
+          classOverrides[i].selectedClassroomIds.remove(classroomId);
+        }
+      }
+      target.selectedClassroomIds.add(classroomId);
+    }
+  }
+
+  /// Finds if a classroom is already assigned to another override group
+  String? getAssignedOverrideName(String classroomId, {int? excludeIndex}) {
+    for (var i = 0; i < classOverrides.length; i++) {
+      if (excludeIndex != null && i == excludeIndex) continue;
+      if (classOverrides[i].selectedClassroomIds.contains(classroomId)) {
+        final name = classOverrides[i].nameController.text.trim();
+        return name.isEmpty ? 'Grup #${i + 1}' : name;
+      }
+    }
+    return null;
+  }
+
+  String getClassroomName(String classroomId) {
+    final found = availableClassrooms.firstWhereOrNull(
+      (c) => c.id == classroomId,
+    );
+    return found?.name ?? classroomId;
+  }
+
+  int get totalOverriddenClassesCount {
+    final unique = <String>{};
+    for (final ov in classOverrides) {
+      unique.addAll(ov.selectedClassroomIds);
+    }
+    return unique.length;
   }
 
   Future<void> saveRule() async {
+    // Validasi: pastikan setiap jadwal khusus memiliki nama
+    for (var i = 0; i < classOverrides.length; i++) {
+      final ov = classOverrides[i];
+      if (ov.nameController.text.trim().isEmpty) {
+        ov.nameController.text = 'Jadwal Khusus #${i + 1}';
+      }
+    }
+
     isSaving.value = true;
     try {
       final sRulesMap = <String, DailyTimeRule>{};
@@ -159,6 +382,34 @@ class AttendanceSettingController extends GetxController {
           isActive: teacherSchedules[day]!.isActive.value,
           startTime: teacherSchedules[day]!.startTime.text,
           endTime: teacherSchedules[day]!.endTime.text,
+        );
+      }
+
+      final serializedOverrides = <ClassScheduleOverride>[];
+      for (final ov in classOverrides) {
+        final ovDailyMap = <String, DailyTimeRule>{};
+        for (final day in days) {
+          final dSetting = ov.schedules[day]!;
+          ovDailyMap[day] = DailyTimeRule(
+            isActive: dSetting.isActive.value,
+            startTime: dSetting.startTime.text,
+            endTime: dSetting.endTime.text,
+          );
+        }
+
+        serializedOverrides.add(
+          ClassScheduleOverride(
+            id: ov.id,
+            name: ov.nameController.text.trim(),
+            classroomIds: ov.selectedClassroomIds.toList(),
+            rule: AttendanceRule(
+              dailyRules: ovDailyMap,
+              checkInEarlyTolerance: int.tryParse(ov.checkInEarlyTolerance.text) ?? 60,
+              checkInLateTolerance: int.tryParse(ov.checkInLateTolerance.text) ?? 15,
+              checkOutEarlyTolerance: int.tryParse(ov.checkOutEarlyTolerance.text) ?? 30,
+              checkOutLateTolerance: int.tryParse(ov.checkOutLateTolerance.text) ?? 60,
+            ),
+          ),
         );
       }
 
@@ -179,14 +430,29 @@ class AttendanceSettingController extends GetxController {
           checkOutEarlyTolerance: int.tryParse(studentCheckOutEarlyTolerance.text) ?? 30,
           checkOutLateTolerance: int.tryParse(studentCheckOutLateTolerance.text) ?? 60,
         ),
+        classScheduleOverrides: serializedOverrides,
         updatedAt: Timestamp.now(),
       );
 
-      await dbRefs.attendanceRuleRef.set(updatedModel.toFirestore(), SetOptions(merge: true));
-      if (context.mounted) AppSnackbar.success(context, AppHelper.translate("attendance_settings_saved_successfully"));
+      ruleData.value = updatedModel;
+      await dbRefs.attendanceRuleRef.set(
+        updatedModel.toFirestore(),
+        SetOptions(merge: true),
+      );
+      if (context.mounted) {
+        AppSnackbar.success(
+          context,
+          AppHelper.translate("attendance_settings_saved_successfully"),
+        );
+      }
     } catch (e) {
       debugPrint('Error saving rule: $e');
-      if (context.mounted) AppSnackbar.error(context, AppHelper.translate("failed_to_save_settings"));
+      if (context.mounted) {
+        AppSnackbar.error(
+          context,
+          AppHelper.translate("failed_to_save_settings"),
+        );
+      }
     } finally {
       isSaving.value = false;
     }

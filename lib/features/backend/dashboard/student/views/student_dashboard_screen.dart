@@ -1,40 +1,31 @@
 // student_dashboard_screen.dart
 
+import 'dart:async';
+
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/routes/app_url.dart';
-import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/features/backend/dashboard/calendar_component.dart';
+import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
 import '../../../../../utils/services/app_service.dart';
-import '../../announcement_tile_component.dart';
-
-import 'package:intl/intl.dart';
-import 'package:fl_chart/fl_chart.dart';
-
 import '../../../institution_attendance/views/student_qr_scanner_screen.dart';
-
-// --- IMPORT KOMPONEN CARD BARU ---
+import '../../announcement_tile_component.dart';
 import '../../polling_tile_component.dart';
 import '../components/student_today_attendance_card.dart';
-
-import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp;
-
 import '../controllers/student_dashboard_controller.dart';
-
-import 'package:skulhub/models/activity/activity.dart';
-
-// --- TAMBAHAN IMPORT UNTUK KEAMANAN WAKTU SEKOLAH ---
-import 'package:skulhub/controller/institution_setting_controller.dart';
 
 class StudentDashboardScreen extends StatefulWidget {
   const StudentDashboardScreen({super.key});
@@ -47,6 +38,16 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   final controller = Get.put(StudentDashboardController());
   final InstitutionSettingController _settingController = Get.find<InstitutionSettingController>();
 
+  // Tab pada Kartu Statistik Kehadiran (true = Per Mata Pelajaran, false = Absensi Sekolah Bulanan)
+  final RxBool _showSubjectAttendanceTab = true.obs;
+
+  // Clean Minimalist Color Palette
+  static const Color _accentBlue = Color(0xFF6C91F2);
+  static const Color _accentPurple = Color(0xFFA17AF2);
+  static const Color _emeraldSoft = Color(0xFF51C790);
+  static const Color _amberSoft = Color(0xFFF9AC53);
+  static const Color _roseSoft = Color(0xFFFF7E84);
+
   List<QuickMenuItem> _activeMenuOrder = [];
   bool _isLoadingMenus = true;
   Duration _timeOffset = Duration.zero;
@@ -55,16 +56,59 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     final trueNowUtc = DateTime.now().toUtc().add(_timeOffset);
     final int schoolGmtOffset = _settingController.schoolSetting.value?.gmtOffset ?? 7;
     final shifted = trueNowUtc.add(Duration(hours: schoolGmtOffset));
-    return DateTime(shifted.year, shifted.month, shifted.day, shifted.hour, shifted.minute, shifted.second);
+    return DateTime(
+      shifted.year,
+      shifted.month,
+      shifted.day,
+      shifted.hour,
+      shifted.minute,
+      shifted.second,
+    );
   }
 
   final List<QuickMenuItem> _masterMenuList = [
-    QuickMenuItem(id: 'classroom', translationKey: 'classroom', icon: EvaIcons.inbox, color: const Color(0xFF6C91F2), route: AppUrl.classroom),
-    QuickMenuItem(id: 'community', translationKey: 'community', icon: EvaIcons.bookOpen, color: const Color(0xFF51C790), route: AppUrl.community),
-    QuickMenuItem(id: 'forum', translationKey: 'forum', icon: EvaIcons.messageSquare, color: const Color(0xFFFF7E84), route: AppUrl.forum),
-    QuickMenuItem(id: 'online_exam', translationKey: 'online_exam', icon: EvaIcons.smartphone, color: const Color(0xFFA17AF2), route: AppUrl.onlineExamEvent),
-    QuickMenuItem(id: 'billing_payment', translationKey: 'billing_payment', icon: EvaIcons.creditCard, color: const Color(0xFFF282B9), route: AppUrl.billing),
-    QuickMenuItem(id: 'support', translationKey: 'support', icon: EvaIcons.questionMarkCircle, color: const Color(0xFF38B2AC), route: AppUrl.support),
+    QuickMenuItem(
+      id: 'classroom',
+      translationKey: 'classroom',
+      icon: EvaIcons.inboxOutline,
+      color: const Color(0xFF6C91F2),
+      route: AppUrl.classroom,
+    ),
+    QuickMenuItem(
+      id: 'community',
+      translationKey: 'community',
+      icon: EvaIcons.bookOpenOutline,
+      color: const Color(0xFF51C790),
+      route: AppUrl.community,
+    ),
+    QuickMenuItem(
+      id: 'forum',
+      translationKey: 'forum',
+      icon: EvaIcons.messageSquareOutline,
+      color: const Color(0xFFFF7E84),
+      route: AppUrl.forum,
+    ),
+    QuickMenuItem(
+      id: 'online_exam',
+      translationKey: 'online_exam',
+      icon: EvaIcons.smartphoneOutline,
+      color: const Color(0xFFA17AF2),
+      route: AppUrl.onlineExamEvent,
+    ),
+    QuickMenuItem(
+      id: 'billing_payment',
+      translationKey: 'billing_payment',
+      icon: EvaIcons.creditCardOutline,
+      color: const Color(0xFFF282B9),
+      route: AppUrl.billing,
+    ),
+    QuickMenuItem(
+      id: 'support',
+      translationKey: 'support',
+      icon: EvaIcons.questionMarkCircleOutline,
+      color: const Color(0xFF38B2AC),
+      route: AppUrl.support,
+    ),
   ];
 
   @override
@@ -78,7 +122,11 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     try {
       final internetTimeUtc = await AppService.getInternetTime(returnUtc: true);
       if (internetTimeUtc != null && mounted) {
-        setState(() => _timeOffset = internetTimeUtc.difference(DateTime.now().toUtc()));
+        setState(
+          () => _timeOffset = internetTimeUtc.difference(
+            DateTime.now().toUtc(),
+          ),
+        );
       }
     } catch (e) {
       debugPrint("Gagal sync waktu internet di dashboard: $e");
@@ -90,9 +138,19 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     List<String>? savedIds = prefs.getStringList('student_quick_menu_order');
 
     if (savedIds != null && savedIds.isNotEmpty) {
-      _activeMenuOrder = savedIds.map((id) => _masterMenuList.firstWhere((item) => item.id == id, orElse: () => _masterMenuList.first)).toSet().toList();
+      _activeMenuOrder = savedIds
+          .map(
+            (id) => _masterMenuList.firstWhere(
+              (item) => item.id == id,
+              orElse: () => _masterMenuList.first,
+            ),
+          )
+          .toSet()
+          .toList();
       for (var item in _masterMenuList) {
-        if (!_activeMenuOrder.any((active) => active.id == item.id)) _activeMenuOrder.add(item);
+        if (!_activeMenuOrder.any((active) => active.id == item.id)) {
+          _activeMenuOrder.add(item);
+        }
       }
     } else {
       _activeMenuOrder = List.from(_masterMenuList);
@@ -103,13 +161,49 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
 
   Future<void> _saveMenuOrder() async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList('student_quick_menu_order', _activeMenuOrder.map((item) => item.id).toList());
+    await prefs.setStringList(
+      'student_quick_menu_order',
+      _activeMenuOrder.map((item) => item.id).toList(),
+    );
   }
 
   @override
   void dispose() {
     Get.delete<StudentDashboardController>();
     super.dispose();
+  }
+
+  Color _getScoreColor(double score) {
+    if (score >= 85) return _emeraldSoft;
+    if (score >= 70) return _accentBlue;
+    if (score >= 55) return _amberSoft;
+    return _roseSoft;
+  }
+
+  String _getScoreLabel(double score) {
+    if (score >= 85) return "Sangat Baik";
+    if (score >= 70) return "Baik";
+    if (score >= 55) return "Cukup";
+    return "Perlu Ditingkatkan";
+  }
+
+  Color _getStatusColor(String status) {
+    final s = status.toLowerCase();
+    if (s == 'present' || s == 'on_time') return _emeraldSoft;
+    if (s == 'sick' || s == 'late' || s == 'early') return _amberSoft;
+    if (s == 'permission' || s == 'permit') return _accentBlue;
+    if (s == 'absent') return _roseSoft;
+    return Colors.grey;
+  }
+
+  String _getStatusIndoLabel(String status) {
+    final s = status.toLowerCase();
+    if (s == 'present' || s == 'on_time') return 'Hadir';
+    if (s == 'late') return 'Terlambat';
+    if (s == 'sick') return 'Sakit';
+    if (s == 'permission' || s == 'permit') return 'Izin';
+    if (s == 'absent') return 'Alpha';
+    return 'Belum Diabsen';
   }
 
   @override
@@ -123,8 +217,21 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
         decoration: BoxDecoration(
           color: theme.cardColor,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          border: isDesktop ? Border.all(color: theme.dividerColor.withOpacity(0.04), width: 1.0) : null,
-          boxShadow: !isDesktop ? [BoxShadow(color: theme.shadowColor.withOpacity(0.015), blurRadius: 15, offset: const Offset(0, -2))] : null,
+          border: isDesktop
+              ? Border.all(
+                  color: theme.dividerColor.withOpacity(0.04),
+                  width: 1.0,
+                )
+              : null,
+          boxShadow: !isDesktop
+              ? [
+                  BoxShadow(
+                    color: theme.shadowColor.withOpacity(0.015),
+                    blurRadius: 15,
+                    offset: const Offset(0, -2),
+                  ),
+                ]
+              : null,
         ),
         child: ClipRRect(
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
@@ -146,49 +253,58 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
         Text(
           AppHelper.translate("student_dashboard"),
           style: TextStyle(
-            fontSize: 16,
+            fontSize: 15.5,
             fontWeight: FontWeight.w600,
-            letterSpacing: -0.5,
+            letterSpacing: -0.3,
             color: theme.colorScheme.onSurface,
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 2),
         Text(
           AppHelper.translate("manage_academic_activities"),
-          style: TextStyle(fontSize: 12, color: theme.disabledColor, height: 1.4),
+          style: TextStyle(
+            fontSize: 11.5,
+            color: theme.disabledColor,
+            fontWeight: FontWeight.w400,
+          ),
         ),
       ],
     );
   }
 
-  // --- Layout Builders ---
-
+  // ===========================================================================
+  // 🔹 RESPONSIVE LAYOUT BUILDERS (CLEAN MINIMALIST & COMPREHENSIVE)
+  // ===========================================================================
   Widget _mobileBuilder() {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AspectRatio(aspectRatio: 2 / 1, child: _buildOperationalHeader(context)),
-          const SizedBox(height: 16),
-          const StudentTodayAttendanceCard(),
-          const SizedBox(height: 20),
-          _buildSummaryGrid(crossAxisCount: 2),
-          const SizedBox(height: 24),
-          AnnouncementTilePage(),
+          AspectRatio(
+            aspectRatio: 2.05 / 1,
+            child: _buildOperationalHeader(context),
+          ),
           const SizedBox(height: 12),
+          const StudentTodayAttendanceCard(),
+          const SizedBox(height: 12),
+          _buildSummaryGrid(crossAxisCount: 2),
+          const SizedBox(height: 16),
+          AnnouncementTilePage(),
+          const SizedBox(height: 10),
           const PollingTileComponent(),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
           _buildQuickMenuGrid(context),
-          const SizedBox(height: 24),
-          SizedBox(height: 230, child: _buildActiveActivitiesSection()),
           const SizedBox(height: 16),
-          SizedBox(height: 400, child: _buildTimelineSection()),
-          const SizedBox(height: 16),
-          AspectRatio(aspectRatio: 1.3, child: _buildPerformanceSection()),
-          const SizedBox(height: 16),
-          AspectRatio(aspectRatio: 4 / 3, child: _buildAttendanceSection()),
-          const SizedBox(height: 16),
+          _buildActiveActivitiesSection(),
+          const SizedBox(height: 14),
+          SizedBox(height: 390, child: _buildAttendanceSection()),
+          const SizedBox(height: 14),
+          SizedBox(height: 240, child: _buildPerformanceSection()),
+          const SizedBox(height: 14),
+          SizedBox(height: 410, child: _buildTimelineSection()),
+          const SizedBox(height: 14),
           _buildCalendarSection(),
           const SafeArea(top: false, child: SizedBox.shrink()),
         ],
@@ -198,7 +314,8 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
 
   Widget _tabletBuilder() {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -207,30 +324,30 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(flex: 3, child: _buildOperationalHeader(context)),
-                const SizedBox(width: 16),
+                const SizedBox(width: 14),
                 const Expanded(flex: 5, child: StudentTodayAttendanceCard()),
               ],
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
           _buildSummaryGrid(crossAxisCount: 4),
-          const SizedBox(height: 24),
+          const SizedBox(height: 18),
           AnnouncementTilePage(),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           const PollingTileComponent(),
-          const SizedBox(height: 24),
+          const SizedBox(height: 18),
           _buildQuickMenuGrid(context),
-          const SizedBox(height: 20),
-          SizedBox(height: 250, child: _buildActiveActivitiesSection()),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
+          _buildActiveActivitiesSection(),
+          const SizedBox(height: 16),
           SizedBox(
-            height: 350,
+            height: 380,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(flex: 1, child: _buildAttendanceSection()),
-                const SizedBox(width: 16),
-                Expanded(flex: 1, child: _buildPerformanceSection()),
+                Expanded(flex: 3, child: _buildAttendanceSection()),
+                const SizedBox(width: 14),
+                Expanded(flex: 2, child: _buildPerformanceSection()),
               ],
             ),
           ),
@@ -238,8 +355,11 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(flex: 1, child: SizedBox(height: 530, child: _buildTimelineSection())),
-              const SizedBox(width: 16),
+              Expanded(
+                flex: 1,
+                child: SizedBox(height: 500, child: _buildTimelineSection()),
+              ),
+              const SizedBox(width: 14),
               Expanded(flex: 1, child: _buildCalendarSection()),
             ],
           ),
@@ -250,12 +370,13 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
 
   Widget _desktopBuilder() {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.all(22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildSectionTitle(context),
-          const SizedBox(height: 24),
+          const SizedBox(height: 18),
           IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -266,25 +387,25 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
           _buildSummaryGrid(crossAxisCount: 4),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
           AnnouncementTilePage(),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           const PollingTileComponent(),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
           _buildQuickMenuGrid(context),
-          const SizedBox(height: 24),
-          SizedBox(height: 250, child: _buildActiveActivitiesSection()),
+          const SizedBox(height: 20),
+          _buildActiveActivitiesSection(),
           const SizedBox(height: 16),
           SizedBox(
-            height: 350,
+            height: 380,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(flex: 2, child: _buildAttendanceSection()),
+                Expanded(flex: 6, child: _buildAttendanceSection()),
                 const SizedBox(width: 16),
-                Expanded(flex: 1, child: _buildPerformanceSection()),
+                Expanded(flex: 4, child: _buildPerformanceSection()),
               ],
             ),
           ),
@@ -292,7 +413,10 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(flex: 4, child: SizedBox(height: 530, child: _buildTimelineSection())),
+              Expanded(
+                flex: 4,
+                child: SizedBox(height: 510, child: _buildTimelineSection()),
+              ),
               const SizedBox(width: 16),
               Expanded(flex: 3, child: _buildCalendarSection()),
             ],
@@ -302,28 +426,95 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     );
   }
 
-  // --- OPERATIONAL HEADER ---
+  // ===========================================================================
+  // 🔹 1. OPERATIONAL HEADER DENGAN GAMBAR HARIAN (CLEAN MINIMALIST)
+  // ===========================================================================
   Widget _buildOperationalHeader(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
     final timeNow = _trueSchoolTime;
     final dayString = DateFormat('EEEE', 'en_US').format(timeNow);
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        image: DecorationImage(image: AssetImage("assets/images/raster/${dayString.toLowerCase()}.png"), fit: BoxFit.cover),
+        image: DecorationImage(
+          image: AssetImage(
+            "assets/images/raster/${dayString.toLowerCase()}.png",
+          ),
+          fit: BoxFit.cover,
+        ),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF6C91F2).withOpacity(0.12), width: 1.0),
-        boxShadow: [BoxShadow(color: theme.shadowColor.withOpacity(0.02), blurRadius: 16, offset: const Offset(0, 4))],
+        border: Border.all(
+          color: _accentBlue.withOpacity(0.12),
+          width: 1.0,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: theme.shadowColor.withOpacity(0.02),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Expanded(child: _buildLiveClockContent(context)),
-          _buildScannerLauncherButton(context),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(child: _buildLiveClockContent(context)),
+              _buildScannerLauncherButton(context),
+            ],
+          ),
+          // Pill Status Ringkas Siswa Hari Ini
+          Obx(() {
+            final totalClasses = controller.totalClassesSelectedDay.value;
+            final needWork = controller.totalNeedToDoCount;
+            final missedWork = controller.totalMissedCount;
+
+            String infoText = '${controller.currentClassroomName} • $totalClasses Mapel Hari Ini';
+            if (missedWork > 0) {
+              infoText = '$totalClasses Mapel Hari Ini • $missedWork Tugas/Kuis Terlewat';
+            } else if (needWork > 0) {
+              infoText = '$totalClasses Mapel Hari Ini • $needWork Perlu Dikerjakan';
+            }
+
+            return Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: theme.cardColor.withOpacity(0.82),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: missedWork > 0 ? _roseSoft : (needWork > 0 ? _amberSoft : _emeraldSoft),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      infoText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w500,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
         ],
       ),
     );
@@ -337,41 +528,62 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
         final dateString = DateFormat('dd MMMM yyyy').format(timeNow);
         final timeString = DateFormat('HH:mm:ss').format(timeNow);
         final dayString = DateFormat('EEEE', 'en_US').format(timeNow);
-        final softAccent = const Color(0xFF6C91F2);
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
               decoration: BoxDecoration(
-                color: softAccent.withOpacity(0.12),
+                color: _accentBlue.withOpacity(0.12),
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(EvaIcons.clockOutline, color: softAccent, size: 10),
+                  const Icon(
+                    EvaIcons.clockOutline,
+                    color: _accentBlue,
+                    size: 10,
+                  ),
                   const SizedBox(width: 4),
                   Text(
                     AppHelper.translate("system_time_label"),
-                    style: TextStyle(color: softAccent, fontSize: 9, fontWeight: FontWeight.w600, letterSpacing: 0.5),
+                    style: const TextStyle(
+                      color: _accentBlue,
+                      fontSize: 9,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.4,
+                    ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             Text(
               dateString,
-              style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: ResponsiveBuilder.isDesktop(context) ? 26 : 22, fontWeight: FontWeight.w500, letterSpacing: -0.5, height: 1.1),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurface,
+                fontSize: ResponsiveBuilder.isDesktop(context) ? 21 : 18,
+                fontWeight: FontWeight.w500,
+                letterSpacing: -0.4,
+                height: 1.15,
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 3),
             Text(
               "$dayString • $timeString",
-              style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12, fontWeight: FontWeight.w400, letterSpacing: 0.2),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: Theme.of(context).disabledColor,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w400,
+                letterSpacing: 0.1,
+              ),
             ),
           ],
         );
@@ -380,28 +592,34 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   }
 
   Widget _buildScannerLauncherButton(BuildContext context) {
-    final softAccent = const Color(0xFF6C91F2);
-
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: () => AppRoutes.pushGlobalScreen(child: const StudentQrScannerScreen()),
         borderRadius: BorderRadius.circular(8),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
           decoration: BoxDecoration(
-            color: softAccent.withOpacity(0.1),
-            border: Border.all(color: softAccent.withOpacity(0.3), width: 1),
+            color: _accentBlue.withOpacity(0.1),
+            border: Border.all(color: _accentBlue.withOpacity(0.3), width: 1),
             borderRadius: BorderRadius.circular(8),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.qr_code_scanner_rounded, color: softAccent, size: 14),
-              const SizedBox(width: 6),
+              const Icon(
+                Icons.qr_code_scanner_rounded,
+                color: _accentBlue,
+                size: 13,
+              ),
+              const SizedBox(width: 5),
               Text(
                 AppHelper.translate("scan_qr_attendance"),
-                style: TextStyle(color: softAccent, fontWeight: FontWeight.w500, fontSize: 11),
+                style: const TextStyle(
+                  color: _accentBlue,
+                  fontWeight: FontWeight.w500,
+                  fontSize: 10.5,
+                ),
               ),
             ],
           ),
@@ -410,8 +628,168 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     );
   }
 
-  // --- Quick Menu Components ---
+  // ===========================================================================
+  // 🔹 2. 4 KARTU RINGKASAN MINIMALIS (ANTI-OFFSIDE DI MOBILE & DESKTOP)
+  // ===========================================================================
+  Widget _buildSummaryGrid({required int crossAxisCount}) {
+    return Obx(() {
+      final selectedDate = controller.selectedDate.value;
+      final dayName = DateFormat('EEE', 'en_US').format(selectedDate);
+      final totalClasses = controller.totalClassesSelectedDay.value;
+      final remClasses = controller.pendingClassesSelectedDay.value;
 
+      final subjRate = controller.performanceMetrics['Attendance'] ?? 100.0;
+      final subAbs = controller.totalSubjectAbsentCount.value;
+      final subPres = controller.totalSubjectPresentCount.value;
+
+      final needCount = controller.totalNeedToDoCount;
+      final missedCount = controller.totalMissedCount;
+      final doneCount = controller.completedActivitiesCount.value;
+
+      final stats = [
+        _StatData(
+          'Jadwal ($dayName)',
+          '$totalClasses Mapel',
+          '$remClasses sesi tersisa',
+          EvaIcons.calendarOutline,
+          _accentBlue,
+        ),
+        _StatData(
+          'Kehadiran Mapel',
+          '${subjRate.toStringAsFixed(0)}%',
+          subAbs > 0 ? '$subPres hadir • $subAbs alpha' : '$subPres sesi hadir',
+          EvaIcons.pieChartOutline,
+          subAbs > 0 ? _amberSoft : _emeraldSoft,
+        ),
+        _StatData(
+          'Perlu Dikerjakan',
+          '$needCount Aktif',
+          '${controller.pendingTasks.value} tugas • ${controller.pendingQuizzes.value} kuis',
+          EvaIcons.edit2Outline,
+          needCount > 0 ? _amberSoft : _emeraldSoft,
+        ),
+        _StatData(
+          'Terlewat / Selesai',
+          missedCount > 0 ? '$missedCount Terlewat' : '$doneCount Selesai',
+          missedCount > 0 ? '$doneCount sudah dikumpulkan' : '0 tugas/kuis terlewat',
+          EvaIcons.checkmarkCircle2Outline,
+          missedCount > 0 ? _roseSoft : _accentPurple,
+        ),
+      ];
+
+      final isMobile = ResponsiveBuilder.isMobile(context);
+
+      if (isMobile) {
+        return Column(
+          children: [
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: _buildStatCard(context, stats[0], true)),
+                  const SizedBox(width: 10),
+                  Expanded(child: _buildStatCard(context, stats[1], true)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: _buildStatCard(context, stats[2], true)),
+                  const SizedBox(width: 10),
+                  Expanded(child: _buildStatCard(context, stats[3], true)),
+                ],
+              ),
+            ),
+          ],
+        );
+      }
+
+      return IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (int i = 0; i < stats.length; i++) ...[
+              if (i > 0) const SizedBox(width: 14),
+              Expanded(child: _buildStatCard(context, stats[i], false)),
+            ],
+          ],
+        ),
+      );
+    });
+  }
+
+  Widget _buildStatCard(BuildContext context, _StatData stat, bool isMobile) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: isMobile ? 11 : 14,
+        vertical: isMobile ? 10 : 12,
+      ),
+      decoration: _cardDecoration(context),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Container(
+            width: isMobile ? 34 : 38,
+            height: isMobile ? 34 : 38,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: stat.color.withOpacity(0.1),
+            ),
+            child: Icon(stat.icon, color: stat.color, size: 16),
+          ),
+          SizedBox(width: isMobile ? 9 : 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  stat.title,
+                  style: TextStyle(
+                    color: theme.disabledColor,
+                    fontSize: isMobile ? 9.5 : 10.5,
+                    fontWeight: FontWeight.w400,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  stat.value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: theme.colorScheme.onSurface,
+                    fontSize: isMobile ? 14.5 : 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  stat.subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: theme.disabledColor.withOpacity(0.8),
+                    fontSize: 9,
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ===========================================================================
+  // 🔹 3. QUICK MENU MINIMALIS
+  // ===========================================================================
   Widget _buildQuickMenuGrid(BuildContext context) {
     if (_isLoadingMenus) return const Center(child: LoadingAnimationWidget());
 
@@ -421,9 +799,9 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
         bool isTablet = ResponsiveBuilder.isTablet(context);
 
         int crossAxisCount = isDesktop ? 5 : (isTablet ? 3 : 2);
-        double gridSpacing = 12.0;
+        double gridSpacing = 10.0;
         double itemWidth = (constraints.maxWidth - (gridSpacing * (crossAxisCount - 1))) / crossAxisCount;
-        int limit = isDesktop ? 9 : (isTablet ? 5 : 5);
+        int limit = isDesktop ? 9 : 5;
 
         List<QuickMenuItem> displayMenus = _activeMenuOrder.take(limit).toList();
 
@@ -432,16 +810,22 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           children: [
             Text(
               AppHelper.translate("quick_menu"),
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             Wrap(
               spacing: gridSpacing,
               runSpacing: gridSpacing,
               children: [
                 ...displayMenus.map(
                   (item) => _buildMenuCard(
-                    title: AppHelper.translate(item.translationKey).toTitleCase(),
+                    title: AppHelper.translate(
+                      item.translationKey,
+                    ).toTitleCase(),
                     icon: item.icon,
                     color: item.color,
                     width: itemWidth,
@@ -463,7 +847,13 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     );
   }
 
-  Widget _buildMenuCard({required String title, required IconData icon, required Color color, required VoidCallback onTap, double? width}) {
+  Widget _buildMenuCard({
+    required String title,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+    double? width,
+  }) {
     final theme = Theme.of(context);
     return Material(
       color: Colors.transparent,
@@ -472,11 +862,11 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
         borderRadius: BorderRadius.circular(12),
         child: Container(
           width: width,
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 11),
           decoration: BoxDecoration(
-            color: color.withOpacity(0.08),
+            color: color.withOpacity(0.06),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: color.withOpacity(0.15), width: 1.0),
+            border: Border.all(color: color.withOpacity(0.12), width: 1.0),
           ),
           child: Row(
             children: [
@@ -485,15 +875,18 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                 decoration: BoxDecoration(
                   color: theme.cardColor,
                   borderRadius: BorderRadius.circular(8),
-                  boxShadow: [BoxShadow(color: color.withOpacity(0.2), blurRadius: 4, offset: const Offset(0, 2))],
                 ),
-                child: Icon(icon, color: color, size: 16),
+                child: Icon(icon, color: color, size: 15),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 9),
               Expanded(
                 child: Text(
                   title,
-                  style: TextStyle(fontWeight: FontWeight.w500, fontSize: 11, color: theme.colorScheme.onSurface),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w500,
+                    fontSize: 11,
+                    color: theme.colorScheme.onSurface,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -511,7 +904,9 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
       useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Theme.of(context).cardColor,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (context) {
         return _MoreMenuSheet(
           menus: _activeMenuOrder,
@@ -532,75 +927,786 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     );
   }
 
-  // --- STATS GRIDS ---
-  Widget _buildSummaryGrid({required int crossAxisCount}) {
-    return Obx(() {
-      final selectedDate = controller.selectedDate.value;
-      final dayName = DateFormat('EEE', 'en_US').format(selectedDate);
+  // ===========================================================================
+  // 🔹 4. TUGAS & KUIS SAYA (PERLU DIKERJAKAN, TERLEWAT, & SELESAI)
+  // ===========================================================================
+  Widget _buildActiveActivitiesSection() {
+    final theme = Theme.of(context);
+    final isMobile = ResponsiveBuilder.isMobile(context);
 
-      final stats = [
-        _StatData("Classes ($dayName)", controller.totalClassesSelectedDay.value.toString(), EvaIcons.bellOutline, const Color(0xFF6C91F2)),
-        _StatData("Left Today", controller.pendingClassesSelectedDay.value.toString(), EvaIcons.clockOutline, const Color(0xFF51C790)),
-        _StatData("Pending Tasks", controller.pendingTasks.value.toString(), EvaIcons.edit2Outline, const Color(0xFFFF7E84)),
-        _StatData("Pending Quizzes", controller.pendingQuizzes.value.toString(), EvaIcons.questionMarkCircleOutline, const Color(0xFFA17AF2)),
-      ];
+    return Container(
+      decoration: _cardDecoration(context),
+      padding: const EdgeInsets.all(16),
+      child: Obx(() {
+        final filter = controller.activeTaskFilter.value;
+        final needCount = controller.totalNeedToDoCount;
+        final missedCount = controller.totalMissedCount;
+        final doneCount = controller.completedActivitiesCount.value;
+        final list = controller.filteredActivities;
 
-      return LayoutBuilder(
-        builder: (context, constraints) {
-          double totalSpacing = ResponsiveBuilder.isMobile(context) ? 10 : 16 * (crossAxisCount - 1);
-          double width = (constraints.maxWidth - totalSpacing) / crossAxisCount;
-          double itemWidth = (width > 120) ? width : constraints.maxWidth;
+        final filterPills = SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildMinimalTabPill(
+                label: 'Perlu Dikerjakan ($needCount)',
+                isSelected: filter == 'need_to_do',
+                color: _amberSoft,
+                onTap: () => controller.setTaskFilter('need_to_do'),
+              ),
+              const SizedBox(width: 6),
+              _buildMinimalTabPill(
+                label: 'Terlewat ($missedCount)',
+                isSelected: filter == 'missed',
+                color: _roseSoft,
+                highlightWhenNonZero: missedCount > 0,
+                onTap: () => controller.setTaskFilter('missed'),
+              ),
+              const SizedBox(width: 6),
+              _buildMinimalTabPill(
+                label: 'Selesai ($doneCount)',
+                isSelected: filter == 'completed',
+                color: _emeraldSoft,
+                onTap: () => controller.setTaskFilter('completed'),
+              ),
+            ],
+          ),
+        );
 
-          return Wrap(
-            spacing: ResponsiveBuilder.isMobile(context) ? 10 : 16,
-            runSpacing: ResponsiveBuilder.isMobile(context) ? 10 : 16,
-            children: stats.map((stat) {
-              return Container(
-                width: itemWidth,
-                padding: EdgeInsets.all(ResponsiveBuilder.isMobile(context) ? 10 : 16),
-                decoration: _cardDecoration(context),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: ResponsiveBuilder.isMobile(context) ? 36 : 42,
-                      height: ResponsiveBuilder.isMobile(context) ? 36 : 42,
-                      decoration: BoxDecoration(shape: BoxShape.circle, color: stat.color.withOpacity(0.12)),
-                      child: Icon(stat.icon, color: stat.color, size: 18),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (isMobile) ...[
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      AppHelper.translate("my_due_work"),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                        color: theme.colorScheme.onSurface,
+                      ),
                     ),
-                    SizedBox(width: ResponsiveBuilder.isMobile(context) ? 10 : 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            stat.title,
-                            style: TextStyle(color: Theme.of(context).disabledColor, fontSize: ResponsiveBuilder.isMobile(context) ? 9 : 11, fontWeight: FontWeight.w400),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            stat.value,
-                            style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 18, fontWeight: FontWeight.w600),
-                          ),
-                        ],
+                  ),
+                  Icon(
+                    EvaIcons.listOutline,
+                    color: theme.primaryColor,
+                    size: 15,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              filterPills,
+            ] else
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      AppHelper.translate("my_due_work"),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  filterPills,
+                ],
+              ),
+            const SizedBox(height: 12),
+
+            if (controller.isLoading.value && controller.activeActivities.isEmpty)
+              const SizedBox(
+                height: 135,
+                child: Center(child: LoadingAnimationWidget()),
+              )
+            else if (list.isEmpty)
+              SizedBox(
+                height: 110,
+                child: Center(
+                  child: Text(
+                    filter == 'missed' ? 'Bagus! Tidak ada tugas atau kuis yang terlewat.' : (filter == 'need_to_do' ? 'Semua tugas dan kuis aktif sudah dikerjakan.' : 'Belum ada tugas atau kuis yang selesai.'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: theme.disabledColor, fontSize: 11.5),
+                  ),
+                ),
+              )
+            else
+              SizedBox(
+                height: 148,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  itemCount: list.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 12),
+                  itemBuilder: (context, index) => _buildActivityInsightCard(list[index]),
+                ),
+              ),
+          ],
+        );
+      }),
+    );
+  }
+
+  Widget _buildMinimalTabPill({
+    required String label,
+    required bool isSelected,
+    required Color color,
+    bool highlightWhenNonZero = false,
+    required VoidCallback onTap,
+  }) {
+    final theme = Theme.of(context);
+    final bgColor = isSelected ? color.withOpacity(0.1) : (highlightWhenNonZero ? color.withOpacity(0.05) : theme.scaffoldBackgroundColor.withOpacity(0.5));
+    final borderColor = isSelected ? color.withOpacity(0.28) : (highlightWhenNonZero ? color.withOpacity(0.2) : theme.dividerColor.withOpacity(0.06));
+    final txtColor = isSelected || highlightWhenNonZero ? color : theme.disabledColor;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: borderColor),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 9.5,
+            fontWeight: isSelected ? FontWeight.w500 : FontWeight.w400,
+            color: txtColor,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActivityInsightCard(StudentActivityInsight activity) {
+    final theme = Theme.of(context);
+    final isQuiz = activity.type == ActivityType.quiz;
+    final Color typeColor = isQuiz ? _accentPurple : _accentBlue;
+    final IconData typeIcon = isQuiz ? EvaIcons.questionMarkCircleOutline : EvaIcons.clipboardOutline;
+
+    Color statusColor = theme.disabledColor;
+    String statusText = 'Batas: ${DateFormat('dd MMM, HH:mm').format(activity.dueDate)}';
+
+    if (activity.isMissed) {
+      statusColor = _roseSoft;
+      statusText = 'Terlewat (${DateFormat('dd MMM').format(activity.dueDate)})';
+    } else if (activity.status == ActivityDueStatus.dueToday) {
+      statusColor = _roseSoft;
+      statusText = 'Hari Ini, ${DateFormat.Hm().format(activity.dueDate)}';
+    } else if (activity.status == ActivityDueStatus.nearDue) {
+      statusColor = _amberSoft;
+    }
+
+    return InkWell(
+      onTap: () => context.push(
+        '${AppUrl.classroom}/${activity.classroomId}/study-program/${activity.studyProgramId}?activity=${activity.activityId}',
+      ),
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        width: 235,
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(
+          color: theme.scaffoldBackgroundColor.withOpacity(0.45),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: activity.isMissed ? _roseSoft.withOpacity(0.28) : theme.dividerColor.withOpacity(0.07),
+            width: 1,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: typeColor.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: Icon(typeIcon, color: typeColor, size: 14),
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isQuiz ? 'KUIS' : 'TUGAS',
+                        style: TextStyle(
+                          color: typeColor,
+                          fontSize: 8.5,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        statusText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: statusColor,
+                          fontWeight: activity.isMissed ? FontWeight.w500 : FontWeight.w400,
+                          fontSize: 9.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              activity.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Row(
+              children: [
+                Icon(
+                  EvaIcons.bookOpenOutline,
+                  size: 11,
+                  color: theme.disabledColor,
+                ),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Obx(
+                    () => Text(
+                      activity.subjectName.value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: theme.disabledColor,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const Spacer(),
+            Obx(() {
+              final status = activity.submissionStatus.value;
+              final score = activity.scoreText.value;
+
+              Color statusBadgeColor = _amberSoft.withOpacity(0.1);
+              Color statusTextColor = _amberSoft;
+              String statusLabel = 'Perlu Dikerjakan';
+              IconData statusIcon = EvaIcons.alertTriangleOutline;
+
+              if (status == StudentSubmissionStatus.missed || activity.isMissed) {
+                statusBadgeColor = _roseSoft.withOpacity(0.1);
+                statusTextColor = _roseSoft;
+                statusLabel = 'Terlewat / Belum Kumpul';
+                statusIcon = EvaIcons.closeCircleOutline;
+              } else if (status == StudentSubmissionStatus.rejected) {
+                statusBadgeColor = _roseSoft.withOpacity(0.1);
+                statusTextColor = _roseSoft;
+                statusLabel = 'Perlu Revisi';
+                statusIcon = EvaIcons.refreshOutline;
+              } else if (status == StudentSubmissionStatus.graded && score != null) {
+                statusBadgeColor = _emeraldSoft.withOpacity(0.1);
+                statusTextColor = _emeraldSoft;
+                statusLabel = 'Nilai: $score';
+                statusIcon = EvaIcons.checkmarkCircle2;
+              } else if (status == StudentSubmissionStatus.submitted) {
+                statusBadgeColor = _accentBlue.withOpacity(0.1);
+                statusTextColor = _accentBlue;
+                statusLabel = 'Sudah Dikumpulkan';
+                statusIcon = EvaIcons.checkmarkCircle2;
+              }
+
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  color: statusBadgeColor,
+                  borderRadius: BorderRadius.circular(5),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(statusIcon, size: 10, color: statusTextColor),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        statusLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: statusTextColor,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
                   ],
                 ),
               );
-            }).toList(),
-          );
-        },
-      );
-    });
+            }),
+          ],
+        ),
+      ),
+    );
   }
 
-  // --- SECTIONS ---
+  // ===========================================================================
+  // 🔹 5. STATISTIK KEHADIRAN (PIE CHART + RINCIAN MAPEL & HARI TIDAK HADIR)
+  // ===========================================================================
+  Widget _buildAttendanceSection() {
+    final theme = Theme.of(context);
 
+    return Container(
+      decoration: _cardDecoration(context),
+      padding: const EdgeInsets.all(16),
+      child: Obx(() {
+        final isSubjectTab = _showSubjectAttendanceTab.value;
+
+        // Data PieChart sesuai tab aktif
+        final int pres = isSubjectTab ? controller.totalSubjectPresentCount.value : controller.monthlyPresentDays.value;
+        final int secondMetric = isSubjectTab ? (controller.totalSubjectSickCount.value + controller.totalSubjectPermitCount.value) : controller.monthlyLateDays.value;
+        final int thirdMetric = isSubjectTab ? 0 : controller.monthlySickPermitDays.value;
+        final int abs = isSubjectTab ? controller.totalSubjectAbsentCount.value : controller.monthlyAbsentDays.value;
+
+        final int total = pres + secondMetric + thirdMetric + abs;
+        final double rate = isSubjectTab ? (controller.performanceMetrics['Attendance'] ?? 100.0) : controller.monthlySchoolAttendanceRate.value;
+
+        final List<PieChartSectionData> pieSections = [];
+        if (total == 0) {
+          pieSections.add(
+            PieChartSectionData(
+              value: 1,
+              color: theme.dividerColor.withOpacity(0.12),
+              radius: 13,
+              showTitle: false,
+            ),
+          );
+        } else {
+          if (pres > 0) {
+            pieSections.add(
+              PieChartSectionData(
+                value: pres.toDouble(),
+                color: _emeraldSoft,
+                radius: 14,
+                showTitle: false,
+              ),
+            );
+          }
+          if (secondMetric > 0) {
+            pieSections.add(
+              PieChartSectionData(
+                value: secondMetric.toDouble(),
+                color: isSubjectTab ? _accentBlue : _amberSoft,
+                radius: 14,
+                showTitle: false,
+              ),
+            );
+          }
+          if (thirdMetric > 0) {
+            pieSections.add(
+              PieChartSectionData(
+                value: thirdMetric.toDouble(),
+                color: _accentBlue,
+                radius: 14,
+                showTitle: false,
+              ),
+            );
+          }
+          if (abs > 0) {
+            pieSections.add(
+              PieChartSectionData(
+                value: abs.toDouble(),
+                color: _roseSoft,
+                radius: 14,
+                showTitle: false,
+              ),
+            );
+          }
+        }
+
+        final subjList = controller.subjectAttendanceSummaries;
+        final schoolNonPresent = controller.monthlySchoolNonPresentDays;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    'Statistik & Riwayat Kehadiran',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _buildMinimalTabPill(
+                      label: 'Per Mapel',
+                      isSelected: isSubjectTab,
+                      color: _accentBlue,
+                      onTap: () => _showSubjectAttendanceTab.value = true,
+                    ),
+                    const SizedBox(width: 6),
+                    _buildMinimalTabPill(
+                      label: 'Absensi Sekolah',
+                      isSelected: !isSubjectTab,
+                      color: _emeraldSoft,
+                      onTap: () => _showSubjectAttendanceTab.value = false,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+
+            // Donut Pie Chart Minimalis + Counter
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: theme.scaffoldBackgroundColor.withOpacity(0.45),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: theme.dividerColor.withOpacity(0.05)),
+              ),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 62,
+                    height: 62,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        PieChart(
+                          PieChartData(
+                            sectionsSpace: 2,
+                            centerSpaceRadius: 19,
+                            sections: pieSections,
+                          ),
+                        ),
+                        Text(
+                          '${rate.toStringAsFixed(0)}%',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            color: _getScoreColor(rate),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        _buildMiniCounterCol(
+                          theme,
+                          'Hadir',
+                          pres.toString(),
+                          _emeraldSoft,
+                        ),
+                        if (!isSubjectTab)
+                          _buildMiniCounterCol(
+                            theme,
+                            'Terlambat',
+                            secondMetric.toString(),
+                            _amberSoft,
+                          ),
+                        _buildMiniCounterCol(
+                          theme,
+                          'Sakit/Izin',
+                          (isSubjectTab ? secondMetric : thirdMetric).toString(),
+                          _accentBlue,
+                        ),
+                        _buildMiniCounterCol(
+                          theme,
+                          'Alpha',
+                          abs.toString(),
+                          _roseSoft,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+
+            // Daftar Rincian (Per Mapel beserta Tanggal Tidak Hadir vs Hari Tidak Hadir Sekolah)
+            Expanded(
+              child: isSubjectTab
+                  ? (subjList.isEmpty
+                        ? Center(
+                            child: Text(
+                              'Belum ada data kehadiran mata pelajaran.',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: theme.disabledColor,
+                              ),
+                            ),
+                          )
+                        : ListView.separated(
+                            physics: const BouncingScrollPhysics(),
+                            itemCount: subjList.length,
+                            separatorBuilder: (_, __) => const SizedBox(height: 7),
+                            itemBuilder: (_, idx) {
+                              final item = subjList[idx];
+                              final pct = item.attendancePercentage;
+                              final c = _getScoreColor(pct);
+
+                              return Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 11,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: theme.scaffoldBackgroundColor.withOpacity(0.4),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: item.absentCount > 0 ? _roseSoft.withOpacity(0.22) : theme.dividerColor.withOpacity(0.06),
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            item.subjectName,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          '${pct.toStringAsFixed(0)}%',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                            color: c,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 4),
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(2),
+                                      child: LinearProgressIndicator(
+                                        value: (pct / 100.0).clamp(0.0, 1.0),
+                                        minHeight: 3.5,
+                                        backgroundColor: theme.dividerColor.withOpacity(0.08),
+                                        valueColor: AlwaysStoppedAnimation<Color>(c),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(
+                                          '${item.totalSessions} Sesi Pertemuan',
+                                          style: TextStyle(
+                                            fontSize: 9.5,
+                                            color: theme.disabledColor,
+                                          ),
+                                        ),
+                                        Text(
+                                          'Hadir ${item.presentCount} • S/I ${item.sickCount + item.permissionCount} • Alpha ${item.absentCount}',
+                                          style: TextStyle(
+                                            fontSize: 9.5,
+                                            color: theme.disabledColor,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    if (item.absenceRecords.isNotEmpty) ...[
+                                      const SizedBox(height: 5),
+                                      Wrap(
+                                        spacing: 5,
+                                        runSpacing: 4,
+                                        children: item.absenceRecords.take(3).map((absRec) {
+                                          final ac = _getStatusColor(
+                                            absRec.status,
+                                          );
+                                          return Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 6,
+                                              vertical: 1.5,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: ac.withOpacity(0.1),
+                                              borderRadius: BorderRadius.circular(4),
+                                            ),
+                                            child: Text(
+                                              '${_getStatusIndoLabel(absRec.status)}: ${DateFormat('EEE, dd MMM').format(absRec.date)}',
+                                              style: TextStyle(
+                                                fontSize: 8.5,
+                                                fontWeight: FontWeight.w500,
+                                                color: ac,
+                                              ),
+                                            ),
+                                          );
+                                        }).toList(),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              );
+                            },
+                          ))
+                  : (schoolNonPresent.isEmpty
+                        ? Center(
+                            child: Text(
+                              'Anda selalu hadir tepat waktu di sekolah bulan ini.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: theme.disabledColor,
+                              ),
+                            ),
+                          )
+                        : ListView.separated(
+                            physics: const BouncingScrollPhysics(),
+                            itemCount: schoolNonPresent.length,
+                            separatorBuilder: (_, __) => const SizedBox(height: 6),
+                            itemBuilder: (_, idx) {
+                              final item = schoolNonPresent[idx];
+                              final c = _getStatusColor(item.status);
+                              final inStr = item.checkInTime != null ? ' • Masuk ${DateFormat('HH:mm').format(item.checkInTime!)}' : '';
+                              final noteStr = (item.note ?? '').isNotEmpty ? ' (${item.note})' : '';
+
+                              return Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 11,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: theme.scaffoldBackgroundColor.withOpacity(0.4),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: theme.dividerColor.withOpacity(0.06),
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        '${DateFormat('EEEE, dd MMM yyyy').format(item.date)}$inStr$noteStr',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w400,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: c.withOpacity(0.1),
+                                        borderRadius: BorderRadius.circular(5),
+                                      ),
+                                      child: Text(
+                                        _getStatusIndoLabel(item.status),
+                                        style: TextStyle(
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.w500,
+                                          color: c,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          )),
+            ),
+          ],
+        );
+      }),
+    );
+  }
+
+  Widget _buildMiniCounterCol(
+    ThemeData theme,
+    String label,
+    String value,
+    Color color,
+  ) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w500,
+            color: theme.colorScheme.onSurface,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 5.5,
+              height: 5.5,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: TextStyle(fontSize: 9.5, color: theme.disabledColor),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  // ===========================================================================
+  // 🔹 6. RINGKASAN PERFORMA AKADEMIK (CLEAN MINIMALIST)
+  // ===========================================================================
   Widget _buildPerformanceSection() {
+    final theme = Theme.of(context);
     return Container(
       decoration: _cardDecoration(context),
       padding: const EdgeInsets.all(16),
@@ -611,21 +1717,34 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                AppHelper.translate("performance_overview"),
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
+              Expanded(
+                child: Text(
+                  AppHelper.translate("performance_overview"),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
               ),
-              Icon(EvaIcons.barChart2Outline, color: Theme.of(context).primaryColor, size: 16),
+              Icon(
+                EvaIcons.barChart2Outline,
+                color: theme.primaryColor,
+                size: 15,
+              ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           Expanded(
             child: Obx(() {
               final metrics = controller.performanceMetrics;
-              final attendance = metrics['Attendance'] ?? 0.0;
-              final quiz = metrics['Quiz'] ?? 0.0;
-              final task = metrics['Task'] ?? 0.0;
+              final attendance = metrics['Attendance'] ?? 100.0;
+              final quiz = metrics['Quiz'] ?? 100.0;
+              final task = metrics['Task'] ?? 100.0;
               final double overallScore = (attendance + quiz + task) / 3;
+              final Color scoreColor = _getScoreColor(overallScore);
 
               return Row(
                 children: [
@@ -635,40 +1754,62 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         SizedBox(
-                          height: 100,
-                          width: 100,
+                          height: 88,
+                          width: 88,
                           child: Stack(
+                            alignment: Alignment.center,
                             children: [
-                              Center(child: SizedBox(height: 100, width: 100, child: LoadingAnimationWidget())),
-                              Center(
-                                child: SizedBox(
-                                  height: 100,
-                                  width: 100,
-                                  child: CircularProgressIndicator(value: overallScore / 100, strokeWidth: 8, strokeCap: StrokeCap.round, color: _getScoreColor(overallScore)),
+                              SizedBox(
+                                height: 82,
+                                width: 82,
+                                child: CircularProgressIndicator(
+                                  value: (overallScore / 100).clamp(0.0, 1.0),
+                                  strokeWidth: 6.5,
+                                  backgroundColor: theme.dividerColor.withOpacity(0.08),
+                                  strokeCap: StrokeCap.round,
+                                  color: scoreColor,
                                 ),
                               ),
-                              Center(
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Text(
-                                      overallScore.toStringAsFixed(0),
-                                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: _getScoreColor(overallScore)),
+                              Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    '${overallScore.toStringAsFixed(0)}%',
+                                    style: TextStyle(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w600,
+                                      color: scoreColor,
                                     ),
-                                    Text(AppHelper.translate("avg"), style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor)),
-                                  ],
-                                ),
+                                  ),
+                                  Text(
+                                    AppHelper.translate("avg"),
+                                    style: TextStyle(
+                                      fontSize: 9,
+                                      color: theme.disabledColor,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 10),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(color: _getScoreColor(overallScore).withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: scoreColor.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
                           child: Text(
                             _getScoreLabel(overallScore),
-                            style: TextStyle(color: _getScoreColor(overallScore), fontWeight: FontWeight.w600, fontSize: 10),
+                            style: TextStyle(
+                              color: scoreColor,
+                              fontWeight: FontWeight.w500,
+                              fontSize: 9.5,
+                            ),
                           ),
                         ),
                       ],
@@ -680,11 +1821,26 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        _buildMetricRow("Attendance", attendance, EvaIcons.personOutline, const Color(0xFF6C91F2)),
+                        _buildMetricRow(
+                          "Kehadiran Kelas",
+                          attendance,
+                          EvaIcons.personOutline,
+                          _accentBlue,
+                        ),
                         const SizedBox(height: 12),
-                        _buildMetricRow("Quizzes", quiz, EvaIcons.questionMarkCircleOutline, const Color(0xFFF9AC53)),
+                        _buildMetricRow(
+                          "Nilai Kuis",
+                          quiz,
+                          EvaIcons.questionMarkCircleOutline,
+                          _amberSoft,
+                        ),
                         const SizedBox(height: 12),
-                        _buildMetricRow("Tasks", task, EvaIcons.edit2Outline, const Color(0xFFA17AF2)),
+                        _buildMetricRow(
+                          "Nilai Tugas",
+                          task,
+                          EvaIcons.edit2Outline,
+                          _accentPurple,
+                        ),
                       ],
                     ),
                   ),
@@ -697,317 +1853,60 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     );
   }
 
-  Widget _buildMetricRow(String label, double value, IconData icon, Color color) {
+  Widget _buildMetricRow(
+    String label,
+    double value,
+    IconData icon,
+    Color color,
+  ) {
+    final theme = Theme.of(context);
     return Column(
       children: [
         Row(
           children: [
-            Icon(icon, size: 14, color: Theme.of(context).disabledColor),
+            Icon(icon, size: 13, color: theme.disabledColor),
             const SizedBox(width: 6),
             Expanded(
               child: Text(
                 label,
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w400,
+                  color: theme.colorScheme.onSurface,
+                ),
               ),
             ),
             Text(
-              "${value.toStringAsFixed(1)}%",
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: color),
+              "${value.toStringAsFixed(0)}%",
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
             ),
           ],
         ),
-        const SizedBox(height: 6),
-        LinearProgressIndicator(value: value / 100, backgroundColor: color.withOpacity(0.1), color: color, minHeight: 4, borderRadius: BorderRadius.circular(2)),
+        const SizedBox(height: 5),
+        LinearProgressIndicator(
+          value: (value / 100).clamp(0.0, 1.0),
+          backgroundColor: color.withOpacity(0.08),
+          color: color,
+          minHeight: 4,
+          borderRadius: BorderRadius.circular(2),
+        ),
       ],
     );
   }
 
-  Color _getScoreColor(double score) {
-    if (score >= 85) return const Color(0xFF51C790);
-    if (score >= 70) return const Color(0xFF6C91F2);
-    if (score >= 50) return const Color(0xFFF9AC53);
-    return const Color(0xFFFF7E84);
-  }
-
-  String _getScoreLabel(double score) {
-    if (score >= 90) return "Excellent";
-    if (score >= 80) return "Very Good";
-    if (score >= 70) return "Good";
-    if (score >= 50) return "Average";
-    return "At Risk";
-  }
-
-  Widget _buildActiveActivitiesSection() {
-    return Container(
-      decoration: _cardDecoration(context),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                AppHelper.translate("my_due_work"),
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
-              ),
-              Icon(EvaIcons.listOutline, color: Theme.of(context).primaryColor, size: 16),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Expanded(
-            child: Obx(() {
-              if (controller.isLoading.value && controller.activeActivities.isEmpty) {
-                return const Center(child: LoadingAnimationWidget());
-              }
-              if (controller.activeActivities.isEmpty) {
-                return Center(
-                  child: Text("You're all caught up! No due tasks.", style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12)),
-                );
-              }
-              return ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: controller.activeActivities.length,
-                separatorBuilder: (c, i) => const SizedBox(width: 16),
-                itemBuilder: (context, index) {
-                  return _buildActivityInsightCard(controller.activeActivities[index]);
-                },
-              );
-            }),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildActivityInsightCard(StudentActivityInsight activity) {
-    final isQuiz = activity.type == ActivityType.quiz;
-    final Color typeColor = isQuiz ? const Color(0xFFA17AF2) : const Color(0xFF6C91F2);
-    final IconData typeIcon = isQuiz ? EvaIcons.questionMarkCircleOutline : EvaIcons.clipboardOutline;
-
-    Color statusColor = Theme.of(context).disabledColor;
-    String statusText = 'Due ${DateFormat('MMM dd').format(activity.dueDate)}';
-
-    if (activity.status == ActivityDueStatus.dueToday) {
-      statusColor = const Color(0xFFFF7E84);
-      statusText = 'Due Today, ${DateFormat.Hm().format(activity.dueDate)}';
-    } else if (activity.status == ActivityDueStatus.nearDue) {
-      statusColor = const Color(0xFFF9AC53);
-    }
-
-    return InkWell(
-      onTap: () => context.push('${AppUrl.classroom}/${activity.classroomId}/study-program/${activity.studyProgramId}?activity=${activity.activityId}'),
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        width: 280,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.04), width: 1),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: typeColor.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(typeIcon, color: typeColor, size: 16),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        Activity.activityTypeString(activity.type)?.toUpperCase() ?? 'ACTIVITY',
-                        style: TextStyle(color: typeColor, fontSize: 9, fontWeight: FontWeight.w600, letterSpacing: 0.5),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        statusText,
-                        style: TextStyle(color: statusColor, fontWeight: FontWeight.w500, fontSize: 10),
-                      ),
-                    ],
-                  ),
-                ),
-                if (activity.status == ActivityDueStatus.dueToday)
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFFFF7E84)),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Text(
-              activity.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface),
-            ),
-            const Spacer(),
-            Row(
-              children: [
-                Icon(EvaIcons.bookOpenOutline, size: 12, color: Theme.of(context).disabledColor),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Obx(
-                    () => Text(
-                      activity.subjectName.value,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Obx(() {
-              final isLoadingStatus = !activity.isStatusLoaded;
-              final status = activity.submissionStatus.value;
-
-              Color statusBadgeColor = Theme.of(context).dividerColor.withOpacity(0.05);
-              Color statusTextColor = Theme.of(context).disabledColor;
-              String statusLabel = "Checking...";
-              IconData statusIcon = EvaIcons.loaderOutline;
-
-              if (!isLoadingStatus) {
-                if (status == StudentSubmissionStatus.submitted) {
-                  statusBadgeColor = const Color(0xFF51C790).withOpacity(0.1);
-                  statusTextColor = const Color(0xFF51C790);
-                  statusLabel = "Submitted";
-                  statusIcon = EvaIcons.checkmarkCircle2;
-                } else if (status == StudentSubmissionStatus.pending) {
-                  statusBadgeColor = const Color(0xFFF9AC53).withOpacity(0.1);
-                  statusTextColor = const Color(0xFFF9AC53);
-                  statusLabel = "Pending";
-                  statusIcon = EvaIcons.alertTriangleOutline;
-                }
-              }
-
-              return Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(color: statusBadgeColor, borderRadius: BorderRadius.circular(6)),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (isLoadingStatus) const SizedBox(width: 10, height: 10, child: LoadingAnimationWidget()) else Icon(statusIcon, size: 10, color: statusTextColor),
-                    const SizedBox(width: 6),
-                    Text(
-                      statusLabel.toUpperCase(),
-                      style: TextStyle(color: statusTextColor, fontSize: 9, fontWeight: FontWeight.w600),
-                    ),
-                  ],
-                ),
-              );
-            }),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAttendanceSection() {
-    return Container(
-      decoration: _cardDecoration(context),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                AppHelper.translate("monthly_attendance"),
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
-              ),
-              InkWell(
-                onTap: () => _showAttendanceDateFilter(context),
-                borderRadius: BorderRadius.circular(6),
-                child: Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.05), borderRadius: BorderRadius.circular(6)),
-                  child: Icon(EvaIcons.options2Outline, color: Theme.of(context).primaryColor, size: 14),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Obx(() => Text("${DateFormat('MMM yyyy').format(controller.selectedAttendanceRange.value.start)} - ${DateFormat('MMM yyyy').format(controller.selectedAttendanceRange.value.end)}", style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor))),
-          const SizedBox(height: 16),
-          Expanded(child: _AttendanceLineChart(controller: controller)),
-          const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              _ChartLegend(color: const Color(0xFF51C790), text: "Present"),
-              const SizedBox(width: 12),
-              _ChartLegend(color: const Color(0xFFFF7E84), text: "Absent"),
-              const SizedBox(width: 12),
-              _ChartLegend(color: const Color(0xFFF9AC53), text: "Sick"),
-              const SizedBox(width: 12),
-              _ChartLegend(color: const Color(0xFF6C91F2), text: "Permit"),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showAttendanceDateFilter(BuildContext context) async {
-    final initialStart = controller.selectedAttendanceRange.value.start;
-    final initialEnd = controller.selectedAttendanceRange.value.end;
-
-    drp.DateRange? pickedRange = await drp.showDateRangePickerModalDialog(
-      context: context,
-      footerBuilder: ({selectedDateRange}) {
-        return Row(
-          children: [
-            TextButton(onPressed: () => Navigator.of(context, rootNavigator: true).pop(), child: Text(AppHelper.translate("close_en"))),
-            TextButton(
-              onPressed: () {
-                if (selectedDateRange != null) {
-                  controller.updateAttendanceFilter(DateTimeRange(start: selectedDateRange.start, end: selectedDateRange.end));
-                }
-                Navigator.of(context, rootNavigator: true).pop();
-              },
-              child: Text(AppHelper.translate("confirm")),
-            ),
-          ],
-        );
-      },
-      builder: (context, onDateRangeChanged) => drp.DateRangePickerWidget(
-        doubleMonth: ResponsiveBuilder.isDesktop(context),
-        initialDateRange: drp.DateRange(initialStart, initialEnd),
-        onDateRangeChanged: onDateRangeChanged,
-        quickDateRanges: !ResponsiveBuilder.isDesktop(context)
-            ? []
-            : [
-                drp.QuickDateRange(dateRange: null, label: "All Time (Remove Filter)"),
-                drp.QuickDateRange(
-                  label: 'Last 7 days',
-                  dateRange: drp.DateRange(_trueSchoolTime.subtract(const Duration(days: 7)), _trueSchoolTime),
-                ),
-                drp.QuickDateRange(
-                  label: 'Last 30 days',
-                  dateRange: drp.DateRange(_trueSchoolTime.subtract(const Duration(days: 30)), _trueSchoolTime),
-                ),
-              ],
-        maximumDateRangeLength: 365,
-      ),
-    );
-  }
-
+  // ===========================================================================
+  // 🔹 7. JADWAL PELAJARAN HARIAN (TIMELINE MINIMALIS)
+  // ===========================================================================
   Widget _buildTimelineSection() {
+    final theme = Theme.of(context);
+    final isMobile = ResponsiveBuilder.isMobile(context);
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: _cardDecoration(context),
@@ -1015,56 +1914,120 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Obx(() {
-            final dateString = DateFormat('EEE, dd MMM yyyy').format(controller.selectedDate.value);
+            final dateString = DateFormat(
+              isMobile ? 'dd MMM yy' : 'EEE, dd MMM yyyy',
+            ).format(controller.selectedDate.value);
             return Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  AppHelper.translate('my_schedule').toTitleCase(),
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
-                ),
-                InkWell(
-                  onTap: () => _pickDate(context),
-                  borderRadius: BorderRadius.circular(6),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.08), borderRadius: BorderRadius.circular(6)),
-                    child: Row(
-                      children: [
-                        Icon(EvaIcons.calendarOutline, size: 12, color: Theme.of(context).primaryColor),
-                        const SizedBox(width: 4),
-                        Text(
-                          dateString,
-                          style: TextStyle(fontSize: 10, color: Theme.of(context).primaryColor, fontWeight: FontWeight.w500),
-                        ),
-                      ],
+                Expanded(
+                  child: Text(
+                    AppHelper.translate('my_schedule').toTitleCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                      color: theme.colorScheme.onSurface,
                     ),
                   ),
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    InkWell(
+                      onTap: () => controller.stepSelectedDate(-1),
+                      borderRadius: BorderRadius.circular(6),
+                      child: Padding(
+                        padding: const EdgeInsets.all(3),
+                        child: Icon(
+                          EvaIcons.chevronLeftOutline,
+                          size: 16,
+                          color: theme.disabledColor,
+                        ),
+                      ),
+                    ),
+                    InkWell(
+                      onTap: () => _pickDate(context),
+                      borderRadius: BorderRadius.circular(6),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _accentBlue.withOpacity(0.08),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              EvaIcons.calendarOutline,
+                              size: 11,
+                              color: _accentBlue,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              dateString,
+                              style: const TextStyle(
+                                fontSize: 10,
+                                color: _accentBlue,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    InkWell(
+                      onTap: () => controller.stepSelectedDate(1),
+                      borderRadius: BorderRadius.circular(6),
+                      child: Padding(
+                        padding: const EdgeInsets.all(3),
+                        child: Icon(
+                          EvaIcons.chevronRightOutline,
+                          size: 16,
+                          color: theme.disabledColor,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             );
           }),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           Expanded(
             child: Obx(() {
               if ((controller.isLoading.value && controller.scheduleSlots.isEmpty) || controller.updatingDate.value) {
-                return const LoadingAnimationWidget();
+                return const Center(child: LoadingAnimationWidget());
               }
               if (controller.scheduleSlots.isEmpty) {
                 return Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Symbols.event_busy_rounded, size: 42, color: Theme.of(context).disabledColor.withOpacity(0.3)),
-                      const SizedBox(height: 10),
-                      Text(AppHelper.translate("no_classes_scheduled"), style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 11)),
+                      Icon(
+                        Symbols.event_busy_rounded,
+                        size: 38,
+                        color: theme.disabledColor.withOpacity(0.3),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        AppHelper.translate("no_classes_scheduled"),
+                        style: TextStyle(
+                          color: theme.disabledColor,
+                          fontSize: 11,
+                        ),
+                      ),
                     ],
                   ),
                 );
               }
               return ListView.builder(
-                padding: const EdgeInsets.only(top: 5, bottom: 20),
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.only(top: 4, bottom: 12),
                 itemCount: controller.scheduleSlots.length,
                 itemBuilder: (context, index) {
                   final slot = controller.scheduleSlots[index];
@@ -1092,6 +2055,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   }
 
   Widget _buildTimelineItem(StudentScheduleSlotData slot, bool isLast) {
+    final theme = Theme.of(context);
     Color accentColor;
     Color badgeBgColor;
     Color badgeTextColor;
@@ -1099,56 +2063,56 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     IconData statusIcon;
 
     if (slot.status == ScheduleStatus.inProgress) {
-      accentColor = const Color(0xFF6C91F2);
-      badgeBgColor = const Color(0xFF6C91F2).withOpacity(0.1);
-      badgeTextColor = const Color(0xFF6C91F2);
-      statusText = "IN CLASS";
+      accentColor = _accentBlue;
+      badgeBgColor = _accentBlue.withOpacity(0.1);
+      badgeTextColor = _accentBlue;
+      statusText = "Sedang Berlangsung";
       statusIcon = EvaIcons.radioButtonOn;
     } else if (slot.status == ScheduleStatus.passed) {
-      accentColor = Theme.of(context).disabledColor;
-      badgeBgColor = Theme.of(context).dividerColor.withOpacity(0.05);
-      badgeTextColor = Theme.of(context).disabledColor;
-      statusText = "Completed";
+      accentColor = theme.disabledColor;
+      badgeBgColor = theme.dividerColor.withOpacity(0.06);
+      badgeTextColor = theme.disabledColor;
+      statusText = "Selesai";
       statusIcon = EvaIcons.checkmarkCircle2;
     } else {
-      accentColor = Theme.of(context).disabledColor.withOpacity(0.5);
-      badgeBgColor = Theme.of(context).scaffoldBackgroundColor;
-      badgeTextColor = Theme.of(context).disabledColor;
-      statusText = "Upcoming";
+      accentColor = theme.disabledColor.withOpacity(0.45);
+      badgeBgColor = theme.scaffoldBackgroundColor;
+      badgeTextColor = theme.disabledColor;
+      statusText = "Akan Datang";
       statusIcon = EvaIcons.clockOutline;
     }
 
-    if (slot.isAttendanceTaken && slot.status == ScheduleStatus.passed) {
+    if (slot.isAttendanceTaken) {
       final status = slot.attendanceStatus?.toLowerCase() ?? 'unknown';
 
       if (status == 'present') {
-        badgeBgColor = const Color(0xFF51C790).withOpacity(0.1);
-        badgeTextColor = const Color(0xFF51C790);
-        statusText = "Present";
+        badgeBgColor = _emeraldSoft.withOpacity(0.1);
+        badgeTextColor = _emeraldSoft;
+        statusText = "Hadir";
         statusIcon = EvaIcons.checkmarkCircle2;
-        accentColor = const Color(0xFF51C790);
+        accentColor = _emeraldSoft;
       } else if (status == 'absent') {
-        badgeBgColor = const Color(0xFFFF7E84).withOpacity(0.1);
-        badgeTextColor = const Color(0xFFFF7E84);
-        statusText = "Absent";
+        badgeBgColor = _roseSoft.withOpacity(0.1);
+        badgeTextColor = _roseSoft;
+        statusText = "Alpha";
         statusIcon = EvaIcons.closeCircleOutline;
-        accentColor = const Color(0xFFFF7E84);
+        accentColor = _roseSoft;
       } else if (status == 'sick') {
-        badgeBgColor = const Color(0xFFF9AC53).withOpacity(0.1);
-        badgeTextColor = const Color(0xFFF9AC53);
-        statusText = "Sick";
+        badgeBgColor = _amberSoft.withOpacity(0.1);
+        badgeTextColor = _amberSoft;
+        statusText = "Sakit";
         statusIcon = Icons.sick_outlined;
-        accentColor = const Color(0xFFF9AC53);
+        accentColor = _amberSoft;
       } else if (status == 'permit' || status == 'permission') {
-        badgeBgColor = const Color(0xFF6C91F2).withOpacity(0.1);
-        badgeTextColor = const Color(0xFF6C91F2);
-        statusText = "Permission";
+        badgeBgColor = _accentBlue.withOpacity(0.1);
+        badgeTextColor = _accentBlue;
+        statusText = "Izin";
         statusIcon = Icons.assignment_ind_outlined;
-        accentColor = const Color(0xFF6C91F2);
+        accentColor = _accentBlue;
       }
     }
 
-    final double cardOpacity = (slot.status == ScheduleStatus.passed) ? 0.6 : 1.0;
+    final double cardOpacity = (slot.status == ScheduleStatus.passed) ? 0.72 : 1.0;
 
     return IntrinsicHeight(
       child: Opacity(
@@ -1157,47 +2121,64 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(
-              width: 60,
+              width: 54,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
                     slot.timeRange.startTime.format(context),
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: slot.status == ScheduleStatus.inProgress ? accentColor : Theme.of(context).colorScheme.onSurface),
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w500,
+                      color: slot.status == ScheduleStatus.inProgress ? accentColor : theme.colorScheme.onSurface,
+                    ),
                   ),
-                  Text(slot.timeRange.endTime.format(context), style: TextStyle(fontSize: 9, color: Theme.of(context).disabledColor)),
+                  Text(
+                    slot.timeRange.endTime.format(context),
+                    style: TextStyle(fontSize: 9, color: theme.disabledColor),
+                  ),
                 ],
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
             Column(
               children: [
                 Container(
                   margin: const EdgeInsets.only(top: 2),
-                  width: 12,
-                  height: 12,
+                  width: 10,
+                  height: 10,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: Theme.of(context).cardColor,
-                    border: Border.all(color: slot.status == ScheduleStatus.inProgress ? accentColor : Theme.of(context).dividerColor.withOpacity(0.2), width: slot.status == ScheduleStatus.inProgress ? 3 : 2),
+                    color: theme.cardColor,
+                    border: Border.all(
+                      color: slot.status == ScheduleStatus.inProgress ? accentColor : theme.dividerColor.withOpacity(0.25),
+                      width: slot.status == ScheduleStatus.inProgress ? 2.5 : 1.5,
+                    ),
                   ),
                 ),
                 if (!isLast)
                   Expanded(
-                    child: Container(width: 1, color: Theme.of(context).dividerColor.withOpacity(0.1), margin: const EdgeInsets.symmetric(vertical: 4)),
+                    child: Container(
+                      width: 1,
+                      color: theme.dividerColor.withOpacity(0.1),
+                      margin: const EdgeInsets.symmetric(vertical: 4),
+                    ),
                   ),
               ],
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.only(bottom: 20.0),
+                padding: const EdgeInsets.only(bottom: 12.0),
                 child: Container(
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
-                    color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5),
+                    color: theme.scaffoldBackgroundColor.withOpacity(0.45),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.04), width: 1),
+                    border: Border.all(
+                      color: theme.dividerColor.withOpacity(0.08),
+                      width: 1,
+                    ),
                   ),
                   child: IntrinsicHeight(
                     child: Row(
@@ -1205,31 +2186,84 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                         Container(width: 3, color: accentColor),
                         Expanded(
                           child: Padding(
-                            padding: const EdgeInsets.all(12),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Text(
-                                  slot.subjectName,
-                                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Theme.of(context).colorScheme.onSurface),
-                                ),
-                                const SizedBox(height: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                  decoration: BoxDecoration(color: badgeBgColor, borderRadius: BorderRadius.circular(6)),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(statusIcon, size: 10, color: badgeTextColor),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        statusText.toTitleCase(),
-                                        style: TextStyle(color: badgeTextColor, fontSize: 9, fontWeight: FontWeight.w500),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        slot.subjectName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w500,
+                                          fontSize: 12,
+                                          color: theme.colorScheme.onSurface,
+                                        ),
                                       ),
-                                    ],
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2.5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: badgeBgColor,
+                                        borderRadius: BorderRadius.circular(5),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            statusIcon,
+                                            size: 9.5,
+                                            color: badgeTextColor,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            statusText,
+                                            style: TextStyle(
+                                              color: badgeTextColor,
+                                              fontSize: 8.5,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  'Jam ke-${slot.slotNumber} • ${slot.classroomName}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    color: theme.disabledColor,
                                   ),
                                 ),
+                                if ((slot.note ?? '').isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Catatan: ${slot.note}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 9,
+                                      fontStyle: FontStyle.italic,
+                                      color: theme.colorScheme.onSurface.withOpacity(0.75),
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                           ),
@@ -1247,6 +2281,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   }
 
   Widget _buildCalendarSection() {
+    final theme = Theme.of(context);
     return Container(
       decoration: _cardDecoration(context),
       padding: const EdgeInsets.all(16),
@@ -1255,30 +2290,45 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 AppHelper.translate("academic_calendar"),
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w500,
+                  color: theme.colorScheme.onSurface,
+                ),
               ),
-              Icon(EvaIcons.calendarOutline, color: Theme.of(context).primaryColor, size: 16),
+              Icon(
+                EvaIcons.calendarOutline,
+                color: theme.primaryColor,
+                size: 15,
+              ),
             ],
           ),
-          const SizedBox(height: 16),
-          CalendarComponent(),
+          const SizedBox(height: 14),
+          const CalendarComponent(),
         ],
       ),
     );
   }
 
-  // --- STYLING HELPERS ---
   BoxDecoration _cardDecoration(BuildContext context) {
     final theme = Theme.of(context);
     return BoxDecoration(
       color: theme.cardColor,
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: theme.dividerColor.withOpacity(0.1), width: 1.0),
-      boxShadow: [BoxShadow(color: theme.shadowColor.withOpacity(0.015), blurRadius: 12, offset: const Offset(0, 4))],
+      border: Border.all(
+        color: theme.dividerColor.withOpacity(0.08),
+        width: 1.0,
+      ),
+      boxShadow: [
+        BoxShadow(
+          color: theme.shadowColor.withOpacity(0.015),
+          blurRadius: 12,
+          offset: const Offset(0, 4),
+        ),
+      ],
     );
   }
 }
@@ -1286,132 +2336,10 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
 class _StatData {
   final String title;
   final String value;
+  final String subtitle;
   final IconData icon;
   final Color color;
-  _StatData(this.title, this.value, this.icon, this.color);
-}
-
-class _ChartLegend extends StatelessWidget {
-  final Color color;
-  final String text;
-  const _ChartLegend({required this.color, required this.text});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 6,
-          height: 6,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 4),
-        Text(text, style: TextStyle(fontSize: 9, color: Theme.of(context).disabledColor)),
-      ],
-    );
-  }
-}
-
-class _AttendanceLineChart extends StatelessWidget {
-  final StudentDashboardController controller;
-  const _AttendanceLineChart({required this.controller});
-
-  @override
-  Widget build(BuildContext context) {
-    return Obx(() {
-      final statsMap = controller.filteredAttendanceStats;
-      final sortedKeys = statsMap.keys.toList()..sort((a, b) => a.compareTo(b));
-
-      if (sortedKeys.isEmpty)
-        return Center(
-          child: Text(AppHelper.translate("no_data_range"), style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 11)),
-        );
-
-      return LineChart(
-        LineChartData(
-          gridData: FlGridData(
-            show: true,
-            drawVerticalLine: false,
-            getDrawingHorizontalLine: (value) => FlLine(color: Theme.of(context).dividerColor.withOpacity(0.05), strokeWidth: 1, dashArray: [4, 4]),
-          ),
-          titlesData: FlTitlesData(
-            bottomTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                reservedSize: 26,
-                interval: 1,
-                getTitlesWidget: (value, meta) {
-                  final index = value.toInt();
-                  if (index >= 0 && index < sortedKeys.length) {
-                    final date = sortedKeys[index];
-                    if (sortedKeys.length > 10 && index % 2 != 0) return const SizedBox.shrink();
-                    return SideTitleWidget(
-                      meta: meta,
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 6.0),
-                        child: Text(
-                          DateFormat('MMM\nyy').format(date),
-                          style: TextStyle(fontSize: 9, color: Theme.of(context).disabledColor),
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    );
-                  }
-                  return const SizedBox.shrink();
-                },
-              ),
-            ),
-            leftTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                getTitlesWidget: (value, meta) {
-                  if (value % 1 == 0)
-                    return SideTitleWidget(
-                      meta: meta,
-                      child: Text(value.toInt().toString(), style: TextStyle(fontSize: 9, color: Theme.of(context).disabledColor)),
-                    );
-                  return const SizedBox.shrink();
-                },
-                reservedSize: 28,
-                interval: 1,
-              ),
-            ),
-            topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-            rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-          ),
-          borderData: FlBorderData(show: false),
-          lineBarsData: [
-            _buildLine(sortedKeys, statsMap, 'present', const Color(0xFF51C790)),
-            _buildLine(sortedKeys, statsMap, 'absent', const Color(0xFFFF7E84)),
-            _buildLine(sortedKeys, statsMap, 'sick', const Color(0xFFF9AC53)),
-            _buildLine(sortedKeys, statsMap, 'permission', const Color(0xFF6C91F2)),
-          ],
-          minX: 0,
-          maxX: (sortedKeys.length - 1).toDouble(),
-          minY: 0,
-        ),
-      );
-    });
-  }
-
-  LineChartBarData _buildLine(List<DateTime> sortedKeys, Map<DateTime, Map<String, int>> stats, String statusKey, Color color) {
-    final List<FlSpot> spots = [];
-    for (int i = 0; i < sortedKeys.length; i++) {
-      final key = sortedKeys[i];
-      double count = 0;
-      if (stats.containsKey(key) && stats[key]!.containsKey(statusKey)) count = stats[key]![statusKey]!.toDouble();
-      spots.add(FlSpot(i.toDouble(), count));
-    }
-    return LineChartBarData(
-      spots: spots,
-      isCurved: true,
-      color: color,
-      barWidth: 2,
-      isStrokeCapRound: true,
-      dotData: const FlDotData(show: false),
-      belowBarData: BarAreaData(show: true, color: color.withOpacity(0.1)),
-    );
-  }
+  _StatData(this.title, this.value, this.subtitle, this.icon, this.color);
 }
 
 class QuickMenuItem {
@@ -1420,14 +2348,24 @@ class QuickMenuItem {
   final IconData icon;
   final Color color;
   final String route;
-  QuickMenuItem({required this.id, required this.translationKey, required this.icon, required this.color, required this.route});
+  QuickMenuItem({
+    required this.id,
+    required this.translationKey,
+    required this.icon,
+    required this.color,
+    required this.route,
+  });
 }
 
 class _MoreMenuSheet extends StatefulWidget {
   final List<QuickMenuItem> menus;
   final Function(int, int) onReorder;
   final Function(String) onMenuTap;
-  const _MoreMenuSheet({required this.menus, required this.onReorder, required this.onMenuTap});
+  const _MoreMenuSheet({
+    required this.menus,
+    required this.onReorder,
+    required this.onMenuTap,
+  });
 
   @override
   State<_MoreMenuSheet> createState() => _MoreMenuSheetState();
@@ -1447,8 +2385,8 @@ class _MoreMenuSheetState extends State<_MoreMenuSheet> {
   Widget build(BuildContext context) {
     int limit = ResponsiveBuilder.isDesktop(context) ? 11 : (ResponsiveBuilder.isTablet(context) ? 7 : 5);
     return Container(
-      height: MediaQuery.of(context).size.height * 0.75,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      height: MediaQuery.of(context).size.height * 0.72,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1457,13 +2395,25 @@ class _MoreMenuSheetState extends State<_MoreMenuSheet> {
             children: [
               Text(
                 AppHelper.translate("all_menus"),
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface),
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
               ),
               TextButton.icon(
                 onPressed: () => setState(() => isEditing = !isEditing),
-                icon: Icon(isEditing ? EvaIcons.checkmark : EvaIcons.editOutline, size: 14),
-                label: Text(isEditing ? "Done" : "Edit", style: const TextStyle(fontWeight: FontWeight.w500)),
-                style: TextButton.styleFrom(foregroundColor: isEditing ? Colors.green : Theme.of(context).primaryColor),
+                icon: Icon(
+                  isEditing ? EvaIcons.checkmark : EvaIcons.editOutline,
+                  size: 14,
+                ),
+                label: Text(
+                  isEditing ? "Done" : "Edit",
+                  style: const TextStyle(fontWeight: FontWeight.w500),
+                ),
+                style: TextButton.styleFrom(
+                  foregroundColor: isEditing ? const Color(0xFF51C790) : Theme.of(context).primaryColor,
+                ),
               ),
             ],
           ),
@@ -1471,12 +2421,24 @@ class _MoreMenuSheetState extends State<_MoreMenuSheet> {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
-                AppHelper.translate("drag_rearrange_quick_menu", args: [limit.toString()]),
-                style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 11),
+                AppHelper.translate(
+                  "drag_rearrange_quick_menu",
+                  args: [limit.toString()],
+                ),
+                style: TextStyle(
+                  color: Theme.of(context).disabledColor,
+                  fontSize: 11,
+                ),
               ),
             ),
-          Divider(height: 30, thickness: 0.5, color: Theme.of(context).dividerColor),
-          Expanded(child: isEditing ? _buildReorderableList(limit) : _buildAllGrid()),
+          Divider(
+            height: 26,
+            thickness: 0.5,
+            color: Theme.of(context).dividerColor,
+          ),
+          Expanded(
+            child: isEditing ? _buildReorderableList(limit) : _buildAllGrid(),
+          ),
         ],
       ),
     );
@@ -1485,7 +2447,12 @@ class _MoreMenuSheetState extends State<_MoreMenuSheet> {
   Widget _buildAllGrid() {
     bool isMobile = ResponsiveBuilder.isMobile(context);
     return GridView.builder(
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: isMobile ? 3 : 5, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 2.5),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: isMobile ? 2 : 5,
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 10,
+        childAspectRatio: 2.6,
+      ),
       itemCount: localMenus.length,
       itemBuilder: (context, index) {
         final item = localMenus[index];
@@ -1506,7 +2473,11 @@ class _MoreMenuSheetState extends State<_MoreMenuSheet> {
                 Expanded(
                   child: Text(
                     AppHelper.translate(item.translationKey).toTitleCase(),
-                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w500,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -1537,15 +2508,31 @@ class _MoreMenuSheetState extends State<_MoreMenuSheet> {
           key: ValueKey(item.id),
           leading: Container(
             padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(color: item.color.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
+            decoration: BoxDecoration(
+              color: item.color.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(6),
+            ),
             child: Icon(item.icon, color: item.color, size: 14),
           ),
           title: Text(
             AppHelper.translate(item.translationKey).toTitleCase(),
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
           ),
-          subtitle: isInQuickMenu ? Text(AppHelper.translate("visible_quick_menu"), style: TextStyle(color: Colors.green, fontSize: 9)) : null,
-          trailing: const Icon(EvaIcons.menu2Outline, color: Colors.grey, size: 18),
+          subtitle: isInQuickMenu
+              ? Text(
+                  AppHelper.translate("visible_quick_menu"),
+                  style: const TextStyle(color: Colors.green, fontSize: 9),
+                )
+              : null,
+          trailing: const Icon(
+            EvaIcons.menu2Outline,
+            color: Colors.grey,
+            size: 18,
+          ),
         );
       },
     );

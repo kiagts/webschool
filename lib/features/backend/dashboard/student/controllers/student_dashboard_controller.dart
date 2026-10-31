@@ -1,45 +1,120 @@
+// student_dashboard_controller.dart
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/activity/quiz_result_model.dart';
 import 'package:skulhub/models/activity/task_submission_model.dart';
+import 'package:skulhub/models/attendance/subject_attendance_model.dart';
+import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/curriculum/study_program.dart';
+import 'package:skulhub/models/institution_attendance/institution_attendance_recap_model.dart';
 import 'package:skulhub/models/schedule/academic_schedule_model.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';
-import 'package:skulhub/models/activity/activity.dart';
-import 'package:skulhub/models/attendance/subject_attendance_model.dart';
 
 enum ScheduleStatus { passed, inProgress, upcoming }
 
 enum ActivityDueStatus { passed, nearDue, dueToday, upcoming }
 
-enum StudentSubmissionStatus { pending, submitted, graded, unknown }
+enum StudentSubmissionStatus {
+  pending,
+  missed,
+  submitted,
+  graded,
+  rejected,
+  unknown,
+}
+
+/// Catatan tanggal ketika siswa tidak hadir (Alpha / Sakit / Izin) pada suatu Mata Pelajaran
+class StudentSubjectAbsenceRecord {
+  final DateTime date;
+  final String status; // 'absent', 'sick', 'permission'
+  final String slotInfo;
+  final String? note;
+
+  StudentSubjectAbsenceRecord({
+    required this.date,
+    required this.status,
+    required this.slotInfo,
+    this.note,
+  });
+}
+
+/// Rekapitulasi kehadiran per Mata Pelajaran untuk siswa
+class StudentSubjectAttendanceSummary {
+  final String subjectId;
+  final String subjectName;
+  int totalSessions = 0;
+  int presentCount = 0;
+  int sickCount = 0;
+  int permissionCount = 0;
+  int absentCount = 0;
+  final List<StudentSubjectAbsenceRecord> absenceRecords = [];
+
+  StudentSubjectAttendanceSummary({
+    required this.subjectId,
+    required this.subjectName,
+  });
+
+  int get nonPresentCount => absentCount + sickCount + permissionCount;
+  bool get hasAbsence => nonPresentCount > 0;
+
+  double get attendancePercentage {
+    if (totalSessions == 0) return 100.0;
+    final double earned = presentCount + ((sickCount + permissionCount) * 0.5);
+    return ((earned / totalSessions) * 100.0).clamp(0.0, 100.0);
+  }
+}
+
+/// Catatan hari tidak hadir / terlambat pada Absensi Sekolah (Institution Attendance)
+class StudentSchoolAbsenceDay {
+  final DateTime date;
+  final String status; // 'absent', 'sick', 'permission', 'late'
+  final DateTime? checkInTime;
+  final DateTime? checkOutTime;
+  final String? note;
+
+  StudentSchoolAbsenceDay({
+    required this.date,
+    required this.status,
+    this.checkInTime,
+    this.checkOutTime,
+    this.note,
+  });
+}
 
 class StudentScheduleSlotData {
   final String id;
+  final String subjectId;
   final String subjectName;
+  final String classroomId;
   final String classroomName;
   final TimeRange timeRange;
   final ScheduleStatus status;
   final int slotNumber;
   final bool isAttendanceTaken;
   final String? attendanceStatus;
+  final String? note;
 
   StudentScheduleSlotData({
     required this.id,
+    this.subjectId = '',
     required this.subjectName,
+    this.classroomId = '',
     required this.classroomName,
     required this.timeRange,
     required this.status,
     required this.slotNumber,
     required this.isAttendanceTaken,
     this.attendanceStatus,
+    this.note,
   });
 }
 
@@ -56,6 +131,8 @@ class StudentActivityInsight {
   final RxString subjectName;
   final RxString studyProgramName;
   final Rx<StudentSubmissionStatus> submissionStatus;
+  final RxnString scoreText;
+  final RxnString feedbackText;
 
   StudentActivityInsight({
     required this.id,
@@ -69,11 +146,21 @@ class StudentActivityInsight {
     String? initialSubject,
     String? initialProgram,
     StudentSubmissionStatus? initialStatus,
-  }) : subjectName = (initialSubject ?? 'Loading...').obs,
-       studyProgramName = (initialProgram ?? '...').obs,
-       submissionStatus = (initialStatus ?? StudentSubmissionStatus.unknown).obs;
+    String? initialScore,
+    String? initialFeedback,
+  }) : subjectName = (initialSubject ?? 'Mata Pelajaran').obs,
+       studyProgramName = (initialProgram ?? '').obs,
+       submissionStatus = (initialStatus ?? StudentSubmissionStatus.unknown).obs,
+       scoreText = RxnString(initialScore),
+       feedbackText = RxnString(initialFeedback);
 
   bool get isStatusLoaded => submissionStatus.value != StudentSubmissionStatus.unknown;
+
+  bool get isMissed => submissionStatus.value == StudentSubmissionStatus.missed || (submissionStatus.value == StudentSubmissionStatus.pending && status == ActivityDueStatus.passed);
+
+  bool get isNeedToDo => (submissionStatus.value == StudentSubmissionStatus.pending || submissionStatus.value == StudentSubmissionStatus.rejected) && status != ActivityDueStatus.passed;
+
+  bool get isCompleted => submissionStatus.value == StudentSubmissionStatus.submitted || submissionStatus.value == StudentSubmissionStatus.graded;
 }
 
 class StudentDashboardController extends GetxController {
@@ -87,38 +174,99 @@ class StudentDashboardController extends GetxController {
     return null;
   }
 
-  // State
+  // --- Filter Tab Tugas & Kuis Siswa ---
+  // 'need_to_do' (Perlu Dikerjakan) | 'missed' (Terlewat) | 'completed' (Selesai)
+  final activeTaskFilter = 'need_to_do'.obs;
+
+  // --- Main State ---
   final isLoading = true.obs;
   final updatingDate = false.obs;
   final selectedDate = DateTime.now().obs;
+
   final RxList<StudentScheduleSlotData> scheduleSlots = <StudentScheduleSlotData>[].obs;
   final RxList<StudentActivityInsight> activeActivities = <StudentActivityInsight>[].obs;
+  final RxList<StudentSubjectAttendanceSummary> subjectAttendanceSummaries = <StudentSubjectAttendanceSummary>[].obs;
   final RxList<DayConfig> _dayConfigs = <DayConfig>[].obs;
 
-  // Caches
+  // --- Caches for Instant 0ms Filtering ---
   final Map<String, String> _subjectNameMap = {};
   StudentAdmissionModel? _currentAdmission;
-
-  final selectedAttendanceRange = Rx<DateTimeRange>(DateTimeRange(start: DateTime.now().subtract(const Duration(days: 180)), end: DateTime.now().add(const Duration(days: 180))));
+  String _cachedClassroomName = 'Kelas Saya';
+  List<ScheduleSlot> _cachedClassroomTimetable = [];
   List<SubjectAttendanceModel> _cachedAttendanceDocs = [];
 
-  // Summary Stats
+  final selectedAttendanceRange = Rx<DateTimeRange>(
+    DateTimeRange(
+      start: DateTime.now().subtract(const Duration(days: 180)),
+      end: DateTime.now().add(const Duration(days: 180)),
+    ),
+  );
+
+  // --- Summary Stats ---
   final totalClassesSelectedDay = 0.obs;
   final pendingClassesSelectedDay = 0.obs;
   final pendingTasks = 0.obs;
   final pendingQuizzes = 0.obs;
+  final missedTasksCount = 0.obs;
+  final missedQuizzesCount = 0.obs;
+  final completedActivitiesCount = 0.obs;
 
-  // Performance Stats
+  int get totalNeedToDoCount => pendingTasks.value + pendingQuizzes.value;
+  int get totalMissedCount => missedTasksCount.value + missedQuizzesCount.value;
+
+  // --- Subject Attendance Counters (For Donut PieChart) ---
+  final totalSubjectSessionsCount = 0.obs;
+  final totalSubjectPresentCount = 0.obs;
+  final totalSubjectSickCount = 0.obs;
+  final totalSubjectPermitCount = 0.obs;
+  final totalSubjectAbsentCount = 0.obs;
+
+  // --- Monthly School Attendance Counters & Non-Present Days ---
+  final selectedSchoolAttendanceMonth = DateTime.now().obs;
+  final monthlyPresentDays = 0.obs;
+  final monthlyLateDays = 0.obs;
+  final monthlySickPermitDays = 0.obs;
+  final monthlyAbsentDays = 0.obs;
+  final monthlySchoolAttendanceRate = 100.0.obs;
+  final monthlySchoolNonPresentDays = <StudentSchoolAbsenceDay>[].obs;
+
+  // --- Performance Stats ---
   final performanceMetrics = <String, double>{
-    'Attendance': 0.0,
-    'Quiz': 0.0,
-    'Task': 0.0,
+    'Attendance': 100.0,
+    'Quiz': 100.0,
+    'Task': 100.0,
   }.obs;
 
   final filteredAttendanceStats = <DateTime, Map<String, int>>{}.obs;
 
   String get _selectedDayName => DateFormat('EEEE', 'en_US').format(selectedDate.value);
   String get _currentClassroomId => _currentAdmission?.classroomId ?? '';
+  String get currentClassroomName => _cachedClassroomName;
+  String get runningYear => institutionSettingController?.schoolSetting.value?.runningYear ?? '2025-2026';
+
+  /// Daftar Mata Pelajaran yang pernah tidak dihadiri siswa
+  List<StudentSubjectAttendanceSummary> get subjectsWithAbsences {
+    return subjectAttendanceSummaries.where((s) => s.hasAbsence).toList();
+  }
+
+  /// Daftar Tugas & Kuis sesuai tab yang dipilih siswa
+  List<StudentActivityInsight> get filteredActivities {
+    final f = activeTaskFilter.value;
+    if (f == 'need_to_do') {
+      final list = activeActivities.where((a) => a.isNeedToDo).toList();
+      list.sort((a, b) => a.dueDate.compareTo(b.dueDate));
+      return list;
+    } else if (f == 'missed') {
+      final list = activeActivities.where((a) => a.isMissed).toList();
+      list.sort((a, b) => b.dueDate.compareTo(a.dueDate));
+      return list;
+    } else if (f == 'completed') {
+      final list = activeActivities.where((a) => a.isCompleted).toList();
+      list.sort((a, b) => b.dueDate.compareTo(a.dueDate));
+      return list;
+    }
+    return activeActivities;
+  }
 
   @override
   void onInit() {
@@ -126,22 +274,41 @@ class StudentDashboardController extends GetxController {
     fetchDashboardData();
   }
 
+  void setTaskFilter(String filter) {
+    activeTaskFilter.value = filter;
+  }
+
+  void stepSelectedDate(int daysDelta) {
+    updateSelectedDate(selectedDate.value.add(Duration(days: daysDelta)));
+  }
+
+  // ===========================================================================
+  // 🔹 1. INSTANT DATE SWITCHING (0ms IN-MEMORY FROM CACHED TIMETABLE)
+  // ===========================================================================
   void updateSelectedDate(DateTime date) async {
-    updatingDate.value = true;
     final newDateOnly = DateTime(date.year, date.month, date.day);
-    final currentSelectedDateOnly = DateTime(selectedDate.value.year, selectedDate.value.month, selectedDate.value.day);
+    final currentSelectedDateOnly = DateTime(
+      selectedDate.value.year,
+      selectedDate.value.month,
+      selectedDate.value.day,
+    );
 
     if (newDateOnly != currentSelectedDateOnly) {
-      selectedDate.value = date;
-      try {
-        final runningYear = institutionSettingController?.schoolSetting.value?.runningYear ?? '2025-2026';
-        if (_currentAdmission != null) {
-          await _fetchScheduleAndSlots(runningYear, _currentClassroomId);
+      selectedDate.value = newDateOnly;
+      final studentId = userController.userData.value?.id;
+      if (_cachedClassroomTimetable.isNotEmpty && studentId != null) {
+        _buildScheduleSlotsFromCache(studentId);
+      } else if (_currentAdmission != null && studentId != null) {
+        updatingDate.value = true;
+        try {
+          await _fetchUnifiedScheduleAndSubjectAttendance(
+            runningYear,
+            _currentClassroomId,
+            studentId,
+          );
+        } finally {
+          updatingDate.value = false;
         }
-      } catch (e) {
-        debugPrint("Error updating Slots: $e");
-      } finally {
-        updatingDate.value = false;
       }
     }
   }
@@ -153,9 +320,12 @@ class StudentDashboardController extends GetxController {
     }
   }
 
+  // ===========================================================================
+  // 🔹 2. PARALLELIZED MAIN DASHBOARD FETCH (MAXIMIZED SPEED, ZERO DUPLICATES)
+  // ===========================================================================
   Future<void> fetchDashboardData() async {
     isLoading.value = true;
-    final runningYear = institutionSettingController?.schoolSetting.value?.runningYear ?? '2025-2026';
+    final year = runningYear;
     final studentId = userController.userData.value?.id;
 
     if (studentId == null) {
@@ -164,15 +334,32 @@ class StudentDashboardController extends GetxController {
     }
 
     try {
-      await _fetchStudentAdmission(runningYear, studentId);
+      // Gelombang 1: Ambil admission siswa & konfigurasi jam secara paralel
+      await Future.wait([
+        _fetchStudentAdmission(year, studentId),
+        _ensureDayConfigs(year),
+      ]);
 
-      if (_currentAdmission != null) {
-        // HAPUS CALL KE _fetchTodayAttendanceStatus(studentId);
-        await _fetchClassSubjects(runningYear, _currentClassroomId);
-        await _fetchScheduleAndSlots(runningYear, _currentClassroomId);
-        await _fetchActiveQuizzesAndTasks(runningYear, studentId, _currentClassroomId);
-        await _fetchPerformanceStats(runningYear, _currentClassroomId, studentId);
-        await fetchAttendanceHistory();
+      if (_currentAdmission != null && _currentClassroomId.isNotEmpty) {
+        // Ambil nama kelas & daftar mata pelajaran kelas terlebih dahulu
+        await _fetchClassroomAndSubjects(year, _currentClassroomId);
+
+        // Gelombang 2: Ambil jadwal+absensi mapel, tugas/kuis+nilai, dan absensi sekolah bulanan secara PARALEL (Tanpa duplikasi!)
+        await Future.wait([
+          _fetchUnifiedScheduleAndSubjectAttendance(
+            year,
+            _currentClassroomId,
+            studentId,
+          ),
+          _fetchUnifiedActivitiesAndPerformance(
+            year,
+            studentId,
+            _currentClassroomId,
+          ),
+          _fetchMonthlySchoolAttendance(studentId),
+        ]);
+      } else {
+        await _fetchMonthlySchoolAttendance(studentId);
       }
     } catch (e) {
       debugPrint("Error loading student dashboard: $e");
@@ -184,34 +371,82 @@ class StudentDashboardController extends GetxController {
   Future<void> fetchAttendanceHistory() async {
     final studentId = userController.userData.value?.id;
     if (studentId == null || _currentAdmission == null) return;
-
-    try {
-      final runningYear = institutionSettingController?.schoolSetting.value?.runningYear ?? '2025-2026';
-      final snapshot = await dbRefs.subjectAttendanceRef.where('classroom_id', isEqualTo: _currentClassroomId).where('running_year', isEqualTo: runningYear).get();
-      _cachedAttendanceDocs = snapshot.docs.map((doc) => SubjectAttendanceModel.fromFirestore(doc)).toList();
-      _processAttendanceStats();
-    } catch (e) {
-      debugPrint("Error fetching attendance history: $e");
-    }
+    await _fetchUnifiedScheduleAndSubjectAttendance(
+      runningYear,
+      _currentClassroomId,
+      studentId,
+    );
   }
 
-  Future<void> _fetchStudentAdmission(String runningYear, String studentId) async {
-    final snapshot = await dbRefs.studentAdmissionRef.where('user_id', isEqualTo: studentId).where('running_year', isEqualTo: runningYear).where('admission_status', isEqualTo: 'active').limit(1).get();
+  Future<void> _fetchStudentAdmission(
+    String year,
+    String studentId,
+  ) async {
+    final snapshot = await dbRefs.studentAdmissionRef.where('user_id', isEqualTo: studentId).where('running_year', isEqualTo: year).where('admission_status', isEqualTo: 'active').limit(1).get();
 
     if (snapshot.docs.isNotEmpty) {
-      _currentAdmission = StudentAdmissionModel.fromFirestore(snapshot.docs.first);
+      _currentAdmission = StudentAdmissionModel.fromFirestore(
+        snapshot.docs.first,
+      );
     }
   }
 
-  Future<void> _fetchClassSubjects(String runningYear, String classroomId) async {
+  Future<void> _ensureDayConfigs(String year) async {
+    if (_dayConfigs.isNotEmpty) return;
+    final days = [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ];
+    try {
+      final settingsDoc = await dbRefs.scheduleRef.doc(year).get();
+      if (settingsDoc.exists) {
+        final data = settingsDoc.data() as Map<String, dynamic>?;
+        if (data != null && data.containsKey('dayConfigs')) {
+          _dayConfigs.value = (data['dayConfigs'] as List<dynamic>).map((json) => DayConfig.fromJson(json)).toList();
+        }
+      }
+    } catch (_) {}
+    if (_dayConfigs.isEmpty) {
+      _dayConfigs.value = days.map((day) => DayConfig(day: day)).toList();
+    }
+    for (var config in _dayConfigs) {
+      config.ensureTimeRanges();
+    }
+  }
+
+  Future<void> _fetchClassroomAndSubjects(
+    String year,
+    String classroomId,
+  ) async {
     _subjectNameMap.clear();
-    final assignmentSnapshot = await dbRefs.teachingAssignmentRef.where('classroom_id', isEqualTo: classroomId).where('running_year', isEqualTo: runningYear).get();
+
+    final results = await Future.wait([
+      dbRefs.classroomRef.doc(classroomId).get(),
+      dbRefs.teachingAssignmentRef.where('classroom_id', isEqualTo: classroomId).where('running_year', isEqualTo: year).get(),
+    ]);
+
+    final roomDoc = results[0] as DocumentSnapshot;
+    final assignmentSnapshot = results[1] as QuerySnapshot;
+
+    if (roomDoc.exists) {
+      final room = ClassroomModel.fromFirestore(
+        roomDoc as DocumentSnapshot<Map<String, dynamic>>,
+      );
+      _cachedClassroomName = room.name ?? 'Kelas Saya';
+    }
 
     final uniqueSubjectIds = <String>{};
     for (var doc in assignmentSnapshot.docs) {
       final data = doc.data() as Map<String, dynamic>;
       final subjectId = data['subject_id'] as String?;
-      if (subjectId != null) uniqueSubjectIds.add(subjectId);
+      if (subjectId != null && subjectId.isNotEmpty) {
+        uniqueSubjectIds.add(subjectId);
+      }
     }
 
     if (uniqueSubjectIds.isNotEmpty) {
@@ -221,41 +456,56 @@ class StudentDashboardController extends GetxController {
         fromFirestore: SubjectModel.fromFirestore,
       );
       for (var s in subjects) {
-        _subjectNameMap[s.id ?? 'xxx'] = s.name ?? '';
+        _subjectNameMap[s.id ?? 'xxx'] = s.name ?? 'Mata Pelajaran';
       }
     }
   }
 
-  Future<void> _fetchScheduleAndSlots(String runningYear, String classroomId) async {
-    scheduleSlots.clear();
+  // ===========================================================================
+  // 🔹 3. UNIFIED SCHEDULE + SUBJECT ATTENDANCE (1 QUERY INSTEAD OF 3!)
+  // ===========================================================================
+  Future<void> _fetchUnifiedScheduleAndSubjectAttendance(
+    String year,
+    String classroomId,
+    String studentId,
+  ) async {
+    try {
+      final results = await Future.wait([
+        dbRefs.scheduleRef.doc(year).collection('timeslot').where('classroomId', isEqualTo: classroomId).get(),
+        dbRefs.subjectAttendanceRef.where('classroom_id', isEqualTo: classroomId).where('running_year', isEqualTo: year).get(),
+      ]);
 
-    if (_dayConfigs.isEmpty) {
-      final days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-      DocumentSnapshot settingsDoc = await dbRefs.scheduleRef.doc(runningYear).get();
-      if (settingsDoc.exists) {
-        final data = settingsDoc.data() as Map<String, dynamic>?;
-        if (data != null && data.containsKey('dayConfigs')) {
-          _dayConfigs.value = (data['dayConfigs'] as List<dynamic>).map((json) => DayConfig.fromJson(json)).toList();
-        }
-      }
-      if (_dayConfigs.isEmpty) {
-        _dayConfigs.value = days.map((day) => DayConfig(day: day)).toList();
-      }
-      for (var config in _dayConfigs) {
-        config.ensureTimeRanges();
-      }
+      final schedSnap = results[0];
+      final attSnap = results[1];
+
+      _cachedClassroomTimetable = schedSnap.docs
+          .map((doc) {
+            final mapData = doc.data() as Map<String, dynamic>;
+            final s = ScheduleSlot.fromJson(mapData);
+            s.slotNumber = mapData['slotNumber'] as int?;
+            return s;
+          })
+          .where((s) => !s.isEmpty)
+          .toList();
+
+      _cachedAttendanceDocs = attSnap.docs.map((doc) => SubjectAttendanceModel.fromFirestore(doc)).toList();
+
+      // 1. Bangun Jadwal Hari Terpilih (0ms)
+      _buildScheduleSlotsFromCache(studentId);
+
+      // 2. Hitung Rekap per Mata Pelajaran + Daftar Hari Tidak Hadir per Mapel (0ms)
+      _computeSubjectBreakdownFromCache(studentId);
+
+      // 3. Hitung Statistik Rentang Waktu (0ms)
+      _processAttendanceStats();
+    } catch (e) {
+      debugPrint("Error in _fetchUnifiedScheduleAndSubjectAttendance: $e");
     }
+  }
 
-    final snapshot = await dbRefs.scheduleRef.doc(runningYear).collection('timeslot').where('day', isEqualTo: _selectedDayName).where('classroomId', isEqualTo: classroomId).get();
-
-    final rawSlots = snapshot.docs
-        .map((doc) {
-          final s = ScheduleSlot.fromJson(doc.data());
-          s.slotNumber = doc['slotNumber'] as int?;
-          return s;
-        })
-        .where((s) => !s.isEmpty)
-        .toList();
+  void _buildScheduleSlotsFromCache(String studentId) {
+    scheduleSlots.clear();
+    final rawSlots = _cachedClassroomTimetable.where((s) => s.day == _selectedDayName).toList();
 
     if (rawSlots.isEmpty) {
       totalClassesSelectedDay.value = 0;
@@ -263,14 +513,40 @@ class StudentDashboardController extends GetxController {
       return;
     }
 
-    final attendanceMap = await _fetchAttendanceMap(classroomId);
+    final selDate = selectedDate.value;
+    final Map<int, String> attendanceMap = {};
+    final Map<int, String?> noteMap = {};
+
+    for (var data in _cachedAttendanceDocs) {
+      final dt = data.dateTime?.toDate();
+      if (dt == null) continue;
+      if (dt.year == selDate.year && dt.month == selDate.month && dt.day == selDate.day) {
+        if (data.attendanceData != null && data.attendanceData!.containsKey(studentId)) {
+          final studentData = data.attendanceData![studentId];
+          String status = 'present';
+          String? sNote;
+          if (studentData is Map) {
+            status = studentData['status']?.toString().toLowerCase() ?? 'present';
+            sNote = studentData['note']?.toString();
+          } else if (studentData is String) {
+            status = studentData.toLowerCase();
+          }
+          for (var slot in (data.slotNumbers ?? <int>[])) {
+            attendanceMap[slot] = status;
+            noteMap[slot] = (sNote ?? '').isNotEmpty ? sNote : data.note;
+          }
+        }
+      }
+    }
 
     final now = DateTime.now();
-    final isToday = selectedDate.value.year == now.year && selectedDate.value.month == now.month && selectedDate.value.day == now.day;
-    final isPastDate = selectedDate.value.isBefore(DateTime(now.year, now.month, now.day));
+    final isToday = selDate.year == now.year && selDate.month == now.month && selDate.day == now.day;
+    final isPastDate = selDate.isBefore(DateTime(now.year, now.month, now.day));
 
     for (var slot in rawSlots) {
       final slotNum = slot.slotNumber ?? 0;
+      if (slotNum == 0) continue;
+
       final timeRange = _getTimeRangeForSlot(slotNum, _selectedDayName);
       ScheduleStatus status;
 
@@ -293,18 +569,19 @@ class StudentDashboardController extends GetxController {
         }
       }
 
-      final myStatus = attendanceMap[slotNum];
-
       scheduleSlots.add(
         StudentScheduleSlotData(
           id: '${slot.day}_${slot.slotNumber}',
-          subjectName: _subjectNameMap[slot.subjectId] ?? 'Unknown Subject',
-          classroomName: 'My Class',
+          subjectId: slot.subjectId ?? '',
+          subjectName: _subjectNameMap[slot.subjectId] ?? 'Mata Pelajaran',
+          classroomId: _currentClassroomId,
+          classroomName: _cachedClassroomName,
           timeRange: timeRange,
           status: status,
           slotNumber: slotNum,
           isAttendanceTaken: attendanceMap.containsKey(slotNum),
-          attendanceStatus: myStatus,
+          attendanceStatus: attendanceMap[slotNum],
+          note: noteMap[slotNum],
         ),
       );
     }
@@ -319,268 +596,415 @@ class StudentDashboardController extends GetxController {
     pendingClassesSelectedDay.value = scheduleSlots.where((s) => s.status != ScheduleStatus.passed).length;
   }
 
-  Future<Map<int, String>> _fetchAttendanceMap(String classroomId) async {
-    try {
-      final studentId = userController.userData.value?.id;
-      if (studentId == null) return {};
+  void _computeSubjectBreakdownFromCache(String studentId) {
+    int totalSessions = 0;
+    int totPresent = 0;
+    int totSick = 0;
+    int totPermit = 0;
+    int totAbsent = 0;
+    double earnedPoints = 0.0;
 
-      final runningYear = institutionSettingController?.schoolSetting.value?.runningYear ?? '2025-2026';
-      final dayStart = DateTime.utc(selectedDate.value.year, selectedDate.value.month, selectedDate.value.day);
-      final dayEnd = DateTime.utc(selectedDate.value.year, selectedDate.value.month, selectedDate.value.day, 23, 59, 59, 999);
+    final Map<String, StudentSubjectAttendanceSummary> subjMap = {};
+    _subjectNameMap.forEach((sid, sName) {
+      subjMap[sid] = StudentSubjectAttendanceSummary(
+        subjectId: sid,
+        subjectName: sName,
+      );
+    });
 
-      final snapshot = await dbRefs.subjectAttendanceRef.where('classroom_id', isEqualTo: classroomId).where('date_time', isGreaterThanOrEqualTo: Timestamp.fromDate(dayStart)).where('date_time', isLessThan: Timestamp.fromDate(dayEnd)).where('running_year', isEqualTo: runningYear).get();
+    for (var data in _cachedAttendanceDocs) {
+      final sid = data.subjectId ?? 'unknown';
+      if (data.attendanceData != null && data.attendanceData!.containsKey(studentId)) {
+        totalSessions++;
 
-      final Map<int, String> slotStatusMap = {};
-
-      for (var doc in snapshot.docs) {
-        final data = SubjectAttendanceModel.fromFirestore(doc);
-
-        String status = 'Unknown';
-
-        if (data.attendanceData != null && data.attendanceData!.containsKey(studentId)) {
-          final studentData = data.attendanceData![studentId];
-          if (studentData is Map && studentData.containsKey('status')) {
-            status = studentData['status']?.toString() ?? 'Unknown';
-          }
-        }
-
-        if (data.slotNumbers != null) {
-          for (var slot in data.slotNumbers!) {
-            slotStatusMap[slot] = status;
-          }
-        }
-      }
-      return slotStatusMap;
-    } catch (e) {
-      return {};
-    }
-  }
-
-  Future<void> _fetchActiveQuizzesAndTasks(String runningYear, String studentId, String classroomId) async {
-    try {
-      activeActivities.clear();
-      final now = DateTime.now();
-      final today = DateTime(now.year, now.month, now.day);
-      final sevenDaysFromNow = today.add(const Duration(days: 7));
-      final threeDaysFromNow = today.add(const Duration(days: 3));
-      final List<ActivityType> targetTypes = [ActivityType.quiz, ActivityType.task];
-
-      final snapshot = await dbRefs.activityRef.where('type', whereIn: targetTypes.map((t) => Activity.activityTypeString(t)).toList()).where('assignedClassIds', arrayContains: classroomId).get();
-
-      final List<Activity> activities = snapshot.docs.map((doc) => Activity.fromFirebase(doc)).toList();
-
-      for (var activity in activities) {
-        if (activity.classSchedules == null) continue;
-
-        final scheduleMap = activity.classSchedules![classroomId];
-        if (scheduleMap == null) continue;
-
-        final dueDateTimestamp = scheduleMap['endTime'];
-        if (dueDateTimestamp is! Timestamp) continue;
-
-        final dueDate = dueDateTimestamp.toDate();
-        final dueDateTime = DateTime(dueDate.year, dueDate.month, dueDate.day);
-
-        if (dueDateTime.isBefore(today)) continue;
-        if (dueDateTime.isAfter(sevenDaysFromNow)) continue;
-
-        ActivityDueStatus status;
-        if (dueDateTime.isAtSameMomentAs(today)) {
-          status = ActivityDueStatus.dueToday;
-        } else if (dueDateTime.isBefore(threeDaysFromNow)) {
-          status = ActivityDueStatus.nearDue;
-        } else {
-          status = ActivityDueStatus.upcoming;
-        }
-
-        activeActivities.add(
-          StudentActivityInsight(
-            id: '${activity.id}_$classroomId',
-            activityId: activity.id,
-            title: activity.title,
-            type: activity.type,
-            classroomId: classroomId,
-            studyProgramId: activity.studyProgramId,
-            dueDate: dueDate,
-            status: status,
-            initialSubject: _subjectNameMap[activity.studyProgramId],
-            initialProgram: '...',
+        final subjItem = subjMap.putIfAbsent(
+          sid,
+          () => StudentSubjectAttendanceSummary(
+            subjectId: sid,
+            subjectName: _subjectNameMap[sid] ?? 'Mata Pelajaran',
           ),
         );
+        subjItem.totalSessions++;
+
+        final raw = data.attendanceData![studentId];
+        String status = 'present';
+        String? studentNote;
+        if (raw is Map) {
+          status = (raw['status'] ?? 'present').toString().toLowerCase();
+          studentNote = raw['note']?.toString();
+        } else if (raw is String) {
+          status = raw.toLowerCase();
+        }
+
+        final dt = data.dateTime?.toDate() ?? DateTime.now();
+        final slots = List<int>.from(data.slotNumbers ?? [])..sort();
+        final slotInfoStr = slots.isNotEmpty ? 'Jam ke-${slots.join(",")}' : 'Sesi Kelas';
+
+        if (status == 'present') {
+          earnedPoints += 1.0;
+          totPresent++;
+          subjItem.presentCount++;
+        } else {
+          if (status == 'sick') {
+            earnedPoints += 0.5;
+            totSick++;
+            subjItem.sickCount++;
+          } else if (status == 'permission' || status == 'permit') {
+            earnedPoints += 0.5;
+            totPermit++;
+            subjItem.permissionCount++;
+          } else {
+            totAbsent++;
+            subjItem.absentCount++;
+          }
+
+          subjItem.absenceRecords.add(
+            StudentSubjectAbsenceRecord(
+              date: dt,
+              status: status == 'permit' ? 'permission' : status,
+              slotInfo: slotInfoStr,
+              note: (studentNote ?? '').isNotEmpty ? studentNote : data.note,
+            ),
+          );
+        }
       }
-
-      activeActivities.sort((a, b) => a.dueDate.compareTo(b.dueDate));
-
-      pendingTasks.value = activeActivities.where((a) => a.type == ActivityType.task).length;
-      pendingQuizzes.value = activeActivities.where((a) => a.type == ActivityType.quiz).length;
-
-      _lazyLoadSubmissionStatus(studentId);
-    } catch (e) {
-      debugPrint("Error in _fetchActiveQuizzesAndTasks: $e");
     }
+
+    for (var s in subjMap.values) {
+      s.absenceRecords.sort((a, b) => b.date.compareTo(a.date));
+    }
+
+    totalSubjectSessionsCount.value = totalSessions;
+    totalSubjectPresentCount.value = totPresent;
+    totalSubjectSickCount.value = totSick;
+    totalSubjectPermitCount.value = totPermit;
+    totalSubjectAbsentCount.value = totAbsent;
+
+    final sortedList = subjMap.values.toList()
+      ..sort((a, b) {
+        final absCmp = b.absentCount.compareTo(a.absentCount);
+        if (absCmp != 0) return absCmp;
+        final nonPresCmp = b.nonPresentCount.compareTo(a.nonPresentCount);
+        if (nonPresCmp != 0) return nonPresCmp;
+        return b.totalSessions.compareTo(a.totalSessions);
+      });
+
+    subjectAttendanceSummaries.assignAll(sortedList);
+
+    performanceMetrics['Attendance'] = totalSessions == 0 ? 100.0 : (earnedPoints / totalSessions) * 100.0;
   }
 
-  Future<void> _lazyLoadSubmissionStatus(String studentId) async {
-    final Set<String> studyProgramIds = activeActivities.map((a) => a.studyProgramId).toSet();
-    final Map<String, StudyProgram> studyProgramMap = {};
-
-    if (studyProgramIds.isNotEmpty) {
-      final studyPrograms = await FirebaseService.getItemsByListId<StudyProgram>(
-        collectionRef: dbRefs.studyProgramRef,
-        listIds: studyProgramIds.toList(),
-        fromFirestore: StudyProgram.fromFirestore,
-      );
-
-      final Set<String> subjectIdsToFetch = {};
-      for (var sp in studyPrograms) {
-        studyProgramMap[sp.id] = sp;
-        if (!_subjectNameMap.containsKey(sp.subjectId)) {
-          subjectIdsToFetch.add(sp.subjectId);
-        }
-      }
-
-      if (subjectIdsToFetch.isNotEmpty) {
-        final subjects = await FirebaseService.getItemsByListId<SubjectModel>(
-          collectionRef: dbRefs.subjectRef,
-          listIds: subjectIdsToFetch.toList(),
-          fromFirestore: SubjectModel.fromFirestore,
-        );
-        for (var s in subjects) {
-          _subjectNameMap[s.id!] = s.name ?? 'Unknown Subject';
-        }
-      }
-    }
-
-    for (var insight in activeActivities) {
-      final sp = studyProgramMap[insight.studyProgramId];
-      if (sp != null) {
-        insight.studyProgramName.value = sp.name;
-        insight.subjectName.value = _subjectNameMap[sp.subjectId] ?? 'Unknown Subject';
-      }
-    }
-
-    int pTasks = 0;
-    int pQuizzes = 0;
-
-    for (var insight in activeActivities) {
-      StudentSubmissionStatus status = StudentSubmissionStatus.pending;
-      try {
-        if (insight.type == ActivityType.quiz) {
-          final snapshot = await dbRefs.quizResultRef.where('activityId', isEqualTo: insight.activityId).where('userId', isEqualTo: studentId).limit(1).get();
-          if (snapshot.docs.isNotEmpty) {
-            status = StudentSubmissionStatus.submitted;
-          }
-        } else if (insight.type == ActivityType.task) {
-          final snapshot = await dbRefs.taskSubmissionsRef.where('activityId', isEqualTo: insight.activityId).where('studentIds', arrayContains: studentId).limit(1).get();
-
-          if (snapshot.docs.isNotEmpty) {
-            status = StudentSubmissionStatus.submitted;
-          }
-        }
-      } catch (e) {
-        debugPrint("Error checking submission: $e");
-      }
-
-      insight.submissionStatus.value = status;
-
-      if (status == StudentSubmissionStatus.pending) {
-        if (insight.type == ActivityType.task) {
-          pTasks++;
-        } else if (insight.type == ActivityType.quiz) {
-          pQuizzes++;
-        }
-      }
-    }
-    pendingTasks.value = pTasks;
-    pendingQuizzes.value = pQuizzes;
-  }
-
-  Future<void> _fetchPerformanceStats(String runningYear, String classroomId, String studentId) async {
+  // ===========================================================================
+  // 🔹 4. UNIFIED ACTIVITIES, SCORES, DUE & MISSED TASKS/QUIZZES (NO N+1!)
+  // ===========================================================================
+  Future<void> _fetchUnifiedActivitiesAndPerformance(
+    String year,
+    String studentId,
+    String classroomId,
+  ) async {
     try {
-      final attSnap = await dbRefs.subjectAttendanceRef.where('classroom_id', isEqualTo: classroomId).where('running_year', isEqualTo: runningYear).get();
+      activeActivities.clear();
 
-      int totalSessions = 0;
-      int presentSessions = 0;
+      // Jalankan 3 query secara paralel sekaligus (Tanpa N+1 loop per kartu!)
+      final results = await Future.wait([
+        dbRefs.activityRef
+            .where('assignedClassIds', arrayContains: classroomId)
+            .where(
+              'type',
+              whereIn: [
+                Activity.activityTypeString(ActivityType.quiz),
+                Activity.activityTypeString(ActivityType.task),
+              ],
+            )
+            .get(),
+        dbRefs.quizResultRef.where('userId', isEqualTo: studentId).get(),
+        dbRefs.taskSubmissionsRef.where('studentIds', arrayContains: studentId).get(),
+      ]);
 
-      for (var doc in attSnap.docs) {
-        final data = SubjectAttendanceModel.fromFirestore(doc);
-        if (data.attendanceData != null && data.attendanceData!.containsKey(studentId)) {
-          totalSessions++;
-          final raw = data.attendanceData![studentId];
-          final status = (raw is Map ? raw['status'] : 'present').toString().toLowerCase();
-          if (status == 'present') presentSessions++;
+      final activitySnapshot = results[0];
+      final quizResultsSnapshot = results[1];
+      final taskSubSnapshot = results[2];
+
+      final Map<String, QuizResultModel> bestQuizAttemptMap = {};
+      final Map<String, double> bestQuizPercentageMap = {};
+      for (var doc in quizResultsSnapshot.docs) {
+        final result = QuizResultModel.fromFirestore(doc);
+        final actId = result.activityId ?? '';
+        if (actId.isEmpty) continue;
+
+        double pct = result.markPercentage ?? 0.0;
+        if (pct == 0.0 && (result.maxMark ?? 0) > 0) {
+          pct = ((result.totalMark ?? 0) / result.maxMark!) * 100.0;
+        }
+        if (!bestQuizPercentageMap.containsKey(actId) || pct >= bestQuizPercentageMap[actId]!) {
+          bestQuizPercentageMap[actId] = pct;
+          bestQuizAttemptMap[actId] = result;
         }
       }
-      performanceMetrics['Attendance'] = totalSessions == 0 ? 0.0 : (presentSessions / totalSessions) * 100;
 
-      final activitySnapshot = await dbRefs.activityRef.where('assignedClassIds', arrayContains: classroomId).get();
-
-      final Set<String> assignedQuizIds = {};
-      final Set<String> assignedTaskIds = {};
-
-      for (var doc in activitySnapshot.docs) {
-        final activity = Activity.fromFirebase(doc);
-
-        if (activity.type == ActivityType.quiz) {
-          assignedQuizIds.add(activity.id);
-        } else if (activity.type == ActivityType.task) {
-          assignedTaskIds.add(activity.id);
+      final Map<String, TaskSubmission> taskSubmissionMap = {};
+      for (var doc in taskSubSnapshot.docs) {
+        final sub = TaskSubmission.fromFirestore(doc);
+        final actId = sub.activityId ?? '';
+        if (actId.isNotEmpty) {
+          taskSubmissionMap[actId] = sub;
         }
       }
 
-      double totalQuizScore = 0.0;
+      final List<Activity> activities = activitySnapshot.docs.map((doc) => Activity.fromFirebase(doc)).toList();
 
-      if (assignedQuizIds.isNotEmpty) {
-        final quizResultsSnapshot = await dbRefs.quizResultRef.where('userId', isEqualTo: studentId).where('runningYear', isEqualTo: runningYear).where('isValidated', isEqualTo: true).get();
+      final Set<String> studyProgramIds = activities.map((a) => a.studyProgramId).where((id) => id.isNotEmpty).toSet();
+      final Map<String, StudyProgram> studyProgramMap = {};
 
-        final Map<String, double> bestQuizScores = {};
-
-        for (var doc in quizResultsSnapshot.docs) {
-          final result = QuizResultModel.fromFirestore(doc);
-
-          if (assignedQuizIds.contains(result.activityId)) {
-            double currentPercentage = result.markPercentage ?? 0.0;
-            if (currentPercentage == 0.0 && (result.maxMark ?? 0) > 0) {
-              currentPercentage = (result.totalMark ?? 0) / result.maxMark! * 100;
-            }
-
-            if (bestQuizScores.containsKey(result.activityId)) {
-              if (currentPercentage > bestQuizScores[result.activityId]!) {
-                bestQuizScores[result.activityId] = currentPercentage;
-              }
-            } else {
-              bestQuizScores[result.activityId] = currentPercentage;
+      if (studyProgramIds.isNotEmpty) {
+        final studyPrograms = await FirebaseService.getItemsByListId<StudyProgram>(
+          collectionRef: dbRefs.studyProgramRef,
+          listIds: studyProgramIds.toList(),
+          fromFirestore: StudyProgram.fromFirestore,
+        );
+        final Set<String> missingSubjIds = {};
+        for (var sp in studyPrograms) {
+          studyProgramMap[sp.id] = sp;
+          if (!_subjectNameMap.containsKey(sp.subjectId)) {
+            missingSubjIds.add(sp.subjectId);
+          }
+        }
+        if (missingSubjIds.isNotEmpty) {
+          final extraSubjects = await FirebaseService.getItemsByListId<SubjectModel>(
+            collectionRef: dbRefs.subjectRef,
+            listIds: missingSubjIds.toList(),
+            fromFirestore: SubjectModel.fromFirestore,
+          );
+          for (var s in extraSubjects) {
+            if ((s.id ?? '').isNotEmpty) {
+              _subjectNameMap[s.id!] = s.name ?? 'Mata Pelajaran';
             }
           }
         }
-
-        totalQuizScore = bestQuizScores.values.fold(0.0, (sum, score) => sum + score);
       }
 
-      performanceMetrics['Quiz'] = assignedQuizIds.isNotEmpty ? (totalQuizScore / assignedQuizIds.length) : 0.0;
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final threeDaysFromNow = today.add(const Duration(days: 3));
 
+      int assignedQuizCount = 0;
+      int assignedTaskCount = 0;
+      double totalQuizScore = 0.0;
       double totalTaskScore = 0.0;
 
-      if (assignedTaskIds.isNotEmpty) {
-        final taskSubSnapshot = await dbRefs.taskSubmissionsRef.where('studentIds', arrayContains: studentId).where('runningYear', isEqualTo: runningYear).where('status', isEqualTo: 'accepted').get();
+      int needTasks = 0;
+      int needQuizzes = 0;
+      int missTasks = 0;
+      int missQuizzes = 0;
+      int compCount = 0;
 
-        final Map<String, double> taskScores = {};
+      final List<StudentActivityInsight> allInsights = [];
 
-        for (var doc in taskSubSnapshot.docs) {
-          final submission = TaskSubmission.fromFirestore(doc);
+      for (var activity in activities) {
+        final actId = activity.id;
+        if (actId.isEmpty) continue;
 
-          if (assignedTaskIds.contains(submission.activityId)) {
-            double score = (submission.grade ?? 0).toDouble();
-            taskScores[submission.activityId] = score;
+        final isQuiz = activity.type == ActivityType.quiz;
+        if (isQuiz) {
+          assignedQuizCount++;
+          totalQuizScore += (bestQuizPercentageMap[actId] ?? 0.0);
+        } else {
+          assignedTaskCount++;
+          final sub = taskSubmissionMap[actId];
+          if (sub != null && sub.status?.toLowerCase() == 'accepted') {
+            totalTaskScore += (sub.grade ?? 0).toDouble();
           }
         }
 
-        totalTaskScore = taskScores.values.fold(0.0, (sum, score) => sum + score);
+        DateTime dueDate = now.add(const Duration(days: 7));
+        if (activity.classSchedules != null && activity.classSchedules![classroomId] != null) {
+          final dueTs = activity.classSchedules![classroomId]!['endTime'];
+          if (dueTs is Timestamp) {
+            dueDate = dueTs.toDate();
+          }
+        }
+
+        final dueDateTime = DateTime(dueDate.year, dueDate.month, dueDate.day);
+        ActivityDueStatus dueStatus;
+        if (dueDate.isBefore(now)) {
+          dueStatus = ActivityDueStatus.passed;
+        } else if (dueDateTime.isAtSameMomentAs(today)) {
+          dueStatus = ActivityDueStatus.dueToday;
+        } else if (dueDateTime.isBefore(threeDaysFromNow)) {
+          dueStatus = ActivityDueStatus.nearDue;
+        } else {
+          dueStatus = ActivityDueStatus.upcoming;
+        }
+
+        StudentSubmissionStatus subStatus = StudentSubmissionStatus.pending;
+        String? scoreStr;
+        String? feedbackStr;
+
+        if (isQuiz) {
+          final bestAttempt = bestQuizAttemptMap[actId];
+          if (bestAttempt != null) {
+            if (bestAttempt.status == null || bestAttempt.isValidated != true) {
+              subStatus = StudentSubmissionStatus.submitted;
+            } else {
+              subStatus = StudentSubmissionStatus.graded;
+              final pct = bestAttempt.markPercentage ?? 0.0;
+              scoreStr = '${pct.toStringAsFixed(0)}%';
+            }
+          } else if (dueStatus == ActivityDueStatus.passed) {
+            subStatus = StudentSubmissionStatus.missed;
+          } else {
+            subStatus = StudentSubmissionStatus.pending;
+          }
+        } else {
+          final sub = taskSubmissionMap[actId];
+          if (sub != null) {
+            final st = sub.status?.toLowerCase();
+            feedbackStr = (sub.feedback ?? '').isNotEmpty ? sub.feedback : null;
+            if (st == 'accepted') {
+              subStatus = StudentSubmissionStatus.graded;
+              scoreStr = '${sub.grade ?? 0}/100';
+            } else if (st == 'rejected') {
+              subStatus = StudentSubmissionStatus.rejected;
+            } else {
+              subStatus = StudentSubmissionStatus.submitted;
+            }
+          } else if (dueStatus == ActivityDueStatus.passed) {
+            subStatus = StudentSubmissionStatus.missed;
+          } else {
+            subStatus = StudentSubmissionStatus.pending;
+          }
+        }
+
+        final progId = activity.studyProgramId;
+        final sp = studyProgramMap[progId];
+        final resolvedSubjName = sp != null ? (_subjectNameMap[sp.subjectId] ?? 'Mata Pelajaran') : (_subjectNameMap[progId] ?? 'Mata Pelajaran');
+
+        final insight = StudentActivityInsight(
+          id: '${actId}_$classroomId',
+          activityId: actId,
+          title: activity.title,
+          type: activity.type,
+          classroomId: classroomId,
+          studyProgramId: progId,
+          dueDate: dueDate,
+          status: dueStatus,
+          initialSubject: resolvedSubjName,
+          initialProgram: sp?.name ?? '',
+          initialStatus: subStatus,
+          initialScore: scoreStr,
+          initialFeedback: feedbackStr,
+        );
+
+        if (insight.isNeedToDo) {
+          if (isQuiz) {
+            needQuizzes++;
+          } else {
+            needTasks++;
+          }
+        } else if (insight.isMissed) {
+          if (isQuiz) {
+            missQuizzes++;
+          } else {
+            missTasks++;
+          }
+        } else if (insight.isCompleted) {
+          compCount++;
+        }
+
+        allInsights.add(insight);
       }
 
-      performanceMetrics['Task'] = assignedTaskIds.isNotEmpty ? (totalTaskScore / assignedTaskIds.length) : 0.0;
+      pendingTasks.value = needTasks;
+      pendingQuizzes.value = needQuizzes;
+      missedTasksCount.value = missTasks;
+      missedQuizzesCount.value = missQuizzes;
+      completedActivitiesCount.value = compCount;
+
+      if ((needTasks + needQuizzes) == 0 && (missTasks + missQuizzes) > 0) {
+        activeTaskFilter.value = 'missed';
+      } else if ((needTasks + needQuizzes) > 0) {
+        activeTaskFilter.value = 'need_to_do';
+      }
+
+      allInsights.sort((a, b) => a.dueDate.compareTo(b.dueDate));
+      activeActivities.assignAll(allInsights);
+
+      performanceMetrics['Quiz'] = assignedQuizCount == 0 ? 100.0 : (totalQuizScore / assignedQuizCount);
+      performanceMetrics['Task'] = assignedTaskCount == 0 ? 100.0 : (totalTaskScore / assignedTaskCount);
     } catch (e) {
-      debugPrint("Error fetching performance stats: $e");
+      debugPrint("Error in _fetchUnifiedActivitiesAndPerformance: $e");
+    }
+  }
+
+  // ===========================================================================
+  // 🔹 5. MONTHLY SCHOOL ATTENDANCE (INSTITUTION ATTENDANCE RECAP)
+  // ===========================================================================
+  Future<void> _fetchMonthlySchoolAttendance(String studentId) async {
+    monthlySchoolNonPresentDays.clear();
+    final year = selectedSchoolAttendanceMonth.value.year;
+    final month = selectedSchoolAttendanceMonth.value.month;
+
+    final startTs = Timestamp.fromDate(DateTime(year, month, 1, 0, 0, 0));
+    final lastDay = DateTime(year, month + 1, 0).day;
+    final endTs = Timestamp.fromDate(
+      DateTime(year, month, lastDay, 23, 59, 59),
+    );
+
+    try {
+      final snapshot = await dbRefs.institutionAttendanceRecapRef.where('date', isGreaterThanOrEqualTo: startTs).where('date', isLessThanOrEqualTo: endTs).get();
+
+      int pres = 0;
+      int lateC = 0;
+      int sp = 0;
+      int abs = 0;
+      final List<StudentSchoolAbsenceDay> nonPresentList = [];
+
+      for (var doc in snapshot.docs) {
+        final recap = InstitutionAttendanceRecapModel.fromFirestore(
+          doc as DocumentSnapshot<Map<String, dynamic>>,
+        );
+        if (recap.attendanceData.containsKey(studentId)) {
+          final detail = recap.attendanceData[studentId]!;
+          final status = detail.finalStatus.toLowerCase();
+          final inStatus = detail.checkIn.status.toLowerCase();
+          final isLate = status == 'late' || inStatus == 'late' || inStatus == 'late_and_early';
+
+          if ((status == 'present' || status == 'early') && !isLate) {
+            pres++;
+          } else if (isLate) {
+            lateC++;
+          } else if (status == 'sick' || status == 'permission') {
+            sp++;
+          } else if (status == 'absent') {
+            abs++;
+          }
+
+          if (status == 'absent' || status == 'sick' || status == 'permission' || isLate) {
+            nonPresentList.add(
+              StudentSchoolAbsenceDay(
+                date: recap.date.toDate(),
+                status: isLate && status == 'present' ? 'late' : status,
+                checkInTime: detail.checkIn.time?.toDate(),
+                checkOutTime: detail.checkOut.time?.toDate(),
+                note: detail.notes,
+              ),
+            );
+          }
+        }
+      }
+
+      nonPresentList.sort((a, b) => b.date.compareTo(a.date));
+      monthlySchoolNonPresentDays.assignAll(nonPresentList);
+
+      monthlyPresentDays.value = pres;
+      monthlyLateDays.value = lateC;
+      monthlySickPermitDays.value = sp;
+      monthlyAbsentDays.value = abs;
+
+      final int total = pres + lateC + sp + abs;
+      monthlySchoolAttendanceRate.value = total > 0 ? (((pres + lateC + (sp * 0.5)) / total) * 100.0).clamp(0.0, 100.0) : 100.0;
+    } catch (e) {
+      debugPrint("Error fetching monthly school attendance: $e");
     }
   }
 
@@ -589,13 +1013,17 @@ class StudentDashboardController extends GetxController {
     if (studentId == null) return;
 
     final Map<DateTime, Map<String, int>> tempStats = {};
-
     final range = selectedAttendanceRange.value;
     DateTime current = DateTime(range.start.year, range.start.month, 1);
     final end = DateTime(range.end.year, range.end.month, 1);
 
     while (current.isBefore(end) || current.isAtSameMomentAs(end)) {
-      tempStats[current] = {'present': 0, 'absent': 0, 'sick': 0, 'permission': 0};
+      tempStats[current] = {
+        'present': 0,
+        'absent': 0,
+        'sick': 0,
+        'permission': 0,
+      };
       current = DateTime(current.year, current.month + 1, 1);
     }
 
@@ -624,7 +1052,9 @@ class StudentDashboardController extends GetxController {
   }
 
   TimeRange _getTimeRangeForSlot(int slotNum, String day) {
-    final dayConfig = _dayConfigs.firstWhereOrNull((config) => config.day == day && config.isActive);
+    final dayConfig = _dayConfigs.firstWhereOrNull(
+      (config) => config.day == day && config.isActive,
+    );
     if (dayConfig != null) {
       dayConfig.ensureTimeRanges();
       if (slotNum > 0 && slotNum <= dayConfig.timeRanges.length) {

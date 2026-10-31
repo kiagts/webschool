@@ -26,12 +26,15 @@ import 'package:skulhub/models/user/user_face_model.dart';
 
 import '../../face_recognition/views/face_verification_view.dart';
 
-// Model UI untuk menampilkan daftar absen beserta Info Waktu
+// Model UI untuk menampilkan daftar absen beserta Info Waktu & Jadwal Kelas
 class AttendanceSessionUI {
   final String id;
   final String title;
   final String? description;
   final bool isDaily;
+
+  // Nama grup jadwal khusus kelas (misal: "Shift Siang")
+  final String? scheduleGroupBadge;
 
   // Penanda Status Libur
   final bool isHoliday;
@@ -55,6 +58,7 @@ class AttendanceSessionUI {
     required this.isDaily,
     required this.checkInTimeRange,
     required this.checkOutTimeRange,
+    this.scheduleGroupBadge,
     this.isHoliday = false,
     this.holidayMessage,
     this.checkInTime,
@@ -75,6 +79,7 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
   late String myStudentId;
   late String myStudentName;
   List<String> myStudentClassIds = [];
+  List<String> myStudentClassNames = [];
 
   final isInitializing = true.obs;
   final isProcessing = false.obs;
@@ -95,7 +100,14 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
   DateTime get _trueNowUtc => DateTime.now().toUtc().add(_timeOffset);
   DateTime get _trueSchoolTime {
     final shifted = _trueNowUtc.add(Duration(hours: _schoolGmtOffset));
-    return DateTime(shifted.year, shifted.month, shifted.day, shifted.hour, shifted.minute, shifted.second);
+    return DateTime(
+      shifted.year,
+      shifted.month,
+      shifted.day,
+      shifted.hour,
+      shifted.minute,
+      shifted.second,
+    );
   }
 
   @override
@@ -160,7 +172,9 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
         return PopScope(
           canPop: false,
           child: Dialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+            ),
             backgroundColor: Theme.of(dialogContext).cardColor,
             elevation: 0,
             child: Padding(
@@ -192,7 +206,9 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
-                      color: Theme.of(dialogContext).colorScheme.onSurface.withOpacity(0.8),
+                      color: Theme.of(
+                        dialogContext,
+                      ).colorScheme.onSurface.withOpacity(0.8),
                       height: 1.4,
                     ),
                   ),
@@ -204,8 +220,8 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
                         backgroundColor: color.withOpacity(0.1),
                         foregroundColor: color,
                         elevation: 0,
-                        shadowColor: Colors.transparent, // 👈 TAMBAHKAN INI: Matikan warna bayangan
-                        surfaceTintColor: Colors.transparent, // 👈 TAMBAHKAN INI: Mencegah perubahan warna saat ditekan di Material 3
+                        shadowColor: Colors.transparent,
+                        surfaceTintColor: Colors.transparent,
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
@@ -219,7 +235,10 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
                       },
                       child: Text(
                         buttonText,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
                       ),
                     ),
                   ),
@@ -234,30 +253,39 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
 
   String _getSuccessMessage(String mode, String rawStatus) {
     if (mode == 'checkin') {
-      if (rawStatus == 'late') return AppHelper.translate("check_in_success_but_late");
+      if (rawStatus == 'late') {
+        return AppHelper.translate("check_in_success_but_late");
+      }
       return AppHelper.translate("check_in_success_on_time");
     } else {
-      if (rawStatus == 'early') return AppHelper.translate("check_out_success_early");
-      if (rawStatus == 'late_checkout') return AppHelper.translate("check_out_success_late_overtime");
+      if (rawStatus == 'early') {
+        return AppHelper.translate("check_out_success_early");
+      }
+      if (rawStatus == 'late_checkout') {
+        return AppHelper.translate("check_out_success_late_overtime");
+      }
       return AppHelper.translate("check_out_success_safe_trip");
     }
   }
 
   // ===========================================================================
-  // INITIALIZATION & FETCH DATA
+  // INITIALIZATION & FETCH DATA (DENGAN RESOLUSI JADWAL PER KELAS SISWA)
   // ===========================================================================
 
   Future<void> _initStudentData() async {
     isInitializing.value = true;
     try {
       final user = _userController.userData.value;
-      if (user == null || user.id == null) throw Exception("Sesi pengguna tidak valid.");
+      if (user == null || user.id == null) {
+        throw Exception("Sesi pengguna tidak valid.");
+      }
 
       myStudentId = user.id!;
       myStudentName = user.name ?? 'Unknown Student';
 
       final classrooms = await AcademyService.getStudentClassroom(myStudentId);
       myStudentClassIds = classrooms.map((c) => c.id).whereType<String>().toList();
+      myStudentClassNames = classrooms.map((c) => c.name).whereType<String>().toList();
 
       await _fetchTodaySessions();
     } catch (e) {
@@ -273,7 +301,12 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
     }
   }
 
-  Future<Map<String, String>> _getSessionTimeRanges(String sessionId, bool isDaily) async {
+  Future<Map<String, String>> _getSessionTimeRanges(
+    String sessionId,
+    bool isDaily, {
+    InstitutionAttendanceModel? preloadedRules,
+    AttendanceSpecialCaseModel? preloadedSpecialCase,
+  }) async {
     final now = _trueSchoolTime;
     final formatter = DateFormat('HH:mm');
 
@@ -286,43 +319,73 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
         final start = _parseTime(now, event.startTime);
         final end = _parseTime(now, event.endTime);
 
-        final inStart = start.subtract(Duration(minutes: event.checkInEarlyTolerance ?? 60));
+        final inStart = start.subtract(
+          Duration(minutes: event.checkInEarlyTolerance ?? 60),
+        );
         final inEnd = start;
 
         final outStart = end;
-        final outEnd = end.add(Duration(minutes: event.checkOutLateTolerance ?? 120));
+        final outEnd = end.add(
+          Duration(minutes: event.checkOutLateTolerance ?? 120),
+        );
 
-        return {'in': '${formatter.format(inStart)} - ${formatter.format(inEnd)}', 'out': '${formatter.format(outStart)} - ${formatter.format(outEnd)}'};
+        return {
+          'in': '${formatter.format(inStart)} - ${formatter.format(inEnd)}',
+          'out': '${formatter.format(outStart)} - ${formatter.format(outEnd)}',
+        };
       } else {
-        final startOfDay = Timestamp.fromDate(DateTime(now.year, now.month, now.day));
-        final endOfDay = Timestamp.fromDate(DateTime(now.year, now.month, now.day, 23, 59, 59));
-
-        final specialSnap = await dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).limit(1).get();
-        AttendanceSpecialCaseModel? specialCase;
-        if (specialSnap.docs.isNotEmpty) specialCase = AttendanceSpecialCaseModel.fromFirestore(specialSnap.docs.first);
+        AttendanceSpecialCaseModel? specialCase = preloadedSpecialCase;
+        if (specialCase == null) {
+          final startOfDay = Timestamp.fromDate(
+            DateTime(now.year, now.month, now.day),
+          );
+          final endOfDay = Timestamp.fromDate(
+            DateTime(now.year, now.month, now.day, 23, 59, 59),
+          );
+          final specialSnap = await dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).limit(1).get();
+          if (specialSnap.docs.isNotEmpty) {
+            specialCase = AttendanceSpecialCaseModel.fromFirestore(
+              specialSnap.docs.first,
+            );
+          }
+        }
 
         bool applySpecial = false;
         if (specialCase != null) {
           if (specialCase.appliesGlobally || specialCase.isForAllStudents) {
             applySpecial = true;
           } else if (specialCase.participantType == 'classroom') {
-            bool isParticipant = (specialCase.participantIds ?? []).any((id) => myStudentClassIds.contains(id));
+            bool isParticipant = (specialCase.participantIds ?? []).any(
+              (id) => myStudentClassIds.contains(id),
+            );
             if (isParticipant) applySpecial = true;
           }
         }
 
-        final rulesSnap = await dbRefs.attendanceRuleRef.get();
-        final rules = rulesSnap.exists ? InstitutionAttendanceModel.fromFirestore(rulesSnap) : null;
-        final rule = rules?.studentRule.getRuleForDate(now);
+        InstitutionAttendanceModel? rules = preloadedRules;
+        if (rules == null) {
+          final rulesSnap = await dbRefs.attendanceRuleRef.get();
+          rules = rulesSnap.exists ? InstitutionAttendanceModel.fromFirestore(rulesSnap) : null;
+        }
+
+        // 🔹 Resolusi aturan berdasarkan kelas siswa (atau fallback ke studentRule reguler)
+        final effectiveStudentRule = rules?.getStudentRuleForClasses(
+          myStudentClassIds,
+        );
+        final rule = effectiveStudentRule?.getRuleForDate(now);
 
         DateTime startTime = _parseTime(now, rule?.startTime ?? '07:00');
         DateTime endTime = _parseTime(now, rule?.endTime ?? '15:00');
 
-        if (applySpecial && specialCase?.startAt != null) startTime = specialCase!.startAt!.toDate();
-        if (applySpecial && specialCase?.endAt != null) endTime = specialCase!.endAt!.toDate();
+        if (applySpecial && specialCase?.startAt != null) {
+          startTime = specialCase!.startAt!.toDate();
+        }
+        if (applySpecial && specialCase?.endAt != null) {
+          endTime = specialCase!.endAt!.toDate();
+        }
 
-        int inEarly = applySpecial ? (specialCase?.checkInEarlyTolerance ?? rules?.studentRule.checkInEarlyTolerance ?? 60) : (rules?.studentRule.checkInEarlyTolerance ?? 60);
-        int outLate = applySpecial ? (specialCase?.checkOutLateTolerance ?? rules?.studentRule.checkOutLateTolerance ?? 120) : (rules?.studentRule.checkOutLateTolerance ?? 120);
+        int inEarly = applySpecial ? (specialCase?.checkInEarlyTolerance ?? effectiveStudentRule?.checkInEarlyTolerance ?? 60) : (effectiveStudentRule?.checkInEarlyTolerance ?? 60);
+        int outLate = applySpecial ? (specialCase?.checkOutLateTolerance ?? effectiveStudentRule?.checkOutLateTolerance ?? 120) : (effectiveStudentRule?.checkOutLateTolerance ?? 120);
 
         final inStart = startTime.subtract(Duration(minutes: inEarly));
         final inEnd = startTime;
@@ -330,7 +393,10 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
         final outStart = endTime;
         final outEnd = endTime.add(Duration(minutes: outLate));
 
-        return {'in': '${formatter.format(inStart)} - ${formatter.format(inEnd)}', 'out': '${formatter.format(outStart)} - ${formatter.format(outEnd)}'};
+        return {
+          'in': '${formatter.format(inStart)} - ${formatter.format(inEnd)}',
+          'out': '${formatter.format(outStart)} - ${formatter.format(outEnd)}',
+        };
       }
     } catch (e) {
       return {'in': '--:--', 'out': '--:--'};
@@ -352,15 +418,51 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
     final dateStr = DateFormat('dd-MM-yyyy').format(_trueSchoolTime);
     final formatter = DateFormat('HH:mm');
 
-    final startOfDay = Timestamp.fromDate(DateTime(_trueSchoolTime.year, _trueSchoolTime.month, _trueSchoolTime.day));
-    final endOfDay = Timestamp.fromDate(DateTime(_trueSchoolTime.year, _trueSchoolTime.month, _trueSchoolTime.day, 23, 59, 59));
+    final startOfDay = Timestamp.fromDate(
+      DateTime(
+        _trueSchoolTime.year,
+        _trueSchoolTime.month,
+        _trueSchoolTime.day,
+      ),
+    );
+    final endOfDay = Timestamp.fromDate(
+      DateTime(
+        _trueSchoolTime.year,
+        _trueSchoolTime.month,
+        _trueSchoolTime.day,
+        23,
+        59,
+        59,
+      ),
+    );
 
     bool isHoliday = false;
     String dailyTitle = AppHelper.translate("daily_attendance_label");
     String holidayMessage = 'Today is Free!';
     String dailyDesc = 'Jadwal Rutin Sekolah';
+    String? scheduleBadge;
 
-    final specialSnap = await dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get();
+    final results = await Future.wait([
+      dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get(),
+      dbRefs.attendanceRuleRef.get(),
+    ]);
+
+    final specialSnap = results[0] as QuerySnapshot;
+    final rulesSnap = results[1] as DocumentSnapshot;
+    final rules = rulesSnap.exists ? InstitutionAttendanceModel.fromFirestore(rulesSnap) : null;
+
+    // Cek apakah kelas siswa memiliki Jadwal Khusus Kelas / Shift
+    final classOverride = rules?.getClassOverrideForClasses(myStudentClassIds);
+    final effectiveStudentRule = rules?.getStudentRuleForClasses(
+      myStudentClassIds,
+    );
+
+    if (classOverride != null) {
+      scheduleBadge = classOverride.name;
+      dailyDesc = 'Jadwal Kelas: ${classOverride.name}';
+    } else if (myStudentClassNames.isNotEmpty) {
+      dailyDesc = 'Jadwal Reguler • ${myStudentClassNames.join(", ")}';
+    }
 
     AttendanceSpecialCaseModel? validSpecialCase;
     for (var doc in specialSnap.docs) {
@@ -369,7 +471,9 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
         validSpecialCase = sc;
         break;
       } else if (sc.participantType == 'classroom') {
-        if ((sc.participantIds ?? []).any((id) => myStudentClassIds.contains(id))) {
+        if ((sc.participantIds ?? []).any(
+          (id) => myStudentClassIds.contains(id),
+        )) {
           validSpecialCase = sc;
           break;
         }
@@ -387,19 +491,18 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
         dailyTitle = validSpecialCase.title ?? AppHelper.translate("daily_attendance_special");
         dailyDesc = validSpecialCase.description ?? 'Jadwal Khusus Berlangsung Hari Ini';
       }
-    } else {
-      final rulesSnap = await dbRefs.attendanceRuleRef.get();
-      if (rulesSnap.exists) {
-        final rules = InstitutionAttendanceModel.fromFirestore(rulesSnap);
-        final dayName = DateFormat('EEEE', 'en_US').format(_trueSchoolTime).toLowerCase();
-        final ruleForToday = rules.studentRule.dailyRules[dayName];
+    } else if (effectiveStudentRule != null) {
+      final dayName = DateFormat(
+        'EEEE',
+        'en_US',
+      ).format(_trueSchoolTime).toLowerCase();
+      final ruleForToday = effectiveStudentRule.dailyRules[dayName];
 
-        if (ruleForToday == null || !ruleForToday.isActive) {
-          isHoliday = true;
-          dailyTitle = 'Holiday';
-          holidayMessage = 'Today is Free!';
-          dailyDesc = 'Libur Akhir Pekan';
-        }
+      if (ruleForToday == null || !ruleForToday.isActive) {
+        isHoliday = true;
+        dailyTitle = 'Holiday';
+        holidayMessage = 'Today is Free!';
+        dailyDesc = classOverride != null ? 'Jadwal Libur (${classOverride.name})' : 'Libur Akhir Pekan';
       }
     }
 
@@ -409,6 +512,7 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
           id: 'daily',
           title: dailyTitle,
           description: dailyDesc,
+          scheduleGroupBadge: scheduleBadge,
           isDaily: true,
           checkInTimeRange: '--:--',
           checkOutTimeRange: '--:--',
@@ -417,7 +521,12 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
         ),
       );
     } else {
-      final ranges = await _getSessionTimeRanges('daily', true);
+      final ranges = await _getSessionTimeRanges(
+        'daily',
+        true,
+        preloadedRules: rules,
+        preloadedSpecialCase: validSpecialCase,
+      );
       final dailyDoc = await dbRefs.dailyAttendanceRecordsRef(dateId: dateStr).doc(myStudentId).get();
 
       String? cInTime;
@@ -438,6 +547,7 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
           id: 'daily',
           title: dailyTitle,
           description: dailyDesc,
+          scheduleGroupBadge: scheduleBadge,
           isDaily: true,
           checkInTimeRange: ranges['in']!,
           checkOutTimeRange: ranges['out']!,
@@ -459,7 +569,9 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
       if (event.targetParticipants == 'all' || event.targetParticipants == 'student') {
         isParticipant = true;
       } else if (event.targetParticipants == 'selected_groups') {
-        isParticipant = (event.targetGroupIds ?? []).any((id) => myStudentClassIds.contains(id));
+        isParticipant = (event.targetGroupIds ?? []).any(
+          (id) => myStudentClassIds.contains(id),
+        );
       }
 
       if (isParticipant) {
@@ -523,10 +635,11 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
   // ===========================================================================
 
   Future<void> processBarcode(String rawQrCode) async {
-    if (isProcessing.value || selectedSessionId == null || selectedMode == null) return;
+    if (isProcessing.value || selectedSessionId == null || selectedMode == null) {
+      return;
+    }
     isProcessing.value = true;
 
-    // [PENTING] Pause kamera secara eksplisit segera setelah mendeteksi barcode
     try {
       await cameraController.stop();
     } catch (_) {}
@@ -535,38 +648,62 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
 
     try {
       if (!_isTimeCalibrated) {
-        final internetTimeUtc = await AppService.getInternetTime(returnUtc: true);
+        final internetTimeUtc = await AppService.getInternetTime(
+          returnUtc: true,
+        );
         if (internetTimeUtc != null) {
           _timeOffset = internetTimeUtc.difference(DateTime.now().toUtc());
           _isTimeCalibrated = true;
         } else {
-          throw Exception("Gagal memvalidasi keamanan waktu. Pastikan koneksi internet aktif.");
+          throw Exception(
+            "Gagal memvalidasi keamanan waktu. Pastikan koneksi internet aktif.",
+          );
         }
       }
 
       final decryptedData = _decryptPayload(rawQrCode);
-      if (decryptedData == null) throw Exception("QR Code tidak valid atau bukan milik sekolah ini.");
+      if (decryptedData == null) {
+        throw Exception("QR Code tidak valid atau bukan milik sekolah ini.");
+      }
 
       final parts = decryptedData.split('|');
-      if (parts.length != 2) throw Exception("Format QR Code tidak dikenali.");
+      if (parts.length != 2) {
+        throw Exception("Format QR Code tidak dikenali.");
+      }
 
       final qrSchoolId = parts[0];
       final int qrTimestamp = int.tryParse(parts[1]) ?? 0;
 
-      if (qrSchoolId != (dbRefs.schoolId.value ?? 'default')) throw Exception("QR Code milik institusi lain.");
-      if (qrTimestamp == 0) throw Exception("Format waktu pada QR tidak valid.");
+      if (qrSchoolId != (dbRefs.schoolId.value ?? 'default')) {
+        throw Exception("QR Code milik institusi lain.");
+      }
+      if (qrTimestamp == 0) {
+        throw Exception("Format waktu pada QR tidak valid.");
+      }
 
-      final qrDateTimeUtc = DateTime.fromMillisecondsSinceEpoch(qrTimestamp, isUtc: true);
+      final qrDateTimeUtc = DateTime.fromMillisecondsSinceEpoch(
+        qrTimestamp,
+        isUtc: true,
+      );
       final trueScanTimeUtc = localScanTimeUtc.add(_timeOffset);
 
       if (trueScanTimeUtc.difference(qrDateTimeUtc).inSeconds.abs() > 20) {
         throw Exception("QR Code kedaluwarsa. Silakan scan ulang layar Kiosk.");
       }
 
-      final rawStatus = await _getRawStatusFromRules(_trueSchoolTime, selectedSessionId!, selectedMode!);
+      final rawStatus = await _getRawStatusFromRules(
+        _trueSchoolTime,
+        selectedSessionId!,
+        selectedMode!,
+      );
 
-      // 🔹 MEMANGGIL LOGIKA BARU: VALIDASI ABSENSI WAJAH SEBELUM EKSEKUSI
-      await _validateAndExecuteAttendance(selectedSessionId!, selectedMode!, rawStatus, rawQrCode, trueScanTimeUtc);
+      await _validateAndExecuteAttendance(
+        selectedSessionId!,
+        selectedMode!,
+        rawStatus,
+        rawQrCode,
+        trueScanTimeUtc,
+      );
     } catch (e) {
       _playBeep(isSuccess: false);
       _showResultDialog(
@@ -585,66 +722,76 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
     }
   }
 
-  // 🔹 FUNGSI BARU: VALIDASI KONDISI WAJAH LALU EKSEKUSI
-  Future<void> _validateAndExecuteAttendance(String sessionId, String mode, String rawStatus, String rawPayload, DateTime timestamp) async {
+  Future<void> _validateAndExecuteAttendance(
+    String sessionId,
+    String mode,
+    String rawStatus,
+    String rawPayload,
+    DateTime timestamp,
+  ) async {
     bool requiresFaceVerif = false;
 
-    // 1. Ambil Pengaturan Perangkat Absensi dari Firestore
     final settingDoc = await dbRefs.attendanceDeviceSettingRef.get();
     if (settingDoc.exists) {
       final settings = AttendanceDeviceSettingModel.fromFirestore(settingDoc);
 
-      // Jika fitur wajah diaktifkan
       if (settings.enableFacial) {
         if (settings.facialEnabledClassIds.isEmpty) {
-          requiresFaceVerif = true; // Berlaku untuk semua kelas secara global
+          requiresFaceVerif = true;
         } else {
-          // Hanya berlaku jika kelas siswa ada di dalam daftar yang diterapkan bertahap
-          requiresFaceVerif = settings.facialEnabledClassIds.any((id) => myStudentClassIds.contains(id));
+          requiresFaceVerif = settings.facialEnabledClassIds.any(
+            (id) => myStudentClassIds.contains(id),
+          );
         }
       }
     }
 
-    // 2. Lakukan Verifikasi Wajah Jika Diwajibkan
     if (requiresFaceVerif) {
       final faceDoc = await dbRefs.userFacesRef.doc(myStudentId).get();
 
       if (!faceDoc.exists) {
-        throw Exception("Sistem mewajibkan absensi wajah, namun Anda belum merekam data wajah. Silakan rekam profil wajah Anda melalui menu akun.");
+        throw Exception(
+          "Sistem mewajibkan absensi wajah, namun Anda belum merekam data wajah. Silakan rekam profil wajah Anda melalui menu akun.",
+        );
       }
 
       final faceData = UserFaceModel.fromFirestore(faceDoc);
       if (faceData.status != FaceStatus.confirmed) {
-        throw Exception("Data wajah Anda masih berstatus '${faceData.status.name}'. Harus 'Verified' oleh admin untuk dapat melakukan absen.");
+        throw Exception(
+          "Data wajah Anda masih berstatus '${faceData.status.name}'. Harus 'Verified' oleh admin untuk dapat melakukan absen.",
+        );
       }
       if (faceData.embedding == null) {
-        throw Exception("Model biometrik wajah tidak valid. Silakan rekam ulang profil wajah Anda.");
+        throw Exception(
+          "Model biometrik wajah tidak valid. Silakan rekam ulang profil wajah Anda.",
+        );
       }
 
-      // Hilangkan overlay loading sejenak agar Navigator transition terlihat mulus
       isProcessing.value = false;
 
-      // Navigasi ke Layar Verifikasi Wajah (Screen AI)
       final result = await Navigator.of(context, rootNavigator: true).push(
         MaterialPageRoute(
           builder: (context) => FaceVerificationView(referenceEmbedding: faceData.embedding!),
         ),
       );
 
-      // Munculkan overlay loading kembali setelah kembali dari screen wajah
       isProcessing.value = true;
 
-      // Evaluasi Kembalian dari FaceVerificationView
       if (result == null || result is! Map || result['isMatch'] != true) {
         throw Exception("Verifikasi identitas wajah gagal atau dibatalkan.");
       }
     }
 
-    // 3. Jika berhasil melewati verifikasi wajah (atau tidak membutuhkannya), Eksekusi Simpan Database
     await _executeAttendance(sessionId, mode, rawStatus, rawPayload, timestamp);
   }
 
-  Future<void> _executeAttendance(String sessionId, String mode, String rawStatus, String rawPayload, DateTime timestamp) async {
+  Future<void> _executeAttendance(
+    String sessionId,
+    String mode,
+    String rawStatus,
+    String rawPayload,
+    DateTime timestamp,
+  ) async {
     try {
       final dateStr = DateFormat('dd-MM-yyyy').format(_trueSchoolTime);
 
@@ -666,7 +813,6 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
         message: _getSuccessMessage(mode, rawStatus),
         buttonText: "Selesai",
         onConfirm: () async {
-          // Selesai scan, tutup scanner dan kembali ke layar menu jadwal
           await cancelScan();
         },
       );
@@ -687,12 +833,18 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
   }
 
   // ===========================================================================
-  // HELPER METHODS
+  // HELPER METHODS (MENDUKUNG JADWAL KHUSUS PER KELAS / SHIFT)
   // ===========================================================================
 
   DateTime _parseTime(DateTime referenceDate, String timeStr) {
     final parts = timeStr.split(':');
-    return DateTime(referenceDate.year, referenceDate.month, referenceDate.day, int.parse(parts[0]), int.parse(parts[1]));
+    return DateTime(
+      referenceDate.year,
+      referenceDate.month,
+      referenceDate.day,
+      int.parse(parts[0]),
+      int.parse(parts[1]),
+    );
   }
 
   String _calculateGlobalStatus(String? inStatus, String? outStatus) {
@@ -704,7 +856,13 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
     return 'present';
   }
 
-  Future<String> _getRawStatusFromRules(DateTime trueSchoolTimeNow, String session, String mode) async {
+  Future<String> _getRawStatusFromRules(
+    DateTime trueSchoolTimeNow,
+    String session,
+    String mode,
+  ) async {
+    final fmt = DateFormat('HH:mm');
+
     if (session != 'daily') {
       final eventSnap = await dbRefs.customAttendancesRef.doc(session).get();
       if (!eventSnap.exists) throw Exception("Sesi acara tidak ditemukan.");
@@ -720,8 +878,16 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
         final openTime = start.subtract(Duration(minutes: earlyTol));
         final closeTime = start.add(Duration(minutes: lateTol));
 
-        if (trueSchoolTimeNow.isBefore(openTime)) throw Exception("Sesi absen masuk belum dibuka.");
-        if (trueSchoolTimeNow.isAfter(closeTime)) throw Exception("Batas waktu absen masuk telah lewat.");
+        if (trueSchoolTimeNow.isBefore(openTime)) {
+          throw Exception(
+            "Sesi absen masuk belum dibuka (Buka pukul ${fmt.format(openTime)}).",
+          );
+        }
+        if (trueSchoolTimeNow.isAfter(closeTime)) {
+          throw Exception(
+            "Batas waktu absen masuk telah lewat (Tutup pukul ${fmt.format(closeTime)}).",
+          );
+        }
         if (trueSchoolTimeNow.isAfter(start)) return 'late';
         return 'present';
       } else {
@@ -731,25 +897,52 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
         final openTime = end.subtract(Duration(minutes: earlyTol));
         final closeTime = end.add(Duration(minutes: lateTol));
 
-        if (trueSchoolTimeNow.isBefore(openTime)) throw Exception("Belum masuk jam absen pulang.");
+        if (trueSchoolTimeNow.isBefore(openTime)) {
+          throw Exception(
+            "Belum masuk jam absen pulang (Buka pukul ${fmt.format(openTime)}).",
+          );
+        }
         if (trueSchoolTimeNow.isAfter(closeTime)) return 'late_checkout';
         if (trueSchoolTimeNow.isBefore(end)) return 'early';
         return 'present';
       }
     } else {
-      final startOfDay = Timestamp.fromDate(DateTime(trueSchoolTimeNow.year, trueSchoolTimeNow.month, trueSchoolTimeNow.day));
-      final endOfDay = Timestamp.fromDate(DateTime(trueSchoolTimeNow.year, trueSchoolTimeNow.month, trueSchoolTimeNow.day, 23, 59, 59));
+      final startOfDay = Timestamp.fromDate(
+        DateTime(
+          trueSchoolTimeNow.year,
+          trueSchoolTimeNow.month,
+          trueSchoolTimeNow.day,
+        ),
+      );
+      final endOfDay = Timestamp.fromDate(
+        DateTime(
+          trueSchoolTimeNow.year,
+          trueSchoolTimeNow.month,
+          trueSchoolTimeNow.day,
+          23,
+          59,
+          59,
+        ),
+      );
 
       final specialSnap = await dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).limit(1).get();
       AttendanceSpecialCaseModel? specialCase;
-      if (specialSnap.docs.isNotEmpty) specialCase = AttendanceSpecialCaseModel.fromFirestore(specialSnap.docs.first);
+      if (specialSnap.docs.isNotEmpty) {
+        specialCase = AttendanceSpecialCaseModel.fromFirestore(
+          specialSnap.docs.first,
+        );
+      }
 
       bool applySpecial = false;
       if (specialCase != null) {
         if (specialCase.appliesGlobally || specialCase.isForAllStudents) {
           applySpecial = true;
         } else if (specialCase.participantType == 'classroom') {
-          if ((specialCase.participantIds ?? []).any((id) => myStudentClassIds.contains(id))) applySpecial = true;
+          if ((specialCase.participantIds ?? []).any(
+            (id) => myStudentClassIds.contains(id),
+          )) {
+            applySpecial = true;
+          }
         }
       }
 
@@ -760,37 +953,64 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
       final rulesSnap = await dbRefs.attendanceRuleRef.get();
       if (!rulesSnap.exists) return 'present';
       final rules = InstitutionAttendanceModel.fromFirestore(rulesSnap);
-      final rule = rules.studentRule.getRuleForDate(trueSchoolTimeNow);
+
+      // 🔹 Gunakan aturan spesifik kelas siswa (atau fallback ke studentRule reguler)
+      final effectiveStudentRule = rules.getStudentRuleForClasses(
+        myStudentClassIds,
+      );
+      final rule = effectiveStudentRule.getRuleForDate(trueSchoolTimeNow);
 
       if ((rule == null || !rule.isActive) && !applySpecial) {
-        throw Exception("Jadwal libur (Akhir pekan).");
+        throw Exception("Jadwal libur untuk kelas Anda hari ini.");
       }
 
-      DateTime startTime = _parseTime(trueSchoolTimeNow, rule?.startTime ?? '07:00');
-      DateTime endTime = _parseTime(trueSchoolTimeNow, rule?.endTime ?? '15:00');
+      DateTime startTime = _parseTime(
+        trueSchoolTimeNow,
+        rule?.startTime ?? '07:00',
+      );
+      DateTime endTime = _parseTime(
+        trueSchoolTimeNow,
+        rule?.endTime ?? '15:00',
+      );
 
-      if (applySpecial && specialCase?.startAt != null) startTime = specialCase!.startAt!.toDate();
-      if (applySpecial && specialCase?.endAt != null) endTime = specialCase!.endAt!.toDate();
+      if (applySpecial && specialCase?.startAt != null) {
+        startTime = specialCase!.startAt!.toDate();
+      }
+      if (applySpecial && specialCase?.endAt != null) {
+        endTime = specialCase!.endAt!.toDate();
+      }
 
       if (mode == 'checkin') {
-        int earlyTol = applySpecial ? (specialCase!.checkInEarlyTolerance ?? rules.studentRule.checkInEarlyTolerance) : rules.studentRule.checkInEarlyTolerance;
-        int lateTol = applySpecial ? (specialCase!.checkInLateTolerance ?? rules.studentRule.checkInLateTolerance) : rules.studentRule.checkInLateTolerance;
+        int earlyTol = applySpecial ? (specialCase!.checkInEarlyTolerance ?? effectiveStudentRule.checkInEarlyTolerance) : effectiveStudentRule.checkInEarlyTolerance;
+        int lateTol = applySpecial ? (specialCase!.checkInLateTolerance ?? effectiveStudentRule.checkInLateTolerance) : effectiveStudentRule.checkInLateTolerance;
 
         final openTime = startTime.subtract(Duration(minutes: earlyTol));
         final closeTime = startTime.add(Duration(minutes: lateTol));
 
-        if (trueSchoolTimeNow.isBefore(openTime)) throw Exception("Sesi absen masuk belum dibuka.");
-        if (trueSchoolTimeNow.isAfter(closeTime)) throw Exception("Batas absen masuk berakhir.");
+        if (trueSchoolTimeNow.isBefore(openTime)) {
+          throw Exception(
+            "Sesi absen masuk kelas Anda belum dibuka (Buka pukul ${fmt.format(openTime)}).",
+          );
+        }
+        if (trueSchoolTimeNow.isAfter(closeTime)) {
+          throw Exception(
+            "Batas absen masuk kelas Anda telah berakhir (Tutup pukul ${fmt.format(closeTime)}).",
+          );
+        }
         if (trueSchoolTimeNow.isAfter(startTime)) return 'late';
         return 'present';
       } else {
-        int earlyTol = applySpecial ? (specialCase!.checkOutEarlyTolerance ?? rules.studentRule.checkOutEarlyTolerance) : rules.studentRule.checkOutEarlyTolerance;
-        int lateTol = applySpecial ? (specialCase!.checkOutLateTolerance ?? rules.studentRule.checkOutLateTolerance) : rules.studentRule.checkOutLateTolerance;
+        int earlyTol = applySpecial ? (specialCase!.checkOutEarlyTolerance ?? effectiveStudentRule.checkOutEarlyTolerance) : effectiveStudentRule.checkOutEarlyTolerance;
+        int lateTol = applySpecial ? (specialCase!.checkOutLateTolerance ?? effectiveStudentRule.checkOutLateTolerance) : effectiveStudentRule.checkOutLateTolerance;
 
         final openTime = endTime.subtract(Duration(minutes: earlyTol));
         final closeTime = endTime.add(Duration(minutes: lateTol));
 
-        if (trueSchoolTimeNow.isBefore(openTime)) throw Exception("Belum masuk jam absen pulang.");
+        if (trueSchoolTimeNow.isBefore(openTime)) {
+          throw Exception(
+            "Belum masuk jam absen pulang kelas Anda (Buka pukul ${fmt.format(openTime)}).",
+          );
+        }
         if (trueSchoolTimeNow.isAfter(closeTime)) return 'late_checkout';
         if (trueSchoolTimeNow.isBefore(endTime)) return 'early';
         return 'present';
@@ -824,13 +1044,20 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
     final docSnap = await docRef.get();
     if (docSnap.exists) {
       final existingRecord = AttendanceRecordModel.fromFirestore(docSnap);
-      if (mode == 'checkin' && existingRecord.checkInTime != null) throw Exception("Anda sudah Absen Masuk.");
-      if (mode == 'checkout' && existingRecord.checkOutTime != null) throw Exception("Anda sudah Absen Pulang.");
+      if (mode == 'checkin' && existingRecord.checkInTime != null) {
+        throw Exception("Anda sudah Absen Masuk.");
+      }
+      if (mode == 'checkout' && existingRecord.checkOutTime != null) {
+        throw Exception("Anda sudah Absen Pulang.");
+      }
       previousInStatus = existingRecord.checkInStatus;
       previousOutStatus = existingRecord.checkOutStatus;
     }
 
-    String globalStatus = _calculateGlobalStatus(mode == 'checkin' ? rawStatus : previousInStatus, mode == 'checkout' ? rawStatus : previousOutStatus);
+    String globalStatus = _calculateGlobalStatus(
+      mode == 'checkin' ? rawStatus : previousInStatus,
+      mode == 'checkout' ? rawStatus : previousOutStatus,
+    );
 
     final updateData = <String, dynamic>{
       'student_name': myStudentName,

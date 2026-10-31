@@ -1,16 +1,21 @@
+import 'dart:math' as math;
+
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:intl/intl.dart';
 import 'package:loading_overlay/loading_overlay.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/attendance/subject_attendance_model.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
+import 'package:skulhub/models/permission/student_permission_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
+import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -38,8 +43,9 @@ class SubjectAttendanceFormScreen extends StatefulWidget {
 
 class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScreen> {
   late SubjectAttendanceFormController controller;
+  final TextEditingController _studentSearchController = TextEditingController();
 
-  final double _cardRadius = 20.0;
+  final double _cardRadius = 14.0;
 
   @override
   void initState() {
@@ -59,36 +65,54 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
 
   @override
   void dispose() {
-    Get.delete<SubjectAttendanceFormController>();
+    _studentSearchController.dispose();
+    if (Get.isRegistered<SubjectAttendanceFormController>()) {
+      Get.delete<SubjectAttendanceFormController>();
+    }
     super.dispose();
   }
 
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
-  Color get _dividerColor => Theme.of(context).dividerColor;
-  Color get _subtleText => Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
+  Color get _dividerColor => _isDark ? Colors.white.withOpacity(0.06) : const Color(0xFFE2E8F0).withOpacity(0.75);
+  Color get _subtleText => Theme.of(context).colorScheme.onSurface.withOpacity(0.48);
   Color get _primaryColor => Theme.of(context).primaryColor;
   Color get _cardColor => Theme.of(context).cardColor;
+  Color get _surfaceBg => _isDark ? Theme.of(context).scaffoldBackgroundColor : const Color(0xFFF8FAFC);
 
-  List<BoxShadow> get _softShadow => [
-    BoxShadow(
-      color: Colors.black.withOpacity(_isDark ? 0.05 : 0.02),
-      blurRadius: 24,
-      offset: const Offset(0, 4),
-    ),
-  ];
-
-  ({Color color, IconData icon}) _getStatusConfig(String status) {
+  ({Color color, IconData icon, String shortLabel}) _getStatusConfig(
+    String status,
+  ) {
     switch (status) {
       case 'present':
-        return (color: const Color(0xFF4CAF50), icon: Icons.check_circle_outline);
+        return (
+          color: const Color(0xFF10B981),
+          icon: Remix.checkbox_circle_line,
+          shortLabel: AppHelper.translate('present'),
+        );
       case 'absent':
-        return (color: const Color(0xFFE56A63), icon: Icons.cancel_outlined);
+        return (
+          color: const Color(0xFFF43F5E),
+          icon: Remix.close_circle_line,
+          shortLabel: AppHelper.translate('absent'),
+        );
       case 'permission':
-        return (color: const Color(0xFF2196F3), icon: Icons.info_outline);
+        return (
+          color: const Color(0xFF3B82F6),
+          icon: Remix.mail_check_line,
+          shortLabel: AppHelper.translate('permission'),
+        );
       case 'sick':
-        return (color: const Color(0xFFFF9800), icon: Icons.medication_outlined);
+        return (
+          color: const Color(0xFFF59E0B),
+          icon: Remix.heart_pulse_line,
+          shortLabel: AppHelper.translate('sick'),
+        );
       default:
-        return (color: _isDark ? Colors.grey[700]! : Colors.grey[400]!, icon: Icons.remove_circle_outline);
+        return (
+          color: _isDark ? Colors.grey[700]! : Colors.grey[400]!,
+          icon: Remix.indeterminate_circle_line,
+          shortLabel: '-',
+        );
     }
   }
 
@@ -97,12 +121,12 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
     return Obx(
       () => LoadingOverlay(
         isLoading: controller.isLoading.value && !controller.firstLoading.value,
-        color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.8),
-        progressIndicator: LoadingAnimationWidget(),
+        color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.75),
+        progressIndicator: const LoadingAnimationWidget(),
         child: Scaffold(
-          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+          backgroundColor: _surfaceBg,
           appBar: _buildAppBar(context),
-          body: controller.firstLoading.value ? Center(child: LoadingAnimationWidget()) : _buildMainContent(context),
+          body: controller.firstLoading.value ? const Center(child: LoadingAnimationWidget()) : _buildMainContent(context),
         ),
       ),
     );
@@ -110,19 +134,40 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
 
   AppBar _buildAppBar(BuildContext context) {
     return AppBar(
-      title: Text(
-        widget.attendance != null ? AppHelper.translate('edit_attendance') : AppHelper.translate('add_attendance'),
-        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface),
+      title: Column(
+        children: [
+          Text(
+            widget.attendance != null ? AppHelper.translate('edit_attendance') : AppHelper.translate('add_attendance'),
+            style: TextStyle(
+              fontSize: 14.5,
+              fontWeight: FontWeight.w600,
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
+          ),
+          Text(
+            '${widget.classroom?.name ?? ""} • ${widget.subject.name ?? ""}',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w400,
+              color: _subtleText,
+            ),
+          ),
+        ],
       ),
       centerTitle: true,
       backgroundColor: Colors.transparent,
       elevation: 0,
+      scrolledUnderElevation: 0,
       leading: Padding(
         padding: const EdgeInsets.all(8.0),
         child: CircleAvatar(
           backgroundColor: _cardColor,
           child: IconButton(
-            icon: Icon(EvaIcons.arrowBackOutline, color: Theme.of(context).colorScheme.onSurface, size: 20),
+            icon: Icon(
+              EvaIcons.arrowBackOutline,
+              color: Theme.of(context).colorScheme.onSurface,
+              size: 18,
+            ),
             onPressed: () => AppRoutes.goBack(context: context),
           ),
         ),
@@ -134,13 +179,19 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
             child: DynamicButton(
               isLoading: controller.saving.value,
               onTap: () => controller.saveAttendance(context),
+              borderRadius: BorderRadius.circular(9),
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
               builder: (isHovered) => Row(
                 children: [
-                  const Icon(Symbols.save, size: 20, color: Colors.white),
-                  const SizedBox(width: 8),
+                  const Icon(Symbols.save, size: 16, color: Colors.white),
+                  const SizedBox(width: 5),
                   Text(
                     AppHelper.translate('save'),
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Colors.white),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.white,
+                    ),
                   ),
                 ],
               ),
@@ -159,529 +210,955 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
         action: TextButton.icon(
           onPressed: () => controller.deleteAttendance(context),
           icon: const Icon(Symbols.delete, color: Colors.red),
-          label: Text(AppHelper.translate('delete_attendance'), style: const TextStyle(color: Colors.red)),
+          label: Text(
+            AppHelper.translate('delete_attendance'),
+            style: const TextStyle(color: Colors.red),
+          ),
         ),
       );
     }
 
-    bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    final bool isDesktop = ResponsiveBuilder.isDesktop(context);
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.symmetric(
-        horizontal: isDesktop ? desktopContentPadding : kSpacing,
-        vertical: kSpacing,
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 980),
+        child: SingleChildScrollView(
+          padding: EdgeInsets.symmetric(
+            horizontal: isDesktop ? 24 : 16,
+            vertical: 10,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (!controller.canEditAttendance.value)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.orange.withOpacity(0.06),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.orange.withOpacity(0.25)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Symbols.info, color: Colors.orange, size: 16),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          AppHelper.translate(
+                            controller.noSlotsScheduled.value
+                                ? 'no_slots_scheduled'
+                                : controller.slotsExhausted.value
+                                ? 'slots_exhausted'
+                                : 'you_have_no_active_slot_this_moment',
+                          ),
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.onSurface,
+                            fontWeight: FontWeight.w400,
+                            fontSize: 11.5,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+              // 1. Minimalist Session & Slot Selector
+              _buildSessionDetailsCard(isDesktop),
+              const SizedBox(height: 10),
+
+              // 2. Clean Summary Ring & Quick Mark All
+              _buildLiveSummaryAndBulkCard(isDesktop),
+              const SizedBox(height: 12),
+
+              // 3. Student Search & Filter Strip
+              _buildStudentFilterAndSearchHeader(isDesktop),
+              const SizedBox(height: 10),
+
+              // 4. Minimalist Student List / Table
+              if (isDesktop) _buildDesktopStudentTable() else _buildMobileStudentList(),
+
+              const SizedBox(height: 60),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ===========================================================================
+  // 1. MINIMALIST SESSION DETAILS & SLOT CHIPS
+  // ===========================================================================
+  Widget _buildSessionDetailsCard(bool isDesktop) {
+    final theme = Theme.of(context);
+
+    return Container(
+      padding: EdgeInsets.all(isDesktop ? 16 : 13),
+      decoration: BoxDecoration(
+        color: _cardColor,
+        borderRadius: BorderRadius.circular(_cardRadius),
+        border: Border.all(color: _dividerColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (!controller.canEditAttendance.value)
-            Container(
-              margin: const EdgeInsets.only(bottom: 24),
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.orange.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.orange.withOpacity(0.5)),
+          if (isDesktop)
+            Row(
+              children: [
+                Expanded(flex: 6, child: _buildInlineTitleField(theme)),
+                const SizedBox(width: 10),
+                Expanded(flex: 5, child: _buildInlineNoteField(theme)),
+              ],
+            )
+          else ...[
+            _buildInlineTitleField(theme),
+            const SizedBox(height: 8),
+            _buildInlineNoteField(theme),
+          ],
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              InkWell(
+                onTap: () => controller.selectDateTime(context),
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6.5),
+                  decoration: BoxDecoration(
+                    color: _surfaceBg,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: _dividerColor),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Remix.calendar_line, size: 13, color: _subtleText),
+                      const SizedBox(width: 6),
+                      Text(
+                        controller.dateTime.value == null ? AppHelper.translate('not_set') : controller.timestampToString(controller.dateTime.value),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              child: Row(
+              if (controller.availableSlots.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: Text(
+                    AppHelper.translate('no_slot_available'),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w400,
+                      color: Colors.orange,
+                    ),
+                  ),
+                )
+              else
+                ...controller.availableSlots.map((slot) {
+                  final int slotNum = slot['slotNumber'] as int;
+                  final timeRange = slot['timeRange'];
+                  final bool isAvailable = slot['isAvailable'] as bool? ?? true;
+                  final bool isSelected = controller.selectedSlotNumbers.contains(slotNum);
+
+                  return InkWell(
+                    onTap: () => controller.toggleSlotSelection(slotNum, isAvailable),
+                    borderRadius: BorderRadius.circular(8),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 140),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: !isAvailable && !isSelected ? _surfaceBg.withOpacity(0.4) : (isSelected ? _primaryColor.withOpacity(0.10) : _surfaceBg),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: isSelected ? _primaryColor.withOpacity(0.55) : _dividerColor,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (!isAvailable && !isSelected) ...[
+                            Icon(Remix.lock_line, size: 11.5, color: _subtleText),
+                            const SizedBox(width: 4),
+                          ],
+                          Text(
+                            'Jam $slotNum (${timeRange.format(context)})',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                              color: !isAvailable && !isSelected ? _subtleText : (isSelected ? _primaryColor : theme.colorScheme.onSurface.withOpacity(0.8)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInlineTitleField(ThemeData theme) {
+    return SizedBox(
+      height: 38,
+      child: TextField(
+        controller: controller.titleTX,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          color: theme.colorScheme.onSurface,
+        ),
+        decoration: InputDecoration(
+          hintText: AppHelper.translate('enter_title'),
+          hintStyle: TextStyle(fontSize: 11.5, color: _subtleText),
+          prefixIcon: Icon(Remix.file_text_line, size: 14, color: _subtleText),
+          filled: true,
+          fillColor: _surfaceBg,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(9),
+            borderSide: BorderSide(color: _dividerColor),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(9),
+            borderSide: BorderSide(color: _dividerColor),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInlineNoteField(ThemeData theme) {
+    return SizedBox(
+      height: 38,
+      child: TextField(
+        controller: controller.attNoteTX,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w400,
+          color: theme.colorScheme.onSurface,
+        ),
+        decoration: InputDecoration(
+          hintText: '${AppHelper.translate('note')} (Opsional)',
+          hintStyle: TextStyle(fontSize: 11.5, color: _subtleText),
+          prefixIcon: Icon(Remix.sticky_note_line, size: 14, color: _subtleText),
+          filled: true,
+          fillColor: _surfaceBg,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(9),
+            borderSide: BorderSide(color: _dividerColor),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(9),
+            borderSide: BorderSide(color: _dividerColor),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ===========================================================================
+  // 2. MINIMALIST SUMMARY RING & BULK ACTION CARD
+  // ===========================================================================
+  Widget _buildLiveSummaryAndBulkCard(bool isDesktop) {
+    final theme = Theme.of(context);
+
+    return Obx(() {
+      final stats = controller.liveStats;
+      final int p = stats['present'] ?? 0;
+      final int a = stats['absent'] ?? 0;
+      final int s = stats['sick'] ?? 0;
+      final int perm = stats['permission'] ?? 0;
+      final int total = controller.listStudent.length;
+      final int rate = total > 0 ? ((p / total) * 100).round() : 0;
+
+      return Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: isDesktop ? 16 : 13,
+          vertical: 12,
+        ),
+        decoration: BoxDecoration(
+          color: _cardColor,
+          borderRadius: BorderRadius.circular(_cardRadius),
+          border: Border.all(color: _dividerColor),
+        ),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 48,
+              height: 48,
+              child: Stack(
+                alignment: Alignment.center,
                 children: [
-                  const Icon(Symbols.info, color: Colors.orange),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      AppHelper.translate(
-                        controller.noSlotsScheduled.value
-                            ? 'no_slots_scheduled'
-                            : controller.slotsExhausted.value
-                            ? 'slots_exhausted'
-                            : 'you_have_no_active_slot_this_moment',
-                      ),
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurface,
-                        fontWeight: FontWeight.w500,
-                      ),
+                  CustomPaint(
+                    size: const Size(48, 48),
+                    painter: _SubjectAttendanceRingPainter(
+                      present: p,
+                      sick: s,
+                      perm: perm,
+                      absent: a,
+                      isDark: _isDark,
+                    ),
+                  ),
+                  Text(
+                    "$rate%",
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: theme.colorScheme.onSurface,
                     ),
                   ),
                 ],
               ),
             ),
-
-          _buildSessionDetailsCard(isDesktop),
-
-          // const SizedBox(height: 24),
-          //
-          // _buildBulkActionSection(),
-          const SizedBox(height: 24),
-
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8.0),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  "${AppHelper.translate('student_list')} (${controller.listStudent.length})",
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface),
-                ),
-                if (isDesktop)
-                  Text(
-                    AppHelper.translate('select_status_for_each_student'),
-                    style: TextStyle(fontSize: 12, color: _subtleText),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-
-          if (isDesktop) _buildDesktopStudentTable() else _buildMobileStudentList(),
-
-          const SizedBox(height: 50),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSessionDetailsCard(bool isDesktop) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: _cardColor,
-        borderRadius: BorderRadius.circular(_cardRadius),
-        boxShadow: _softShadow,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: _primaryColor.withOpacity(0.1), shape: BoxShape.circle),
-                child: Icon(Symbols.description, color: _primaryColor, size: 22),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      AppHelper.translate('title').toUpperCase(),
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _subtleText, letterSpacing: 1),
-                    ),
-                    InkWell(
-                      onTap: () => controller.editTitle(context),
-                      child: Text(
-                        controller.titleTX.text.isEmpty ? AppHelper.translate('enter_title') : controller.titleTX.text,
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: controller.titleTX.text.isEmpty ? _subtleText : Theme.of(context).colorScheme.onSurface),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                onPressed: () => controller.editTitle(context),
-                icon: Icon(Symbols.edit, color: _subtleText, size: 20),
-                tooltip: AppHelper.translate('edit_title'),
-              ),
-            ],
-          ),
-
-          Divider(height: 32, color: _dividerColor.withOpacity(0.5)),
-
-          if (isDesktop)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: _buildSessionLeftCol()),
-                Container(width: 1, height: 120, color: _dividerColor.withOpacity(0.5), margin: const EdgeInsets.symmetric(horizontal: 24)),
-                Expanded(child: _buildSessionRightCol()),
-              ],
-            )
-          else
-            Column(
-              children: [
-                _buildSessionLeftCol(),
-                const SizedBox(height: 16),
-                _buildSessionRightCol(),
-              ],
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSessionLeftCol() {
-    return Column(
-      children: [
-        _buildInfoRow(
-          label: AppHelper.translate('subject'),
-          value: widget.subject.name ?? '',
-          icon: Symbols.book,
-        ),
-        const SizedBox(height: 16),
-        _buildInfoRow(
-          label: AppHelper.translate('date'),
-          value: controller.dateTime.value == null ? AppHelper.translate('not_set') : controller.timestampToString(controller.dateTime.value),
-          icon: Symbols.calendar_month,
-          isEditable: true,
-          onTap: () => controller.selectDateTime(context),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSessionRightCol() {
-    return Column(
-      children: [
-        _buildInfoRow(
-          label: AppHelper.translate('slot'),
-          value: controller.selectedSlotNumbers.isEmpty ? AppHelper.translate(controller.availableSlots.isEmpty ? 'no_slot_available' : 'select_slots') : controller.selectedSlotNumbers.map((n) => '${AppHelper.translate('slot')} $n').join(', '),
-          icon: Symbols.grid_view,
-          isEditable: widget.attendance == null && controller.availableSlots.isNotEmpty,
-          onTap: () => _showSlotSelectionDialog(context),
-        ),
-        const SizedBox(height: 16),
-        _buildInfoRow(
-          label: AppHelper.translate('note'),
-          value: controller.attNoteTX.text.isEmpty ? AppHelper.translate('add_note') : controller.attNoteTX.text,
-          icon: Symbols.note,
-          isEditable: true,
-          onTap: () => controller.editNote(context),
-        ),
-      ],
-    );
-  }
-
-  // Widget _buildBulkActionSection() {
-  //   return Container(
-  //     width: double.infinity,
-  //     padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-  //     decoration: BoxDecoration(
-  //       color: _cardColor,
-  //       borderRadius: BorderRadius.circular(_cardRadius),
-  //       boxShadow: _softShadow,
-  //     ),
-  //     child: Column(
-  //       crossAxisAlignment: CrossAxisAlignment.start,
-  //       children: [
-  //         Text(
-  //           AppHelper.translate('mark_all_as').toUpperCase(),
-  //           style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _subtleText, letterSpacing: 1),
-  //         ),
-  //         const SizedBox(height: 16),
-  //         Wrap(
-  //           spacing: 12,
-  //           runSpacing: 12,
-  //           children: [
-  //             _buildBulkPill(AppHelper.translate('present'), 'present'),
-  //             _buildBulkPill(AppHelper.translate('absent'), 'absent'),
-  //             _buildBulkPill(AppHelper.translate('sick'), 'sick'),
-  //             _buildBulkPill(AppHelper.translate('permission'), 'permission'),
-  //           ],
-  //         ),
-  //       ],
-  //     ),
-  //   );
-  // }
-
-  Widget _buildMobileStudentList() {
-    return ListView.separated(
-      physics: const NeverScrollableScrollPhysics(),
-      shrinkWrap: true,
-      itemCount: controller.listStudent.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 12),
-      itemBuilder: (context, index) {
-        return Obx(
-          () {
-            final student = controller.listStudent[index];
-            final attData = controller.studentAttendanceStatus[student.id] ?? {};
-            final currentStatus = attData['status'] ?? 'not_set';
-
-            final String note = attData['note'] ?? '';
-            final bool hasNote = note.isNotEmpty;
-
-            final String warningReason = attData['warning_reason'] ?? '';
-            final bool needsWarning = attData['needs_warning'] == 'true';
-
-            return Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: _cardColor,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: _softShadow,
-              ),
+            const SizedBox(width: 12),
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2.0),
-                        child: Text(
-                          '${index + 1}.',
-                          style: TextStyle(fontWeight: FontWeight.bold, color: _subtleText),
+                      Text(
+                        'Tandai semua',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w400,
+                          color: _subtleText,
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      Text(
+                        '$total siswa',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: _subtleText,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      _buildBulkPill('${AppHelper.translate('present')} ($p)', 'present'),
+                      _buildBulkPill('${AppHelper.translate('sick')} ($s)', 'sick'),
+                      _buildBulkPill('${AppHelper.translate('permission')} ($perm)', 'permission'),
+                      _buildBulkPill('${AppHelper.translate('absent')} ($a)', 'absent'),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
+  Widget _buildBulkPill(String label, String id) {
+    final config = _getStatusConfig(id);
+    final isSelected = controller.bulkStatus.value == id;
+
+    return InkWell(
+      onTap: () {
+        controller.bulkStatus.value = id;
+        controller.changeStatusAll(id);
+      },
+      borderRadius: BorderRadius.circular(7),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        padding: const EdgeInsets.symmetric(horizontal: 8.5, vertical: 4.5),
+        decoration: BoxDecoration(
+          color: isSelected ? config.color.withOpacity(0.08) : _surfaceBg,
+          borderRadius: BorderRadius.circular(7),
+          border: Border.all(
+            color: isSelected ? config.color.withOpacity(0.4) : _dividerColor,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 5,
+              height: 5,
+              decoration: BoxDecoration(
+                color: config.color,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                color: isSelected ? config.color : Theme.of(context).colorScheme.onSurface.withOpacity(0.75),
+                fontWeight: isSelected ? FontWeight.w500 : FontWeight.w400,
+                fontSize: 10.5,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ===========================================================================
+  // 3. STUDENT SEARCH & FILTER HEADER
+  // ===========================================================================
+  Widget _buildStudentFilterAndSearchHeader(bool isDesktop) {
+    final theme = Theme.of(context);
+
+    return Obx(() {
+      final stats = controller.liveStats;
+      final int warnCount = stats['warning'] ?? 0;
+      final String activeFilter = controller.studentStatusFilter.value;
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: 36,
+            child: TextField(
+              controller: _studentSearchController,
+              onChanged: (v) => controller.studentSearchQuery.value = v,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w400,
+                color: theme.colorScheme.onSurface,
+              ),
+              decoration: InputDecoration(
+                hintText: 'Cari nama siswa atau keterangan izin...',
+                hintStyle: TextStyle(fontSize: 11.5, color: _subtleText),
+                prefixIcon: Icon(Remix.search_line, size: 14, color: _subtleText),
+                suffixIcon: controller.studentSearchQuery.value.isNotEmpty
+                    ? IconButton(
+                        icon: Icon(Remix.close_circle_fill, size: 14, color: _subtleText),
+                        onPressed: () {
+                          _studentSearchController.clear();
+                          controller.studentSearchQuery.value = '';
+                        },
+                      )
+                    : null,
+                filled: true,
+                fillColor: _cardColor,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(9),
+                  borderSide: BorderSide(color: _dividerColor),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(9),
+                  borderSide: BorderSide(color: _dividerColor),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            child: Row(
+              children: [
+                _buildFilterTabChip(
+                  'all',
+                  'Semua (${controller.listStudent.length})',
+                  activeFilter == 'all',
+                ),
+                if (warnCount > 0) ...[
+                  const SizedBox(width: 6),
+                  _buildFilterTabChip(
+                    'warning',
+                    'Izin / Info ($warnCount)',
+                    activeFilter == 'warning',
+                    accentColor: const Color(0xFF3B82F6),
+                  ),
+                ],
+                const SizedBox(width: 6),
+                _buildFilterTabChip(
+                  'present',
+                  'Hadir (${stats['present'] ?? 0})',
+                  activeFilter == 'present',
+                ),
+                const SizedBox(width: 6),
+                _buildFilterTabChip(
+                  'permission',
+                  'Izin (${stats['permission'] ?? 0})',
+                  activeFilter == 'permission',
+                ),
+                const SizedBox(width: 6),
+                _buildFilterTabChip(
+                  'sick',
+                  'Sakit (${stats['sick'] ?? 0})',
+                  activeFilter == 'sick',
+                ),
+                const SizedBox(width: 6),
+                _buildFilterTabChip(
+                  'absent',
+                  'Alpa (${stats['absent'] ?? 0})',
+                  activeFilter == 'absent',
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    });
+  }
+
+  Widget _buildFilterTabChip(
+    String key,
+    String label,
+    bool isSelected, {
+    Color? accentColor,
+  }) {
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    return InkWell(
+      onTap: () => controller.studentStatusFilter.value = key,
+      borderRadius: BorderRadius.circular(7),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
+        decoration: BoxDecoration(
+          color: isSelected ? (accentColor != null ? accentColor.withOpacity(0.10) : onSurface.withOpacity(0.08)) : _cardColor,
+          borderRadius: BorderRadius.circular(7),
+          border: Border.all(
+            color: isSelected ? (accentColor ?? onSurface.withOpacity(0.35)) : _dividerColor,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 10.5,
+            fontWeight: isSelected ? FontWeight.w500 : FontWeight.w400,
+            color: isSelected ? (accentColor ?? onSurface) : (accentColor?.withOpacity(0.85) ?? _subtleText),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ===========================================================================
+  // TEKS KECIL ITALIC BERWARNA (fontSize: 9, fontStyle: FontStyle.italic)
+  // DAPAT DI-TAP UNTUK MEMBUKA MODAL DETAIL PERIZINAN FORMAL
+  // ===========================================================================
+  Widget _buildSubtleColoredPermissionText({
+    required UserModel student,
+    required Map<String, String> attData,
+  }) {
+    final bool needsWarning = attData['needs_warning'] == 'true';
+    final String warningReason = attData['warning_reason'] ?? '';
+    final String note = attData['note'] ?? '';
+    final String systemStatus = attData['system_status'] ?? 'present';
+
+    if (!needsWarning && note.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    Color textColor;
+    if (needsWarning) {
+      if (systemStatus == 'sick') {
+        textColor = _isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706); // Amber lembut
+      } else if (systemStatus == 'absent') {
+        textColor = _isDark ? const Color(0xFFFB7185) : const Color(0xFFE11D48); // Rose lembut
+      } else if (systemStatus == 'conflict') {
+        textColor = _isDark ? const Color(0xFFA78BFA) : const Color(0xFF7C3AED); // Violet lembut
+      } else {
+        textColor = _isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB); // Biru untuk Izin / Dispensasi
+      }
+    } else {
+      textColor = _primaryColor.withOpacity(0.85);
+    }
+
+    final bool hasDistinctNote = note.isNotEmpty && (!needsWarning || note.trim().toLowerCase() != warningReason.trim().toLowerCase());
+
+    final String displayLine = [
+      if (needsWarning && warningReason.isNotEmpty) warningReason,
+      if (hasDistinctNote) note,
+    ].join(' — ');
+
+    if (displayLine.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: GestureDetector(
+        onTap: () => _showPermissionDetailModal(student, attData),
+        behavior: HitTestBehavior.opaque,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                displayLine,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: textColor,
+                  fontSize: 9,
+                  fontStyle: FontStyle.italic,
+                  fontWeight: FontWeight.w400,
+                  height: 1.3,
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(
+              Remix.information_line,
+              size: 10.5,
+              color: textColor.withOpacity(0.85),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ===========================================================================
+  // 4. MINIMALIST MOBILE & DESKTOP STUDENT LIST (CLEAN & LOW-NOISE)
+  // ===========================================================================
+  Widget _buildMobileStudentList() {
+    final students = controller.filteredStudents;
+    if (students.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 32),
+        child: Center(
+          child: Text(
+            'Tidak ada siswa pada kategori ini.',
+            style: TextStyle(fontSize: 12, color: _subtleText),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: _cardColor,
+        borderRadius: BorderRadius.circular(_cardRadius),
+        border: Border.all(color: _dividerColor),
+      ),
+      child: ListView.separated(
+        physics: const NeverScrollableScrollPhysics(),
+        shrinkWrap: true,
+        itemCount: students.length,
+        separatorBuilder: (_, __) => Divider(height: 1, color: _dividerColor),
+        itemBuilder: (context, index) {
+          final student = students[index];
+          return Obx(() {
+            final attData = controller.studentAttendanceStatus[student.id] ?? {};
+            final currentStatus = attData['status'] ?? 'not_set';
+            final String note = attData['note'] ?? '';
+            final bool hasNote = note.isNotEmpty;
+            final bool needsWarning = attData['needs_warning'] == 'true';
+
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      ImageWidget(
+                        width: 30,
+                        height: 30,
+                        borderRadius: 8,
+                        imageUrl: student.image,
+                        initial: AppHelper.getInitials(student.name),
+                        bgColor: _surfaceBg,
+                        initialFontSize: 10.5,
+                      ),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               student.name ?? AppHelper.translate('unknown'),
-                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w500,
+                                fontSize: 12.5,
+                                color: Theme.of(context).colorScheme.onSurface,
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-
-                            if (needsWarning)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 4.0),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Icon(Remix.error_warning_fill, size: 12, color: Colors.orange),
-                                    const SizedBox(width: 4),
-                                    Expanded(
-                                      child: Text(
-                                        "${AppHelper.translate('info')} $warningReason",
-                                        style: const TextStyle(color: Colors.orange, fontSize: 11, fontWeight: FontWeight.w500),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-
-                            if (hasNote)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 4.0),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Icon(Remix.message_3_fill, size: 12, color: Colors.blue),
-                                    const SizedBox(width: 4),
-                                    Expanded(
-                                      child: Text(
-                                        "${AppHelper.translate('note')}: $note",
-                                        style: const TextStyle(color: Colors.blue, fontSize: 11, fontWeight: FontWeight.w500, fontStyle: FontStyle.italic),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
+                            _buildSubtleColoredPermissionText(
+                              student: student,
+                              attData: attData,
+                            ),
                           ],
                         ),
                       ),
+                      if (needsWarning)
+                        IconButton(
+                          tooltip: 'Detail Perizinan',
+                          onPressed: () => _showPermissionDetailModal(student, attData),
+                          icon: const Icon(
+                            Remix.file_info_line,
+                            size: 15,
+                          ),
+                          color: const Color(0xFF3B82F6),
+                          visualDensity: VisualDensity.compact,
+                        ),
                       IconButton(
+                        tooltip: 'Catatan Guru Mapel',
                         onPressed: () => _editStudentNote(student),
-                        icon: Icon(hasNote ? Remix.message_3_fill : Remix.message_3_line, size: 20),
-                        color: hasNote ? Colors.blue : _subtleText,
+                        icon: Icon(
+                          hasNote ? Remix.chat_3_fill : Remix.chat_3_line,
+                          size: 15,
+                        ),
+                        color: hasNote ? _primaryColor : _subtleText,
                         visualDensity: VisualDensity.compact,
                       ),
                     ],
                   ),
-                  Divider(height: 24, color: _dividerColor.withOpacity(0.5)),
+                  const SizedBox(height: 8),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      _buildIconStatusBtn('present', currentStatus, student.id!, showLabel: true),
-                      _buildIconStatusBtn('absent', currentStatus, student.id!, showLabel: true),
-                      _buildIconStatusBtn('sick', currentStatus, student.id!, showLabel: true),
-                      _buildIconStatusBtn('permission', currentStatus, student.id!, showLabel: true),
+                      Expanded(
+                        child: _buildSegmentedStatusPill('present', currentStatus, student.id!),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: _buildSegmentedStatusPill('sick', currentStatus, student.id!),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: _buildSegmentedStatusPill('permission', currentStatus, student.id!),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: _buildSegmentedStatusPill('absent', currentStatus, student.id!),
+                      ),
                     ],
                   ),
                 ],
               ),
             );
-          },
-        );
-      },
+          });
+        },
+      ),
     );
   }
 
   Widget _buildDesktopStudentTable() {
+    final students = controller.filteredStudents;
+    if (students.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(32),
+        decoration: BoxDecoration(
+          color: _cardColor,
+          borderRadius: BorderRadius.circular(_cardRadius),
+          border: Border.all(color: _dividerColor),
+        ),
+        child: Center(
+          child: Text(
+            'Tidak ada siswa pada kategori ini.',
+            style: TextStyle(fontSize: 12, color: _subtleText),
+          ),
+        ),
+      );
+    }
+
     return Container(
       decoration: BoxDecoration(
         color: _cardColor,
         borderRadius: BorderRadius.circular(_cardRadius),
-        boxShadow: _softShadow,
-        border: Border.all(color: _dividerColor.withOpacity(0.06)),
+        border: Border.all(color: _dividerColor),
       ),
       child: Column(
         children: [
-          // 1. Header (Soft Modern)
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
             decoration: BoxDecoration(
-              color: _isDark ? Colors.white.withOpacity(0.02) : const Color(0xFFF9FAFB),
+              color: _surfaceBg,
               borderRadius: BorderRadius.vertical(top: Radius.circular(_cardRadius)),
-              border: Border(bottom: BorderSide(color: _dividerColor.withOpacity(0.08))),
+              border: Border(bottom: BorderSide(color: _dividerColor)),
             ),
             child: Row(
               children: [
                 SizedBox(
-                  width: 40,
+                  width: 32,
                   child: Text(
                     '#',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _subtleText, letterSpacing: 0.5),
-                  ),
-                ),
-                Expanded(
-                  flex: 3,
-                  child: Text(
-                    AppHelper.translate('student_name').toUpperCase(),
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _subtleText, letterSpacing: 0.5),
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w500,
+                      color: _subtleText,
+                    ),
                   ),
                 ),
                 Expanded(
                   flex: 4,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      Text(
-                        AppHelper.translate('present').toUpperCase(),
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _subtleText, letterSpacing: 0.5),
-                      ),
-                      Text(
-                        AppHelper.translate('absent').toUpperCase(),
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _subtleText, letterSpacing: 0.5),
-                      ),
-                      Text(
-                        AppHelper.translate('sick').toUpperCase(),
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _subtleText, letterSpacing: 0.5),
-                      ),
-                      Text(
-                        AppHelper.translate('permission').toUpperCase(),
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _subtleText, letterSpacing: 0.5),
-                      ),
-                    ],
+                  child: Text(
+                    "Siswa",
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w500,
+                      color: _subtleText,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  flex: 5,
+                  child: Text(
+                    'Kehadiran',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w500,
+                      color: _subtleText,
+                    ),
                   ),
                 ),
                 SizedBox(
-                  width: 80,
+                  width: 72,
                   child: Center(
                     child: Text(
-                      AppHelper.translate('note').toUpperCase(),
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _subtleText, letterSpacing: 0.5),
+                      "Info / Catatan",
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w500,
+                        color: _subtleText,
+                      ),
                     ),
                   ),
                 ),
               ],
             ),
           ),
-
-          // 2. Daftar List Siswa
           ListView.separated(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            itemCount: controller.listStudent.length,
-            separatorBuilder: (context, index) => Divider(height: 1, thickness: 1, color: _dividerColor.withOpacity(0.06), indent: 24, endIndent: 24),
+            itemCount: students.length,
+            separatorBuilder: (context, index) => Divider(height: 1, color: _dividerColor),
             itemBuilder: (context, index) {
-              final student = controller.listStudent[index];
+              final student = students[index];
               return Obx(() {
                 final attData = controller.studentAttendanceStatus[student.id] ?? {};
                 final currentStatus = attData['status'] ?? 'not_set';
-
                 final String note = attData['note'] ?? '';
                 final bool hasNote = note.isNotEmpty;
-
-                final String warningReason = attData['warning_reason'] ?? '';
                 final bool needsWarning = attData['needs_warning'] == 'true';
 
-                return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-                  color: Colors.transparent,
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9.5),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       SizedBox(
-                        width: 40,
+                        width: 32,
                         child: Text(
                           "${index + 1}",
-                          style: TextStyle(color: _subtleText, fontWeight: FontWeight.w700, fontSize: 13),
-                        ),
-                      ),
-                      Expanded(
-                        flex: 3,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              student.name ?? AppHelper.translate('unknown'),
-                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: Theme.of(context).colorScheme.onSurface),
-                            ),
-                            if (needsWarning)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 4.0),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Icon(Remix.error_warning_fill, size: 12, color: Colors.orange),
-                                    const SizedBox(width: 4),
-                                    Expanded(
-                                      child: Text(
-                                        "${AppHelper.translate('info')} $warningReason",
-                                        style: const TextStyle(color: Colors.orange, fontSize: 11, fontWeight: FontWeight.w500),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            if (hasNote)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 4.0),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Icon(Remix.message_3_fill, size: 12, color: Colors.blue),
-                                    const SizedBox(width: 4),
-                                    Expanded(
-                                      child: Text(
-                                        "${AppHelper.translate('note')}: $note",
-                                        style: const TextStyle(color: Colors.blue, fontSize: 11, fontWeight: FontWeight.w500, fontStyle: FontStyle.italic),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                          ],
+                          style: TextStyle(
+                            color: _subtleText,
+                            fontWeight: FontWeight.w400,
+                            fontSize: 11.5,
+                          ),
                         ),
                       ),
                       Expanded(
                         flex: 4,
                         child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            _buildIconStatusBtn('present', currentStatus, student.id!, isCompact: true),
-                            _buildIconStatusBtn('absent', currentStatus, student.id!, isCompact: true),
-                            _buildIconStatusBtn('sick', currentStatus, student.id!, isCompact: true),
-                            _buildIconStatusBtn('permission', currentStatus, student.id!, isCompact: true),
+                            ImageWidget(
+                              width: 28,
+                              height: 28,
+                              borderRadius: 7,
+                              imageUrl: student.image,
+                              initial: AppHelper.getInitials(student.name),
+                              bgColor: _surfaceBg,
+                              initialFontSize: 10,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    student.name ?? AppHelper.translate('unknown'),
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w500,
+                                      fontSize: 12.5,
+                                      color: Theme.of(context).colorScheme.onSurface,
+                                    ),
+                                  ),
+                                  _buildSubtleColoredPermissionText(
+                                    student: student,
+                                    attData: attData,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        flex: 5,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: _buildSegmentedStatusPill('present', currentStatus, student.id!),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: _buildSegmentedStatusPill('sick', currentStatus, student.id!),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: _buildSegmentedStatusPill('permission', currentStatus, student.id!),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: _buildSegmentedStatusPill('absent', currentStatus, student.id!),
+                            ),
                           ],
                         ),
                       ),
                       SizedBox(
-                        width: 80,
-                        child: Center(
-                          child: InkWell(
-                            onTap: () => _editStudentNote(student),
-                            borderRadius: BorderRadius.circular(12),
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 200),
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: hasNote ? Colors.blue.withOpacity(0.08) : Colors.transparent,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: hasNote ? Colors.blue.withOpacity(0.2) : Colors.transparent),
+                        width: 72,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (needsWarning)
+                              IconButton(
+                                tooltip: 'Detail Perizinan',
+                                onPressed: () => _showPermissionDetailModal(student, attData),
+                                icon: const Icon(
+                                  Remix.file_info_line,
+                                  size: 15,
+                                  color: Color(0xFF3B82F6),
+                                ),
+                                visualDensity: VisualDensity.compact,
                               ),
-                              child: Icon(
-                                hasNote ? Remix.message_3_fill : Remix.message_3_line,
-                                size: 20,
-                                color: hasNote ? Colors.blue : _subtleText.withOpacity(0.5),
+                            IconButton(
+                              tooltip: 'Catatan Guru Mapel',
+                              onPressed: () => _editStudentNote(student),
+                              icon: Icon(
+                                hasNote ? Remix.chat_3_fill : Remix.chat_3_line,
+                                size: 15,
+                                color: hasNote ? _primaryColor : _subtleText,
                               ),
+                              visualDensity: VisualDensity.compact,
                             ),
-                          ),
+                          ],
                         ),
                       ),
                     ],
@@ -695,151 +1172,114 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
     );
   }
 
-  Widget _buildInfoRow({
-    required String label,
-    required String value,
-    required IconData icon,
-    bool isEditable = false,
-    VoidCallback? onTap,
-  }) {
-    return InkWell(
-      onTap: isEditable ? onTap : null,
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: _subtleText),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label.toUpperCase(),
-                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: _subtleText),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    value,
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface),
-                  ),
-                ],
-              ),
-            ),
-            if (isEditable) Icon(Symbols.edit, size: 18, color: _primaryColor),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBulkPill(String label, String id) {
-    final config = _getStatusConfig(id);
-    final isSelected = controller.bulkStatus.value == id;
-
-    return InkWell(
-      onTap: () {
-        controller.bulkStatus.value = id;
-        controller.changeStatusAll(id);
-      },
-      borderRadius: BorderRadius.circular(50),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        decoration: BoxDecoration(
-          color: isSelected ? config.color.withOpacity(0.15) : Colors.transparent,
-          borderRadius: BorderRadius.circular(50),
-          border: Border.all(color: isSelected ? config.color : _dividerColor),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(isSelected ? config.icon : Symbols.radio_button_unchecked, size: 20, color: isSelected ? config.color : _subtleText),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: TextStyle(
-                color: isSelected ? config.color : _subtleText,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                fontSize: 13,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildIconStatusBtn(String statusId, String currentStatus, String studentId, {bool isCompact = false, bool showLabel = false}) {
+  Widget _buildSegmentedStatusPill(
+    String statusId,
+    String currentStatus,
+    String studentId,
+  ) {
     final config = _getStatusConfig(statusId);
-    final isSelected = currentStatus == statusId;
+    final bool isSelected = currentStatus == statusId;
 
-    Widget btn = Tooltip(
-      message: AppHelper.translate(statusId),
-      child: InkWell(
-        onTap: () => controller.changeAttendanceStatus(studentId, statusId),
-        borderRadius: BorderRadius.circular(50),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          width: isCompact ? 35 : 40,
-          height: isCompact ? 35 : 40,
-          decoration: BoxDecoration(
-            color: isSelected ? config.color.withOpacity(0.15) : Colors.transparent,
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: isSelected ? config.color : _dividerColor,
-              width: 1,
+    return InkWell(
+      onTap: () => controller.changeAttendanceStatus(studentId, statusId),
+      borderRadius: BorderRadius.circular(7),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+        decoration: BoxDecoration(
+          color: isSelected ? config.color.withOpacity(0.09) : _surfaceBg,
+          borderRadius: BorderRadius.circular(7),
+          border: Border.all(
+            color: isSelected ? config.color.withOpacity(0.45) : _dividerColor,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (isSelected) ...[
+              Container(
+                width: 5,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: config.color,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 4),
+            ],
+            Flexible(
+              child: Text(
+                config.shortLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: isSelected ? FontWeight.w500 : FontWeight.w400,
+                  color: isSelected ? config.color : Theme.of(context).colorScheme.onSurface.withOpacity(0.65),
+                ),
+              ),
             ),
-          ),
-          child: Icon(
-            config.icon,
-            size: isCompact ? 20 : 22,
-            color: isSelected ? config.color : _subtleText,
-          ),
+          ],
         ),
       ),
     );
-
-    if (showLabel) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          btn,
-          const SizedBox(height: 4),
-          Text(
-            AppHelper.translate(statusId),
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-              color: isSelected ? config.color : _subtleText,
-            ),
-          ),
-        ],
-      );
-    }
-
-    return btn;
   }
 
-  Widget _buildErrorState({required IconData icon, required Color color, required String message, Widget? action}) {
+  Widget _buildErrorState({
+    required IconData icon,
+    required Color color,
+    required String message,
+    Widget? action,
+  }) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(color: color.withOpacity(0.1), shape: BoxShape.circle),
-            child: Icon(icon, size: 48, color: color),
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: color.withOpacity(0.1),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 36, color: color),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           Text(
             message,
-            style: TextStyle(color: _subtleText, fontSize: 16),
+            style: TextStyle(color: _subtleText, fontSize: 13),
             textAlign: TextAlign.center,
           ),
-          if (action != null) ...[const SizedBox(height: 24), action],
+          if (action != null) ...[const SizedBox(height: 16), action],
         ],
+      ),
+    );
+  }
+
+  // ===========================================================================
+  // MODAL DETAIL PERIZINAN FORMAL (MENAMPILKAN GURU/PETUGAS PENCATAT & RINCIAN)
+  // ===========================================================================
+  void _showPermissionDetailModal(
+    UserModel student,
+    Map<String, String> attData,
+  ) {
+    final bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    final DateTime targetDate = (controller.dateTime.value ?? Timestamp.now()).toDate();
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      constraints: BoxConstraints(maxWidth: isDesktop ? 500 : double.infinity),
+      builder: (ctx) => _StudentPermissionDetailSheet(
+        student: student,
+        classroomName: widget.classroom?.name ?? '-',
+        targetDate: targetDate,
+        attData: attData,
+        controller: controller,
+        onEditTeacherNote: () {
+          Navigator.pop(ctx);
+          _editStudentNote(student);
+        },
       ),
     );
   }
@@ -849,7 +1289,7 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
     AppModal.show(
       context: context,
       builder: (dialogContext) => controller.inputSheet(
-        title: AppHelper.translate('note'),
+        title: '${AppHelper.translate('note')} • ${student.name ?? ""}',
         controller: controller.singleNoteTX,
         onSubmit: () {
           controller.changeAttendanceNotes(context, student.id, controller.singleNoteTX.text);
@@ -858,78 +1298,610 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
       ),
     );
   }
+}
 
-  void _showSlotSelectionDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: _cardColor,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(
-          AppHelper.translate('select_slots'),
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Theme.of(context).colorScheme.onSurface),
+// =============================================================================
+// BOTTOM SHEET: FORMAL PERMISSION DETAIL FOR TEACHERS
+// =============================================================================
+class _StudentPermissionDetailSheet extends StatefulWidget {
+  final UserModel student;
+  final String classroomName;
+  final DateTime targetDate;
+  final Map<String, String> attData;
+  final SubjectAttendanceFormController controller;
+  final VoidCallback onEditTeacherNote;
+
+  const _StudentPermissionDetailSheet({
+    required this.student,
+    required this.classroomName,
+    required this.targetDate,
+    required this.attData,
+    required this.controller,
+    required this.onEditTeacherNote,
+  });
+
+  @override
+  State<_StudentPermissionDetailSheet> createState() => _StudentPermissionDetailSheetState();
+}
+
+class _StudentPermissionDetailSheetState extends State<_StudentPermissionDetailSheet> {
+  bool _isLoadingDocs = true;
+  List<StudentPermissionModel> _activePermissions = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadStudentPermissionDocs();
+  }
+
+  Future<void> _loadStudentPermissionDocs() async {
+    try {
+      final d = widget.targetDate;
+      final dateOnly = DateTime(d.year, d.month, d.day);
+      final startOfDay = Timestamp.fromDate(dateOnly);
+
+      final snap = await widget.controller.firestoreRefs.studentPermissionRef.where('classroom_id', isEqualTo: widget.controller.classroom.id).where('end_date', isGreaterThanOrEqualTo: startOfDay).get();
+
+      final List<StudentPermissionModel> matched = [];
+      for (final doc in snap.docs) {
+        final perm = StudentPermissionModel.fromFirestore(doc);
+        if (perm.studentId == widget.student.id && perm.appliesToDate(dateOnly)) {
+          matched.add(perm);
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _activePermissions = matched;
+        _isLoadingDocs = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoadingDocs = false);
+    }
+  }
+
+  String _formatDateSpan(StudentPermissionModel perm) {
+    final s = perm.startDate.toDate();
+    final e = perm.endDate.toDate();
+    if (s.year == e.year && s.month == e.month && s.day == e.day) {
+      return DateFormat('dd MMM yyyy').format(s);
+    }
+    return '${DateFormat('dd MMM yyyy').format(s)} – ${DateFormat('dd MMM yyyy').format(e)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg = theme.cardColor;
+    final surfaceBg = isDark ? theme.scaffoldBackgroundColor : const Color(0xFFF8FAFC);
+    final borderColor = isDark ? Colors.white.withOpacity(0.07) : const Color(0xFFE2E8F0).withOpacity(0.85);
+    final textPrimary = theme.colorScheme.onSurface;
+    final textSecondary = theme.colorScheme.onSurface.withOpacity(0.52);
+
+    final String warningReason = widget.attData['warning_reason'] ?? '';
+    final String teacherNote = widget.attData['note'] ?? '';
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.82,
+      ),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        decoration: BoxDecoration(
+          color: cardBg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
         ),
-        content: Obx(
-          () => SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: controller.availableSlots.map((slot) {
-                final slotNumber = slot['slotNumber'] as int;
-                final timeRange = slot['timeRange'];
-                final isAvailable = slot['isAvailable'] as bool? ?? true;
-                final isSelected = controller.selectedSlotNumbers.contains(slotNumber);
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 34,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 14),
+                decoration: BoxDecoration(
+                  color: theme.dividerColor.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
 
-                return InkWell(
-                  onTap: isAvailable
-                      ? () {
-                          if (isSelected) {
-                            controller.selectedSlotNumbers.remove(slotNumber);
-                          } else {
-                            controller.selectedSlotNumbers.add(slotNumber);
-                            controller.selectedSlotNumbers.sort();
-                          }
-                        }
-                      : null,
+            // Header: Student Info + Close Button
+            Row(
+              children: [
+                ImageWidget(
+                  width: 36,
+                  height: 36,
+                  borderRadius: 9,
+                  imageUrl: widget.student.image,
+                  initial: AppHelper.getInitials(widget.student.name),
+                  bgColor: surfaceBg,
+                  initialFontSize: 12,
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.student.name ?? '-',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: textPrimary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Text(
+                        'Kelas ${widget.classroomName} • Detail Perizinan & Keterangan',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w400,
+                          color: textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                InkWell(
+                  onTap: () => Navigator.pop(context),
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
-                    margin: const EdgeInsets.symmetric(vertical: 4),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                    padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
-                      color: !isAvailable ? Colors.grey.withOpacity(0.1) : (isSelected ? _primaryColor.withOpacity(0.1) : Colors.transparent),
+                      color: surfaceBg,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: !isAvailable ? _dividerColor.withOpacity(0.3) : (isSelected ? _primaryColor : _dividerColor)),
+                      border: Border.all(color: borderColor),
                     ),
-                    child: Row(
-                      children: [
-                        Icon(!isAvailable ? Symbols.block : (isSelected ? Symbols.check_box : Symbols.check_box_outline_blank), color: !isAvailable ? _subtleText.withOpacity(0.5) : (isSelected ? _primaryColor : _subtleText)),
-                        const SizedBox(width: 12),
-                        Text(
-                          '${AppHelper.translate('slot')} $slotNumber',
-                          style: TextStyle(fontWeight: FontWeight.bold, color: !isAvailable ? _subtleText.withOpacity(0.5) : Theme.of(context).colorScheme.onSurface),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          AppHelper.translate("time_range_format", args: [timeRange.format(context).toString()]),
-                          style: TextStyle(color: !isAvailable ? _subtleText.withOpacity(0.5) : _subtleText, fontSize: 13),
-                        ),
-                      ],
+                    child: Icon(
+                      Remix.close_line,
+                      size: 16,
+                      color: textSecondary,
                     ),
                   ),
-                );
-              }).toList(),
+                ),
+              ],
             ),
-          ),
+            const SizedBox(height: 14),
+            Divider(height: 1, color: borderColor),
+            const SizedBox(height: 14),
+
+            Flexible(
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                child: _isLoadingDocs
+                    ? const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 28),
+                        child: Center(child: LoadingAnimationWidget()),
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (_activePermissions.isNotEmpty)
+                            ..._activePermissions.map((perm) {
+                              final sortedSlots = perm.slotNumbers.toList()..sort();
+                              final String issuer = perm.issuerName.trim().isNotEmpty ? perm.issuerName : 'Petugas / Guru Piket';
+                              final String createdStr = DateFormat('dd MMM yyyy, HH:mm').format(perm.createdAt.toDate());
+
+                              return Container(
+                                margin: const EdgeInsets.only(bottom: 12),
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: surfaceBg,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: borderColor),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    // Top Row: Category Badge & Date Range
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 3.5,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF3B82F6).withOpacity(0.10),
+                                            borderRadius: BorderRadius.circular(6),
+                                          ),
+                                          child: Text(
+                                            perm.categoryLabel,
+                                            style: const TextStyle(
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w500,
+                                              color: Color(0xFF3B82F6),
+                                            ),
+                                          ),
+                                        ),
+                                        Text(
+                                          _formatDateSpan(perm),
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w500,
+                                            color: textSecondary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 12),
+
+                                    // Formal Officer / Teacher Issuer Box
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 11,
+                                        vertical: 9,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: cardBg,
+                                        borderRadius: BorderRadius.circular(9),
+                                        border: Border.all(color: borderColor),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            Remix.shield_user_line,
+                                            size: 16,
+                                            color: theme.primaryColor,
+                                          ),
+                                          const SizedBox(width: 9),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  'Dicatat oleh Guru / Petugas',
+                                                  style: TextStyle(
+                                                    fontSize: 9.5,
+                                                    fontWeight: FontWeight.w400,
+                                                    color: textSecondary,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 1),
+                                                Text(
+                                                  issuer,
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w500,
+                                                    color: textPrimary,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          Text(
+                                            createdStr,
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w400,
+                                              color: textSecondary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(height: 11),
+
+                                    // Scope (Full Day vs Per Slot)
+                                    _buildDetailInfoRow(
+                                      label: 'Cakupan Jam',
+                                      value: perm.isFullDay ? 'Sehari Penuh (Semua Jam Pelajaran)' : 'Jam Pelajaran ke-${sortedSlots.join(", ")}',
+                                      textPrimary: textPrimary,
+                                      textSecondary: textSecondary,
+                                    ),
+                                    const SizedBox(height: 8),
+
+                                    // Reason / Alasan
+                                    _buildDetailInfoRow(
+                                      label: 'Keterangan / Alasan Izin',
+                                      value: perm.reason.isNotEmpty ? perm.reason : '-',
+                                      textPrimary: textPrimary,
+                                      textSecondary: textSecondary,
+                                    ),
+
+                                    // Per-slot breakdown if not full day
+                                    if (!perm.isFullDay && perm.slotDetails.isNotEmpty) ...[
+                                      const SizedBox(height: 10),
+                                      Text(
+                                        'Rincian Per Jam Pelajaran',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w400,
+                                          color: textSecondary,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 5),
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 6,
+                                        children: sortedSlots.map((sn) {
+                                          final sd = perm.slotDetails[sn.toString()];
+                                          final st = sd?.status ?? perm.attendanceStatus;
+                                          final stLabel = AppHelper.translate(st);
+                                          final subj = (sd?.subjectName != null && sd!.subjectName!.isNotEmpty) ? ' • ${sd.subjectName}' : '';
+                                          final slotNote = (sd?.note != null && sd!.note!.trim().isNotEmpty && sd.note != perm.reason) ? ' (${sd.note})' : '';
+                                          return Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: cardBg,
+                                              borderRadius: BorderRadius.circular(6),
+                                              border: Border.all(color: borderColor),
+                                            ),
+                                            child: Text(
+                                              'Jam $sn: $stLabel$subj$slotNote',
+                                              style: TextStyle(
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.w400,
+                                                color: textPrimary,
+                                              ),
+                                            ),
+                                          );
+                                        }).toList(),
+                                      ),
+                                    ],
+
+                                    // Attachment or Signature preview if available
+                                    if ((perm.attachment != null && perm.attachment!.isNotEmpty) || (perm.signature != null && perm.signature!.isNotEmpty)) ...[
+                                      const SizedBox(height: 10),
+                                      Row(
+                                        children: [
+                                          if (perm.attachment != null && perm.attachment!.isNotEmpty)
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    'Lampiran Bukti',
+                                                    style: TextStyle(
+                                                      fontSize: 10,
+                                                      color: textSecondary,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 4),
+                                                  ClipRRect(
+                                                    borderRadius: BorderRadius.circular(8),
+                                                    child: Image.network(
+                                                      perm.attachment!,
+                                                      height: 70,
+                                                      width: double.infinity,
+                                                      fit: BoxFit.cover,
+                                                      errorBuilder: (_, __, ___) => const SizedBox(),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          if (perm.attachment != null && perm.attachment!.isNotEmpty && perm.signature != null && perm.signature!.isNotEmpty) const SizedBox(width: 10),
+                                          if (perm.signature != null && perm.signature!.isNotEmpty)
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    'Tanda Tangan',
+                                                    style: TextStyle(
+                                                      fontSize: 10,
+                                                      color: textSecondary,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 4),
+                                                  Container(
+                                                    height: 70,
+                                                    width: double.infinity,
+                                                    padding: const EdgeInsets.all(4),
+                                                    decoration: BoxDecoration(
+                                                      color: Colors.white,
+                                                      borderRadius: BorderRadius.circular(8),
+                                                      border: Border.all(color: borderColor),
+                                                    ),
+                                                    child: Image.network(
+                                                      perm.signature!,
+                                                      fit: BoxFit.contain,
+                                                      errorBuilder: (_, __, ___) => const SizedBox(),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              );
+                            })
+                          else ...[
+                            // Fallback jika info berasal dari mesin absensi / catatan guru
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: surfaceBg,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: borderColor),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (warningReason.isNotEmpty) ...[
+                                    _buildDetailInfoRow(
+                                      label: 'Informasi Sistem / Mesin Absensi',
+                                      value: warningReason,
+                                      textPrimary: textPrimary,
+                                      textSecondary: textSecondary,
+                                    ),
+                                    const SizedBox(height: 8),
+                                  ],
+                                  _buildDetailInfoRow(
+                                    label: 'Catatan Guru Mata Pelajaran',
+                                    value: teacherNote.isNotEmpty ? teacherNote : 'Belum ada catatan khusus.',
+                                    textPrimary: textPrimary,
+                                    textSecondary: textSecondary,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+              ),
+            ),
+
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: InkWell(
+                    onTap: () => Navigator.pop(context),
+                    borderRadius: BorderRadius.circular(9),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      decoration: BoxDecoration(
+                        color: surfaceBg,
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(color: borderColor),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        'Tutup',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: textPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: InkWell(
+                    onTap: widget.onEditTeacherNote,
+                    borderRadius: BorderRadius.circular(9),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      decoration: BoxDecoration(
+                        color: theme.primaryColor,
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      alignment: Alignment.center,
+                      child: const Text(
+                        'Catatan Mapel',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(
-              AppHelper.translate('confirm').toUpperCase(),
-              style: TextStyle(color: _primaryColor, fontWeight: FontWeight.bold),
-            ),
-          ),
-        ],
       ),
     );
   }
+
+  Widget _buildDetailInfoRow({
+    required String label,
+    required String value,
+    required Color textPrimary,
+    required Color textSecondary,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w400,
+            color: textSecondary,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w400,
+            color: textPrimary,
+            height: 1.35,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// =============================================================================
+// CUSTOM PAINTER: MINIMALIST RADIAL ATTENDANCE PROGRESS RING
+// =============================================================================
+class _SubjectAttendanceRingPainter extends CustomPainter {
+  final int present;
+  final int sick;
+  final int perm;
+  final int absent;
+  final bool isDark;
+
+  _SubjectAttendanceRingPainter({
+    required this.present,
+    required this.sick,
+    required this.perm,
+    required this.absent,
+    required this.isDark,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const double strokeWidth = 4.5;
+    final Rect rect = Offset(strokeWidth / 2, strokeWidth / 2) & Size(size.width - strokeWidth, size.height - strokeWidth);
+
+    final int total = present + sick + perm + absent;
+    final Paint bgPaint = Paint()
+      ..color = (isDark ? Colors.white : Colors.black).withOpacity(0.06)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth;
+
+    canvas.drawArc(rect, 0, math.pi * 2, false, bgPaint);
+    if (total <= 0) return;
+
+    final segments = [
+      (present, const Color(0xFF10B981)),
+      (perm, const Color(0xFF3B82F6)),
+      (sick, const Color(0xFFF59E0B)),
+      (absent, const Color(0xFFF43F5E)),
+    ];
+
+    double startAngle = -math.pi / 2;
+    for (final seg in segments) {
+      if (seg.$1 <= 0) continue;
+      final double sweep = (seg.$1 / total) * math.pi * 2;
+      canvas.drawArc(
+        rect,
+        startAngle,
+        sweep,
+        false,
+        Paint()
+          ..color = seg.$2
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = strokeWidth
+          ..strokeCap = StrokeCap.butt,
+      );
+      startAngle += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SubjectAttendanceRingPainter oldDelegate) => true;
 }

@@ -1,12 +1,15 @@
+// student_today_attendance_card.dart
+
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/institution_attendance/attendance_record_model.dart';
 import 'package:skulhub/models/institution_attendance/attendance_special_case_model.dart';
 import 'package:skulhub/models/institution_attendance/custom_attendance_session_model.dart';
@@ -76,10 +79,26 @@ class StudentTodayAttendanceController extends GetxController {
       if (studentId == null) return;
 
       final today = DateTime.now();
-      final startOfDay = Timestamp.fromDate(DateTime(today.year, today.month, today.day));
-      final endOfDay = Timestamp.fromDate(DateTime(today.year, today.month, today.day, 23, 59, 59));
+      final startOfDay = Timestamp.fromDate(
+        DateTime(today.year, today.month, today.day),
+      );
+      final endOfDay = Timestamp.fromDate(
+        DateTime(today.year, today.month, today.day, 23, 59, 59),
+      );
 
-      final classrooms = await AcademyService.getStudentClassroom(studentId);
+      // Optimasi: Jalankan semua query ke Firestore secara PARALEL (Future.wait)
+      final results = await Future.wait([
+        AcademyService.getStudentClassroom(studentId),
+        dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get(),
+        dbRefs.attendanceRuleRef.get(),
+        dbRefs.customAttendancesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get(),
+      ]);
+
+      final classrooms = results[0] as List<ClassroomModel>;
+      final specialSnap = results[1] as QuerySnapshot;
+      final rulesSnap = results[2] as DocumentSnapshot;
+      final eventSnap = results[3] as QuerySnapshot;
+
       final myClassIds = classrooms.map((c) => c.id).whereType<String>().toList();
 
       List<StudentTodaySessionTab> tabs = [];
@@ -88,11 +107,11 @@ class StudentTodayAttendanceController extends GetxController {
       String dailyTitle = AppHelper.translate("daily_attendance");
       String holidayMessage = AppHelper.translate("today_is_free");
 
-      final specialSnap = await dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get();
-
       AttendanceSpecialCaseModel? validSpecialCase;
       for (var doc in specialSnap.docs) {
-        final sc = AttendanceSpecialCaseModel.fromFirestore(doc);
+        final sc = AttendanceSpecialCaseModel.fromFirestore(
+          doc as DocumentSnapshot<Map<String, dynamic>>,
+        );
         if (sc.appliesGlobally || sc.isForAllStudents) {
           validSpecialCase = sc;
           break;
@@ -112,55 +131,46 @@ class StudentTodayAttendanceController extends GetxController {
         } else {
           dailyTitle = validSpecialCase.title ?? AppHelper.translate("special_daily_attendance");
         }
-      } else {
-        final rulesSnap = await dbRefs.attendanceRuleRef.get();
-        if (rulesSnap.exists) {
-          final rules = InstitutionAttendanceModel.fromFirestore(rulesSnap);
-          final dayName = DateFormat('EEEE', 'en_US').format(today).toLowerCase();
-          final ruleForToday = rules.studentRule.dailyRules[dayName];
+      } else if (rulesSnap.exists) {
+        final rules = InstitutionAttendanceModel.fromFirestore(
+          rulesSnap as DocumentSnapshot<Map<String, dynamic>>,
+        );
+        final dayName = DateFormat('EEEE', 'en_US').format(today).toLowerCase();
+        final ruleForToday = rules.studentRule.dailyRules[dayName];
 
-          if (ruleForToday == null || !ruleForToday.isActive) {
-            isHoliday = true;
-            dailyTitle = AppHelper.translate("weekend_holiday");
-            holidayMessage = AppHelper.translate("regular_schedule_closed_on_holidays");
-          }
+        if (ruleForToday == null || !ruleForToday.isActive) {
+          isHoliday = true;
+          dailyTitle = AppHelper.translate("weekend_holiday");
+          holidayMessage = AppHelper.translate(
+            "regular_schedule_closed_on_holidays",
+          );
         }
       }
 
-      if (isHoliday) {
-        tabs.add(
-          StudentTodaySessionTab(
-            id: 'daily',
-            title: dailyTitle,
-            color: const Color(0xFF51C790),
-            icon: EvaIcons.smilingFaceOutline,
-            isHoliday: true,
-            holidayMessage: holidayMessage,
-          ),
-        );
-      } else {
-        tabs.add(
-          StudentTodaySessionTab(
-            id: 'daily',
-            title: dailyTitle,
-            color: const Color(0xFF51C790),
-            icon: EvaIcons.clockOutline,
-            isHoliday: false,
-          ),
-        );
-      }
-
-      final eventSnap = await dbRefs.customAttendancesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get();
+      tabs.add(
+        StudentTodaySessionTab(
+          id: 'daily',
+          title: dailyTitle,
+          color: const Color(0xFF51C790),
+          icon: isHoliday ? EvaIcons.smilingFaceOutline : EvaIcons.clockOutline,
+          isHoliday: isHoliday,
+          holidayMessage: isHoliday ? holidayMessage : null,
+        ),
+      );
 
       for (var doc in eventSnap.docs) {
-        final ev = CustomAttendanceSessionModel.fromFirestore(doc);
+        final ev = CustomAttendanceSessionModel.fromFirestore(
+          doc as DocumentSnapshot<Map<String, dynamic>>,
+        );
         if (ev.isClosed) continue;
 
         bool isParticipant = false;
         if (ev.targetParticipants == 'all' || ev.targetParticipants == 'student') {
           isParticipant = true;
         } else if (ev.targetParticipants == 'selected_groups') {
-          isParticipant = (ev.targetGroupIds ?? []).any((id) => myClassIds.contains(id));
+          isParticipant = (ev.targetGroupIds ?? []).any(
+            (id) => myClassIds.contains(id),
+          );
         }
 
         if (isParticipant) {
@@ -203,7 +213,9 @@ class StudentTodayAttendanceController extends GetxController {
         return;
       }
 
-      final selectedTab = availableSessions.firstWhereOrNull((tab) => tab.id == sessionId);
+      final selectedTab = availableSessions.firstWhereOrNull(
+        (tab) => tab.id == sessionId,
+      );
       if (selectedTab != null) {
         activeSessionTitle.value = selectedTab.title;
         isHolidayState.value = selectedTab.isHoliday;
@@ -227,23 +239,35 @@ class StudentTodayAttendanceController extends GetxController {
       _attendanceSubscription = docRef.snapshots().listen(
         (doc) {
           if (doc.exists) {
-            final record = AttendanceRecordModel.fromFirestore(doc as DocumentSnapshot<Map<String, dynamic>>);
+            final record = AttendanceRecordModel.fromFirestore(
+              doc as DocumentSnapshot<Map<String, dynamic>>,
+            );
+            final st = record.status.toLowerCase();
+            final inSt = (record.checkInStatus ?? '').toLowerCase();
 
-            if (record.status == 'present') {
-              todayAttendanceStatus.value = AppHelper.translate("on_time");
-              todayAttendanceColor.value = const Color(0xFF51C790);
-            } else if (record.status == 'late' || record.status == 'late_and_early') {
+            if (st == 'late' || st == 'late_and_early' || inSt == 'late' || inSt == 'late_and_early') {
               todayAttendanceStatus.value = AppHelper.translate("late_status");
               todayAttendanceColor.value = const Color(0xFFF9AC53);
-            } else if (record.status == 'absent') {
-              todayAttendanceStatus.value = AppHelper.translate("absent_not_attended");
+            } else if (st == 'present') {
+              todayAttendanceStatus.value = AppHelper.translate("on_time");
+              todayAttendanceColor.value = const Color(0xFF51C790);
+            } else if (st == 'absent') {
+              todayAttendanceStatus.value = AppHelper.translate(
+                "absent_not_attended",
+              );
               todayAttendanceColor.value = const Color(0xFFFF7E84);
-            } else if (record.status == 'early') {
+            } else if (st == 'early') {
               todayAttendanceStatus.value = AppHelper.translate("early_leave");
               todayAttendanceColor.value = const Color(0xFFF9AC53);
-            } else if (record.status == 'late_checkout') {
+            } else if (st == 'late_checkout') {
               todayAttendanceStatus.value = AppHelper.translate("overtime");
               todayAttendanceColor.value = const Color(0xFFA17AF2);
+            } else if (st == 'sick') {
+              todayAttendanceStatus.value = 'Sakit';
+              todayAttendanceColor.value = const Color(0xFFF9AC53);
+            } else if (st == 'permission') {
+              todayAttendanceStatus.value = 'Izin';
+              todayAttendanceColor.value = const Color(0xFF6C91F2);
             } else {
               todayAttendanceStatus.value = record.status.toUpperCase();
               todayAttendanceColor.value = const Color(0xFF6C91F2);
@@ -252,7 +276,9 @@ class StudentTodayAttendanceController extends GetxController {
             todayCheckInTime.value = record.checkInTime != null ? DateFormat('HH:mm').format(record.checkInTime!.toDate()) : null;
             todayCheckOutTime.value = record.checkOutTime != null ? DateFormat('HH:mm').format(record.checkOutTime!.toDate()) : null;
           } else {
-            todayAttendanceStatus.value = AppHelper.translate("not_yet_attended");
+            todayAttendanceStatus.value = AppHelper.translate(
+              "not_yet_attended",
+            );
             todayAttendanceColor.value = Colors.grey;
             todayCheckInTime.value = null;
             todayCheckOutTime.value = null;
@@ -305,11 +331,14 @@ class _StudentTodayAttendanceCardState extends State<StudentTodayAttendanceCard>
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.dividerColor.withOpacity(0.1), width: 1.0),
+        border: Border.all(
+          color: theme.dividerColor.withOpacity(0.08),
+          width: 1.0,
+        ),
         boxShadow: [
           BoxShadow(
-            color: theme.shadowColor.withOpacity(0.03),
-            blurRadius: 16,
+            color: theme.shadowColor.withOpacity(0.015),
+            blurRadius: 12,
             offset: const Offset(0, 4),
           ),
         ],
@@ -317,8 +346,8 @@ class _StudentTodayAttendanceCardState extends State<StudentTodayAttendanceCard>
       child: Obx(() {
         if (controller.isLoading.value) {
           return const Padding(
-            padding: EdgeInsets.all(40.0),
-            child: LoadingAnimationWidget(height: 25),
+            padding: EdgeInsets.all(36.0),
+            child: Center(child: LoadingAnimationWidget(height: 22)),
           );
         }
 
@@ -339,7 +368,12 @@ class _StudentTodayAttendanceCardState extends State<StudentTodayAttendanceCard>
           flex: 4,
           child: Container(
             decoration: BoxDecoration(
-              border: Border(right: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.04), width: 1.0)),
+              border: Border(
+                right: BorderSide(
+                  color: Theme.of(context).dividerColor.withOpacity(0.05),
+                  width: 1.0,
+                ),
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -353,7 +387,7 @@ class _StudentTodayAttendanceCardState extends State<StudentTodayAttendanceCard>
         Expanded(
           flex: 5,
           child: Padding(
-            padding: const EdgeInsets.all(16.0),
+            padding: const EdgeInsets.all(14.0),
             child: _buildStatsContent(context),
           ),
         ),
@@ -369,7 +403,7 @@ class _StudentTodayAttendanceCardState extends State<StudentTodayAttendanceCard>
         _buildCardHeader(context),
         _buildHorizontalTabs(context),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
           child: _buildStatsContent(context),
         ),
       ],
@@ -377,19 +411,30 @@ class _StudentTodayAttendanceCardState extends State<StudentTodayAttendanceCard>
   }
 
   Widget _buildCardHeader(BuildContext context) {
+    final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             AppHelper.translate("today_attendance_label"),
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
+              color: theme.colorScheme.onSurface,
+            ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           Text(
             DateFormat('EEEE, dd MMM yyyy').format(DateTime.now()),
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: Theme.of(context).disabledColor),
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w400,
+              color: theme.disabledColor,
+            ),
           ),
         ],
       ),
@@ -399,19 +444,31 @@ class _StudentTodayAttendanceCardState extends State<StudentTodayAttendanceCard>
   Widget _buildHorizontalTabs(BuildContext context) {
     if (controller.availableSessions.isEmpty) return const SizedBox.shrink();
     if (controller.availableSessions.length == 1) {
+      final first = controller.availableSessions.first;
       return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(color: controller.availableSessions.first.color.withOpacity(0.08), borderRadius: BorderRadius.circular(6)),
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          decoration: BoxDecoration(
+            color: first.color.withOpacity(0.08),
+            borderRadius: BorderRadius.circular(6),
+          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(controller.availableSessions.first.icon, size: 12, color: controller.availableSessions.first.color),
+              Icon(first.icon, size: 11, color: first.color),
               const SizedBox(width: 6),
-              Text(
-                controller.availableSessions.first.title,
-                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: controller.availableSessions.first.color),
+              Flexible(
+                child: Text(
+                  first.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w500,
+                    color: first.color,
+                  ),
+                ),
               ),
             ],
           ),
@@ -419,15 +476,15 @@ class _StudentTodayAttendanceCardState extends State<StudentTodayAttendanceCard>
       );
     }
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 10),
       child: SizedBox(
-        height: 32,
+        height: 30,
         child: ListView.separated(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
           scrollDirection: Axis.horizontal,
           physics: const BouncingScrollPhysics(),
           itemCount: controller.availableSessions.length,
-          separatorBuilder: (context, index) => const SizedBox(width: 8),
+          separatorBuilder: (_, __) => const SizedBox(width: 6),
           itemBuilder: (context, index) => _buildTabItem(context, controller.availableSessions[index]),
         ),
       ),
@@ -438,12 +495,12 @@ class _StudentTodayAttendanceCardState extends State<StudentTodayAttendanceCard>
     if (controller.availableSessions.isEmpty) return const SizedBox.shrink();
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: controller.availableSessions.map((tab) {
           return Padding(
-            padding: const EdgeInsets.only(bottom: 8.0),
+            padding: const EdgeInsets.only(bottom: 6.0),
             child: _buildTabItem(context, tab, isFullWidth: true),
           );
         }).toList(),
@@ -451,22 +508,32 @@ class _StudentTodayAttendanceCardState extends State<StudentTodayAttendanceCard>
     );
   }
 
-  Widget _buildTabItem(BuildContext context, StudentTodaySessionTab tab, {bool isFullWidth = false}) {
+  Widget _buildTabItem(
+    BuildContext context,
+    StudentTodaySessionTab tab, {
+    bool isFullWidth = false,
+  }) {
     final isSelected = controller.selectedSessionId.value == tab.id;
     return GestureDetector(
       onTap: () => controller.switchSession(tab.id),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+        duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? tab.color.withOpacity(0.08) : Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5),
+          color: isSelected ? tab.color.withOpacity(0.08) : Theme.of(context).scaffoldBackgroundColor.withOpacity(0.45),
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: isSelected ? tab.color.withOpacity(0.3) : Theme.of(context).dividerColor.withOpacity(0.05), width: 1),
+          border: Border.all(
+            color: isSelected ? tab.color.withOpacity(0.28) : Theme.of(context).dividerColor.withOpacity(0.05),
+          ),
         ),
         child: Row(
           mainAxisSize: isFullWidth ? MainAxisSize.max : MainAxisSize.min,
           children: [
-            Icon(tab.icon, size: 12, color: isSelected ? tab.color : Theme.of(context).disabledColor),
+            Icon(
+              tab.icon,
+              size: 11,
+              color: isSelected ? tab.color : Theme.of(context).disabledColor,
+            ),
             const SizedBox(width: 6),
             Expanded(
               flex: isFullWidth ? 1 : 0,
@@ -474,7 +541,7 @@ class _StudentTodayAttendanceCardState extends State<StudentTodayAttendanceCard>
                 tab.title,
                 style: TextStyle(
                   fontSize: 10,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                  fontWeight: isSelected ? FontWeight.w500 : FontWeight.w400,
                   color: isSelected ? tab.color : Theme.of(context).disabledColor,
                 ),
                 maxLines: 1,
@@ -488,76 +555,149 @@ class _StudentTodayAttendanceCardState extends State<StudentTodayAttendanceCard>
   }
 
   Widget _buildStatsContent(BuildContext context) {
+    final theme = Theme.of(context);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 24),
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 10),
       decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5),
+        color: theme.scaffoldBackgroundColor.withOpacity(0.45),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.04), width: 1),
+        border: Border.all(
+          color: theme.dividerColor.withOpacity(0.04),
+          width: 1,
+        ),
       ),
       child: controller.isSwitchingSession.value
-          ? const Center(child: SizedBox(height: 18, width: 18, child: LoadingAnimationWidget()))
+          ? const Center(
+              child: SizedBox(
+                height: 18,
+                width: 18,
+                child: LoadingAnimationWidget(),
+              ),
+            )
           : controller.isHolidayState.value
           ? Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(EvaIcons.smilingFaceOutline, size: 26, color: Color(0xFF51C790)),
-                const SizedBox(height: 8),
+                const Icon(
+                  EvaIcons.smilingFaceOutline,
+                  size: 24,
+                  color: Color(0xFF51C790),
+                ),
+                const SizedBox(height: 6),
                 Text(
                   AppHelper.translate("today_is_free"),
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF51C790)),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: Color(0xFF51C790),
+                  ),
                 ),
-                Text(controller.holidayMessageState.value.isNotEmpty ? controller.holidayMessageState.value : AppHelper.translate("no_attendance_schedule"), style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor)),
+                const SizedBox(height: 2),
+                Text(
+                  controller.holidayMessageState.value.isNotEmpty ? controller.holidayMessageState.value : AppHelper.translate("no_attendance_schedule"),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 10, color: theme.disabledColor),
+                ),
               ],
             )
           : Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                _buildStatItem(context, AppHelper.translate("check_in_time"), controller.todayCheckInTime.value ?? '--:--', Colors.green),
-                _buildStatItem(context, AppHelper.translate("status_label_short"), controller.todayAttendanceStatus.value, controller.todayAttendanceColor.value, isStatus: true),
-                _buildStatItem(context, AppHelper.translate("check_out_time"), controller.todayCheckOutTime.value ?? '--:--', Colors.orange),
+                Expanded(
+                  child: _buildStatItem(
+                    context,
+                    AppHelper.translate("check_in_time"),
+                    controller.todayCheckInTime.value ?? '--:--',
+                    const Color(0xFF51C790),
+                  ),
+                ),
+                Expanded(
+                  child: _buildStatItem(
+                    context,
+                    AppHelper.translate("status_label_short"),
+                    controller.todayAttendanceStatus.value,
+                    controller.todayAttendanceColor.value,
+                    isStatus: true,
+                  ),
+                ),
+                Expanded(
+                  child: _buildStatItem(
+                    context,
+                    AppHelper.translate("check_out_time"),
+                    controller.todayCheckOutTime.value ?? '--:--',
+                    const Color(0xFFF9AC53),
+                  ),
+                ),
               ],
             ),
     );
   }
 
-  Widget _buildStatItem(BuildContext context, String label, String value, Color color, {bool isStatus = false}) {
+  Widget _buildStatItem(
+    BuildContext context,
+    String label,
+    String value,
+    Color color, {
+    bool isStatus = false,
+  }) {
+    final theme = Theme.of(context);
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         if (isStatus)
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
             decoration: BoxDecoration(
               color: color.withOpacity(0.1),
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(
               value,
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: color),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                color: color,
+              ),
             ),
           )
         else
           Text(
             value,
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w300, color: Theme.of(context).colorScheme.onSurface),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w400,
+              color: theme.colorScheme.onSurface,
+            ),
           ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         Row(
           mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (!isStatus)
               Container(
-                width: 6,
-                height: 6,
-                margin: const EdgeInsets.only(right: 6),
+                width: 5.5,
+                height: 5.5,
+                margin: const EdgeInsets.only(right: 5),
                 decoration: BoxDecoration(color: color, shape: BoxShape.circle),
               ),
-            Text(
-              label,
-              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: Theme.of(context).disabledColor),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w400,
+                  color: theme.disabledColor,
+                ),
+              ),
             ),
           ],
         ),

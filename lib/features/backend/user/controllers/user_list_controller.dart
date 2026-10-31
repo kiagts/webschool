@@ -16,7 +16,8 @@ class UserListController extends GetxController {
   final dbRefs = Get.find<FirestoreReferences>();
   final items = RxList<UserModel>([]);
 
-  // --- State Statistik (Ditambahkan totalStaff) ---
+  // --- State Statistik (Ditambahkan totalPrincipals & totalStaff) ---
+  final totalPrincipals = 0.obs; // 🔹 Tambahan untuk Kepala Sekolah (Principal)
   final totalTeachers = 0.obs;
   final totalStudents = 0.obs;
   final totalParents = 0.obs;
@@ -42,21 +43,24 @@ class UserListController extends GetxController {
     getData();
   }
 
-  // --- MENGAMBIL STATISTIK DENGAN AGGREGATE QUERY (SANGAT MURAH & CEPAT) ---
+  // --- MENGAMBIL STATISTIK DENGAN AGGREGATE QUERY PARALEL (SANGAT MURAH & CEPAT) ---
   Future<void> fetchStatistics() async {
     try {
       final schoolId = dbRefs.schoolId.value;
 
-      final teacherSnap = await dbRefs.userRef.where('schoolId', isEqualTo: schoolId).where('role', isEqualTo: 'teacher').count().get();
-      final studentSnap = await dbRefs.userRef.where('schoolId', isEqualTo: schoolId).where('role', isEqualTo: 'student').count().get();
-      final parentSnap = await dbRefs.userRef.where('schoolId', isEqualTo: schoolId).where('role', isEqualTo: 'parent').count().get();
-      // 🔹 Tambahan agregasi untuk staf
-      final staffSnap = await dbRefs.userRef.where('schoolId', isEqualTo: schoolId).where('role', isEqualTo: 'staff').count().get();
+      final results = await Future.wait([
+        dbRefs.userRef.where('schoolId', isEqualTo: schoolId).where('role', isEqualTo: 'principal').count().get(),
+        dbRefs.userRef.where('schoolId', isEqualTo: schoolId).where('role', isEqualTo: 'teacher').count().get(),
+        dbRefs.userRef.where('schoolId', isEqualTo: schoolId).where('role', isEqualTo: 'student').count().get(),
+        dbRefs.userRef.where('schoolId', isEqualTo: schoolId).where('role', isEqualTo: 'parent').count().get(),
+        dbRefs.userRef.where('schoolId', isEqualTo: schoolId).where('role', isEqualTo: 'staff').count().get(),
+      ]);
 
-      totalTeachers.value = teacherSnap.count ?? 0;
-      totalStudents.value = studentSnap.count ?? 0;
-      totalParents.value = parentSnap.count ?? 0;
-      totalStaff.value = staffSnap.count ?? 0; // 🔹 Simpan total staf
+      totalPrincipals.value = results[0].count ?? 0;
+      totalTeachers.value = results[1].count ?? 0;
+      totalStudents.value = results[2].count ?? 0;
+      totalParents.value = results[3].count ?? 0;
+      totalStaff.value = results[4].count ?? 0;
     } catch (e) {
       debugPrint('Error fetching stats: $e');
     }
@@ -166,10 +170,11 @@ class UserListController extends GetxController {
       }
 
       // Kurangi statistik secara lokal agar UI cepat update
+      if (data.role == 'principal') totalPrincipals.value--;
       if (data.role == 'teacher') totalTeachers.value--;
       if (data.role == 'student') totalStudents.value--;
       if (data.role == 'parent') totalParents.value--;
-      if (data.role == 'staff') totalStaff.value--; // 🔹 Tambahan staf
+      if (data.role == 'staff') totalStaff.value--;
 
       return true;
     } catch (e) {

@@ -47,7 +47,7 @@ class ExamMonitorController extends GetxController {
   void setFilter(String filter) => selectedFilter.value = filter;
 
   // --- ROLE IDENTIFICATION HELPERS ---
-  bool get isAdmin => ['admin'].contains(userController.userData.value?.role);
+  bool get isAdmin => ['admin', 'principal'].contains(userController.userData.value?.role);
 
   bool hasAcademicRights(String classId) {
     if (isAdmin) return true;

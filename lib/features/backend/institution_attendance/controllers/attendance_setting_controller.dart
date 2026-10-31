@@ -84,6 +84,9 @@ class AttendanceSettingController extends GetxController {
   // Daftar kelas aktif di sekolah untuk dipilih pada jadwal khusus kelas
   final RxList<ClassroomModel> availableClassrooms = <ClassroomModel>[].obs;
 
+  // Filter pencarian kelas di dialog/bottom sheet
+  final RxString classroomSearchQuery = ''.obs;
+
   // --- 4 Toleransi Untuk Siswa Reguler (Default) ---
   final studentCheckInEarlyTolerance = TextEditingController();
   final studentCheckInLateTolerance = TextEditingController();
@@ -220,19 +223,16 @@ class AttendanceSettingController extends GetxController {
     final sRule = ruleData.value!.studentRule;
     final tRule = ruleData.value!.teacherRule;
 
-    // Populasikan 4 Toleransi Siswa
     studentCheckInEarlyTolerance.text = sRule.checkInEarlyTolerance.toString();
     studentCheckInLateTolerance.text = sRule.checkInLateTolerance.toString();
     studentCheckOutEarlyTolerance.text = sRule.checkOutEarlyTolerance.toString();
     studentCheckOutLateTolerance.text = sRule.checkOutLateTolerance.toString();
 
-    // Populasikan 4 Toleransi Guru
     teacherCheckInEarlyTolerance.text = tRule.checkInEarlyTolerance.toString();
     teacherCheckInLateTolerance.text = tRule.checkInLateTolerance.toString();
     teacherCheckOutEarlyTolerance.text = tRule.checkOutEarlyTolerance.toString();
     teacherCheckOutLateTolerance.text = tRule.checkOutLateTolerance.toString();
 
-    // Populasikan Jadwal Harian
     for (var day in days) {
       final sDay = sRule.dailyRules[day] ?? DailyTimeRule();
       studentSchedules[day]!.isActive.value = sDay.isActive;
@@ -245,7 +245,6 @@ class AttendanceSettingController extends GetxController {
       teacherSchedules[day]!.endTime.text = tDay.endTime;
     }
 
-    // Populasikan Jadwal Khusus Per Kelas (Overrides)
     for (final old in classOverrides) {
       old.dispose();
     }
@@ -294,7 +293,7 @@ class AttendanceSettingController extends GetxController {
     classOverrides.add(
       ClassScheduleOverrideForm(
         id: 'override_${DateTime.now().millisecondsSinceEpoch}_$index',
-        name: 'Jadwal Khusus #$index',
+        name: '${AppHelper.translate("shift_group")} #$index',
         classroomIds: [],
         schedules: newSchedules,
         inEarly: int.tryParse(studentCheckInEarlyTolerance.text) ?? 60,
@@ -312,8 +311,6 @@ class AttendanceSettingController extends GetxController {
     removed.dispose();
   }
 
-  /// Assigns or unassigns a classroom to a specific override.
-  /// Ensures a classroom belongs to at most ONE override at a time.
   void toggleClassroomInOverride(int overrideIndex, String classroomId) {
     if (overrideIndex < 0 || overrideIndex >= classOverrides.length) return;
     final target = classOverrides[overrideIndex];
@@ -321,7 +318,6 @@ class AttendanceSettingController extends GetxController {
     if (target.selectedClassroomIds.contains(classroomId)) {
       target.selectedClassroomIds.remove(classroomId);
     } else {
-      // Hapus dari grup override lain agar tidak bentrok
       for (var i = 0; i < classOverrides.length; i++) {
         if (i != overrideIndex) {
           classOverrides[i].selectedClassroomIds.remove(classroomId);
@@ -331,13 +327,12 @@ class AttendanceSettingController extends GetxController {
     }
   }
 
-  /// Finds if a classroom is already assigned to another override group
   String? getAssignedOverrideName(String classroomId, {int? excludeIndex}) {
     for (var i = 0; i < classOverrides.length; i++) {
       if (excludeIndex != null && i == excludeIndex) continue;
       if (classOverrides[i].selectedClassroomIds.contains(classroomId)) {
         final name = classOverrides[i].nameController.text.trim();
-        return name.isEmpty ? 'Grup #${i + 1}' : name;
+        return name.isEmpty ? '${AppHelper.translate("shift_group")} #${i + 1}' : name;
       }
     }
     return null;
@@ -358,12 +353,21 @@ class AttendanceSettingController extends GetxController {
     return unique.length;
   }
 
+  List<ClassroomModel> get filteredClassroomsForPicker {
+    final q = classroomSearchQuery.value.trim().toLowerCase();
+    if (q.isEmpty) return availableClassrooms;
+    return availableClassrooms.where((c) {
+      final name = (c.name ?? '').toLowerCase();
+      final code = (c.code ?? '').toLowerCase();
+      return name.contains(q) || code.contains(q);
+    }).toList();
+  }
+
   Future<void> saveRule() async {
-    // Validasi: pastikan setiap jadwal khusus memiliki nama
     for (var i = 0; i < classOverrides.length; i++) {
       final ov = classOverrides[i];
       if (ov.nameController.text.trim().isEmpty) {
-        ov.nameController.text = 'Jadwal Khusus #${i + 1}';
+        ov.nameController.text = '${AppHelper.translate("shift_group")} #${i + 1}';
       }
     }
 

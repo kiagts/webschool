@@ -19,6 +19,7 @@ import 'package:skulhub/features/backend/explore/online_course/views/public_cour
 import 'package:skulhub/features/backend/explore/views/explore_screen.dart';
 import 'package:skulhub/features/backend/global_finance/views/global_midtrans_cancel_screen.dart';
 import 'package:skulhub/features/backend/global_finance/views/global_midtrans_payment_status_screen.dart';
+import 'package:skulhub/features/backend/institution_attendance/views/custom_attendance_report_screen.dart';
 import 'package:skulhub/features/backend/institution_attendance/wrappper/attendance_report_wrapper.dart';
 import 'package:skulhub/features/backend/management/master_management_dashboard.dart';
 import 'package:skulhub/features/backend/online_exam/views/exam_monitor_screen.dart';
@@ -135,6 +136,9 @@ class AppRoutes {
   static String? _checkRoleAccess(GoRouterState state) {
     if (Get.isRegistered<UserController>()) {
       final userController = Get.find<UserController>();
+      if (state.matchedLocation.startsWith(AppUrl.customAttendanceReport)) {
+        return userController.guardRoute(AppUrl.institutionAttendanceReport);
+      }
       return userController.guardRoute(state.matchedLocation);
     }
     return null;
@@ -162,6 +166,9 @@ class AppRoutes {
 
     bool allow(String routePath) {
       if (isInitialBoot) return true;
+      if (routePath == AppUrl.customAttendanceReport) {
+        return ctrl.canAccessRoute(AppUrl.customAttendanceReport) || ctrl.canAccessRoute(AppUrl.institutionAttendanceReport);
+      }
       return ctrl.canAccessRoute(routePath);
     }
 
@@ -548,6 +555,14 @@ class AppRoutes {
                 path: AppUrl.institutionAttendanceReport,
                 pageBuilder: (context, state) => buildPageWithTransition(
                   const AttendanceReportWrapper(),
+                  state,
+                ),
+              ),
+            if (allow(AppUrl.customAttendanceReport))
+              GoRoute(
+                path: AppUrl.customAttendanceReport,
+                pageBuilder: (context, state) => buildPageWithTransition(
+                  const CustomAttendanceReportScreen(),
                   state,
                 ),
               ),

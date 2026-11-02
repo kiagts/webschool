@@ -2,7 +2,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/institution_attendance/attendance_special_case_model.dart';
 import 'package:skulhub/models/institution_attendance/custom_attendance_session_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
@@ -42,6 +44,10 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
   AttendanceSpecialCaseModel? todaySpecialCase;
   List<CustomAttendanceSessionModel> todayEvents = [];
 
+  String? get _currentUserId => Get.isRegistered<UserController>() ? Get.find<UserController>().userData.value?.id : null;
+
+  String? get _currentUserRole => Get.isRegistered<UserController>() ? Get.find<UserController>().userData.value?.role : null;
+
   @override
   void initState() {
     super.initState();
@@ -51,20 +57,34 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
   Future<void> _fetchTodaySchedule() async {
     try {
       final today = DateTime.now();
-      final startOfDay = Timestamp.fromDate(DateTime(today.year, today.month, today.day));
-      final endOfDay = Timestamp.fromDate(DateTime(today.year, today.month, today.day, 23, 59, 59));
+      final startOfDay = Timestamp.fromDate(
+        DateTime(today.year, today.month, today.day),
+      );
+      final endOfDay = Timestamp.fromDate(
+        DateTime(today.year, today.month, today.day, 23, 59, 59),
+      );
 
       // 1. Cek Special Case
       final specialSnap = await dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).limit(1).get();
 
       if (specialSnap.docs.isNotEmpty) {
-        todaySpecialCase = AttendanceSpecialCaseModel.fromFirestore(specialSnap.docs.first);
+        todaySpecialCase = AttendanceSpecialCaseModel.fromFirestore(
+          specialSnap.docs.first,
+        );
       }
 
-      // 2. Cek Event
-      final eventSnap = await dbRefs.customAttendancesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get();
+      // 2. Cek Event (Satu Tanggal, Rentang Tanggal, maupun Kegiatan Rutin seperti Sholat Musholla / Ekskul)
+      // Serta memfilter hanya kegiatan di mana Guru yang login ditugaskan sebagai pembimbing (atau Admin/Principal).
+      final eventSnap = await dbRefs.customAttendancesRef.where('is_closed', isEqualTo: false).get();
 
-      todayEvents = eventSnap.docs.map((doc) => CustomAttendanceSessionModel.fromFirestore(doc)).toList();
+      final activeList = <CustomAttendanceSessionModel>[];
+      for (final doc in eventSnap.docs) {
+        final ev = CustomAttendanceSessionModel.fromFirestore(doc);
+        if (ev.isActiveOnDate(today) && ev.canUserActAsOfficer(_currentUserId, _currentUserRole)) {
+          activeList.add(ev);
+        }
+      }
+      todayEvents = activeList;
     } catch (e) {
       debugPrint("Error fetching today's schedule: $e");
     } finally {
@@ -76,6 +96,16 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
     Navigator.pop(context);
     AppRoutes.pushGlobalScreen(
       child: BarcodeAttendanceScreen(eventId: eventId, eventTitle: eventTitle),
+    );
+  }
+
+  void _launchDynamicQr({String? eventId, String? eventTitle}) {
+    Navigator.pop(context);
+    AppRoutes.pushGlobalScreen(
+      child: DynamicQrAttendanceScreen(
+        eventId: eventId,
+        eventTitle: eventTitle,
+      ),
     );
   }
 
@@ -91,7 +121,6 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            // --- DRAG HANDLE (Modern Minimalist Pill) ---
             Center(
               child: Container(
                 width: 48,
@@ -111,18 +140,22 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Mengubah judul agar lebih global mencakup metode & sesi
                       Text(
                         AppHelper.translate("student_attendance_options"),
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.5),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.5,
+                        ),
                       ),
                       const SizedBox(height: 4),
-                      // Mengubah sub-judul agar lebih relevan dengan isi menu
                       Text(
                         AppHelper.translate("choose_scan_method_or_schedule"),
                         style: TextStyle(
                           fontSize: 11,
-                          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onSurface.withOpacity(0.5),
                         ),
                       ),
                     ],
@@ -136,14 +169,16 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
                   child: IconButton(
                     icon: const Icon(EvaIcons.close),
                     iconSize: 20,
-                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withOpacity(0.7),
                     onPressed: () => Navigator.pop(context),
                     visualDensity: VisualDensity.compact,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 28),
+            const SizedBox(height: 24),
 
             if (isLoading)
               const Padding(
@@ -151,36 +186,33 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
                 child: Center(child: LoadingAnimationWidget()),
               )
             else ...[
-              // --- 1. METODE ABSENSI: KIOSK (Paling Atas) ---
+              // --- 1. METODE ABSENSI: KIOSK HARIAN ---
               _buildOptionItem(
                 icon: EvaIcons.monitorOutline,
                 color: Colors.teal,
                 title: AppHelper.translate("qr_code_kiosk"),
                 subtitle: AppHelper.translate("open_fullscreen_scan"),
-                onTap: () {
-                  Navigator.pop(context);
-                  AppRoutes.pushGlobalScreen(
-                    child: const DynamicQrAttendanceScreen(),
-                  );
-                },
+                onTap: () => _launchDynamicQr(),
               ),
 
-              const SizedBox(height: 8), // Whitespace pemisah antar-kategori metode & sesi
+              const SizedBox(height: 6),
               // --- 2. JADWAL ABSENSI: HARIAN ---
               _buildDailyOption(),
 
-              // --- 3. JADWAL ABSENSI: EVENT (Jika Ada) ---
+              // --- 3. JADWAL ABSENSI: EVENT & KEGIATAN HARI INI ---
               if (todayEvents.isNotEmpty) ...[
-                const SizedBox(height: 24),
+                const SizedBox(height: 20),
                 Text(
                   AppHelper.translate("todays_event"),
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: 13.5,
                     fontWeight: FontWeight.w700,
-                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withOpacity(0.8),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 ...todayEvents.map((event) => _buildEventOption(event)),
               ],
             ],
@@ -206,18 +238,160 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
   }
 
   Widget _buildEventOption(CustomAttendanceSessionModel event) {
-    return _buildOptionItem(
-      icon: EvaIcons.starOutline,
-      color: Colors.blue,
-      title: event.title,
-      subtitle: "${AppHelper.translate("time_label")}: ${event.startTime} - ${event.endTime}",
-      isDisabled: event.isClosed,
-      disabledNote: AppHelper.translate("session_closed_note"),
-      onTap: event.isClosed ? null : () => _launchScanner(eventId: event.id, eventTitle: event.title),
+    Color color = Colors.blue;
+    IconData icon = EvaIcons.starOutline;
+    if (event.category == 'prayer') {
+      color = const Color(0xFF10B981);
+      icon = Remix.sparkling_line;
+    } else if (event.category == 'routine') {
+      color = const Color(0xFF3B82F6);
+      icon = Remix.sun_line;
+    } else if (event.category == 'extracurricular') {
+      color = const Color(0xFF8B5CF6);
+      icon = Remix.medal_line;
+    }
+
+    final bool canTeacherScan = !event.isClosed && event.allowsTeacherScan;
+    final bool canStudentScan = !event.isClosed && event.allowsStudentScan;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Container(
+        padding: const EdgeInsets.all(15),
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.06),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            InkWell(
+              onTap: canTeacherScan
+                  ? () => _launchScanner(
+                      eventId: event.id,
+                      eventTitle: event.title,
+                    )
+                  : (canStudentScan
+                        ? () => _launchDynamicQr(
+                            eventId: event.id,
+                            eventTitle: event.title,
+                          )
+                        : null),
+              borderRadius: BorderRadius.circular(14),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(11),
+                    decoration: BoxDecoration(
+                      color: color.withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(icon, size: 22, color: color),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          event.title,
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.3,
+                            color: Theme.of(context).colorScheme.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          "${AppHelper.translate("time_label")}: ${event.startTime} - ${event.endTime} • ${event.formattedScheduleLabel}",
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurface.withOpacity(0.55),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (canTeacherScan && canStudentScan) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildMiniActionBtn(
+                      icon: Remix.qr_scan_2_line,
+                      label: AppHelper.translate("teacher_scans_student_btn"),
+                      color: color,
+                      onTap: () => _launchScanner(
+                        eventId: event.id,
+                        eventTitle: event.title,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _buildMiniActionBtn(
+                      icon: Remix.qr_code_line,
+                      label: AppHelper.translate("show_qr_for_student_btn"),
+                      color: Colors.teal,
+                      onTap: () => _launchDynamicQr(
+                        eventId: event.id,
+                        eventTitle: event.title,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 
-  // === REUSABLE COMPONENT BUILDER (SOFT MINIMALIST) ===
+  Widget _buildMiniActionBtn({
+    required IconData icon,
+    required String label,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Theme.of(context).cardColor,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 14, color: color),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: color,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildOptionItem({
     required IconData icon,
     required Color color,
@@ -230,7 +404,7 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
     final effectiveColor = isDisabled ? Theme.of(context).disabledColor : color;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: 14),
       child: Material(
         color: effectiveColor.withOpacity(0.06),
         borderRadius: BorderRadius.circular(20),
@@ -279,7 +453,9 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
                           style: TextStyle(
                             fontSize: 11,
                             height: 1.3,
-                            color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurface.withOpacity(0.5),
                           ),
                         ),
                     ],
@@ -287,7 +463,13 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
                 ),
                 if (!isDisabled) ...[
                   const SizedBox(width: 12),
-                  Icon(EvaIcons.arrowIosForwardOutline, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.3)),
+                  Icon(
+                    EvaIcons.arrowIosForwardOutline,
+                    size: 20,
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withOpacity(0.3),
+                  ),
                 ],
               ],
             ),

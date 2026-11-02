@@ -10,11 +10,13 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
 import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import '../../../institution_attendance/views/attendance_records_screen.dart';
+import '../../../institution_attendance/views/custom_attendance_report_screen.dart';
 
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/institution_attendance/attendance_record_model.dart';
@@ -72,6 +74,10 @@ class TeacherTodayAttendanceOverviewController extends GetxController {
 
   StreamSubscription<QuerySnapshot>? _recordsSubscription;
 
+  TeacherTodaySessionTab? get currentTab => availableSessions.firstWhereOrNull(
+    (tab) => tab.id == selectedSessionId.value,
+  );
+
   int get absentCount {
     int count = totalTargetStudents.value - (presentCount.value + lateCount.value + sickPermitCount.value);
     return count < 0 ? 0 : count;
@@ -95,6 +101,34 @@ class TeacherTodayAttendanceOverviewController extends GetxController {
     super.onClose();
   }
 
+  Color _getEventColor(String category) {
+    switch (category) {
+      case 'prayer':
+        return const Color(0xFF10B981);
+      case 'routine':
+      case 'habit':
+        return const Color(0xFF0EA5E9);
+      case 'extracurricular':
+        return const Color(0xFF8B5CF6);
+      default:
+        return const Color(0xFF6C91F2);
+    }
+  }
+
+  IconData _getEventIcon(String category) {
+    switch (category) {
+      case 'prayer':
+        return EvaIcons.moonOutline;
+      case 'routine':
+      case 'habit':
+        return EvaIcons.sunOutline;
+      case 'extracurricular':
+        return EvaIcons.awardOutline;
+      default:
+        return EvaIcons.starOutline;
+    }
+  }
+
   Future<void> fetchTodayOverview() async {
     isLoading.value = true;
     try {
@@ -107,12 +141,15 @@ class TeacherTodayAttendanceOverviewController extends GetxController {
       );
       final runningYear = settingController.schoolSetting.value?.runningYear ?? '';
 
-      // Optimasi: Jalankan semua query ke Firestore secara PARALEL (Future.wait)
+      final currentUser = Get.isRegistered<UserController>() ? Get.find<UserController>().userData.value : null;
+
+      // Jalankan query ke Firestore secara paralel (Mengambil semua event yang belum ditutup
+      // agar mendukung Satu Tanggal, Rentang Tanggal / Date Range, dan Jadwal Rutin / Recurring)
       final results = await Future.wait([
         dbRefs.studentAdmissionRef.where('running_year', isEqualTo: runningYear).where('admission_status', isEqualTo: 'active').get(),
         dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get(),
         dbRefs.attendanceRuleRef.get(),
-        dbRefs.customAttendancesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get(),
+        dbRefs.customAttendancesRef.where('is_closed', isEqualTo: false).get(),
       ]);
 
       final admissionSnap = results[0] as QuerySnapshot;
@@ -181,19 +218,24 @@ class TeacherTodayAttendanceOverviewController extends GetxController {
         ),
       );
 
+      // Filter Event yang aktif hari ini (mendukung Single Date, Date Range, & Recurring)
+      // serta sesuai penugasan Guru Pembimbing (jika disetel spesifik)
       for (var doc in eventSnap.docs) {
         final event = CustomAttendanceSessionModel.fromFirestore(
           doc as DocumentSnapshot<Map<String, dynamic>>,
         );
-        if (event.isClosed) continue;
+        if (!event.isActiveOnDate(today)) continue;
         if (event.targetParticipants == 'teacher') continue;
+        if (currentUser != null && !event.canUserActAsOfficer(currentUser.id, currentUser.role)) {
+          continue;
+        }
 
         tabs.add(
           TeacherTodaySessionTab(
             id: event.id,
             title: event.title,
-            color: const Color(0xFF6C91F2),
-            icon: EvaIcons.starOutline,
+            color: _getEventColor(event.category),
+            icon: _getEventIcon(event.category),
             eventModel: event,
           ),
         );
@@ -263,7 +305,10 @@ class TeacherTodayAttendanceOverviewController extends GetxController {
       totalTargetStudents.value = targetCount;
 
       final dateStr = DateFormat('dd-MM-yyyy').format(DateTime.now());
-      Query query = sessionId == 'daily' ? dbRefs.dailyAttendanceRecordsRef(dateId: dateStr) : dbRefs.customAttendanceRecordsRef(sessionId: sessionId);
+      final ev = selectedTab.eventModel;
+
+      // Mendukung subcollection tanggal untuk sesi Rutin maupun Date Range (`ev.getRecordsCollection`)
+      final Query query = sessionId == 'daily' ? dbRefs.dailyAttendanceRecordsRef(dateId: dateStr) : (ev != null ? ev.getRecordsCollection(dbRefs, dateStr) : dbRefs.customAttendanceRecordsRef(sessionId: sessionId));
 
       _recordsSubscription = query.snapshots().listen(
         (recordsSnap) {
@@ -275,7 +320,7 @@ class TeacherTodayAttendanceOverviewController extends GetxController {
             final record = AttendanceRecordModel.fromFirestore(
               doc as DocumentSnapshot<Map<String, dynamic>>,
             );
-            final st = (record.status ?? '').toLowerCase();
+            final st = record.status.toLowerCase();
             final inSt = (record.checkInStatus ?? '').toLowerCase();
 
             if (st == 'late' || st == 'late_and_early' || inSt == 'late' || inSt == 'late_and_early') {
@@ -462,9 +507,18 @@ class _TeacherTodayAttendanceOverviewCardState extends State<TeacherTodayAttenda
           Material(
             color: Colors.transparent,
             child: InkWell(
-              onTap: () => AppRoutes.pushGlobalScreen(
-                child: const AttendanceRecordsScreen(),
-              ),
+              onTap: () {
+                final activeEvent = controller.currentTab?.eventModel;
+                if (activeEvent != null) {
+                  AppRoutes.pushGlobalScreen(
+                    child: CustomAttendanceReportScreen(session: activeEvent),
+                  );
+                } else {
+                  AppRoutes.pushGlobalScreen(
+                    child: const AttendanceRecordsScreen(),
+                  );
+                }
+              },
               borderRadius: BorderRadius.circular(6),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -655,7 +709,11 @@ class _TeacherTodayAttendanceOverviewCardState extends State<TeacherTodayAttenda
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  controller.holidayMessageState.value.isNotEmpty ? controller.holidayMessageState.value : AppHelper.translate("no_student_attendance_to_monitor"),
+                  controller.holidayMessageState.value.isNotEmpty
+                      ? controller.holidayMessageState.value
+                      : AppHelper.translate(
+                          "no_student_attendance_to_monitor",
+                        ),
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 10, color: theme.disabledColor),
                 ),

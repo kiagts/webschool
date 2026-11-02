@@ -86,7 +86,12 @@ class _SidebarState extends State<Sidebar> {
     if (location.startsWith(AppUrl.attendanceReport) || location.startsWith(AppUrl.learningActivityReport) || location.startsWith(AppUrl.studentMarksOverallReport) || location.startsWith(AppUrl.userSubscriptionReport)) {
       setState(() => _isReportsExpanded = true);
     }
-    if (location.startsWith(AppUrl.teacherAttendance) || location.startsWith(AppUrl.subjectAttendanceTeacherReport) || location.startsWith(AppUrl.subjectAttendanceStudentReport) || location.startsWith(AppUrl.manageTeacherAttendance) || location.startsWith(AppUrl.institutionAttendanceReport)) {
+    if (location.startsWith(AppUrl.teacherAttendance) ||
+        location.startsWith(AppUrl.subjectAttendanceTeacherReport) ||
+        location.startsWith(AppUrl.subjectAttendanceStudentReport) ||
+        location.startsWith(AppUrl.manageTeacherAttendance) ||
+        location.startsWith(AppUrl.institutionAttendanceReport) ||
+        location.startsWith(AppUrl.customAttendanceReport)) {
       setState(() => _isAttendanceExpanded = true);
     }
     if (location.startsWith(AppUrl.studentPermission)) {
@@ -157,6 +162,7 @@ class _SidebarState extends State<Sidebar> {
                     !isStudent &&
                     !isParent &&
                     (userController.canAccessRoute(AppUrl.institutionAttendanceReport) ||
+                        userController.canAccessRoute(AppUrl.customAttendanceReport) ||
                         userController.canAccessRoute(AppUrl.teacherAttendance) ||
                         userController.canAccessRoute(AppUrl.manageTeacherAttendance) ||
                         userController.canAccessRoute(AppUrl.subjectAttendanceTeacherReport) ||
@@ -760,6 +766,11 @@ class _SidebarState extends State<Sidebar> {
         const _SubMenuItemData(
           label: "institution_attendance",
           route: AppUrl.institutionAttendanceReport,
+        ),
+      if (userController.canAccessRoute(AppUrl.customAttendanceReport) || userController.canAccessRoute(AppUrl.institutionAttendanceReport))
+        const _SubMenuItemData(
+          label: "custom_attendance_report",
+          route: AppUrl.customAttendanceReport,
         ),
       if (userController.canAccessRoute(AppUrl.teacherAttendance)) const _SubMenuItemData(label: "teacher_attendance", route: AppUrl.teacherAttendance),
       if (userController.canAccessRoute(AppUrl.manageTeacherAttendance))

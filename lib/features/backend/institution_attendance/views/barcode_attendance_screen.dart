@@ -4,7 +4,7 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
-import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/models/institution_attendance/attendance_record_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -26,6 +26,21 @@ class BarcodeAttendanceScreen extends StatefulWidget {
 class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
   late BarcodeAttendanceController controller;
 
+  // --- MODERN MINIMALIST PALETTE ---
+  static const Color _primarySoft = Color(0xFF4F46E5); // Indigo
+  static const Color _successSoft = Color(0xFF10B981); // Emerald
+  static const Color _dangerSoft = Color(0xFFF43F5E); // Rose
+  static const Color _warningSoft = Color(0xFFF59E0B); // Amber
+  static const Color _infoSoft = Color(0xFF3B82F6); // Blue
+  static const Color _purpleSoft = Color(0xFF8B5CF6); // Purple
+
+  bool get _isDark => Theme.of(context).brightness == Brightness.dark;
+  Color get _cardBg => Theme.of(context).cardColor;
+  Color get _scaffoldBg => _isDark ? Theme.of(context).scaffoldBackgroundColor : const Color(0xFFF8FAFC);
+  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.07) : const Color(0xFFE2E8F0).withOpacity(0.85);
+  Color get _textPrimary => Theme.of(context).colorScheme.onSurface;
+  Color get _textSecondary => Theme.of(context).colorScheme.onSurface.withOpacity(0.52);
+
   @override
   void initState() {
     super.initState();
@@ -43,341 +58,658 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
     super.dispose();
   }
 
+  /// Bottom sheet tersembunyi khusus Petugas Rekap / Admin / Principal
+  /// untuk mengatur mode status scan default (Otomatis vs Dispensasi Hadir Tepat / Telat / Cepat)
+  /// tanpa mengekspos bar tombol di layar utama scanner.
+  void _showOfficerScanModeSheet() {
+    if (!controller.canOverrideStatus.value) return;
+
+    showModalBottomSheet(
+      context: context,
+      useRootNavigator: true,
+      backgroundColor: _cardBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (modalCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+          child: Obx(() {
+            final isOut = controller.supportsCheckOutRx.value && controller.isCheckOutMode.value;
+            final current = controller.selectedOverrideStatus.value;
+
+            final options = [
+              {
+                'id': null,
+                'label': AppHelper.translate("auto_by_schedule"),
+                'desc': 'Status ditentukan otomatis sesuai jadwal kelas/sesi',
+                'icon': Remix.time_line,
+                'color': _primarySoft,
+              },
+              {
+                'id': 'present',
+                'label': isOut ? 'Pulang Tepat' : AppHelper.translate("force_present_dispensation"),
+                'desc': isOut ? 'Semua siswa yang di-scan dicatat Pulang Tepat' : 'Siswa yang mengikuti kegiatan pagi tidak dirugikan (Hadir Tepat)',
+                'icon': Remix.checkbox_circle_line,
+                'color': _successSoft,
+              },
+              if (!isOut)
+                {
+                  'id': 'late',
+                  'label': AppHelper.translate("late_label"),
+                  'desc': 'Semua siswa yang di-scan dicatat Terlambat Masuk',
+                  'icon': Remix.error_warning_line,
+                  'color': _dangerSoft,
+                }
+              else
+                {
+                  'id': 'early',
+                  'label': AppHelper.translate("early_leave_label"),
+                  'desc': 'Semua siswa yang di-scan dicatat Pulang Cepat',
+                  'icon': Remix.logout_box_r_line,
+                  'color': _warningSoft,
+                },
+            ];
+
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 14),
+                    decoration: BoxDecoration(
+                      color: _borderColor,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(
+                          Remix.shield_user_line,
+                          size: 17,
+                          color: _primarySoft,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          AppHelper.translate("officer_status_override_mode"),
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                            color: _textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    InkWell(
+                      onTap: () => Navigator.pop(modalCtx),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: _scaffoldBg,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: _borderColor),
+                        ),
+                        child: Icon(
+                          Remix.close_line,
+                          size: 16,
+                          color: _textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                ...options.map((opt) {
+                  final String? id = opt['id'] as String?;
+                  final String label = opt['label'] as String;
+                  final String desc = opt['desc'] as String;
+                  final IconData icon = opt['icon'] as IconData;
+                  final Color color = opt['color'] as Color;
+                  final bool isSelected = current == id;
+
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: InkWell(
+                      onTap: () {
+                        controller.setOverrideStatus(id);
+                        Navigator.pop(modalCtx);
+                      },
+                      borderRadius: BorderRadius.circular(11),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 13,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isSelected ? color.withOpacity(0.08) : _scaffoldBg,
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(
+                            color: isSelected ? color.withOpacity(0.4) : _borderColor,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(icon, size: 17, color: color),
+                            const SizedBox(width: 11),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    label,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: isSelected ? color : _textPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 1),
+                                  Text(
+                                    desc,
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      color: _textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (isSelected) Icon(Remix.check_line, size: 16, color: color),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            );
+          }),
+        ),
+      ),
+    );
+  }
+
+  /// Bottom sheet untuk mengubah status 1 siswa tertentu saat baris riwayat diketuk oleh petugas berwenang
+  void _showStatusChangeSheet(
+    String studentId,
+    String studentName,
+    String? currentStatus,
+  ) {
+    if (!controller.canOverrideStatus.value) return;
+    final isOut = controller.supportsCheckOutRx.value && controller.isCheckOutMode.value;
+
+    final options = isOut
+        ? [
+            {'id': 'present', 'label': 'Pulang Tepat', 'color': _successSoft},
+            {'id': 'early', 'label': 'Pulang Cepat', 'color': _warningSoft},
+            {
+              'id': 'late_checkout',
+              'label': 'Terlambat Pulang',
+              'color': _purpleSoft,
+            },
+          ]
+        : [
+            {
+              'id': 'present',
+              'label': 'Hadir Tepat (Dispensasi)',
+              'color': _successSoft,
+            },
+            {
+              'id': 'late',
+              'label': 'Terlambat Masuk',
+              'color': _dangerSoft,
+            },
+          ];
+
+    showModalBottomSheet(
+      context: context,
+      useRootNavigator: true,
+      backgroundColor: _cardBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (modalCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(
+                    color: _borderColor,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              Text(
+                'Ubah Status Kehadiran Siswa',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: _textPrimary,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                studentName,
+                style: TextStyle(fontSize: 11.5, color: _textSecondary),
+              ),
+              const SizedBox(height: 14),
+              ...options.map((opt) {
+                final id = opt['id'] as String;
+                final label = opt['label'] as String;
+                final color = opt['color'] as Color;
+                final isSelected = currentStatus == id;
+
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: InkWell(
+                    onTap: () {
+                      Navigator.pop(modalCtx);
+                      controller.updateScannedRecordStatus(studentId, id);
+                    },
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 11,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isSelected ? color.withOpacity(0.08) : _scaffoldBg,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: isSelected ? color.withOpacity(0.35) : _borderColor,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            isSelected ? Remix.checkbox_circle_fill : Remix.checkbox_blank_circle_line,
+                            size: 16,
+                            color: color,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              label,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: isSelected ? color : _textPrimary,
+                              ),
+                            ),
+                          ),
+                          if (isSelected) Icon(Remix.check_line, size: 16, color: color),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _showQueueManager() {
     showModalBottomSheet(
       context: context,
-      backgroundColor: Theme.of(context).cardColor,
+      useRootNavigator: true,
+      backgroundColor: _cardBg,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (context) => Obx(() {
-        final items = controller.unsyncedQueue.entries.toList();
+      builder: (context) => SafeArea(
+        child: Obx(() {
+          final items = controller.unsyncedQueue.entries.toList();
+          final isSyncing = controller.isSyncing.value;
 
-        return Container(
-          padding: const EdgeInsets.all(24),
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.75,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        AppHelper.translate("offline_queue"),
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      Text(
-                        AppHelper.translate(
-                          "data_not_sent_to_cloud",
-                          args: [items.length.toString()],
-                        ),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey,
-                        ),
-                      ),
-                    ],
-                  ),
-                  IconButton(
-                    icon: const Icon(EvaIcons.close),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              Row(
-                children: [
-                  Expanded(
-                    child: DynamicButton(
-                      onTap: controller.isSyncing.value
-                          ? null
-                          : () => controller.syncPendingData(
-                              showNotification: true,
-                            ),
-                      backgroundColor: Theme.of(context).primaryColor,
-                      borderRadius: BorderRadius.circular(16),
-                      builder: (_) => Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(14.0),
-                          child: controller.isSyncing.value
-                              ? const SizedBox(
-                                  height: 18,
-                                  width: 18,
-                                  child: LoadingAnimationWidget(),
-                                )
-                              : Text(
-                                  AppHelper.translate("sync_now"),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                        ),
-                      ),
+          return Container(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(context).size.height * 0.78,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 14),
+                    decoration: BoxDecoration(
+                      color: _borderColor,
+                      borderRadius: BorderRadius.circular(4),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  DynamicButton(
-                    onTap: items.isEmpty
-                        ? null
-                        : () => AppDialog.show(
-                            context: context,
-                            title: "Hapus Semua Antrean?",
-                            content: AppHelper.translate(
-                              "unsynced_attendance_data_lost",
-                            ),
-                            confirmText: "Hapus Semua",
-                            onConfirm: () => controller.clearAllQueue(),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          AppHelper.translate("offline_queue"),
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: _textPrimary,
                           ),
-                    backgroundColor: Colors.red.withOpacity(0.05),
-                    borderRadius: BorderRadius.circular(16),
-                    builder: (_) => const Padding(
-                      padding: EdgeInsets.all(14.0),
-                      child: Icon(
-                        EvaIcons.trash2Outline,
-                        color: Colors.redAccent,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          AppHelper.translate(
+                            "data_not_sent_to_cloud",
+                            args: [items.length.toString()],
+                          ),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: _textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    InkWell(
+                      onTap: () => Navigator.pop(context),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: _scaffoldBg,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: _borderColor),
+                        ),
+                        child: Icon(
+                          Remix.close_line,
+                          size: 16,
+                          color: _textSecondary,
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-
-              Expanded(
-                child: items.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              EvaIcons.cloudUploadOutline,
-                              size: 48,
-                              color: Colors.grey.withOpacity(0.3),
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              AppHelper.translate("all_data_synced"),
-                              style: const TextStyle(color: Colors.grey),
-                            ),
-                          ],
-                        ),
-                      )
-                    : ListView.separated(
-                        physics: const BouncingScrollPhysics(),
-                        itemCount: items.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 10),
-                        itemBuilder: (context, index) {
-                          final studentId = items[index].key;
-                          final data = items[index].value['record_data'];
-
-                          final className = controller.studentCache[studentId]?['class_name'] ?? '-';
-                          final scheduleBadge = controller.getStudentScheduleBadge(studentId);
-                          final isCheckOutQueue = data.containsKey(
-                            'check_out_time',
-                          );
-
-                          final rawStatus = isCheckOutQueue ? data['check_out_status'] : data['check_in_status'];
-
-                          Color statusColor = Colors.green;
-                          String statusQueueText = "Hadir Tepat";
-
-                          if (rawStatus == 'late') {
-                            statusQueueText = "Terlambat";
-                            statusColor = Colors.redAccent;
-                          } else if (rawStatus == 'early') {
-                            statusQueueText = "Pulang Cepat";
-                            statusColor = Colors.orange;
-                          } else if (rawStatus == 'late_checkout') {
-                            statusQueueText = "Terlambat Pulang";
-                            statusColor = Colors.purple;
-                          } else if (isCheckOutQueue) {
-                            statusQueueText = "Pulang Tepat";
-                          }
-
-                          return Container(
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: statusColor.withOpacity(0.03),
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: statusColor.withOpacity(0.1),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: DynamicButton(
+                        onTap: isSyncing || items.isEmpty
+                            ? null
+                            : () => controller.syncPendingData(
+                                showNotification: true,
                               ),
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(8),
-                                  decoration: BoxDecoration(
-                                    color: statusColor.withOpacity(0.1),
-                                    shape: BoxShape.circle,
+                        backgroundColor: _primarySoft,
+                        borderRadius: BorderRadius.circular(10),
+                        builder: (_) => Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 11),
+                            child: isSyncing
+                                ? const SizedBox(
+                                    height: 16,
+                                    width: 16,
+                                    child: LoadingAnimationWidget(),
+                                  )
+                                : Text(
+                                    AppHelper.translate("sync_now"),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 12,
+                                    ),
                                   ),
-                                  child: Icon(
-                                    isCheckOutQueue ? EvaIcons.logOutOutline : EvaIcons.logInOutline,
-                                    color: statusColor,
-                                    size: 16,
-                                  ),
-                                ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        data['student_name'] ?? 'Unknown',
-                                        style: const TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Wrap(
-                                        spacing: 6,
-                                        runSpacing: 4,
-                                        crossAxisAlignment: WrapCrossAlignment.center,
-                                        children: [
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 6,
-                                              vertical: 2,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: Colors.grey.withOpacity(
-                                                0.1,
-                                              ),
-                                              borderRadius: BorderRadius.circular(4),
-                                            ),
-                                            child: Text(
-                                              className,
-                                              style: const TextStyle(
-                                                fontSize: 9,
-                                                fontWeight: FontWeight.bold,
-                                                color: Colors.grey,
-                                              ),
-                                            ),
-                                          ),
-                                          if (scheduleBadge != null)
-                                            Container(
-                                              padding: const EdgeInsets.symmetric(
-                                                horizontal: 6,
-                                                vertical: 2,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: const Color(
-                                                  0xFF6366F1,
-                                                ).withOpacity(0.1),
-                                                borderRadius: BorderRadius.circular(4),
-                                              ),
-                                              child: Text(
-                                                scheduleBadge,
-                                                style: const TextStyle(
-                                                  fontSize: 9,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: Color(0xFF6366F1),
-                                                ),
-                                              ),
-                                            ),
-                                          Text(
-                                            statusQueueText,
-                                            style: TextStyle(
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.w600,
-                                              color: statusColor,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                IconButton(
-                                  icon: const Icon(
-                                    EvaIcons.trashOutline,
-                                    size: 18,
-                                    color: Colors.redAccent,
-                                  ),
-                                  onPressed: () => controller.removeFromQueue(studentId),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
+                          ),
+                        ),
                       ),
-              ),
-            ],
-          ),
-        );
-      }),
+                    ),
+                    const SizedBox(width: 8),
+                    DynamicButton(
+                      onTap: items.isEmpty
+                          ? null
+                          : () => AppDialog.show(
+                              context: context,
+                              title: "Hapus Semua Antrean?",
+                              content: AppHelper.translate(
+                                "unsynced_attendance_data_lost",
+                              ),
+                              confirmText: "Hapus Semua",
+                              onConfirm: () => controller.clearAllQueue(),
+                            ),
+                      backgroundColor: _dangerSoft.withOpacity(0.08),
+                      borderRadius: BorderRadius.circular(10),
+                      builder: (_) => const Padding(
+                        padding: EdgeInsets.all(11.0),
+                        child: Icon(
+                          Remix.delete_bin_line,
+                          size: 17,
+                          color: _dangerSoft,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Divider(height: 1, color: _borderColor),
+                const SizedBox(height: 10),
+                Expanded(
+                  child: items.isEmpty
+                      ? Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Remix.cloud_line,
+                                size: 36,
+                                color: _textSecondary.withOpacity(0.35),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                AppHelper.translate("all_data_synced"),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: _textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : ListView.separated(
+                          physics: const BouncingScrollPhysics(),
+                          itemCount: items.length,
+                          separatorBuilder: (_, __) => Divider(height: 1, color: _borderColor),
+                          itemBuilder: (context, index) {
+                            final studentId = items[index].key;
+                            final data = items[index].value['record_data'];
+                            final className = controller.studentCache[studentId]?['class_name'] ?? '-';
+                            final isCheckOutQueue = data.containsKey(
+                              'check_out_time',
+                            );
+                            final rawStatus = isCheckOutQueue ? data['check_out_status'] : data['check_in_status'];
+
+                            Color statusColor = _successSoft;
+                            String statusQueueText = isCheckOutQueue ? "Pulang Tepat" : "Hadir Tepat";
+
+                            if (rawStatus == 'late') {
+                              statusQueueText = "Telat";
+                              statusColor = _dangerSoft;
+                            } else if (rawStatus == 'early') {
+                              statusQueueText = "Pulang Cepat";
+                              statusColor = _warningSoft;
+                            } else if (rawStatus == 'late_checkout') {
+                              statusQueueText = "Pulang Telat";
+                              statusColor = _purpleSoft;
+                            }
+
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 9),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 32,
+                                    height: 32,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: _scaffoldBg,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: _borderColor),
+                                    ),
+                                    child: Icon(
+                                      isCheckOutQueue ? Remix.logout_box_r_line : Remix.login_box_line,
+                                      color: statusColor,
+                                      size: 15,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          data['student_name'] ?? 'Unknown',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w500,
+                                            color: _textPrimary,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          "$className • $statusQueueText",
+                                          style: TextStyle(
+                                            fontSize: 10.5,
+                                            color: _textSecondary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    icon: const Icon(
+                                      Remix.delete_bin_line,
+                                      size: 16,
+                                      color: _dangerSoft,
+                                    ),
+                                    onPressed: () => controller.removeFromQueue(studentId),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+          );
+        }),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final isDesktop = ResponsiveBuilder.isDesktop(context);
-    final headerTitle = widget.eventId != null && widget.eventId!.isNotEmpty ? "Scanner: ${widget.eventTitle}" : "Scanner Absensi Harian";
+    final isEvent = widget.eventId != null && widget.eventId!.isNotEmpty;
+    final headerTitle = isEvent ? (widget.eventTitle ?? AppHelper.translate("additional_event")) : AppHelper.translate("daily_attendance_label");
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: _scaffoldBg,
       appBar: AppBar(
-        title: Text(
-          headerTitle,
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-        ),
-        centerTitle: true,
+        backgroundColor: _cardBg,
         elevation: 0,
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        foregroundColor: Theme.of(context).colorScheme.onSurface,
+        scrolledUnderElevation: 0,
+        foregroundColor: _textPrimary,
+        centerTitle: false,
+        leading: IconButton(
+          icon: const Icon(Remix.arrow_left_s_line, size: 20),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        titleSpacing: 0,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              headerTitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: 14.5,
+                color: _textPrimary,
+              ),
+            ),
+            Text(
+              isEvent ? "Scanner Kegiatan Sekolah" : "Scanner Kehadiran Harian",
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w400,
+                color: _textSecondary,
+              ),
+            ),
+          ],
+        ),
         actions: [
+          // 1. Indikator Antrean Offline / Sync
           Obx(() {
             final pendingCount = controller.pendingSyncCount.value;
-            if (pendingCount == 0 && !controller.isSyncing.value) {
+            final isSyncing = controller.isSyncing.value;
+            if (pendingCount == 0 && !isSyncing) {
               return const SizedBox.shrink();
             }
 
             return Padding(
-              padding: const EdgeInsets.only(right: 8.0, top: 10, bottom: 10),
+              padding: const EdgeInsets.only(right: 6.0),
               child: InkWell(
                 onTap: _showQueueManager,
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(8),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  height: 32,
+                  padding: const EdgeInsets.symmetric(horizontal: 9),
                   decoration: BoxDecoration(
-                    color: controller.isSyncing.value ? Colors.blue.withOpacity(0.1) : Colors.orange.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: controller.isSyncing.value ? Colors.blue.withOpacity(0.3) : Colors.orange.withOpacity(0.3),
-                    ),
+                    color: _scaffoldBg,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: _borderColor),
                   ),
                   child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (controller.isSyncing.value)
+                      if (isSyncing)
                         const SizedBox(
-                          width: 12,
-                          height: 12,
+                          width: 11,
+                          height: 11,
                           child: LoadingAnimationWidget(),
                         )
                       else
                         const Icon(
-                          EvaIcons.cloudUploadOutline,
-                          color: Colors.orange,
-                          size: 16,
+                          Remix.cloud_off_line,
+                          color: _warningSoft,
+                          size: 13.5,
                         ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 5),
                       Text(
-                        controller.isSyncing.value ? "Syncing..." : "$pendingCount pending",
+                        isSyncing ? "Sync..." : "$pendingCount",
                         style: TextStyle(
                           fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: controller.isSyncing.value ? Colors.blue : Colors.orange.shade700,
+                          fontWeight: FontWeight.w600,
+                          color: isSyncing ? _infoSoft : _warningSoft,
                         ),
                       ),
                     ],
@@ -387,51 +719,127 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
             );
           }),
 
+          // 2. Tombol Pengaturan Status Petugas (Discreet di AppBar, hanya bagi yang berwenang)
           Obx(() {
-            if (controller.isCameraMode.value) {
-              return Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    icon: const Icon(Remix.camera_switch_fill),
-                    onPressed: () => controller.switchScannerCamera(),
-                    tooltip: AppHelper.translate("switch_camera_front_back"),
-                  ),
-                ],
-              );
+            if (!controller.canOverrideStatus.value) {
+              return const SizedBox.shrink();
             }
-            return const SizedBox.shrink();
-          }),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(kSpacing),
-        child: Obx(() {
-          if (controller.isInitializingData.value) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const LoadingAnimationWidget(),
-                  const SizedBox(height: 24),
-                  Text(
-                    AppHelper.translate("preparing_student_db"),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Theme.of(context).disabledColor,
-                      fontWeight: FontWeight.w600,
-                      height: 1.4,
+            final hasOverride = controller.selectedOverrideStatus.value != null;
+            return Padding(
+              padding: const EdgeInsets.only(right: 6.0),
+              child: InkWell(
+                onTap: _showOfficerScanModeSheet,
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  width: 34,
+                  height: 32,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: hasOverride ? _successSoft.withOpacity(0.1) : _scaffoldBg,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: hasOverride ? _successSoft.withOpacity(0.35) : _borderColor,
                     ),
                   ),
-                ],
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Icon(
+                        Remix.shield_keyhole_line,
+                        size: 16,
+                        color: hasOverride ? _successSoft : _textPrimary,
+                      ),
+                      if (hasOverride)
+                        Positioned(
+                          right: -2,
+                          top: -2,
+                          child: Container(
+                            width: 6,
+                            height: 6,
+                            decoration: const BoxDecoration(
+                              color: _successSoft,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             );
-          }
+          }),
 
-          return isDesktop ? _buildDesktopLayout() : _buildMobileLayout();
-        }),
+          // 3. Tombol Balik Kamera (Depan/Belakang)
+          Obx(() {
+            if (!controller.isCameraMode.value) {
+              return const SizedBox.shrink();
+            }
+            return Padding(
+              padding: const EdgeInsets.only(right: 12.0),
+              child: InkWell(
+                onTap: () => controller.switchScannerCamera(),
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  width: 34,
+                  height: 32,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: _scaffoldBg,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: _borderColor),
+                  ),
+                  child: Icon(
+                    Remix.camera_switch_line,
+                    size: 16,
+                    color: _textPrimary,
+                  ),
+                ),
+              ),
+            );
+          }),
+        ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, color: _borderColor),
+        ),
       ),
+      body: Obx(() {
+        if (controller.isInitializingData.value) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const SizedBox(
+                  width: 34,
+                  height: 34,
+                  child: LoadingAnimationWidget(),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  AppHelper.translate("preparing_student_db"),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: _textSecondary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1120),
+            child: Padding(
+              padding: EdgeInsets.all(isDesktop ? 20 : 14),
+              child: isDesktop ? _buildDesktopLayout() : _buildMobileLayout(),
+            ),
+          ),
+        );
+      }),
     );
   }
 
@@ -440,17 +848,17 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          flex: 4,
+          flex: 5,
           child: Column(
             children: [
               _buildTypeToggle(),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               Expanded(child: _buildScannerArea()),
             ],
           ),
         ),
-        const SizedBox(width: 24),
-        Expanded(flex: 3, child: _buildLogArea(isMobile: false)),
+        const SizedBox(width: 16),
+        Expanded(flex: 4, child: _buildLogArea(isMobile: false)),
       ],
     );
   }
@@ -461,12 +869,12 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
       child: Column(
         children: [
           _buildTypeToggle(),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           SizedBox(
-            height: MediaQuery.of(context).size.height * 0.45,
+            height: 310,
             child: _buildScannerArea(),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 14),
           _buildLogArea(isMobile: true),
         ],
       ),
@@ -474,40 +882,82 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
   }
 
   Widget _buildTypeToggle() {
-    return Container(
-      padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(
-        color: Theme.of(
-          context,
-        ).colorScheme.surfaceContainerHighest.withOpacity(0.5),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Obx(() {
-        final isOut = controller.isCheckOutMode.value;
-        return Row(
+    return Obx(() {
+      final supportsOut = controller.supportsCheckOutRx.value;
+      final isOut = controller.isCheckOutMode.value;
+
+      if (!supportsOut) {
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+          decoration: BoxDecoration(
+            color: _cardBg,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: _borderColor),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 7,
+                height: 7,
+                decoration: const BoxDecoration(
+                  color: _successSoft,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  '${AppHelper.translate("single_check_in_only")} • ${widget.eventTitle ?? AppHelper.translate("attendance")}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: _textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+
+      return Container(
+        height: 48,
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: _cardBg,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: _borderColor),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
               child: _buildToggleButton(
                 title: AppHelper.translate("check_in_label"),
-                icon: EvaIcons.logInOutline,
+                icon: Remix.login_box_line,
                 isSelected: !isOut,
-                activeColor: Colors.green,
+                activeColor: _successSoft,
                 onTap: () => controller.toggleCheckOutMode(false),
               ),
             ),
+            const SizedBox(width: 6),
             Expanded(
               child: _buildToggleButton(
                 title: AppHelper.translate("check_out_label"),
-                icon: EvaIcons.logOutOutline,
+                icon: Remix.logout_box_r_line,
                 isSelected: isOut,
-                activeColor: Colors.orange,
+                activeColor: _warningSoft,
                 onTap: () => controller.toggleCheckOutMode(true),
               ),
             ),
           ],
-        );
-      }),
-    );
+        ),
+      );
+    });
   }
 
   Widget _buildToggleButton({
@@ -519,37 +969,33 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
   }) {
     return GestureDetector(
       onTap: onTap,
+      behavior: HitTestBehavior.opaque,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(vertical: 14),
+        duration: const Duration(milliseconds: 160),
+        alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: isSelected ? Theme.of(context).cardColor : Colors.transparent,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ]
-              : [],
+          color: isSelected ? activeColor.withOpacity(_isDark ? 0.16 : 0.10) : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isSelected ? activeColor.withOpacity(0.40) : Colors.transparent,
+            width: 1,
+          ),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
               icon,
-              size: 18,
-              color: isSelected ? activeColor : Theme.of(context).disabledColor,
+              size: 16,
+              color: isSelected ? activeColor : _textSecondary,
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 7),
             Text(
               title,
               style: TextStyle(
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                color: isSelected ? Theme.of(context).colorScheme.onSurface : Theme.of(context).disabledColor,
-                fontSize: 13,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                color: isSelected ? activeColor : _textSecondary,
+                fontSize: 12.5,
               ),
             ),
           ],
@@ -564,215 +1010,247 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: Theme.of(context).dividerColor.withOpacity(0.06),
-        ),
+        color: _cardBg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _borderColor),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
+          // Top Bar: Mode Kamera vs USB Scanner
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+            height: 46,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
-              color: Theme.of(
-                context,
-              ).colorScheme.surfaceContainerHighest.withOpacity(0.2),
-              border: Border(
-                bottom: BorderSide(
-                  color: Theme.of(context).dividerColor.withOpacity(0.05),
-                ),
-              ),
+              color: _scaffoldBg,
+              border: Border(bottom: BorderSide(color: _borderColor)),
             ),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Expanded(
-                  child: Row(
+                Obx(() {
+                  final cam = controller.isCameraMode.value;
+                  return Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: Theme.of(
-                            context,
-                          ).primaryColor.withOpacity(0.1),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Obx(
-                          () => Icon(
-                            controller.isCameraMode.value ? EvaIcons.cameraOutline : Icons.usb_rounded,
-                            color: Theme.of(context).primaryColor,
-                            size: 18,
-                          ),
+                      Icon(
+                        cam ? Remix.camera_lens_line : Remix.qr_scan_2_line,
+                        size: 15,
+                        color: _primarySoft,
+                      ),
+                      const SizedBox(width: 7),
+                      Text(
+                        cam ? "Kamera Perangkat" : "USB / Physical Scanner",
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 12,
+                          color: _textPrimary,
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Flexible(
-                        child: Obx(
-                          () => Text(
-                            controller.isCameraMode.value ? "Mode Kamera" : "Mode USB Scanner",
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
+                    ],
+                  );
+                }),
+                if (overrideCount > 0 && widget.eventId == null) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _primarySoft.withOpacity(0.08),
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                    child: Text(
+                      '$overrideCount Jadwal Kelas',
+                      style: const TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w600,
+                        color: _primarySoft,
                       ),
-                      if (overrideCount > 0) ...[
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF6366F1).withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Remix.git_branch_line,
-                                size: 11,
-                                color: Color(0xFF6366F1),
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                'Multi-Jadwal Kelas ($overrideCount)',
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF6366F1),
-                                ),
-                              ),
-                            ],
-                          ),
+                    ),
+                  ),
+                ],
+                const Spacer(),
+                // Segmented Pill untuk ganti Kamera vs USB
+                Obx(() {
+                  final cam = controller.isCameraMode.value;
+                  return Container(
+                    height: 32,
+                    padding: const EdgeInsets.all(2.5),
+                    decoration: BoxDecoration(
+                      color: _cardBg,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: _borderColor),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildHardwareModePill(
+                          label: "Kamera",
+                          active: cam,
+                          onTap: () => controller.toggleMode(true),
+                        ),
+                        _buildHardwareModePill(
+                          label: "USB",
+                          active: !cam,
+                          onTap: () => controller.toggleMode(false),
                         ),
                       ],
-                    ],
-                  ),
-                ),
-                Obx(
-                  () => Switch(
-                    value: controller.isCameraMode.value,
-                    onChanged: (val) => controller.toggleMode(val),
-                    activeColor: Theme.of(context).primaryColor,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                ),
+                    ),
+                  );
+                }),
               ],
             ),
           ),
 
+          // Viewfinder / Input Area
           Expanded(
             child: Obx(() {
-              if (controller.isCameraMode.value) {
+              final isCamera = controller.isCameraMode.value;
+              final isLoadingCam = controller.loadingScanner.value;
+              final isOut = controller.supportsCheckOutRx.value && controller.isCheckOutMode.value;
+
+              if (isCamera) {
                 return Stack(
+                  alignment: Alignment.center,
                   children: [
-                    Obx(
-                      () => controller.loadingScanner.value
-                          ? const LoadingAnimationWidget()
-                          : MobileScanner(
-                              controller: controller.cameraController,
-                              onDetect: (capture) {
-                                final List<Barcode> barcodes = capture.barcodes;
-                                if (barcodes.isNotEmpty && barcodes.first.rawValue != null) {
-                                  controller.processBarcode(
-                                    barcodes.first.rawValue!,
-                                  );
-                                }
-                              },
-                            ),
+                    if (isLoadingCam)
+                      const Center(child: LoadingAnimationWidget())
+                    else
+                      MobileScanner(
+                        controller: controller.cameraController,
+                        onDetect: (capture) {
+                          final List<Barcode> barcodes = capture.barcodes;
+                          if (barcodes.isNotEmpty && barcodes.first.rawValue != null) {
+                            controller.processBarcode(barcodes.first.rawValue!);
+                          }
+                        },
+                      ),
+                    // Minimalist Scan Frame
+                    Container(
+                      width: 195,
+                      height: 195,
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: (isOut ? _warningSoft : _successSoft).withOpacity(0.85),
+                          width: 2,
+                        ),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
                     ),
-                    Center(
-                      child: Obx(
-                        () => Container(
-                          width: 220,
-                          height: 220,
-                          decoration: BoxDecoration(
-                            border: Border.all(
-                              color: controller.isCheckOutMode.value ? Colors.orange.withOpacity(0.8) : Colors.green.withOpacity(0.8),
-                              width: 3,
+                    // Subtle Bottom Hint Pill
+                    Positioned(
+                      bottom: 12,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withOpacity(0.55),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                color: isOut ? _warningSoft : _successSoft,
+                                shape: BoxShape.circle,
+                              ),
                             ),
-                            borderRadius: BorderRadius.circular(24),
-                          ),
+                            const SizedBox(width: 6),
+                            Text(
+                              isOut ? "Mode Scan Pulang Aktif" : "Arahkan Kartu QR Siswa ke Kotak",
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
                   ],
                 );
-              } else {
-                return Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.qr_code_scanner_rounded,
-                        size: 64,
-                        color: Theme.of(context).primaryColor.withOpacity(0.3),
+              }
+
+              return Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: _primarySoft.withOpacity(0.08),
+                        shape: BoxShape.circle,
                       ),
-                      const SizedBox(height: 16),
-                      Text(
-                        AppHelper.translate("ensure_cursor_in_box"),
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.onSurface.withOpacity(0.5),
-                        ),
+                      child: const Icon(
+                        Remix.qr_scan_2_line,
+                        size: 28,
+                        color: _primarySoft,
                       ),
-                      const SizedBox(height: 24),
-                      TextField(
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      AppHelper.translate("ensure_cursor_in_box"),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 11.5, color: _textSecondary),
+                    ),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      height: 42,
+                      child: TextField(
                         controller: controller.externalScannerController,
                         focusNode: controller.externalScannerFocus,
                         autofocus: true,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                          letterSpacing: 2,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13.5,
+                          letterSpacing: 1.2,
+                          color: _textPrimary,
                         ),
                         decoration: InputDecoration(
                           hintText: AppHelper.translate("focus_typing_here"),
                           hintStyle: TextStyle(
-                            color: Theme.of(context).disabledColor,
-                            fontSize: 13,
+                            color: _textSecondary,
+                            fontSize: 12,
                             letterSpacing: 0,
                           ),
                           filled: true,
-                          fillColor: Theme.of(
-                            context,
-                          ).dividerColor.withOpacity(0.05),
+                          fillColor: _scaffoldBg,
                           contentPadding: const EdgeInsets.symmetric(
-                            vertical: 20,
-                            horizontal: 16,
+                            horizontal: 14,
+                            vertical: 10,
                           ),
                           border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: BorderSide.none,
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide(color: _borderColor),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide(color: _borderColor),
                           ),
                           focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: BorderSide(
-                              color: Theme.of(
-                                context,
-                              ).primaryColor.withOpacity(0.3),
-                              width: 1.5,
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: const BorderSide(
+                              color: _primarySoft,
+                              width: 1.2,
                             ),
                           ),
                         ),
                         onSubmitted: (value) => controller.processBarcode(value),
                       ),
-                    ],
-                  ),
-                );
-              }
+                    ),
+                  ],
+                ),
+              );
             }),
           ),
         ],
@@ -780,143 +1258,165 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
     );
   }
 
+  Widget _buildHardwareModePill({
+    required String label,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: active ? _textPrimary : Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 10.5,
+            fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+            color: active ? _cardBg : _textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ===========================================================================
+  // MODERN MINIMALIST LOG AREA
+  // ===========================================================================
   Widget _buildLogArea({bool isMobile = false}) {
     return Container(
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: Theme.of(context).dividerColor.withOpacity(0.06),
-        ),
+        color: _cardBg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: isMobile ? MainAxisSize.min : MainAxisSize.max,
         children: [
           Padding(
-            padding: const EdgeInsets.only(
-              left: 20,
-              right: 20,
-              top: 16,
-              bottom: 8,
-            ),
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
             child: Row(
               children: [
-                Icon(
-                  EvaIcons.clockOutline,
-                  size: 18,
-                  color: Theme.of(context).primaryColor,
+                const Icon(
+                  Remix.history_line,
+                  size: 15,
+                  color: _primarySoft,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 7),
                 Text(
                   AppHelper.translate("history_label"),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                    color: _textPrimary,
                   ),
                 ),
                 const Spacer(),
                 Obx(() {
-                  final isSearching = controller.searchQuery.value.isNotEmpty;
-                  final total = controller.isCheckOutMode.value ? controller.recentCheckOutScans.length : controller.recentCheckInScans.length;
-                  final showing = controller.filteredScans.length;
-
-                  if (isSearching) {
-                    return Text(
-                      AppHelper.translate(
-                        "search_results_showing",
-                        args: [showing.toString()],
-                      ),
+                  final isOut = controller.supportsCheckOutRx.value && controller.isCheckOutMode.value;
+                  final total = isOut ? controller.recentCheckOutScans.length : controller.recentCheckInScans.length;
+                  return Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _scaffoldBg,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: _borderColor),
+                    ),
+                    child: Text(
+                      "$total Siswa",
                       style: TextStyle(
-                        fontSize: 11,
-                        color: Theme.of(context).disabledColor,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        color: _textPrimary,
                       ),
-                    );
-                  } else {
-                    return Text(
-                      AppHelper.translate(
-                        "latest_20_total",
-                        args: [total.toString()],
-                      ),
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Theme.of(context).disabledColor,
-                      ),
-                    );
-                  }
+                    ),
+                  );
                 }),
               ],
             ),
           ),
 
+          // Compact Search Input
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: TextField(
-              onChanged: (val) => controller.searchQuery.value = val,
-              decoration: InputDecoration(
-                hintText: AppHelper.translate("search_student_name"),
-                hintStyle: TextStyle(
-                  fontSize: 13,
-                  color: Theme.of(context).disabledColor,
-                ),
-                prefixIcon: Icon(
-                  EvaIcons.searchOutline,
-                  size: 18,
-                  color: Theme.of(context).disabledColor,
-                ),
-                isDense: true,
-                filled: true,
-                fillColor: Theme.of(context).scaffoldBackgroundColor,
-                contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(
-                    color: Theme.of(context).dividerColor.withOpacity(0.08),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            child: SizedBox(
+              height: 34,
+              child: TextField(
+                onChanged: (val) => controller.searchQuery.value = val,
+                style: TextStyle(fontSize: 11.5, color: _textPrimary),
+                decoration: InputDecoration(
+                  hintText: AppHelper.translate("search_student_name"),
+                  hintStyle: TextStyle(fontSize: 11, color: _textSecondary),
+                  prefixIcon: Icon(
+                    Remix.search_line,
+                    size: 14,
+                    color: _textSecondary,
                   ),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(
-                    color: Theme.of(context).dividerColor.withOpacity(0.08),
+                  filled: true,
+                  fillColor: _scaffoldBg,
+                  contentPadding: EdgeInsets.zero,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(color: _borderColor),
                   ),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(
-                    color: Theme.of(context).primaryColor.withOpacity(0.3),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(color: _borderColor),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: const BorderSide(
+                      color: _primarySoft,
+                      width: 1,
+                    ),
                   ),
                 ),
               ),
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
             ),
           ),
+          const SizedBox(height: 6),
+          Divider(height: 1, color: _borderColor),
 
           Builder(
             builder: (context) {
               Widget logContent = Obx(() {
-                final isCheckOutTab = controller.isCheckOutMode.value;
+                final isCheckOutTab = controller.supportsCheckOutRx.value && controller.isCheckOutMode.value;
+                final canOverride = controller.canOverrideStatus.value;
+                final queueSnapshot = Map<String, Map<String, dynamic>>.from(
+                  controller.unsyncedQueue,
+                );
                 final scansList = controller.filteredScans;
 
                 if (scansList.isEmpty) {
                   return Center(
                     child: Padding(
-                      padding: const EdgeInsets.all(32.0),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 36,
+                        horizontal: 20,
+                      ),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(
-                            EvaIcons.inboxOutline,
-                            size: 40,
-                            color: Theme.of(
-                              context,
-                            ).disabledColor.withOpacity(0.3),
+                            Remix.inbox_line,
+                            size: 32,
+                            color: _textSecondary.withOpacity(0.35),
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 8),
                           Text(
                             AppHelper.translate("no_data_found"),
                             style: TextStyle(
-                              color: Theme.of(context).disabledColor,
-                              fontSize: 12,
+                              color: _textSecondary,
+                              fontSize: 11.5,
                             ),
                           ),
                         ],
@@ -929,187 +1429,179 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                   shrinkWrap: isMobile,
                   physics: isMobile ? const NeverScrollableScrollPhysics() : const BouncingScrollPhysics(),
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
+                    horizontal: 14,
+                    vertical: 6,
                   ),
                   itemCount: scansList.length,
-                  separatorBuilder: (context, index) => const SizedBox(height: 10),
+                  separatorBuilder: (_, __) => Divider(height: 1, color: _borderColor),
                   itemBuilder: (context, index) {
-                    return Obx(() {
-                      if (index >= scansList.length) {
-                        return const SizedBox.shrink();
-                      }
+                    if (index >= scansList.length) {
+                      return const SizedBox.shrink();
+                    }
 
-                      final record = scansList[index];
+                    final AttendanceRecordModel record = scansList[index];
+                    final queueData = queueSnapshot[record.id];
+                    final isUnsynced = queueData != null;
 
-                      final queueData = controller.unsyncedQueue[record.id];
-                      final isUnsynced = queueData != null;
+                    final timeToShow = isCheckOutTab ? record.checkOutTime : record.checkInTime;
 
-                      final timeToShow = isCheckOutTab ? record.checkOutTime : record.checkInTime;
+                    final rawStatus = isUnsynced ? (isCheckOutTab ? queueData['record_data']['check_out_status'] : queueData['record_data']['check_in_status']) : (isCheckOutTab ? record.checkOutStatus : record.checkInStatus);
 
-                      final rawStatus = isUnsynced ? (isCheckOutTab ? queueData['record_data']['check_out_status'] : queueData['record_data']['check_in_status']) : (isCheckOutTab ? record.checkOutStatus : record.checkInStatus);
+                    String statusText = isCheckOutTab ? "Pulang" : "Hadir";
+                    Color statusColor = _successSoft;
 
-                      String statusText = isCheckOutTab ? "Pulang Tepat" : "Hadir Tepat";
-                      Color statusColor = Colors.green;
+                    if (rawStatus == 'late') {
+                      statusText = "Telat";
+                      statusColor = _dangerSoft;
+                    } else if (rawStatus == 'early') {
+                      statusText = "Cepat";
+                      statusColor = _warningSoft;
+                    } else if (rawStatus == 'late_checkout') {
+                      statusText = "Pulang Telat";
+                      statusColor = _purpleSoft;
+                    }
 
-                      if (rawStatus == 'late') {
-                        statusText = "Terlambat Masuk";
-                        statusColor = Colors.redAccent;
-                      } else if (rawStatus == 'early') {
-                        statusText = "Pulang Cepat";
-                        statusColor = Colors.orange;
-                      } else if (rawStatus == 'late_checkout') {
-                        statusText = "Terlambat Pulang";
-                        statusColor = Colors.purple;
-                      } else if (widget.eventId != null) {
-                        statusText = AppHelper.translate("event_valid");
-                        statusColor = Colors.blue;
-                      }
+                    final className = controller.studentCache[record.id]?['class_name'] ?? '-';
+                    final scheduleBadge = controller.getStudentScheduleBadge(
+                      record.id,
+                    );
+                    final timeStr = timeToShow != null ? DateFormat('HH:mm:ss').format(timeToShow.toDate()) : '--:--';
 
-                      final className = controller.studentCache[record.id]?['class_name'] ?? '-';
-                      final scheduleBadge = controller.getStudentScheduleBadge(
-                        record.id,
-                      );
-
-                      return AnimatedContainer(
-                        duration: const Duration(milliseconds: 300),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: statusColor.withOpacity(0.03),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: statusColor.withOpacity(0.1),
-                          ),
+                    return InkWell(
+                      onTap: canOverride
+                          ? () => _showStatusChangeSheet(
+                              record.id,
+                              record.studentName,
+                              rawStatus,
+                            )
+                          : null,
+                      borderRadius: BorderRadius.circular(8),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 9,
+                          horizontal: 2,
                         ),
                         child: Row(
                           children: [
+                            // Avatar Initial Box
                             Container(
-                              padding: const EdgeInsets.all(8),
+                              width: 32,
+                              height: 32,
+                              alignment: Alignment.center,
                               decoration: BoxDecoration(
-                                color: statusColor.withOpacity(0.1),
-                                shape: BoxShape.circle,
+                                color: _scaffoldBg,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: _borderColor),
                               ),
-                              child: Icon(
-                                isCheckOutTab ? EvaIcons.logOutOutline : EvaIcons.logInOutline,
-                                color: statusColor,
-                                size: 16,
+                              child: Text(
+                                record.studentName.isNotEmpty ? record.studentName[0].toUpperCase() : '?',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: _textPrimary,
+                                ),
                               ),
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: 10),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    record.studentName,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 13,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Wrap(
-                                    spacing: 6,
-                                    runSpacing: 4,
-                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                  Row(
                                     children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 6,
-                                          vertical: 2,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: Colors.grey.withOpacity(0.1),
-                                          borderRadius: BorderRadius.circular(
-                                            4,
-                                          ),
-                                        ),
+                                      Flexible(
                                         child: Text(
-                                          className,
-                                          style: const TextStyle(
-                                            fontSize: 9,
-                                            fontWeight: FontWeight.bold,
-                                            color: Colors.grey,
+                                          record.studentName,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w500,
+                                            fontSize: 12.5,
+                                            color: _textPrimary,
                                           ),
                                         ),
                                       ),
-                                      if (scheduleBadge != null)
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 6,
-                                            vertical: 2,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: const Color(
-                                              0xFF6366F1,
-                                            ).withOpacity(0.1),
-                                            borderRadius: BorderRadius.circular(
-                                              4,
-                                            ),
-                                          ),
-                                          child: Text(
-                                            scheduleBadge,
-                                            style: const TextStyle(
-                                              fontSize: 9,
-                                              fontWeight: FontWeight.w600,
-                                              color: Color(0xFF6366F1),
-                                            ),
-                                          ),
-                                        ),
+                                      const SizedBox(width: 5),
                                       Text(
-                                        statusText,
+                                        "• $className",
                                         style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w600,
-                                          color: statusColor,
+                                          fontSize: 10.5,
+                                          color: _textSecondary,
                                         ),
                                       ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Row(
+                                    children: [
+                                      Icon(
+                                        isUnsynced ? Remix.cloud_off_line : Remix.check_double_line,
+                                        size: 11,
+                                        color: isUnsynced ? _warningSoft : _successSoft,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        timeStr,
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          color: _textSecondary,
+                                        ),
+                                      ),
+                                      if (scheduleBadge != null) ...[
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          "• $scheduleBadge",
+                                          style: const TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w500,
+                                            color: _primarySoft,
+                                          ),
+                                        ),
+                                      ],
                                     ],
                                   ),
                                 ],
                               ),
                             ),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  timeToShow != null
-                                      ? DateFormat(
-                                          'HH:mm:ss',
-                                        ).format(timeToShow.toDate())
-                                      : '--:--',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w900,
-                                    fontSize: 12,
+                            const SizedBox(width: 8),
+                            // Minimalist Status Badge
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _scaffoldBg,
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: _borderColor),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 5,
+                                    height: 5,
+                                    decoration: BoxDecoration(
+                                      color: statusColor,
+                                      shape: BoxShape.circle,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(height: 4),
-                                Row(
-                                  children: [
-                                    Icon(
-                                      isUnsynced ? EvaIcons.wifiOffOutline : EvaIcons.cloudUploadOutline,
-                                      size: 10,
-                                      color: isUnsynced ? Colors.orange : Colors.green,
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    statusText,
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                      color: _textPrimary,
                                     ),
-                                    const SizedBox(width: 2),
-                                    Text(
-                                      isUnsynced ? "Offline" : "Tersinkron",
-                                      style: TextStyle(
-                                        fontSize: 9,
-                                        fontWeight: FontWeight.bold,
-                                        color: isUnsynced ? Colors.orange.shade700 : Colors.green.shade700,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         ),
-                      );
-                    });
+                      ),
+                    );
                   },
                 );
               });

@@ -1,7 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/institution_attendance/custom_attendance_session_model.dart';
+import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
@@ -12,35 +14,87 @@ class CustomAttendanceFormController extends GetxController {
   final BuildContext context;
   final CustomAttendanceSessionModel? existingSession;
 
-  CustomAttendanceFormController({required this.context, this.existingSession});
+  CustomAttendanceFormController({
+    required this.context,
+    this.existingSession,
+  });
 
   final dbRefs = Get.find<FirestoreReferences>();
   final isSaving = false.obs;
   final isFetchingClasses = false.obs;
+  final isFetchingTeachers = false.obs;
 
   final titleController = TextEditingController();
   final descriptionController = TextEditingController();
+  final officerSearchController = TextEditingController();
 
   final checkInEarlyToleranceCtrl = TextEditingController();
   final checkInLateToleranceCtrl = TextEditingController();
   final checkOutEarlyToleranceCtrl = TextEditingController();
   final checkOutLateToleranceCtrl = TextEditingController();
 
-  final selectedDate = Rxn<DateTime>();
+  // Kategori kegiatan: 'prayer' | 'routine' | 'extracurricular' | 'event'
+  final selectedCategory = 'event'.obs;
+
+  // Frekuensi Jadwal: 'single' (1 Tanggal) | 'date_range' (Rentang Tanggal) | 'recurring' (Rutin Mingguan)
+  final scheduleType = 'single'.obs;
+  bool get isRecurring => scheduleType.value == 'recurring';
+  bool get isDateRange => scheduleType.value == 'date_range';
+
+  final recurringDays = <String>[
+    'monday',
+    'tuesday',
+    'wednesday',
+    'thursday',
+    'friday',
+  ].obs;
+
+  // Metode scan QR: 'both' | 'student_scan' | 'teacher_scan'
+  final scanMethod = 'both'.obs;
+
+  // Apakah wajib scan keluar/pulang (2x scan) atau cukup 1x scan kehadiran
+  final requireCheckOut = false.obs;
+
+  final selectedDate = Rxn<DateTime>(DateTime.now());
+  final selectedEndDate = Rxn<DateTime>(
+    DateTime.now().add(const Duration(days: 2)),
+  );
   final startTime = Rxn<TimeOfDay>();
   final endTime = Rxn<TimeOfDay>();
   final selectedParticipant = 'all'.obs;
   final isClose = RxBool(false);
 
+  // Kelas peserta
   final availableClasses = RxList<Map<String, dynamic>>([]);
   final selectedClassIds = <String>[].obs;
+
+  // Petugas / Guru Pembimbing khusus kegiatan ini (Terpisah dari Petugas Absen Harian)
+  final availableTeachersAndStaff = <UserModel>[].obs;
+  final filteredTeachersAndStaff = <UserModel>[].obs;
+  final selectedOfficerIds = <String>[].obs;
+  final selectedOfficerNamesMap = <String, String>{}.obs;
+  final allowOfficerStatusOverride = true.obs;
+
+  static const List<Map<String, String>> weekDaysList = [
+    {'id': 'monday', 'labelKey': 'mon_short', 'fallback': 'Sen'},
+    {'id': 'tuesday', 'labelKey': 'tue_short', 'fallback': 'Sel'},
+    {'id': 'wednesday', 'labelKey': 'wed_short', 'fallback': 'Rab'},
+    {'id': 'thursday', 'labelKey': 'thu_short', 'fallback': 'Kam'},
+    {'id': 'friday', 'labelKey': 'fri_short', 'fallback': 'Jum'},
+    {'id': 'saturday', 'labelKey': 'sat_short', 'fallback': 'Sab'},
+    {'id': 'sunday', 'labelKey': 'sun_short', 'fallback': 'Min'},
+  ];
 
   @override
   void onInit() {
     super.onInit();
     _fetchClasses();
+    _fetchTeachersAndStaff();
     if (existingSession != null) {
       _populateForm();
+    } else {
+      // Jika pembuat kegiatan adalah seorang Guru/Staf, otomatis tambahkan dirinya sebagai pembimbing awal
+      _autoAssignCreatorIfTeacher();
     }
   }
 
@@ -48,11 +102,126 @@ class CustomAttendanceFormController extends GetxController {
   void onClose() {
     titleController.dispose();
     descriptionController.dispose();
+    officerSearchController.dispose();
     checkInEarlyToleranceCtrl.dispose();
     checkInLateToleranceCtrl.dispose();
     checkOutEarlyToleranceCtrl.dispose();
     checkOutLateToleranceCtrl.dispose();
     super.onClose();
+  }
+
+  void _autoAssignCreatorIfTeacher() {
+    try {
+      if (!Get.isRegistered<UserController>()) return;
+      final currentUser = Get.find<UserController>().userData.value;
+      if (currentUser == null || currentUser.id == null) return;
+      final role = (currentUser.role ?? '').toLowerCase();
+      if (role == 'teacher' || role == 'staff') {
+        selectedOfficerIds.add(currentUser.id!);
+        selectedOfficerNamesMap[currentUser.id!] = currentUser.name ?? 'Guru Pembimbing';
+      }
+    } catch (_) {}
+  }
+
+  void setScheduleType(String type) {
+    scheduleType.value = type;
+    if (type == 'date_range' && selectedEndDate.value == null) {
+      final base = selectedDate.value ?? DateTime.now();
+      selectedEndDate.value = base.add(const Duration(days: 2));
+    }
+  }
+
+  /// Template cepat untuk mempermudah pembuatan sesi Sholat Musholla / Kegiatan Sekolah
+  void applyPreset(String presetKey) {
+    if (presetKey == 'dzuhur') {
+      selectedCategory.value = 'prayer';
+      titleController.text = 'Sholat Dzuhur Berjamaah';
+      descriptionController.text = 'Absensi kehadiran sholat Dzuhur di Musholla';
+      scheduleType.value = 'recurring';
+      recurringDays.assignAll([
+        'monday',
+        'tuesday',
+        'wednesday',
+        'thursday',
+        'friday',
+      ]);
+      startTime.value = const TimeOfDay(hour: 12, minute: 0);
+      endTime.value = const TimeOfDay(hour: 13, minute: 0);
+      scanMethod.value = 'both';
+      requireCheckOut.value = false;
+      selectedParticipant.value = 'student';
+      checkInEarlyToleranceCtrl.text = '15';
+      checkInLateToleranceCtrl.text = '30';
+    } else if (presetKey == 'dhuha') {
+      selectedCategory.value = 'prayer';
+      titleController.text = 'Sholat Dhuha';
+      descriptionController.text = 'Absensi pembiasaan sholat Dhuha di Musholla';
+      scheduleType.value = 'recurring';
+      recurringDays.assignAll([
+        'monday',
+        'tuesday',
+        'wednesday',
+        'thursday',
+        'friday',
+      ]);
+      startTime.value = const TimeOfDay(hour: 7, minute: 0);
+      endTime.value = const TimeOfDay(hour: 7, minute: 45);
+      scanMethod.value = 'both';
+      requireCheckOut.value = false;
+      selectedParticipant.value = 'student';
+      checkInEarlyToleranceCtrl.text = '15';
+      checkInLateToleranceCtrl.text = '20';
+    } else if (presetKey == 'morning_assembly') {
+      selectedCategory.value = 'routine';
+      titleController.text = 'Apel & Pembiasaan Pagi';
+      descriptionController.text = 'Kegiatan literasi dan apel pagi siswa';
+      scheduleType.value = 'recurring';
+      recurringDays.assignAll([
+        'monday',
+        'tuesday',
+        'wednesday',
+        'thursday',
+        'friday',
+      ]);
+      startTime.value = const TimeOfDay(hour: 6, minute: 45);
+      endTime.value = const TimeOfDay(hour: 7, minute: 15);
+      scanMethod.value = 'both';
+      requireCheckOut.value = false;
+      selectedParticipant.value = 'student';
+      checkInEarlyToleranceCtrl.text = '15';
+      checkInLateToleranceCtrl.text = '15';
+    } else if (presetKey == 'extracurricular') {
+      selectedCategory.value = 'extracurricular';
+      titleController.text = 'Ekstrakurikuler';
+      descriptionController.text = 'Absensi kegiatan ekstrakurikuler sore';
+      scheduleType.value = 'recurring';
+      recurringDays.assignAll(['friday', 'saturday']);
+      startTime.value = const TimeOfDay(hour: 15, minute: 0);
+      endTime.value = const TimeOfDay(hour: 17, minute: 0);
+      scanMethod.value = 'both';
+      requireCheckOut.value = false;
+      selectedParticipant.value = 'student';
+    } else if (presetKey == 'seminar') {
+      selectedCategory.value = 'event';
+      titleController.text = '';
+      descriptionController.text = '';
+      scheduleType.value = 'single';
+      selectedDate.value = DateTime.now();
+      startTime.value = const TimeOfDay(hour: 8, minute: 0);
+      endTime.value = const TimeOfDay(hour: 12, minute: 0);
+      scanMethod.value = 'both';
+      requireCheckOut.value = true;
+    }
+  }
+
+  void toggleRecurringDay(String dayId) {
+    if (recurringDays.contains(dayId)) {
+      if (recurringDays.length > 1) {
+        recurringDays.remove(dayId);
+      }
+    } else {
+      recurringDays.add(dayId);
+    }
   }
 
   Future<void> _fetchClasses() async {
@@ -66,7 +235,9 @@ class CustomAttendanceFormController extends GetxController {
         };
       }).toList();
 
-      classes.sort((a, b) => (a['name'] as String).compareTo(b['name'] as String));
+      classes.sort(
+        (a, b) => (a['name'] as String).compareTo(b['name'] as String),
+      );
       availableClasses.assignAll(classes);
     } catch (e) {
       debugPrint('Error fetching classes: $e');
@@ -75,11 +246,79 @@ class CustomAttendanceFormController extends GetxController {
     }
   }
 
+  /// Mengambil daftar Guru & Staf di institusi untuk dipilih sebagai Pembimbing / Petugas Kegiatan
+  Future<void> _fetchTeachersAndStaff() async {
+    isFetchingTeachers.value = true;
+    try {
+      final results = await Future.wait([
+        dbRefs.userRef.where('schoolId', isEqualTo: dbRefs.schoolId.value).where('role', isEqualTo: 'teacher').get(),
+        dbRefs.userRef.where('schoolId', isEqualTo: dbRefs.schoolId.value).where('role', isEqualTo: 'staff').get(),
+      ]);
+
+      final List<UserModel> users = [];
+      for (final doc in results[0].docs) {
+        users.add(UserModel.fromFirestore(doc));
+      }
+      for (final doc in results[1].docs) {
+        users.add(UserModel.fromFirestore(doc));
+      }
+
+      users.sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));
+      availableTeachersAndStaff.assignAll(users);
+      filteredTeachersAndStaff.assignAll(users);
+
+      for (final u in users) {
+        if (u.id != null && selectedOfficerIds.contains(u.id)) {
+          selectedOfficerNamesMap[u.id!] = u.name ?? 'Guru';
+        }
+      }
+    } catch (e) {
+      debugPrint('Error fetching teachers and staff: $e');
+    } finally {
+      isFetchingTeachers.value = false;
+    }
+  }
+
+  void searchTeachersAndStaff(String query) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) {
+      filteredTeachersAndStaff.assignAll(availableTeachersAndStaff);
+    } else {
+      filteredTeachersAndStaff.assignAll(
+        availableTeachersAndStaff.where((u) {
+          final name = (u.name ?? '').toLowerCase();
+          final email = (u.email ?? '').toLowerCase();
+          return name.contains(q) || email.contains(q);
+        }).toList(),
+      );
+    }
+  }
+
+  void toggleOfficerSelection(UserModel user) {
+    final uid = user.id;
+    if (uid == null) return;
+    if (selectedOfficerIds.contains(uid)) {
+      selectedOfficerIds.remove(uid);
+      selectedOfficerNamesMap.remove(uid);
+    } else {
+      selectedOfficerIds.add(uid);
+      selectedOfficerNamesMap[uid] = user.name ?? 'Guru';
+    }
+  }
+
+  void removeOfficerById(String uid) {
+    selectedOfficerIds.remove(uid);
+    selectedOfficerNamesMap.remove(uid);
+  }
+
   TimeOfDay? _parseTime(String timeStr) {
     if (timeStr.isEmpty) return null;
     final parts = timeStr.split(':');
     if (parts.length == 2) {
-      return TimeOfDay(hour: int.tryParse(parts[0]) ?? 0, minute: int.tryParse(parts[1]) ?? 0);
+      return TimeOfDay(
+        hour: int.tryParse(parts[0]) ?? 0,
+        minute: int.tryParse(parts[1]) ?? 0,
+      );
     }
     return null;
   }
@@ -93,11 +332,31 @@ class CustomAttendanceFormController extends GetxController {
     final data = existingSession!;
     titleController.text = data.title;
     descriptionController.text = data.description;
+    selectedCategory.value = data.category;
+    scheduleType.value = data.scheduleType;
+    if (data.recurringDays.isNotEmpty) {
+      recurringDays.assignAll(data.recurringDays);
+    }
+    scanMethod.value = data.scanMethod;
+    requireCheckOut.value = data.requireCheckOut;
     selectedDate.value = data.date.toDate();
+    if (data.endDate != null) {
+      selectedEndDate.value = data.endDate!.toDate();
+    } else {
+      selectedEndDate.value = data.date.toDate().add(const Duration(days: 1));
+    }
     startTime.value = _parseTime(data.startTime);
     endTime.value = _parseTime(data.endTime);
     selectedParticipant.value = data.targetParticipants;
     isClose.value = data.isClosed;
+    allowOfficerStatusOverride.value = data.allowOfficerStatusOverride;
+
+    selectedOfficerIds.assignAll(data.assignedOfficerIds);
+    for (int i = 0; i < data.assignedOfficerIds.length; i++) {
+      final id = data.assignedOfficerIds[i];
+      final name = i < data.assignedOfficerNames.length ? data.assignedOfficerNames[i] : 'Petugas';
+      selectedOfficerNamesMap[id] = name;
+    }
 
     checkInEarlyToleranceCtrl.text = data.checkInEarlyTolerance?.toString() ?? '';
     checkInLateToleranceCtrl.text = data.checkInLateTolerance?.toString() ?? '';
@@ -111,11 +370,41 @@ class CustomAttendanceFormController extends GetxController {
 
   Future<void> saveSession() async {
     if (titleController.text.trim().isEmpty) {
-      AppSnackbar.error(context, AppHelper.translate("error_event_title_empty"));
+      AppSnackbar.error(
+        context,
+        AppHelper.translate("error_event_title_empty"),
+      );
       return;
     }
-    if (selectedDate.value == null) {
+    if (!isRecurring && selectedDate.value == null) {
       AppSnackbar.error(context, AppHelper.translate("error_event_date_empty"));
+      return;
+    }
+    if (isDateRange) {
+      if (selectedEndDate.value == null) {
+        AppSnackbar.error(context, "Silakan pilih tanggal selesai kegiatan.");
+        return;
+      }
+      final startOnly = DateTime(
+        selectedDate.value!.year,
+        selectedDate.value!.month,
+        selectedDate.value!.day,
+      );
+      final endOnly = DateTime(
+        selectedEndDate.value!.year,
+        selectedEndDate.value!.month,
+        selectedEndDate.value!.day,
+      );
+      if (endOnly.isBefore(startOnly)) {
+        AppSnackbar.error(
+          context,
+          AppHelper.translate("end_date_cannot_be_before_start_date"),
+        );
+        return;
+      }
+    }
+    if (isRecurring && recurringDays.isEmpty) {
+      AppSnackbar.error(context, AppHelper.translate("select_active_days"));
       return;
     }
     if (startTime.value == null || endTime.value == null) {
@@ -123,7 +412,10 @@ class CustomAttendanceFormController extends GetxController {
       return;
     }
     if (selectedParticipant.value == 'selected_groups' && selectedClassIds.isEmpty) {
-      AppSnackbar.error(context, AppHelper.translate("error_target_class_empty"));
+      AppSnackbar.error(
+        context,
+        AppHelper.translate("error_target_class_empty"),
+      );
       return;
     }
 
@@ -131,36 +423,63 @@ class CustomAttendanceFormController extends GetxController {
     try {
       final docRef = existingSession != null ? dbRefs.customAttendancesRef.doc(existingSession!.id) : dbRefs.customAttendancesRef.doc();
 
+      final effectiveDate = selectedDate.value ?? DateTime.now();
+      final effectiveEndDate = isDateRange ? (selectedEndDate.value ?? effectiveDate) : null;
+
+      final List<String> officerIds = selectedOfficerIds.toList();
+      final List<String> officerNames = officerIds.map((id) => selectedOfficerNamesMap[id] ?? 'Guru').toList();
+
       final model = CustomAttendanceSessionModel(
         id: docRef.id,
         title: titleController.text.trim(),
         description: descriptionController.text.trim(),
-        date: Timestamp.fromDate(selectedDate.value!),
+        category: selectedCategory.value,
+        scheduleType: scheduleType.value,
+        date: Timestamp.fromDate(effectiveDate),
+        endDate: effectiveEndDate != null ? Timestamp.fromDate(effectiveEndDate) : null,
         startTime: _formatTime(startTime.value),
         endTime: _formatTime(endTime.value),
+        isRecurring: isRecurring,
+        recurringDays: recurringDays.toList(),
+        scanMethod: scanMethod.value,
+        requireCheckOut: requireCheckOut.value,
         targetParticipants: selectedParticipant.value,
         targetGroupIds: selectedParticipant.value == 'selected_groups' ? selectedClassIds.toList() : [],
+        assignedOfficerIds: officerIds,
+        assignedOfficerNames: officerNames,
+        allowOfficerStatusOverride: allowOfficerStatusOverride.value,
         isClosed: isClose.value,
         createdAt: existingSession?.createdAt ?? Timestamp.now(),
         updatedAt: Timestamp.now(),
         totalExpected: existingSession?.totalExpected ?? 0,
         presentCount: existingSession?.presentCount ?? 0,
-
-        checkInEarlyTolerance: int.tryParse(checkInEarlyToleranceCtrl.text.trim()),
-        checkInLateTolerance: int.tryParse(checkInLateToleranceCtrl.text.trim()),
-        checkOutEarlyTolerance: int.tryParse(checkOutEarlyToleranceCtrl.text.trim()),
-        checkOutLateTolerance: int.tryParse(checkOutLateToleranceCtrl.text.trim()),
+        checkInEarlyTolerance: int.tryParse(
+          checkInEarlyToleranceCtrl.text.trim(),
+        ),
+        checkInLateTolerance: int.tryParse(
+          checkInLateToleranceCtrl.text.trim(),
+        ),
+        checkOutEarlyTolerance: requireCheckOut.value ? int.tryParse(checkOutEarlyToleranceCtrl.text.trim()) : null,
+        checkOutLateTolerance: requireCheckOut.value ? int.tryParse(checkOutLateToleranceCtrl.text.trim()) : null,
       );
 
-      await docRef.set(model.toFirestore(exceptNull: true), SetOptions(merge: true));
+      await docRef.set(
+        model.toFirestore(exceptNull: false),
+        SetOptions(merge: true),
+      );
 
       if (context.mounted) {
-        AppSnackbar.success(context, AppHelper.translate("success_event_saved"));
+        AppSnackbar.success(
+          context,
+          AppHelper.translate("success_event_saved"),
+        );
         Navigator.of(context).pop(true);
       }
     } catch (e) {
       debugPrint('Error saving custom attendance: $e');
-      if (context.mounted) AppSnackbar.error(context, AppHelper.translate("failed_to_save_data"));
+      if (context.mounted) {
+        AppSnackbar.error(context, AppHelper.translate("failed_to_save_data"));
+      }
     } finally {
       isSaving.value = false;
     }

@@ -27,6 +27,8 @@ class StudentTodaySessionTab {
   final IconData icon;
   final bool isHoliday;
   final String? holidayMessage;
+  final bool requireCheckOut;
+  final CustomAttendanceSessionModel? eventModel;
 
   StudentTodaySessionTab({
     required this.id,
@@ -35,6 +37,8 @@ class StudentTodaySessionTab {
     required this.icon,
     this.isHoliday = false,
     this.holidayMessage,
+    this.requireCheckOut = true,
+    this.eventModel,
   });
 }
 
@@ -49,6 +53,7 @@ class StudentTodayAttendanceController extends GetxController {
   final selectedSessionId = RxString('');
 
   final activeSessionTitle = ''.obs;
+  final activeSessionRequireCheckOut = true.obs;
   final todayAttendanceStatus = AppHelper.translate("not_yet_attended").obs;
   final todayCheckInTime = RxnString();
   final todayCheckOutTime = RxnString();
@@ -72,6 +77,34 @@ class StudentTodayAttendanceController extends GetxController {
     super.onClose();
   }
 
+  Color _getEventColor(String category) {
+    switch (category) {
+      case 'prayer':
+        return const Color(0xFF10B981);
+      case 'routine':
+      case 'habit':
+        return const Color(0xFF0EA5E9);
+      case 'extracurricular':
+        return const Color(0xFF8B5CF6);
+      default:
+        return const Color(0xFF6C91F2);
+    }
+  }
+
+  IconData _getEventIcon(String category) {
+    switch (category) {
+      case 'prayer':
+        return EvaIcons.moonOutline;
+      case 'routine':
+      case 'habit':
+        return EvaIcons.sunOutline;
+      case 'extracurricular':
+        return EvaIcons.awardOutline;
+      default:
+        return EvaIcons.starOutline;
+    }
+  }
+
   Future<void> fetchTodaySessions() async {
     isLoading.value = true;
     try {
@@ -86,12 +119,13 @@ class StudentTodayAttendanceController extends GetxController {
         DateTime(today.year, today.month, today.day, 23, 59, 59),
       );
 
-      // Optimasi: Jalankan semua query ke Firestore secara PARALEL (Future.wait)
+      // Jalankan query ke Firestore secara paralel (Mengambil seluruh event aktif
+      // agar mendukung Satu Tanggal, Rentang Tanggal / Date Range, dan Jadwal Rutin / Recurring)
       final results = await Future.wait([
         AcademyService.getStudentClassroom(studentId),
         dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get(),
         dbRefs.attendanceRuleRef.get(),
-        dbRefs.customAttendancesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get(),
+        dbRefs.customAttendancesRef.where('is_closed', isEqualTo: false).get(),
       ]);
 
       final classrooms = results[0] as List<ClassroomModel>;
@@ -135,8 +169,9 @@ class StudentTodayAttendanceController extends GetxController {
         final rules = InstitutionAttendanceModel.fromFirestore(
           rulesSnap as DocumentSnapshot<Map<String, dynamic>>,
         );
+        final effectiveStudentRule = rules.getStudentRuleForClasses(myClassIds);
         final dayName = DateFormat('EEEE', 'en_US').format(today).toLowerCase();
-        final ruleForToday = rules.studentRule.dailyRules[dayName];
+        final ruleForToday = effectiveStudentRule.dailyRules[dayName];
 
         if (ruleForToday == null || !ruleForToday.isActive) {
           isHoliday = true;
@@ -155,6 +190,7 @@ class StudentTodayAttendanceController extends GetxController {
           icon: isHoliday ? EvaIcons.smilingFaceOutline : EvaIcons.clockOutline,
           isHoliday: isHoliday,
           holidayMessage: isHoliday ? holidayMessage : null,
+          requireCheckOut: true,
         ),
       );
 
@@ -162,7 +198,7 @@ class StudentTodayAttendanceController extends GetxController {
         final ev = CustomAttendanceSessionModel.fromFirestore(
           doc as DocumentSnapshot<Map<String, dynamic>>,
         );
-        if (ev.isClosed) continue;
+        if (!ev.isActiveOnDate(today)) continue;
 
         bool isParticipant = false;
         if (ev.targetParticipants == 'all' || ev.targetParticipants == 'student') {
@@ -178,9 +214,11 @@ class StudentTodayAttendanceController extends GetxController {
             StudentTodaySessionTab(
               id: ev.id,
               title: ev.title,
-              color: const Color(0xFF6C91F2),
-              icon: EvaIcons.starOutline,
+              color: _getEventColor(ev.category),
+              icon: _getEventIcon(ev.category),
               isHoliday: false,
+              requireCheckOut: ev.requireCheckOut,
+              eventModel: ev,
             ),
           );
         }
@@ -218,6 +256,7 @@ class StudentTodayAttendanceController extends GetxController {
       );
       if (selectedTab != null) {
         activeSessionTitle.value = selectedTab.title;
+        activeSessionRequireCheckOut.value = selectedTab.requireCheckOut;
         isHolidayState.value = selectedTab.isHoliday;
         holidayMessageState.value = selectedTab.holidayMessage ?? '';
       }
@@ -233,8 +272,10 @@ class StudentTodayAttendanceController extends GetxController {
 
       final today = DateTime.now();
       final dateStr = DateFormat('dd-MM-yyyy').format(today);
+      final ev = selectedTab?.eventModel;
 
-      DocumentReference docRef = sessionId == 'daily' ? dbRefs.dailyAttendanceRecordsRef(dateId: dateStr).doc(studentId) : dbRefs.customAttendanceRecordsRef(sessionId: sessionId).doc(studentId);
+      // Membaca dari subcollection tanggal jika kegiatan bertipe Rutin atau Date Range (`ev.getRecordsCollection`)
+      final DocumentReference docRef = sessionId == 'daily' ? dbRefs.dailyAttendanceRecordsRef(dateId: dateStr).doc(studentId) : (ev != null ? ev.getRecordsCollection(dbRefs, dateStr).doc(studentId) : dbRefs.customAttendanceRecordsRef(sessionId: sessionId).doc(studentId));
 
       _attendanceSubscription = docRef.snapshots().listen(
         (doc) {
@@ -556,6 +597,8 @@ class _StudentTodayAttendanceCardState extends State<StudentTodayAttendanceCard>
 
   Widget _buildStatsContent(BuildContext context) {
     final theme = Theme.of(context);
+    final bool requireOut = controller.activeSessionRequireCheckOut.value;
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 10),
@@ -622,14 +665,15 @@ class _StudentTodayAttendanceCardState extends State<StudentTodayAttendanceCard>
                     isStatus: true,
                   ),
                 ),
-                Expanded(
-                  child: _buildStatItem(
-                    context,
-                    AppHelper.translate("check_out_time"),
-                    controller.todayCheckOutTime.value ?? '--:--',
-                    const Color(0xFFF9AC53),
+                if (requireOut)
+                  Expanded(
+                    child: _buildStatItem(
+                      context,
+                      AppHelper.translate("check_out_time"),
+                      controller.todayCheckOutTime.value ?? '--:--',
+                      const Color(0xFFF9AC53),
+                    ),
                   ),
-                ),
               ],
             ),
     );

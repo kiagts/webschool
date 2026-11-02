@@ -41,6 +41,7 @@ class AppUrl {
 
   // --- ATTENDANCE ---
   static const institutionAttendanceReport = '/institution-attendance-report';
+  static const customAttendanceReport = '/custom-attendance-report'; // <-- Laporan Kehadiran Kegiatan / Event / Sholat
   static const teacherAttendance = '/teacher-attendance';
   static const manageTeacherAttendance = '/manage-teacher-attendance';
   static const teacherAttendanceReport = '/teacher-attendance-report';

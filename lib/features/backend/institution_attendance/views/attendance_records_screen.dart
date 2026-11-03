@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/features/backend/institution_attendance/views/custom_attendance_recap_screen.dart';
 import 'package:skulhub/features/backend/institution_attendance/views/institution_attendance_recap_screen.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -273,32 +274,50 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                     ),
                   ),
                 ] else ...[
-                  _buildBottomSheetOption(
-                    icon: Remix.qr_scan_2_line,
-                    color: _primarySoft,
-                    title: AppHelper.translate("scanner_station"),
-                    subtitle: AppHelper.translate("admin_scans_id_card"),
-                    onTap: () {
-                      Navigator.pop(ctx);
+                  Builder(
+                    builder: (_) {
+                      final customSession = controller.selectedCustomSession;
                       final sessionTitle = controller.availableSessions.firstWhereOrNull((s) => s.id == controller.selectedSessionId.value)?.title;
-                      AppRoutes.pushGlobalScreen(
-                        child: BarcodeAttendanceScreen(
-                          eventId: controller.selectedSessionId.value,
-                          eventTitle: sessionTitle,
-                        ),
-                      ).then((_) => controller.refreshAllData());
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  _buildBottomSheetOption(
-                    icon: Remix.computer_line,
-                    color: _colorPresent,
-                    title: AppHelper.translate("qr_kiosk"),
-                    subtitle: AppHelper.translate("open_fullscreen_qr_scan"),
-                    onTap: () {
-                      Navigator.pop(ctx);
-                      AppRoutes.pushGlobalScreen(
-                        child: DynamicQrAttendanceScreen(),
+                      final canTeacherScan = customSession == null || customSession.allowsTeacherScan;
+                      final canStudentScan = customSession == null || customSession.allowsStudentScan;
+
+                      return Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (canTeacherScan)
+                            _buildBottomSheetOption(
+                              icon: Remix.qr_scan_2_line,
+                              color: _primarySoft,
+                              title: AppHelper.translate("scanner_station"),
+                              subtitle: AppHelper.translate("admin_scans_id_card"),
+                              onTap: () {
+                                Navigator.pop(ctx);
+                                AppRoutes.pushGlobalScreen(
+                                  child: BarcodeAttendanceScreen(
+                                    eventId: controller.selectedSessionId.value,
+                                    eventTitle: sessionTitle,
+                                  ),
+                                ).then((_) => controller.refreshAllData());
+                              },
+                            ),
+                          if (canTeacherScan && canStudentScan) const SizedBox(height: 10),
+                          if (canStudentScan)
+                            _buildBottomSheetOption(
+                              icon: Remix.computer_line,
+                              color: _colorPresent,
+                              title: AppHelper.translate("qr_kiosk"),
+                              subtitle: AppHelper.translate("open_fullscreen_qr_scan"),
+                              onTap: () {
+                                Navigator.pop(ctx);
+                                AppRoutes.pushGlobalScreen(
+                                  child: DynamicQrAttendanceScreen(
+                                    eventId: controller.selectedSessionId.value,
+                                    eventTitle: sessionTitle,
+                                  ),
+                                ).then((_) => controller.refreshAllData());
+                              },
+                            ),
+                        ],
                       );
                     },
                   ),
@@ -402,8 +421,12 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
         ],
       ),
       floatingActionButton: Obx(() {
-        final isAdmin = userController.userData.value?.role == 'admin';
+        final user = userController.userData.value;
+        final userId = user?.id;
+        final role = (user?.role ?? '').toLowerCase();
+        final isAdminOrPrincipal = role == 'admin' || role == 'principal';
         final isOfficer = userController.isAttendanceOfficer;
+
         final currentSession = controller.availableSessions.firstWhereOrNull(
           (s) => s.id == controller.selectedSessionId.value,
         );
@@ -411,7 +434,13 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
 
         if (isCurrentSessionHoliday) return const SizedBox.shrink();
 
-        if (isAdmin || isOfficer) {
+        final customSession = controller.selectedCustomSession;
+        // Jika berada di tab Custom Attendance:
+        // - Jika assignedOfficerIds kosong -> semua guru & staff (serta admin & principal) bisa melakukan absensi
+        // - Jika assignedOfficerIds ada -> hanya petugas yang ditugaskan, admin, dan principal
+        final bool canScan = customSession != null ? customSession.canUserActAsOfficer(userId, role) : (isAdminOrPrincipal || isOfficer);
+
+        if (canScan) {
           return FloatingActionButton.extended(
             onPressed: _showMethodsBottomSheet,
             backgroundColor: _primarySoft,
@@ -511,15 +540,68 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                                 ),
                                 const Spacer(),
                                 Obx(() {
-                                  final isAdmin = userController.userData.value?.role == 'admin';
+                                  final user = userController.userData.value;
+                                  final userId = user?.id;
+                                  final role = (user?.role ?? '').toLowerCase();
+                                  final isAdminOrPrincipal = role == 'admin' || role == 'principal';
+                                  final customSession = controller.selectedCustomSession;
+
+                                  // Ketika berada di tab Records Custom Attendance, tombol Recap mengarah ke CustomAttendanceRecapScreen
+                                  if (customSession != null) {
+                                    final canRecapCustom = customSession.canUserOverrideOrRecap(userId, role) || customSession.canUserActAsOfficer(userId, role);
+                                    if (!canRecapCustom) return const SizedBox.shrink();
+
+                                    return InkWell(
+                                      onTap: () => AppRoutes.pushGlobalScreen(
+                                        child: CustomAttendanceRecapScreen(
+                                          initialSession: customSession,
+                                          initialDate: controller.selectedDate.value,
+                                        ),
+                                      ).then((_) => controller.refreshAllData()),
+                                      borderRadius: BorderRadius.circular(9),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 11,
+                                          vertical: 7.5,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: _primarySoft.withOpacity(0.10),
+                                          borderRadius: BorderRadius.circular(9),
+                                          border: Border.all(
+                                            color: _primarySoft.withOpacity(0.3),
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Remix.file_list_3_line,
+                                              size: 14,
+                                              color: _primarySoft,
+                                            ),
+                                            const SizedBox(width: 5),
+                                            Text(
+                                              "Rekap Kegiatan",
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: 11.5,
+                                                color: _primarySoft,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    );
+                                  }
+
                                   final isOfficer = userController.isAttendanceOfficer;
                                   final canRecap = userController.officerData.value?.canRecapAttendance == true;
 
-                                  if (isAdmin || (isOfficer && canRecap)) {
+                                  if (isAdminOrPrincipal || (isOfficer && canRecap)) {
                                     return InkWell(
                                       onTap: () => AppRoutes.pushGlobalScreen(
                                         child: const InstitutionAttendanceRecapScreen(),
-                                      ),
+                                      ).then((_) => controller.refreshAllData()),
                                       borderRadius: BorderRadius.circular(9),
                                       child: Container(
                                         padding: const EdgeInsets.symmetric(
@@ -587,13 +669,36 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                                           ),
                                         ),
                                         alignment: Alignment.center,
-                                        child: Text(
-                                          session.title,
-                                          style: TextStyle(
-                                            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                                            color: isSelected ? _cardBg : _textSecondary,
-                                            fontSize: 11,
-                                          ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              session.title,
+                                              style: TextStyle(
+                                                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                                                color: isSelected ? _cardBg : _textSecondary,
+                                                fontSize: 11,
+                                              ),
+                                            ),
+                                            if (session.scheduleBadgeLabel != null) ...[
+                                              const SizedBox(width: 6),
+                                              Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                                decoration: BoxDecoration(
+                                                  color: isSelected ? _cardBg.withOpacity(0.18) : _borderColor,
+                                                  borderRadius: BorderRadius.circular(4),
+                                                ),
+                                                child: Text(
+                                                  session.scheduleBadgeLabel!,
+                                                  style: TextStyle(
+                                                    fontSize: 9,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: isSelected ? _cardBg : _textSecondary,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ],
                                         ),
                                       ),
                                     );

@@ -37,17 +37,14 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
 
   @override
   void dispose() {
-    Get.delete<CustomAttendanceFormController>();
+    if (Get.isRegistered<CustomAttendanceFormController>()) {
+      Get.delete<CustomAttendanceFormController>();
+    }
     super.dispose();
   }
 
   Future<void> _pickDate({required bool isEndDate}) async {
-    final initial = isEndDate
-        ? (controller.selectedEndDate.value ??
-              (controller.selectedDate.value ?? DateTime.now()).add(
-                const Duration(days: 1),
-              ))
-        : (controller.selectedDate.value ?? DateTime.now());
+    final initial = isEndDate ? (controller.selectedEndDate.value ?? controller.selectedDate.value ?? DateTime.now()) : (controller.selectedDate.value ?? DateTime.now());
 
     final firstDate = isEndDate ? (controller.selectedDate.value ?? DateTime(2020)) : DateTime(2020);
 
@@ -55,42 +52,44 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
       context: context,
       initialDate: initial.isBefore(firstDate) ? firstDate : initial,
       firstDate: firstDate,
-      lastDate: DateTime(2100),
-      builder: (context, child) => Theme(
-        data: Theme.of(context).copyWith(
-          colorScheme: Theme.of(
-            context,
-          ).colorScheme.copyWith(primary: Theme.of(context).primaryColor),
-        ),
-        child: child!,
-      ),
+      lastDate: DateTime(2032),
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: ColorScheme.light(
+              primary: Theme.of(context).primaryColor,
+            ),
+          ),
+          child: child!,
+        );
+      },
     );
     if (picked != null) {
       if (isEndDate) {
         controller.selectedEndDate.value = picked;
       } else {
         controller.selectedDate.value = picked;
-        if (controller.selectedEndDate.value != null && controller.selectedEndDate.value!.isBefore(picked)) {
-          controller.selectedEndDate.value = picked;
+        if (controller.isDateRange && controller.selectedEndDate.value != null && controller.selectedEndDate.value!.isBefore(picked)) {
+          controller.selectedEndDate.value = picked.add(
+            const Duration(days: 1),
+          );
         }
       }
     }
   }
 
   Future<void> _pickTime(bool isStart) async {
-    final initialTime = isStart ? (controller.startTime.value ?? const TimeOfDay(hour: 12, minute: 0)) : (controller.endTime.value ?? const TimeOfDay(hour: 13, minute: 0));
+    final initial = isStart ? (controller.startTime.value ?? const TimeOfDay(hour: 7, minute: 30)) : (controller.endTime.value ?? const TimeOfDay(hour: 12, minute: 30));
 
     final picked = await showTimePicker(
       context: context,
-      initialTime: initialTime,
-      builder: (context, child) => Theme(
-        data: Theme.of(context).copyWith(
-          colorScheme: Theme.of(
-            context,
-          ).colorScheme.copyWith(primary: Theme.of(context).primaryColor),
-        ),
-        child: child!,
-      ),
+      initialTime: initial,
+      builder: (context, child) {
+        return MediaQuery(
+          data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+          child: child!,
+        );
+      },
     );
 
     if (picked != null) {
@@ -116,43 +115,41 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Theme.of(context).cardColor,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (sheetCtx) {
-        return Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(sheetCtx).viewInsets.bottom,
+      backgroundColor: Colors.transparent,
+      builder: (modalCtx) {
+        return Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(modalCtx).size.height * 0.78,
           ),
-          child: Container(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(sheetCtx).size.height * 0.72,
-            ),
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 14),
-                    decoration: BoxDecoration(
-                      color: borderColor,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
+          decoration: BoxDecoration(
+            color: Theme.of(modalCtx).cardColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                margin: const EdgeInsets.only(top: 10, bottom: 6),
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Theme.of(modalCtx).dividerColor.withOpacity(0.22),
+                  borderRadius: BorderRadius.circular(2),
                 ),
-                Row(
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 8,
+                ),
+                child: Row(
                   children: [
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            "Pilih Guru Pembimbing / Petugas Kegiatan",
+                            AppHelper.translate('select_supervising_teacher_officer'),
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
@@ -161,293 +158,209 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            "Guru yang ditugaskan dapat memindai kartu siswa & menampilkan QR kegiatan ini",
+                            AppHelper.translate('selected_teacher_can_scan_and_recap_desc'),
                             style: TextStyle(fontSize: 11, color: textSub),
                           ),
                         ],
                       ),
                     ),
                     IconButton(
-                      onPressed: () => Navigator.pop(sheetCtx),
-                      icon: Icon(Remix.close_line, size: 18, color: textSub),
-                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Remix.close_line, size: 20),
+                      onPressed: () => Navigator.pop(modalCtx),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  height: 40,
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                child: SizedBox(
+                  height: 38,
                   child: TextField(
                     controller: controller.officerSearchController,
                     onChanged: controller.searchTeachersAndStaff,
-                    style: TextStyle(fontSize: 12.5, color: textMain),
+                    style: const TextStyle(fontSize: 12.5),
                     decoration: InputDecoration(
-                      hintText: "Cari nama guru atau staf...",
-                      hintStyle: TextStyle(fontSize: 12, color: textSub),
+                      hintText: AppHelper.translate('search_teacher_or_staff_hint'),
+                      hintStyle: TextStyle(fontSize: 11.5, color: textSub),
                       prefixIcon: Icon(
                         Remix.search_line,
-                        size: 16,
+                        size: 15,
                         color: textSub,
                       ),
+                      isDense: true,
                       filled: true,
                       fillColor: inputBg,
                       contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12,
+                        horizontal: 10,
+                        vertical: 8,
                       ),
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(9),
+                        borderRadius: BorderRadius.circular(8),
                         borderSide: BorderSide(color: borderColor),
                       ),
                       enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(9),
+                        borderRadius: BorderRadius.circular(8),
                         borderSide: BorderSide(color: borderColor),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(9),
-                        borderSide: BorderSide(color: primaryColor),
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(height: 10),
-                Expanded(
-                  child: Obx(() {
-                    if (controller.isFetchingTeachers.value) {
-                      return const Center(child: LoadingAnimationWidget());
-                    }
-                    final list = controller.filteredTeachersAndStaff;
-                    if (list.isEmpty) {
-                      return Center(
-                        child: Text(
-                          "Tidak ada data guru atau staf ditemukan.",
-                          style: TextStyle(fontSize: 12, color: textSub),
-                        ),
-                      );
-                    }
-
-                    return ListView.separated(
-                      physics: const BouncingScrollPhysics(),
-                      itemCount: list.length,
-                      separatorBuilder: (_, __) => Divider(height: 1, color: borderColor),
-                      itemBuilder: (context, idx) {
-                        final user = list[idx];
-                        final uid = user.id ?? '';
-                        return Obx(() {
-                          final isSelected = controller.selectedOfficerIds.contains(uid);
-                          final roleLabel = (user.role ?? '').toLowerCase() == 'staff' ? 'Staf' : 'Guru';
-
-                          return InkWell(
-                            onTap: () => controller.toggleOfficerSelection(user),
-                            borderRadius: BorderRadius.circular(8),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 9,
-                                horizontal: 4,
-                              ),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 32,
-                                    height: 32,
-                                    alignment: Alignment.center,
-                                    decoration: BoxDecoration(
-                                      color: isSelected ? primaryColor.withOpacity(0.12) : inputBg,
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: isSelected ? primaryColor.withOpacity(0.4) : borderColor,
-                                      ),
-                                    ),
-                                    child: Text(
-                                      (user.name ?? 'G').trim().substring(0, 1).toUpperCase(),
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: isSelected ? primaryColor : textSub,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          user.name ?? 'Tanpa Nama',
-                                          style: TextStyle(
-                                            fontSize: 12.5,
-                                            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                                            color: textMain,
-                                          ),
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: Obx(() {
+                  if (controller.isFetchingTeachers.value) {
+                    return const Center(child: LoadingAnimationWidget());
+                  }
+                  final list = controller.filteredTeachersAndStaff;
+                  if (list.isEmpty) {
+                    return Center(
+                      child: Text(
+                        AppHelper.translate("no_data_found"),
+                        style: TextStyle(fontSize: 12, color: textSub),
+                      ),
+                    );
+                  }
+                  return ListView.separated(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 6,
+                    ),
+                    itemCount: list.length,
+                    separatorBuilder: (_, __) => Divider(height: 1, color: borderColor),
+                    itemBuilder: (_, idx) {
+                      final user = list[idx];
+                      final uid = user.id ?? '';
+                      return Obx(() {
+                        final isSelected = controller.selectedOfficerIds.contains(uid);
+                        return InkWell(
+                          onTap: () => controller.toggleOfficerSelection(user),
+                          borderRadius: BorderRadius.circular(8),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 10,
+                              horizontal: 4,
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  isSelected ? Remix.checkbox_circle_fill : Remix.checkbox_blank_circle_line,
+                                  size: 17,
+                                  color: isSelected ? primaryColor : textSub,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        user.name ?? '-',
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                                          color: textMain,
                                         ),
+                                      ),
+                                      if ((user.email ?? '').isNotEmpty)
                                         Text(
-                                          roleLabel,
+                                          user.email!,
                                           style: TextStyle(
                                             fontSize: 10.5,
                                             color: textSub,
                                           ),
                                         ),
-                                      ],
+                                    ],
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: primaryColor.withOpacity(0.08),
+                                    borderRadius: BorderRadius.circular(5),
+                                  ),
+                                  child: Text(
+                                    (user.role ?? 'teacher').toUpperCase(),
+                                    style: TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w600,
+                                      color: primaryColor,
                                     ),
                                   ),
-                                  Icon(
-                                    isSelected ? Remix.checkbox_circle_fill : Remix.checkbox_blank_circle_line,
-                                    size: 18,
-                                    color: isSelected ? primaryColor : textSub.withOpacity(0.4),
-                                  ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
-                          );
-                        });
-                      },
-                    );
-                  }),
+                          ),
+                        );
+                      });
+                    },
+                  );
+                }),
+              ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  18,
+                  8,
+                  18,
+                  MediaQuery.of(modalCtx).padding.bottom + 12,
                 ),
-                const SizedBox(height: 10),
-                SizedBox(
+                child: SizedBox(
                   width: double.infinity,
-                  height: 40,
+                  height: 42,
                   child: ElevatedButton(
+                    onPressed: () => Navigator.pop(modalCtx),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: primaryColor,
                       foregroundColor: Colors.white,
                       elevation: 0,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(9),
+                        borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    onPressed: () => Navigator.pop(sheetCtx),
-                    child: Obx(
-                      () => Text(
-                        controller.selectedOfficerIds.isEmpty ? "Selesai (Semua Guru Dapat Mengakses)" : "Selesai (${controller.selectedOfficerIds.length} Petugas Dipilih)",
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
+                    child: Text(
+                      AppHelper.translate("done"),
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         );
       },
     );
   }
 
-  Widget _cleanInputField(
-    String title,
-    TextEditingController ctrl, {
-    TextInputType? type,
-    int maxLines = 1,
-    String? hint,
-    required Color textSub,
-    required Color inputBg,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: TextStyle(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w500,
-            color: textSub,
-          ),
-        ),
-        const SizedBox(height: 6),
-        SizedBox(
-          height: maxLines == 1 ? 42 : null,
-          child: TextFormField(
-            controller: ctrl,
-            keyboardType: type,
-            maxLines: maxLines,
-            style: AppDecoration.inputTextStyle(context),
-            decoration: AppDecoration.customInputDecoration(
-              context,
-              hintText: hint ?? '${AppHelper.translate("enter_placeholder")} $title...',
-              borderRadius: 8,
-              bgColor: inputBg,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final bool isDesktop = ResponsiveBuilder.isDesktop(context);
-    final bool isMobile = ResponsiveBuilder.isMobile(context);
-    final Color primaryColor = Theme.of(context).primaryColor;
-    final Color scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
-    final Color cardBg = Theme.of(context).cardColor;
-
-    final Color textMain = isDark ? Colors.white : const Color(0xFF1E293B);
-    final Color textSub = isDark ? Colors.white70 : const Color(0xFF64748B);
-    final Color borderColor = isDark ? Colors.white.withOpacity(0.07) : Colors.grey.shade200;
-    final Color inputBg = isDark ? scaffoldBg : const Color(0xFFF8FAFC);
-
     final isEdit = widget.existingSession != null;
+
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final Color primaryColor = Theme.of(context).primaryColor;
+    final Color cardBg = Theme.of(context).cardColor;
+    final Color scaffoldBg = isDark ? Theme.of(context).scaffoldBackgroundColor : const Color(0xFFF8FAFC);
+    final Color inputBg = isDark ? Colors.white.withOpacity(0.035) : const Color(0xFFF8FAFC);
+    final Color borderColor = isDark ? Colors.white.withOpacity(0.08) : const Color(0xFFE2E8F0);
+    final Color textMain = isDark ? Colors.white : const Color(0xFF0F172A);
+    final Color textSub = isDark ? Colors.white60 : const Color(0xFF64748B);
 
     Widget bodyContent() {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Header Form ────────────────────────────────────────────────────
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(9),
-                decoration: BoxDecoration(
-                  color: primaryColor.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(
-                  Remix.calendar_check_line,
-                  color: primaryColor,
-                  size: 18,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      isEdit
-                          ? AppHelper.translate("edit_event")
-                          : AppHelper.translate(
-                              "create_event_attendance_session",
-                            ),
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: textMain,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      AppHelper.translate("create_special_attendance_session"),
-                      style: TextStyle(fontSize: 11.5, color: textSub),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-
-          // ── Template Cepat (Quick Preset) saat Buat Baru ───────────────────
+          // ── Template Cepat untuk Kegiatan Baru ──────────────────────────────
           if (!isEdit) ...[
-            const SizedBox(height: 18),
             Text(
-              AppHelper.translate("quick_activity_presets"),
+              AppHelper.translate("quick_activity_templates"),
               style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
                 color: textSub,
               ),
             ),
@@ -467,7 +380,7 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
                   _buildPresetChip(
                     label: AppHelper.translate("preset_dhuha_prayer"),
                     icon: Remix.sun_line,
-                    color: const Color(0xFF0EA5E9),
+                    color: const Color(0xFFF59E0B),
                     onTap: () => controller.applyPreset('dhuha'),
                   ),
                   const SizedBox(width: 8),
@@ -488,219 +401,207 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
                   _buildPresetChip(
                     label: AppHelper.translate("special_event_seminar"),
                     icon: Remix.calendar_event_line,
-                    color: const Color(0xFF6366F1),
+                    color: primaryColor,
                     onTap: () => controller.applyPreset('seminar'),
                   ),
                 ],
               ),
             ),
+            const SizedBox(height: 16),
+            Divider(color: borderColor, height: 1),
+            const SizedBox(height: 16),
           ],
 
-          const SizedBox(height: 20),
-          Divider(color: borderColor, height: 1),
-          const SizedBox(height: 18),
-
           // ── Kategori Kegiatan ──────────────────────────────────────────────
-          Text(
+          _buildDropdownField(
             AppHelper.translate("activity_category"),
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w500,
-              color: textSub,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Obx(() {
-            final cat = controller.selectedCategory.value;
-            final categories = [
-              {
-                'id': 'prayer',
-                'label': AppHelper.translate("prayer_worship"),
-                'icon': Remix.sparkling_line,
-                'color': const Color(0xFF10B981),
-              },
-              {
-                'id': 'routine',
-                'label': AppHelper.translate("daily_habit_routine"),
-                'icon': Remix.sun_line,
-                'color': const Color(0xFF3B82F6),
-              },
-              {
-                'id': 'extracurricular',
-                'label': AppHelper.translate("extracurricular_club"),
-                'icon': Remix.medal_line,
-                'color': const Color(0xFF8B5CF6),
-              },
-              {
-                'id': 'event',
-                'label': AppHelper.translate("special_event_seminar"),
-                'icon': Remix.calendar_event_line,
-                'color': const Color(0xFF6366F1),
-              },
-            ];
-
-            return Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: categories.map((item) {
-                final id = item['id'] as String;
-                final label = item['label'] as String;
-                final icon = item['icon'] as IconData;
-                final color = item['color'] as Color;
-                final isSelected = cat == id;
-
-                return InkWell(
-                  onTap: () => controller.selectedCategory.value = id,
-                  borderRadius: BorderRadius.circular(8),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 150),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 11,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isSelected ? color.withOpacity(0.1) : inputBg,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: isSelected ? color.withOpacity(0.4) : borderColor,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          icon,
-                          size: 14,
-                          color: isSelected ? color : textSub,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          label,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                            color: isSelected ? color : textSub,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }).toList(),
-            );
-          }),
-
-          const SizedBox(height: 16),
-          _cleanInputField(
-            AppHelper.translate("event_title"),
-            controller.titleController,
-            hint: AppHelper.translate("example_seminar"),
+            controller.selectedCategory,
+            [
+              DropdownMenuItem(
+                value: 'prayer',
+                child: Text(AppHelper.translate("prayer_worship")),
+              ),
+              DropdownMenuItem(
+                value: 'routine',
+                child: Text(AppHelper.translate("daily_habit_routine")),
+              ),
+              DropdownMenuItem(
+                value: 'extracurricular',
+                child: Text(AppHelper.translate("extracurricular_club")),
+              ),
+              DropdownMenuItem(
+                value: 'event',
+                child: Text(AppHelper.translate("special_event_seminar")),
+              ),
+            ],
             textSub: textSub,
             inputBg: inputBg,
+            borderColor: borderColor,
+            textMain: textMain,
           ),
           const SizedBox(height: 14),
-          _cleanInputField(
-            AppHelper.translate("short_description"),
-            controller.descriptionController,
+
+          // ── Judul & Deskripsi ──────────────────────────────────────────────
+          Text(
+            AppHelper.translate("event_title"),
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w500,
+              color: textSub,
+            ),
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 42,
+            child: TextField(
+              controller: controller.titleController,
+              style: AppDecoration.inputTextStyle(context),
+              decoration: AppDecoration.customInputDecoration(
+                context,
+                hintText: AppHelper.translate("event_title_hint"),
+                borderRadius: 8,
+                bgColor: inputBg,
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          Text(
+            AppHelper.translate("description_optional"),
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w500,
+              color: textSub,
+            ),
+          ),
+          const SizedBox(height: 6),
+          TextField(
+            controller: controller.descriptionController,
             maxLines: 2,
-            hint: AppHelper.translate("event_description_hint"),
-            textSub: textSub,
-            inputBg: inputBg,
+            style: AppDecoration.inputTextStyle(context),
+            decoration: AppDecoration.customInputDecoration(
+              context,
+              hintText: AppHelper.translate("event_desc_hint"),
+              borderRadius: 8,
+              bgColor: inputBg,
+            ),
           ),
 
           const SizedBox(height: 18),
           Divider(color: borderColor, height: 1),
           const SizedBox(height: 18),
 
-          // ── Frekuensi Jadwal (Satu Tanggal | Rentang Tanggal | Jadwal Rutin) ──
-          Text(
-            AppHelper.translate("schedule_frequency"),
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w500,
-              color: textSub,
-            ),
+          // ── Frekuensi Jadwal (3 Mode: 1 Tanggal, Rentang Tanggal, Rutin Mingguan) ──
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  AppHelper.translate("schedule_frequency"),
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                    color: textSub,
+                  ),
+                ),
+              ),
+              if (isEdit)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.amber.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: Colors.amber.withOpacity(0.35)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Remix.lock_2_line,
+                        size: 11,
+                        color: Colors.amber,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        AppHelper.translate('schedule_type_locked'),
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w600,
+                          color: isDark ? Colors.amber.shade300 : Colors.amber.shade900,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
           ),
           const SizedBox(height: 8),
           Obx(() {
             final currentType = controller.scheduleType.value;
-            final scheduleOptions = [
-              (
-                id: 'single',
-                title: AppHelper.translate("one_time_date"),
-                subtitle: "1 hari pelaksanaan",
-                icon: Remix.calendar_event_line,
-              ),
-              (
-                id: 'date_range',
-                title: "Rentang Tanggal",
-                subtitle: "Beberapa hari berturut",
-                icon: Remix.calendar_2_line,
-              ),
-              (
-                id: 'recurring',
-                title: AppHelper.translate("recurring_schedule"),
-                subtitle: "Berulang tiap minggu",
-                icon: Remix.repeat_line,
-              ),
-            ];
-
-            if (isMobile) {
-              return Column(
-                children: scheduleOptions.map((opt) {
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: _buildModeSelectorTile(
-                      title: opt.title,
-                      subtitle: opt.subtitle,
-                      icon: opt.icon,
-                      isSelected: currentType == opt.id,
-                      primaryColor: primaryColor,
-                      inputBg: inputBg,
-                      borderColor: borderColor,
-                      textMain: textMain,
-                      textSub: textSub,
-                      onTap: () => controller.setScheduleType(opt.id),
-                    ),
-                  );
-                }).toList(),
-              );
-            }
-
-            return Row(
-              children: scheduleOptions.map((opt) {
-                return Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      right: opt.id != 'recurring' ? 8 : 0,
-                    ),
-                    child: _buildModeSelectorTile(
-                      title: opt.title,
-                      subtitle: opt.subtitle,
-                      icon: opt.icon,
-                      isSelected: currentType == opt.id,
-                      primaryColor: primaryColor,
-                      inputBg: inputBg,
-                      borderColor: borderColor,
-                      textMain: textMain,
-                      textSub: textSub,
-                      onTap: () => controller.setScheduleType(opt.id),
-                    ),
+            return Opacity(
+              opacity: isEdit ? 0.65 : 1.0,
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildModeSelectorTile(
+                          title: AppHelper.translate("one_time_event"),
+                          subtitle: AppHelper.translate("single_date_event_desc"),
+                          icon: Remix.calendar_check_line,
+                          isSelected: currentType == 'single',
+                          primaryColor: primaryColor,
+                          inputBg: inputBg,
+                          borderColor: borderColor,
+                          textMain: textMain,
+                          textSub: textSub,
+                          onTap: () => controller.setScheduleType('single'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _buildModeSelectorTile(
+                          title: AppHelper.translate("date_range"),
+                          subtitle: AppHelper.translate("multi_day_event_desc"),
+                          icon: Remix.calendar_2_line,
+                          isSelected: currentType == 'date_range',
+                          primaryColor: primaryColor,
+                          inputBg: inputBg,
+                          borderColor: borderColor,
+                          textMain: textMain,
+                          textSub: textSub,
+                          onTap: () => controller.setScheduleType('date_range'),
+                        ),
+                      ),
+                    ],
                   ),
-                );
-              }).toList(),
+                  const SizedBox(height: 8),
+                  _buildModeSelectorTile(
+                    title: AppHelper.translate("recurring_schedule"),
+                    subtitle: AppHelper.translate("recurring_schedule_desc"),
+                    icon: Remix.repeat_line,
+                    isSelected: currentType == 'recurring',
+                    primaryColor: primaryColor,
+                    inputBg: inputBg,
+                    borderColor: borderColor,
+                    textMain: textMain,
+                    textSub: textSub,
+                    onTap: () => controller.setScheduleType('recurring'),
+                  ),
+                ],
+              ),
             );
           }),
-
           const SizedBox(height: 14),
 
-          // Pilihan Tanggal / Rentang Tanggal / Hari Aktif
+          // Pilih Tanggal (Single), Rentang Tanggal (Date Range), atau Hari Aktif (Recurring)
           Obx(() {
-            final mode = controller.scheduleType.value;
-
-            if (mode == 'single') {
+            final currentType = controller.scheduleType.value;
+            if (currentType == 'single') {
               return _buildDateField(
-                label: AppHelper.translate("event_date"),
+                label: AppHelper.translate("execution_date"),
                 dateValue: controller.selectedDate.value,
                 onTap: () => _pickDate(isEndDate: false),
                 inputBg: inputBg,
@@ -710,7 +611,7 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
               );
             }
 
-            if (mode == 'date_range') {
+            if (currentType == 'date_range') {
               return Row(
                 children: [
                   Expanded(
@@ -863,7 +764,7 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      "Guru Pembimbing / Petugas Kegiatan",
+                      AppHelper.translate('supervising_teacher_event_officer'),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -872,7 +773,7 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      "Tentukan guru ekskul, pembina, atau petugas musholla yang mengelola absensi kegiatan ini",
+                      AppHelper.translate('supervising_teacher_event_officer_desc'),
                       style: TextStyle(fontSize: 10.5, color: textSub),
                     ),
                   ],
@@ -905,7 +806,7 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
                       Icon(Remix.user_add_line, size: 13.5, color: primaryColor),
                       const SizedBox(width: 5),
                       Text(
-                        "Pilih Guru",
+                        AppHelper.translate('select_teacher'),
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -938,7 +839,7 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        "Semua Guru / Staf dapat memindai (Ketuk 'Pilih Guru' untuk membatasi ke pembimbing tertentu)",
+                        AppHelper.translate('all_teachers_staff_can_scan_hint'),
                         style: TextStyle(fontSize: 11, color: textSub),
                       ),
                     ),
@@ -951,7 +852,7 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
               spacing: 6,
               runSpacing: 6,
               children: controller.selectedOfficerIds.map((uid) {
-                final name = controller.selectedOfficerNamesMap[uid] ?? 'Guru Pembimbing';
+                final name = controller.selectedOfficerNamesMap[uid] ?? AppHelper.translate('supervising_teacher');
                 return Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 9,
@@ -1011,7 +912,7 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        "Izinkan Guru Pembimbing Ubah Status & Rekap",
+                        AppHelper.translate('allow_officer_change_status_and_recap'),
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
@@ -1019,7 +920,7 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
                         ),
                       ),
                       Text(
-                        "Guru yang ditugaskan dapat mengatur status dispensasi/rekap pada kegiatan ini",
+                        AppHelper.translate('allow_officer_change_status_and_recap_desc'),
                         style: TextStyle(fontSize: 10.5, color: textSub),
                       ),
                     ],
@@ -1207,17 +1108,12 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
                     spacing: 6,
                     runSpacing: 6,
                     children: controller.availableClasses.map((cls) {
+                      final String clsId = cls['id']?.toString() ?? '';
                       final isSelected = controller.selectedClassIds.contains(
-                        cls['id'],
+                        clsId,
                       );
                       return InkWell(
-                        onTap: () {
-                          if (isSelected) {
-                            controller.selectedClassIds.remove(cls['id']);
-                          } else {
-                            controller.selectedClassIds.add(cls['id']);
-                          }
-                        },
+                        onTap: () => controller.toggleTargetClassSelection(clsId),
                         borderRadius: BorderRadius.circular(8),
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 150),
@@ -1255,6 +1151,243 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
                       );
                     }).toList(),
                   ),
+              ],
+            );
+          }),
+
+          // ── Verifikasi Wajah (Face Recognition) Mandiri per Kegiatan & per Kelas ──
+          Obx(() {
+            if (controller.selectedParticipant.value == 'teacher') {
+              return const SizedBox.shrink();
+            }
+
+            final bool isFacialActive = controller.enableFacial.value;
+            final String targetMode = controller.facialTargetMode.value;
+            final List<Map<String, dynamic>> facialClassPool = controller.availableFacialClasses;
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: isFacialActive ? primaryColor.withOpacity(0.05) : inputBg,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: isFacialActive ? primaryColor.withOpacity(0.32) : borderColor,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(7),
+                            decoration: BoxDecoration(
+                              color: primaryColor.withOpacity(0.10),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Icon(
+                              Remix.emotion_happy_line,
+                              size: 16,
+                              color: primaryColor,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  AppHelper.translate('event_facial_recognition_title'),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: textMain,
+                                  ),
+                                ),
+                                const SizedBox(height: 1),
+                                Text(
+                                  AppHelper.translate('event_facial_recognition_desc'),
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    color: textSub,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          SizedBox(
+                            height: 24,
+                            child: Transform.scale(
+                              scale: 0.78,
+                              child: Switch(
+                                value: isFacialActive,
+                                onChanged: (val) => controller.enableFacial.value = val,
+                                activeColor: Colors.white,
+                                activeTrackColor: primaryColor,
+                                inactiveThumbColor: Colors.white,
+                                inactiveTrackColor: Theme.of(
+                                  context,
+                                ).dividerColor.withOpacity(0.18),
+                                trackOutlineColor: WidgetStateProperty.all(
+                                  Colors.transparent,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (isFacialActive) ...[
+                        const SizedBox(height: 12),
+                        Divider(color: borderColor, height: 1),
+                        const SizedBox(height: 12),
+                        Text(
+                          AppHelper.translate('facial_verification_class_scope'),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: textMain,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _buildModeSelectorTile(
+                                title: AppHelper.translate("all_participating_classes"),
+                                subtitle: AppHelper.translate("all_event_participant_students"),
+                                icon: Remix.team_line,
+                                isSelected: targetMode == 'all',
+                                primaryColor: primaryColor,
+                                inputBg: cardBg,
+                                borderColor: borderColor,
+                                textMain: textMain,
+                                textSub: textSub,
+                                onTap: () {
+                                  controller.facialTargetMode.value = 'all';
+                                  controller.facialEnabledClassIds.clear();
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _buildModeSelectorTile(
+                                title: AppHelper.translate("select_specific_classes"),
+                                subtitle: AppHelper.translate("only_selected_classes"),
+                                icon: Remix.community_line,
+                                isSelected: targetMode == 'selected',
+                                primaryColor: primaryColor,
+                                inputBg: cardBg,
+                                borderColor: borderColor,
+                                textMain: textMain,
+                                textSub: textSub,
+                                onTap: () => controller.facialTargetMode.value = 'selected',
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (targetMode == 'selected') ...[
+                          const SizedBox(height: 12),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                "${AppHelper.translate('select_classes')} (${controller.facialEnabledClassIds.length} ${AppHelper.translate('selected')})",
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: textSub,
+                                ),
+                              ),
+                              Row(
+                                children: [
+                                  InkWell(
+                                    onTap: controller.selectAllFacialClasses,
+                                    child: Text(
+                                      AppHelper.translate('select_all'),
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: primaryColor,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  InkWell(
+                                    onTap: controller.clearFacialClasses,
+                                    child: Text(
+                                      AppHelper.translate('reset'),
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: textSub,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          if (facialClassPool.isEmpty)
+                            Text(
+                              controller.selectedParticipant.value == 'selected_groups' ? AppHelper.translate('select_participating_classes_above_first') : AppHelper.translate("no_classes_available"),
+                              style: TextStyle(fontSize: 11, color: textSub),
+                            )
+                          else
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: facialClassPool.map((cls) {
+                                final String cId = cls['id']?.toString() ?? '';
+                                final bool isSelected = controller.facialEnabledClassIds.contains(cId);
+                                return InkWell(
+                                  onTap: () => controller.toggleFacialClassSelection(cId),
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 140),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 6,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: isSelected ? primaryColor.withOpacity(0.14) : cardBg,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: isSelected ? primaryColor.withOpacity(0.5) : borderColor,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          isSelected ? Remix.checkbox_circle_fill : Remix.add_line,
+                                          size: 13,
+                                          color: isSelected ? primaryColor : textSub,
+                                        ),
+                                        const SizedBox(width: 5),
+                                        Text(
+                                          cls['name'] ?? '',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                                            color: isSelected ? primaryColor : textSub,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                        ],
+                      ],
+                    ],
+                  ),
+                ),
               ],
             );
           }),

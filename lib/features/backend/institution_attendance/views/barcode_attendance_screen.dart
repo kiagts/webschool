@@ -804,6 +804,42 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
         ),
       ),
       body: Obx(() {
+        if (!controller.isInitializingData.value && !controller.canScanSession.value) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(
+                    Remix.shield_keyhole_line,
+                    size: 42,
+                    color: _dangerSoft,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    AppHelper.translate('officer_access_denied'),
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: _textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    AppHelper.translate('officer_access_denied_desc'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: _textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
         if (controller.isInitializingData.value) {
           return Center(
             child: Column(

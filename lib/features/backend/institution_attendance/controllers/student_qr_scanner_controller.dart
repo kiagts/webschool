@@ -638,12 +638,15 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
             cOutStatus = rec.checkOutStatus;
           }
 
+          final String eventScheduleBadge = event.isRecurring ? 'Rutin' : (event.isDateRange ? AppHelper.translate('date_range') : AppHelper.translate('one_time_date'));
+
           sessions.add(
             AttendanceSessionUI(
               id: event.id,
               title: event.title,
               description: event.description.isNotEmpty ? event.description : event.formattedScheduleLabel,
               category: event.category,
+              scheduleGroupBadge: eventScheduleBadge,
               requireCheckOut: event.requireCheckOut,
               allowsStudentScan: event.allowsStudentScan,
               isRecurring: event.isRecurring,
@@ -735,13 +738,6 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
       final qrSchoolId = parts[0];
       final int qrTimestamp = int.tryParse(parts[1]) ?? 0;
 
-      // 🔹 Parsing Nullable Parameter Status & Event dari Dynamic QR:
-      // 1. Format 2 parameter ('$schoolId|$qrTimestamp'):
-      //    qrForcedStatus = null, qrEventId = null
-      // 2. Format 3 parameter ('$schoolId|$qrTimestamp|$status'):
-      //    qrForcedStatus = status ('present' / 'late' / 'early'), qrEventId = null
-      // 3. Format 4 parameter ('$schoolId|$qrTimestamp|${status ?? ""}|$eventId'):
-      //    qrForcedStatus = status (nullable), qrEventId = eventId
       final String? qrForcedStatus = (parts.length >= 3 && parts[2].trim().isNotEmpty) ? parts[2].trim() : null;
       final String? qrEventId = (parts.length >= 4 && parts[3].trim().isNotEmpty) ? parts[3].trim() : null;
 
@@ -752,7 +748,6 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
         throw Exception("Format waktu pada QR tidak valid.");
       }
 
-      // 🔹 Validasi Kecocokan Sesi (Mencegah salah scan silang antara Harian vs Event):
       if (qrEventId != null && qrEventId != selectedSessionId) {
         final targetEventName = _customSessionsMap[qrEventId]?.title;
         if (selectedSessionId == 'daily') {
@@ -766,8 +761,6 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
         }
       }
 
-      // Jika QR adalah 3-parameter (QR Absensi Harian dengan Override Status),
-      // tolak jika siswa mencoba men-scannya pada kartu Kegiatan/Event:
       if (qrEventId == null && parts.length >= 3 && selectedSessionId != 'daily') {
         throw Exception(
           "QR Code ini adalah QR Absensi Harian, bukan untuk kegiatan '${selectedSessionTitle ?? ''}'.",
@@ -784,8 +777,6 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
         throw Exception("QR Code kedaluwarsa. Silakan scan ulang layar QR.");
       }
 
-      // 🔹 Validasi aturan sesi (libur, sesi ditutup, izin scan siswa) SEKALIGUS
-      // menentukan status kehadiran (menggunakan qrForcedStatus jika ada, atau aturan jam):
       final String rawStatus = await _resolveStatusAndValidateRules(
         trueSchoolTimeNow: _trueSchoolTime,
         session: selectedSessionId!,
@@ -829,17 +820,35 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
   }) async {
     bool requiresFaceVerif = false;
 
-    final settingDoc = await dbRefs.attendanceDeviceSettingRef.get();
-    if (settingDoc.exists) {
-      final settings = AttendanceDeviceSettingModel.fromFirestore(settingDoc);
+    if (sessionId != 'daily') {
+      // Pada Custom Attendance, evaluasi aturan verifikasi wajah per sesi & per kelas kegiatan
+      CustomAttendanceSessionModel? customEvent = _customSessionsMap[sessionId];
+      if (customEvent == null) {
+        final doc = await dbRefs.customAttendancesRef.doc(sessionId).get();
+        if (doc.exists) {
+          customEvent = CustomAttendanceSessionModel.fromFirestore(doc);
+          _customSessionsMap[sessionId] = customEvent;
+        }
+      }
+      if (customEvent != null) {
+        requiresFaceVerif = customEvent.requiresFacialForClasses(
+          myStudentClassIds,
+        );
+      }
+    } else {
+      // Pada Daily Attendance, evaluasi dari pengaturan perangkat global
+      final settingDoc = await dbRefs.attendanceDeviceSettingRef.get();
+      if (settingDoc.exists) {
+        final settings = AttendanceDeviceSettingModel.fromFirestore(settingDoc);
 
-      if (settings.enableFacial) {
-        if (settings.facialEnabledClassIds.isEmpty) {
-          requiresFaceVerif = true;
-        } else {
-          requiresFaceVerif = settings.facialEnabledClassIds.any(
-            (id) => myStudentClassIds.contains(id),
-          );
+        if (settings.enableFacial) {
+          if (settings.facialEnabledClassIds.isEmpty) {
+            requiresFaceVerif = true;
+          } else {
+            requiresFaceVerif = settings.facialEnabledClassIds.any(
+              (id) => myStudentClassIds.contains(id),
+            );
+          }
         }
       }
     }
@@ -1267,6 +1276,16 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
     } else {
       updateData['check_in_time'] = Timestamp.fromDate(timestamp);
       updateData['check_in_status'] = rawStatus;
+    }
+
+    // Jika sesi menggunakan subcollection tanggal (`daily_records/{dateStr}/records`),
+    // pastikan dokumen tanggal `daily_records/{dateStr}` tercatat agar dapat terdeteksi
+    // saat penghapusan menyeluruh (cascade delete) di kemudian hari.
+    if (session != 'daily' && customEvent != null && customEvent.usesDateSubcollection) {
+      await dbRefs.customAttendancesRef.doc(session).collection('daily_records').doc(dateStr).set({
+        'date_id': dateStr,
+        'updated_at': Timestamp.fromDate(timestamp),
+      }, SetOptions(merge: true));
     }
 
     await docRef.set(updateData, SetOptions(merge: true));

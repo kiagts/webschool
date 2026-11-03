@@ -24,6 +24,8 @@ class CustomAttendanceFormController extends GetxController {
   final isFetchingClasses = false.obs;
   final isFetchingTeachers = false.obs;
 
+  bool get isEditMode => existingSession != null;
+
   final titleController = TextEditingController();
   final descriptionController = TextEditingController();
   final officerSearchController = TextEditingController();
@@ -37,6 +39,7 @@ class CustomAttendanceFormController extends GetxController {
   final selectedCategory = 'event'.obs;
 
   // Frekuensi Jadwal: 'single' (1 Tanggal) | 'date_range' (Rentang Tanggal) | 'recurring' (Rutin Mingguan)
+  // CATATAN KEAMANAN DATABASE: Dikunci saat Edit Mode agar struktur koleksi record tidak berubah!
   final scheduleType = 'single'.obs;
   bool get isRecurring => scheduleType.value == 'recurring';
   bool get isDateRange => scheduleType.value == 'date_range';
@@ -68,6 +71,21 @@ class CustomAttendanceFormController extends GetxController {
   final availableClasses = RxList<Map<String, dynamic>>([]);
   final selectedClassIds = <String>[].obs;
 
+  // --- VERIFIKASI WAJAH FLEKSIBEL PER SESI & PER KELAS ---
+  final enableFacial = false.obs;
+  // 'all' = Semua Kelas Peserta | 'selected' = Pilih Kelas Tertentu
+  final facialTargetMode = 'all'.obs;
+  final facialEnabledClassIds = <String>[].obs;
+
+  /// Daftar kelas yang dapat dipilih untuk verifikasi wajah:
+  /// Jika target peserta adalah 'selected_groups', maka hanya menampilkan kelas peserta yang dipilih.
+  List<Map<String, dynamic>> get availableFacialClasses {
+    if (selectedParticipant.value == 'selected_groups' && selectedClassIds.isNotEmpty) {
+      return availableClasses.where((cls) => selectedClassIds.contains(cls['id'])).toList();
+    }
+    return availableClasses;
+  }
+
   // Petugas / Guru Pembimbing khusus kegiatan ini (Terpisah dari Petugas Absen Harian)
   final availableTeachersAndStaff = <UserModel>[].obs;
   final filteredTeachersAndStaff = <UserModel>[].obs;
@@ -93,7 +111,6 @@ class CustomAttendanceFormController extends GetxController {
     if (existingSession != null) {
       _populateForm();
     } else {
-      // Jika pembuat kegiatan adalah seorang Guru/Staf, otomatis tambahkan dirinya sebagai pembimbing awal
       _autoAssignCreatorIfTeacher();
     }
   }
@@ -118,12 +135,47 @@ class CustomAttendanceFormController extends GetxController {
       final role = (currentUser.role ?? '').toLowerCase();
       if (role == 'teacher' || role == 'staff') {
         selectedOfficerIds.add(currentUser.id!);
-        selectedOfficerNamesMap[currentUser.id!] = currentUser.name ?? 'Guru Pembimbing';
+        selectedOfficerNamesMap[currentUser.id!] = currentUser.name ?? AppHelper.translate('supervising_teacher');
       }
     } catch (_) {}
   }
 
+  void toggleTargetClassSelection(String classId) {
+    if (selectedClassIds.contains(classId)) {
+      selectedClassIds.remove(classId);
+      facialEnabledClassIds.remove(classId);
+    } else {
+      selectedClassIds.add(classId);
+    }
+  }
+
+  void toggleFacialClassSelection(String classId) {
+    if (facialEnabledClassIds.contains(classId)) {
+      facialEnabledClassIds.remove(classId);
+    } else {
+      facialEnabledClassIds.add(classId);
+    }
+  }
+
+  void selectAllFacialClasses() {
+    final ids = availableFacialClasses.map((c) => c['id']?.toString() ?? '').where((id) => id.isNotEmpty).toList();
+    facialEnabledClassIds.assignAll(ids);
+  }
+
+  void clearFacialClasses() {
+    facialEnabledClassIds.clear();
+  }
+
+  /// Mengubah tipe jadwal HANYA diizinkan saat membuat kegiatan baru (`!isEditMode`).
+  /// Saat Edit Mode, tipe jadwal dikunci sepenuhnya agar path penyimpanan database tidak rusak.
   void setScheduleType(String type) {
+    if (isEditMode) {
+      AppSnackbar.warning(
+        context,
+        AppHelper.translate('schedule_type_locked_warning'),
+      );
+      return;
+    }
     scheduleType.value = type;
     if (type == 'date_range' && selectedEndDate.value == null) {
       final base = selectedDate.value ?? DateTime.now();
@@ -133,6 +185,8 @@ class CustomAttendanceFormController extends GetxController {
 
   /// Template cepat untuk mempermudah pembuatan sesi Sholat Musholla / Kegiatan Sekolah
   void applyPreset(String presetKey) {
+    if (isEditMode) return;
+
     if (presetKey == 'dzuhur') {
       selectedCategory.value = 'prayer';
       titleController.text = 'Sholat Dzuhur Berjamaah';
@@ -246,7 +300,6 @@ class CustomAttendanceFormController extends GetxController {
     }
   }
 
-  /// Mengambil daftar Guru & Staf di institusi untuk dipilih sebagai Pembimbing / Petugas Kegiatan
   Future<void> _fetchTeachersAndStaff() async {
     isFetchingTeachers.value = true;
     try {
@@ -269,7 +322,7 @@ class CustomAttendanceFormController extends GetxController {
 
       for (final u in users) {
         if (u.id != null && selectedOfficerIds.contains(u.id)) {
-          selectedOfficerNamesMap[u.id!] = u.name ?? 'Guru';
+          selectedOfficerNamesMap[u.id!] = u.name ?? AppHelper.translate('teacher');
         }
       }
     } catch (e) {
@@ -302,7 +355,7 @@ class CustomAttendanceFormController extends GetxController {
       selectedOfficerNamesMap.remove(uid);
     } else {
       selectedOfficerIds.add(uid);
-      selectedOfficerNamesMap[uid] = user.name ?? 'Guru';
+      selectedOfficerNamesMap[uid] = user.name ?? AppHelper.translate('teacher');
     }
   }
 
@@ -351,10 +404,14 @@ class CustomAttendanceFormController extends GetxController {
     isClose.value = data.isClosed;
     allowOfficerStatusOverride.value = data.allowOfficerStatusOverride;
 
+    enableFacial.value = data.enableFacial;
+    facialEnabledClassIds.assignAll(data.normalizedFacialEnabledClassIds);
+    facialTargetMode.value = data.normalizedFacialEnabledClassIds.isNotEmpty ? 'selected' : 'all';
+
     selectedOfficerIds.assignAll(data.assignedOfficerIds);
     for (int i = 0; i < data.assignedOfficerIds.length; i++) {
       final id = data.assignedOfficerIds[i];
-      final name = i < data.assignedOfficerNames.length ? data.assignedOfficerNames[i] : 'Petugas';
+      final name = i < data.assignedOfficerNames.length ? data.assignedOfficerNames[i] : AppHelper.translate('officer');
       selectedOfficerNamesMap[id] = name;
     }
 
@@ -376,13 +433,19 @@ class CustomAttendanceFormController extends GetxController {
       );
       return;
     }
-    if (!isRecurring && selectedDate.value == null) {
+
+    // 🔒 Kunci penuh scheduleType pada saat Edit Mode agar tidak pernah berubah
+    final String lockedScheduleType = isEditMode ? existingSession!.scheduleType : scheduleType.value;
+    final bool lockedIsRecurring = lockedScheduleType == 'recurring';
+    final bool lockedIsDateRange = lockedScheduleType == 'date_range';
+
+    if (!lockedIsRecurring && selectedDate.value == null) {
       AppSnackbar.error(context, AppHelper.translate("error_event_date_empty"));
       return;
     }
-    if (isDateRange) {
+    if (lockedIsDateRange) {
       if (selectedEndDate.value == null) {
-        AppSnackbar.error(context, "Silakan pilih tanggal selesai kegiatan.");
+        AppSnackbar.error(context, AppHelper.translate('select_end_date'));
         return;
       }
       final startOnly = DateTime(
@@ -403,7 +466,7 @@ class CustomAttendanceFormController extends GetxController {
         return;
       }
     }
-    if (isRecurring && recurringDays.isEmpty) {
+    if (lockedIsRecurring && recurringDays.isEmpty) {
       AppSnackbar.error(context, AppHelper.translate("select_active_days"));
       return;
     }
@@ -419,27 +482,38 @@ class CustomAttendanceFormController extends GetxController {
       return;
     }
 
+    final bool effectiveEnableFacial = selectedParticipant.value == 'teacher' ? false : enableFacial.value;
+    if (effectiveEnableFacial && facialTargetMode.value == 'selected' && facialEnabledClassIds.isEmpty) {
+      AppSnackbar.error(
+        context,
+        AppHelper.translate('error_facial_class_empty'),
+      );
+      return;
+    }
+
     isSaving.value = true;
     try {
       final docRef = existingSession != null ? dbRefs.customAttendancesRef.doc(existingSession!.id) : dbRefs.customAttendancesRef.doc();
 
       final effectiveDate = selectedDate.value ?? DateTime.now();
-      final effectiveEndDate = isDateRange ? (selectedEndDate.value ?? effectiveDate) : null;
+      final effectiveEndDate = lockedIsDateRange ? (selectedEndDate.value ?? effectiveDate) : null;
 
       final List<String> officerIds = selectedOfficerIds.toList();
-      final List<String> officerNames = officerIds.map((id) => selectedOfficerNamesMap[id] ?? 'Guru').toList();
+      final List<String> officerNames = officerIds.map((id) => selectedOfficerNamesMap[id] ?? AppHelper.translate('teacher')).toList();
+
+      final List<String> effectiveFacialClassIds = (effectiveEnableFacial && facialTargetMode.value == 'selected') ? facialEnabledClassIds.toList() : const [];
 
       final model = CustomAttendanceSessionModel(
         id: docRef.id,
         title: titleController.text.trim(),
         description: descriptionController.text.trim(),
         category: selectedCategory.value,
-        scheduleType: scheduleType.value,
+        scheduleType: lockedScheduleType,
         date: Timestamp.fromDate(effectiveDate),
         endDate: effectiveEndDate != null ? Timestamp.fromDate(effectiveEndDate) : null,
         startTime: _formatTime(startTime.value),
         endTime: _formatTime(endTime.value),
-        isRecurring: isRecurring,
+        isRecurring: lockedIsRecurring,
         recurringDays: recurringDays.toList(),
         scanMethod: scanMethod.value,
         requireCheckOut: requireCheckOut.value,
@@ -448,6 +522,8 @@ class CustomAttendanceFormController extends GetxController {
         assignedOfficerIds: officerIds,
         assignedOfficerNames: officerNames,
         allowOfficerStatusOverride: allowOfficerStatusOverride.value,
+        enableFacial: effectiveEnableFacial,
+        facialEnabledClassIds: effectiveFacialClassIds,
         isClosed: isClose.value,
         createdAt: existingSession?.createdAt ?? Timestamp.now(),
         updatedAt: Timestamp.now(),

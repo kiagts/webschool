@@ -17,6 +17,7 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import '../controllers/custom_attendance_report_controller.dart';
 import 'custom_attendance_list_screen.dart';
+import 'custom_attendance_recap_screen.dart';
 
 class CustomAttendanceReportScreen extends StatefulWidget {
   final CustomAttendanceSessionModel? session;
@@ -116,7 +117,11 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
           ),
           child: Obx(() {
             final activeCat = controller.selectedCategoryFilter.value;
+            final activeSched = controller.selectedScheduleTypeFilter.value;
             final sessions = controller.filteredSessions;
+            final recurringList = controller.recurringSessions;
+            final singleList = controller.singleDateSessions;
+            final rangeList = controller.dateRangeSessions;
             final currentSession = controller.activeSession.value;
 
             return Column(
@@ -210,7 +215,43 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
                   ),
                 ),
                 const SizedBox(height: 12),
-                // Filter Kategori di dalam BottomSheet
+                // Filter Tipe Jadwal (Semua | Rutin | Satu Tanggal | Rentang Tanggal)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    child: Row(
+                      children: [
+                        _buildCategorySheetChip(
+                          label: "${AppHelper.translate('all_schedules')} (${controller.allSessions.length})",
+                          active: activeSched == 'all',
+                          onTap: () => controller.setScheduleTypeFilter('all'),
+                        ),
+                        const SizedBox(width: 6),
+                        _buildCategorySheetChip(
+                          label: "${AppHelper.translate('recurring_short')} (${recurringList.length})",
+                          active: activeSched == 'recurring',
+                          onTap: () => controller.setScheduleTypeFilter('recurring'),
+                        ),
+                        const SizedBox(width: 6),
+                        _buildCategorySheetChip(
+                          label: "${AppHelper.translate('one_time_date')} (${singleList.length})",
+                          active: activeSched == 'single',
+                          onTap: () => controller.setScheduleTypeFilter('single'),
+                        ),
+                        const SizedBox(width: 6),
+                        _buildCategorySheetChip(
+                          label: "${AppHelper.translate('date_range')} (${rangeList.length})",
+                          active: activeSched == 'date_range',
+                          onTap: () => controller.setScheduleTypeFilter('date_range'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                // Filter Kategori Kegiatan di dalam BottomSheet
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: SingleChildScrollView(
@@ -261,7 +302,7 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
                     children: [
                       // Opsi Gabungan Semua Kegiatan
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.only(bottom: 12),
                         child: InkWell(
                           onTap: () {
                             controller.selectSession(null);
@@ -306,74 +347,143 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
                           ),
                         ),
                       ),
-                      ...sessions.map((s) {
-                        final selected = currentSession?.id == s.id;
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: InkWell(
-                            onTap: () {
-                              controller.selectSession(s);
-                              Navigator.pop(ctx);
-                            },
-                            borderRadius: BorderRadius.circular(12),
-                            child: Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: selected ? _primarySoft.withOpacity(0.08) : _scaffoldBg,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: selected ? _primarySoft.withOpacity(0.4) : _borderColor,
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    s.category == 'prayer' ? Remix.sparkling_line : Remix.calendar_event_line,
-                                    size: 16,
-                                    color: selected ? _primarySoft : _textSecondary,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          s.title,
-                                          style: TextStyle(
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: selected ? _primarySoft : _textPrimary,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          s.isRecurring ? "Rutin (${s.startTime} - ${s.endTime})" : "${DateFormat('dd MMM yyyy').format(s.date.toDate())} • ${s.startTime} - ${s.endTime}",
-                                          style: TextStyle(
-                                            fontSize: 10.5,
-                                            color: _textSecondary,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  if (selected)
-                                    Icon(
-                                      Remix.check_line,
-                                      size: 16,
-                                      color: _primarySoft,
-                                    ),
-                                ],
-                              ),
+                      if (activeSched == 'all' || activeSched == 'recurring') ...[
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text(
+                            "Jadwal Rutin / Mingguan (${recurringList.length})",
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: _textPrimary,
                             ),
                           ),
-                        );
-                      }),
+                        ),
+                        ...recurringList.map((s) => _buildSessionPickerItemTile(ctx, s, currentSession?.id == s.id)),
+                        const SizedBox(height: 10),
+                      ],
+                      if (activeSched == 'all' || activeSched == 'single') ...[
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text(
+                            "Satu Tanggal / Single Date (${singleList.length})",
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: _textPrimary,
+                            ),
+                          ),
+                        ),
+                        ...singleList.map((s) => _buildSessionPickerItemTile(ctx, s, currentSession?.id == s.id)),
+                        const SizedBox(height: 10),
+                      ],
+                      if (activeSched == 'all' || activeSched == 'date_range') ...[
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text(
+                            "Rentang Tanggal / Date Range (${rangeList.length})",
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: _textPrimary,
+                            ),
+                          ),
+                        ),
+                        ...rangeList.map((s) => _buildSessionPickerItemTile(ctx, s, currentSession?.id == s.id)),
+                      ],
                     ],
                   ),
                 ),
               ],
             );
           }),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSessionPickerItemTile(
+    BuildContext ctx,
+    CustomAttendanceSessionModel s,
+    bool selected,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: InkWell(
+        onTap: () {
+          controller.selectSession(s);
+          Navigator.pop(ctx);
+        },
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: selected ? _primarySoft.withOpacity(0.08) : _scaffoldBg,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selected ? _primarySoft.withOpacity(0.4) : _borderColor,
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                s.category == 'prayer' ? Remix.sparkling_line : (s.isRecurring ? Remix.repeat_line : (s.isDateRange ? Remix.calendar_2_line : Remix.calendar_event_line)),
+                size: 16,
+                color: selected ? _primarySoft : _textSecondary,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            s.title,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: selected ? _primarySoft : _textPrimary,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: _primarySoft.withOpacity(0.10),
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: Text(
+                            (s.isRecurring ? 'Rutin' : (s.isDateRange ? AppHelper.translate('date_range') : AppHelper.translate('one_time_date'))),
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w600,
+                              color: _primarySoft,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      "${s.formattedScheduleLabel} • ${s.startTime} - ${s.endTime}",
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: _textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (selected)
+                Icon(
+                  Remix.check_line,
+                  size: 16,
+                  color: _primarySoft,
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -840,6 +950,45 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
                         fontWeight: FontWeight.w500,
                         color: _textPrimary,
                       ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
+        InkWell(
+          onTap: () async {
+            await AppRoutes.pushGlobalScreen(
+              child: CustomAttendanceRecapScreen(
+                initialSession: controller.activeSession.value,
+                initialDate: controller.selectedDateRange.value?.start,
+              ),
+            );
+            await controller.fetchReportData();
+          },
+          borderRadius: BorderRadius.circular(9),
+          child: Container(
+            height: 34,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              color: _primarySoft.withOpacity(0.10),
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(color: _primarySoft.withOpacity(0.30)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Remix.file_list_3_line, size: 14, color: _primarySoft),
+                if (!isMobile) ...[
+                  const SizedBox(width: 5),
+                  Text(
+                    AppHelper.translate('custom_attendance_recap'),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: _primarySoft,
                     ),
                   ),
                 ],

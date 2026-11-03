@@ -1,3 +1,5 @@
+// today_attendance_overview_card.dart
+
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -11,6 +13,7 @@ import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import '../../../institution_attendance/views/attendance_records_screen.dart';
+import '../../../institution_attendance/views/custom_attendance_report_screen.dart';
 
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/institution_attendance/attendance_record_model.dart';
@@ -65,6 +68,10 @@ class TodayAttendanceOverviewController extends GetxController {
 
   StreamSubscription<QuerySnapshot>? _recordsSubscription;
 
+  TodaySessionTab? get currentTab => availableSessions.firstWhereOrNull(
+    (tab) => tab.id == selectedSessionId.value,
+  );
+
   int get absentCount {
     int count = totalTargetStudents.value - (presentCount.value + lateCount.value);
     return count < 0 ? 0 : count;
@@ -82,15 +89,58 @@ class TodayAttendanceOverviewController extends GetxController {
     super.onClose();
   }
 
+  Color _getEventColor(String category) {
+    switch (category) {
+      case 'prayer':
+        return const Color(0xFF10B981);
+      case 'routine':
+      case 'habit':
+        return const Color(0xFF0EA5E9);
+      case 'extracurricular':
+        return const Color(0xFF8B5CF6);
+      default:
+        return const Color(0xFF6C91F2);
+    }
+  }
+
+  IconData _getEventIcon(String category) {
+    switch (category) {
+      case 'prayer':
+        return Icons.nights_stay_outlined;
+      case 'routine':
+      case 'habit':
+        return Icons.wb_sunny_outlined;
+      case 'extracurricular':
+        return Icons.emoji_events_outlined;
+      default:
+        return Icons.star_border;
+    }
+  }
+
   Future<void> fetchTodayOverview() async {
     isLoading.value = true;
     try {
       final today = DateTime.now();
-      final startOfDay = Timestamp.fromDate(DateTime(today.year, today.month, today.day));
-      final endOfDay = Timestamp.fromDate(DateTime(today.year, today.month, today.day, 23, 59, 59));
+      final startOfDay = Timestamp.fromDate(
+        DateTime(today.year, today.month, today.day),
+      );
+      final endOfDay = Timestamp.fromDate(
+        DateTime(today.year, today.month, today.day, 23, 59, 59),
+      );
       final runningYear = settingController.schoolSetting.value?.runningYear ?? '';
 
-      final admissionSnap = await dbRefs.studentAdmissionRef.where('running_year', isEqualTo: runningYear).where('admission_status', isEqualTo: 'active').get();
+      final results = await Future.wait([
+        dbRefs.studentAdmissionRef.where('running_year', isEqualTo: runningYear).where('admission_status', isEqualTo: 'active').get(),
+        dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get(),
+        dbRefs.attendanceRuleRef.get(),
+        dbRefs.customAttendancesRef.where('is_closed', isEqualTo: false).get(),
+      ]);
+
+      final admissionSnap = results[0] as QuerySnapshot;
+      final specialSnap = results[1] as QuerySnapshot;
+      final rulesSnap = results[2] as DocumentSnapshot;
+      final eventSnap = results[3] as QuerySnapshot;
+
       allActiveStudents = admissionSnap.docs.map((doc) => StudentAdmissionModel.fromFirestore(doc)).toList();
 
       List<TodaySessionTab> tabs = [];
@@ -98,8 +148,6 @@ class TodayAttendanceOverviewController extends GetxController {
       bool isHoliday = false;
       String dailyTitle = AppHelper.translate("daily_attendance");
       String holidayMessage = AppHelper.translate("today_is_free");
-
-      final specialSnap = await dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get();
 
       AttendanceSpecialCaseModel? validSpecialCase;
       for (var doc in specialSnap.docs) {
@@ -118,20 +166,18 @@ class TodayAttendanceOverviewController extends GetxController {
         } else {
           dailyTitle = validSpecialCase.title ?? AppHelper.translate("special_daily_attendance");
         }
-      } else {
-        final rulesSnap = await dbRefs.attendanceRuleRef.get();
-        if (rulesSnap.exists) {
-          final rules = InstitutionAttendanceModel.fromFirestore(rulesSnap);
-          final dayName = DateFormat('EEEE', 'en_US').format(today).toLowerCase();
+      } else if (rulesSnap.exists) {
+        final rules = InstitutionAttendanceModel.fromFirestore(rulesSnap);
+        final dayName = DateFormat('EEEE', 'en_US').format(today).toLowerCase();
 
-          final ruleForToday = rules.studentRule.dailyRules[dayName];
+        final ruleForToday = rules.studentRule.dailyRules[dayName];
 
-          if (ruleForToday == null || !ruleForToday.isActive) {
-            isHoliday = true;
-            // UPDATE: Hardcoded text dirubah menjadi AppHelper.translate
-            dailyTitle = AppHelper.translate("weekend_holiday");
-            holidayMessage = AppHelper.translate("regular_schedule_closed_on_holidays");
-          }
+        if (ruleForToday == null || !ruleForToday.isActive) {
+          isHoliday = true;
+          dailyTitle = AppHelper.translate("weekend_holiday");
+          holidayMessage = AppHelper.translate(
+            "regular_schedule_closed_on_holidays",
+          );
         }
       }
 
@@ -159,19 +205,19 @@ class TodayAttendanceOverviewController extends GetxController {
         );
       }
 
-      final eventSnap = await dbRefs.customAttendancesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get();
+      // Mendukung Single Date, Date Range, & Recurring
       for (var doc in eventSnap.docs) {
         final event = CustomAttendanceSessionModel.fromFirestore(doc);
 
-        if (event.isClosed) continue;
+        if (!event.isActiveOnDate(today)) continue;
         if (event.targetParticipants == 'teacher') continue;
 
         tabs.add(
           TodaySessionTab(
             id: event.id,
             title: event.title,
-            color: const Color(0xFF6C91F2),
-            icon: Icons.star_border,
+            color: _getEventColor(event.category),
+            icon: _getEventIcon(event.category),
             eventModel: event,
           ),
         );
@@ -198,7 +244,9 @@ class TodayAttendanceOverviewController extends GetxController {
     await _recordsSubscription?.cancel();
 
     try {
-      final selectedTab = availableSessions.firstWhereOrNull((tab) => tab.id == sessionId);
+      final selectedTab = availableSessions.firstWhereOrNull(
+        (tab) => tab.id == sessionId,
+      );
       if (selectedTab == null) {
         isSwitchingSession.value = false;
         return;
@@ -238,7 +286,10 @@ class TodayAttendanceOverviewController extends GetxController {
       totalTargetStudents.value = targetCount;
 
       final dateStr = DateFormat('dd-MM-yyyy').format(DateTime.now());
-      Query query = sessionId == 'daily' ? dbRefs.dailyAttendanceRecordsRef(dateId: dateStr) : dbRefs.customAttendanceRecordsRef(sessionId: sessionId);
+      final ev = selectedTab.eventModel;
+
+      // Membaca dari subcollection tanggal jika kegiatan bertipe Rutin atau Date Range
+      final Query query = sessionId == 'daily' ? dbRefs.dailyAttendanceRecordsRef(dateId: dateStr) : (ev != null ? ev.getRecordsCollection(dbRefs, dateStr) : dbRefs.customAttendanceRecordsRef(sessionId: sessionId));
 
       _recordsSubscription = query.snapshots().listen(
         (recordsSnap) {
@@ -246,11 +297,16 @@ class TodayAttendanceOverviewController extends GetxController {
           int tempLate = 0;
 
           for (var doc in recordsSnap.docs) {
-            final record = AttendanceRecordModel.fromFirestore(doc as DocumentSnapshot<Map<String, dynamic>>);
-            if (record.status == 'present' || record.status == 'early' || record.status == 'late_checkout') {
-              tempPresent++;
-            } else if (record.status == 'late' || record.status == 'late_and_early') {
+            final record = AttendanceRecordModel.fromFirestore(
+              doc as DocumentSnapshot<Map<String, dynamic>>,
+            );
+            final st = record.status.toLowerCase();
+            final inSt = (record.checkInStatus ?? '').toLowerCase();
+
+            if (st == 'late' || st == 'late_and_early' || inSt == 'late' || inSt == 'late_and_early') {
               tempLate++;
+            } else if (st == 'present' || st == 'early' || st == 'late_checkout') {
+              tempPresent++;
             }
           }
 
@@ -304,7 +360,10 @@ class _TodayAttendanceOverviewCardState extends State<TodayAttendanceOverviewCar
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.dividerColor.withOpacity(0.1), width: 1.0),
+        border: Border.all(
+          color: theme.dividerColor.withOpacity(0.1),
+          width: 1.0,
+        ),
         boxShadow: [
           BoxShadow(
             color: theme.shadowColor.withOpacity(0.03),
@@ -338,7 +397,12 @@ class _TodayAttendanceOverviewCardState extends State<TodayAttendanceOverviewCar
           flex: 4,
           child: Container(
             decoration: BoxDecoration(
-              border: Border(right: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.04), width: 1.0)),
+              border: Border(
+                right: BorderSide(
+                  color: Theme.of(context).dividerColor.withOpacity(0.04),
+                  width: 1.0,
+                ),
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -376,7 +440,7 @@ class _TodayAttendanceOverviewCardState extends State<TodayAttendanceOverviewCar
   }
 
   Widget _buildCardHeader(BuildContext context) {
-    final softAccent = const Color(0xFF6C91F2);
+    const softAccent = Color(0xFF6C91F2);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
@@ -389,12 +453,20 @@ class _TodayAttendanceOverviewCardState extends State<TodayAttendanceOverviewCar
               children: [
                 Text(
                   AppHelper.translate("today_attendance_label"),
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   DateFormat('dd MMM yyyy').format(DateTime.now()),
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: Theme.of(context).disabledColor),
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w400,
+                    color: Theme.of(context).disabledColor,
+                  ),
                 ),
               ],
             ),
@@ -402,7 +474,18 @@ class _TodayAttendanceOverviewCardState extends State<TodayAttendanceOverviewCar
           Material(
             color: Colors.transparent,
             child: InkWell(
-              onTap: () => AppRoutes.pushGlobalScreen(child: const AttendanceRecordsScreen()),
+              onTap: () {
+                final activeEvent = controller.currentTab?.eventModel;
+                if (activeEvent != null) {
+                  AppRoutes.pushGlobalScreen(
+                    child: CustomAttendanceReportScreen(session: activeEvent),
+                  );
+                } else {
+                  AppRoutes.pushGlobalScreen(
+                    child: const AttendanceRecordsScreen(),
+                  );
+                }
+              },
               borderRadius: BorderRadius.circular(6),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -413,12 +496,19 @@ class _TodayAttendanceOverviewCardState extends State<TodayAttendanceOverviewCar
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.receipt_long_outlined, size: 12, color: softAccent),
+                    const Icon(
+                      Icons.receipt_long_outlined,
+                      size: 12,
+                      color: softAccent,
+                    ),
                     const SizedBox(width: 4),
                     Text(
-                      // UPDATE: Hardcoded text "Records" dirubah
                       AppHelper.translate("records_label"),
-                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: softAccent),
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w500,
+                        color: softAccent,
+                      ),
                     ),
                   ],
                 ),
@@ -437,15 +527,26 @@ class _TodayAttendanceOverviewCardState extends State<TodayAttendanceOverviewCar
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(color: controller.availableSessions.first.color.withOpacity(0.08), borderRadius: BorderRadius.circular(6)),
+          decoration: BoxDecoration(
+            color: controller.availableSessions.first.color.withOpacity(0.08),
+            borderRadius: BorderRadius.circular(6),
+          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(controller.availableSessions.first.icon, size: 12, color: controller.availableSessions.first.color),
+              Icon(
+                controller.availableSessions.first.icon,
+                size: 12,
+                color: controller.availableSessions.first.color,
+              ),
               const SizedBox(width: 6),
               Text(
                 controller.availableSessions.first.title,
-                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: controller.availableSessions.first.color),
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  color: controller.availableSessions.first.color,
+                ),
               ),
             ],
           ),
@@ -485,7 +586,11 @@ class _TodayAttendanceOverviewCardState extends State<TodayAttendanceOverviewCar
     );
   }
 
-  Widget _buildTabItem(BuildContext context, TodaySessionTab tab, {bool isFullWidth = false}) {
+  Widget _buildTabItem(
+    BuildContext context,
+    TodaySessionTab tab, {
+    bool isFullWidth = false,
+  }) {
     final isSelected = controller.selectedSessionId.value == tab.id;
     return GestureDetector(
       onTap: () => controller.switchSession(tab.id),
@@ -495,12 +600,19 @@ class _TodayAttendanceOverviewCardState extends State<TodayAttendanceOverviewCar
         decoration: BoxDecoration(
           color: isSelected ? tab.color.withOpacity(0.08) : Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5),
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: isSelected ? tab.color.withOpacity(0.3) : Theme.of(context).dividerColor.withOpacity(0.05), width: 1),
+          border: Border.all(
+            color: isSelected ? tab.color.withOpacity(0.3) : Theme.of(context).dividerColor.withOpacity(0.05),
+            width: 1,
+          ),
         ),
         child: Row(
           mainAxisSize: isFullWidth ? MainAxisSize.max : MainAxisSize.min,
           children: [
-            Icon(tab.icon, size: 12, color: isSelected ? tab.color : Theme.of(context).disabledColor),
+            Icon(
+              tab.icon,
+              size: 12,
+              color: isSelected ? tab.color : Theme.of(context).disabledColor,
+            ),
             const SizedBox(width: 6),
             Expanded(
               flex: isFullWidth ? 1 : 0,
@@ -528,43 +640,89 @@ class _TodayAttendanceOverviewCardState extends State<TodayAttendanceOverviewCar
       decoration: BoxDecoration(
         color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.04), width: 1),
+        border: Border.all(
+          color: Theme.of(context).dividerColor.withOpacity(0.04),
+          width: 1,
+        ),
       ),
       child: controller.isSwitchingSession.value
-          ? const Center(child: SizedBox(height: 18, width: 18, child: LoadingAnimationWidget()))
+          ? const Center(
+              child: SizedBox(
+                height: 18,
+                width: 18,
+                child: LoadingAnimationWidget(),
+              ),
+            )
           : controller.isHolidayState.value
           ? Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.sentiment_satisfied_alt, size: 26, color: Color(0xFF51C790)),
+                const Icon(
+                  Icons.sentiment_satisfied_alt,
+                  size: 26,
+                  color: Color(0xFF51C790),
+                ),
                 const SizedBox(height: 8),
                 Text(
                   AppHelper.translate("today_is_free"),
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF51C790)),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF51C790),
+                  ),
                 ),
-                // UPDATE: Hardcoded text "Tidak ada absensi." dirubah
-                Text(controller.holidayMessageState.value.isNotEmpty ? controller.holidayMessageState.value : AppHelper.translate("no_attendance_to_monitor"), style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor)),
+                Text(
+                  controller.holidayMessageState.value.isNotEmpty ? controller.holidayMessageState.value : AppHelper.translate("no_attendance_to_monitor"),
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: Theme.of(context).disabledColor,
+                  ),
+                ),
               ],
             )
           : Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                _buildStatItem(context, AppHelper.translate("present_status"), controller.presentCount.value, const Color(0xFF51C790)),
-                _buildStatItem(context, AppHelper.translate("late_status"), controller.lateCount.value, const Color(0xFFF9AC53)),
-                _buildStatItem(context, AppHelper.translate("absent_status"), controller.absentCount, const Color(0xFFFF7E84)),
+                _buildStatItem(
+                  context,
+                  AppHelper.translate("present_status"),
+                  controller.presentCount.value,
+                  const Color(0xFF51C790),
+                ),
+                _buildStatItem(
+                  context,
+                  AppHelper.translate("late_status"),
+                  controller.lateCount.value,
+                  const Color(0xFFF9AC53),
+                ),
+                _buildStatItem(
+                  context,
+                  AppHelper.translate("absent_status"),
+                  controller.absentCount,
+                  const Color(0xFFFF7E84),
+                ),
               ],
             ),
     );
   }
 
-  Widget _buildStatItem(BuildContext context, String label, int value, Color color) {
+  Widget _buildStatItem(
+    BuildContext context,
+    String label,
+    int value,
+    Color color,
+  ) {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Text(
           value.toString(),
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w300, color: Theme.of(context).colorScheme.onSurface),
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w300,
+            color: Theme.of(context).colorScheme.onSurface,
+          ),
         ),
         const SizedBox(height: 6),
         Row(
@@ -578,7 +736,11 @@ class _TodayAttendanceOverviewCardState extends State<TodayAttendanceOverviewCar
             const SizedBox(width: 6),
             Text(
               label,
-              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: Theme.of(context).disabledColor),
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w500,
+                color: Theme.of(context).disabledColor,
+              ),
             ),
           ],
         ),

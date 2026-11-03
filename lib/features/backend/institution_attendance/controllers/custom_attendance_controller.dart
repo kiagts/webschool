@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:intl/intl.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
@@ -59,7 +60,6 @@ class CustomAttendanceController extends GetxController {
       return true;
     }).toList();
 
-    // Urutkan kegiatan rutin aktif terlebih dahulu, lalu berdasarkan tanggal terbaru
     list.sort((a, b) {
       if (a.isClosed != b.isClosed) {
         return a.isClosed ? 1 : -1;
@@ -110,9 +110,75 @@ class CustomAttendanceController extends GetxController {
     }
   }
 
+  /// Menghapus seluruh dokumen dalam suatu koleksi secara bertahap (maks 400 dokumen per WriteBatch)
+  Future<void> _deleteCollectionDocsInBatches(
+    CollectionReference collectionRef,
+  ) async {
+    while (true) {
+      final snap = await collectionRef.limit(400).get();
+      if (snap.docs.isEmpty) break;
+
+      final batch = FirebaseFirestore.instance.batch();
+      for (final doc in snap.docs) {
+        batch.delete(doc.reference);
+      }
+      await batch.commit();
+
+      if (snap.docs.length < 400) break;
+    }
+  }
+
+  /// Menghapus sesi Custom Attendance SEKALIGUS seluruh subcollection records-nya:
+  /// 1. Subcollection `custom_attendances/{id}/records` (untuk tipe Satu Tanggal / Single Date).
+  /// 2. Subcollection `custom_attendances/{id}/daily_records/{dd-MM-yyyy}/records` beserta dokumen tanggalnya
+  ///    (untuk tipe Rentang Tanggal / Date Range maupun Jadwal Rutin / Recurring).
+  /// 3. Dokumen induk `custom_attendances/{id}`.
   Future<void> deleteEvent(String id) async {
+    isLoading.value = true;
     try {
-      await dbRefs.customAttendancesRef.doc(id).delete();
+      final sessionModel = items.firstWhereOrNull((e) => e.id == id);
+      final eventDocRef = dbRefs.customAttendancesRef.doc(id);
+
+      // 1. Hapus semua dokumen di subcollection `records` (Single Date)
+      await _deleteCollectionDocsInBatches(
+        dbRefs.customAttendanceRecordsRef(sessionId: id),
+      );
+
+      // 2. Kumpulkan seluruh dateId yang ada di subcollection `daily_records`
+      final Set<String> dateIdsToDelete = {};
+
+      final dailyDatesSnap = await eventDocRef.collection('daily_records').get();
+      for (final doc in dailyDatesSnap.docs) {
+        dateIdsToDelete.add(doc.id);
+      }
+
+      // Jika sesi bertipe Date Range, pastikan semua tanggal dalam rentang juga ikut dibersihkan
+      // meskipun dokumen perantara `daily_records/{dateId}` sebelumnya berstatus virtual
+      if (sessionModel != null && sessionModel.isDateRange && sessionModel.endDate != null) {
+        final start = sessionModel.date.toDate();
+        final end = sessionModel.endDate!.toDate();
+        final startOnly = DateTime(start.year, start.month, start.day);
+        final endOnly = DateTime(end.year, end.month, end.day);
+        final int days = endOnly.difference(startOnly).inDays + 1;
+        if (days > 0 && days <= 366) {
+          final fmt = DateFormat('dd-MM-yyyy');
+          for (int i = 0; i < days; i++) {
+            dateIdsToDelete.add(fmt.format(startOnly.add(Duration(days: i))));
+          }
+        }
+      }
+
+      // Hapus seluruh `records` di setiap tanggal pada `daily_records/{dateId}/records`,
+      // lalu hapus dokumen `daily_records/{dateId}`
+      for (final dateId in dateIdsToDelete) {
+        final dateDocRef = eventDocRef.collection('daily_records').doc(dateId);
+        await _deleteCollectionDocsInBatches(dateDocRef.collection('records'));
+        await dateDocRef.delete();
+      }
+
+      // 3. Terakhir, hapus dokumen utama kegiatan `custom_attendances/{id}`
+      await eventDocRef.delete();
+
       items.removeWhere((element) => element.id == id);
       if (context.mounted) {
         AppSnackbar.success(
@@ -121,12 +187,15 @@ class CustomAttendanceController extends GetxController {
         );
       }
     } catch (e) {
+      debugPrint('Error deleting event and its records: $e');
       if (context.mounted) {
         AppSnackbar.error(
           context,
           AppHelper.translate("failed_to_delete_event"),
         );
       }
+    } finally {
+      isLoading.value = false;
     }
   }
 }

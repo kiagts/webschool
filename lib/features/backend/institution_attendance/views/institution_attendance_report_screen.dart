@@ -313,7 +313,6 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
                     final s = controller.summarizedSessions[index];
                     final stats = s['stats'] as Map<String, dynamic>;
                     final slotStats = s['slot_stats'] as Map<String, dynamic>;
-                    final isEvent = s['type'] == 'event';
 
                     return Container(
                       padding: const EdgeInsets.all(13),
@@ -328,9 +327,9 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
                           Row(
                             children: [
                               Icon(
-                                isEvent ? Remix.calendar_event_line : Remix.calendar_check_line,
+                                Remix.calendar_check_line,
                                 size: 15,
-                                color: isEvent ? _infoSoft : _primarySoft,
+                                color: _primarySoft,
                               ),
                               const SizedBox(width: 8),
                               Expanded(

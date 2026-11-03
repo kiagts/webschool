@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 /// Digunakan untuk absensi kegiatan sekolah di luar/pendamping absensi harian gerbang,
 /// mendukung 3 frekuensi jadwal:
@@ -8,8 +9,9 @@ import 'package:skulhub/reference/firebase_reference.dart';
 /// 2. **Rentang Tanggal (`date_range`)**: Pesantren Kilat, LDKS, Kemah, Class Meeting beberapa hari.
 /// 3. **Rutin Mingguan (`recurring`)**: Sholat Dzuhur/Dhuha di Musholla, Apel Pagi, Ekskul.
 ///
-/// Serta memiliki daftar **Petugas / Guru Pembimbing Khusus Kegiatan (`assignedOfficerIds`)**
-/// yang terpisah dari petugas absensi harian gerbang.
+/// Serta memiliki:
+/// - Daftar **Petugas / Guru Pembimbing Khusus Kegiatan (`assignedOfficerIds`)** yang terpisah dari petugas absensi harian gerbang.
+/// - Pengaturan **Verifikasi Wajah Mandiri per Sesi & per Kelas (`enableFacial` & `facialEnabledClassIds`)** yang fleksibel seperti Daily Attendance.
 class CustomAttendanceSessionModel {
   final String id;
   final String title;
@@ -55,12 +57,22 @@ class CustomAttendanceSessionModel {
 
   /// Daftar Guru Pembimbing / Petugas Absen khusus untuk kegiatan ini
   /// (Terpisah dari Attendance Officer Harian).
-  /// Jika kosong, maka semua guru/admin dapat mengakses pemindaian kegiatan ini.
+  /// - Jika kosong, maka semua guru/staff (serta Admin & Principal) dapat melakukan absensi.
+  /// - Jika ada isinya, maka hanya petugas yang ditugaskan, Admin, dan Principal yang dapat melakukan absensi.
   final List<String> assignedOfficerIds;
   final List<String> assignedOfficerNames;
 
   /// Apakah Guru Pembimbing yang ditugaskan diizinkan mengubah status kehadiran (Dispensasi / Rekap Manual)?
   final bool allowOfficerStatusOverride;
+
+  /// --- VERIFIKASI WAJAH FLEKSIBEL PER SESI & PER KELAS ---
+  /// Apakah kegiatan ini mewajibkan verifikasi wajah (Face Recognition)?
+  final bool enableFacial;
+
+  /// Daftar ID kelas yang wajib verifikasi wajah pada sesi kegiatan ini:
+  /// - Jika [enableFacial] == true dan [facialEnabledClassIds] kosong -> SEMUA kelas peserta wajib verifikasi wajah.
+  /// - Jika [enableFacial] == true dan [facialEnabledClassIds] terisi -> HANYA kelas di dalam list ini yang wajib verifikasi wajah.
+  final List<String> facialEnabledClassIds;
 
   /// Statistik singkat
   final int totalExpected;
@@ -103,6 +115,8 @@ class CustomAttendanceSessionModel {
     this.assignedOfficerIds = const [],
     this.assignedOfficerNames = const [],
     this.allowOfficerStatusOverride = true,
+    this.enableFacial = false,
+    this.facialEnabledClassIds = const [],
     this.totalExpected = 0,
     this.presentCount = 0,
     this.isClosed = false,
@@ -140,9 +154,11 @@ class CustomAttendanceSessionModel {
       requireCheckOut: data['require_check_out'] ?? false,
       targetParticipants: data['target_participants'] ?? 'all',
       targetGroupIds: (data['target_group_ids'] as List?)?.map((e) => e.toString()).toList(),
-      assignedOfficerIds: (data['assigned_officer_ids'] as List?)?.map((e) => e.toString()).toList() ?? const [],
+      assignedOfficerIds: (data['assigned_officer_ids'] as List?)?.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList() ?? const [],
       assignedOfficerNames: (data['assigned_officer_names'] as List?)?.map((e) => e.toString()).toList() ?? const [],
       allowOfficerStatusOverride: data['allow_officer_status_override'] ?? true,
+      enableFacial: data['enable_facial'] ?? false,
+      facialEnabledClassIds: (data['facial_enabled_class_ids'] as List?)?.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList() ?? const [],
       totalExpected: data['total_expected'] ?? 0,
       presentCount: data['present_count'] ?? 0,
       isClosed: data['is_closed'] ?? false,
@@ -160,7 +176,7 @@ class CustomAttendanceSessionModel {
       'title': title,
       'description': description,
       'category': category,
-      'schedule_type': scheduleType,
+      'schedule_type': normalizedScheduleType,
       'date': date,
       'end_date': isDateRange ? endDate : null,
       'start_time': startTime,
@@ -171,9 +187,11 @@ class CustomAttendanceSessionModel {
       'require_check_out': requireCheckOut,
       'target_participants': targetParticipants,
       'target_group_ids': targetGroupIds,
-      'assigned_officer_ids': assignedOfficerIds,
+      'assigned_officer_ids': normalizedAssignedOfficerIds,
       'assigned_officer_names': assignedOfficerNames,
       'allow_officer_status_override': allowOfficerStatusOverride,
+      'enable_facial': enableFacial,
+      'facial_enabled_class_ids': normalizedFacialEnabledClassIds,
       'total_expected': totalExpected,
       'present_count': presentCount,
       'is_closed': isClosed,
@@ -188,7 +206,23 @@ class CustomAttendanceSessionModel {
     return map;
   }
 
-  bool get isDateRange => !isRecurring && (scheduleType == 'date_range' && endDate != null);
+  /// Mengembalikan kategori tipe jadwal terstandarisasi:
+  /// 'recurring' (Rutin Mingguan), 'date_range' (Rentang Tanggal), atau 'single' (Satu Tanggal).
+  String get normalizedScheduleType {
+    if (isRecurring || scheduleType == 'recurring') return 'recurring';
+    if (endDate != null && (scheduleType == 'date_range' || !isSameDay(date.toDate(), endDate!.toDate()))) {
+      return 'date_range';
+    }
+    return 'single';
+  }
+
+  static bool isSameDay(DateTime a, DateTime b) {
+    return a.year == b.year && a.month == b.month && a.day == b.day;
+  }
+
+  bool get isSingleDate => normalizedScheduleType == 'single';
+
+  bool get isDateRange => normalizedScheduleType == 'date_range';
 
   /// Sesi multi-hari (`isRecurring` maupun `isDateRange`) menyimpan record per tanggal
   /// di dalam subcollection `daily_records/{dd-MM-yyyy}/records` agar tidak bentrok antar-hari.
@@ -197,35 +231,72 @@ class CustomAttendanceSessionModel {
   bool get allowsStudentScan => scanMethod == 'both' || scanMethod == 'student_scan';
   bool get allowsTeacherScan => scanMethod == 'both' || scanMethod == 'teacher_scan';
 
+  /// Daftar ID petugas yang sudah dibersihkan dari string kosong/spasi
+  List<String> get normalizedAssignedOfficerIds => assignedOfficerIds.map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+
+  /// Daftar ID kelas wajib verifikasi wajah yang sudah dibersihkan
+  List<String> get normalizedFacialEnabledClassIds => facialEnabledClassIds.map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+
+  /// Mengecek apakah siswa dengan [classId] wajib melakukan verifikasi wajah pada sesi kegiatan ini:
+  /// - Jika [enableFacial] == false -> tidak wajib (false).
+  /// - Jika [enableFacial] == true dan [facialEnabledClassIds] kosong -> semua kelas peserta wajib (true).
+  /// - Jika [enableFacial] == true dan [facialEnabledClassIds] berisi ID kelas -> hanya kelas di dalam list yang wajib.
+  bool requiresFacialForClass(String? classId) {
+    if (!enableFacial) return false;
+    final cleanIds = normalizedFacialEnabledClassIds;
+    if (cleanIds.isEmpty) return true;
+    if (classId == null || classId.trim().isEmpty) return false;
+    return cleanIds.contains(classId.trim());
+  }
+
+  /// Mengecek apakah siswa dengan daftar [classIds] wajib melakukan verifikasi wajah pada sesi kegiatan ini.
+  bool requiresFacialForClasses(Iterable<String> classIds) {
+    if (!enableFacial) return false;
+    final cleanIds = normalizedFacialEnabledClassIds;
+    if (cleanIds.isEmpty) return true;
+    return classIds.any((id) => cleanIds.contains(id.trim()));
+  }
+
+  static bool _isAdminOrPrincipalRole(String? role) {
+    final r = (role ?? '').trim().toLowerCase();
+    return r == 'admin' || r == 'superadmin' || r == 'super_admin' || r == 'principal' || r == 'kepala_sekolah' || r == 'headmaster';
+  }
+
+  static bool _isTeacherOrStaffRole(String? role) {
+    final r = (role ?? '').trim().toLowerCase();
+    return r == 'teacher' || r == 'guru' || r == 'staff' || r == 'staf' || r == 'employee' || r == 'pegawai' || r == 'operator';
+  }
+
   /// Mengecek apakah [userId] termasuk guru/staf yang ditugaskan khusus di kegiatan ini.
   bool isAssignedOfficer(String? userId) {
     if (userId == null || userId.trim().isEmpty) return false;
-    return assignedOfficerIds.contains(userId.trim());
+    return normalizedAssignedOfficerIds.contains(userId.trim());
   }
 
-  /// Mengecek apakah user dengan [userId] dan [role] dapat mengakses pemindaian/QR kegiatan ini.
+  /// Mengecek apakah user dengan [userId] dan [role] dapat melakukan absensi/pemindaian pada kegiatan ini:
   /// - Admin & Principal selalu diizinkan.
-  /// - Jika [assignedOfficerIds] diisi, hanya guru/staf yang ditugaskan yang dapat memindai.
-  /// - Jika [assignedOfficerIds] kosong, semua guru/staf dapat membantu memindai.
+  /// - Jika [assignedOfficerIds] kosong, maka semua Guru & Staff dapat melakukan absensi.
+  /// - Jika [assignedOfficerIds] tidak kosong, hanya Petugas yang ditugaskan (`assignedOfficerIds`), Admin, dan Principal yang dapat melakukan absensi.
   bool canUserActAsOfficer(String? userId, String? role) {
-    final r = (role ?? '').toLowerCase();
-    if (r == 'admin' || r == 'principal') return true;
-    if (r == 'teacher' || r == 'staff') {
-      if (assignedOfficerIds.isEmpty) return true;
+    if (_isAdminOrPrincipalRole(role)) return true;
+    final officers = normalizedAssignedOfficerIds;
+    if (officers.isNotEmpty) {
       return isAssignedOfficer(userId);
     }
-    return false;
+    return _isTeacherOrStaffRole(role);
   }
 
   /// Mengecek apakah user dapat mengubah status kehadiran (Dispensasi / Terlambat / Rekap)
   /// pada kegiatan ini tanpa bergantung pada tabel `attendanceOfficerRef` harian.
   bool canUserOverrideOrRecap(String? userId, String? role) {
-    final r = (role ?? '').toLowerCase();
-    if (r == 'admin' || r == 'principal') return true;
-    if (r == 'teacher' || r == 'staff') {
+    if (_isAdminOrPrincipalRole(role)) return true;
+    final officers = normalizedAssignedOfficerIds;
+    if (officers.isNotEmpty) {
       if (!allowOfficerStatusOverride) return false;
-      if (assignedOfficerIds.isEmpty) return true;
       return isAssignedOfficer(userId);
+    }
+    if (_isTeacherOrStaffRole(role)) {
+      return allowOfficerStatusOverride;
     }
     return false;
   }
@@ -260,10 +331,22 @@ class CustomAttendanceSessionModel {
     }
   }
 
+  /// Label pendek kategori tipe jadwal untuk badge UI
+  String get scheduleTypeBadgeLabel {
+    switch (normalizedScheduleType) {
+      case 'recurring':
+        return AppHelper.translate('recurring_short');
+      case 'date_range':
+        return AppHelper.translate('date_range');
+      default:
+        return AppHelper.translate('one_time_date');
+    }
+  }
+
   /// Label ringkas jadwal untuk ditampilkan di UI
   String get formattedScheduleLabel {
     if (isRecurring) {
-      return 'Jadwal Rutin (${recurringDays.length} Hari)';
+      return '${AppHelper.translate("recurring_schedule")} (${recurringDays.length} ${AppHelper.translate("days_label")})';
     }
     if (isDateRange && endDate != null) {
       final fmt = DateFormat('dd MMM yyyy');
@@ -286,5 +369,13 @@ class CustomAttendanceSessionModel {
       return dbRefs.customAttendancesRef.doc(id).collection('daily_records').doc(dateStrDdMmYyyy).collection('records');
     }
     return dbRefs.customAttendanceRecordsRef(sessionId: id);
+  }
+
+  /// Mengembalikan referensi koleksi rekapitulasi khusus kegiatan per tanggal (`dd-MM-yyyy`)
+  CollectionReference getRecapsCollection(
+    FirestoreReferences dbRefs,
+    String dateStrDdMmYyyy,
+  ) {
+    return dbRefs.customAttendancesRef.doc(id).collection('daily_records').doc(dateStrDdMmYyyy).collection('recaps');
   }
 }

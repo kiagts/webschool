@@ -11,6 +11,7 @@ import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/institution_attendance/attendance_record_model.dart';
 import 'package:skulhub/models/institution_attendance/custom_attendance_session_model.dart';
+import 'package:skulhub/models/institution_attendance/custom_attendance_recap_model.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -84,7 +85,6 @@ class StudentEventStats {
 
   double get percent => totalSessions == 0 ? 0.0 : ((present + early + late + lateAndEarly) / totalSessions) * 100.0;
 
-  /// Skor kedisiplinan kegiatan (0 - 100) untuk peringkat Siswa Rajin
   double get diligenceScore {
     if (totalSessions == 0) return 0.0;
     final double exactPresentRate = (present / totalSessions) * 100.0;
@@ -92,7 +92,6 @@ class StudentEventStats {
     return (exactPresentRate - penalty).clamp(0.0, 100.0);
   }
 
-  /// Skor indeks bolos/rawan kegiatan
   double get truancyScore {
     return (absent * 10.0) + (totalLateCombined * 2.0) + (totalEarlyCombined * 1.0);
   }
@@ -146,38 +145,32 @@ class CustomAttendanceReportController extends GetxController {
   final isExporting = false.obs;
   final exportStatusMessage = ''.obs;
 
-  /// Hak kelola rekap kegiatan: diambil dari Guru Pembimbing yang ditugaskan
-  /// pada kegiatan tersebut (`session.canUserOverrideOrRecap`), bukan dari petugas harian.
   final canManageRecords = false.obs;
 
-  // Daftar seluruh sesi kegiatan
   final RxList<CustomAttendanceSessionModel> allSessions = <CustomAttendanceSessionModel>[].obs;
   final RxString selectedCategoryFilter = 'all'.obs;
 
-  // null = Semua Kegiatan dalam periode, non-null = Kegiatan spesifik
+  /// Filter tipe jadwal: 'all' | 'recurring' | 'single' | 'date_range'
+  final RxString selectedScheduleTypeFilter = 'all'.obs;
+
   final Rxn<CustomAttendanceSessionModel> activeSession = Rxn<CustomAttendanceSessionModel>();
 
-  // Filter Rentang Tanggal, Kelas, & Pencarian
   final selectedDateRange = Rxn<drp.DateRange>();
   final availableClassrooms = RxList<String>(['Semua Kelas']);
   final selectedClassroom = 'Semua Kelas'.obs;
   final searchQuery = ''.obs;
 
-  // Smart View Mode ('compact' | 'by_class' | 'insights')
   final smartViewMode = 'compact'.obs;
   final expandedClassGroups = <String>{}.obs;
 
-  // Multiple Select Status Filters
   final activeFilters = <String>{}.obs;
 
-  // Master Siswa & Statistik
   List<StudentAdmissionModel> activeStudents = [];
   Map<StudentAdmissionModel, StudentEventStats> rawStudentStats = {};
 
   final filteredStudentDetails = RxList<MapEntry<StudentAdmissionModel, StudentEventStats>>([]);
   final summarizedSessions = RxList<Map<String, dynamic>>([]);
 
-  // --- STATISTIK GLOBAL KEGIATAN ---
   final totalPresent = 0.obs;
   final totalEarly = 0.obs;
   final totalLate = 0.obs;
@@ -193,13 +186,31 @@ class CustomAttendanceReportController extends GetxController {
     return (attended / total) * 100.0;
   }
 
-  List<CustomAttendanceSessionModel> get filteredSessions {
+  static String scheduleTypeOf(CustomAttendanceSessionModel s) {
+    if (s.isRecurring || s.scheduleType == 'recurring') return 'recurring';
+    if (s.isDateRange) return 'date_range';
+    return 'single';
+  }
+
+  List<CustomAttendanceSessionModel> get _categoryFilteredSessions {
     final cat = selectedCategoryFilter.value;
     if (cat == 'all') return allSessions;
     return allSessions.where((s) => s.category == cat).toList();
   }
 
-  /// Pengelompokan data per kelas untuk Smart View & Excel
+  List<CustomAttendanceSessionModel> get recurringSessions => _categoryFilteredSessions.where((s) => scheduleTypeOf(s) == 'recurring').toList();
+
+  List<CustomAttendanceSessionModel> get singleDateSessions => _categoryFilteredSessions.where((s) => scheduleTypeOf(s) == 'single').toList();
+
+  List<CustomAttendanceSessionModel> get dateRangeSessions => _categoryFilteredSessions.where((s) => scheduleTypeOf(s) == 'date_range').toList();
+
+  List<CustomAttendanceSessionModel> get filteredSessions {
+    final sched = selectedScheduleTypeFilter.value;
+    final base = _categoryFilteredSessions;
+    if (sched == 'all') return base;
+    return base.where((s) => scheduleTypeOf(s) == sched).toList();
+  }
+
   Map<String, List<MapEntry<StudentAdmissionModel, StudentEventStats>>> get groupedByClass {
     final map = <String, List<MapEntry<StudentAdmissionModel, StudentEventStats>>>{};
     for (final entry in filteredStudentDetails) {
@@ -260,7 +271,6 @@ class CustomAttendanceReportController extends GetxController {
     );
   }
 
-  /// Daftar Siswa Paling Rajin / Teladan Kegiatan
   List<MapEntry<StudentAdmissionModel, StudentEventStats>> get diligentStudentsList {
     final candidates = filteredStudentDetails
         .where(
@@ -278,7 +288,6 @@ class CustomAttendanceReportController extends GetxController {
     return candidates;
   }
 
-  /// Daftar Siswa Sering Bolos / Rawan pada Kegiatan
   List<MapEntry<StudentAdmissionModel, StudentEventStats>> get truantStudentsList {
     final candidates = filteredStudentDetails
         .where(
@@ -302,7 +311,6 @@ class CustomAttendanceReportController extends GetxController {
     }
   }
 
-  /// Data tren per tanggal/sesi untuk grafik bar visual
   List<
     ({
       String label,
@@ -380,7 +388,6 @@ class CustomAttendanceReportController extends GetxController {
     }
   }
 
-  /// Mengecek hak kelola rekap berdasarkan Guru Pembimbing yang ditugaskan pada kegiatan
   void _updateManagePermission() {
     try {
       final currentUser = userController.userData.value;
@@ -481,6 +488,16 @@ class CustomAttendanceReportController extends GetxController {
     }
   }
 
+  void setScheduleTypeFilter(String scheduleType) {
+    selectedScheduleTypeFilter.value = scheduleType;
+    final currentList = filteredSessions;
+    if (currentList.isNotEmpty && activeSession.value != null && !currentList.any((s) => s.id == activeSession.value?.id)) {
+      selectSession(currentList.first);
+    } else {
+      fetchReportData();
+    }
+  }
+
   void updateClassFilter(String className) {
     selectedClassroom.value = className;
     activeFilters.clear();
@@ -511,7 +528,6 @@ class CustomAttendanceReportController extends GetxController {
     return true;
   }
 
-  /// Mengambil data kehadiran kegiatan (mendukung Satu Tanggal, Rentang Tanggal, & Jadwal Rutin)
   Future<void> fetchReportData() async {
     if (selectedDateRange.value == null) return;
     isLoading.value = true;
@@ -542,22 +558,18 @@ class CustomAttendanceReportController extends GetxController {
 
       for (final session in targetSessions) {
         if (!session.usesDateSubcollection) {
-          // Kegiatan 1 Tanggal ('single')
           final d = session.date.toDate();
           final dOnly = DateTime(d.year, d.month, d.day);
           if ((activeSession.value?.id == session.id) || (!dOnly.isBefore(start) && !dOnly.isAfter(end))) {
             occurrences.add((session: session, date: dOnly));
           }
         } else {
-          // Kegiatan Multi-Hari ('date_range' atau 'recurring')
           for (int i = 0; i < totalDays; i++) {
             final cur = start.add(Duration(days: i));
             if (session.isActiveOnDate(cur)) {
               occurrences.add((session: session, date: cur));
             }
           }
-          // Jika rentang tanggal filter saat ini belum beririsan dengan jadwal sesi terpilih,
-          // tetap tampilkan 1 tanggal acuan agar daftar siswa peserta tetap terlihat
           if (occurrences.where((o) => o.session.id == session.id).isEmpty && activeSession.value?.id == session.id) {
             final fallbackDate = session.isDateRange
                 ? DateTime(
@@ -575,10 +587,14 @@ class CustomAttendanceReportController extends GetxController {
 
       final sessionsSummaryList = <Map<String, dynamic>>[];
 
-      final snapshots = await Future.wait(
-        occurrences.map((occ) {
+      final resultsPerOccurrence = await Future.wait(
+        occurrences.map((occ) async {
           final dateStr = DateFormat('dd-MM-yyyy').format(occ.date);
-          return occ.session.getRecordsCollection(dbRefs, dateStr).get();
+          final pair = await Future.wait([
+            occ.session.getRecordsCollection(dbRefs, dateStr).get(),
+            dbRefs.customAttendancesRef.doc(occ.session.id).collection('daily_records').doc(dateStr).collection('recaps').get(),
+          ]);
+          return (recordsSnap: pair[0], recapsSnap: pair[1]);
         }),
       );
 
@@ -587,12 +603,19 @@ class CustomAttendanceReportController extends GetxController {
         final session = occ.session;
         final occDate = occ.date;
         final dateStrDdMmYyyy = DateFormat('dd-MM-yyyy').format(occDate);
-        final snap = snapshots[idx];
+        final snap = resultsPerOccurrence[idx].recordsSnap;
+        final recapSnap = resultsPerOccurrence[idx].recapsSnap;
 
         final Map<String, AttendanceRecordModel> recordsMap = {};
         for (final doc in snap.docs) {
           final rec = AttendanceRecordModel.fromFirestore(doc);
           recordsMap[rec.id] = rec;
+        }
+
+        final Map<String, CustomAttendanceStudentDetail> recapStudentMap = {};
+        for (final rDoc in recapSnap.docs) {
+          final recapModel = CustomAttendanceRecapModel.fromFirestore(rDoc);
+          recapStudentMap.addAll(recapModel.attendanceData);
         }
 
         int p = 0, e = 0, l = 0, le = 0, s = 0, perm = 0, a = 0;
@@ -603,8 +626,17 @@ class CustomAttendanceReportController extends GetxController {
           if (uid.isEmpty) continue;
 
           final rec = recordsMap[uid];
+          final recapDetail = recapStudentMap[uid];
+
           String finalStatus = 'absent';
-          if (rec != null) {
+          DateTime? inTime = rec?.checkInTime?.toDate();
+          DateTime? outTime = rec?.checkOutTime?.toDate();
+
+          if (recapDetail != null) {
+            finalStatus = recapDetail.finalStatus;
+            inTime = recapDetail.checkIn.time?.toDate() ?? inTime;
+            outTime = recapDetail.checkOut.time?.toDate() ?? outTime;
+          } else if (rec != null) {
             final rawSt = (rec.checkInStatus ?? rec.status).toLowerCase();
             if (rawSt == 'present' || rawSt == 'late' || rawSt == 'early' || rawSt == 'late_and_early' || rawSt == 'sick' || rawSt == 'permission') {
               finalStatus = rawSt;
@@ -625,8 +657,8 @@ class CustomAttendanceReportController extends GetxController {
               category: session.category,
               isRecurring: session.usesDateSubcollection,
               finalStatus: finalStatus,
-              inTime: rec?.checkInTime?.toDate(),
-              outTime: rec?.checkOutTime?.toDate(),
+              inTime: inTime,
+              outTime: outTime,
               scannedBy: rec?.scannedBy,
             ),
           );
@@ -754,8 +786,6 @@ class CustomAttendanceReportController extends GetxController {
     }
   }
 
-  /// Override status kehadiran siswa pada sesi/tanggal kegiatan tertentu
-  /// oleh Admin, Principal, atau Guru Pembimbing kegiatan tersebut
   Future<void> updateStudentSessionStatus({
     required StudentAdmissionModel student,
     required EventSessionAttendanceDetail detail,
@@ -775,7 +805,7 @@ class CustomAttendanceReportController extends GetxController {
         if (context.mounted) {
           AppSnackbar.error(
             context,
-            "Anda bukan Guru Pembimbing yang ditugaskan untuk mengubah rekap kegiatan ini.",
+            AppHelper.translate('not_authorized_officer_modify_recap'),
           );
         }
         return;
@@ -789,6 +819,14 @@ class CustomAttendanceReportController extends GetxController {
         await docRef.delete();
       } else {
         final nowTs = Timestamp.now();
+        // Pastikan dokumen perantara `daily_records/{date}` tercatat jika menggunakan subcollection
+        if (session != null && session.usesDateSubcollection) {
+          await dbRefs.customAttendancesRef.doc(session.id).collection('daily_records').doc(detail.dateKeyDdMmYyyy).set({
+            'date_id': detail.dateKeyDdMmYyyy,
+            'updated_at': nowTs,
+          }, SetOptions(merge: true));
+        }
+
         final payload = <String, dynamic>{
           'student_name': student.name ?? 'Siswa',
           'barcode': uid,
@@ -930,7 +968,6 @@ class CustomAttendanceReportController extends GetxController {
       final grouped = groupedByClass;
       final List<EventClassGroupSummary> classSummaries = grouped.entries.map((e) => computeClassSummary(e.key, e.value)).toList();
 
-      // ── SHEET 1: STATISTIK PER KELAS ───────────────────────────────────────
       statSheet.setColumnWidth(0, 6.0);
       statSheet.setColumnWidth(1, 20.0);
       for (int c = 2; c <= 12; c++) {
@@ -1049,7 +1086,6 @@ class CustomAttendanceReportController extends GetxController {
       exportStatusMessage.value = 'Menyusun Sheet 2: Rekapitulasi Siswa Per Kelas...';
       await Future.delayed(const Duration(milliseconds: 40));
 
-      // ── SHEET 2: REKAP SISWA PER KELAS ─────────────────────────────────────
       sheet.setColumnWidth(0, 6.0);
       sheet.setColumnWidth(1, 32.0);
       sheet.setColumnWidth(2, 14.0);
@@ -1184,7 +1220,6 @@ class CustomAttendanceReportController extends GetxController {
         rowIndex += 2;
       }
 
-      // ── SHEET 3: ANALITIK RAJIN & BOLOS ────────────────────────────────────
       insightSheet.setColumnWidth(0, 6.0);
       insightSheet.setColumnWidth(1, 30.0);
       insightSheet.setColumnWidth(2, 14.0);

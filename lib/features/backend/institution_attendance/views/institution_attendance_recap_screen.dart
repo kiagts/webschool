@@ -226,7 +226,6 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
     final int effectivePresent = present + lateCount + earlyCount;
     final int rate = total > 0 ? ((effectivePresent / total) * 100).clamp(0, 100).round() : 0;
 
-    // Hitung tingkat kehadiran per slot jam pelajaran untuk grafik batang
     final List<({String label, double presentRatio, double permRatio})> slotBars = [];
     if (recap != null && recap.slotMetadata.isNotEmpty) {
       final sortedSlotNums = recap.slotMetadata.keys.map((k) => int.tryParse(k) ?? 0).where((n) => n > 0).toList()..sort();
@@ -267,7 +266,6 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
         children: [
           Row(
             children: [
-              // Radial Attendance Ring
               SizedBox(
                 width: 72,
                 height: 72,
@@ -315,7 +313,6 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
               ),
               const SizedBox(width: 16),
 
-              // Per-Slot Attendance Bar Chart (atau Ringkasan Metrik jika slot kosong)
               Expanded(
                 child: slotBars.isNotEmpty
                     ? Column(
@@ -373,7 +370,6 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
           ),
           const SizedBox(height: 14),
 
-          // Minimalist Interactive Status Filter Strip (Tanpa 7 kotak warna-warni besar)
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),
@@ -494,7 +490,7 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                clsName != null ? "Rekap • $clsName" : "Rekap Kehadiran",
+                clsName != null ? "Rekap Harian • $clsName" : "Rekap Kehadiran Harian",
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
@@ -588,8 +584,7 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
           return const SizedBox.shrink();
         }
         final isFinalized = controller.currentRecap.value?.isFinalized == true;
-        final currentSession = controller.availableSessions.firstWhereOrNull((s) => s.id == controller.selectedSessionId.value);
-        final isCurrentSessionHoliday = controller.isHolidayState.value && currentSession?.type == 'daily';
+        final isCurrentSessionHoliday = controller.isHolidayState.value;
 
         if (isFinalized || isCurrentSessionHoliday) {
           return const SizedBox.shrink();
@@ -682,8 +677,7 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
                                   final isFinalized = controller.currentRecap.value?.isFinalized == true;
                                   final hasData = controller.currentRecap.value != null;
                                   final classSelected = controller.selectedClass.value != null;
-                                  final currentSession = controller.availableSessions.firstWhereOrNull((s) => s.id == controller.selectedSessionId.value);
-                                  final isCurrentSessionHoliday = controller.isHolidayState.value && currentSession?.type == 'daily';
+                                  final isCurrentSessionHoliday = controller.isHolidayState.value;
 
                                   if (!classSelected || isCurrentSessionHoliday) {
                                     return const SizedBox.shrink();
@@ -767,52 +761,6 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
                             ),
                             const SizedBox(height: 14),
 
-                            // Session Selector (if multiple sessions)
-                            Obx(() {
-                              if (controller.availableSessions.length > 1) {
-                                return Padding(
-                                  padding: const EdgeInsets.only(bottom: 12),
-                                  child: SizedBox(
-                                    height: 32,
-                                    child: ListView.separated(
-                                      scrollDirection: Axis.horizontal,
-                                      itemCount: controller.availableSessions.length,
-                                      separatorBuilder: (_, __) => const SizedBox(width: 6),
-                                      itemBuilder: (context, index) {
-                                        return Obx(() {
-                                          final session = controller.availableSessions[index];
-                                          final isSelected = controller.selectedSessionId.value == session.id;
-                                          return GestureDetector(
-                                            onTap: () => controller.changeSession(session.id),
-                                            child: Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 12),
-                                              decoration: BoxDecoration(
-                                                color: isSelected ? _primarySoft : _scaffoldBg,
-                                                borderRadius: BorderRadius.circular(8),
-                                                border: Border.all(
-                                                  color: isSelected ? _primarySoft : _borderColor,
-                                                ),
-                                              ),
-                                              alignment: Alignment.center,
-                                              child: Text(
-                                                session.title,
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                                                  color: isSelected ? Colors.white : _textSecondary,
-                                                ),
-                                              ),
-                                            ),
-                                          );
-                                        });
-                                      },
-                                    ),
-                                  ),
-                                );
-                              }
-                              return const SizedBox.shrink();
-                            }),
-
                             // Classroom Selector Strip
                             if (controller.availableClasses.isNotEmpty) ...[
                               SingleChildScrollView(
@@ -855,8 +803,7 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
 
                             // Catchy Visual Analytics & Filter Card
                             Obx(() {
-                              final currentSession = controller.availableSessions.firstWhereOrNull((s) => s.id == controller.selectedSessionId.value);
-                              final isCurrentSessionHoliday = controller.isHolidayState.value && currentSession?.type == 'daily';
+                              final isCurrentSessionHoliday = controller.isHolidayState.value;
 
                               if (controller.selectedClass.value != null && !isCurrentSessionHoliday) {
                                 return _buildRecapVisualAnalyticsCard(
@@ -872,8 +819,7 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
 
                     // --- SECTION 2: STICKY SEARCH & SMART VIEW HEADER ---
                     Obx(() {
-                      final currentSession = controller.availableSessions.firstWhereOrNull((s) => s.id == controller.selectedSessionId.value);
-                      final isCurrentSessionHoliday = controller.isHolidayState.value && currentSession?.type == 'daily';
+                      final isCurrentSessionHoliday = controller.isHolidayState.value;
 
                       if (controller.selectedClass.value != null && !isCurrentSessionHoliday) {
                         return SliverPersistentHeader(
@@ -896,7 +842,6 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
                                         ),
                                       ),
                                       const Spacer(),
-                                      // Smart View Toggle (Slot vs Ringkas)
                                       Obx(() {
                                         final showSlots = _showInlineSlots.value;
                                         return InkWell(
@@ -1000,8 +945,7 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
                           );
                         }
 
-                        final currentSession = controller.availableSessions.firstWhereOrNull((s) => s.id == controller.selectedSessionId.value);
-                        final isCurrentSessionHoliday = controller.isHolidayState.value && currentSession?.type == 'daily';
+                        final isCurrentSessionHoliday = controller.isHolidayState.value;
 
                         if (isCurrentSessionHoliday) {
                           return SliverToBoxAdapter(
@@ -1130,7 +1074,7 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
     final isFinalized = controller.currentRecap.value?.isFinalized == true;
     final sortedSlots = detail.slots.values.toList()..sort((a, b) => a.slotNumber.compareTo(b.slotNumber));
 
-    final String statusLabel = detail.finalStatus == 'late_and_early' ? (AppHelper.translate('late_and_early') ?? 'Telat & Cepat') : AppHelper.translate(detail.finalStatus);
+    final String statusLabel = detail.finalStatus == 'late_and_early' ? AppHelper.translate('late_and_early') : AppHelper.translate(detail.finalStatus);
 
     return Obx(() {
       final bool showSlots = _showInlineSlots.value;
@@ -1145,7 +1089,6 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Clean Neutral Initial Avatar
               Container(
                 width: 34,
                 height: 34,
@@ -1185,7 +1128,6 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
                           ),
                         ),
                         const SizedBox(width: 8),
-                        // Single Minimalist Status Pill (Neutral surface + 6px colored dot)
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                           decoration: BoxDecoration(
@@ -1224,7 +1166,6 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
                     ),
                     const SizedBox(height: 3),
 
-                    // Inline Check-In -> Check-Out + Optional Note
                     Row(
                       children: [
                         Text(
@@ -1253,7 +1194,6 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
                       ],
                     ),
 
-                    // Minimalist Subject Slot Chips (Hanya jika mode Detail Jam aktif)
                     if (showSlots && sortedSlots.isNotEmpty) ...[
                       const SizedBox(height: 7),
                       Wrap(
@@ -1642,13 +1582,11 @@ class _RecapSlotBarChartPainter extends CustomPainter {
         maxBarH,
       );
 
-      // Background track
       canvas.drawRRect(
         RRect.fromRectAndRadius(trackRect, const Radius.circular(4)),
         Paint()..color = (isDark ? Colors.white : Colors.black).withOpacity(0.06),
       );
 
-      // Combined present + permission height
       final double totalRatio = (b.presentRatio + b.permRatio).clamp(0.0, 1.0);
       if (totalRatio > 0) {
         final double totalH = maxBarH * totalRatio;

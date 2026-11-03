@@ -10,6 +10,7 @@ import 'package:skulhub/models/institution_attendance/custom_attendance_session_
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 import '../views/barcode_attendance_screen.dart';
 import '../views/dynamic_qr_attendance_screen.dart';
@@ -73,8 +74,10 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
         );
       }
 
-      // 2. Cek Event (Satu Tanggal, Rentang Tanggal, maupun Kegiatan Rutin seperti Sholat Musholla / Ekskul)
-      // Serta memfilter hanya kegiatan di mana Guru yang login ditugaskan sebagai pembimbing (atau Admin/Principal).
+      // 2. Cek Custom Attendance (Satu Tanggal, Rentang Tanggal, maupun Kegiatan Rutin)
+      // Aturan Akses Petugas:
+      // - Jika assignedOfficerIds kosong -> Semua Guru & Staff (serta Admin & Principal) dapat melakukan absensi.
+      // - Jika assignedOfficerIds ada isinya -> Hanya Petugas yang ditugaskan, Admin, dan Principal yang dapat melakukan absensi.
       final eventSnap = await dbRefs.customAttendancesRef.where('is_closed', isEqualTo: false).get();
 
       final activeList = <CustomAttendanceSessionModel>[];
@@ -92,19 +95,44 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
     }
   }
 
-  void _launchScanner({String? eventId, String? eventTitle}) {
+  bool _verifyEventPermission(CustomAttendanceSessionModel? event) {
+    if (event == null) return true;
+    if (!event.canUserActAsOfficer(_currentUserId, _currentUserRole)) {
+      AppSnackbar.error(
+        context,
+        AppHelper.translate('not_authorized_officer_scan_event'),
+      );
+      return false;
+    }
+    return true;
+  }
+
+  void _launchScanner({
+    CustomAttendanceSessionModel? event,
+    String? eventId,
+    String? eventTitle,
+  }) {
+    if (!_verifyEventPermission(event)) return;
     Navigator.pop(context);
     AppRoutes.pushGlobalScreen(
-      child: BarcodeAttendanceScreen(eventId: eventId, eventTitle: eventTitle),
+      child: BarcodeAttendanceScreen(
+        eventId: event?.id ?? eventId,
+        eventTitle: event?.title ?? eventTitle,
+      ),
     );
   }
 
-  void _launchDynamicQr({String? eventId, String? eventTitle}) {
+  void _launchDynamicQr({
+    CustomAttendanceSessionModel? event,
+    String? eventId,
+    String? eventTitle,
+  }) {
+    if (!_verifyEventPermission(event)) return;
     Navigator.pop(context);
     AppRoutes.pushGlobalScreen(
       child: DynamicQrAttendanceScreen(
-        eventId: eventId,
-        eventTitle: eventTitle,
+        eventId: event?.id ?? eventId,
+        eventTitle: event?.title ?? eventTitle,
       ),
     );
   }
@@ -251,8 +279,9 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
       icon = Remix.medal_line;
     }
 
-    final bool canTeacherScan = !event.isClosed && event.allowsTeacherScan;
-    final bool canStudentScan = !event.isClosed && event.allowsStudentScan;
+    final bool hasOfficerAccess = event.canUserActAsOfficer(_currentUserId, _currentUserRole);
+    final bool canTeacherScan = !event.isClosed && hasOfficerAccess && event.allowsTeacherScan;
+    final bool canStudentScan = !event.isClosed && hasOfficerAccess && event.allowsStudentScan;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -268,11 +297,13 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
             InkWell(
               onTap: canTeacherScan
                   ? () => _launchScanner(
+                      event: event,
                       eventId: event.id,
                       eventTitle: event.title,
                     )
                   : (canStudentScan
                         ? () => _launchDynamicQr(
+                            event: event,
                             eventId: event.id,
                             eventTitle: event.title,
                           )
@@ -293,14 +324,35 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          event.title,
-                          style: TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: -0.3,
-                            color: Theme.of(context).colorScheme.onSurface,
-                          ),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                event.title,
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: -0.3,
+                                  color: Theme.of(context).colorScheme.onSurface,
+                                ),
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                              decoration: BoxDecoration(
+                                color: color.withOpacity(0.12),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                (event.isRecurring ? 'Rutin' : (event.isDateRange ? AppHelper.translate('date_range') : AppHelper.translate('one_time_date'))),
+                                style: TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: color,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 3),
                         Text(
@@ -310,6 +362,17 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
                             color: Theme.of(
                               context,
                             ).colorScheme.onSurface.withOpacity(0.55),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          event.assignedOfficerIds.isEmpty ? "Petugas: Semua Guru & Staff" : "Petugas: ${event.assignedOfficerNames.isNotEmpty ? event.assignedOfficerNames.join(', ') : '${event.assignedOfficerIds.length} Petugas'}",
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w500,
+                            color: color.withOpacity(0.85),
                           ),
                         ),
                       ],
@@ -328,6 +391,7 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
                       label: AppHelper.translate("teacher_scans_student_btn"),
                       color: color,
                       onTap: () => _launchScanner(
+                        event: event,
                         eventId: event.id,
                         eventTitle: event.title,
                       ),
@@ -340,6 +404,7 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
                       label: AppHelper.translate("show_qr_for_student_btn"),
                       color: Colors.teal,
                       onTap: () => _launchDynamicQr(
+                        event: event,
                         eventId: event.id,
                         eventTitle: event.title,
                       ),

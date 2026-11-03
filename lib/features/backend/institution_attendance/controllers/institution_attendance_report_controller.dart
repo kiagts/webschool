@@ -569,7 +569,9 @@ class InstitutionAttendanceReportController extends GetxController {
 
       final snap = await dbRefs.institutionAttendanceRecapRef.where('date', isGreaterThanOrEqualTo: startTs).where('date', isLessThanOrEqualTo: endTs).get();
 
-      fetchedRecaps = snap.docs.map((d) => InstitutionAttendanceRecapModel.fromFirestore(d)).toList();
+      // Hanya tampilkan rekap kehadiran harian institusi ('daily'),
+      // karena Custom Attendance sudah memiliki laporan & rekap terpisah.
+      fetchedRecaps = snap.docs.map((d) => InstitutionAttendanceRecapModel.fromFirestore(d)).where((r) => r.attendanceType == 'daily').toList();
       fetchedRecaps.sort((a, b) => a.date.compareTo(b.date));
 
       _calculateStats();

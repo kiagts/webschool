@@ -49,11 +49,8 @@ class BarcodeAttendanceController extends GetxController {
   final useFrontCamera = true.obs;
   final supportsCheckOutRx = true.obs;
 
-  // 🔹 HAK AKSES OVERRIDE STATUS:
-  // - Pada Absensi Harian (eventId == null): diambil dari `attendanceOfficerRef` (canRecapAttendance).
-  // - Pada Kegiatan / Event (eventId != null): diambil dari Guru Pembimbing yang ditugaskan di event tersebut!
+  final canScanSession = true.obs;
   final canOverrideStatus = false.obs;
-  // Nullable parameter status: null = Otomatis (Sesuai Jam), 'present' = Hadir/Pulang Tepat, 'late' = Terlambat, 'early' = Pulang Cepat
   final RxnString selectedOverrideStatus = RxnString(null);
 
   final externalScannerController = TextEditingController();
@@ -195,8 +192,6 @@ class BarcodeAttendanceController extends GetxController {
     isInitializingData.value = true;
     await _syncInternetTime();
 
-    // Muat aturan sesi (dailyRules / eventRules) terlebih dahulu agar _checkOfficerRecapPermission
-    // dapat mengecek daftar Guru Pembimbing khusus pada eventRules!
     await Future.wait([
       _loadAttendanceRules(),
       _loadActiveStudentsAndFacesToCache(),
@@ -219,34 +214,41 @@ class BarcodeAttendanceController extends GetxController {
     });
   }
 
-  /// Mengecek hak akses ubah status kehadiran:
-  /// - Jika `eventId != null` (Kegiatan/Ekskul/Musholla): mengecek apakah guru yang login
-  ///   ditugaskan sebagai pembimbing pada `eventRules` (TIDAK mengambil dari `attendanceOfficerRef`).
-  /// - Jika `eventId == null` (Absensi Harian): mengecek `attendanceOfficerRef` (`canRecapAttendance`).
   Future<void> _checkOfficerRecapPermission() async {
     try {
       if (!Get.isRegistered<UserController>()) return;
       final currentUser = Get.find<UserController>().userData.value;
-      if (currentUser == null || currentUser.id == null) return;
+      if (currentUser == null || currentUser.id == null) {
+        if (eventId != null) canScanSession.value = false;
+        return;
+      }
 
       final role = (currentUser.role ?? '').toLowerCase();
       if (role == 'admin' || role == 'principal') {
+        canScanSession.value = true;
         canOverrideStatus.value = true;
         return;
       }
 
       if (eventId != null) {
-        // Petugas Kegiatan / Guru Pembimbing diambil langsung dari konfigurasi Event
         if (eventRules != null) {
+          // Pastikan:
+          // - Jika assignedOfficerIds kosong -> semua guru & staff bisa melakukan absensi
+          // - Jika assignedOfficerIds ada -> hanya petugas yang ditugaskan, admin, dan principal
+          canScanSession.value = eventRules!.canUserActAsOfficer(
+            currentUser.id,
+            role,
+          );
           canOverrideStatus.value = eventRules!.canUserOverrideOrRecap(
             currentUser.id,
             role,
           );
+        } else {
+          canScanSession.value = false;
         }
         return;
       }
 
-      // Absensi Harian Gerbang: ambil dari tabel AttendanceOfficerModel
       if (role == 'teacher' || role == 'staff') {
         final officerDoc = await dbRefs.attendanceOfficerRef.doc(currentUser.id).get();
         if (officerDoc.exists) {
@@ -473,12 +475,12 @@ class BarcodeAttendanceController extends GetxController {
     final overrideSt = _effectiveCheckInOverride();
 
     if (eventId != null) {
+      if (!canScanSession.value) return 'not_authorized_officer';
       if (eventRules == null) return overrideSt ?? 'present';
       if (eventRules!.isClosed) return 'closed';
       if (!eventRules!.allowsTeacherScan) return 'scan_method_disabled';
       if (!_isEventAppliesToStudent(studentData)) return 'not_participant';
 
-      // Jika Admin/Principal/Guru Pembimbing mengaktifkan Override Status (misal: 'present' untuk dispensasi)
       if (overrideSt != null) return overrideSt;
 
       if (!eventRules!.isActiveOnDate(scanTime)) return 'holiday';
@@ -545,6 +547,7 @@ class BarcodeAttendanceController extends GetxController {
     final overrideSt = _effectiveCheckOutOverride();
 
     if (eventId != null) {
+      if (!canScanSession.value) return 'not_authorized_officer';
       if (eventRules == null) return overrideSt ?? 'present';
       if (eventRules!.isClosed) return 'closed';
       if (!eventRules!.allowsTeacherScan) return 'scan_method_disabled';
@@ -792,6 +795,16 @@ class BarcodeAttendanceController extends GetxController {
 
     final statusMentah = isOut ? _evaluateCheckOutStatus(nowSchoolTime, studentData) : _evaluateCheckInStatus(nowSchoolTime, studentData);
 
+    if (statusMentah == 'not_authorized_officer') {
+      _playBeep(isSuccess: false);
+      _showFastSnackbar(
+        () => AppSnackbar.error(
+          context,
+          AppHelper.translate('not_authorized_officer_scan_event'),
+        ),
+      );
+      return;
+    }
     if (statusMentah == 'scan_method_disabled') {
       _playBeep(isSuccess: false);
       _showFastSnackbar(
@@ -881,7 +894,13 @@ class BarcodeAttendanceController extends GetxController {
     isProcessing.value = true;
 
     bool requiresFaceVerif = false;
-    if (deviceSettings != null && deviceSettings!.enableFacial) {
+    if (eventId != null && eventRules != null) {
+      // Pada Custom Attendance, gunakan pengaturan verifikasi wajah mandiri per sesi & per kelas
+      requiresFaceVerif = eventRules!.requiresFacialForClass(
+        studentData['class_id'],
+      );
+    } else if (deviceSettings != null && deviceSettings!.enableFacial) {
+      // Pada Daily Attendance, gunakan pengaturan global perangkat
       if (deviceSettings!.facialEnabledClassIds.isEmpty) {
         requiresFaceVerif = true;
       } else {
@@ -1076,12 +1095,13 @@ class BarcodeAttendanceController extends GetxController {
     try {
       WriteBatch batch = FirebaseFirestore.instance.batch();
       List<String> successfullySyncedIds = [];
+      final Set<String> touchedSubcollectionDates = {};
       int count = 0;
 
       final entries = Map<String, dynamic>.from(unsyncedQueue).entries.toList();
 
       for (var entry in entries) {
-        if (count >= 490) break;
+        if (count >= 450) break;
         final studentId = entry.key;
         final payload = entry.value;
         final recordData = Map<String, dynamic>.from(payload['record_data']);
@@ -1101,6 +1121,18 @@ class BarcodeAttendanceController extends GetxController {
         final CollectionReference recordsRef = _getTargetCollectionRef(
           targetDate,
         );
+
+        // Jika kegiatan menggunakan subcollection tanggal (`daily_records/{targetDate}/records`),
+        // daftarkan juga dokumen induk `daily_records/{targetDate}` agar cascade delete bekerja sempurna
+        if (eventId != null && eventRules != null && eventRules!.usesDateSubcollection && !touchedSubcollectionDates.contains(targetDate)) {
+          touchedSubcollectionDates.add(targetDate);
+          final dateDocRef = dbRefs.customAttendancesRef.doc(eventId).collection('daily_records').doc(targetDate);
+          batch.set(dateDocRef, {
+            'date_id': targetDate,
+            'updated_at': Timestamp.now(),
+          }, SetOptions(merge: true));
+          count++;
+        }
 
         batch.set(
           recordsRef.doc(studentId),

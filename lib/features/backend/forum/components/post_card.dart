@@ -1,11 +1,12 @@
 // post_card.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/features/backend/forum/controllers/forum_controller.dart';
 import 'package:skulhub/models/forum/forum_post_model.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -31,83 +32,114 @@ class _PostCardState extends State<PostCard> {
     final isDark = theme.brightness == Brightness.dark;
     final bool isDesktop = ResponsiveBuilder.isDesktop(context);
 
+    final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
+    final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final textMain = isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A);
+    final textSub = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+
     return MouseRegion(
       onEnter: (_) => setState(() => isHovered = true),
       onExit: (_) => setState(() => isHovered = false),
-      child: InkWell(
-        hoverColor: Colors.transparent,
-        splashColor: Colors.transparent,
-        onTap: () => context.push('${AppUrl.forum}/details?id=${widget.post.id}'),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: EdgeInsets.all(isDesktop ? 20 : 16), // Padding dioptimalkan (Compact)
-          decoration: BoxDecoration(
-            color: theme.cardColor,
-            borderRadius: BorderRadius.circular(16), // Radius diperkecil dan rapi
-            boxShadow: [
-              BoxShadow(
-                color: theme.shadowColor.withOpacity(isHovered ? (isDark ? 0.15 : 0.05) : (isDark ? 0.03 : 0.02)),
-                blurRadius: isHovered ? 16 : 8,
-                offset: const Offset(0, 4),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          hoverColor: Colors.transparent,
+          splashColor: Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          onTap: () {
+            final postId = widget.post.id;
+            if (postId != null && postId.isNotEmpty && AppUrl.forum.isNotEmpty) {
+              try {
+                context.push('${AppUrl.forum}/details?id=$postId');
+                return;
+              } catch (_) {}
+            }
+          },
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: EdgeInsets.all(isDesktop ? 16 : 14),
+            decoration: BoxDecoration(
+              color: cardBg,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: isHovered ? const Color(0xFF1A73E8).withOpacity(0.35) : borderColor,
+                width: 0.5,
               ),
-            ],
-            border: Border.all(
-              color: isHovered ? theme.colorScheme.primary.withOpacity(0.2) : theme.dividerColor.withOpacity(0.04),
-              width: 1,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 1. Header (Author, Time, Badges)
-              _buildHeader(theme),
-
-              const SizedBox(height: 12),
-
-              // 2. Title (Hero)
-              Text(
-                widget.post.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  fontSize: isDesktop ? 16 : 15, // Ukuran diatur proporsional
-                  color: theme.colorScheme.onSurface.withOpacity(0.9),
-                  height: 1.3,
-                  letterSpacing: -0.3,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(
+                    isHovered ? (isDark ? 0.2 : 0.05) : (isDark ? 0.08 : 0.02),
+                  ),
+                  blurRadius: isHovered ? 12 : 6,
+                  offset: const Offset(0, 2),
                 ),
-              ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 1. Header (Author, Time, Status Badges)
+                _buildHeader(textMain: textMain, textSub: textSub, isDark: isDark),
 
-              const SizedBox(height: 10),
+                const SizedBox(height: 10),
 
-              // 3. Content Body (Teks dan Galeri Gambar)
-              _buildContentBody(theme),
-
-              // 4. Tags (Kecil, soft pastel)
-              if ((widget.post.tags).where((e) => e != '' && e != ' ').isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 14),
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: widget.post.tags.map((tag) => _buildDynamicTag(tag, theme)).toList(),
+                // 2. Title (Refined Minimalist Typography)
+                Text(
+                  widget.post.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: isDesktop ? 13.5 : 13,
+                    color: textMain,
+                    height: 1.25,
+                    letterSpacing: -0.15,
                   ),
                 ),
 
-              const SizedBox(height: 14),
-              Divider(height: 1, color: theme.dividerColor.withOpacity(0.04)),
-              const SizedBox(height: 12),
+                const SizedBox(height: 6),
 
-              // 5. Footer Stats
-              _buildFooter(theme),
-            ],
+                // 3. Content Excerpt & Image Preview
+                _buildContentBody(textSub: textSub),
+
+                // 4. Tags Chips
+                if ((widget.post.tags).where((e) => e.trim().isNotEmpty).isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: widget.post.tags.where((t) => t.trim().isNotEmpty).map((tag) => _buildTagChip(tag, isDark)).toList(),
+                    ),
+                  ),
+
+                const SizedBox(height: 10),
+                Divider(height: 1, thickness: 0.5, color: borderColor),
+                const SizedBox(height: 8),
+
+                // 5. Interactive Footer (Vote counter, Replies, Views)
+                _buildFooter(
+                  textMain: textMain,
+                  textSub: textSub,
+                  isDark: isDark,
+                  borderColor: borderColor,
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildHeader(ThemeData theme) {
+  // --- 1. HEADER ROW ---
+  Widget _buildHeader({
+    required Color textMain,
+    required Color textSub,
+    required bool isDark,
+  }) {
+    final createdAt = (widget.post.createdAt ?? Timestamp.now()).toDate();
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -115,61 +147,76 @@ class _PostCardState extends State<PostCard> {
           bgColor: AppHelper.getBgImageColor(widget.post.authorId),
           initial: AppHelper.getInitials(widget.post.authorName),
           imageUrl: widget.post.authorAvatar,
-          width: 36, // Ukuran avatar diperkecil sedikit
-          height: 36,
-          borderRadius: 12,
+          width: 30,
+          height: 30,
+          borderRadius: 6,
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 10),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                widget.post.authorName.isNotEmpty ? widget.post.authorName : 'Unknown',
-                style: theme.textTheme.bodySmall?.copyWith(
+                widget.post.authorName.trim().isNotEmpty ? widget.post.authorName : AppHelper.translate("unknown_author"),
+                style: TextStyle(
                   fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                  color: theme.colorScheme.onSurface,
+                  fontSize: 12,
+                  color: textMain,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 1),
               Text(
-                timeago.format((widget.post.createdAt ?? Timestamp.now()).toDate(), allowFromNow: true),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  fontSize: 11, // Tanggal dibuat lebih subtle
-                  fontWeight: FontWeight.w500,
-                  color: theme.colorScheme.onSurface.withOpacity(0.5),
+                timeago.format(createdAt, allowFromNow: true),
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w400,
+                  color: textSub,
                 ),
               ),
             ],
           ),
         ),
         Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             if (widget.post.isAccepted)
               Container(
-                margin: const EdgeInsets.only(left: 8),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(color: Colors.teal.withOpacity(0.08), borderRadius: BorderRadius.circular(8)),
+                margin: const EdgeInsets.only(left: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0F9D58).withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(
+                    color: const Color(0xFF0F9D58).withOpacity(0.2),
+                    width: 0.5,
+                  ),
+                ),
                 child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(EvaIcons.checkmarkCircle2, size: 14, color: Colors.teal),
-                    SizedBox(width: 4),
+                    const Icon(
+                      Remix.checkbox_circle_line,
+                      size: 11,
+                      color: Color(0xFF0F9D58),
+                    ),
+                    const SizedBox(width: 3),
                     Text(
                       AppHelper.translate("solved_label"),
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.teal),
+                      style: const TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF0F9D58),
+                      ),
                     ),
                   ],
                 ),
               ),
             if (widget.post.isLocked)
-              Container(
-                margin: const EdgeInsets.only(left: 8),
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(color: theme.colorScheme.error.withOpacity(0.06), shape: BoxShape.circle),
-                child: Icon(EvaIcons.lockOutline, size: 14, color: theme.colorScheme.error),
+              Padding(
+                padding: const EdgeInsets.only(left: 6),
+                child: Icon(Remix.lock_line, size: 13, color: textSub),
               ),
           ],
         ),
@@ -177,100 +224,72 @@ class _PostCardState extends State<PostCard> {
     );
   }
 
-  Widget _buildDynamicTag(String tag, ThemeData theme) {
-    final colors = [Colors.blue, Colors.purple, Colors.pink, Colors.orange, Colors.teal, Colors.indigo];
+  // --- 2. TAG CHIP ---
+  Widget _buildTagChip(String tag, bool isDark) {
+    final colors = [
+      const Color(0xFF1A73E8),
+      const Color(0xFF0F9D58),
+      const Color(0xFF8E24AA),
+      const Color(0xFFE37400),
+      const Color(0xFF0284C7),
+      const Color(0xFF3F51B5),
+    ];
     final color = colors[tag.hashCode.abs() % colors.length];
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), // Padding sangat compact
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.06), // Warna lebih soft pastel
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withOpacity(0.03)),
-      ),
-      child: Text(
-        '#$tag',
-        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color.withOpacity(0.9)), // Size tulisan proporsional
-      ),
-    );
-  }
-
-  Widget _buildFooter(ThemeData theme) {
-    int netVotes = widget.post.upvotes - widget.post.downvotes;
-    Color voteColor = theme.colorScheme.onSurface.withOpacity(0.7);
-    if (netVotes > 0) voteColor = Colors.green.withOpacity(0.8);
-    if (netVotes < 0) voteColor = Colors.red.withOpacity(0.8);
-
-    return Row(
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5), // Wrapper counter diperkecil
-          decoration: BoxDecoration(color: voteColor == theme.colorScheme.onSurface.withOpacity(0.7) ? theme.colorScheme.surfaceVariant.withOpacity(0.3) : voteColor.withOpacity(0.08), borderRadius: BorderRadius.circular(10)),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(netVotes >= 0 ? EvaIcons.arrowUpOutline : EvaIcons.arrowDownOutline, size: 16, color: voteColor),
-              const SizedBox(width: 4),
-              Text(
-                '$netVotes',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: voteColor),
-              ),
-            ],
+    return InkWell(
+      onTap: () {
+        if (Get.isRegistered<ForumController>()) {
+          Get.find<ForumController>().filterByTag(tag);
+        }
+      },
+      borderRadius: BorderRadius.circular(4),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+        decoration: BoxDecoration(
+          color: color.withOpacity(isDark ? 0.15 : 0.06),
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(
+            color: color.withOpacity(0.2),
+            width: 0.5,
           ),
         ),
-        const Spacer(),
-        _iconStat(icon: EvaIcons.messageCircleOutline, label: '${widget.post.replies ?? 0}', theme: theme),
-        const SizedBox(width: 16), // Jarak antar icon diperkecil sedikit
-        _iconStat(icon: EvaIcons.eyeOutline, label: '${widget.post.views ?? 0}', theme: theme),
-      ],
-    );
-  }
-
-  Widget _iconStat({required IconData icon, required String label, required ThemeData theme}) {
-    return Row(
-      children: [
-        Icon(icon, color: theme.colorScheme.onSurface.withOpacity(0.4), size: 18), // Icon size lebih compact
-        const SizedBox(width: 6),
-        Text(
-          label,
-          style: theme.textTheme.bodySmall?.copyWith(
-            fontWeight: FontWeight.w600,
-            fontSize: 12,
-            color: theme.colorScheme.onSurface.withOpacity(0.5),
+        child: Text(
+          '#$tag',
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w500,
+            color: color,
           ),
         ),
-      ],
+      ),
     );
   }
 
-  // =========================================================================
-  // LOGIKA KONTEN (TEKS & GAMBAR)
-  // =========================================================================
-
-  Widget _buildContentBody(ThemeData theme) {
-    List<String> texts = widget.post.body.where((e) => e['type'] == 'text').map((e) => AppHelper.deltaStringToPlain(e['content'] ?? '')).toList();
-    var images = widget.post.body.where((e) => e['type'] == 'image').toList();
+  // --- 3. CONTENT BODY (PLAIN TEXT & IMAGES) ---
+  Widget _buildContentBody({required Color textSub}) {
+    final texts = widget.post.body.where((e) => e['type'] == 'text').map((e) => AppHelper.deltaStringToPlain(e['content'] ?? '')).toList();
+    final images = widget.post.body.where((e) => e['type'] == 'image').toList();
+    final plainText = texts.join('\n').trim();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (texts.isNotEmpty)
+        if (plainText.isNotEmpty)
           Text(
-            texts.join('\n').trim(),
-            style: theme.textTheme.bodySmall?.copyWith(
-              fontSize: 12,
-              height: 1.5,
-              color: theme.colorScheme.onSurface.withOpacity(0.65),
+            plainText,
+            style: TextStyle(
+              fontSize: 11.5,
+              height: 1.4,
+              color: textSub,
             ),
-            maxLines: 3,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
-
         if (images.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(top: 12),
+            padding: const EdgeInsets.only(top: 8),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(8),
               child: _buildImageGallery(images),
             ),
           ),
@@ -278,56 +297,35 @@ class _PostCardState extends State<PostCard> {
     );
   }
 
-  // =========================================================================
-  // GALERI GAMBAR
-  // =========================================================================
-
+  // --- 4. IMAGE GALLERY ---
   Widget _buildImageGallery(List<dynamic> images) {
-    int count = images.length;
+    final int count = images.length;
     const double spacing = 2.0;
 
     if (count == 1) {
-      return _buildImageItem(images[0]['content'], height: 200);
+      return _buildImageItem(images[0]['content'], height: 140);
     } else if (count == 2) {
       return Row(
         children: [
-          Expanded(child: _buildImageItem(images[0]['content'], height: 200)),
+          Expanded(child: _buildImageItem(images[0]['content'], height: 110)),
           const SizedBox(width: spacing),
-          Expanded(child: _buildImageItem(images[1]['content'], height: 200)),
-        ],
-      );
-    } else if (count == 3) {
-      return Column(
-        children: [
-          Row(
-            children: [
-              Expanded(child: _buildImageItem(images[0]['content'], height: 120)),
-              const SizedBox(width: spacing),
-              Expanded(child: _buildImageItem(images[1]['content'], height: 120)),
-            ],
-          ),
-          const SizedBox(height: spacing),
-          _buildImageItem(images[2]['content'], height: 120),
+          Expanded(child: _buildImageItem(images[1]['content'], height: 110)),
         ],
       );
     } else {
-      int remaining = count > 4 ? count - 4 : 0;
-      return Column(
+      final int remaining = count > 3 ? count - 3 : 0;
+      return Row(
         children: [
-          Row(
-            children: [
-              Expanded(child: _buildImageItem(images[0]['content'], height: 120)),
-              const SizedBox(width: spacing),
-              Expanded(child: _buildImageItem(images[1]['content'], height: 120)),
-            ],
-          ),
-          const SizedBox(height: spacing),
-          Row(
-            children: [
-              Expanded(child: _buildImageItem(images[2]['content'], height: 120)),
-              const SizedBox(width: spacing),
-              Expanded(child: _buildImageItem(images[3]['content'], height: 120, remainingCount: remaining)),
-            ],
+          Expanded(child: _buildImageItem(images[0]['content'], height: 100)),
+          const SizedBox(width: spacing),
+          Expanded(child: _buildImageItem(images[1]['content'], height: 100)),
+          const SizedBox(width: spacing),
+          Expanded(
+            child: _buildImageItem(
+              images[2]['content'],
+              height: 100,
+              remainingCount: remaining,
+            ),
           ),
         ],
       );
@@ -349,20 +347,152 @@ class _PostCardState extends State<PostCard> {
           ),
           if (remainingCount > 0)
             Container(
-              color: Colors.black.withOpacity(0.55),
+              color: Colors.black.withOpacity(0.5),
               alignment: Alignment.center,
               child: Text(
                 '+$remainingCount',
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.2,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
         ],
       ),
+    );
+  }
+
+  // --- 5. INTERACTIVE FOOTER (UPVOTE, DOWNVOTE, REPLIES, VIEWS) ---
+  Widget _buildFooter({
+    required Color textMain,
+    required Color textSub,
+    required bool isDark,
+    required Color borderColor,
+  }) {
+    final ForumController? controller = Get.isRegistered<ForumController>() ? Get.find<ForumController>() : null;
+
+    final String? postId = widget.post.id;
+    final int delta = (postId != null && controller != null) ? (controller.postVoteDelta[postId] ?? 0) : 0;
+    final int netVotes = (widget.post.upvotes - widget.post.downvotes) + delta;
+
+    String? userVote;
+    if (controller != null && postId != null) {
+      userVote = controller.userVotes[postId];
+    }
+    final bool isUpvoted = userVote == 'upvote';
+    final bool isDownvoted = userVote == 'downvote';
+
+    Color voteColor = textSub;
+    if (netVotes > 0) voteColor = const Color(0xFF0F9D58);
+    if (netVotes < 0) voteColor = const Color(0xFFEF4444);
+
+    return Row(
+      children: [
+        // Interactive Voting Pill
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: borderColor, width: 0.5),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              InkWell(
+                onTap: () {
+                  if (postId != null && postId.isNotEmpty && controller != null) {
+                    controller.votePost(postId, 'upvote');
+                  }
+                },
+                borderRadius: BorderRadius.circular(12),
+                child: Padding(
+                  padding: const EdgeInsets.all(3),
+                  child: Icon(
+                    isUpvoted ? Remix.arrow_up_fill : Remix.arrow_up_line,
+                    size: 13,
+                    color: isUpvoted ? const Color(0xFF0F9D58) : textSub,
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  '$netVotes',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: voteColor,
+                  ),
+                ),
+              ),
+              InkWell(
+                onTap: () {
+                  if (postId != null && postId.isNotEmpty && controller != null) {
+                    controller.votePost(postId, 'downvote');
+                  }
+                },
+                borderRadius: BorderRadius.circular(12),
+                child: Padding(
+                  padding: const EdgeInsets.all(3),
+                  child: Icon(
+                    isDownvoted ? Remix.arrow_down_fill : Remix.arrow_down_line,
+                    size: 13,
+                    color: isDownvoted ? const Color(0xFFEF4444) : textSub,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        const Spacer(),
+
+        // Replies Count
+        _buildStatItem(
+          icon: Remix.chat_3_line,
+          count: '${widget.post.replies ?? 0}',
+          textSub: textSub,
+        ),
+        const SizedBox(width: 12),
+
+        // Views Count
+        _buildStatItem(
+          icon: Remix.eye_line,
+          count: '${widget.post.views ?? 0}',
+          textSub: textSub,
+        ),
+        const SizedBox(width: 8),
+
+        Icon(
+          Remix.arrow_right_s_line,
+          size: 14,
+          color: textSub.withOpacity(0.6),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStatItem({
+    required IconData icon,
+    required String count,
+    required Color textSub,
+  }) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 13, color: textSub),
+        const SizedBox(width: 4),
+        Text(
+          count,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w500,
+            color: textSub,
+          ),
+        ),
+      ],
     );
   }
 }

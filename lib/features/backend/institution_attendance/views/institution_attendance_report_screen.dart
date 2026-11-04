@@ -83,7 +83,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
   }
 
   String _formatDateRange(drp.DateRange? range) {
-    if (range == null) return "Pilih Tanggal";
+    if (range == null) return AppHelper.translate("select_date");
     if (range.start.year == range.end.year && range.start.month == range.end.month && range.start.day == range.end.day) {
       return DateFormat('dd MMM yyyy').format(range.start);
     }
@@ -122,7 +122,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    "Ekspor & Cetak Laporan",
+                    AppHelper.translate("print_and_export_attendance_report"),
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
                       fontSize: 15,
@@ -157,7 +157,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
               _buildExportOptionTile(
                 icon: Remix.printer_line,
                 color: _primarySoft,
-                title: "Cetak / Unduh PDF (.pdf)",
+                title: AppHelper.translate("print_download_pdf"),
                 subtitle: "Halaman 1 Khusus Grafik Flutter Canvas & Statistik Kelas, Analitik Rajin/Bolos, Rekap Per Kelas, & Matriks Slot (1 Siswa = 1 Baris).",
                 onTap: () {
                   Navigator.pop(ctx);
@@ -168,7 +168,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
               _buildExportOptionTile(
                 icon: Remix.file_excel_2_line,
                 color: _successSoft,
-                title: "Ekspor Spreadsheet Excel (.xlsx)",
+                title: AppHelper.translate("export_excel_spreadsheet"),
                 subtitle: "4 Sheet: Statistik Per Kelas (+ Grafik Sel), Rekap Per Kelas, Matriks Slot Per Siswa (1 Siswa = 1 Baris), & Analitik Rajin/Bolos.",
                 onTap: () {
                   Navigator.pop(ctx);
@@ -881,7 +881,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
                   ),
                   const SizedBox(width: 5),
                   Text(
-                    controller.isExportingPdf.value ? "PDF..." : "Cetak PDF",
+                    controller.isExportingPdf.value ? "PDF..." : AppHelper.translate("print_pdf"),
                     style: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w500,

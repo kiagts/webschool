@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
+import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/institution_attendance/attendance_record_model.dart';
 import 'package:skulhub/models/institution_attendance/attendance_special_case_model.dart';
 import 'package:skulhub/models/institution_attendance/custom_attendance_session_model.dart';
@@ -11,6 +12,7 @@ import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
+import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class AttendanceSessionItem {
   final String? id;
@@ -46,9 +48,11 @@ class AttendanceRecordsController extends GetxController {
 
   final dbRefs = Get.find<FirestoreReferences>();
   final InstitutionSettingController settingController = Get.find<InstitutionSettingController>();
+  final UserController userController = Get.find<UserController>();
 
   final isLoading = true.obs;
   final isFetchingRecords = false.obs;
+  final isDeletingRecords = false.obs;
 
   final selectedDate = DateTime.now().obs;
 
@@ -59,6 +63,16 @@ class AttendanceRecordsController extends GetxController {
   final selectedScheduleCategory = 'all'.obs;
 
   final studentRecords = RxList<Map<String, dynamic>>([]);
+
+  // --- STATE HAPUS RECORDS (SEBAGIAN / SELURUH SISWA KHUSUS ADMIN) ---
+  final isSelectionMode = false.obs;
+  final selectedStudentIdsForDelete = <String>{}.obs;
+
+  /// Mengecek apakah user saat ini adalah Admin / Principal yang berhak menghapus records
+  bool get canDeleteRecords {
+    final role = (userController.userData.value?.role ?? '').trim().toLowerCase();
+    return role == 'admin' || role == 'superadmin' || role == 'super_admin' || role == 'principal' || role == 'kepala_sekolah' || role == 'headmaster';
+  }
 
   // --- STATE KHUSUS HARI LIBUR ---
   final isHolidayState = false.obs;
@@ -111,6 +125,23 @@ class AttendanceRecordsController extends GetxController {
     return availableSessions.where((s) => s.type == 'daily' || s.scheduleCategory == cat).toList();
   }
 
+  /// Seluruh siswa yang memiliki dokumen record kehadiran pada sesi & tanggal aktif
+  List<Map<String, dynamic>> get recordedStudentsInAll => studentRecords.where((r) => r['has_record'] == true).toList();
+
+  /// Siswa yang memiliki dokumen record kehadiran pada hasil filter/pencarian saat ini
+  List<Map<String, dynamic>> get recordedStudentsInFiltered => filteredStudentRecords.where((r) => r['has_record'] == true).toList();
+
+  int get totalRecordedCount => recordedStudentsInAll.length;
+  int get filteredRecordedCount => recordedStudentsInFiltered.length;
+
+  bool get isAllFilteredRecordedSelected {
+    final recorded = recordedStudentsInFiltered;
+    if (recorded.isEmpty) return false;
+    return recorded.every(
+      (r) => selectedStudentIdsForDelete.contains(r['student_id']),
+    );
+  }
+
   @override
   void onInit() {
     super.onInit();
@@ -152,7 +183,10 @@ class AttendanceRecordsController extends GetxController {
       _ensureAttendanceRuleLoaded(),
       _ensureActiveStudentsLoaded(runningYear),
     ]);
-    await _fetchSessionsAndRecords(showFullLoader: false, preserveSelectedSession: true);
+    await _fetchSessionsAndRecords(
+      showFullLoader: false,
+      preserveSelectedSession: true,
+    );
   }
 
   Future<void> _ensureClassesLoaded() async {
@@ -201,12 +235,19 @@ class AttendanceRecordsController extends GetxController {
     if (oldDate.year == newDate.year && oldDate.month == newDate.month && oldDate.day == newDate.day) {
       return;
     }
+    isSelectionMode.value = false;
+    selectedStudentIdsForDelete.clear();
     selectedDate.value = newDate;
-    _fetchSessionsAndRecords(showFullLoader: false, preserveSelectedSession: true);
+    _fetchSessionsAndRecords(
+      showFullLoader: false,
+      preserveSelectedSession: true,
+    );
   }
 
   void changeSession(String? sessionId) {
     if (selectedSessionId.value == sessionId) return;
+    isSelectionMode.value = false;
+    selectedStudentIdsForDelete.clear();
     selectedSessionId.value = sessionId;
     activeFilters.clear();
     searchQuery.value = '';
@@ -240,6 +281,244 @@ class AttendanceRecordsController extends GetxController {
       expandedClassGroups.remove(className);
     } else {
       expandedClassGroups.add(className);
+    }
+  }
+
+  // ===========================================================================
+  // MANAJEMEN PILIH & HAPUS RECORDS (SEBAGIAN MAUPUN SELURUH SISWA - ADMIN)
+  // ===========================================================================
+
+  void toggleSelectionMode({bool? force}) {
+    if (!canDeleteRecords) return;
+    final next = force ?? !isSelectionMode.value;
+    isSelectionMode.value = next;
+    if (!next) {
+      selectedStudentIdsForDelete.clear();
+    }
+  }
+
+  void toggleSelectStudentForDelete(String studentId) {
+    if (!canDeleteRecords) return;
+    final rec = studentRecords.firstWhereOrNull((r) => r['student_id'] == studentId);
+    if (rec == null || rec['has_record'] != true) return;
+
+    if (selectedStudentIdsForDelete.contains(studentId)) {
+      selectedStudentIdsForDelete.remove(studentId);
+    } else {
+      selectedStudentIdsForDelete.add(studentId);
+    }
+  }
+
+  void selectAllFilteredRecordedStudents() {
+    if (!canDeleteRecords) return;
+    final ids = recordedStudentsInFiltered.map((r) => (r['student_id'] ?? '').toString()).where((id) => id.isNotEmpty).toList();
+    if (ids.every((id) => selectedStudentIdsForDelete.contains(id))) {
+      selectedStudentIdsForDelete.removeAll(ids);
+    } else {
+      selectedStudentIdsForDelete.addAll(ids);
+    }
+  }
+
+  void clearSelectedStudentsForDelete() {
+    selectedStudentIdsForDelete.clear();
+  }
+
+  bool isClassAllRecordedSelected(List<Map<String, dynamic>> classRecords) {
+    final recordedIds = classRecords.where((r) => r['has_record'] == true).map((r) => (r['student_id'] ?? '').toString()).where((id) => id.isNotEmpty).toList();
+    if (recordedIds.isEmpty) return false;
+    return recordedIds.every((id) => selectedStudentIdsForDelete.contains(id));
+  }
+
+  void toggleSelectClassRecordedStudents(
+    List<Map<String, dynamic>> classRecords,
+  ) {
+    if (!canDeleteRecords) return;
+    final recordedIds = classRecords.where((r) => r['has_record'] == true).map((r) => (r['student_id'] ?? '').toString()).where((id) => id.isNotEmpty).toList();
+    if (recordedIds.isEmpty) return;
+
+    if (!isSelectionMode.value) {
+      isSelectionMode.value = true;
+    }
+
+    if (recordedIds.every((id) => selectedStudentIdsForDelete.contains(id))) {
+      selectedStudentIdsForDelete.removeAll(recordedIds);
+    } else {
+      selectedStudentIdsForDelete.addAll(recordedIds);
+    }
+  }
+
+  CollectionReference _currentTargetRecordsCollection() {
+    final dateId = DateFormat('dd-MM-yyyy').format(selectedDate.value);
+    final customSession = selectedCustomSession;
+    if (selectedSessionId.value == null) {
+      return dbRefs.dailyAttendanceRecordsRef(dateId: dateId);
+    }
+    if (customSession != null) {
+      return customSession.getRecordsCollection(dbRefs, dateId);
+    }
+    return dbRefs.customAttendanceRecordsRef(
+      sessionId: selectedSessionId.value!,
+    );
+  }
+
+  /// Menghapus daftar dokumen record berdasarkan [studentIds] secara batch (aman untuk ratusan dokumen)
+  Future<int> _batchDeleteStudentRecordDocs(List<String> studentIds) async {
+    final cleanIds = studentIds.map((e) => e.trim()).where((e) => e.isNotEmpty).toSet().toList();
+    if (cleanIds.isEmpty) return 0;
+
+    final colRef = _currentTargetRecordsCollection();
+    const int chunkSize = 400;
+
+    for (int i = 0; i < cleanIds.length; i += chunkSize) {
+      final chunk = cleanIds.sublist(
+        i,
+        (i + chunkSize > cleanIds.length) ? cleanIds.length : i + chunkSize,
+      );
+      final batch = FirebaseFirestore.instance.batch();
+      for (final id in chunk) {
+        batch.delete(colRef.doc(id));
+      }
+      await batch.commit();
+    }
+
+    // Jika sesi kegiatan adalah Single Date (!usesDateSubcollection), sinkronkan ulang present_count
+    final customSession = selectedCustomSession;
+    if (customSession != null && !customSession.usesDateSubcollection) {
+      try {
+        final remainingSnap = await colRef.get();
+        await dbRefs.customAttendancesRef.doc(customSession.id).update({
+          'present_count': remainingSnap.docs.length,
+        });
+      } catch (_) {}
+    }
+
+    return cleanIds.length;
+  }
+
+  /// Hapus record kehadiran 1 siswa tertentu
+  Future<void> deleteSingleStudentRecord(
+    String studentId,
+    String studentName,
+  ) async {
+    if (!canDeleteRecords) {
+      AppSnackbar.error(context, AppHelper.translate('permission_denied'));
+      return;
+    }
+    if (isDeletingRecords.value) return;
+
+    isDeletingRecords.value = true;
+    try {
+      await _batchDeleteStudentRecordDocs([studentId]);
+      selectedStudentIdsForDelete.remove(studentId);
+      await _fetchRecordsOnly();
+
+      if (context.mounted) {
+        AppSnackbar.success(
+          context,
+          AppHelper.translate(
+            'student_attendance_record_deleted',
+            args: [studentName],
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint("Error deleting single student record: $e");
+      if (context.mounted) {
+        AppSnackbar.error(
+          context,
+          "${AppHelper.translate('error_deleting_attendance')}: $e",
+        );
+      }
+    } finally {
+      isDeletingRecords.value = false;
+    }
+  }
+
+  /// Hapus record kehadiran sebagian siswa yang dipilih pada mode multi-select
+  Future<void> deleteSelectedStudentRecords() async {
+    if (!canDeleteRecords) {
+      AppSnackbar.error(context, AppHelper.translate('permission_denied'));
+      return;
+    }
+    if (selectedStudentIdsForDelete.isEmpty || isDeletingRecords.value) return;
+
+    isDeletingRecords.value = true;
+    try {
+      final idsToDelete = selectedStudentIdsForDelete.toList();
+      final deletedCount = await _batchDeleteStudentRecordDocs(idsToDelete);
+
+      selectedStudentIdsForDelete.clear();
+      isSelectionMode.value = false;
+      await _fetchRecordsOnly();
+
+      if (context.mounted) {
+        AppSnackbar.success(
+          context,
+          AppHelper.translate(
+            'selected_attendance_records_deleted',
+            args: [deletedCount.toString()],
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint("Error deleting selected student records: $e");
+      if (context.mounted) {
+        AppSnackbar.error(
+          context,
+          "${AppHelper.translate('error_deleting_attendance')}: $e",
+        );
+      }
+    } finally {
+      isDeletingRecords.value = false;
+    }
+  }
+
+  /// Hapus seluruh record kehadiran:
+  /// - Jika [onlyFiltered] == true: hanya menghapus seluruh record pada filter/kelas yang sedang tampil.
+  /// - Jika [onlyFiltered] == false: menghapus seluruh dokumen record pada sesi & tanggal aktif (termasuk dokumen orphan jika ada).
+  Future<void> deleteAllRecords({bool onlyFiltered = false}) async {
+    if (!canDeleteRecords) {
+      AppSnackbar.error(context, AppHelper.translate('permission_denied'));
+      return;
+    }
+    if (isDeletingRecords.value) return;
+
+    isDeletingRecords.value = true;
+    try {
+      int deletedCount = 0;
+      if (onlyFiltered) {
+        final ids = recordedStudentsInFiltered.map((r) => (r['student_id'] ?? '').toString()).where((id) => id.isNotEmpty).toList();
+        deletedCount = await _batchDeleteStudentRecordDocs(ids);
+      } else {
+        final colRef = _currentTargetRecordsCollection();
+        final snap = await colRef.get();
+        final allDocIds = snap.docs.map((d) => d.id).toList();
+        deletedCount = await _batchDeleteStudentRecordDocs(allDocIds);
+      }
+
+      selectedStudentIdsForDelete.clear();
+      isSelectionMode.value = false;
+      await _fetchRecordsOnly();
+
+      if (context.mounted) {
+        AppSnackbar.success(
+          context,
+          AppHelper.translate(
+            'all_attendance_records_deleted',
+            args: [deletedCount.toString()],
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint("Error deleting all attendance records: $e");
+      if (context.mounted) {
+        AppSnackbar.error(
+          context,
+          "${AppHelper.translate('error_deleting_attendance')}: $e",
+        );
+      }
+    } finally {
+      isDeletingRecords.value = false;
     }
   }
 
@@ -500,6 +779,7 @@ class AttendanceRecordsController extends GetxController {
       final currentSession = availableSessions.firstWhereOrNull((s) => s.id == selectedSessionId.value);
       if (isHolidayState.value && currentSession?.type == 'daily') {
         studentRecords.clear();
+        selectedStudentIdsForDelete.clear();
         totalStudents.value = 0;
         inPresentCount.value = 0;
         inLateCount.value = 0;
@@ -514,11 +794,13 @@ class AttendanceRecordsController extends GetxController {
       final dateId = DateFormat('dd-MM-yyyy').format(selectedDate.value);
       final customSession = currentSession?.sessionModel;
 
-      // Gunakan `customSession.getRecordsCollection(dbRefs, dateId)` agar mendukung:
-      // - `isRecurring == true` -> `custom_attendances/{id}/daily_records/{dd-MM-yyyy}/records`
-      // - `isDateRange == true` -> `custom_attendances/{id}/daily_records/{dd-MM-yyyy}/records`
-      // - `single` date -> `dbRefs.customAttendanceRecordsRef(sessionId: id)`
-      final CollectionReference targetRecordsRef = selectedSessionId.value == null ? dbRefs.dailyAttendanceRecordsRef(dateId: dateId) : (customSession != null ? customSession.getRecordsCollection(dbRefs, dateId) : dbRefs.customAttendanceRecordsRef(sessionId: selectedSessionId.value!));
+      final CollectionReference targetRecordsRef = selectedSessionId.value == null
+          ? dbRefs.dailyAttendanceRecordsRef(dateId: dateId)
+          : (customSession != null
+                ? customSession.getRecordsCollection(dbRefs, dateId)
+                : dbRefs.customAttendanceRecordsRef(
+                    sessionId: selectedSessionId.value!,
+                  ));
 
       final results = await Future.wait([
         _ensureActiveStudentsLoaded(runningYear),
@@ -528,8 +810,6 @@ class AttendanceRecordsController extends GetxController {
       final List<StudentAdmissionModel> allActiveStudents = results[0] as List<StudentAdmissionModel>;
       final QuerySnapshot recordsSnap = results[1] as QuerySnapshot;
 
-      // Jika Custom Attendance hanya menargetkan grup/kelas tertentu (`selected_groups`),
-      // saring daftar siswa sesuai kelas peserta kegiatan tersebut.
       final List<StudentAdmissionModel> activeStudents = (customSession != null && customSession.targetParticipants == 'selected_groups' && customSession.targetGroupIds != null && customSession.targetGroupIds!.isNotEmpty)
           ? allActiveStudents.where((s) => customSession.targetGroupIds!.contains(s.classroomId)).toList()
           : allActiveStudents;
@@ -552,6 +832,7 @@ class AttendanceRecordsController extends GetxController {
         String? checkInStatus;
         String? checkOutStatus;
         String? scannedBy;
+        final bool hasRecord = record != null;
 
         if (record != null) {
           status = record.status ?? 'absent';
@@ -590,6 +871,7 @@ class AttendanceRecordsController extends GetxController {
           'name': student.name ?? AppHelper.translate("unknown_label"),
           'class_name': student.className ?? '-',
           'status': status,
+          'has_record': hasRecord,
           'check_in_time': checkInTime,
           'check_out_time': checkOutTime,
           'check_in_status': checkInStatus,
@@ -603,6 +885,12 @@ class AttendanceRecordsController extends GetxController {
       );
 
       studentRecords.assignAll(combinedList);
+      // Bersihkan ID yang sudah tidak memiliki record
+      final validRecordedIds = combinedList.where((r) => r['has_record'] == true).map((r) => (r['student_id'] ?? '').toString()).toSet();
+      selectedStudentIdsForDelete.removeWhere(
+        (id) => !validRecordedIds.contains(id),
+      );
+
       totalStudents.value = activeStudents.length;
 
       inPresentCount.value = tempInPresent;

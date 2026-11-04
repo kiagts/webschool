@@ -75,7 +75,7 @@ class _QuizQuestionStatisticScreenState extends State<QuizQuestionStatisticScree
         ),
         titleSpacing: 0,
         title: Text(
-          'Analisis Butir Soal',
+          AppHelper.translate('question_item_analysis'),
           style: TextStyle(
             color: _textMain,
             fontWeight: FontWeight.w600,
@@ -107,7 +107,7 @@ class _QuizQuestionStatisticScreenState extends State<QuizQuestionStatisticScree
                     ),
                     const SizedBox(width: 5),
                     Text(
-                      _onlyLatestAttempt ? 'Attempt Terakhir' : 'Semua Attempt',
+                      _onlyLatestAttempt ? AppHelper.translate('latest_attempt_only') : AppHelper.translate('all_attempts'),
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
@@ -262,7 +262,7 @@ class _QuizQuestionStatisticScreenState extends State<QuizQuestionStatisticScree
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Ringkasan Ketepatan & Tingkat Kesulitan Bank Soal',
+                  AppHelper.translate('question_bank_accuracy_and_difficulty_summary'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -273,7 +273,7 @@ class _QuizQuestionStatisticScreenState extends State<QuizQuestionStatisticScree
                 ),
               ),
               Text(
-                '${stats.length} Butir',
+                '${stats.length} ${AppHelper.translate('items')}',
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
@@ -374,7 +374,7 @@ class _QuizQuestionStatisticScreenState extends State<QuizQuestionStatisticScree
                     ),
                   ),
                   Text(
-                    'Akurasi',
+                    AppHelper.translate('accuracy'),
                     style: TextStyle(
                       fontSize: 8.5,
                       color: _textSub,
@@ -391,7 +391,7 @@ class _QuizQuestionStatisticScreenState extends State<QuizQuestionStatisticScree
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Distribusi Respons Siswa',
+                AppHelper.translate('student_response_distribution'),
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
@@ -429,9 +429,9 @@ class _QuizQuestionStatisticScreenState extends State<QuizQuestionStatisticScree
                 spacing: 14,
                 runSpacing: 6,
                 children: [
-                  _buildMiniStatLine('Benar', '$totalCorrect', _emerald),
-                  _buildMiniStatLine('Salah', '$totalWrong', _rose),
-                  _buildMiniStatLine('Di-skip', '$totalSkipped', _slate),
+                  _buildMiniStatLine(AppHelper.translate('correct'), '$totalCorrect', _emerald),
+                  _buildMiniStatLine(AppHelper.translate('wrong'), '$totalWrong', _rose),
+                  _buildMiniStatLine(AppHelper.translate('skipped'), '$totalSkipped', _slate),
                 ],
               ),
             ],
@@ -450,17 +450,17 @@ class _QuizQuestionStatisticScreenState extends State<QuizQuestionStatisticScree
     final safeMax = math.max(1, totalQuestions);
     final items = [
       {
-        'label': 'Mudah (≥75%)',
+        'label': AppHelper.translate('easy_gte_75'),
         'count': easyCount,
         'color': _emerald,
       },
       {
-        'label': 'Sedang (45–74%)',
+        'label': AppHelper.translate('medium_45_74'),
         'count': mediumCount,
         'color': _amber,
       },
       {
-        'label': 'Sulit (<45%)',
+        'label': AppHelper.translate('hard_lt_45'),
         'count': hardCount,
         'color': _rose,
       },
@@ -470,7 +470,7 @@ class _QuizQuestionStatisticScreenState extends State<QuizQuestionStatisticScree
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Komposisi Kesulitan Butir Soal',
+          AppHelper.translate('question_difficulty_composition'),
           style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w600,
@@ -508,7 +508,7 @@ class _QuizQuestionStatisticScreenState extends State<QuizQuestionStatisticScree
                 SizedBox(
                   width: 44,
                   child: Text(
-                    '$cnt soal',
+                    '$cnt ${AppHelper.translate('questions_unit')}',
                     textAlign: TextAlign.right,
                     style: TextStyle(
                       fontSize: 10.5,
@@ -566,9 +566,9 @@ class _QuizQuestionStatisticScreenState extends State<QuizQuestionStatisticScree
 
     final cards = [
       _buildHighlightCard(
-        title: 'Paling Banyak Dijawab Benar',
+        title: AppHelper.translate('most_answered_correctly'),
         questionPreview: topCorrect.previewSnippet,
-        metricText: '${topCorrect.correctCount}/${topCorrect.totalAttempts} benar (${topCorrect.correctRate.toStringAsFixed(0)}%)',
+        metricText: '${topCorrect.correctCount}/${topCorrect.totalAttempts} ${AppHelper.translate('correct').toLowerCase()} (${topCorrect.correctRate.toStringAsFixed(0)}%)',
         icon: Remix.checkbox_circle_line,
         color: _emerald,
         isSelected: _selectedFilter == QuestionStatFilter.mostCorrect,
@@ -577,9 +577,9 @@ class _QuizQuestionStatisticScreenState extends State<QuizQuestionStatisticScree
         }),
       ),
       _buildHighlightCard(
-        title: 'Paling Banyak Dijawab Salah',
+        title: AppHelper.translate('most_answered_wrongly'),
         questionPreview: topWrong.previewSnippet,
-        metricText: '${topWrong.wrongCount + topWrong.partialCount}/${topWrong.totalAttempts} salah (${topWrong.wrongRate.toStringAsFixed(0)}%)',
+        metricText: '${topWrong.wrongCount + topWrong.partialCount}/${topWrong.totalAttempts} ${AppHelper.translate('wrong').toLowerCase()} (${topWrong.wrongRate.toStringAsFixed(0)}%)',
         icon: Remix.close_circle_line,
         color: _rose,
         isSelected: _selectedFilter == QuestionStatFilter.mostWrong,
@@ -588,9 +588,9 @@ class _QuizQuestionStatisticScreenState extends State<QuizQuestionStatisticScree
         }),
       ),
       _buildHighlightCard(
-        title: 'Paling Banyak Di-skip / Kosong',
+        title: AppHelper.translate('most_skipped_or_blank'),
         questionPreview: topSkipped.previewSnippet,
-        metricText: '${topSkipped.skippedCount}/${topSkipped.totalAttempts} kosong (${topSkipped.skippedRate.toStringAsFixed(0)}%)',
+        metricText: '${topSkipped.skippedCount}/${topSkipped.totalAttempts} ${AppHelper.translate('skipped').toLowerCase()} (${topSkipped.skippedRate.toStringAsFixed(0)}%)',
         icon: Remix.skip_forward_line,
         color: _amber,
         isSelected: _selectedFilter == QuestionStatFilter.mostSkipped,
@@ -704,10 +704,10 @@ class _QuizQuestionStatisticScreenState extends State<QuizQuestionStatisticScree
   // ── 3. FILTER CHIPS & SEARCH BAR ──────────────────────────────────────────
   Widget _buildFilterAndSearchBar(int totalQuestions) {
     final filters = [
-      {'val': QuestionStatFilter.all, 'label': 'Semua Soal ($totalQuestions)'},
-      {'val': QuestionStatFilter.mostCorrect, 'label': 'Terbanyak Benar'},
-      {'val': QuestionStatFilter.mostWrong, 'label': 'Terbanyak Salah'},
-      {'val': QuestionStatFilter.mostSkipped, 'label': 'Terbanyak Di-skip'},
+      {'val': QuestionStatFilter.all, 'label': '${AppHelper.translate('all_questions')} ($totalQuestions)'},
+      {'val': QuestionStatFilter.mostCorrect, 'label': AppHelper.translate('most_correct')},
+      {'val': QuestionStatFilter.mostWrong, 'label': AppHelper.translate('most_wrong')},
+      {'val': QuestionStatFilter.mostSkipped, 'label': AppHelper.translate('most_skipped')},
     ];
 
     return Column(
@@ -719,7 +719,7 @@ class _QuizQuestionStatisticScreenState extends State<QuizQuestionStatisticScree
             onChanged: (v) => setState(() => _searchQuery = v),
             style: TextStyle(fontSize: 12, color: _textMain),
             decoration: InputDecoration(
-              hintText: 'Cari teks pertanyaan atau opsi jawaban...',
+              hintText: AppHelper.translate('search_question_or_option_hint'),
               hintStyle: TextStyle(fontSize: 12, color: _textSub),
               prefixIcon: Icon(Remix.search_line, size: 15, color: _textSub),
               filled: true,
@@ -845,7 +845,7 @@ class _QuizQuestionStatisticScreenState extends State<QuizQuestionStatisticScree
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        '$qTypeLabel  •  ${stat.maxMark.toStringAsFixed(0)} Poin  •  Muncul ${stat.totalAttempts}x',
+                        '$qTypeLabel  •  ${stat.maxMark.toStringAsFixed(0)} ${AppHelper.translate('points')}  •  ${AppHelper.translate('appeared')} ${stat.totalAttempts}x',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -898,15 +898,15 @@ class _QuizQuestionStatisticScreenState extends State<QuizQuestionStatisticScree
                   runSpacing: 4,
                   children: [
                     _buildSimpleStatText(
-                      'Benar ${stat.correctCount} (${stat.correctRate.toStringAsFixed(0)}%)',
+                      '${AppHelper.translate('correct')} ${stat.correctCount} (${stat.correctRate.toStringAsFixed(0)}%)',
                       _emerald,
                     ),
                     _buildSimpleStatText(
-                      'Salah ${stat.wrongCount + stat.partialCount} (${stat.wrongRate.toStringAsFixed(0)}%)',
+                      '${AppHelper.translate('wrong')} ${stat.wrongCount + stat.partialCount} (${stat.wrongRate.toStringAsFixed(0)}%)',
                       _rose,
                     ),
                     _buildSimpleStatText(
-                      'Skip ${stat.skippedCount} (${stat.skippedRate.toStringAsFixed(0)}%)',
+                      '${AppHelper.translate('skipped')} ${stat.skippedCount} (${stat.skippedRate.toStringAsFixed(0)}%)',
                       _textSub,
                     ),
                   ],
@@ -1177,7 +1177,7 @@ class _QuizQuestionStatisticScreenState extends State<QuizQuestionStatisticScree
             Icon(Remix.questionnaire_line, size: 42, color: _textSub),
             const SizedBox(height: 10),
             Text(
-              'Belum Ada Data Butir Soal',
+              AppHelper.translate('no_question_item_data_yet'),
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
@@ -1186,7 +1186,7 @@ class _QuizQuestionStatisticScreenState extends State<QuizQuestionStatisticScree
             ),
             const SizedBox(height: 4),
             Text(
-              'Statistik soal akan otomatis muncul setelah siswa mengerjakan kuis.',
+              AppHelper.translate('quiz_question_statistics_will_appear_desc'),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12, color: _textSub),
             ),

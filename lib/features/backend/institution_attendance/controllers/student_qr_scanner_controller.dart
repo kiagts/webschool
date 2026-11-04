@@ -104,6 +104,34 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
   String? selectedSessionTitle;
   bool selectedSessionRequireCheckOut = true;
 
+  /// Daftar nilai override status eksplisit dari Dynamic QR Officer.
+  /// Nilai seperti 'auto', 'none', 'default', 'null', atau string kosong
+  /// BUKAN override dan wajib divalidasi penuh berdasarkan jam jadwal & toleransi.
+  static const Set<String> _explicitOverrideStatuses = {
+    'present',
+    'on_time',
+    'ontime',
+    'late',
+    'early',
+    'late_checkout',
+    'overtime',
+  };
+
+  static const Set<String> _nonEventTokens = {
+    'auto',
+    'none',
+    'default',
+    'null',
+    'daily',
+    'present',
+    'on_time',
+    'ontime',
+    'late',
+    'early',
+    'late_checkout',
+    'overtime',
+  };
+
   int get _schoolGmtOffset => settingController.schoolSetting.value?.gmtOffset ?? 7;
   DateTime get _trueNowUtc => DateTime.now().toUtc().add(_timeOffset);
   DateTime get _trueSchoolTime {
@@ -231,12 +259,12 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
                     const SizedBox(height: 18),
                     SizedBox(
                       width: double.infinity,
-                      height: 38,
                       child: ElevatedButton(
                         style: ElevatedButton.styleFrom(
                           backgroundColor: color.withOpacity(0.12),
                           foregroundColor: color,
                           elevation: 0,
+                          padding: EdgeInsets.symmetric(vertical: 8),
                           shadowColor: Colors.transparent,
                           surfaceTintColor: Colors.transparent,
                           shape: RoundedRectangleBorder(
@@ -396,23 +424,23 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
           rules = rulesSnap.exists ? InstitutionAttendanceModel.fromFirestore(rulesSnap) : null;
         }
 
-        final effectiveStudentRule = rules?.getStudentRuleForClasses(
-          myStudentClassIds,
-        );
-        final rule = effectiveStudentRule?.getRuleForDate(now);
+        final effectiveStudentRule = rules?.getStudentRuleForClasses(myStudentClassIds) ?? AttendanceRule.fromMap(const {});
+        final rule = effectiveStudentRule.getRuleForDate(now);
 
         DateTime startTime = _parseTime(now, rule?.startTime ?? '07:00');
         DateTime endTime = _parseTime(now, rule?.endTime ?? '15:00');
 
         if (applySpecial && specialCase?.startAt != null) {
-          startTime = specialCase!.startAt!.toDate();
+          final st = specialCase!.startAt!.toDate();
+          startTime = DateTime(now.year, now.month, now.day, st.hour, st.minute);
         }
         if (applySpecial && specialCase?.endAt != null) {
-          endTime = specialCase!.endAt!.toDate();
+          final et = specialCase!.endAt!.toDate();
+          endTime = DateTime(now.year, now.month, now.day, et.hour, et.minute);
         }
 
-        int inEarly = applySpecial ? (specialCase?.checkInEarlyTolerance ?? effectiveStudentRule?.checkInEarlyTolerance ?? 60) : (effectiveStudentRule?.checkInEarlyTolerance ?? 60);
-        int outLate = applySpecial ? (specialCase?.checkOutLateTolerance ?? effectiveStudentRule?.checkOutLateTolerance ?? 120) : (effectiveStudentRule?.checkOutLateTolerance ?? 120);
+        int inEarly = applySpecial ? (specialCase?.checkInEarlyTolerance ?? effectiveStudentRule.checkInEarlyTolerance) : effectiveStudentRule.checkInEarlyTolerance;
+        int outLate = applySpecial ? (specialCase?.checkOutLateTolerance ?? effectiveStudentRule.checkOutLateTolerance) : effectiveStudentRule.checkOutLateTolerance;
 
         final inStart = startTime.subtract(Duration(minutes: inEarly));
         final inEnd = startTime;
@@ -489,9 +517,7 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
       final classOverride = rules?.getClassOverrideForClasses(
         myStudentClassIds,
       );
-      final effectiveStudentRule = rules?.getStudentRuleForClasses(
-        myStudentClassIds,
-      );
+      final effectiveStudentRule = rules?.getStudentRuleForClasses(myStudentClassIds) ?? AttendanceRule.fromMap(const {});
 
       if (classOverride != null) {
         scheduleBadge = classOverride.name;
@@ -527,7 +553,7 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
           dailyTitle = validSpecialCase.title ?? AppHelper.translate("daily_attendance_special");
           dailyDesc = validSpecialCase.description ?? 'Jadwal Khusus Berlangsung Hari Ini';
         }
-      } else if (effectiveStudentRule != null) {
+      } else {
         final dayName = DateFormat(
           'EEEE',
           'en_US',
@@ -638,7 +664,7 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
             cOutStatus = rec.checkOutStatus;
           }
 
-          final String eventScheduleBadge = event.isRecurring ? 'Rutin' : (event.isDateRange ? AppHelper.translate('date_range') : AppHelper.translate('one_time_date'));
+          final String eventScheduleBadge = event.isRecurring ? AppHelper.translate('recurring_short') : (event.isDateRange ? AppHelper.translate('date_range') : AppHelper.translate('one_time_date'));
 
           sessions.add(
             AttendanceSessionUI(
@@ -698,6 +724,40 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
   // SCANNING LOGIC (MENDUKUNG FORMAT 2, 3, & 4 PARAMETER DENGAN VALIDASI PENUH)
   // ===========================================================================
 
+  /// Mengekstrak `qrForcedStatus` dan `qrEventId` secara aman dari bagian payload QR:
+  /// - Jika `parts[2]` bernilai `'auto'`, `'none'`, `'default'`, `'null'`, atau kosong,
+  ///   maka `qrForcedStatus` = `null` (WAJIB dievaluasi berdasarkan jadwal & jam).
+  /// - Hanya jika `parts[2]` adalah status eksplisit (`'present'`, `'on_time'`, `'late'`,
+  ///   `'early'`, `'late_checkout'`), barulah `qrForcedStatus` dianggap sebagai override petugas.
+  ({String? forcedStatus, String? eventId}) _parseQrStatusAndEventId(
+    List<String> parts,
+  ) {
+    String? forcedStatus;
+    String? eventId;
+
+    if (parts.length >= 3) {
+      final rawPart2 = parts[2].trim();
+      final lowerPart2 = rawPart2.toLowerCase();
+
+      if (_explicitOverrideStatuses.contains(lowerPart2)) {
+        forcedStatus = lowerPart2;
+      } else if (parts.length == 3 && rawPart2.isNotEmpty && !_nonEventTokens.contains(lowerPart2)) {
+        // Mendukung kemungkinan format 3 parameter: schoolId|timestamp|eventId
+        eventId = rawPart2;
+      }
+    }
+
+    if (parts.length >= 4) {
+      final rawPart3 = parts[3].trim();
+      final lowerPart3 = rawPart3.toLowerCase();
+      if (rawPart3.isNotEmpty && lowerPart3 != 'daily' && lowerPart3 != 'null' && lowerPart3 != 'none' && lowerPart3 != 'auto') {
+        eventId = rawPart3;
+      }
+    }
+
+    return (forcedStatus: forcedStatus, eventId: eventId);
+  }
+
   Future<void> processBarcode(String rawQrCode) async {
     if (isProcessing.value || selectedSessionId == null || selectedMode == null) {
       return;
@@ -738,8 +798,9 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
       final qrSchoolId = parts[0];
       final int qrTimestamp = int.tryParse(parts[1]) ?? 0;
 
-      final String? qrForcedStatus = (parts.length >= 3 && parts[2].trim().isNotEmpty) ? parts[2].trim() : null;
-      final String? qrEventId = (parts.length >= 4 && parts[3].trim().isNotEmpty) ? parts[3].trim() : null;
+      final parsedMeta = _parseQrStatusAndEventId(parts);
+      final String? qrForcedStatus = parsedMeta.forcedStatus;
+      final String? qrEventId = parsedMeta.eventId;
 
       if (qrSchoolId != (dbRefs.schoolId.value ?? 'default')) {
         throw Exception("QR Code milik institusi lain.");
@@ -962,8 +1023,8 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
       referenceDate.year,
       referenceDate.month,
       referenceDate.day,
-      int.parse(parts[0]),
-      int.parse(parts[1]),
+      int.tryParse(parts[0]) ?? 0,
+      parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0,
     );
   }
 
@@ -981,12 +1042,15 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
   }
 
   String _normalizeForcedStatusForMode(String forcedStatus, String mode) {
+    final clean = forcedStatus.trim().toLowerCase();
     if (mode == 'checkin') {
-      if (forcedStatus == 'late') return 'late';
+      if (clean == 'late') return 'late';
       return 'present';
     } else {
-      if (forcedStatus == 'early') return 'early';
-      if (forcedStatus == 'late_checkout') return 'late_checkout';
+      if (clean == 'early') return 'early';
+      if (clean == 'late_checkout' || clean == 'overtime') {
+        return 'late_checkout';
+      }
       return 'present';
     }
   }
@@ -1041,7 +1105,9 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
         throw Exception("Kelas Anda tidak terdaftar pada sesi kegiatan ini.");
       }
 
-      if (qrForcedStatus != null) {
+      // Hanya gunakan qrForcedStatus jika benar-benar di-override oleh petugas (bukan 'auto')
+      // dan sesi mengizinkan officer status override.
+      if (qrForcedStatus != null && _explicitOverrideStatuses.contains(qrForcedStatus.toLowerCase()) && event.allowOfficerStatusOverride) {
         return _normalizeForcedStatusForMode(qrForcedStatus, mode);
       }
 
@@ -1049,12 +1115,22 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
       final end = _parseTime(trueSchoolTimeNow, event.endTime);
 
       if (mode == 'checkin') {
-        int earlyTol = event.checkInEarlyTolerance ?? 15;
-        int lateTol = event.checkInLateTolerance ?? 60;
+        final int earlyTol = event.checkInEarlyTolerance ?? 15;
+        final DateTime openTime = start.subtract(Duration(minutes: earlyTol));
 
-        final openTime = start.subtract(Duration(minutes: earlyTol));
-        final defaultClose = start.add(Duration(minutes: lateTol));
-        final closeTime = (!event.requireCheckOut && end.isAfter(defaultClose)) ? end : defaultClose;
+        // Jika checkInLateTolerance diisi eksplisit pada kegiatan, gunakan batas tersebut.
+        // Jika dikosongkan (null):
+        // - Untuk kegiatan 1x scan (!requireCheckOut), batas akhir check-in adalah jam selesai kegiatan (end).
+        // - Untuk kegiatan 2x scan (requireCheckOut), gunakan toleransi 15 menit (atau maksimal sampai jam selesai).
+        final DateTime closeTime;
+        if (event.checkInLateTolerance != null) {
+          closeTime = start.add(Duration(minutes: event.checkInLateTolerance!));
+        } else if (!event.requireCheckOut) {
+          closeTime = end.isAfter(start) ? end : start.add(const Duration(minutes: 30));
+        } else {
+          final fallbackClose = start.add(const Duration(minutes: 15));
+          closeTime = (end.isAfter(start) && fallbackClose.isAfter(end)) ? end : fallbackClose;
+        }
 
         if (trueSchoolTimeNow.isBefore(openTime)) {
           throw Exception(
@@ -1069,8 +1145,8 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
         if (trueSchoolTimeNow.isAfter(start)) return 'late';
         return 'present';
       } else {
-        int earlyTol = event.checkOutEarlyTolerance ?? 30;
-        int lateTol = event.checkOutLateTolerance ?? 120;
+        final int earlyTol = event.checkOutEarlyTolerance ?? 30;
+        final int lateTol = event.checkOutLateTolerance ?? 60;
 
         final openTime = end.subtract(Duration(minutes: earlyTol));
         final closeTime = end.add(Duration(minutes: lateTol));
@@ -1080,7 +1156,11 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
             "Belum masuk jam absen pulang (Buka pukul ${fmt.format(openTime)}).",
           );
         }
-        if (trueSchoolTimeNow.isAfter(closeTime)) return 'late_checkout';
+        if (trueSchoolTimeNow.isAfter(closeTime)) {
+          throw Exception(
+            "Batas waktu absen pulang telah berakhir (Tutup pukul ${fmt.format(closeTime)}).",
+          );
+        }
         if (trueSchoolTimeNow.isBefore(end)) return 'early';
         return 'present';
       }
@@ -1129,21 +1209,19 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
       }
 
       final rulesSnap = await dbRefs.attendanceRuleRef.get();
-      if (!rulesSnap.exists) {
-        return qrForcedStatus != null ? _normalizeForcedStatusForMode(qrForcedStatus, mode) : 'present';
-      }
-      final rules = InstitutionAttendanceModel.fromFirestore(rulesSnap);
+      final InstitutionAttendanceModel? rules = rulesSnap.exists ? InstitutionAttendanceModel.fromFirestore(rulesSnap) : null;
 
-      final effectiveStudentRule = rules.getStudentRuleForClasses(
-        myStudentClassIds,
-      );
+      // Gunakan aturan kelas/siswa jika ada, atau fallback ke default AttendanceRule
+      // agar validasi jam masuk/pulang tetap berjalan meskipun dokumen rule belum pernah disimpan.
+      final AttendanceRule effectiveStudentRule = rules?.getStudentRuleForClasses(myStudentClassIds) ?? AttendanceRule.fromMap(const {});
       final rule = effectiveStudentRule.getRuleForDate(trueSchoolTimeNow);
 
       if ((rule == null || !rule.isActive) && !applySpecial) {
         throw Exception("Jadwal libur untuk kelas Anda hari ini.");
       }
 
-      if (qrForcedStatus != null) {
+      // Hanya gunakan qrForcedStatus jika benar-benar di-override eksplisit oleh petugas (bukan 'auto')
+      if (qrForcedStatus != null && _explicitOverrideStatuses.contains(qrForcedStatus.toLowerCase())) {
         return _normalizeForcedStatusForMode(qrForcedStatus, mode);
       }
 
@@ -1157,15 +1235,29 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
       );
 
       if (applySpecial && specialCase?.startAt != null) {
-        startTime = specialCase!.startAt!.toDate();
+        final st = specialCase!.startAt!.toDate();
+        startTime = DateTime(
+          trueSchoolTimeNow.year,
+          trueSchoolTimeNow.month,
+          trueSchoolTimeNow.day,
+          st.hour,
+          st.minute,
+        );
       }
       if (applySpecial && specialCase?.endAt != null) {
-        endTime = specialCase!.endAt!.toDate();
+        final et = specialCase!.endAt!.toDate();
+        endTime = DateTime(
+          trueSchoolTimeNow.year,
+          trueSchoolTimeNow.month,
+          trueSchoolTimeNow.day,
+          et.hour,
+          et.minute,
+        );
       }
 
       if (mode == 'checkin') {
-        int earlyTol = applySpecial ? (specialCase!.checkInEarlyTolerance ?? effectiveStudentRule.checkInEarlyTolerance) : effectiveStudentRule.checkInEarlyTolerance;
-        int lateTol = applySpecial ? (specialCase!.checkInLateTolerance ?? effectiveStudentRule.checkInLateTolerance) : effectiveStudentRule.checkInLateTolerance;
+        final int earlyTol = applySpecial ? (specialCase!.checkInEarlyTolerance ?? effectiveStudentRule.checkInEarlyTolerance) : effectiveStudentRule.checkInEarlyTolerance;
+        final int lateTol = applySpecial ? (specialCase!.checkInLateTolerance ?? effectiveStudentRule.checkInLateTolerance) : effectiveStudentRule.checkInLateTolerance;
 
         final openTime = startTime.subtract(Duration(minutes: earlyTol));
         final closeTime = startTime.add(Duration(minutes: lateTol));
@@ -1183,8 +1275,8 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
         if (trueSchoolTimeNow.isAfter(startTime)) return 'late';
         return 'present';
       } else {
-        int earlyTol = applySpecial ? (specialCase!.checkOutEarlyTolerance ?? effectiveStudentRule.checkOutEarlyTolerance) : effectiveStudentRule.checkOutEarlyTolerance;
-        int lateTol = applySpecial ? (specialCase!.checkOutLateTolerance ?? effectiveStudentRule.checkOutLateTolerance) : effectiveStudentRule.checkOutLateTolerance;
+        final int earlyTol = applySpecial ? (specialCase!.checkOutEarlyTolerance ?? effectiveStudentRule.checkOutEarlyTolerance) : effectiveStudentRule.checkOutEarlyTolerance;
+        final int lateTol = applySpecial ? (specialCase!.checkOutLateTolerance ?? effectiveStudentRule.checkOutLateTolerance) : effectiveStudentRule.checkOutLateTolerance;
 
         final openTime = endTime.subtract(Duration(minutes: earlyTol));
         final closeTime = endTime.add(Duration(minutes: lateTol));
@@ -1194,7 +1286,11 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
             "Belum masuk jam absen pulang kelas Anda (Buka pukul ${fmt.format(openTime)}).",
           );
         }
-        if (trueSchoolTimeNow.isAfter(closeTime)) return 'late_checkout';
+        if (trueSchoolTimeNow.isAfter(closeTime)) {
+          throw Exception(
+            "Batas waktu absen pulang kelas Anda telah berakhir (Tutup pukul ${fmt.format(closeTime)}).",
+          );
+        }
         if (trueSchoolTimeNow.isBefore(endTime)) return 'early';
         return 'present';
       }

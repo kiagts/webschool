@@ -1,19 +1,34 @@
+import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
+import 'package:excel/excel.dart' as excel_package;
+import 'package:file_saver/file_saver.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:get/get.dart';
-
-import 'package:skulhub/models/online_exam/online_exam_model.dart';
-import 'package:skulhub/models/user/user_model.dart';
+import 'package:intl/intl.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/models/online_exam/exam_result_model.dart';
+import 'package:skulhub/models/online_exam/online_exam_model.dart';
+import 'package:skulhub/models/question/question_model.dart';
+import 'package:skulhub/models/user/user_model.dart';
+import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
+import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 import '../components/monitor_stats_board.dart';
 import '../components/student_monitor_card.dart';
 import '../components/token_dialog.dart';
 import '../controllers/exam_monitor_controller.dart';
+import 'exam_question_statistic_screen.dart';
 
 class ExamMonitorScreen extends StatefulWidget {
   final String examId;
@@ -25,6 +40,21 @@ class ExamMonitorScreen extends StatefulWidget {
 
 class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
   late ExamMonitorController controller;
+
+  final RxBool _isExportingReport = false.obs;
+  final RxBool _isExportingPdf = false.obs;
+  final RxString _exportStatusMessage = ''.obs;
+
+  bool get _isDark => Theme.of(context).brightness == Brightness.dark;
+  Color get _cardBg => _isDark ? const Color(0xFF1E293B) : Colors.white;
+  Color get _scaffoldBg => _isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
+  Color get _borderColor => _isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+  Color get _textMain => _isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+  Color get _textSub => _isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+
+  Color get _indigo => const Color(0xFF6366F1);
+  Color get _emerald => const Color(0xFF10B981);
+  Color get _amber => const Color(0xFFF59E0B);
 
   @override
   void initState() {
@@ -38,167 +68,603 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
     super.dispose();
   }
 
+  bool get _canViewAnyClassQuestionStats {
+    if (controller.isAdmin) return true;
+    return controller.monitoredClasses.any(
+      (c) => controller.hasAcademicRights(c.id ?? ''),
+    );
+  }
+
+  void _openQuestionStatisticsScreen(
+    BuildContext context, {
+    String? activeClassId,
+  }) {
+    AppRoutes.pushGlobalScreen(
+      child: ExamQuestionStatisticScreen(
+        controller: controller,
+        initialClassId: activeClassId,
+      ),
+    );
+  }
+
+  Future<void> _runReportExport({
+    required bool isPdf,
+    required bool exportAll,
+    required String activeClassId,
+  }) async {
+    if (_isExportingReport.value) return;
+    _isExportingReport.value = true;
+    _isExportingPdf.value = isPdf;
+    _exportStatusMessage.value = isPdf ? AppHelper.translate('compiling_exam_pdf_vector_status') : AppHelper.translate('compiling_exam_excel_modern_status');
+
+    try {
+      await _ExamMonitorReportExporter.exportReport(
+        context: context,
+        controller: controller,
+        isPdf: isPdf,
+        exportAll: exportAll,
+        specificClassId: activeClassId,
+        onProgress: (msg) {
+          if (mounted) _exportStatusMessage.value = msg;
+        },
+      );
+    } finally {
+      if (mounted) {
+        _isExportingReport.value = false;
+        _isExportingPdf.value = false;
+        _exportStatusMessage.value = '';
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Obx(() {
-      if (controller.isLoading.value) return const Scaffold(body: Center(child: LoadingAnimationWidget()));
-      if (controller.errorMessage.value.isNotEmpty) return _buildErrorState(context, controller.errorMessage.value);
+      if (controller.isLoading.value) {
+        return const Scaffold(body: Center(child: LoadingAnimationWidget()));
+      }
+      if (controller.errorMessage.value.isNotEmpty) {
+        return _buildErrorState(context, controller.errorMessage.value);
+      }
 
       final exam = controller.exam.value!;
 
       return DefaultTabController(
         length: controller.monitoredClasses.length,
         child: Scaffold(
-          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+          backgroundColor: _scaffoldBg,
           appBar: _buildModernAppBar(context, exam),
-          body: TabBarView(
-            physics: const NeverScrollableScrollPhysics(),
-            children: controller.monitoredClasses.map((c) => _ClassMonitorTab(classId: c.id ?? '', controller: controller)).toList(),
+          body: Stack(
+            children: [
+              TabBarView(
+                physics: const NeverScrollableScrollPhysics(),
+                children: controller.monitoredClasses
+                    .map(
+                      (c) => _ClassMonitorTab(
+                        classId: c.id ?? '',
+                        controller: controller,
+                        onOpenQuestionStats: () => _openQuestionStatisticsScreen(
+                          context,
+                          activeClassId: c.id ?? '',
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+
+              // Loading Overlay terisolasi dengan Obx (Tidak me-rebuild TabBarView / List Siswa)
+              Obx(() {
+                if (!_isExportingReport.value) return const SizedBox.shrink();
+                final isPdf = _isExportingPdf.value;
+                final msg = _exportStatusMessage.value;
+
+                return Positioned.fill(
+                  child: Container(
+                    color: Colors.black.withOpacity(0.40),
+                    alignment: Alignment.center,
+                    child: Container(
+                      width: 290,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 22,
+                        vertical: 20,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _cardBg,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: _borderColor),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: (isPdf ? _indigo : _emerald).withOpacity(0.10),
+                              shape: BoxShape.circle,
+                            ),
+                            alignment: Alignment.center,
+                            child: const SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: LoadingAnimationWidget(),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                isPdf ? Remix.printer_line : Remix.file_excel_2_line,
+                                size: 15,
+                                color: isPdf ? _indigo : _emerald,
+                              ),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  isPdf
+                                      ? AppHelper.translate(
+                                          'preparing_vector_pdf',
+                                        )
+                                      : AppHelper.translate(
+                                          'preparing_modern_excel',
+                                        ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: _textMain,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            msg.isNotEmpty ? msg : AppHelper.translate('please_wait_a_moment'),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: _textSub,
+                              height: 1.35,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ],
           ),
         ),
       );
     });
   }
 
-  PreferredSizeWidget _buildModernAppBar(BuildContext context, OnlineExamModel exam) {
+  // ── MODERN MINIMALIST APPBAR (BEBAS OVERFLOW DI MOBILE & RAPI DI DESKTOP) ──
+  PreferredSizeWidget _buildModernAppBar(
+    BuildContext context,
+    OnlineExamModel exam,
+  ) {
+    final isDesktop = ResponsiveBuilder.isDesktop(context);
+
     return AppBar(
-      title: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(AppHelper.translate("live_monitor"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-              const SizedBox(width: 8),
-              _buildLiveIndicator(),
-            ],
-          ),
-          const SizedBox(height: 2),
-          Text(
-            exam.title,
-            style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w500),
-          ),
-        ],
-      ),
+      backgroundColor: _cardBg,
       elevation: 0,
-      backgroundColor: Theme.of(context).cardColor,
+      surfaceTintColor: Colors.transparent,
+      titleSpacing: 0,
+      leading: IconButton(
+        icon: Icon(Remix.arrow_left_line, color: _textMain, size: 20),
+        onPressed: () => Navigator.pop(context),
+      ),
+      title: Padding(
+        padding: const EdgeInsets.only(right: 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    AppHelper.translate("live_monitor"),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 15,
+                      color: _textMain,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                _buildLiveIndicator(),
+              ],
+            ),
+            const SizedBox(height: 1.5),
+            Text(
+              exam.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                color: _textSub,
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+          ],
+        ),
+      ),
       actions: [
-        // 1. TOMBOL SHOW TOKEN
-        IconButton(
-          icon: const Icon(Icons.key, size: 20),
-          tooltip: AppHelper.translate("show_exam_token"),
-          onPressed: () => TokenDialog.show(context, exam, controller),
+        // 0. TOMBOL ANALISIS BUTIR SOAL (Khusus Guru Mapel yang Ditugaskan, Admin, & Principal)
+        if (_canViewAnyClassQuestionStats)
+          Builder(
+            builder: (btnCtx) {
+              void handleOpenStats() {
+                final tabController = DefaultTabController.maybeOf(btnCtx);
+                final activeClassId = controller.monitoredClasses.isNotEmpty ? controller.monitoredClasses[tabController?.index ?? 0].id ?? '' : '';
+                _openQuestionStatisticsScreen(
+                  context,
+                  activeClassId: activeClassId,
+                );
+              }
+
+              if (isDesktop) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  child: OutlinedButton.icon(
+                    onPressed: handleOpenStats,
+                    icon: Icon(
+                      Remix.bar_chart_2_line,
+                      size: 15,
+                      color: _textMain,
+                    ),
+                    label: Text(
+                      AppHelper.translate('question_statistics'),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                        color: _textMain,
+                      ),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      side: BorderSide(color: _borderColor),
+                      backgroundColor: _scaffoldBg,
+                      padding: const EdgeInsets.symmetric(horizontal: 11),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                  ),
+                );
+              }
+
+              return Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: _buildMinimalistIconAction(
+                  icon: Remix.bar_chart_2_line,
+                  tooltip: AppHelper.translate('exam_question_item_analysis'),
+                  color: _textMain,
+                  bgColor: _scaffoldBg,
+                  borderColor: _borderColor,
+                  onTap: handleOpenStats,
+                ),
+              );
+            },
+          ),
+
+        if (isDesktop) const SizedBox(width: 6),
+
+        // 1. TOMBOL CETAK PDF VEKTOR / EXPORT EXCEL
+        Builder(
+          builder: (btnCtx) {
+            void handleOpenExport() {
+              if (_isExportingReport.value) return;
+              final tabController = DefaultTabController.maybeOf(btnCtx);
+              final activeClassId = controller.monitoredClasses.isNotEmpty ? controller.monitoredClasses[tabController?.index ?? 0].id ?? '' : '';
+              _showExportAndPrintBottomSheet(context, activeClassId);
+            }
+
+            if (isDesktop) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 9),
+                child: OutlinedButton.icon(
+                  onPressed: handleOpenExport,
+                  icon: Icon(Remix.download_2_line, size: 15, color: _indigo),
+                  label: Text(
+                    AppHelper.translate('pdf_or_excel'),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: _indigo,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    side: BorderSide(color: _indigo.withOpacity(0.35)),
+                    backgroundColor: _indigo.withOpacity(0.06),
+                    padding: const EdgeInsets.symmetric(horizontal: 11),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
+              );
+            }
+
+            return Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: _buildMinimalistIconAction(
+                icon: Remix.download_2_line,
+                tooltip: AppHelper.translate('print_vector_pdf_or_export_excel'),
+                color: _indigo,
+                bgColor: _indigo.withOpacity(0.08),
+                borderColor: _indigo.withOpacity(0.30),
+                onTap: handleOpenExport,
+              ),
+            );
+          },
         ),
 
-        // 2. TOMBOL MORE / POPUP MENU (Export, Resync, Info Staff)
-        Builder(
-          builder: (builderContext) {
-            return PopupMenuButton<String>(
-              icon: const Icon(EvaIcons.moreVerticalOutline, size: 20),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              color: Theme.of(context).cardColor,
-              elevation: 4,
-              offset: const Offset(0, 40),
-              onSelected: (val) {
-                final tabController = DefaultTabController.maybeOf(context);
-                final activeClassId = controller.monitoredClasses.isNotEmpty ? controller.monitoredClasses[tabController?.index ?? 0].id ?? '' : '';
+        if (isDesktop) const SizedBox(width: 6),
 
-                if (val == 'export') {
-                  _showExportDialog(context, activeClassId);
-                } else if (val == 'resync') {
-                  _showBulkResyncConfirmation(context, activeClassId);
-                } else if (val == 'staff_info') {
-                  _showClassStaffInfo(context, controller, activeClassId);
-                }
-              },
-              itemBuilder: (ctx) {
-                final tabController = DefaultTabController.maybeOf(context);
-                final activeClassId = controller.monitoredClasses.isNotEmpty ? controller.monitoredClasses[tabController?.index ?? 0].id ?? '' : '';
+        // 2. TOMBOL SHOW TOKEN
+        Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: _buildMinimalistIconAction(
+            icon: Icons.key,
+            tooltip: AppHelper.translate("show_exam_token"),
+            color: _textMain,
+            bgColor: _scaffoldBg,
+            borderColor: _borderColor,
+            onTap: () => TokenDialog.show(context, exam, controller),
+          ),
+        ),
 
-                return [
-                  PopupMenuItem(
-                    value: 'staff_info',
-                    height: 40,
-                    child: Row(
-                      children: [
-                        const Icon(EvaIcons.peopleOutline, size: 16, color: Color(0xFF8B5CF6)),
-                        const SizedBox(width: 10),
-                        Text(AppHelper.translate("class_staff_info"), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
-                      ],
-                    ),
+        // 3. TOMBOL MORE / POPUP MENU (Statistik Soal, PDF/Excel, Resync, Info Staff)
+        Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: Builder(
+            builder: (builderContext) {
+              return PopupMenuButton<String>(
+                tooltip: AppHelper.translate("manage_exam"),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(color: _borderColor),
+                ),
+                color: _cardBg,
+                elevation: 4,
+                offset: const Offset(0, 42),
+                child: Container(
+                  width: 34,
+                  height: 34,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: _scaffoldBg,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: _borderColor),
                   ),
-                  PopupMenuDivider(height: 1, color: Theme.of(context).dividerColor.withOpacity(0.05)),
-                  PopupMenuItem(
-                    value: 'export',
-                    height: 40,
-                    child: Row(
-                      children: [
-                        Icon(EvaIcons.downloadOutline, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
-                        const SizedBox(width: 10),
-                        Text(AppHelper.translate("export_excel_report"), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
-                      ],
-                    ),
+                  child: Icon(
+                    EvaIcons.moreVerticalOutline,
+                    size: 17,
+                    color: _textMain,
                   ),
+                ),
+                onSelected: (val) {
+                  final tabController = DefaultTabController.maybeOf(builderContext);
+                  final activeClassId = controller.monitoredClasses.isNotEmpty ? controller.monitoredClasses[tabController?.index ?? 0].id ?? '' : '';
 
-                  // TAMPILKAN RESYNC JIKA PUNYA HAK AKADEMIK DI KELAS AKTIF TERSEBUT
-                  if (controller.hasAcademicRights(activeClassId)) ...[
-                    PopupMenuDivider(height: 1, color: Theme.of(context).dividerColor.withOpacity(0.05)),
+                  if (val == 'question_stats') {
+                    _openQuestionStatisticsScreen(
+                      context,
+                      activeClassId: activeClassId,
+                    );
+                  } else if (val == 'export') {
+                    _showExportAndPrintBottomSheet(context, activeClassId);
+                  } else if (val == 'resync') {
+                    _showBulkResyncConfirmation(context, activeClassId);
+                  } else if (val == 'staff_info') {
+                    _showClassStaffInfo(context, controller, activeClassId);
+                  }
+                },
+                itemBuilder: (ctx) {
+                  final tabController = DefaultTabController.maybeOf(builderContext);
+                  final activeClassId = controller.monitoredClasses.isNotEmpty ? controller.monitoredClasses[tabController?.index ?? 0].id ?? '' : '';
+
+                  return [
                     PopupMenuItem(
-                      value: 'resync',
+                      value: 'staff_info',
                       height: 40,
                       child: Row(
                         children: [
-                          const Icon(EvaIcons.syncOutline, size: 16, color: Color(0xFFF59E0B)),
+                          const Icon(
+                            EvaIcons.peopleOutline,
+                            size: 16,
+                            color: Color(0xFF8B5CF6),
+                          ),
                           const SizedBox(width: 10),
                           Text(
-                            AppHelper.translate("resync_class_scores"),
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFF59E0B)),
+                            AppHelper.translate("class_staff_info"),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                         ],
                       ),
                     ),
-                  ],
-                ];
-              },
-            );
-          },
+                    PopupMenuDivider(height: 1, color: _borderColor),
+                    PopupMenuItem(
+                      value: 'export',
+                      height: 40,
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Remix.printer_line,
+                            size: 16,
+                            color: Color(0xFF6366F1),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            AppHelper.translate(
+                              'print_vector_pdf_or_export_excel',
+                            ),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (controller.hasAcademicRights(activeClassId)) ...[
+                      PopupMenuDivider(height: 1, color: _borderColor),
+                      PopupMenuItem(
+                        value: 'question_stats',
+                        height: 40,
+                        child: Row(
+                          children: [
+                            const Icon(
+                              EvaIcons.pieChartOutline,
+                              size: 16,
+                              color: Color(0xFF10B981),
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              AppHelper.translate(
+                                'exam_question_item_analysis',
+                              ),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF10B981),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      PopupMenuDivider(height: 1, color: _borderColor),
+                      PopupMenuItem(
+                        value: 'resync',
+                        height: 40,
+                        child: Row(
+                          children: [
+                            const Icon(
+                              EvaIcons.syncOutline,
+                              size: 16,
+                              color: Color(0xFFF59E0B),
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              AppHelper.translate("resync_class_scores"),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFFF59E0B),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ];
+                },
+              );
+            },
+          ),
         ),
-        const SizedBox(width: 8),
       ],
       bottom: controller.monitoredClasses.length > 1
-          ? TabBar(
-              isScrollable: true,
-              dividerColor: Colors.transparent,
-              tabAlignment: TabAlignment.start,
-              indicatorSize: TabBarIndicatorSize.label,
-              indicatorWeight: 2.5,
-              indicatorColor: Theme.of(context).primaryColor,
-              labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-              unselectedLabelColor: Theme.of(context).disabledColor,
-              tabs: controller.monitoredClasses.map((c) => Tab(text: c.name)).toList(),
+          ? PreferredSize(
+              preferredSize: const Size.fromHeight(44),
+              child: Container(
+                decoration: BoxDecoration(
+                  border: Border(bottom: BorderSide(color: _borderColor)),
+                ),
+                child: TabBar(
+                  isScrollable: true,
+                  dividerColor: Colors.transparent,
+                  tabAlignment: TabAlignment.start,
+                  indicatorSize: TabBarIndicatorSize.label,
+                  indicatorWeight: 2.5,
+                  indicatorColor: _indigo,
+                  labelColor: _indigo,
+                  unselectedLabelColor: _textSub,
+                  labelStyle: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12.5,
+                  ),
+                  unselectedLabelStyle: const TextStyle(
+                    fontWeight: FontWeight.w500,
+                    fontSize: 12.5,
+                  ),
+                  tabs: controller.monitoredClasses.map((c) => Tab(text: c.name)).toList(),
+                ),
+              ),
             )
           : PreferredSize(
               preferredSize: const Size.fromHeight(1),
-              child: Divider(height: 1, color: Theme.of(context).dividerColor.withOpacity(0.05)),
+              child: Container(height: 1, color: _borderColor),
             ),
+    );
+  }
+
+  Widget _buildMinimalistIconAction({
+    required IconData icon,
+    required String tooltip,
+    required Color color,
+    required Color bgColor,
+    required Color borderColor,
+    required VoidCallback onTap,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          width: 34,
+          height: 34,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: bgColor,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: borderColor),
+          ),
+          child: Icon(icon, size: 16, color: color),
+        ),
+      ),
     );
   }
 
   Widget _buildLiveIndicator() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(color: const Color(0xFFEF4444).withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEF4444).withOpacity(0.10),
+        borderRadius: BorderRadius.circular(5),
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 6,
-            height: 6,
-            decoration: const BoxDecoration(color: Color(0xFFEF4444), shape: BoxShape.circle),
+            width: 5,
+            height: 5,
+            decoration: const BoxDecoration(
+              color: Color(0xFFEF4444),
+              shape: BoxShape.circle,
+            ),
           ).animate(onPlay: (c) => c.repeat(reverse: true)).fade(duration: 800.ms),
-          const SizedBox(width: 6),
+          const SizedBox(width: 4),
           Text(
             AppHelper.translate("live"),
-            style: const TextStyle(color: Color(0xFFEF4444), fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 0.5),
+            style: const TextStyle(
+              color: Color(0xFFEF4444),
+              fontSize: 8.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.4,
+            ),
           ),
         ],
       ),
@@ -212,11 +678,19 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(EvaIcons.alertCircleOutline, size: 48, color: const Color(0xFFEF4444).withOpacity(0.5)),
+            Icon(
+              EvaIcons.alertCircleOutline,
+              size: 48,
+              color: const Color(0xFFEF4444).withOpacity(0.5),
+            ),
             const SizedBox(height: 16),
             Text(
               msg,
-              style: const TextStyle(color: Color(0xFFEF4444), fontSize: 14, fontWeight: FontWeight.w500),
+              style: const TextStyle(
+                color: Color(0xFFEF4444),
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ],
         ),
@@ -224,60 +698,361 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
     );
   }
 
-  void _showExportDialog(BuildContext context, String activeClassId) {
-    showDialog(
+  // ── MODERN DESKTOP-CONSTRAINED EXPORT & PRINT BOTTOM SHEET ────────────────
+  void _showExportAndPrintBottomSheet(
+    BuildContext context,
+    String activeClassId,
+  ) {
+    bool exportAllClasses = controller.monitoredClasses.length > 1;
+    final activeClassObj = controller.monitoredClasses.firstWhereOrNull(
+      (c) => c.id == activeClassId,
+    );
+    final String activeClassName = activeClassObj?.name ?? AppHelper.translate('active_class');
+
+    showModalBottomSheet(
       context: context,
-      builder: (ctx) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        backgroundColor: Theme.of(context).cardColor,
+      useRootNavigator: true,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      constraints: const BoxConstraints(maxWidth: 460),
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return Container(
+              constraints: const BoxConstraints(maxWidth: 460),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+              decoration: BoxDecoration(
+                color: _cardBg,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(20),
+                ),
+                border: Border.all(color: _borderColor),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 36,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 14),
+                        decoration: BoxDecoration(
+                          color: _borderColor,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                AppHelper.translate(
+                                  'print_vector_pdf_and_export_excel_title',
+                                ),
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: _textMain,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                AppHelper.translate(
+                                  'exam_export_modal_subtitle',
+                                ),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: _textSub,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.pop(sheetCtx),
+                          icon: Icon(
+                            Remix.close_line,
+                            size: 20,
+                            color: _textSub,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (controller.monitoredClasses.length > 1) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        AppHelper.translate('report_class_scope'),
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                          color: _textSub,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _buildScopePill(
+                              label: '${AppHelper.translate('active_class')} ($activeClassName)',
+                              selected: !exportAllClasses,
+                              onTap: () => setSheetState(
+                                () => exportAllClasses = false,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _buildScopePill(
+                              label: '${AppHelper.translate('all_classes')} (${controller.monitoredClasses.length} ${AppHelper.translate('classroom')})',
+                              selected: exportAllClasses,
+                              onTap: () => setSheetState(
+                                () => exportAllClasses = true,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: 14),
+                    Divider(height: 1, color: _borderColor),
+                    const SizedBox(height: 12),
+                    _buildExportOptionTile(
+                      icon: Remix.printer_line,
+                      color: _indigo,
+                      title: AppHelper.translate(
+                        'print_download_vector_pdf_report',
+                      ),
+                      subtitle: AppHelper.translate('exam_pdf_option_subtitle'),
+                      onTap: () {
+                        Navigator.pop(sheetCtx);
+                        _runReportExport(
+                          isPdf: true,
+                          exportAll: exportAllClasses,
+                          activeClassId: activeClassId,
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    _buildExportOptionTile(
+                      icon: Remix.file_excel_2_line,
+                      color: _emerald,
+                      title: AppHelper.translate(
+                        'export_modern_excel_spreadsheet',
+                      ),
+                      subtitle: AppHelper.translate(
+                        'exam_excel_option_subtitle',
+                      ),
+                      onTap: () {
+                        Navigator.pop(sheetCtx);
+                        _runReportExport(
+                          isPdf: false,
+                          exportAll: exportAllClasses,
+                          activeClassId: activeClassId,
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildScopePill({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(9),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? _indigo.withOpacity(0.10) : _scaffoldBg,
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(
+            color: selected ? _indigo : _borderColor,
+            width: selected ? 1.3 : 1.0,
+          ),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+            color: selected ? _indigo : _textSub,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildExportOptionTile({
+    required IconData icon,
+    required Color color,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(
+          color: _scaffoldBg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: _borderColor),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.10),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, color: color, size: 19),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: _textMain,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      color: _textSub,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Remix.arrow_right_s_line, size: 18, color: _textSub),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── MODERN DESKTOP-CONSTRAINED BULK RESYNC DIALOG ─────────────────────────
+  void _showBulkResyncConfirmation(BuildContext parentContext, String classId) {
+    showDialog(
+      context: parentContext,
+      builder: (dialogContext) => Dialog(
+        constraints: const BoxConstraints(maxWidth: 420),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: _borderColor),
+        ),
+        backgroundColor: _cardBg,
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(22),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(AppHelper.translate("export_to_excel"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-              const SizedBox(height: 12),
-              Text(AppHelper.translate("select_export_scope"), style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6))),
-              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: _amber.withOpacity(0.10),
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: Icon(
+                      EvaIcons.syncOutline,
+                      color: _amber,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      AppHelper.translate("resync_class_scores"),
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: _textMain,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Text(
+                AppHelper.translate("resync_confirmation_desc"),
+                style: TextStyle(
+                  height: 1.45,
+                  fontSize: 12.5,
+                  color: _textSub,
+                ),
+              ),
+              const SizedBox(height: 20),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   TextButton(
-                    onPressed: () => Navigator.pop(ctx),
+                    onPressed: () => Navigator.pop(dialogContext),
                     child: Text(
                       AppHelper.translate("cancel"),
-                      style: TextStyle(color: Theme.of(context).disabledColor, fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                        color: _textSub,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
                   FilledButton(
                     style: FilledButton.styleFrom(
+                      backgroundColor: _amber,
                       elevation: 0,
-                      backgroundColor: Theme.of(context).primaryColor,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                     ),
                     onPressed: () {
-                      Navigator.pop(ctx);
-                      controller.exportToExcel(context, specificClassId: activeClassId);
+                      Navigator.pop(dialogContext);
+                      controller.bulkResyncClassScores(
+                        parentContext,
+                        classId,
+                      );
                     },
-                    child: Text(AppHelper.translate("active_class"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
-                  ),
-                  if (controller.monitoredClasses.length > 1) ...[
-                    const SizedBox(width: 8),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        elevation: 0,
-                        backgroundColor: Colors.green.shade600,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    child: Text(
+                      AppHelper.translate("resync_now"),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
                       ),
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        controller.exportToExcel(context, exportAll: true);
-                      },
-                      child: Text(AppHelper.translate("all_classes"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                     ),
-                  ],
+                  ),
                 ],
               ),
             ],
@@ -287,246 +1062,352 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
     );
   }
 
-  void _showBulkResyncConfirmation(BuildContext parentContext, String classId) {
-    showDialog(
-      context: parentContext,
-      builder: (dialogContext) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        backgroundColor: Theme.of(parentContext).cardColor,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 400),
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(color: const Color(0xFFF59E0B).withOpacity(0.1), shape: BoxShape.circle),
-                      child: const Icon(EvaIcons.syncOutline, color: Color(0xFFF59E0B), size: 24),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(AppHelper.translate("resync_class_scores"), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Text(AppHelper.translate("resync_confirmation_desc"), style: TextStyle(height: 1.5, fontSize: 13, color: Theme.of(parentContext).colorScheme.onSurface.withOpacity(0.8))),
-                const SizedBox(height: 24),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(dialogContext),
-                      child: Text(
-                        AppHelper.translate("cancel"),
-                        style: TextStyle(fontWeight: FontWeight.w600, color: Theme.of(parentContext).disabledColor),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFFF59E0B),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                      onPressed: () {
-                        Navigator.pop(dialogContext);
-                        controller.bulkResyncClassScores(parentContext, classId);
-                      },
-                      child: Text(AppHelper.translate("resync_now"), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  // --- BOTTOM SHEET: INFO PETUGAS KELAS (BATCH FETCHING) ---
-  void _showClassStaffInfo(BuildContext context, ExamMonitorController controller, String classId) {
+  // ── MODERN DESKTOP-CONSTRAINED BOTTOM SHEET: INFO PETUGAS KELAS ───────────
+  void _showClassStaffInfo(
+    BuildContext context,
+    ExamMonitorController controller,
+    String classId,
+  ) {
     final exam = controller.exam.value;
     if (exam == null) return;
 
-    final teacherIds = exam.classTeachers[classId] ?? [];
-    final proctorIds = exam.classProctors[classId] ?? [];
-    final pengawasIds = exam.classPengawas[classId] ?? [];
+    final teacherIds = (exam.classTeachers[classId]?.isNotEmpty ?? false) ? exam.classTeachers[classId]! : exam.teacherIds;
+    final proctorIds = (exam.classProctors[classId]?.isNotEmpty ?? false) ? exam.classProctors[classId]! : exam.proctorIds;
+    final pengawasIds = (exam.classPengawas[classId]?.isNotEmpty ?? false) ? exam.classPengawas[classId]! : exam.pengawasIds;
 
-    // Gabungkan semua ID untuk dipanggil dalam SATU KALI request ke Firebase
-    final List<String> allStaffIds = {...teacherIds, ...proctorIds, ...pengawasIds}.toList();
+    final List<String> allStaffIds = {
+      ...teacherIds,
+      ...proctorIds,
+      ...pengawasIds,
+    }.toList();
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      useRootNavigator: true,
+      backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.8), // Batas tinggi maksimal 80%
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      constraints: const BoxConstraints(maxWidth: 460),
       builder: (sheetContext) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  margin: const EdgeInsets.symmetric(vertical: 16),
-                  decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.2), borderRadius: BorderRadius.circular(10)),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(color: const Color(0xFF8B5CF6).withOpacity(0.08), shape: BoxShape.circle),
-                      child: const Icon(EvaIcons.peopleOutline, color: Color(0xFF8B5CF6), size: 20),
+        return Container(
+          constraints: BoxConstraints(
+            maxWidth: 460,
+            maxHeight: MediaQuery.of(context).size.height * 0.80,
+          ),
+          decoration: BoxDecoration(
+            color: _cardBg,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+            border: Border.all(color: _borderColor),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    margin: const EdgeInsets.symmetric(vertical: 14),
+                    decoration: BoxDecoration(
+                      color: _borderColor,
+                      borderRadius: BorderRadius.circular(10),
                     ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(AppHelper.translate("class_staff_info"), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
-                          Text(AppHelper.translate("staff_list_in_class"), style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12)),
-                        ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(9),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF8B5CF6).withOpacity(0.10),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          EvaIcons.peopleOutline,
+                          color: Color(0xFF8B5CF6),
+                          size: 19,
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              AppHelper.translate("class_staff_info"),
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w600,
+                                color: _textMain,
+                              ),
+                            ),
+                            Text(
+                              AppHelper.translate("staff_list_in_class"),
+                              style: TextStyle(
+                                color: _textSub,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(sheetContext),
+                        icon: Icon(
+                          Remix.close_line,
+                          size: 20,
+                          color: _textSub,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
+                const SizedBox(height: 12),
+                Divider(height: 1, color: _borderColor),
+                Flexible(
+                  child: FutureBuilder<List<UserModel>>(
+                    future: UserService.getUserByListId(allStaffIds),
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const SizedBox(
+                          height: 180,
+                          child: LoadingAnimationWidget(height: 25),
+                        );
+                      }
 
-              // Gunakan FutureBuilder di level atas untuk melakukan Batch Fetching
-              Flexible(
-                child: FutureBuilder<List<UserModel>>(
-                  future: UserService.getUserByListId(allStaffIds),
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const SizedBox(
-                        height: 200,
-                        child: LoadingAnimationWidget(height: 25),
+                      final staffList = snapshot.data ?? [];
+                      final Map<String, UserModel> staffMap = {
+                        for (var staff in staffList)
+                          if (staff.id != null) staff.id!: staff,
+                      };
+
+                      return SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+                        physics: const BouncingScrollPhysics(),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _buildStaffGroupList(
+                              AppHelper.translate("subject_teacher"),
+                              teacherIds,
+                              EvaIcons.bookOpenOutline,
+                              const Color(0xFF3B82F6),
+                              staffMap,
+                            ),
+                            const SizedBox(height: 12),
+                            _buildStaffGroupList(
+                              AppHelper.translate("technical_proctor"),
+                              proctorIds,
+                              EvaIcons.monitorOutline,
+                              const Color(0xFFF59E0B),
+                              staffMap,
+                            ),
+                            const SizedBox(height: 12),
+                            _buildStaffGroupList(
+                              AppHelper.translate("room_supervisor"),
+                              pengawasIds,
+                              EvaIcons.eyeOutline,
+                              const Color(0xFF8B5CF6),
+                              staffMap,
+                            ),
+                          ],
+                        ),
                       );
-                    }
-
-                    // Buat Hash Map agar pencarian nama instan tanpa loop
-                    final staffList = snapshot.data ?? [];
-                    final Map<String, UserModel> staffMap = {
-                      for (var staff in staffList)
-                        if (staff.id != null) staff.id!: staff,
-                    };
-
-                    return SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                      physics: const BouncingScrollPhysics(),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _buildStaffGroupList(AppHelper.translate("subject_teacher"), teacherIds, EvaIcons.bookOpenOutline, const Color(0xFF3B82F6), context, staffMap),
-                          const SizedBox(height: 16),
-                          _buildStaffGroupList(AppHelper.translate("technical_proctor"), proctorIds, EvaIcons.monitorOutline, const Color(0xFFF59E0B), context, staffMap),
-                          const SizedBox(height: 16),
-                          _buildStaffGroupList(AppHelper.translate("room_supervisor"), pengawasIds, EvaIcons.eyeOutline, const Color(0xFF8B5CF6), context, staffMap),
-                          const SizedBox(height: 20),
-                        ],
-                      ),
-                    );
-                  },
+                    },
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
     );
   }
 
-  Widget _buildStaffGroupList(String title, List<String> ids, IconData icon, Color color, BuildContext context, Map<String, UserModel> staffMap) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Icon(icon, size: 16, color: color),
-            const SizedBox(width: 8),
+  Widget _buildStaffGroupList(
+    String title,
+    List<String> ids,
+    IconData icon,
+    Color color,
+    Map<String, UserModel> staffMap,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: _scaffoldBg,
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: _borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 15, color: color),
+              const SizedBox(width: 7),
+              Text(
+                title,
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12,
+                  color: color,
+                ),
+              ),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: color.withOpacity(0.10),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  '${ids.length} ${AppHelper.translate('staff_count_unit')}',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: color,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (ids.isEmpty)
             Text(
-              title,
-              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: color),
-            ),
-            const SizedBox(width: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
-              child: Text(
-                ids.length.toString(),
-                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: color),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        if (ids.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(left: 24, bottom: 8),
-            child: Text(
               AppHelper.translate("no_staff_assigned"),
-              style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor, fontStyle: FontStyle.italic),
-            ),
-          )
-        else
-          // Render nama langsung dari Map yang sudah di-fetch dalam satu tembakan
-          ...ids.map((id) {
-            final name = staffMap[id]?.name ?? AppHelper.translate("unknown_staff", args: [id]);
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 8, left: 24),
-              child: Row(
-                children: [
-                  Container(
-                    width: 4,
-                    height: 4,
-                    decoration: BoxDecoration(color: Theme.of(context).disabledColor.withOpacity(0.5), shape: BoxShape.circle),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(name, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-                  ),
-                ],
+              style: TextStyle(
+                fontSize: 11.5,
+                color: _textSub,
+                fontStyle: FontStyle.italic,
               ),
-            );
-          }),
-      ],
+            )
+          else
+            ...ids.map((id) {
+              final name = staffMap[id]?.name ?? AppHelper.translate("unknown_staff", args: [id]);
+              return Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 5,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: color,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        name,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: _textMain,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+        ],
+      ),
     );
   }
 }
 
-class _ClassMonitorTab extends StatelessWidget {
+class _ClassMonitorTab extends StatefulWidget {
   final String classId;
   final ExamMonitorController controller;
+  final VoidCallback onOpenQuestionStats;
 
-  const _ClassMonitorTab({required this.classId, required this.controller});
+  const _ClassMonitorTab({
+    required this.classId,
+    required this.controller,
+    required this.onOpenQuestionStats,
+  });
+
+  @override
+  State<_ClassMonitorTab> createState() => _ClassMonitorTabState();
+}
+
+class _ExamClassLiveCache {
+  static final Map<String, List<UserModel>> studentsByClass = {};
+  static final Map<String, List<ExamResultModel>> resultsByClass = {};
+}
+
+class _ClassMonitorTabState extends State<_ClassMonitorTab> with AutomaticKeepAliveClientMixin {
+  late Future<List<UserModel>> _studentsFuture;
+  late Stream<List<ExamResultModel>> _resultsStream;
+
+  String get classId => widget.classId;
+  ExamMonitorController get controller => widget.controller;
+  VoidCallback get onOpenQuestionStats => widget.onOpenQuestionStats;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    _studentsFuture = controller.getStudentsForClass(classId).then((list) {
+      _ExamClassLiveCache.studentsByClass[classId] = list;
+      return list;
+    });
+    _resultsStream = controller.streamClassExamResults(classId);
+  }
+
+  @override
+  void didUpdateWidget(covariant _ClassMonitorTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.classId != widget.classId) {
+      _studentsFuture = controller.getStudentsForClass(classId).then((list) {
+        _ExamClassLiveCache.studentsByClass[classId] = list;
+        return list;
+      });
+      _resultsStream = controller.streamClassExamResults(classId);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
+    final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final textSub = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    const indigo = Color(0xFF6366F1);
+
+    final bool hasAcadRights = controller.isAdmin || controller.hasAcademicRights(classId);
+
     return FutureBuilder<List<UserModel>>(
-      future: controller.getStudentsForClass(classId),
+      future: _studentsFuture,
+      initialData: _ExamClassLiveCache.studentsByClass[classId],
       builder: (context, userSnapshot) {
-        if (userSnapshot.connectionState == ConnectionState.waiting) return const Center(child: LoadingAnimationWidget());
-        final students = userSnapshot.data ?? [];
+        final cachedStudents = _ExamClassLiveCache.studentsByClass[classId];
+        if (userSnapshot.connectionState == ConnectionState.waiting && !userSnapshot.hasData && cachedStudents == null) {
+          return const Center(child: LoadingAnimationWidget());
+        }
+        final students = userSnapshot.data ?? cachedStudents ?? [];
+        if (students.isNotEmpty) {
+          _ExamClassLiveCache.studentsByClass[classId] = students;
+        }
         if (students.isEmpty) return _buildEmptyState(context);
 
         return StreamBuilder<List<ExamResultModel>>(
-          stream: controller.streamClassExamResults(classId),
+          stream: _resultsStream,
+          initialData: _ExamClassLiveCache.resultsByClass[classId],
           builder: (context, resultSnapshot) {
-            final liveResults = resultSnapshot.data ?? [];
-            final resultByStudentMap = {for (var result in liveResults) result.studentId: result};
+            final liveResults = resultSnapshot.data ?? _ExamClassLiveCache.resultsByClass[classId] ?? [];
+            if (resultSnapshot.hasData) {
+              _ExamClassLiveCache.resultsByClass[classId] = liveResults;
+            }
+            final resultByStudentMap = {
+              for (var result in liveResults) result.studentId: result,
+            };
 
             int total = students.length;
             int submitted = 0, working = 0, pending = 0, issues = 0;
@@ -551,10 +1432,18 @@ class _ClassMonitorTab extends StatelessWidget {
               final filteredStudents = students.where((student) {
                 final liveData = resultByStudentMap[student.id];
                 if (activeFilter == 'Total') return true;
-                if (activeFilter == 'Working') return liveData != null && liveData.status == ExamResultStatus.working && !liveData.isPaused;
-                if (activeFilter == 'Submitted') return liveData != null && (liveData.status == ExamResultStatus.submitted || liveData.status == ExamResultStatus.auto_submitted);
-                if (activeFilter == 'Pending') return liveData == null || liveData.status == ExamResultStatus.pending;
-                if (activeFilter == 'Issues') return liveData != null && (liveData.isPaused || liveData.status == ExamResultStatus.paused || liveData.status == ExamResultStatus.disconnected || liveData.status == ExamResultStatus.suspended);
+                if (activeFilter == 'Working') {
+                  return liveData != null && liveData.status == ExamResultStatus.working && !liveData.isPaused;
+                }
+                if (activeFilter == 'Submitted') {
+                  return liveData != null && (liveData.status == ExamResultStatus.submitted || liveData.status == ExamResultStatus.auto_submitted);
+                }
+                if (activeFilter == 'Pending') {
+                  return liveData == null || liveData.status == ExamResultStatus.pending;
+                }
+                if (activeFilter == 'Issues') {
+                  return liveData != null && (liveData.isPaused || liveData.status == ExamResultStatus.paused || liveData.status == ExamResultStatus.disconnected || liveData.status == ExamResultStatus.suspended);
+                }
                 return true;
               }).toList();
 
@@ -566,34 +1455,110 @@ class _ClassMonitorTab extends StatelessWidget {
                     slivers: [
                       SliverToBoxAdapter(
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                          child: MonitorStatsBoard(
-                            activeFilter: activeFilter,
-                            total: total,
-                            submitted: submitted,
-                            working: working,
-                            pending: pending,
-                            issues: issues,
-                            onFilterChanged: controller.setFilter,
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                          child: Column(
+                            children: [
+                              MonitorStatsBoard(
+                                activeFilter: activeFilter,
+                                total: total,
+                                submitted: submitted,
+                                working: working,
+                                pending: pending,
+                                issues: issues,
+                                onFilterChanged: controller.setFilter,
+                              ),
+                              if (hasAcadRights) ...[
+                                const SizedBox(height: 10),
+                                InkWell(
+                                  onTap: onOpenQuestionStats,
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 10,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: cardBg,
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(color: borderColor),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        const Icon(
+                                          Remix.bar_chart_grouped_line,
+                                          size: 15,
+                                          color: indigo,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            AppHelper.translate(
+                                              'exam_question_item_analysis',
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w500,
+                                              color: textSub,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          AppHelper.translate(
+                                            'question_statistics',
+                                          ),
+                                          style: const TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: indigo,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 2),
+                                        const Icon(
+                                          Remix.arrow_right_s_line,
+                                          size: 15,
+                                          color: indigo,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                         ),
                       ),
                       SliverPadding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
                         sliver: filteredStudents.isEmpty
                             ? SliverToBoxAdapter(
                                 child: Center(
                                   child: Padding(
                                     padding: const EdgeInsets.all(40),
-                                    child: Text(AppHelper.translate("empty_data"), style: TextStyle(color: Theme.of(context).disabledColor)),
+                                    child: Text(
+                                      AppHelper.translate("empty_data"),
+                                      style: TextStyle(
+                                        color: Theme.of(context).disabledColor,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               )
                             : SliverList(
                                 delegate: SliverChildBuilderDelegate(
                                   (context, index) => Padding(
-                                    padding: const EdgeInsets.only(bottom: 12),
-                                    child: StudentMonitorCard(student: filteredStudents[index], liveData: resultByStudentMap[filteredStudents[index].id], controller: controller, classId: classId),
+                                    padding: const EdgeInsets.only(bottom: 10),
+                                    child: StudentMonitorCard(
+                                      student: filteredStudents[index],
+                                      liveData: resultByStudentMap[filteredStudents[index].id],
+                                      controller: controller,
+                                      classId: classId,
+                                    ),
                                   ),
                                   childCount: filteredStudents.length,
                                 ),
@@ -616,14 +1581,2440 @@ class _ClassMonitorTab extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(EvaIcons.peopleOutline, size: 42, color: Theme.of(context).disabledColor.withOpacity(0.5)),
+          Icon(
+            EvaIcons.peopleOutline,
+            size: 42,
+            color: Theme.of(context).disabledColor.withOpacity(0.5),
+          ),
           const SizedBox(height: 12),
           Text(
             AppHelper.translate("no_students_in_class"),
-            style: TextStyle(color: Theme.of(context).disabledColor, fontWeight: FontWeight.w500, fontSize: 13),
+            style: TextStyle(
+              color: Theme.of(context).disabledColor,
+              fontWeight: FontWeight.w500,
+              fontSize: 13,
+            ),
           ),
         ],
       ),
     );
+  }
+}
+
+// =============================================================================
+// DATA MODELS & ENGINE UNTUK EXPORT EXCEL MODERN + CETAK PDF VEKTOR EXAM MONITOR
+// =============================================================================
+class _ExamClassReportBundle {
+  final String classId;
+  final String className;
+  final String scheduleLabel;
+  final String teacherNames;
+  final String proctorNames;
+  final String pengawasNames;
+  final List<UserModel> students;
+  final Map<String, ExamResultModel> resultByStudentId;
+
+  final int totalStudents;
+  final int submittedCount;
+  final int passedCount;
+  final int failedCount;
+  final int workingCount;
+  final int issueCount;
+  final int pendingCount;
+  final int totalFlags;
+  final double avgScore;
+  final double passRate;
+
+  _ExamClassReportBundle({
+    required this.classId,
+    required this.className,
+    required this.scheduleLabel,
+    required this.teacherNames,
+    required this.proctorNames,
+    required this.pengawasNames,
+    required this.students,
+    required this.resultByStudentId,
+    required this.totalStudents,
+    required this.submittedCount,
+    required this.passedCount,
+    required this.failedCount,
+    required this.workingCount,
+    required this.issueCount,
+    required this.pendingCount,
+    required this.totalFlags,
+    required this.avgScore,
+    required this.passRate,
+  });
+}
+
+class _ExamQuestionAggregate {
+  final int number;
+  final String questionId;
+  final String questionPreview;
+  final double maxMark;
+  final int attempts;
+  final int correct;
+  final int partial;
+  final int wrong;
+  final int skipped;
+
+  _ExamQuestionAggregate({
+    required this.number,
+    required this.questionId,
+    required this.questionPreview,
+    required this.maxMark,
+    required this.attempts,
+    required this.correct,
+    required this.partial,
+    required this.wrong,
+    required this.skipped,
+  });
+
+  double get correctRate => attempts > 0 ? (correct / attempts) * 100.0 : 0.0;
+  double get wrongRate => attempts > 0 ? ((wrong + partial) / attempts) * 100.0 : 0.0;
+  double get skippedRate => attempts > 0 ? (skipped / attempts) * 100.0 : 0.0;
+
+  String get difficultyLabel {
+    if (attempts == 0) return AppHelper.translate('unanswered');
+    if (correctRate >= 75.0) return AppHelper.translate('easy');
+    if (correctRate >= 45.0) return AppHelper.translate('medium');
+    return AppHelper.translate('hard');
+  }
+}
+
+class _ExamMonitorReportExporter {
+  static String _buildUnicodeBar(double percent, {int width = 10}) {
+    final clamped = percent.clamp(0.0, 100.0);
+    final filled = ((clamped / 100.0) * width).round().clamp(0, width);
+    final empty = width - filled;
+    return '${'█' * filled}${'░' * empty} ${clamped.toStringAsFixed(1)}%';
+  }
+
+  static Future<void> exportReport({
+    required BuildContext context,
+    required ExamMonitorController controller,
+    required bool isPdf,
+    required bool exportAll,
+    required String specificClassId,
+    required void Function(String msg) onProgress,
+  }) async {
+    final exam = controller.exam.value;
+    if (exam == null) return;
+
+    final targetClasses = exportAll ? controller.monitoredClasses.toList() : controller.monitoredClasses.where((c) => c.id == specificClassId).toList();
+
+    if (targetClasses.isEmpty) {
+      if (context.mounted) {
+        AppSnackbar.warning(
+          context,
+          AppHelper.translate('no_classes_to_export'),
+        );
+      }
+      return;
+    }
+
+    onProgress(AppHelper.translate('loading_exam_staff_list'));
+    final Set<String> allStaffIds = {
+      ...exam.teacherIds,
+      ...exam.proctorIds,
+      ...exam.pengawasIds,
+    };
+    for (final list in exam.classTeachers.values) {
+      allStaffIds.addAll(list);
+    }
+    for (final list in exam.classProctors.values) {
+      allStaffIds.addAll(list);
+    }
+    for (final list in exam.classPengawas.values) {
+      allStaffIds.addAll(list);
+    }
+
+    Map<String, UserModel> staffMap = {};
+    if (allStaffIds.isNotEmpty) {
+      try {
+        final users = await UserService.getUserByListId(allStaffIds.toList());
+        staffMap = {
+          for (final u in users)
+            if (u.id != null) u.id!: u,
+        };
+      } catch (_) {}
+    }
+
+    String resolveNames(List<String> ids) {
+      if (ids.isEmpty) return '-';
+      final names = ids.map((id) => staffMap[id]?.name ?? id).where((s) => s.trim().isNotEmpty).toList();
+      return names.isEmpty ? '-' : names.join(', ');
+    }
+
+    final List<_ExamClassReportBundle> bundles = [];
+    final List<ExamResultModel> allCollectedResults = [];
+
+    for (final cls in targetClasses) {
+      final String cid = cls.id ?? '';
+      final String cname = cls.name ?? AppHelper.translate('classroom');
+      onProgress(
+        '${AppHelper.translate('fetching_class_participants_and_results')} $cname...',
+      );
+
+      final List<UserModel> students = List<UserModel>.from(
+        _ExamClassLiveCache.studentsByClass[cid] ?? await controller.getStudentsForClass(cid),
+      );
+      students.sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));
+
+      List<ExamResultModel> liveResults = _ExamClassLiveCache.resultsByClass[cid] ?? [];
+      if (liveResults.isEmpty) {
+        try {
+          liveResults = await controller.streamClassExamResults(cid).first.timeout(const Duration(seconds: 6));
+        } catch (_) {}
+      }
+
+      final Map<String, ExamResultModel> resMap = {
+        for (final r in liveResults) r.studentId: r,
+      };
+      allCollectedResults.addAll(liveResults);
+
+      final tIds = (exam.classTeachers[cid]?.isNotEmpty ?? false) ? exam.classTeachers[cid]! : exam.teacherIds;
+      final pIds = (exam.classProctors[cid]?.isNotEmpty ?? false) ? exam.classProctors[cid]! : exam.proctorIds;
+      final wIds = (exam.classPengawas[cid]?.isNotEmpty ?? false) ? exam.classPengawas[cid]! : exam.pengawasIds;
+
+      final sched = exam.classSchedules[cid];
+      final String schedStr = sched != null ? '${DateFormat('dd MMM yyyy, HH:mm').format(sched.start)} - ${DateFormat('HH:mm').format(sched.end)}' : '-';
+
+      int sub = 0, pass = 0, fail = 0, work = 0, issue = 0, pend = 0, flags = 0;
+      double sumScore = 0.0;
+
+      for (final st in students) {
+        final r = resMap[st.id];
+        if (r == null || r.status == ExamResultStatus.pending) {
+          pend++;
+          continue;
+        }
+        flags += r.suspiciousAttempts + r.aiSuspiciousAttempts + r.violationLogs.length;
+
+        if (r.status == ExamResultStatus.submitted || r.status == ExamResultStatus.auto_submitted) {
+          sub++;
+          sumScore += r.markPercentage;
+          final bool isPassed = r.passingStatus == ExamPassingStatus.passed || r.markPercentage >= exam.passingGrade;
+          if (isPassed) {
+            pass++;
+          } else {
+            fail++;
+          }
+        } else if (r.isPaused || r.status == ExamResultStatus.paused || r.status == ExamResultStatus.disconnected || r.status == ExamResultStatus.suspended) {
+          issue++;
+        } else {
+          work++;
+        }
+      }
+
+      final double avg = sub > 0 ? sumScore / sub : 0.0;
+      final double pRate = sub > 0 ? (pass / sub) * 100.0 : 0.0;
+
+      bundles.add(
+        _ExamClassReportBundle(
+          classId: cid,
+          className: cname,
+          scheduleLabel: schedStr,
+          teacherNames: resolveNames(tIds),
+          proctorNames: resolveNames(pIds),
+          pengawasNames: resolveNames(wIds),
+          students: students,
+          resultByStudentId: resMap,
+          totalStudents: students.length,
+          submittedCount: sub,
+          passedCount: pass,
+          failedCount: fail,
+          workingCount: work,
+          issueCount: issue,
+          pendingCount: pend,
+          totalFlags: flags,
+          avgScore: avg,
+          passRate: pRate,
+        ),
+      );
+    }
+
+    final questionAggs = await _computeQuestionAggregates(exam, allCollectedResults);
+
+    final String scopeSlug = exportAll ? 'Semua_Kelas' : bundles.first.className.replaceAll(RegExp(r'[^a-zA-Z0-9_\-]'), '_');
+    final String examSlug = exam.title.replaceAll(RegExp(r'[^a-zA-Z0-9_\-]'), '_');
+    final String dateSlug = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
+
+    if (isPdf) {
+      onProgress(AppHelper.translate('rendering_vector_pages_to_pdf'));
+      await Future.delayed(const Duration(milliseconds: 50));
+
+      final pdfBytes = _PureDartExamMonitorPdfBuilder(
+        exam: exam,
+        bundles: bundles,
+        questionAggs: questionAggs,
+      ).buildPdfBytes();
+
+      final fileName = 'Laporan_Ujian_PDF_${examSlug}_${scopeSlug}_$dateSlug';
+      if (kIsWeb) {
+        await FileSaver.instance.saveFile(
+          name: fileName,
+          bytes: pdfBytes,
+          fileExtension: 'pdf',
+          mimeType: MimeType.pdf,
+        );
+      } else {
+        await FileSaver.instance.saveAs(
+          name: fileName,
+          bytes: pdfBytes,
+          fileExtension: 'pdf',
+          mimeType: MimeType.pdf,
+        );
+      }
+      if (context.mounted) {
+        AppSnackbar.success(
+          context,
+          AppHelper.translate('exam_vector_pdf_downloaded'),
+        );
+      }
+    } else {
+      onProgress(AppHelper.translate('compiling_modern_excel_sheets'));
+      await Future.delayed(const Duration(milliseconds: 50));
+
+      final excelBytes = _buildModernExcelBytes(
+        exam: exam,
+        bundles: bundles,
+        questionAggs: questionAggs,
+      );
+
+      if (excelBytes != null) {
+        final fileName = 'Laporan_Ujian_Excel_${examSlug}_${scopeSlug}_$dateSlug';
+        if (kIsWeb) {
+          await FileSaver.instance.saveFile(
+            name: fileName,
+            bytes: excelBytes,
+            fileExtension: 'xlsx',
+            mimeType: MimeType.microsoftExcel,
+          );
+        } else {
+          await FileSaver.instance.saveAs(
+            name: fileName,
+            bytes: excelBytes,
+            fileExtension: 'xlsx',
+            mimeType: MimeType.microsoftExcel,
+          );
+        }
+        if (context.mounted) {
+          AppSnackbar.success(
+            context,
+            AppHelper.translate('exam_modern_excel_downloaded'),
+          );
+        }
+      }
+    }
+  }
+
+  static Future<List<_ExamQuestionAggregate>> _computeQuestionAggregates(
+    OnlineExamModel exam,
+    List<ExamResultModel> results,
+  ) async {
+    final List<String> orderedIds = [];
+    final Map<String, QuestionModel> questionMap = {};
+
+    for (final raw in (exam.questions ?? const [])) {
+      if (raw is QuestionModel) {
+        if (raw.id.isNotEmpty) {
+          questionMap[raw.id] = raw;
+          if (!orderedIds.contains(raw.id)) orderedIds.add(raw.id);
+        }
+      } else if (raw is String && raw.trim().isNotEmpty) {
+        final qId = raw.trim();
+        if (!orderedIds.contains(qId)) orderedIds.add(qId);
+      } else if (raw is Map) {
+        final qId = (raw['id'] ?? raw['questionId'] ?? '').toString().trim();
+        if (qId.isNotEmpty && !orderedIds.contains(qId)) orderedIds.add(qId);
+      }
+    }
+
+    for (final r in results) {
+      for (final q in r.questions) {
+        final String qId = q is String ? q : (q is Map ? (q['id'] ?? q['questionId'] ?? '').toString() : '');
+        if (qId.isNotEmpty && !orderedIds.contains(qId)) {
+          orderedIds.add(qId);
+        }
+      }
+      for (final a in r.answers) {
+        if (a.questionId.isNotEmpty && !orderedIds.contains(a.questionId)) {
+          orderedIds.add(a.questionId);
+        }
+      }
+    }
+
+    // Ambil QuestionModel dari Firestore untuk menampilkan teks soal & poin asli
+    final missingIds = orderedIds.where((id) => !questionMap.containsKey(id)).toList();
+    if (missingIds.isNotEmpty) {
+      try {
+        final dbRefs = Get.find<FirestoreReferences>();
+        final fetched = await FirebaseService.getItemsByListId<QuestionModel>(
+          collectionRef: dbRefs.questionRef,
+          listIds: missingIds,
+          fromFirestore: (doc) => QuestionModel.fromFirestore(doc),
+        );
+        for (final q in fetched) {
+          if (q.id.isNotEmpty) {
+            questionMap[q.id] = q;
+          }
+        }
+      } catch (_) {}
+    }
+
+    final submittedResults = results
+        .where(
+          (r) => r.status == ExamResultStatus.submitted || r.status == ExamResultStatus.auto_submitted || r.status == ExamResultStatus.working,
+        )
+        .toList();
+
+    final List<_ExamQuestionAggregate> list = [];
+    for (int i = 0; i < orderedIds.length; i++) {
+      final qId = orderedIds[i];
+      final qModel = questionMap[qId];
+      int att = 0, cor = 0, part = 0, wrg = 0, skp = 0;
+      double maxM = (qModel?.mark ?? 1).toDouble();
+
+      for (final r in submittedResults) {
+        final bool assigned =
+            r.questions.isEmpty ||
+            r.questions.any((item) {
+              if (item is String) return item == qId;
+              if (item is Map) return (item['id'] ?? item['questionId']) == qId;
+              return false;
+            }) ||
+            r.answers.any((a) => a.questionId == qId);
+
+        if (!assigned) continue;
+        att++;
+
+        ExamResultAnswerModel? ans;
+        for (final a in r.answers) {
+          if (a.questionId == qId) {
+            ans = a;
+            break;
+          }
+        }
+        if (ans != null && ans.maxMark > 0) maxM = ans.maxMark;
+
+        final bool answered = ans != null && (ans.mcqAnswer.isNotEmpty || ans.subjectiveAnswer.trim().isNotEmpty || ans.answerFile.trim().isNotEmpty || ans.crosswordAnswer.isNotEmpty);
+
+        if (!answered) {
+          skp++;
+        } else if (ans.isCorrect || (ans.maxMark > 0 && ans.mark >= ans.maxMark)) {
+          cor++;
+        } else if (ans.mark > 0 && ans.mark < ans.maxMark) {
+          part++;
+        } else {
+          wrg++;
+        }
+      }
+
+      final String preview = ExamQuestionStatisticScreen.extractQuestionPlainText(
+        qModel,
+        number: i + 1,
+      );
+
+      list.add(
+        _ExamQuestionAggregate(
+          number: i + 1,
+          questionId: qId,
+          questionPreview: preview,
+          maxMark: maxM,
+          attempts: att,
+          correct: cor,
+          partial: part,
+          wrong: wrg,
+          skipped: skp,
+        ),
+      );
+    }
+    return list;
+  }
+
+  // ── MODERN MULTI-SHEET EXCEL BUILDER WITH GRAPHS & COMPACT STAFF INFO ─────
+  static Uint8List? _buildModernExcelBytes({
+    required OnlineExamModel exam,
+    required List<_ExamClassReportBundle> bundles,
+    required List<_ExamQuestionAggregate> questionAggs,
+  }) {
+    final excel = excel_package.Excel.createExcel();
+    const String sheet1Name = 'Statistik_&_Grafik_Kelas';
+    const String sheet2Name = 'Rekap_Nilai_Per_Kelas';
+    const String sheet3Name = 'Analisis_Butir_Soal';
+
+    final excel_package.Sheet statSheet = excel[sheet1Name];
+    final excel_package.Sheet studentSheet = excel[sheet2Name];
+    final excel_package.Sheet questionSheet = excel[sheet3Name];
+
+    excel.setDefaultSheet(sheet1Name);
+    if (excel.tables.keys.contains('Sheet1')) {
+      excel.delete('Sheet1');
+    }
+
+    final bannerTitleStyle = excel_package.CellStyle(
+      bold: true,
+      fontSize: 13,
+      backgroundColorHex: excel_package.ExcelColor.fromHexString('#1E1B4B'),
+      fontColorHex: excel_package.ExcelColor.white,
+      verticalAlign: excel_package.VerticalAlign.Center,
+    );
+    final subBannerStyle = excel_package.CellStyle(
+      italic: true,
+      fontSize: 9,
+      backgroundColorHex: excel_package.ExcelColor.fromHexString('#EEF2FF'),
+      fontColorHex: excel_package.ExcelColor.fromHexString('#312E81'),
+      verticalAlign: excel_package.VerticalAlign.Center,
+    );
+    final smallStaffInfoStyle = excel_package.CellStyle(
+      fontSize: 9,
+      backgroundColorHex: excel_package.ExcelColor.fromHexString('#F8FAFC'),
+      fontColorHex: excel_package.ExcelColor.fromHexString('#475569'),
+      verticalAlign: excel_package.VerticalAlign.Center,
+    );
+    final headerStyle = excel_package.CellStyle(
+      bold: true,
+      fontSize: 10,
+      horizontalAlign: excel_package.HorizontalAlign.Center,
+      verticalAlign: excel_package.VerticalAlign.Center,
+      backgroundColorHex: excel_package.ExcelColor.fromHexString('#4F46E5'),
+      fontColorHex: excel_package.ExcelColor.white,
+    );
+    final classGroupHeaderStyle = excel_package.CellStyle(
+      bold: true,
+      fontSize: 10,
+      horizontalAlign: excel_package.HorizontalAlign.Left,
+      verticalAlign: excel_package.VerticalAlign.Center,
+      backgroundColorHex: excel_package.ExcelColor.fromHexString('#E0E7FF'),
+      fontColorHex: excel_package.ExcelColor.fromHexString('#1E1B4B'),
+    );
+    final classFooterStyle = excel_package.CellStyle(
+      bold: true,
+      fontSize: 10,
+      horizontalAlign: excel_package.HorizontalAlign.Center,
+      verticalAlign: excel_package.VerticalAlign.Center,
+      backgroundColorHex: excel_package.ExcelColor.fromHexString('#F1F5F9'),
+      fontColorHex: excel_package.ExcelColor.fromHexString('#0F172A'),
+    );
+    final centerStyle = excel_package.CellStyle(
+      fontSize: 10,
+      horizontalAlign: excel_package.HorizontalAlign.Center,
+      verticalAlign: excel_package.VerticalAlign.Center,
+    );
+    final leftStyle = excel_package.CellStyle(
+      fontSize: 10,
+      horizontalAlign: excel_package.HorizontalAlign.Left,
+      verticalAlign: excel_package.VerticalAlign.Center,
+    );
+    final smallStaffCellStyle = excel_package.CellStyle(
+      fontSize: 8,
+      horizontalAlign: excel_package.HorizontalAlign.Left,
+      verticalAlign: excel_package.VerticalAlign.Center,
+      fontColorHex: excel_package.ExcelColor.fromHexString('#334155'),
+    );
+    final greenTextStyle = excel_package.CellStyle(
+      bold: true,
+      fontSize: 10,
+      horizontalAlign: excel_package.HorizontalAlign.Left,
+      verticalAlign: excel_package.VerticalAlign.Center,
+      fontColorHex: excel_package.ExcelColor.fromHexString('#059669'),
+    );
+    final amberTextStyle = excel_package.CellStyle(
+      bold: true,
+      fontSize: 10,
+      horizontalAlign: excel_package.HorizontalAlign.Left,
+      verticalAlign: excel_package.VerticalAlign.Center,
+      fontColorHex: excel_package.ExcelColor.fromHexString('#D97706'),
+    );
+    final redTextStyle = excel_package.CellStyle(
+      bold: true,
+      fontSize: 10,
+      horizontalAlign: excel_package.HorizontalAlign.Left,
+      verticalAlign: excel_package.VerticalAlign.Center,
+      fontColorHex: excel_package.ExcelColor.fromHexString('#E11D48'),
+    );
+
+    final greenBlockCell = excel_package.CellStyle(
+      backgroundColorHex: excel_package.ExcelColor.fromHexString('#10B981'),
+      fontColorHex: excel_package.ExcelColor.white,
+      horizontalAlign: excel_package.HorizontalAlign.Center,
+    );
+    final amberBlockCell = excel_package.CellStyle(
+      backgroundColorHex: excel_package.ExcelColor.fromHexString('#F59E0B'),
+      fontColorHex: excel_package.ExcelColor.white,
+      horizontalAlign: excel_package.HorizontalAlign.Center,
+    );
+    final redBlockCell = excel_package.CellStyle(
+      backgroundColorHex: excel_package.ExcelColor.fromHexString('#F43F5E'),
+      fontColorHex: excel_package.ExcelColor.white,
+      horizontalAlign: excel_package.HorizontalAlign.Center,
+    );
+    final emptyBlockCell = excel_package.CellStyle(
+      backgroundColorHex: excel_package.ExcelColor.fromHexString('#F1F5F9'),
+      horizontalAlign: excel_package.HorizontalAlign.Center,
+    );
+
+    // =========================================================================
+    // SHEET 1: STATISTIK & GRAFIK PER KELAS (+ INFO KECIL GURU, PROKTOR, PENGAWAS)
+    // =========================================================================
+    statSheet.setColumnWidth(0, 5.0);
+    statSheet.setColumnWidth(1, 16.0);
+    statSheet.setColumnWidth(2, 22.0);
+    statSheet.setColumnWidth(3, 20.0);
+    statSheet.setColumnWidth(4, 20.0);
+    for (int c = 5; c <= 13; c++) {
+      statSheet.setColumnWidth(c, 12.5);
+    }
+    statSheet.setColumnWidth(14, 22.0);
+    for (int c = 15; c <= 24; c++) {
+      statSheet.setColumnWidth(c, 4.5);
+    }
+
+    statSheet.cell(excel_package.CellIndex.indexByString("A1")).value = excel_package.TextCellValue(
+      "${AppHelper.translate('online_exam_monitoring_and_result_report')}: ${exam.title.toUpperCase()}",
+    );
+    for (int c = 0; c <= 24; c++) {
+      statSheet
+              .cell(
+                excel_package.CellIndex.indexByColumnRow(
+                  columnIndex: c,
+                  rowIndex: 0,
+                ),
+              )
+              .cellStyle =
+          bannerTitleStyle;
+    }
+
+    statSheet.cell(excel_package.CellIndex.indexByString("A2")).value = excel_package.TextCellValue(
+      "${AppHelper.translate('category_label')}: ${exam.category}  |  ${AppHelper.translate('academic_year_label')}: ${exam.academicYear} (${exam.semester})  |  ${AppHelper.translate('duration_label')}: ${exam.durationMinutes} ${AppHelper.translate('minutes_label')}  |  ${AppHelper.translate('passing_grade_kkm')}: ${exam.passingGrade}  |  ${AppHelper.translate('start_token')}: ${exam.startToken ?? '-'}  |  ${AppHelper.translate('end_token')}: ${exam.endToken ?? '-'}",
+    );
+    for (int c = 0; c <= 24; c++) {
+      statSheet
+              .cell(
+                excel_package.CellIndex.indexByColumnRow(
+                  columnIndex: c,
+                  rowIndex: 1,
+                ),
+              )
+              .cellStyle =
+          subBannerStyle;
+    }
+
+    int sRow = 3;
+    final statHeaders = [
+      'No',
+      AppHelper.translate('classroom'),
+      AppHelper.translate('subject_teacher'),
+      AppHelper.translate('technical_proctor'),
+      AppHelper.translate('room_supervisor'),
+      AppHelper.translate('participants'),
+      AppHelper.translate('finished'),
+      AppHelper.translate('passed'),
+      AppHelper.translate('failed'),
+      AppHelper.translate('working'),
+      AppHelper.translate('issues'),
+      AppHelper.translate('average'),
+      AppHelper.translate('pass_percentage'),
+      AppHelper.translate('total_flags'),
+      AppHelper.translate('average_score_chart'),
+      '10%',
+      '20%',
+      '30%',
+      '40%',
+      '50%',
+      '60%',
+      '70%',
+      '80%',
+      '90%',
+      '100%',
+    ];
+
+    for (int c = 0; c < statHeaders.length; c++) {
+      final cell = statSheet.cell(
+        excel_package.CellIndex.indexByColumnRow(
+          columnIndex: c,
+          rowIndex: sRow,
+        ),
+      );
+      cell.value = excel_package.TextCellValue(statHeaders[c]);
+      cell.cellStyle = headerStyle;
+    }
+    sRow++;
+
+    for (int i = 0; i < bundles.length; i++) {
+      final b = bundles[i];
+      final rowVals = [
+        '${i + 1}',
+        b.className,
+        b.teacherNames,
+        b.proctorNames,
+        b.pengawasNames,
+        '${b.totalStudents}',
+        '${b.submittedCount}',
+        '${b.passedCount}',
+        '${b.failedCount}',
+        '${b.workingCount}',
+        '${b.issueCount}',
+        b.avgScore.toStringAsFixed(1),
+        '${b.passRate.toStringAsFixed(1)}%',
+        '${b.totalFlags}',
+        _buildUnicodeBar(b.avgScore),
+      ];
+
+      for (int c = 0; c < rowVals.length; c++) {
+        final cell = statSheet.cell(
+          excel_package.CellIndex.indexByColumnRow(
+            columnIndex: c,
+            rowIndex: sRow,
+          ),
+        );
+        cell.value = excel_package.TextCellValue(rowVals[c]);
+        if (c >= 2 && c <= 4) {
+          cell.cellStyle = smallStaffCellStyle;
+        } else if (c == 14) {
+          cell.cellStyle = b.avgScore >= exam.passingGrade ? greenTextStyle : (b.avgScore >= 55 ? amberTextStyle : redTextStyle);
+        } else {
+          cell.cellStyle = (c == 1) ? leftStyle : centerStyle;
+        }
+      }
+
+      final int blocks = ((b.avgScore / 10.0).round()).clamp(0, 10);
+      final blockStyle = b.avgScore >= exam.passingGrade ? greenBlockCell : (b.avgScore >= 55 ? amberBlockCell : redBlockCell);
+      for (int k = 0; k < 10; k++) {
+        final bCell = statSheet.cell(
+          excel_package.CellIndex.indexByColumnRow(
+            columnIndex: 15 + k,
+            rowIndex: sRow,
+          ),
+        );
+        bCell.value = excel_package.TextCellValue(k < blocks ? '■' : '');
+        bCell.cellStyle = k < blocks ? blockStyle : emptyBlockCell;
+      }
+      sRow++;
+    }
+
+    // =========================================================================
+    // SHEET 2: REKAP NILAI PER KELAS (+ BARIS KECIL GURU MAPEL, PROKTOR, PENGAWAS)
+    // =========================================================================
+    studentSheet.setColumnWidth(0, 5.0);
+    studentSheet.setColumnWidth(1, 28.0);
+    studentSheet.setColumnWidth(2, 13.0);
+    studentSheet.setColumnWidth(3, 15.0);
+    for (int c = 4; c <= 11; c++) {
+      studentSheet.setColumnWidth(c, 12.5);
+    }
+    studentSheet.setColumnWidth(12, 20.0);
+    studentSheet.setColumnWidth(13, 22.0);
+    for (int c = 14; c <= 23; c++) {
+      studentSheet.setColumnWidth(c, 4.2);
+    }
+
+    studentSheet.cell(excel_package.CellIndex.indexByString("A1")).value = excel_package.TextCellValue(
+      "${AppHelper.translate('student_score_and_activity_recap_per_class')}: ${exam.title.toUpperCase()}",
+    );
+    for (int c = 0; c <= 23; c++) {
+      studentSheet
+              .cell(
+                excel_package.CellIndex.indexByColumnRow(
+                  columnIndex: c,
+                  rowIndex: 0,
+                ),
+              )
+              .cellStyle =
+          bannerTitleStyle;
+    }
+
+    int rRow = 2;
+    final studentHeaders = [
+      'No',
+      AppHelper.translate('participants'),
+      AppHelper.translate('classroom'),
+      AppHelper.translate('exam_status'),
+      AppHelper.translate('answered'),
+      AppHelper.translate('score_points'),
+      AppHelper.translate('final_score'),
+      AppHelper.translate('graduation_status'),
+      AppHelper.translate('time_minutes'),
+      AppHelper.translate('app_flags'),
+      AppHelper.translate('ai_flags'),
+      AppHelper.translate('evidence_logs'),
+      AppHelper.translate('device'),
+      AppHelper.translate('score_chart'),
+      '10%',
+      '20%',
+      '30%',
+      '40%',
+      '50%',
+      '60%',
+      '70%',
+      '80%',
+      '90%',
+      '100%',
+    ];
+
+    for (final b in bundles) {
+      studentSheet
+          .cell(
+            excel_package.CellIndex.indexByColumnRow(
+              columnIndex: 0,
+              rowIndex: rRow,
+            ),
+          )
+          .value = excel_package.TextCellValue(
+        "${AppHelper.translate('classroom').toUpperCase()}: ${b.className} (${b.totalStudents} ${AppHelper.translate('participants')})  |  ${AppHelper.translate('average')}: ${b.avgScore.toStringAsFixed(1)}  |  ${AppHelper.translate('pass_percentage')}: ${b.passRate.toStringAsFixed(1)}%  |  ${AppHelper.translate('implementation_schedule')}: ${b.scheduleLabel}",
+      );
+      for (int c = 0; c <= 23; c++) {
+        studentSheet
+                .cell(
+                  excel_package.CellIndex.indexByColumnRow(
+                    columnIndex: c,
+                    rowIndex: rRow,
+                  ),
+                )
+                .cellStyle =
+            classGroupHeaderStyle;
+      }
+      rRow++;
+
+      // Baris Info Kecil Petugas (Guru Mapel, Proktor, Pengawas)
+      studentSheet
+          .cell(
+            excel_package.CellIndex.indexByColumnRow(
+              columnIndex: 0,
+              rowIndex: rRow,
+            ),
+          )
+          .value = excel_package.TextCellValue(
+        "${AppHelper.translate('subject_teacher')}: ${b.teacherNames}   •   ${AppHelper.translate('technical_proctor')}: ${b.proctorNames}   •   ${AppHelper.translate('room_supervisor')}: ${b.pengawasNames}",
+      );
+      for (int c = 0; c <= 23; c++) {
+        studentSheet
+                .cell(
+                  excel_package.CellIndex.indexByColumnRow(
+                    columnIndex: c,
+                    rowIndex: rRow,
+                  ),
+                )
+                .cellStyle =
+            smallStaffInfoStyle;
+      }
+      rRow++;
+
+      for (int c = 0; c < studentHeaders.length; c++) {
+        final cell = studentSheet.cell(
+          excel_package.CellIndex.indexByColumnRow(
+            columnIndex: c,
+            rowIndex: rRow,
+          ),
+        );
+        cell.value = excel_package.TextCellValue(studentHeaders[c]);
+        cell.cellStyle = headerStyle;
+      }
+      rRow++;
+
+      for (int idx = 0; idx < b.students.length; idx++) {
+        final st = b.students[idx];
+        final res = b.resultByStudentId[st.id];
+
+        String statusStr = AppHelper.translate('not_started');
+        String passStr = '-';
+        double scoreVal = 0.0;
+        String markRatio = '-';
+        String answeredStr = '0/0';
+        String timeSpentStr = '-';
+
+        if (res != null) {
+          scoreVal = res.markPercentage;
+          markRatio = '${res.totalMark.toStringAsFixed(1)}/${res.maxMark.toStringAsFixed(0)}';
+          answeredStr = '${res.answeredCount}/${res.totalQuestionsCount}';
+          timeSpentStr = (res.timeSpentSeconds / 60.0).toStringAsFixed(1);
+
+          if (res.status == ExamResultStatus.submitted || res.status == ExamResultStatus.auto_submitted) {
+            statusStr = res.status == ExamResultStatus.auto_submitted ? AppHelper.translate('auto_finished') : AppHelper.translate('finished');
+            final bool isPassed = res.passingStatus == ExamPassingStatus.passed || res.markPercentage >= exam.passingGrade;
+            passStr = isPassed ? AppHelper.translate('passed_upper') : AppHelper.translate('failed_upper');
+          } else if (res.status == ExamResultStatus.suspended) {
+            statusStr = AppHelper.translate('suspended_status');
+            passStr = AppHelper.translate('disqualified_upper');
+          } else if (res.isPaused || res.status == ExamResultStatus.paused) {
+            statusStr = AppHelper.translate('paused_status');
+          } else if (res.status == ExamResultStatus.disconnected) {
+            statusStr = AppHelper.translate('disconnected_status');
+          } else if (res.status == ExamResultStatus.working) {
+            statusStr = AppHelper.translate('working_status');
+          }
+        }
+
+        final rowData = [
+          '${idx + 1}',
+          st.name ?? '-',
+          b.className,
+          statusStr,
+          answeredStr,
+          markRatio,
+          res != null ? scoreVal.toStringAsFixed(1) : '-',
+          passStr,
+          timeSpentStr,
+          '${res?.suspiciousAttempts ?? 0}',
+          '${res?.aiSuspiciousAttempts ?? 0}',
+          '${res?.violationLogs.length ?? 0}',
+          res?.deviceInfo ?? '-',
+          res != null ? _buildUnicodeBar(scoreVal) : '-',
+        ];
+
+        for (int c = 0; c < rowData.length; c++) {
+          final cell = studentSheet.cell(
+            excel_package.CellIndex.indexByColumnRow(
+              columnIndex: c,
+              rowIndex: rRow,
+            ),
+          );
+          cell.value = excel_package.TextCellValue(rowData[c]);
+          if (c == 13 && res != null) {
+            cell.cellStyle = scoreVal >= exam.passingGrade ? greenTextStyle : (scoreVal >= 55 ? amberTextStyle : redTextStyle);
+          } else {
+            cell.cellStyle = (c == 1 || c == 12) ? leftStyle : centerStyle;
+          }
+        }
+
+        final int blocks = res != null ? ((scoreVal / 10.0).round()).clamp(0, 10) : 0;
+        final blockStyle = scoreVal >= exam.passingGrade ? greenBlockCell : (scoreVal >= 55 ? amberBlockCell : redBlockCell);
+        for (int k = 0; k < 10; k++) {
+          final bCell = studentSheet.cell(
+            excel_package.CellIndex.indexByColumnRow(
+              columnIndex: 14 + k,
+              rowIndex: rRow,
+            ),
+          );
+          bCell.value = excel_package.TextCellValue(k < blocks ? '■' : '');
+          bCell.cellStyle = k < blocks ? blockStyle : emptyBlockCell;
+        }
+
+        rRow++;
+      }
+
+      final footerVals = [
+        '',
+        '${AppHelper.translate('class_average_and_summary')} ${b.className}',
+        '${b.totalStudents}',
+        '${b.submittedCount} ${AppHelper.translate('finished')}',
+        '-',
+        '-',
+        b.avgScore.toStringAsFixed(1),
+        '${b.passedCount} ${AppHelper.translate('passed')} (${b.passRate.toStringAsFixed(0)}%)',
+        '-',
+        '-',
+        '-',
+        '${b.totalFlags}',
+        '-',
+        _buildUnicodeBar(b.avgScore),
+      ];
+      for (int c = 0; c < footerVals.length; c++) {
+        final cell = studentSheet.cell(
+          excel_package.CellIndex.indexByColumnRow(
+            columnIndex: c,
+            rowIndex: rRow,
+          ),
+        );
+        cell.value = excel_package.TextCellValue(footerVals[c]);
+        cell.cellStyle = classFooterStyle;
+      }
+      rRow += 2;
+    }
+
+    // =========================================================================
+    // SHEET 3: ANALISIS BUTIR SOAL UJIAN (+ TEKS SOAL & GRAFIK KETEPATAN)
+    // =========================================================================
+    questionSheet.setColumnWidth(0, 6.0);
+    questionSheet.setColumnWidth(1, 38.0);
+    for (int c = 2; c <= 8; c++) {
+      questionSheet.setColumnWidth(c, 14.0);
+    }
+    questionSheet.setColumnWidth(9, 22.0);
+    for (int c = 10; c <= 19; c++) {
+      questionSheet.setColumnWidth(c, 4.2);
+    }
+
+    questionSheet.cell(excel_package.CellIndex.indexByString("A1")).value = excel_package.TextCellValue(
+      "${AppHelper.translate('question_accuracy_and_difficulty_analysis')}: ${exam.title.toUpperCase()}",
+    );
+    for (int c = 0; c <= 19; c++) {
+      questionSheet
+              .cell(
+                excel_package.CellIndex.indexByColumnRow(
+                  columnIndex: c,
+                  rowIndex: 0,
+                ),
+              )
+              .cellStyle =
+          bannerTitleStyle;
+    }
+
+    int qRow = 2;
+    final qHeaders = [
+      'No',
+      AppHelper.translate('question_item_identity'),
+      AppHelper.translate('point_weight'),
+      AppHelper.translate('appeared'),
+      AppHelper.translate('correct'),
+      AppHelper.translate('wrong'),
+      AppHelper.translate('skipped'),
+      AppHelper.translate('accuracy'),
+      AppHelper.translate('difficulty_level'),
+      AppHelper.translate('accuracy_chart'),
+      '10%',
+      '20%',
+      '30%',
+      '40%',
+      '50%',
+      '60%',
+      '70%',
+      '80%',
+      '90%',
+      '100%',
+    ];
+
+    for (int c = 0; c < qHeaders.length; c++) {
+      final cell = questionSheet.cell(
+        excel_package.CellIndex.indexByColumnRow(
+          columnIndex: c,
+          rowIndex: qRow,
+        ),
+      );
+      cell.value = excel_package.TextCellValue(qHeaders[c]);
+      cell.cellStyle = headerStyle;
+    }
+    qRow++;
+
+    for (final q in questionAggs) {
+      final rowVals = [
+        '${q.number}',
+        q.questionPreview,
+        q.maxMark.toStringAsFixed(0),
+        '${q.attempts}',
+        '${q.correct}',
+        '${q.wrong + q.partial}',
+        '${q.skipped}',
+        '${q.correctRate.toStringAsFixed(1)}%',
+        q.difficultyLabel,
+        _buildUnicodeBar(q.correctRate),
+      ];
+
+      for (int c = 0; c < rowVals.length; c++) {
+        final cell = questionSheet.cell(
+          excel_package.CellIndex.indexByColumnRow(
+            columnIndex: c,
+            rowIndex: qRow,
+          ),
+        );
+        cell.value = excel_package.TextCellValue(rowVals[c]);
+        if (c == 9) {
+          cell.cellStyle = q.correctRate >= 75 ? greenTextStyle : (q.correctRate >= 45 ? amberTextStyle : redTextStyle);
+        } else {
+          cell.cellStyle = (c == 1) ? leftStyle : centerStyle;
+        }
+      }
+
+      final int blocks = ((q.correctRate / 10.0).round()).clamp(0, 10);
+      final blockStyle = q.correctRate >= 75 ? greenBlockCell : (q.correctRate >= 45 ? amberBlockCell : redBlockCell);
+      for (int k = 0; k < 10; k++) {
+        final bCell = questionSheet.cell(
+          excel_package.CellIndex.indexByColumnRow(
+            columnIndex: 10 + k,
+            rowIndex: qRow,
+          ),
+        );
+        bCell.value = excel_package.TextCellValue(k < blocks ? '■' : '');
+        bCell.cellStyle = k < blocks ? blockStyle : emptyBlockCell;
+      }
+      qRow++;
+    }
+
+    final saved = excel.save();
+    return saved != null ? Uint8List.fromList(saved) : null;
+  }
+}
+
+// =============================================================================
+// PURE DART PDF 1.4 VECTOR GENERATOR ENGINE UNTUK EXAM MONITOR (A4 LANDSCAPE)
+// =============================================================================
+class _PureDartExamMonitorPdfBuilder {
+  final OnlineExamModel exam;
+  final List<_ExamClassReportBundle> bundles;
+  final List<_ExamQuestionAggregate> questionAggs;
+
+  static const double pageW = 841.89; // A4 Landscape width
+  static const double pageH = 595.28; // A4 Landscape height
+  static const double margin = 24.0;
+
+  final List<StringBuffer> _pages = [];
+
+  _PureDartExamMonitorPdfBuilder({
+    required this.exam,
+    required this.bundles,
+    required this.questionAggs,
+  });
+
+  StringBuffer _newPage() {
+    final buf = StringBuffer();
+    _pages.add(buf);
+    return buf;
+  }
+
+  static double _py(double topY, [double h = 0]) => pageH - topY - h;
+
+  static String _esc(String text) {
+    final sanitized = text.replaceAll('•', '-').replaceAll('–', '-').replaceAll('—', '-').replaceAll('≥', '>=').replaceAll('≤', '<=').replaceAll(RegExp(r'[^\x20-\x7E\xA0-\xFF]'), '');
+    return sanitized.replaceAll('\\', '\\\\').replaceAll('(', '\\(').replaceAll(')', '\\)');
+  }
+
+  static String _trunc(String s, int maxChars) {
+    final clean = s.trim();
+    if (clean.length <= maxChars) return clean;
+    if (maxChars <= 3) return clean.substring(0, maxChars);
+    return '${clean.substring(0, maxChars - 2)}..';
+  }
+
+  static double _estTextW(String text, double fontSize) => text.length * fontSize * 0.50;
+
+  void _fillRect(
+    StringBuffer b,
+    double x,
+    double topY,
+    double w,
+    double h,
+    String rgb,
+  ) {
+    b.writeln(
+      '$rgb rg ${x.toStringAsFixed(2)} ${_py(topY, h).toStringAsFixed(2)} ${w.toStringAsFixed(2)} ${h.toStringAsFixed(2)} re f',
+    );
+  }
+
+  void _fillAndStrokeRect(
+    StringBuffer b,
+    double x,
+    double topY,
+    double w,
+    double h,
+    String fillRgb,
+    String strokeRgb, [
+    double lineW = 0.5,
+  ]) {
+    b.writeln(
+      '${lineW.toStringAsFixed(2)} w $fillRgb rg $strokeRgb RG ${x.toStringAsFixed(2)} ${_py(topY, h).toStringAsFixed(2)} ${w.toStringAsFixed(2)} ${h.toStringAsFixed(2)} re B',
+    );
+  }
+
+  void _drawLine(
+    StringBuffer b,
+    double x1,
+    double topY1,
+    double x2,
+    double topY2,
+    String rgb, [
+    double lineW = 0.5,
+  ]) {
+    b.writeln(
+      '${lineW.toStringAsFixed(2)} w $rgb RG ${x1.toStringAsFixed(2)} ${_py(topY1).toStringAsFixed(2)} m ${x2.toStringAsFixed(2)} ${_py(topY2).toStringAsFixed(2)} l S',
+    );
+  }
+
+  void _drawText(
+    StringBuffer b,
+    String text,
+    double x,
+    double topY, {
+    double size = 8.0,
+    bool bold = false,
+    String rgb = '0.06 0.09 0.16',
+    String align = 'left',
+    double? maxW,
+  }) {
+    String display = text;
+    if (maxW != null && maxW > 0) {
+      final int maxChars = (maxW / (size * 0.50)).floor();
+      if (maxChars > 0 && display.length > maxChars) {
+        display = _trunc(display, maxChars);
+      }
+    }
+    double drawX = x;
+    if (align == 'center' || align == 'right') {
+      final double tw = _estTextW(display, size);
+      if (align == 'center') drawX = x - (tw / 2.0);
+      if (align == 'right') drawX = x - tw;
+    }
+    final String fontRef = bold ? '/F2' : '/F1';
+    final double baselineY = _py(topY) - (size * 0.78);
+    b.writeln(
+      'BT $fontRef ${size.toStringAsFixed(2)} Tf $rgb rg ${drawX.toStringAsFixed(2)} ${baselineY.toStringAsFixed(2)} Td (${_esc(display)}) Tj ET',
+    );
+  }
+
+  void _drawVectorArc(
+    StringBuffer b,
+    double cx,
+    double topCy,
+    double r,
+    double startAngle,
+    double sweepAngle,
+    String strokeRgb,
+    double strokeWidth,
+  ) {
+    if (sweepAngle.abs() < 0.001) return;
+    final double cy = _py(topCy);
+    final int segments = (sweepAngle.abs() / (math.pi / 2)).ceil().clamp(1, 16);
+    final double segAngle = sweepAngle / segments;
+
+    b.writeln('${strokeWidth.toStringAsFixed(2)} w 0 J $strokeRgb RG');
+
+    for (int i = 0; i < segments; i++) {
+      final double a0 = startAngle + i * segAngle;
+      final double a1 = a0 + segAngle;
+      final double k = (4.0 / 3.0) * math.tan((a1 - a0) / 4.0);
+
+      final double x0 = cx + r * math.cos(a0);
+      final double y0 = cy - r * math.sin(a0);
+      final double x3 = cx + r * math.cos(a1);
+      final double y3 = cy - r * math.sin(a1);
+
+      final double x1 = x0 - k * r * math.sin(a0);
+      final double y1 = y0 - k * r * math.cos(a0);
+      final double x2 = x3 + k * r * math.sin(a1);
+      final double y2 = y3 + k * r * math.cos(a1);
+
+      if (i == 0) {
+        b.writeln('${x0.toStringAsFixed(2)} ${y0.toStringAsFixed(2)} m');
+      }
+      b.writeln(
+        '${x1.toStringAsFixed(2)} ${y1.toStringAsFixed(2)} ${x2.toStringAsFixed(2)} ${y2.toStringAsFixed(2)} ${x3.toStringAsFixed(2)} ${y3.toStringAsFixed(2)} c',
+      );
+    }
+    b.writeln('S');
+  }
+
+  void _drawInlineVectorBar(
+    StringBuffer b,
+    double x,
+    double topY,
+    double w,
+    double h,
+    double pct,
+    int passingGrade,
+  ) {
+    _fillRect(b, x, topY, w, h, '0.91 0.93 0.96');
+    final double ratio = (pct / 100.0).clamp(0.0, 1.0);
+    if (ratio > 0) {
+      final String fillRgb = pct >= passingGrade ? '0.06 0.73 0.51' : (pct >= 55.0 ? '0.96 0.62 0.04' : '0.96 0.25 0.37');
+      _fillRect(b, x, topY, w * ratio, h, fillRgb);
+    }
+  }
+
+  void _drawTopBanner(
+    StringBuffer b,
+    String subtitle,
+    double globalAvgScore,
+  ) {
+    const double x = margin;
+    const double y = margin;
+    const double w = pageW - (margin * 2);
+    const double h = 48.0;
+
+    _fillRect(b, x, y, w, h, '0.12 0.16 0.36');
+    _fillRect(b, x, y + h - 3.0, w, 3.0, '0.39 0.40 0.95');
+
+    _drawText(
+      b,
+      exam.title.toUpperCase(),
+      x + 12,
+      y + 7,
+      size: 11.0,
+      bold: true,
+      rgb: '1 1 1',
+    );
+    _drawText(
+      b,
+      '${AppHelper.translate('online_exam_monitoring_and_evaluation_report')} - $subtitle',
+      x + 12,
+      y + 21,
+      size: 8.2,
+      bold: true,
+      rgb: '0.78 0.82 0.99',
+    );
+    _drawText(
+      b,
+      '${AppHelper.translate('category_label')}: ${exam.category}  |  ${AppHelper.translate('academic_year_label')}: ${exam.academicYear} (${exam.semester})  |  ${AppHelper.translate('duration_label')}: ${exam.durationMinutes} ${AppHelper.translate('minutes_label')}  |  ${AppHelper.translate('passing_grade_kkm')}: ${exam.passingGrade}  |  Token: ${exam.startToken ?? "-"} / ${exam.endToken ?? "-"}',
+      x + 12,
+      y + 34,
+      size: 6.8,
+      rgb: '0.80 0.84 0.94',
+      maxW: w - 155,
+    );
+
+    const double badgeW = 132.0;
+    const double badgeH = 34.0;
+    final double badgeX = x + w - badgeW - 10;
+    const double badgeY = y + 6.0;
+    _fillAndStrokeRect(
+      b,
+      badgeX,
+      badgeY,
+      badgeW,
+      badgeH,
+      '0.19 0.23 0.48',
+      '0.39 0.40 0.95',
+      0.8,
+    );
+    _drawText(
+      b,
+      AppHelper.translate('average_exam_score'),
+      badgeX + badgeW / 2,
+      badgeY + 5,
+      size: 6.2,
+      bold: true,
+      rgb: '0.78 0.82 0.99',
+      align: 'center',
+    );
+    _drawText(
+      b,
+      globalAvgScore.toStringAsFixed(1),
+      badgeX + badgeW / 2,
+      badgeY + 15,
+      size: 13.0,
+      bold: true,
+      rgb: globalAvgScore >= exam.passingGrade ? '0.20 0.83 0.60' : '0.98 0.75 0.14',
+      align: 'center',
+    );
+  }
+
+  void _drawPageFooter(StringBuffer b, int pageNum, int totalPages) {
+    const double y = pageH - 18.0;
+    _drawLine(b, margin, y - 3, pageW - margin, y - 3, '0.84 0.87 0.92', 0.5);
+    _drawText(
+      b,
+      '${exam.title} (${exam.category}) • ${AppHelper.translate('printed_at_label')}: ${DateFormat('dd MMM yyyy HH:mm').format(DateTime.now())}',
+      margin,
+      y,
+      size: 6.5,
+      rgb: '0.45 0.50 0.60',
+    );
+    _drawText(
+      b,
+      '${AppHelper.translate('page_label')} $pageNum ${AppHelper.translate('of_label')} $totalPages',
+      pageW - margin,
+      y,
+      size: 6.8,
+      bold: true,
+      rgb: '0.25 0.31 0.42',
+      align: 'right',
+    );
+  }
+
+  void _buildExecutiveAndClassComparisonPages(double globalAvgScore) {
+    StringBuffer b = _newPage();
+    _drawTopBanner(
+      b,
+      AppHelper.translate('executive_summary_vector_charts_and_staff'),
+      globalAvgScore,
+    );
+
+    int totStudents = 0, totSub = 0, totPass = 0, totFail = 0, totWork = 0, totIssue = 0, totPend = 0, totFlags = 0;
+    final List<double> allScores = [];
+
+    for (final bundle in bundles) {
+      totStudents += bundle.totalStudents;
+      totSub += bundle.submittedCount;
+      totPass += bundle.passedCount;
+      totFail += bundle.failedCount;
+      totWork += bundle.workingCount;
+      totIssue += bundle.issueCount;
+      totPend += bundle.pendingCount;
+      totFlags += bundle.totalFlags;
+      for (final r in bundle.resultByStudentId.values) {
+        if (r.status == ExamResultStatus.submitted || r.status == ExamResultStatus.auto_submitted) {
+          allScores.add(r.markPercentage);
+        }
+      }
+    }
+
+    const double cardsY = margin + 54.0;
+    const double cardsH = 132.0;
+    const double totalW = pageW - (margin * 2);
+    const double leftW = 355.0;
+    final double rightW = totalW - leftW - 10.0;
+
+    // LEFT CARD: Vector Donut Status & Pass Breakdown
+    _fillAndStrokeRect(
+      b,
+      margin,
+      cardsY,
+      leftW,
+      cardsH,
+      '0.98 0.98 0.99',
+      '0.84 0.87 0.92',
+      0.7,
+    );
+    _fillRect(b, margin, cardsY, leftW, 19.0, '0.19 0.23 0.48');
+    _drawText(
+      b,
+      AppHelper.translate('vector_chart_working_and_graduation_status'),
+      margin + 10,
+      cardsY + 5.2,
+      size: 7.6,
+      bold: true,
+      rgb: '1 1 1',
+    );
+
+    final double cx = margin + 62.0;
+    final double cy = cardsY + 75.0;
+    const double radius = 35.0;
+    const double strokeW = 11.0;
+
+    _drawVectorArc(
+      b,
+      cx,
+      cy,
+      radius,
+      0,
+      math.pi * 2,
+      '0.89 0.91 0.95',
+      strokeW,
+    );
+    final int safeTot = math.max(1, totStudents);
+    final segments = <({int count, String rgb})>[
+      (count: totPass, rgb: '0.06 0.73 0.51'),
+      (count: totFail, rgb: '0.96 0.25 0.37'),
+      (count: totWork, rgb: '0.23 0.51 0.96'),
+      (count: totIssue, rgb: '0.96 0.62 0.04'),
+      (count: totPend, rgb: '0.65 0.70 0.78'),
+    ];
+    double startAngle = -math.pi / 2;
+    for (final seg in segments) {
+      if (seg.count <= 0) continue;
+      final sweep = (seg.count / safeTot) * (math.pi * 2);
+      _drawVectorArc(b, cx, cy, radius, startAngle, sweep, seg.rgb, strokeW);
+      startAngle += sweep;
+    }
+
+    final double completionPct = (totSub / safeTot) * 100.0;
+    _drawText(
+      b,
+      '${completionPct.toStringAsFixed(0)}%',
+      cx,
+      cy - 8,
+      size: 10.5,
+      bold: true,
+      rgb: '0.06 0.09 0.16',
+      align: 'center',
+    );
+    _drawText(
+      b,
+      AppHelper.translate('finished'),
+      cx,
+      cy + 4,
+      size: 6.2,
+      rgb: '0.39 0.45 0.55',
+      align: 'center',
+    );
+
+    final legX = margin + 122.0;
+    final legW = leftW - 132.0;
+    final legendItems = <({String label, int val, String rgb})>[
+      (
+        label: '${AppHelper.translate('passed_kkm')} (>=${exam.passingGrade})',
+        val: totPass,
+        rgb: '0.06 0.73 0.51',
+      ),
+      (
+        label: '${AppHelper.translate('failed_kkm')} (<${exam.passingGrade})',
+        val: totFail,
+        rgb: '0.96 0.25 0.37',
+      ),
+      (
+        label: AppHelper.translate('working_status'),
+        val: totWork,
+        rgb: '0.23 0.51 0.96',
+      ),
+      (
+        label: AppHelper.translate('paused_issue_suspend'),
+        val: totIssue,
+        rgb: '0.96 0.62 0.04',
+      ),
+      (
+        label: AppHelper.translate('not_started_pending'),
+        val: totPend,
+        rgb: '0.58 0.64 0.72',
+      ),
+    ];
+    double ly = cardsY + 26.0;
+    for (final it in legendItems) {
+      final double pct = (it.val / safeTot) * 100.0;
+      _fillRect(b, legX, ly + 1.5, 6.5, 6.5, it.rgb);
+      _drawText(
+        b,
+        it.label,
+        legX + 10,
+        ly,
+        size: 6.8,
+        bold: true,
+        rgb: '0.12 0.16 0.23',
+      );
+      _drawText(
+        b,
+        '${it.val} (${pct.toStringAsFixed(0)}%)',
+        legX + legW,
+        ly,
+        size: 6.8,
+        bold: true,
+        rgb: '0.20 0.25 0.33',
+        align: 'right',
+      );
+      _fillRect(b, legX + 10, ly + 9.5, legW - 10, 3.2, '0.89 0.91 0.95');
+      if (pct > 0) {
+        _fillRect(
+          b,
+          legX + 10,
+          ly + 9.5,
+          (legW - 10) * (pct / 100.0).clamp(0.0, 1.0),
+          3.2,
+          it.rgb,
+        );
+      }
+      ly += 19.5;
+    }
+
+    // RIGHT CARD: Score Distribution Vector Histogram + KPI Boxes
+    final double rx = margin + leftW + 10.0;
+    _fillAndStrokeRect(
+      b,
+      rx,
+      cardsY,
+      rightW,
+      cardsH,
+      '0.98 0.98 0.99',
+      '0.84 0.87 0.92',
+      0.7,
+    );
+    _fillRect(b, rx, cardsY, rightW, 19.0, '0.19 0.23 0.48');
+    _drawText(
+      b,
+      AppHelper.translate('vector_chart_score_distribution_and_kpi'),
+      rx + 10,
+      cardsY + 5.2,
+      size: 7.6,
+      bold: true,
+      rgb: '1 1 1',
+    );
+
+    final double passRateGlobal = totSub > 0 ? (totPass / totSub) * 100.0 : 0.0;
+    final kpis = <({String title, String val, String sub, String rgb})>[
+      (
+        title: AppHelper.translate('total_participants_upper'),
+        val: '$totStudents ${AppHelper.translate('participants')}',
+        sub: '${bundles.length} ${AppHelper.translate('exam_classes_unit')}',
+        rgb: '0.31 0.27 0.90',
+      ),
+      (
+        title: AppHelper.translate('average_score_upper'),
+        val: globalAvgScore.toStringAsFixed(1),
+        sub: '${AppHelper.translate('passing_grade_kkm')}: ${exam.passingGrade}',
+        rgb: '0.05 0.65 0.91',
+      ),
+      (
+        title: AppHelper.translate('pass_rate_upper'),
+        val: '${passRateGlobal.toStringAsFixed(1)}%',
+        sub: '$totPass / $totSub ${AppHelper.translate('passed')}',
+        rgb: '0.06 0.73 0.51',
+      ),
+      (
+        title: AppHelper.translate('total_flags_upper'),
+        val: '$totFlags Flag',
+        sub: 'App & AI Proctoring',
+        rgb: '0.96 0.25 0.37',
+      ),
+    ];
+
+    final double kpiW = (rightW - 28.0) / 4.0;
+    for (int i = 0; i < kpis.length; i++) {
+      final double kx = rx + 8.0 + i * (kpiW + 4.0);
+      final k = kpis[i];
+      _fillAndStrokeRect(
+        b,
+        kx,
+        cardsY + 24.0,
+        kpiW,
+        30.0,
+        '1 1 1',
+        '0.86 0.89 0.94',
+        0.5,
+      );
+      _fillRect(b, kx, cardsY + 24.0, 2.5, 30.0, k.rgb);
+      _drawText(
+        b,
+        k.title,
+        kx + 6,
+        cardsY + 27.5,
+        size: 5.6,
+        bold: true,
+        rgb: '0.39 0.45 0.55',
+      );
+      _drawText(
+        b,
+        k.val,
+        kx + 6,
+        cardsY + 35.5,
+        size: 8.4,
+        bold: true,
+        rgb: k.rgb,
+        maxW: kpiW - 8,
+      );
+      _drawText(
+        b,
+        k.sub,
+        kx + 6,
+        cardsY + 45.5,
+        size: 5.6,
+        rgb: '0.45 0.50 0.60',
+        maxW: kpiW - 8,
+      );
+    }
+
+    final buckets = <({String label, int count, String rgb})>[
+      (
+        label: AppHelper.translate('very_good_86_100'),
+        count: allScores.where((s) => s >= 86).length,
+        rgb: '0.06 0.73 0.51',
+      ),
+      (
+        label: AppHelper.translate('good_71_85'),
+        count: allScores.where((s) => s >= 71 && s < 86).length,
+        rgb: '0.23 0.51 0.96',
+      ),
+      (
+        label: AppHelper.translate('fair_56_70'),
+        count: allScores.where((s) => s >= 56 && s < 71).length,
+        rgb: '0.96 0.62 0.04',
+      ),
+      (
+        label: AppHelper.translate('needs_remedial_lte_55'),
+        count: allScores.where((s) => s < 56).length,
+        rgb: '0.96 0.25 0.37',
+      ),
+    ];
+    final int maxBucket = math.max(
+      1,
+      buckets.map((e) => e.count).fold<int>(0, math.max),
+    );
+    double by = cardsY + 62.0;
+    for (final bk in buckets) {
+      _drawText(
+        b,
+        bk.label,
+        rx + 10,
+        by,
+        size: 6.5,
+        bold: true,
+        rgb: '0.20 0.25 0.33',
+      );
+      final double barX = rx + 115.0;
+      final double barMaxW = rightW - 175.0;
+      _fillRect(b, barX, by + 1.0, barMaxW, 7.0, '0.90 0.92 0.96');
+      if (bk.count > 0) {
+        _fillRect(
+          b,
+          barX,
+          by + 1.0,
+          barMaxW * (bk.count / maxBucket).clamp(0.0, 1.0),
+          7.0,
+          bk.rgb,
+        );
+      }
+      _drawText(
+        b,
+        '${bk.count}',
+        rx + rightW - 10,
+        by,
+        size: 6.5,
+        bold: true,
+        rgb: '0.12 0.16 0.23',
+        align: 'right',
+      );
+      by += 16.0;
+    }
+
+    // TABLE 1: CLASS COMPARISON WITH SMALL GURU MAPEL, PROCTOR, & PENGAWAS INFO
+    double curY = cardsY + cardsH + 10.0;
+    _fillRect(b, margin, curY, totalW, 16.0, '0.12 0.16 0.36');
+    _drawText(
+      b,
+      AppHelper.translate('table_1_class_stats_staff_and_vector_chart'),
+      margin + 8,
+      curY + 4.0,
+      size: 7.4,
+      bold: true,
+      rgb: '1 1 1',
+    );
+    curY += 16.0;
+
+    final cols = <({String label, double w, String align})>[
+      (label: 'No', w: 20, align: 'center'),
+      (label: AppHelper.translate('classroom'), w: 54, align: 'left'),
+      (label: AppHelper.translate('subject_teacher'), w: 98, align: 'left'),
+      (label: AppHelper.translate('technical_proctor'), w: 94, align: 'left'),
+      (label: AppHelper.translate('room_supervisor'), w: 94, align: 'left'),
+      (label: AppHelper.translate('participants'), w: 34, align: 'center'),
+      (label: AppHelper.translate('finished'), w: 38, align: 'center'),
+      (label: AppHelper.translate('passed'), w: 34, align: 'center'),
+      (label: AppHelper.translate('failed'), w: 34, align: 'center'),
+      (label: 'Flag', w: 32, align: 'center'),
+      (label: AppHelper.translate('average'), w: 38, align: 'center'),
+      (label: AppHelper.translate('pass_percentage'), w: 42, align: 'center'),
+      (
+        label: AppHelper.translate('class_average_vector_chart'),
+        w: totalW - 612,
+        align: 'left',
+      ),
+    ];
+
+    _fillAndStrokeRect(
+      b,
+      margin,
+      curY,
+      totalW,
+      15.0,
+      '0.91 0.93 0.98',
+      '0.78 0.82 0.90',
+      0.5,
+    );
+    double thx = margin;
+    for (final c in cols) {
+      final double tx = c.align == 'center' ? thx + c.w / 2 : thx + 4;
+      _drawText(
+        b,
+        c.label,
+        tx,
+        curY + 4.0,
+        size: 6.2,
+        bold: true,
+        rgb: '0.12 0.16 0.36',
+        align: c.align,
+      );
+      thx += c.w;
+    }
+    curY += 15.0;
+
+    const double rowH = 15.0;
+    for (int i = 0; i < bundles.length; i++) {
+      if (curY + rowH > pageH - 34) {
+        b = _newPage();
+        _drawTopBanner(
+          b,
+          AppHelper.translate('class_stats_continued'),
+          globalAvgScore,
+        );
+        curY = margin + 54.0;
+      }
+      final bd = bundles[i];
+      _fillAndStrokeRect(
+        b,
+        margin,
+        curY,
+        totalW,
+        rowH,
+        i.isEven ? '1 1 1' : '0.97 0.98 1.00',
+        '0.88 0.90 0.95',
+        0.35,
+      );
+
+      double rxCell = margin;
+      _drawText(
+        b,
+        '${i + 1}',
+        rxCell + 10,
+        curY + 4.2,
+        size: 6.2,
+        rgb: '0.35 0.41 0.52',
+        align: 'center',
+      );
+      rxCell += 20;
+      _drawText(
+        b,
+        bd.className,
+        rxCell + 4,
+        curY + 4.2,
+        size: 6.5,
+        bold: true,
+        rgb: '0.06 0.09 0.16',
+        maxW: 48,
+      );
+      rxCell += 54;
+      _drawText(
+        b,
+        bd.teacherNames,
+        rxCell + 4,
+        curY + 4.5,
+        size: 5.7,
+        rgb: '0.12 0.32 0.68',
+        maxW: 92,
+      );
+      rxCell += 98;
+      _drawText(
+        b,
+        bd.proctorNames,
+        rxCell + 4,
+        curY + 4.5,
+        size: 5.7,
+        rgb: '0.68 0.40 0.02',
+        maxW: 88,
+      );
+      rxCell += 94;
+      _drawText(
+        b,
+        bd.pengawasNames,
+        rxCell + 4,
+        curY + 4.5,
+        size: 5.7,
+        rgb: '0.38 0.20 0.68',
+        maxW: 88,
+      );
+      rxCell += 94;
+      _drawText(
+        b,
+        '${bd.totalStudents}',
+        rxCell + 17,
+        curY + 4.2,
+        size: 6.3,
+        align: 'center',
+      );
+      rxCell += 34;
+      _drawText(
+        b,
+        '${bd.submittedCount}',
+        rxCell + 19,
+        curY + 4.2,
+        size: 6.3,
+        bold: true,
+        align: 'center',
+      );
+      rxCell += 38;
+      _drawText(
+        b,
+        '${bd.passedCount}',
+        rxCell + 17,
+        curY + 4.2,
+        size: 6.3,
+        bold: true,
+        rgb: '0.04 0.55 0.38',
+        align: 'center',
+      );
+      rxCell += 34;
+      _drawText(
+        b,
+        '${bd.failedCount}',
+        rxCell + 17,
+        curY + 4.2,
+        size: 6.3,
+        rgb: '0.88 0.18 0.30',
+        align: 'center',
+      );
+      rxCell += 34;
+      _drawText(
+        b,
+        '${bd.totalFlags}',
+        rxCell + 16,
+        curY + 4.2,
+        size: 6.3,
+        rgb: bd.totalFlags > 0 ? '0.85 0.35 0.05' : '0.45 0.50 0.60',
+        align: 'center',
+      );
+      rxCell += 32;
+      _drawText(
+        b,
+        bd.avgScore.toStringAsFixed(1),
+        rxCell + 19,
+        curY + 4.2,
+        size: 6.5,
+        bold: true,
+        align: 'center',
+      );
+      rxCell += 38;
+      _drawText(
+        b,
+        '${bd.passRate.toStringAsFixed(0)}%',
+        rxCell + 21,
+        curY + 4.2,
+        size: 6.4,
+        bold: true,
+        rgb: bd.passRate >= 75 ? '0.04 0.55 0.38' : '0.82 0.48 0.02',
+        align: 'center',
+      );
+      rxCell += 42;
+
+      final double barColW = totalW - 612;
+      _drawInlineVectorBar(
+        b,
+        rxCell + 6,
+        curY + 4.5,
+        barColW - 14,
+        5.8,
+        bd.avgScore,
+        exam.passingGrade,
+      );
+      curY += rowH;
+    }
+  }
+
+  void _buildPerClassStudentPages(double globalAvgScore) {
+    const double totalW = pageW - (margin * 2);
+    const double rowH = 14.5;
+    const double maxBottomY = pageH - 34.0;
+
+    for (final bd in bundles) {
+      StringBuffer b = _newPage();
+      _drawTopBanner(
+        b,
+        '${AppHelper.translate('score_and_supervision_recap_class')} ${bd.className}',
+        bd.avgScore,
+      );
+
+      double curY = _drawClassStudentHeader(b, margin + 54.0, bd, isCont: false);
+
+      for (int i = 0; i < bd.students.length; i++) {
+        if (curY + rowH > maxBottomY) {
+          b = _newPage();
+          _drawTopBanner(
+            b,
+            '${AppHelper.translate('score_and_supervision_recap_class')} ${bd.className} (${AppHelper.translate('continued_upper')})',
+            bd.avgScore,
+          );
+          curY = _drawClassStudentHeader(b, margin + 54.0, bd, isCont: true);
+        }
+
+        final st = bd.students[i];
+        final res = bd.resultByStudentId[st.id];
+        _fillAndStrokeRect(
+          b,
+          margin,
+          curY,
+          totalW,
+          rowH,
+          i.isEven ? '1 1 1' : '0.97 0.98 1.00',
+          '0.88 0.90 0.95',
+          0.35,
+        );
+
+        String statusStr = AppHelper.translate('not_started');
+        String passStr = '-';
+        double scoreVal = 0.0;
+        String markRatio = '-';
+        String answeredStr = '0/0';
+        String durationStr = '-';
+        int flags = 0;
+
+        if (res != null) {
+          scoreVal = res.markPercentage;
+          markRatio = '${res.totalMark.toStringAsFixed(1)}/${res.maxMark.toStringAsFixed(0)}';
+          answeredStr = '${res.answeredCount}/${res.totalQuestionsCount}';
+          durationStr = '${(res.timeSpentSeconds / 60.0).toStringAsFixed(0)}m';
+          flags = res.suspiciousAttempts + res.aiSuspiciousAttempts + res.violationLogs.length;
+
+          if (res.status == ExamResultStatus.submitted || res.status == ExamResultStatus.auto_submitted) {
+            statusStr = AppHelper.translate('finished');
+            final bool isPassed = res.passingStatus == ExamPassingStatus.passed || res.markPercentage >= exam.passingGrade;
+            passStr = isPassed ? AppHelper.translate('passed_upper') : AppHelper.translate('failed_upper');
+          } else if (res.status == ExamResultStatus.suspended) {
+            statusStr = AppHelper.translate('suspended_status');
+            passStr = AppHelper.translate('disqualified_upper');
+          } else if (res.isPaused || res.status == ExamResultStatus.paused) {
+            statusStr = AppHelper.translate('paused_status');
+          } else if (res.status == ExamResultStatus.working) {
+            statusStr = AppHelper.translate('working_status');
+          }
+        }
+
+        double cx = margin;
+        _drawText(
+          b,
+          '${i + 1}',
+          cx + 12,
+          curY + 3.8,
+          size: 6.3,
+          rgb: '0.35 0.41 0.52',
+          align: 'center',
+        );
+        cx += 24;
+        _drawText(
+          b,
+          st.name ?? '-',
+          cx + 5,
+          curY + 3.8,
+          size: 6.5,
+          bold: true,
+          rgb: '0.06 0.09 0.16',
+          maxW: 170,
+        );
+        cx += 178;
+        _drawText(
+          b,
+          bd.className,
+          cx + 26,
+          curY + 3.8,
+          size: 6.3,
+          align: 'center',
+          maxW: 48,
+        );
+        cx += 52;
+        _drawText(
+          b,
+          statusStr,
+          cx + 38,
+          curY + 3.8,
+          size: 6.3,
+          bold: statusStr == AppHelper.translate('finished'),
+          rgb: statusStr == AppHelper.translate('finished') ? '0.04 0.55 0.38' : '0.35 0.41 0.52',
+          align: 'center',
+        );
+        cx += 76;
+        _drawText(
+          b,
+          answeredStr,
+          cx + 26,
+          curY + 3.8,
+          size: 6.3,
+          align: 'center',
+        );
+        cx += 52;
+        _drawText(
+          b,
+          markRatio,
+          cx + 30,
+          curY + 3.8,
+          size: 6.3,
+          align: 'center',
+        );
+        cx += 60;
+        _drawText(
+          b,
+          res != null ? scoreVal.toStringAsFixed(1) : '-',
+          cx + 24,
+          curY + 3.8,
+          size: 6.6,
+          bold: true,
+          align: 'center',
+        );
+        cx += 48;
+        _drawText(
+          b,
+          passStr,
+          cx + 34,
+          curY + 3.8,
+          size: 6.2,
+          bold: true,
+          rgb: passStr == AppHelper.translate('passed_upper') ? '0.04 0.55 0.38' : (passStr == '-' ? '0.45 0.50 0.60' : '0.88 0.18 0.30'),
+          align: 'center',
+        );
+        cx += 68;
+        _drawText(
+          b,
+          durationStr,
+          cx + 24,
+          curY + 3.8,
+          size: 6.2,
+          align: 'center',
+        );
+        cx += 48;
+        _drawText(
+          b,
+          '$flags',
+          cx + 18,
+          curY + 3.8,
+          size: 6.3,
+          bold: flags > 0,
+          rgb: flags > 0 ? '0.88 0.18 0.30' : '0.45 0.50 0.60',
+          align: 'center',
+        );
+        cx += 36;
+
+        final double barW = totalW - 642;
+        if (res != null) {
+          _drawInlineVectorBar(
+            b,
+            cx + 6,
+            curY + 4.2,
+            barW - 14,
+            5.6,
+            scoreVal,
+            exam.passingGrade,
+          );
+        }
+        curY += rowH;
+      }
+    }
+  }
+
+  double _drawClassStudentHeader(
+    StringBuffer b,
+    double topY,
+    _ExamClassReportBundle bd, {
+    required bool isCont,
+  }) {
+    const double totalW = pageW - (margin * 2);
+
+    _fillRect(b, margin, topY, totalW, 16.0, '0.19 0.23 0.48');
+    _drawText(
+      b,
+      isCont
+          ? '${AppHelper.translate('classroom').toUpperCase()}: ${bd.className} (${AppHelper.translate('continued_upper')})  |  ${AppHelper.translate('implementation_schedule')}: ${bd.scheduleLabel}'
+          : '${AppHelper.translate('classroom').toUpperCase()}: ${bd.className} (${bd.totalStudents} ${AppHelper.translate('participants')})  |  ${AppHelper.translate('average')}: ${bd.avgScore.toStringAsFixed(1)}  |  ${AppHelper.translate('passed')}: ${bd.passedCount}/${bd.submittedCount} (${bd.passRate.toStringAsFixed(0)}%)',
+      margin + 8,
+      topY + 4.2,
+      size: 7.4,
+      bold: true,
+      rgb: '1 1 1',
+    );
+
+    final double staffBarY = topY + 16.0;
+    _fillAndStrokeRect(
+      b,
+      margin,
+      staffBarY,
+      totalW,
+      14.0,
+      '0.95 0.96 0.99',
+      '0.82 0.85 0.92',
+      0.4,
+    );
+    _drawText(
+      b,
+      '${AppHelper.translate('subject_teacher')}: ${bd.teacherNames}    •    ${AppHelper.translate('technical_proctor')}: ${bd.proctorNames}    •    ${AppHelper.translate('room_supervisor')}: ${bd.pengawasNames}',
+      margin + 8,
+      staffBarY + 3.6,
+      size: 6.1,
+      bold: true,
+      rgb: '0.22 0.28 0.42',
+      maxW: totalW - 16,
+    );
+
+    final double hy = staffBarY + 14.0;
+    const double hh = 15.0;
+    _fillAndStrokeRect(
+      b,
+      margin,
+      hy,
+      totalW,
+      hh,
+      '0.91 0.93 0.98',
+      '0.78 0.82 0.90',
+      0.5,
+    );
+
+    final cols = <({String label, double w, String align})>[
+      (label: 'No', w: 24, align: 'center'),
+      (label: AppHelper.translate('participants'), w: 178, align: 'left'),
+      (label: AppHelper.translate('classroom'), w: 52, align: 'center'),
+      (label: AppHelper.translate('exam_status'), w: 76, align: 'center'),
+      (label: AppHelper.translate('answered'), w: 52, align: 'center'),
+      (label: AppHelper.translate('points'), w: 60, align: 'center'),
+      (label: AppHelper.translate('final_score'), w: 48, align: 'center'),
+      (label: AppHelper.translate('graduation_status'), w: 68, align: 'center'),
+      (label: AppHelper.translate('duration_label'), w: 48, align: 'center'),
+      (label: 'Flag', w: 36, align: 'center'),
+      (
+        label: AppHelper.translate('score_chart'),
+        w: totalW - 642,
+        align: 'left',
+      ),
+    ];
+
+    double cx = margin;
+    for (final c in cols) {
+      final double tx = c.align == 'center' ? cx + c.w / 2 : cx + 5;
+      _drawText(
+        b,
+        c.label,
+        tx,
+        hy + 4.0,
+        size: 6.3,
+        bold: true,
+        rgb: '0.12 0.16 0.36',
+        align: c.align,
+      );
+      cx += c.w;
+    }
+    return hy + hh;
+  }
+
+  void _buildQuestionAnalysisPages(double globalAvgScore) {
+    if (questionAggs.isEmpty) return;
+
+    const double totalW = pageW - (margin * 2);
+    const double rowH = 14.5;
+    const double maxBottomY = pageH - 34.0;
+
+    StringBuffer b = _newPage();
+    _drawTopBanner(
+      b,
+      AppHelper.translate('question_accuracy_and_difficulty_analysis'),
+      globalAvgScore,
+    );
+    double curY = _drawQuestionTableHeader(b, margin + 54.0);
+
+    for (int i = 0; i < questionAggs.length; i++) {
+      if (curY + rowH > maxBottomY) {
+        b = _newPage();
+        _drawTopBanner(
+          b,
+          '${AppHelper.translate('question_accuracy_and_difficulty_analysis')} (${AppHelper.translate('continued_upper')})',
+          globalAvgScore,
+        );
+        curY = _drawQuestionTableHeader(b, margin + 54.0);
+      }
+
+      final q = questionAggs[i];
+      _fillAndStrokeRect(
+        b,
+        margin,
+        curY,
+        totalW,
+        rowH,
+        i.isEven ? '1 1 1' : '0.97 0.98 1.00',
+        '0.88 0.90 0.95',
+        0.35,
+      );
+
+      double cx = margin;
+      _drawText(
+        b,
+        '#${q.number}',
+        cx + 16,
+        curY + 3.8,
+        size: 6.4,
+        bold: true,
+        align: 'center',
+      );
+      cx += 32;
+      _drawText(
+        b,
+        q.questionPreview,
+        cx + 6,
+        curY + 3.8,
+        size: 6.4,
+        bold: true,
+        maxW: 198,
+      );
+      cx += 210;
+      _drawText(
+        b,
+        q.maxMark.toStringAsFixed(0),
+        cx + 24,
+        curY + 3.8,
+        size: 6.4,
+        align: 'center',
+      );
+      cx += 48;
+      _drawText(
+        b,
+        '${q.attempts}',
+        cx + 26,
+        curY + 3.8,
+        size: 6.4,
+        align: 'center',
+      );
+      cx += 52;
+      _drawText(
+        b,
+        '${q.correct} (${q.correctRate.toStringAsFixed(0)}%)',
+        cx + 38,
+        curY + 3.8,
+        size: 6.4,
+        bold: true,
+        rgb: '0.04 0.55 0.38',
+        align: 'center',
+      );
+      cx += 76;
+      _drawText(
+        b,
+        '${q.wrong + q.partial} (${q.wrongRate.toStringAsFixed(0)}%)',
+        cx + 38,
+        curY + 3.8,
+        size: 6.4,
+        rgb: '0.88 0.18 0.30',
+        align: 'center',
+      );
+      cx += 76;
+      _drawText(
+        b,
+        '${q.skipped} (${q.skippedRate.toStringAsFixed(0)}%)',
+        cx + 34,
+        curY + 3.8,
+        size: 6.4,
+        rgb: '0.45 0.50 0.60',
+        align: 'center',
+      );
+      cx += 68;
+
+      final String diffRgb = q.correctRate >= 75.0 ? '0.04 0.55 0.38' : (q.correctRate >= 45.0 ? '0.82 0.48 0.02' : '0.88 0.18 0.30');
+      _drawText(
+        b,
+        q.difficultyLabel,
+        cx + 34,
+        curY + 3.8,
+        size: 6.4,
+        bold: true,
+        rgb: diffRgb,
+        align: 'center',
+      );
+      cx += 68;
+
+      final double barW = totalW - 630;
+      _drawInlineVectorBar(
+        b,
+        cx + 6,
+        curY + 4.2,
+        barW - 14,
+        5.6,
+        q.correctRate,
+        75,
+      );
+      curY += rowH;
+    }
+  }
+
+  double _drawQuestionTableHeader(StringBuffer b, double topY) {
+    const double totalW = pageW - (margin * 2);
+    _fillRect(b, margin, topY, totalW, 16.0, '0.19 0.23 0.48');
+    _drawText(
+      b,
+      '${AppHelper.translate('question_accuracy_and_difficulty_analysis')} (${questionAggs.length} ${AppHelper.translate('items')})',
+      margin + 8,
+      topY + 4.2,
+      size: 7.4,
+      bold: true,
+      rgb: '1 1 1',
+    );
+
+    final double hy = topY + 16.0;
+    const double hh = 15.0;
+    _fillAndStrokeRect(
+      b,
+      margin,
+      hy,
+      totalW,
+      hh,
+      '0.91 0.93 0.98',
+      '0.78 0.82 0.90',
+      0.5,
+    );
+
+    final cols = <({String label, double w, String align})>[
+      (label: 'No', w: 32, align: 'center'),
+      (
+        label: AppHelper.translate('question_item_identity'),
+        w: 210,
+        align: 'left',
+      ),
+      (label: AppHelper.translate('points'), w: 48, align: 'center'),
+      (label: AppHelper.translate('appeared'), w: 52, align: 'center'),
+      (label: AppHelper.translate('correct'), w: 76, align: 'center'),
+      (label: AppHelper.translate('wrong'), w: 76, align: 'center'),
+      (label: AppHelper.translate('skipped'), w: 68, align: 'center'),
+      (label: AppHelper.translate('difficulty_level'), w: 68, align: 'center'),
+      (
+        label: AppHelper.translate('question_accuracy_vector_chart'),
+        w: totalW - 630,
+        align: 'left',
+      ),
+    ];
+
+    double cx = margin;
+    for (final c in cols) {
+      final double tx = c.align == 'center' ? cx + c.w / 2 : cx + 6;
+      _drawText(
+        b,
+        c.label,
+        tx,
+        hy + 4.0,
+        size: 6.3,
+        bold: true,
+        rgb: '0.12 0.16 0.36',
+        align: c.align,
+      );
+      cx += c.w;
+    }
+    return hy + hh;
+  }
+
+  Uint8List buildPdfBytes() {
+    double sumWeighted = 0.0;
+    int sumSub = 0;
+    for (final bd in bundles) {
+      sumWeighted += bd.avgScore * bd.submittedCount;
+      sumSub += bd.submittedCount;
+    }
+    final double globalAvg = sumSub > 0 ? sumWeighted / sumSub : 0.0;
+
+    _buildExecutiveAndClassComparisonPages(globalAvg);
+    _buildPerClassStudentPages(globalAvg);
+    _buildQuestionAnalysisPages(globalAvg);
+
+    final int totalPages = _pages.length;
+    for (int i = 0; i < totalPages; i++) {
+      _drawPageFooter(_pages[i], i + 1, totalPages);
+    }
+
+    final out = StringBuffer();
+    final offsets = <int>[0];
+    void writeObj(int id, String body) {
+      offsets.add(out.toString().length);
+      out.write('$id 0 obj\n$body\nendobj\n');
+    }
+
+    out.write('%PDF-1.4\n');
+    writeObj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+
+    const int firstPageObjId = 5;
+    final pageObjIds = <int>[];
+    for (int i = 0; i < totalPages; i++) {
+      pageObjIds.add(firstPageObjId + (i * 2));
+    }
+
+    final kidsRef = pageObjIds.map((id) => '$id 0 R').join(' ');
+    writeObj(2, '<< /Type /Pages /Kids [$kidsRef] /Count $totalPages >>');
+    writeObj(
+      3,
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    );
+    writeObj(
+      4,
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
+    );
+
+    for (int i = 0; i < totalPages; i++) {
+      final int pageId = firstPageObjId + (i * 2);
+      final int contentId = pageId + 1;
+      final String streamContent = _pages[i].toString();
+
+      writeObj(
+        pageId,
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW.toStringAsFixed(2)} ${pageH.toStringAsFixed(2)}] '
+        '/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents $contentId 0 R >>',
+      );
+      writeObj(
+        contentId,
+        '<< /Length ${streamContent.length} >>\nstream\n$streamContent\nendstream',
+      );
+    }
+
+    final int xrefOffset = out.toString().length;
+    final int totalObjs = offsets.length;
+    out.write('xref\n0 $totalObjs\n0000000000 65535 f \n');
+    for (int i = 1; i < totalObjs; i++) {
+      out.write('${offsets[i].toString().padLeft(10, '0')} 00000 n \n');
+    }
+    out.write(
+      'trailer\n<< /Size $totalObjs /Root 1 0 R >>\nstartxref\n$xrefOffset\n%%EOF\n',
+    );
+
+    return Uint8List.fromList(latin1.encode(out.toString()));
   }
 }

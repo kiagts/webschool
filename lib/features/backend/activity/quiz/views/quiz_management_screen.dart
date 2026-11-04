@@ -168,7 +168,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
                       ),
                       const SizedBox(height: 14),
                       Text(
-                        controller.isExportingPdf.value ? 'Mengekspor PDF...' : 'Mengekspor Excel...',
+                        controller.isExportingPdf.value ? AppHelper.translate('exporting_pdf') : AppHelper.translate('exporting_excel'),
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -177,7 +177,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        controller.exportStatusMessage.value.isNotEmpty ? controller.exportStatusMessage.value : 'Mohon tunggu sebentar...',
+                        controller.exportStatusMessage.value.isNotEmpty ? controller.exportStatusMessage.value : AppHelper.translate('please_wait_a_moment'),
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 11.5, color: _textSub),
                       ),
@@ -216,7 +216,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
           ),
           Obx(
             () => Text(
-              '${controller.listStudent.length} siswa • ${controller.listResults.length} percobaan',
+              '${controller.listStudent.length} ${AppHelper.translate('students_unit')} • ${controller.listResults.length} ${AppHelper.translate('attempts_unit')}',
               style: TextStyle(
                 color: _textSub,
                 fontSize: 11,
@@ -233,7 +233,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
             onPressed: _openQuestionStatisticsScreen,
             icon: Icon(Remix.bar_chart_2_line, size: 15, color: _textMain),
             label: Text(
-              isDesktop ? 'Statistik Soal' : 'Soal',
+              isDesktop ? AppHelper.translate('question_statistics') : AppHelper.translate('question'),
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w500,
@@ -257,7 +257,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
             onPressed: _showExportOptionsBottomSheet,
             icon: Icon(Remix.download_2_line, size: 15, color: _primarySoft),
             label: Text(
-              'Export',
+              AppHelper.translate('export'),
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
@@ -442,7 +442,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
                         ),
                       ),
                       Text(
-                        'Rata-rata',
+                        AppHelper.translate('average'),
                         style: TextStyle(
                           fontSize: 8.5,
                           color: _textSub,
@@ -462,7 +462,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Progres Kelas',
+                        AppHelper.translate('class_progress'),
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
@@ -470,7 +470,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
                         ),
                       ),
                       Text(
-                        '${completionRate.toStringAsFixed(0)}% Selesai',
+                        '${completionRate.toStringAsFixed(0)}% ${AppHelper.translate('finished')}',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -521,18 +521,18 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
                     spacing: 12,
                     runSpacing: 6,
                     children: [
-                      _buildLegendStatItem('Lulus', passed, _emeraldSoft, 'Passed'),
-                      _buildLegendStatItem('Gagal', failed, _roseSoft, 'Failed'),
+                      _buildLegendStatItem(AppHelper.translate('passed'), passed, _emeraldSoft, 'Passed'),
+                      _buildLegendStatItem(AppHelper.translate('failed'), failed, _roseSoft, 'Failed'),
                       if (needValidate > 0)
                         _buildLegendStatItem(
-                          'Validasi',
+                          AppHelper.translate('need_validation'),
                           needValidate,
                           _orangeSoft,
                           'Validate',
                         ),
-                      _buildLegendStatItem('Mengerjakan', working, _blueSoft, 'Working'),
+                      _buildLegendStatItem(AppHelper.translate('working'), working, _blueSoft, 'Working'),
                       _buildLegendStatItem(
-                        'Belum',
+                        AppHelper.translate('not_started_yet'),
                         unattempted,
                         _textSub,
                         'Unattempted',
@@ -613,7 +613,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Sebaran Nilai',
+          AppHelper.translate('score_distribution'),
           style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w600,
@@ -697,7 +697,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
           ),
           const SizedBox(width: 6),
           Text(
-            'Lihat Analisis Soal',
+            AppHelper.translate('view_question_analysis'),
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
@@ -713,13 +713,13 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
   // ── 3. FILTER CHIPS, SEARCH & SORT TOOLBAR ────────────────────────────────
   Widget _buildFilterAndSearchToolbar(bool isDesktop) {
     final filterItems = [
-      {'key': 'All', 'label': 'Semua'},
-      {'key': 'Submitted', 'label': 'Selesai'},
-      {'key': 'Passed', 'label': 'Lulus'},
-      {'key': 'Failed', 'label': 'Gagal'},
-      {'key': 'Validate', 'label': 'Validasi'},
-      {'key': 'Working', 'label': 'Mengerjakan'},
-      {'key': 'Unattempted', 'label': 'Belum Mulai'},
+      {'key': 'All', 'label': AppHelper.translate('all')},
+      {'key': 'Submitted', 'label': AppHelper.translate('finished')},
+      {'key': 'Passed', 'label': AppHelper.translate('passed')},
+      {'key': 'Failed', 'label': AppHelper.translate('failed')},
+      {'key': 'Validate', 'label': AppHelper.translate('need_validation')},
+      {'key': 'Working', 'label': AppHelper.translate('working')},
+      {'key': 'Unattempted', 'label': AppHelper.translate('not_started')},
     ];
 
     return Column(
@@ -735,7 +735,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
                   onChanged: controller.setSearchQuery,
                   style: TextStyle(fontSize: 12, color: _textMain),
                   decoration: InputDecoration(
-                    hintText: 'Cari nama siswa...',
+                    hintText: AppHelper.translate('search_student_name_hint'),
                     hintStyle: TextStyle(fontSize: 12, color: _textSub),
                     prefixIcon: Icon(Remix.search_line, size: 15, color: _textSub),
                     suffixIcon: Obx(
@@ -871,25 +871,25 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
     final studentResults = controller.getStudentResults(student.id);
     final latestResult = studentResults.isNotEmpty ? studentResults.first : null;
 
-    String statusText = 'Belum mulai';
+    String statusText = AppHelper.translate('not_started');
     Color statusColor = _textSub.withOpacity(0.5);
 
     if (latestResult != null) {
       if (latestResult.status == QuizResultStatus.finish) {
         if (latestResult.isValidated ?? false) {
           if (latestResult.passingStatus == QuizResultPassingStatus.passed) {
-            statusText = 'Lulus';
+            statusText = AppHelper.translate('passed');
             statusColor = _emeraldSoft;
           } else {
-            statusText = 'Gagal';
+            statusText = AppHelper.translate('failed');
             statusColor = _roseSoft;
           }
         } else {
-          statusText = 'Perlu validasi';
+          statusText = AppHelper.translate('need_validation');
           statusColor = _orangeSoft;
         }
       } else {
-        statusText = 'Mengerjakan';
+        statusText = AppHelper.translate('working');
         statusColor = _blueSoft;
       }
     }
@@ -917,7 +917,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
         );
       }
     } else {
-      metaParts.add('Belum memulai kuis');
+      metaParts.add(AppHelper.translate('not_started'));
     }
 
     return InkWell(
@@ -926,7 +926,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                '${student.name ?? "Siswa"} belum memulai kuis ini.',
+                '${student.name ?? AppHelper.translate("participants")} ${AppHelper.translate("has_not_started_quiz")}',
               ),
               behavior: SnackBarBehavior.floating,
             ),
@@ -1090,7 +1090,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
                   ),
                   const SizedBox(width: 10),
                   Text(
-                    '$answeredCount/${totalQuestions > 0 ? totalQuestions : answeredCount} soal (${(progressRatio * 100).toStringAsFixed(0)}%)',
+                    '$answeredCount/${totalQuestions > 0 ? totalQuestions : answeredCount} ${AppHelper.translate('questions_unit')} (${(progressRatio * 100).toStringAsFixed(0)}%)',
                     style: TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w500,
@@ -1236,8 +1236,8 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
                     _buildBottomSheetActionTile(
                       icon: Remix.edit_box_line,
                       color: _primarySoft,
-                      title: 'Validasi & Nilai Jawaban',
-                      subtitle: 'Periksa jawaban siswa dan beri nilai esai',
+                      title: AppHelper.translate('validate_and_grade_answers'),
+                      subtitle: AppHelper.translate('check_student_answers_and_grade_essay'),
                       onTap: () {
                         Navigator.pop(sheetCtx);
                         _handleAction('validate', currentResult, student);
@@ -1246,8 +1246,8 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
                     _buildBottomSheetActionTile(
                       icon: Remix.pie_chart_box_line,
                       color: _emeraldSoft,
-                      title: 'Statistik Jawaban Siswa',
-                      subtitle: 'Lihat rincian ketepatan per butir soal',
+                      title: AppHelper.translate('student_answer_statistics'),
+                      subtitle: AppHelper.translate('view_accuracy_details_per_question'),
                       onTap: () {
                         Navigator.pop(sheetCtx);
                         _handleAction('statistic', currentResult, student);
@@ -1256,8 +1256,8 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
                     _buildBottomSheetActionTile(
                       icon: Remix.information_line,
                       color: _blueSoft,
-                      title: 'Detail Waktu & Flag',
-                      subtitle: 'Ringkasan waktu pengerjaan dan jumlah flag',
+                      title: AppHelper.translate('time_and_flag_details'),
+                      subtitle: AppHelper.translate('working_time_summary_and_flag_count'),
                       onTap: () {
                         Navigator.pop(sheetCtx);
                         _handleAction('details', currentResult, student);
@@ -1266,8 +1266,8 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
                     _buildBottomSheetActionTile(
                       icon: Remix.delete_bin_6_line,
                       color: _roseSoft,
-                      title: 'Reset Percobaan',
-                      subtitle: 'Hapus data percobaan #$attemptNum',
+                      title: AppHelper.translate('reset_attempt'),
+                      subtitle: '${AppHelper.translate('delete_attempt_data')} #$attemptNum',
                       onTap: () {
                         Navigator.pop(sheetCtx);
                         _handleAction('reset', currentResult, student);
@@ -1369,7 +1369,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Export Laporan Kuis',
+                      AppHelper.translate('export_quiz_report'),
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
@@ -1386,8 +1386,8 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
                 _buildBottomSheetActionTile(
                   icon: Remix.ri_file_pdf_2_line,
                   color: _roseSoft,
-                  title: 'Export PDF',
-                  subtitle: 'Ringkasan grafik vektor, analisis butir soal, dan tabel nilai siswa',
+                  title: AppHelper.translate('export_pdf'),
+                  subtitle: AppHelper.translate('quiz_pdf_export_subtitle'),
                   onTap: () {
                     Navigator.pop(sheetCtx);
                     controller.exportToPdf(context: context);
@@ -1396,8 +1396,8 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
                 _buildBottomSheetActionTile(
                   icon: Remix.file_excel_2_line,
                   color: _emeraldSoft,
-                  title: 'Export Excel (.xlsx)',
-                  subtitle: 'Sheet 1: Rekap Nilai Siswa • Sheet 2: Analisis Butir Soal',
+                  title: AppHelper.translate('export_excel_xlsx'),
+                  subtitle: AppHelper.translate('quiz_excel_export_subtitle'),
                   onTap: () {
                     Navigator.pop(sheetCtx);
                     controller.exportToExcel(context: context);
@@ -1468,7 +1468,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
             children: [
               Expanded(
                 child: Text(
-                  student.name ?? 'Detail Percobaan',
+                  student.name ?? AppHelper.translate('attempt_details'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -1495,7 +1495,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
           ),
           const SizedBox(height: 4),
           Text(
-            isPassed ? 'Lulus' : 'Belum Lulus',
+            isPassed ? AppHelper.translate('passed') : AppHelper.translate('not_passed_yet'),
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -1506,15 +1506,15 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
           Divider(color: _borderColor),
           const SizedBox(height: 12),
           _buildInfoRow(
-            'Total Poin',
+            AppHelper.translate('total_points'),
             '${(result.totalMark ?? 0).toStringAsFixed(1)} / ${(result.maxMark ?? 0).toStringAsFixed(1)}',
           ),
           _buildInfoRow(
-            'Durasi',
+            AppHelper.translate('duration_label'),
             AppHelper.formatCountDown(result.timeSpent ?? 0),
           ),
           _buildInfoRow(
-            'Waktu Mulai',
+            AppHelper.translate('start_time'),
             AppHelper.dateFormat(
               timestamp: result.startAt,
               format: 'dd MMM yyyy, HH:mm',
@@ -1529,8 +1529,8 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
               ),
             ),
           _buildInfoRow(
-            'Terjawab',
-            '${result.answers?.length ?? 0} / ${result.questions?.length ?? 0} soal',
+            AppHelper.translate('answered'),
+            '${result.answers?.length ?? 0} / ${result.questions?.length ?? 0} ${AppHelper.translate('questions_unit')}',
           ),
           _buildInfoRow(
             'Flag',
@@ -1571,7 +1571,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
             Icon(Remix.user_search_line, size: 38, color: _textSub),
             const SizedBox(height: 10),
             Text(
-              'Tidak ada siswa yang cocok',
+              AppHelper.translate('no_matching_students'),
               style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w600,
@@ -1580,7 +1580,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Coba ubah filter status atau kata kunci pencarian.',
+              AppHelper.translate('try_changing_filter_or_search_keyword'),
               style: TextStyle(fontSize: 11.5, color: _textSub),
             ),
           ],

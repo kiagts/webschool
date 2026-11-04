@@ -92,11 +92,140 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
   }
 
   String _formatDateRange(drp.DateRange? range) {
-    if (range == null) return "Pilih Tanggal";
+    if (range == null) return AppHelper.translate("select_date");
     if (range.start.year == range.end.year && range.start.month == range.end.month && range.start.day == range.end.day) {
       return DateFormat('dd MMM yyyy').format(range.start);
     }
     return "${DateFormat('d MMM').format(range.start)} - ${DateFormat('d MMM yyyy').format(range.end)}";
+  }
+
+  /// Bottom sheet pilihan ekspor untuk Mobile & Tablet (Cetak PDF Vektor atau Export Excel)
+  void _showExportOptionsModal() {
+    showModalBottomSheet(
+      context: context,
+      useRootNavigator: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => SafeArea(
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          decoration: BoxDecoration(
+            color: _cardBg,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(
+                    color: _borderColor,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+              Text(
+                AppHelper.translate("print_and_export_attendance_report"),
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w600,
+                  color: _textPrimary,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                AppHelper.translate("choose_custom_report_document_format_subtitle"),
+                style: TextStyle(fontSize: 11.5, color: _textSecondary),
+              ),
+              const SizedBox(height: 16),
+              _buildExportOptionTile(
+                ctx: ctx,
+                icon: Remix.printer_line,
+                color: _primarySoft,
+                title: AppHelper.translate("print_download_pdf"),
+                subtitle: AppHelper.translate("pdf_custom_vector_report_subtitle"),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  controller.exportToPdf();
+                },
+              ),
+              const SizedBox(height: 10),
+              _buildExportOptionTile(
+                ctx: ctx,
+                icon: Remix.file_excel_2_line,
+                color: _successSoft,
+                title: AppHelper.translate("export_excel_spreadsheet"),
+                subtitle: AppHelper.translate("excel_custom_multi_sheet_subtitle"),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  controller.exportToExcel();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildExportOptionTile({
+    required BuildContext ctx,
+    required IconData icon,
+    required Color color,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(
+          color: _scaffoldBg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: _borderColor),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.10),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, color: color, size: 19),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: _textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: TextStyle(fontSize: 10.5, color: _textSecondary),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Remix.arrow_right_s_line, size: 18, color: _textSecondary),
+          ],
+        ),
+      ),
+    );
   }
 
   /// Bottom sheet untuk memilih Sesi Kegiatan, filter kategori, atau membuka halaman Kelola Kegiatan
@@ -557,9 +686,9 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 16.0),
                     child: Obx(() {
-                      final busy = controller.isExporting.value;
+                      final busy = controller.isExporting.value || controller.isExportingPdf.value;
                       return FloatingActionButton.extended(
-                        onPressed: busy ? null : () => controller.exportToExcel(),
+                        onPressed: busy ? null : _showExportOptionsModal,
                         backgroundColor: _primarySoft,
                         elevation: 2,
                         shape: RoundedRectangleBorder(
@@ -572,13 +701,13 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
                                 child: LoadingAnimationWidget(),
                               )
                             : const Icon(
-                                Remix.file_excel_2_line,
+                                Remix.download_2_line,
                                 color: Colors.white,
                                 size: 16,
                               ),
-                        label: const Text(
-                          "Export Excel",
-                          style: TextStyle(
+                        label: Text(
+                          AppHelper.translate("pdf_or_excel"),
+                          style: const TextStyle(
                             color: Colors.white,
                             fontSize: 11.5,
                             fontWeight: FontWeight.w500,
@@ -808,16 +937,20 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
             ),
           ),
 
-          // --- LOADING INDICATOR OVERLAY SAAT EXPORT EXCEL ---
+          // --- LOADING INDICATOR OVERLAY SAAT EXPORT EXCEL / CETAK PDF ---
           Obx(() {
-            if (!controller.isExporting.value) return const SizedBox.shrink();
+            final isBusy = controller.isExporting.value || controller.isExportingPdf.value;
+            if (!isBusy) return const SizedBox.shrink();
+
+            final isPdf = controller.isExportingPdf.value;
+            final Color accentColor = isPdf ? _primarySoft : _successSoft;
 
             return Positioned.fill(
               child: Container(
                 color: Colors.black.withOpacity(0.38),
                 alignment: Alignment.center,
                 child: Container(
-                  width: 280,
+                  width: 285,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 22,
                     vertical: 20,
@@ -830,23 +963,47 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const SizedBox(
-                        width: 36,
-                        height: 36,
-                        child: LoadingAnimationWidget(),
-                      ),
-                      const SizedBox(height: 14),
-                      Text(
-                        "Menyiapkan Spreadsheet Excel",
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                          color: _textPrimary,
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: accentColor.withOpacity(0.10),
+                          shape: BoxShape.circle,
+                        ),
+                        alignment: Alignment.center,
+                        child: const SizedBox(
+                          width: 26,
+                          height: 26,
+                          child: LoadingAnimationWidget(),
                         ),
                       ),
-                      const SizedBox(height: 5),
+                      const SizedBox(height: 14),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            isPdf ? Remix.printer_line : Remix.file_excel_2_line,
+                            size: 15,
+                            color: accentColor,
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              isPdf ? AppHelper.translate("preparing_pdf_document") : AppHelper.translate("preparing_excel_spreadsheet"),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: _textPrimary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
                       Text(
-                        controller.exportStatusMessage.value.isNotEmpty ? controller.exportStatusMessage.value : "Mohon tunggu sebentar...",
+                        controller.exportStatusMessage.value.isNotEmpty ? controller.exportStatusMessage.value : AppHelper.translate("please_wait_a_moment"),
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 11,
@@ -1064,33 +1221,65 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
             ),
           ),
           const SizedBox(width: 6),
-          Obx(
-            () => DynamicButton(
-              onTap: controller.isExporting.value ? null : () => controller.exportToExcel(),
-              backgroundColor: _successSoft,
-              borderRadius: BorderRadius.circular(9),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              builder: (_) => Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Remix.file_excel_2_line,
-                    color: Colors.white,
-                    size: 14,
+          Obx(() {
+            final isBusy = controller.isExporting.value || controller.isExportingPdf.value;
+            return Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DynamicButton(
+                  onTap: isBusy ? null : () => controller.exportToPdf(),
+                  backgroundColor: _primarySoft,
+                  borderRadius: BorderRadius.circular(9),
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                  builder: (_) => Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Remix.printer_line,
+                        color: Colors.white,
+                        size: 14,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        controller.isExportingPdf.value ? "PDF..." : AppHelper.translate("print_pdf"),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 5),
-                  Text(
-                    controller.isExporting.value ? "Excel..." : "Export Excel",
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: Colors.white,
-                    ),
+                ),
+                const SizedBox(width: 6),
+                DynamicButton(
+                  onTap: isBusy ? null : () => controller.exportToExcel(),
+                  backgroundColor: _successSoft,
+                  borderRadius: BorderRadius.circular(9),
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                  builder: (_) => Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Remix.file_excel_2_line,
+                        color: Colors.white,
+                        size: 14,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        controller.isExporting.value ? "Excel..." : AppHelper.translate("export_excel"),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ),
-          ),
+                ),
+              ],
+            );
+          }),
         ],
       ],
     );

@@ -10,6 +10,7 @@ import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/institution_attendance/views/custom_attendance_recap_screen.dart';
 import 'package:skulhub/features/backend/institution_attendance/views/institution_attendance_recap_screen.dart';
+import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -81,6 +82,356 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
     }
   }
 
+  // ===========================================================================
+  // DIALOG & BOTTOM SHEET HAPUS RECORDS (SEBAGIAN / SELURUH SISWA - ADMIN)
+  // ===========================================================================
+
+  void _showDeleteManagementBottomSheet() {
+    if (!controller.canDeleteRecords) return;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: _cardBg,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+            child: Obx(() {
+              final totalRec = controller.totalRecordedCount;
+              final filteredRec = controller.filteredRecordedCount;
+              final hasActiveFilter = controller.activeFilters.isNotEmpty || controller.selectedClassFilter.value != controller.allClassesLabel || controller.searchQuery.value.trim().isNotEmpty;
+
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 14),
+                      decoration: BoxDecoration(
+                        color: _borderColor,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              AppHelper.translate('manage_delete_records'),
+                              style: TextStyle(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w700,
+                                color: _textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              AppHelper.translate(
+                                'manage_delete_records_desc',
+                              ),
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: _textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      InkWell(
+                        onTap: () => Navigator.pop(ctx),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: _scaffoldBg,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: _borderColor),
+                          ),
+                          child: Icon(
+                            Remix.close_line,
+                            size: 16,
+                            color: _textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Opsi 1: Pilih Sebagian Siswa (Multi-Select Mode)
+                  _buildBottomSheetOption(
+                    icon: Remix.check_double_line,
+                    color: _primarySoft,
+                    title: AppHelper.translate('select_specific_students_delete'),
+                    subtitle: AppHelper.translate(
+                      'select_specific_students_delete_desc',
+                    ),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      controller.toggleSelectionMode(force: true);
+                    },
+                  ),
+
+                  // Opsi 2: Hapus Semua pada Filter / Kelas Aktif (jika sedang memfilter)
+                  if (hasActiveFilter && filteredRec > 0 && filteredRec < totalRec) ...[
+                    const SizedBox(height: 10),
+                    _buildBottomSheetOption(
+                      icon: Remix.delete_bin_line,
+                      color: _colorLate,
+                      title: AppHelper.translate(
+                        'delete_filtered_records_count',
+                        args: [filteredRec.toString()],
+                      ),
+                      subtitle: AppHelper.translate(
+                        'delete_filtered_records_desc',
+                      ),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _confirmDeleteAllDialog(onlyFiltered: true);
+                      },
+                    ),
+                  ],
+
+                  // Opsi 3: Hapus Seluruh Records pada Sesi & Tanggal Ini
+                  const SizedBox(height: 10),
+                  _buildBottomSheetOption(
+                    icon: Remix.delete_bin_6_line,
+                    color: _colorAbsent,
+                    title: AppHelper.translate(
+                      'delete_all_session_records_count',
+                      args: [totalRec.toString()],
+                    ),
+                    subtitle: AppHelper.translate(
+                      'delete_all_session_records_desc',
+                    ),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _confirmDeleteAllDialog(onlyFiltered: false);
+                    },
+                  ),
+                ],
+              );
+            }),
+          ),
+        );
+      },
+    );
+  }
+
+  void _confirmDeleteSingleDialog(String studentId, String studentName) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: _cardBg,
+        constraints: const BoxConstraints(maxWidth: 420),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Row(
+          children: [
+            Icon(Remix.error_warning_line, color: _colorAbsent, size: 20),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                AppHelper.translate('delete_attendance'),
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15.5,
+                  color: _textPrimary,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          AppHelper.translate(
+            'confirm_delete_single_student_record',
+            args: [studentName],
+          ),
+          style: TextStyle(fontSize: 12.5, color: _textSecondary, height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(
+              AppHelper.translate('cancel'),
+              style: TextStyle(color: _textSecondary),
+            ),
+          ),
+          DynamicButton(
+            onTap: () {
+              Navigator.pop(ctx);
+              controller.deleteSingleStudentRecord(studentId, studentName);
+            },
+            backgroundColor: _colorAbsent,
+            borderRadius: BorderRadius.circular(10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            builder: (_) => Text(
+              AppHelper.translate('delete'),
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+                fontSize: 12,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmDeleteSelectedDialog() {
+    final count = controller.selectedStudentIdsForDelete.length;
+    if (count == 0) return;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: _cardBg,
+        constraints: const BoxConstraints(maxWidth: 430),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Row(
+          children: [
+            Icon(Remix.error_warning_line, color: _colorAbsent, size: 20),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                AppHelper.translate('delete_selected'),
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15.5,
+                  color: _textPrimary,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          AppHelper.translate(
+            'confirm_delete_selected_records',
+            args: [count.toString()],
+          ),
+          style: TextStyle(fontSize: 12.5, color: _textSecondary, height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(
+              AppHelper.translate('cancel'),
+              style: TextStyle(color: _textSecondary),
+            ),
+          ),
+          DynamicButton(
+            onTap: () {
+              Navigator.pop(ctx);
+              controller.deleteSelectedStudentRecords();
+            },
+            backgroundColor: _colorAbsent,
+            borderRadius: BorderRadius.circular(10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            builder: (_) => Text(
+              "${AppHelper.translate('delete')} ($count)",
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+                fontSize: 12,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmDeleteAllDialog({required bool onlyFiltered}) {
+    final int count = onlyFiltered ? controller.filteredRecordedCount : controller.totalRecordedCount;
+    if (count == 0) return;
+
+    final currentSession = controller.availableSessions.firstWhereOrNull(
+      (s) => s.id == controller.selectedSessionId.value,
+    );
+    final sessionTitle = currentSession?.title ?? AppHelper.translate('daily_attendance');
+    final dateStr = DateFormat('dd MMM yyyy').format(controller.selectedDate.value);
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: _cardBg,
+        constraints: const BoxConstraints(maxWidth: 440),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Row(
+          children: [
+            Icon(Remix.delete_bin_6_line, color: _colorAbsent, size: 20),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                onlyFiltered
+                    ? AppHelper.translate(
+                        'delete_filtered_records_count',
+                        args: [count.toString()],
+                      )
+                    : AppHelper.translate('delete_all'),
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15.5,
+                  color: _textPrimary,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          onlyFiltered
+              ? AppHelper.translate(
+                  'confirm_delete_filtered_records_msg',
+                  args: [count.toString(), sessionTitle, dateStr],
+                )
+              : AppHelper.translate(
+                  'confirm_delete_all_records_msg',
+                  args: [count.toString(), sessionTitle, dateStr],
+                ),
+          style: TextStyle(fontSize: 12.5, color: _textSecondary, height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(
+              AppHelper.translate('cancel'),
+              style: TextStyle(color: _textSecondary),
+            ),
+          ),
+          DynamicButton(
+            onTap: () {
+              Navigator.pop(ctx);
+              controller.deleteAllRecords(onlyFiltered: onlyFiltered);
+            },
+            backgroundColor: _colorAbsent,
+            borderRadius: BorderRadius.circular(10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            builder: (_) => Text(
+              "${AppHelper.translate('delete_all')} ($count)",
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+                fontSize: 12,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _showClassFilterBottomSheet() {
     showModalBottomSheet(
       context: context,
@@ -107,7 +458,10 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 14,
+                  ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -266,7 +620,9 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          AppHelper.translate("operational_attendance_tool_only_today"),
+                          AppHelper.translate(
+                            "operational_attendance_tool_only_today",
+                          ),
                           textAlign: TextAlign.center,
                           style: TextStyle(color: _textSecondary, fontSize: 12),
                         ),
@@ -277,7 +633,11 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                   Builder(
                     builder: (_) {
                       final customSession = controller.selectedCustomSession;
-                      final sessionTitle = controller.availableSessions.firstWhereOrNull((s) => s.id == controller.selectedSessionId.value)?.title;
+                      final sessionTitle = controller.availableSessions
+                          .firstWhereOrNull(
+                            (s) => s.id == controller.selectedSessionId.value,
+                          )
+                          ?.title;
                       final canTeacherScan = customSession == null || customSession.allowsTeacherScan;
                       final canStudentScan = customSession == null || customSession.allowsStudentScan;
 
@@ -306,7 +666,9 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                               icon: Remix.computer_line,
                               color: _colorPresent,
                               title: AppHelper.translate("qr_kiosk"),
-                              subtitle: AppHelper.translate("open_fullscreen_qr_scan"),
+                              subtitle: AppHelper.translate(
+                                "open_fullscreen_qr_scan",
+                              ),
                               onTap: () {
                                 Navigator.pop(ctx);
                                 AppRoutes.pushGlobalScreen(
@@ -412,8 +774,29 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
           ),
         ),
         actions: [
+          Obx(() {
+            if (!controller.canDeleteRecords || controller.totalRecordedCount == 0) {
+              return const SizedBox.shrink();
+            }
+            final inSelect = controller.isSelectionMode.value;
+            return IconButton(
+              tooltip: AppHelper.translate('manage_delete_records'),
+              icon: Icon(
+                inSelect ? Remix.close_line : Remix.delete_bin_6_line,
+                size: 18,
+                color: inSelect ? _colorAbsent : _textSecondary,
+              ),
+              onPressed: () {
+                if (inSelect) {
+                  controller.toggleSelectionMode(force: false);
+                } else {
+                  _showDeleteManagementBottomSheet();
+                }
+              },
+            );
+          }),
           IconButton(
-            tooltip: "Muat Ulang Data",
+            tooltip: AppHelper.translate("reload_data"),
             icon: Icon(Remix.refresh_line, size: 18, color: _textSecondary),
             onPressed: () => controller.refreshAllData(forceRefreshStaticCache: true),
           ),
@@ -421,6 +804,33 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
         ],
       ),
       floatingActionButton: Obx(() {
+        // Jika sedang dalam mode multi-select hapus siswa, tampilkan tombol Hapus Terpilih
+        if (controller.isSelectionMode.value && controller.canDeleteRecords) {
+          final selectedCount = controller.selectedStudentIdsForDelete.length;
+          if (selectedCount == 0) return const SizedBox.shrink();
+          return FloatingActionButton.extended(
+            onPressed: controller.isDeletingRecords.value ? null : _confirmDeleteSelectedDialog,
+            backgroundColor: _colorAbsent,
+            elevation: 2,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            icon: const Icon(
+              Remix.delete_bin_6_line,
+              color: Colors.white,
+              size: 17,
+            ),
+            label: Text(
+              "${AppHelper.translate('delete_selected')} ($selectedCount)",
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+                fontSize: 12,
+              ),
+            ),
+          );
+        }
+
         final user = userController.userData.value;
         final userId = user?.id;
         final role = (user?.role ?? '').toLowerCase();
@@ -435,9 +845,6 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
         if (isCurrentSessionHoliday) return const SizedBox.shrink();
 
         final customSession = controller.selectedCustomSession;
-        // Jika berada di tab Custom Attendance:
-        // - Jika assignedOfficerIds kosong -> semua guru & staff (serta admin & principal) bisa melakukan absensi
-        // - Jika assignedOfficerIds ada -> hanya petugas yang ditugaskan, admin, dan principal
         final bool canScan = customSession != null ? customSession.canUserActAsOfficer(userId, role) : (isAdminOrPrincipal || isOfficer);
 
         if (canScan) {
@@ -499,7 +906,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Top Row: Date Picker + Institution Recap Shortcut
+                            // Top Row: Date Picker + Admin Delete Button + Recap Shortcut
                             Row(
                               children: [
                                 InkWell(
@@ -539,6 +946,54 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                                   ),
                                 ),
                                 const Spacer(),
+                                // Tombol Kelola Hapus Records (Khusus Admin jika ada record)
+                                Obx(() {
+                                  if (!controller.canDeleteRecords || controller.totalRecordedCount == 0) {
+                                    return const SizedBox.shrink();
+                                  }
+                                  final inSelect = controller.isSelectionMode.value;
+                                  return Padding(
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: InkWell(
+                                      onTap: () => _showDeleteManagementBottomSheet(),
+                                      borderRadius: BorderRadius.circular(9),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 7.5,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: inSelect ? _colorAbsent.withOpacity(0.14) : _colorAbsent.withOpacity(0.08),
+                                          borderRadius: BorderRadius.circular(9),
+                                          border: Border.all(
+                                            color: _colorAbsent.withOpacity(0.28),
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Remix.delete_bin_6_line,
+                                              size: 13.5,
+                                              color: _colorAbsent,
+                                            ),
+                                            const SizedBox(width: 5),
+                                            Text(
+                                              AppHelper.translate(
+                                                'delete_attendance',
+                                              ),
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: 11,
+                                                color: _colorAbsent,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }),
                                 Obx(() {
                                   final user = userController.userData.value;
                                   final userId = user?.id;
@@ -548,16 +1003,29 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
 
                                   // Ketika berada di tab Records Custom Attendance, tombol Recap mengarah ke CustomAttendanceRecapScreen
                                   if (customSession != null) {
-                                    final canRecapCustom = customSession.canUserOverrideOrRecap(userId, role) || customSession.canUserActAsOfficer(userId, role);
-                                    if (!canRecapCustom) return const SizedBox.shrink();
+                                    final canRecapCustom =
+                                        customSession.canUserOverrideOrRecap(
+                                          userId,
+                                          role,
+                                        ) ||
+                                        customSession.canUserActAsOfficer(
+                                          userId,
+                                          role,
+                                        );
+                                    if (!canRecapCustom) {
+                                      return const SizedBox.shrink();
+                                    }
 
                                     return InkWell(
-                                      onTap: () => AppRoutes.pushGlobalScreen(
-                                        child: CustomAttendanceRecapScreen(
-                                          initialSession: customSession,
-                                          initialDate: controller.selectedDate.value,
-                                        ),
-                                      ).then((_) => controller.refreshAllData()),
+                                      onTap: () =>
+                                          AppRoutes.pushGlobalScreen(
+                                            child: CustomAttendanceRecapScreen(
+                                              initialSession: customSession,
+                                              initialDate: controller.selectedDate.value,
+                                            ),
+                                          ).then(
+                                            (_) => controller.refreshAllData(),
+                                          ),
                                       borderRadius: BorderRadius.circular(9),
                                       child: Container(
                                         padding: const EdgeInsets.symmetric(
@@ -581,7 +1049,9 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                                             ),
                                             const SizedBox(width: 5),
                                             Text(
-                                              "Rekap Kegiatan",
+                                              AppHelper.translate(
+                                                'custom_attendance_recap',
+                                              ),
                                               style: TextStyle(
                                                 fontWeight: FontWeight.w600,
                                                 fontSize: 11.5,
@@ -599,9 +1069,12 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
 
                                   if (isAdminOrPrincipal || (isOfficer && canRecap)) {
                                     return InkWell(
-                                      onTap: () => AppRoutes.pushGlobalScreen(
-                                        child: const InstitutionAttendanceRecapScreen(),
-                                      ).then((_) => controller.refreshAllData()),
+                                      onTap: () =>
+                                          AppRoutes.pushGlobalScreen(
+                                            child: const InstitutionAttendanceRecapScreen(),
+                                          ).then(
+                                            (_) => controller.refreshAllData(),
+                                          ),
                                       borderRadius: BorderRadius.circular(9),
                                       child: Container(
                                         padding: const EdgeInsets.symmetric(
@@ -625,7 +1098,9 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                                             ),
                                             const SizedBox(width: 5),
                                             Text(
-                                              AppHelper.translate("institution_recap"),
+                                              AppHelper.translate(
+                                                "institution_recap",
+                                              ),
                                               style: TextStyle(
                                                 fontWeight: FontWeight.w600,
                                                 fontSize: 11.5,
@@ -683,7 +1158,10 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                                             if (session.scheduleBadgeLabel != null) ...[
                                               const SizedBox(width: 6),
                                               Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                                padding: const EdgeInsets.symmetric(
+                                                  horizontal: 5,
+                                                  vertical: 1.5,
+                                                ),
                                                 decoration: BoxDecoration(
                                                   color: isSelected ? _cardBg.withOpacity(0.18) : _borderColor,
                                                   borderRadius: BorderRadius.circular(4),
@@ -710,6 +1188,155 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                             const SizedBox(height: 14),
 
                             if (isCurrentSessionHoliday) _buildHolidayBanner() else _buildCatchyAnalyticsAndFilterCard(isMobile),
+
+                            // Banner Mode Pilih Siswa (Multi-Select Delete Bar)
+                            Obx(() {
+                              if (!controller.isSelectionMode.value || !controller.canDeleteRecords) {
+                                return const SizedBox.shrink();
+                              }
+                              final selCount = controller.selectedStudentIdsForDelete.length;
+                              final recFilteredCount = controller.filteredRecordedCount;
+                              final allSelected = controller.isAllFilteredRecordedSelected;
+
+                              return Container(
+                                margin: const EdgeInsets.only(top: 12),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _colorAbsent.withOpacity(0.06),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: _colorAbsent.withOpacity(0.30),
+                                  ),
+                                ),
+                                child: Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  alignment: WrapAlignment.spaceBetween,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Remix.checkbox_circle_fill,
+                                          size: 16,
+                                          color: _colorAbsent,
+                                        ),
+                                        const SizedBox(width: 7),
+                                        Text(
+                                          "$selCount ${AppHelper.translate('selected')}",
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            color: _textPrimary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (recFilteredCount > 0)
+                                          InkWell(
+                                            onTap: controller.selectAllFilteredRecordedStudents,
+                                            borderRadius: BorderRadius.circular(7),
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(
+                                                horizontal: 9,
+                                                vertical: 5,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: _cardBg,
+                                                borderRadius: BorderRadius.circular(7),
+                                                border: Border.all(
+                                                  color: _borderColor,
+                                                ),
+                                              ),
+                                              child: Text(
+                                                allSelected
+                                                    ? AppHelper.translate(
+                                                        'clear_all',
+                                                      )
+                                                    : "${AppHelper.translate('select_all')} ($recFilteredCount)",
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: _textPrimary,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        if (selCount > 0) ...[
+                                          const SizedBox(width: 6),
+                                          InkWell(
+                                            onTap: _confirmDeleteSelectedDialog,
+                                            borderRadius: BorderRadius.circular(7),
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(
+                                                horizontal: 10,
+                                                vertical: 5,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: _colorAbsent,
+                                                borderRadius: BorderRadius.circular(7),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  const Icon(
+                                                    Remix.delete_bin_6_line,
+                                                    size: 13,
+                                                    color: Colors.white,
+                                                  ),
+                                                  const SizedBox(width: 4),
+                                                  Text(
+                                                    "${AppHelper.translate('delete')} ($selCount)",
+                                                    style: const TextStyle(
+                                                      fontSize: 11,
+                                                      fontWeight: FontWeight.w600,
+                                                      color: Colors.white,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                        const SizedBox(width: 6),
+                                        InkWell(
+                                          onTap: () => controller.toggleSelectionMode(force: false),
+                                          borderRadius: BorderRadius.circular(7),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 5,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: _cardBg,
+                                              borderRadius: BorderRadius.circular(7),
+                                              border: Border.all(
+                                                color: _borderColor,
+                                              ),
+                                            ),
+                                            child: Text(
+                                              AppHelper.translate('cancel'),
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                                color: _textSecondary,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }),
                           ],
                         ),
                       ),
@@ -783,7 +1410,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                                             controller.selectedClassFilter.value = controller.allClassesLabel;
                                           },
                                           child: Text(
-                                            "Reset",
+                                            AppHelper.translate("reset"),
                                             style: TextStyle(
                                               fontSize: 11,
                                               fontWeight: FontWeight.w600,
@@ -811,7 +1438,9 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                                               color: _textPrimary,
                                             ),
                                             decoration: InputDecoration(
-                                              hintText: AppHelper.translate("search_student_name"),
+                                              hintText: AppHelper.translate(
+                                                "search_student_name",
+                                              ),
                                               hintStyle: TextStyle(
                                                 fontSize: 11.5,
                                                 color: _textSecondary,
@@ -839,11 +1468,15 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                                               contentPadding: EdgeInsets.zero,
                                               border: OutlineInputBorder(
                                                 borderRadius: BorderRadius.circular(9),
-                                                borderSide: BorderSide(color: _borderColor),
+                                                borderSide: BorderSide(
+                                                  color: _borderColor,
+                                                ),
                                               ),
                                               enabledBorder: OutlineInputBorder(
                                                 borderRadius: BorderRadius.circular(9),
-                                                borderSide: BorderSide(color: _borderColor),
+                                                borderSide: BorderSide(
+                                                  color: _borderColor,
+                                                ),
                                               ),
                                             ),
                                           ),
@@ -878,7 +1511,11 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                                               ),
                                               const SizedBox(width: 5),
                                               Text(
-                                                isFiltered ? controller.selectedClassFilter.value : "Kelas",
+                                                isFiltered
+                                                    ? controller.selectedClassFilter.value
+                                                    : AppHelper.translate(
+                                                        "class",
+                                                      ),
                                                 style: TextStyle(
                                                   fontSize: 11,
                                                   fontWeight: FontWeight.w600,
@@ -905,7 +1542,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                           horizontal: isMobile ? 16 : 24,
                         ),
                         sliver: Obx(() {
-                          if (controller.isFetchingRecords.value) {
+                          if (controller.isFetchingRecords.value || controller.isDeletingRecords.value) {
                             return const SliverToBoxAdapter(
                               child: Padding(
                                 padding: EdgeInsets.all(40.0),
@@ -1453,6 +2090,8 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
     return Obx(() {
       final bool isExpanded = controller.expandedClassGroups.contains(className);
       final summary = controller.getClassSummary(records);
+      final bool hasClassRecorded = records.any((r) => r['has_record'] == true);
+      final bool isClassAllSelected = controller.isClassAllRecordedSelected(records);
 
       return Container(
         margin: const EdgeInsets.only(bottom: 10),
@@ -1467,9 +2106,26 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
               onTap: () => controller.toggleClassGroup(className),
               borderRadius: BorderRadius.circular(13),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 11,
+                ),
                 child: Row(
                   children: [
+                    if (controller.isSelectionMode.value && controller.canDeleteRecords && hasClassRecorded) ...[
+                      InkWell(
+                        onTap: () => controller.toggleSelectClassRecordedStudents(records),
+                        borderRadius: BorderRadius.circular(6),
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: Icon(
+                            isClassAllSelected ? Remix.checkbox_circle_fill : Remix.checkbox_blank_circle_line,
+                            size: 18,
+                            color: isClassAllSelected ? _colorAbsent : _textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
@@ -1491,7 +2147,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      "${summary.total} Siswa",
+                      "${summary.total} ${AppHelper.translate('students')}",
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
@@ -1557,7 +2213,9 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
   // MINIMALIST & EASY-TO-UNDERSTAND STUDENT ROW
   // ===========================================================================
   Widget _buildMinimalistStudentRow(Map<String, dynamic> data) {
+    final String studentId = (data['student_id'] ?? '').toString();
     final String status = (data['status'] ?? 'absent').toString();
+    final bool hasRecord = data['has_record'] == true;
     final bool hasCheckedIn = data['check_in_time'] != null;
     final bool hasCheckedOut = data['check_out_time'] != null;
 
@@ -1578,126 +2236,175 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
     final String className = (data['class_name'] ?? '-').toString();
     final String? scannedBy = data['scanned_by'] as String?;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 11),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: _borderColor)),
-      ),
-      child: Row(
-        children: [
-          // Clean Initial Avatar with Status Dot
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Container(
-                width: 35,
-                height: 35,
-                decoration: BoxDecoration(
-                  color: _scaffoldBg,
-                  borderRadius: BorderRadius.circular(9),
-                  border: Border.all(color: _borderColor),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  name.isNotEmpty ? name[0].toUpperCase() : '?',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 12.5,
-                    color: _textPrimary,
-                  ),
-                ),
-              ),
-              Positioned(
-                right: -2,
-                bottom: -2,
-                child: Container(
-                  width: 9,
-                  height: 9,
-                  decoration: BoxDecoration(
-                    color: statusDotColor,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: _cardBg, width: 1.5),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(width: 11),
+    return Obx(() {
+      final bool inSelectMode = controller.isSelectionMode.value;
+      final bool canDelete = controller.canDeleteRecords;
+      final bool isSelected = controller.selectedStudentIdsForDelete.contains(studentId);
 
-          // Student Name, Class & Scanner Info
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                    color: _textPrimary,
+      return InkWell(
+        onTap: (inSelectMode && canDelete && hasRecord) ? () => controller.toggleSelectStudentForDelete(studentId) : null,
+        onLongPress: (canDelete && hasRecord && !inSelectMode)
+            ? () {
+                controller.toggleSelectionMode(force: true);
+                controller.toggleSelectStudentForDelete(studentId);
+              }
+            : null,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 11),
+          decoration: BoxDecoration(
+            color: isSelected ? _colorAbsent.withOpacity(0.05) : Colors.transparent,
+            border: Border(bottom: BorderSide(color: _borderColor)),
+          ),
+          child: Row(
+            children: [
+              if (inSelectMode && canDelete) ...[
+                Padding(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: Icon(
+                    !hasRecord ? Remix.checkbox_blank_circle_line : (isSelected ? Remix.checkbox_circle_fill : Remix.checkbox_blank_circle_line),
+                    size: 18,
+                    color: !hasRecord ? _textSecondary.withOpacity(0.22) : (isSelected ? _colorAbsent : _textSecondary),
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 3),
-                Row(
-                  children: [
-                    Text(
-                      className,
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w600,
-                        color: _textSecondary,
-                      ),
-                    ),
-                    if (scannedBy != null && scannedBy.isNotEmpty) ...[
-                      Text(
-                        " • ",
-                        style: TextStyle(fontSize: 10, color: _textSecondary),
-                      ),
-                      Flexible(
-                        child: Text(
-                          "${AppHelper.translate("via_label")} $scannedBy",
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: _textSecondary,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ],
                 ),
               ],
-            ),
-          ),
-          const SizedBox(width: 8),
 
-          // Clear Side-by-Side Check-In & Check-Out Time Pills
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildTimeTapPill(
-                label: "Masuk",
-                timeStr: inTimeStr,
-                hasTapped: hasCheckedIn,
-                rawStatus: data['check_in_status'] as String?,
-                isCheckOut: false,
+              // Clean Initial Avatar with Status Dot
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: 35,
+                    height: 35,
+                    decoration: BoxDecoration(
+                      color: _scaffoldBg,
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(color: _borderColor),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      name.isNotEmpty ? name[0].toUpperCase() : '?',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12.5,
+                        color: _textPrimary,
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    right: -2,
+                    bottom: -2,
+                    child: Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        color: statusDotColor,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: _cardBg, width: 1.5),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 6),
-              _buildTimeTapPill(
-                label: "Pulang",
-                timeStr: outTimeStr,
-                hasTapped: hasCheckedOut,
-                rawStatus: data['check_out_status'] as String?,
-                isCheckOut: true,
+              const SizedBox(width: 11),
+
+              // Student Name, Class & Scanner Info
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                        color: _textPrimary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 3),
+                    Row(
+                      children: [
+                        Text(
+                          className,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            color: _textSecondary,
+                          ),
+                        ),
+                        if (scannedBy != null && scannedBy.isNotEmpty) ...[
+                          Text(
+                            " • ",
+                            style: TextStyle(fontSize: 10, color: _textSecondary),
+                          ),
+                          Flexible(
+                            child: Text(
+                              "${AppHelper.translate("via_label")} $scannedBy",
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: _textSecondary,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+
+              // Clear Side-by-Side Check-In & Check-Out Time Pills + Tombol Hapus Individu (Admin)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildTimeTapPill(
+                    label: "Masuk",
+                    timeStr: inTimeStr,
+                    hasTapped: hasCheckedIn,
+                    rawStatus: data['check_in_status'] as String?,
+                    isCheckOut: false,
+                  ),
+                  const SizedBox(width: 6),
+                  _buildTimeTapPill(
+                    label: "Pulang",
+                    timeStr: outTimeStr,
+                    hasTapped: hasCheckedOut,
+                    rawStatus: data['check_out_status'] as String?,
+                    isCheckOut: true,
+                  ),
+                  if (canDelete && hasRecord && !inSelectMode) ...[
+                    const SizedBox(width: 6),
+                    InkWell(
+                      onTap: () => _confirmDeleteSingleDialog(studentId, name),
+                      borderRadius: BorderRadius.circular(7),
+                      child: Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: _colorAbsent.withOpacity(0.08),
+                          borderRadius: BorderRadius.circular(7),
+                          border: Border.all(
+                            color: _colorAbsent.withOpacity(0.22),
+                          ),
+                        ),
+                        child: Icon(
+                          Remix.delete_bin_6_line,
+                          size: 13.5,
+                          color: _colorAbsent,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ],
           ),
-        ],
-      ),
-    );
+        ),
+      );
+    });
   }
 
   Widget _buildTimeTapPill({

@@ -448,8 +448,8 @@ class BarcodeAttendanceController extends GetxController {
     return false;
   }
 
-  AttendanceRule? _resolveStudentRule(Map<String, String> studentData) {
-    if (dailyRules == null) return null;
+  AttendanceRule _resolveStudentRule(Map<String, String> studentData) {
+    if (dailyRules == null) return AttendanceRule.fromMap(const {});
     final classId = studentData['class_id'];
     return dailyRules!.getStudentRuleForClass(classId);
   }
@@ -487,12 +487,18 @@ class BarcodeAttendanceController extends GetxController {
 
       final start = _parseTime(eventRules!.startTime);
       final end = _parseTime(eventRules!.endTime);
-      int earlyTol = eventRules!.checkInEarlyTolerance ?? 60;
-      int lateTol = eventRules!.checkInLateTolerance ?? 60;
+      final int earlyTol = eventRules!.checkInEarlyTolerance ?? 15;
 
       final earlyThreshold = start.subtract(Duration(minutes: earlyTol));
-      final defaultLateEnd = start.add(Duration(minutes: lateTol));
-      final lateThreshold = (!eventRules!.requireCheckOut && end.isAfter(defaultLateEnd)) ? end : defaultLateEnd;
+      final DateTime lateThreshold;
+      if (eventRules!.checkInLateTolerance != null) {
+        lateThreshold = start.add(Duration(minutes: eventRules!.checkInLateTolerance!));
+      } else if (!eventRules!.requireCheckOut) {
+        lateThreshold = end.isAfter(start) ? end : start.add(const Duration(minutes: 30));
+      } else {
+        final fallbackClose = start.add(const Duration(minutes: 15));
+        lateThreshold = (end.isAfter(start) && fallbackClose.isAfter(end)) ? end : fallbackClose;
+      }
 
       if (scanTime.isBefore(earlyThreshold)) return 'too_early';
       if (scanTime.isAfter(lateThreshold)) return 'too_late';
@@ -503,7 +509,6 @@ class BarcodeAttendanceController extends GetxController {
     if (overrideSt != null) return overrideSt;
 
     final effectiveRule = _resolveStudentRule(studentData);
-    if (effectiveRule == null) return 'present';
 
     bool applySpecial = _isSpecialCaseAppliesToStudent(studentData);
     if (applySpecial && todaySpecialCase!.isHoliday && !todaySpecialCase!.allowDailyAttendance) {
@@ -572,7 +577,6 @@ class BarcodeAttendanceController extends GetxController {
     if (overrideSt != null) return overrideSt;
 
     final effectiveRule = _resolveStudentRule(studentData);
-    if (effectiveRule == null) return 'present';
     final rule = effectiveRule.getRuleForDate(scanTime);
     if (rule == null) return 'present';
 
@@ -613,8 +617,8 @@ class BarcodeAttendanceController extends GetxController {
     }
     final className = studentData['class_name'] ?? 'Kelas';
     final effectiveRule = _resolveStudentRule(studentData);
-    final dayRule = effectiveRule?.getRuleForDate(scanTime);
-    if (effectiveRule == null || dayRule == null) return className;
+    final dayRule = effectiveRule.getRuleForDate(scanTime);
+    if (dayRule == null) return className;
 
     final fmt = DateFormat('HH:mm');
     if (!isCheckOut) {

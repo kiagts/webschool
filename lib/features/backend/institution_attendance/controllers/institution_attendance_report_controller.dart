@@ -1694,7 +1694,7 @@ class InstitutionAttendanceReportController extends GetxController {
     }
 
     isExportingPdf.value = true;
-    exportStatusMessage.value = 'Menyusun grafik vektor resolusi tinggi & statistik seluruh kelas...';
+    exportStatusMessage.value = AppHelper.translate("compiling_vector_graphics_and_layout");
     await Future.delayed(const Duration(milliseconds: 80));
 
     try {
@@ -1726,7 +1726,7 @@ class InstitutionAttendanceReportController extends GetxController {
         truantStudents: truantStudentsList,
       );
 
-      exportStatusMessage.value = 'Mengunduh dokumen PDF...';
+      exportStatusMessage.value = AppHelper.translate("saving_pdf_document");
       await Future.delayed(const Duration(milliseconds: 40));
 
       final String safeClassName = selectedClassroom.value.replaceAll(' ', '_');
@@ -1751,9 +1751,9 @@ class InstitutionAttendanceReportController extends GetxController {
 
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'Dokumen PDF Vektor (Semua Kelas, Grafik Tajam, & Matriks Slot J1..JN) berhasil diunduh.',
+              AppHelper.translate("pdf_report_printed_successfully"),
             ),
             backgroundColor: Color(0xFF10B981),
           ),

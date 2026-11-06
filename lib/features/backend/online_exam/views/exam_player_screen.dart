@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:camera/camera.dart';
@@ -6,7 +7,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:loading_overlay/loading_overlay.dart';
-import 'package:percent_indicator/linear_percent_indicator.dart';
 import 'package:screenshot/screenshot.dart';
 import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/constans/app_constants.dart';
@@ -26,7 +26,7 @@ import '../controllers/exam_player_controller.dart';
 import '../helpers/proctoring_helper.dart';
 
 // =======================================================================
-// ⚡ CUSTOM PAINTER UNTUK BOUNDING BOX (ZERO WIDGET REBUILD)
+// 1. CUSTOM PAINTER UNTUK BOUNDING BOX AI PROCTORING (ZERO WIDGET REBUILD)
 // =======================================================================
 class BoundingBoxPainter extends CustomPainter {
   final ValueListenable<List<DetectionResult>> detectionsListenable;
@@ -99,7 +99,1056 @@ class BoundingBoxPainter extends CustomPainter {
 }
 
 // =======================================================================
-// ⚡ EXAM PLAYER SCREEN (MURNI FOKUS PADA UI)
+// 2. FIXED-WIDTH TIMER PILL WITH 3D ANIMATED HOURGLASS ON CANVAS
+//    (ZERO WIDTH JITTER & ZERO PARENT REBUILDS)
+// =======================================================================
+class _Animated3DHourglassTimer extends StatefulWidget {
+  final ValueListenable<int> durationListenable;
+  final int totalSeconds;
+  final VoidCallback onTap;
+
+  const _Animated3DHourglassTimer({
+    required this.durationListenable,
+    required this.totalSeconds,
+    required this.onTap,
+  });
+
+  @override
+  State<_Animated3DHourglassTimer> createState() => _Animated3DHourglassTimerState();
+}
+
+class _Animated3DHourglassTimerState extends State<_Animated3DHourglassTimer> with SingleTickerProviderStateMixin {
+  late final AnimationController _hourglassCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _hourglassCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 3600),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _hourglassCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Color defaultPrimary = AppTheme.primaryGradient.colors.first;
+
+    return ValueListenableBuilder<int>(
+      valueListenable: widget.durationListenable,
+      builder: (context, remaining, _) {
+        final int safeRemaining = remaining.clamp(0, 864000);
+        final double safeTotal = widget.totalSeconds > 0 ? widget.totalSeconds.toDouble() : 3600.0;
+        final double progress = (safeRemaining / safeTotal).clamp(0.0, 1.0);
+
+        final bool isCritical = safeRemaining < 60;
+        final bool isUrgent = safeRemaining < 300;
+        final bool hasHours = safeRemaining >= 3600;
+
+        final Color timerColor = isCritical ? AppTheme.red : (isUrgent ? AppTheme.orange : defaultPrimary);
+
+        final String formatted = AppHelper.formatCountDown(safeRemaining);
+
+        // Fixed container width & fixed text slot width so the timer pill NEVER changes size each second
+        final double fixedContainerWidth = hasHours ? 106.0 : 86.0;
+        final double fixedTextWidth = hasHours ? 62.0 : 42.0;
+
+        return Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: widget.onTap,
+            borderRadius: BorderRadius.circular(20),
+            child: Container(
+              width: fixedContainerWidth,
+              height: 32,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                color: timerColor.withOpacity(0.10),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: timerColor.withOpacity(0.22)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  RepaintBoundary(
+                    child: SizedBox(
+                      width: 16,
+                      height: 18,
+                      child: CustomPaint(
+                        painter: _Timer3DHourglassCanvasPainter(
+                          animation: _hourglassCtrl,
+                          progress: progress,
+                          color: timerColor,
+                          isUrgent: isUrgent,
+                          isCritical: isCritical,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  SizedBox(
+                    width: fixedTextWidth,
+                    child: Text(
+                      formatted,
+                      maxLines: 1,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: timerColor,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12.5,
+                        height: 1.1,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _Timer3DHourglassCanvasPainter extends CustomPainter {
+  final Animation<double> animation;
+  final double progress;
+  final Color color;
+  final bool isUrgent;
+  final bool isCritical;
+
+  _Timer3DHourglassCanvasPainter({
+    required this.animation,
+    required this.progress,
+    required this.color,
+    required this.isUrgent,
+    required this.isCritical,
+  }) : super(repaint: animation);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double rawT = animation.value;
+    // 0.0..0.80 -> sand flows down with subtle 3D Y-rotation sway;
+    // 0.80..1.00 -> smooth 180-degree 3D hourglass flip
+    final bool isFlipping = rawT > 0.80;
+    final double flowPhase = isFlipping ? 1.0 : (rawT / 0.80).clamp(0.0, 1.0);
+    final double flipProgress = isFlipping ? Curves.easeInOutCubic.transform(((rawT - 0.80) / 0.20).clamp(0.0, 1.0)) : 0.0;
+
+    final double flipAngle = flipProgress * math.pi;
+    final double swayY = math.sin(rawT * 2 * math.pi) * 0.28;
+
+    final Offset center = Offset(size.width / 2, size.height / 2);
+    final double halfW = size.width * 0.42 * (1.0 - 0.12 * swayY.abs());
+    final double halfH = size.height * 0.44;
+
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+
+    // Apply 3D perspective vertical/rotational flip during flip phase
+    final double cosFlip = math.cos(flipAngle);
+    final double sinFlip = math.sin(flipAngle);
+    canvas.rotate(flipAngle);
+
+    // 3D elliptical cap thickness (expands slightly when tilted in 3D)
+    final double capRx = halfW;
+    final double capRy = (1.6 + 1.4 * sinFlip.abs()).clamp(1.5, 3.0);
+
+    // 1. Draw Upper & Lower Sand Volumes inside the 3D Hourglass Bulbs
+    // Blend visual cycle flow with overall exam progress
+    final double topSandRatio = ((1.0 - flowPhase) * 0.85 + 0.15 * progress).clamp(0.08, 0.92);
+    final double bottomSandRatio = (flowPhase * 0.88 + 0.12 * (1.0 - progress)).clamp(0.08, 0.92);
+
+    final Paint sandPaint = Paint()
+      ..color = color.withOpacity(0.85)
+      ..style = PaintingStyle.fill;
+
+    // Upper bulb sand cone (draining toward neck at (0,0))
+    if (topSandRatio > 0.05) {
+      final double sandTopY = -halfH * topSandRatio;
+      final double sandTopW = halfW * topSandRatio * 0.88;
+      final Path topSand = Path()
+        ..moveTo(-sandTopW, sandTopY)
+        ..lineTo(sandTopW, sandTopY)
+        ..lineTo(0, -0.6)
+        ..close();
+      canvas.drawPath(topSand, sandPaint);
+
+      // 3D top surface ellipse of the upper sand
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(0, sandTopY), width: sandTopW * 2, height: capRy * topSandRatio),
+        Paint()..color = color,
+      );
+    }
+
+    // Lower bulb sand mound (accumulating at the bottom cap)
+    if (bottomSandRatio > 0.05) {
+      final double sandHeight = halfH * bottomSandRatio * 0.85;
+      final double sandTopY = halfH - sandHeight;
+      final double sandTopW = halfW * (1.0 - bottomSandRatio * 0.55);
+      final Path bottomSand = Path()
+        ..moveTo(-halfW * 0.9, halfH)
+        ..quadraticBezierTo(0, sandTopY - 1.5, halfW * 0.9, halfH)
+        ..lineTo(sandTopW * 0.4, halfH)
+        ..close();
+      canvas.drawPath(bottomSand, sandPaint);
+
+      // 3D base ellipse of the lower sand
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(0, halfH - 0.5), width: halfW * 1.75, height: capRy * 0.9),
+        sandPaint,
+      );
+    }
+
+    // Falling sand stream in the center neck (when not flipping)
+    if (!isFlipping) {
+      final Paint streamPaint = Paint()
+        ..color = color.withOpacity(0.75)
+        ..strokeWidth = 1.1
+        ..strokeCap = StrokeCap.round;
+
+      final double dashOffset = (rawT * 18) % 3.0;
+      canvas.drawLine(Offset(0, -0.5), Offset(0, halfH - 1.2), streamPaint);
+      canvas.drawCircle(Offset(0, (dashOffset / 3.0) * (halfH * 0.7)), 0.9, Paint()..color = Colors.white.withOpacity(0.7));
+    }
+
+    // 2. Draw 3D Glass Bulb Walls (Left & Right S-Curves with Specular Highlight)
+    final Paint glassStroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.35
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final Path leftWall = Path()
+      ..moveTo(-capRx, -halfH)
+      ..cubicTo(-capRx, -halfH * 0.35, -1.2, -halfH * 0.12, -1.0, 0)
+      ..cubicTo(-1.2, halfH * 0.12, -capRx, halfH * 0.35, -capRx, halfH);
+
+    final Path rightWall = Path()
+      ..moveTo(capRx, -halfH)
+      ..cubicTo(capRx, -halfH * 0.35, 1.2, -halfH * 0.12, 1.0, 0)
+      ..cubicTo(1.2, halfH * 0.12, capRx, halfH * 0.35, capRx, halfH);
+
+    canvas.drawPath(leftWall, glassStroke);
+    canvas.drawPath(rightWall, glassStroke);
+
+    // 3. Draw 3D Top & Bottom Elliptical Caps
+    final Paint capFill = Paint()
+      ..color = color.withOpacity(0.22 + 0.15 * cosFlip.abs())
+      ..style = PaintingStyle.fill;
+
+    final Rect topCapRect = Rect.fromCenter(center: Offset(0, -halfH), width: capRx * 2.1, height: capRy);
+    final Rect bottomCapRect = Rect.fromCenter(center: Offset(0, halfH), width: capRx * 2.1, height: capRy);
+
+    canvas.drawOval(topCapRect, capFill);
+    canvas.drawOval(topCapRect, glassStroke);
+    canvas.drawOval(bottomCapRect, capFill);
+    canvas.drawOval(bottomCapRect, glassStroke);
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _Timer3DHourglassCanvasPainter oldDelegate) => oldDelegate.progress != progress || oldDelegate.color != color || oldDelegate.isUrgent != isUrgent || oldDelegate.isCritical != isCritical;
+}
+
+// =======================================================================
+// 3. 3D ANIMATED CANVAS WARNING OVERLAY GRAPHIC (FOCUS / PAUSE / ALERT)
+// =======================================================================
+class _Animated3DWarningOverlayCanvas extends StatefulWidget {
+  final Color color;
+  final double size;
+  final bool isPauseMode;
+
+  const _Animated3DWarningOverlayCanvas({
+    required this.color,
+    this.size = 110,
+    this.isPauseMode = false,
+  });
+
+  @override
+  State<_Animated3DWarningOverlayCanvas> createState() => _Animated3DWarningOverlayCanvasState();
+}
+
+class _Animated3DWarningOverlayCanvasState extends State<_Animated3DWarningOverlayCanvas> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 4000),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: SizedBox(
+        width: widget.size,
+        height: widget.size,
+        child: CustomPaint(
+          painter: _Warning3DPerspectiveCanvasPainter(
+            animation: _controller,
+            color: widget.color,
+            isPauseMode: widget.isPauseMode,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Warning3DPerspectiveCanvasPainter extends CustomPainter {
+  final Animation<double> animation;
+  final Color color;
+  final bool isPauseMode;
+
+  _Warning3DPerspectiveCanvasPainter({
+    required this.animation,
+    required this.color,
+    required this.isPauseMode,
+  }) : super(repaint: animation);
+
+  static const List<List<double>> _octaVertices = [
+    [0.0, -1.0, 0.0],
+    [1.0, 0.0, 0.0],
+    [0.0, 0.0, 1.0],
+    [-1.0, 0.0, 0.0],
+    [0.0, 0.0, -1.0],
+    [0.0, 1.0, 0.0],
+  ];
+
+  static const List<List<int>> _octaEdges = [
+    [0, 1],
+    [0, 2],
+    [0, 3],
+    [0, 4],
+    [5, 1],
+    [5, 2],
+    [5, 3],
+    [5, 4],
+    [1, 2],
+    [2, 3],
+    [3, 4],
+    [4, 1],
+  ];
+
+  static const List<List<int>> _octaFaces = [
+    [0, 1, 2],
+    [0, 2, 3],
+    [0, 3, 4],
+    [0, 4, 1],
+    [5, 2, 1],
+    [5, 3, 2],
+    [5, 4, 3],
+    [5, 1, 4],
+  ];
+
+  Offset _project(double x, double y, double z, Offset center, double scale) {
+    const double fov = 3.2;
+    final double perspective = fov / (fov + z);
+    return Offset(
+      center.dx + x * scale * perspective,
+      center.dy + y * scale * perspective,
+    );
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double t = animation.value * 2 * math.pi;
+    final Offset center = Offset(size.width / 2, size.height / 2);
+    final double radius = size.width * 0.32;
+
+    // 1. Expanding 3D Radar Ripple Waves
+    for (int w = 0; w < 2; w++) {
+      final double wavePhase = ((animation.value * 1.5) + (w * 0.5)) % 1.0;
+      final double waveR = radius * (0.8 + 0.7 * wavePhase);
+      canvas.drawCircle(
+        center,
+        waveR,
+        Paint()
+          ..color = color.withOpacity((1.0 - wavePhase) * 0.22)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.8,
+      );
+    }
+
+    // Soft radial glow behind the 3D crystal
+    canvas.drawCircle(
+      center,
+      radius * 1.05,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            color.withOpacity(0.20),
+            color.withOpacity(0.0),
+          ],
+        ).createShader(Rect.fromCircle(center: center, radius: radius * 1.05)),
+    );
+
+    // 2. Two Intersecting 3D Tilted Orbital Scanner Rings
+    for (int r = 0; r < 2; r++) {
+      final Path orbit = Path();
+      const int steps = 40;
+      final double tiltAngle = (r == 0 ? 0.55 : -0.55);
+      final double cosTilt = math.cos(tiltAngle);
+      final double sinTilt = math.sin(tiltAngle);
+      final double spin = t * (r == 0 ? 0.7 : -0.5);
+
+      for (int i = 0; i <= steps; i++) {
+        final double a = (i / steps) * 2 * math.pi + spin;
+        final double x0 = math.cos(a) * 1.25;
+        final double z0 = math.sin(a) * 1.25;
+        final double y0 = math.sin(a * 2) * 0.12;
+
+        final double rx = x0 * cosTilt - y0 * sinTilt;
+        final double ry = x0 * sinTilt + y0 * cosTilt;
+        final Offset pt = _project(rx, ry, z0, center, radius);
+
+        if (i == 0) {
+          orbit.moveTo(pt.dx, pt.dy);
+        } else {
+          orbit.lineTo(pt.dx, pt.dy);
+        }
+      }
+
+      canvas.drawPath(
+        orbit,
+        Paint()
+          ..color = color.withOpacity(0.35)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.3,
+      );
+    }
+
+    // 3. Transform & Project 3D Octahedron Core
+    final double rotY = t;
+    final double rotX = math.sin(t * 0.5) * 0.42;
+    final double cosY = math.cos(rotY);
+    final double sinY = math.sin(rotY);
+    final double cosX = math.cos(rotX);
+    final double sinX = math.sin(rotX);
+
+    final List<List<double>> transformed = [];
+    final List<Offset> projected = [];
+
+    for (final v in _octaVertices) {
+      final double x1 = v[0] * cosY - v[2] * sinY;
+      final double z1 = v[0] * sinY + v[2] * cosY;
+      final double y1 = v[1];
+
+      final double y2 = y1 * cosX - z1 * sinX;
+      final double z2 = y1 * sinX + z1 * cosX;
+
+      transformed.add([x1, y2, z2]);
+      projected.add(_project(x1, y2, z2, center, radius));
+    }
+
+    // Depth-sort 3D faces (Painter's Algorithm)
+    final List<MapEntry<int, double>> faceDepths = [];
+    for (int i = 0; i < _octaFaces.length; i++) {
+      final f = _octaFaces[i];
+      final double avgZ = (transformed[f[0]][2] + transformed[f[1]][2] + transformed[f[2]][2]) / 3.0;
+      faceDepths.add(MapEntry(i, avgZ));
+    }
+    faceDepths.sort((a, b) => b.value.compareTo(a.value));
+
+    for (final entry in faceDepths) {
+      final f = _octaFaces[entry.key];
+      final Path p = Path()
+        ..moveTo(projected[f[0]].dx, projected[f[0]].dy)
+        ..lineTo(projected[f[1]].dx, projected[f[1]].dy)
+        ..lineTo(projected[f[2]].dx, projected[f[2]].dy)
+        ..close();
+
+      final double shade = ((1.0 - entry.value) * 0.5).clamp(0.06, 0.24);
+      canvas.drawPath(
+        p,
+        Paint()
+          ..color = color.withOpacity(shade)
+          ..style = PaintingStyle.fill,
+      );
+    }
+
+    // Draw 3D Wireframe Edges & Vertex Nodes
+    final Paint wirePaint = Paint()
+      ..color = color.withOpacity(0.88)
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 1.8;
+
+    for (final e in _octaEdges) {
+      canvas.drawLine(projected[e[0]], projected[e[1]], wirePaint);
+    }
+
+    for (final pt in projected) {
+      canvas.drawCircle(pt, 2.2, Paint()..color = color);
+    }
+
+    // Center Symbol (Pause Bars or Focus Core)
+    if (isPauseMode) {
+      final Paint barPaint = Paint()
+        ..color = Colors.white
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 3.0;
+      canvas.drawLine(Offset(center.dx - 4, center.dy - 6), Offset(center.dx - 4, center.dy + 6), barPaint);
+      canvas.drawLine(Offset(center.dx + 4, center.dy - 6), Offset(center.dx + 4, center.dy + 6), barPaint);
+    } else {
+      canvas.drawCircle(center, 4.0, Paint()..color = Colors.white.withOpacity(0.9));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _Warning3DPerspectiveCanvasPainter oldDelegate) => oldDelegate.color != color || oldDelegate.isPauseMode != isPauseMode;
+}
+
+// =======================================================================
+// 4. ULTRA-THIN TIMER PROGRESS LINE PAINTER (ZERO WIDGET REBUILD)
+// =======================================================================
+class _TimerProgressLinePainter extends CustomPainter {
+  final ValueListenable<int> durationListenable;
+  final int totalSeconds;
+  final bool isDark;
+
+  _TimerProgressLinePainter({
+    required this.durationListenable,
+    required this.totalSeconds,
+    required this.isDark,
+  }) : super(repaint: durationListenable);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final int remaining = durationListenable.value.clamp(0, 864000);
+    final double safeTotal = totalSeconds > 0 ? totalSeconds.toDouble() : 3600.0;
+    final double progress = (remaining / safeTotal).clamp(0.0, 1.0);
+    final bool isUrgent = remaining < 300;
+
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, size.width, size.height),
+      Paint()..color = isDark ? Colors.white.withOpacity(0.05) : Colors.grey.shade200,
+    );
+
+    final double barW = (size.width * progress).clamp(0.0, size.width);
+    if (barW <= 0.5) return;
+
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, barW, size.height),
+      Paint()..color = isUrgent ? AppTheme.red : AppTheme.green,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _TimerProgressLinePainter oldDelegate) => oldDelegate.durationListenable != durationListenable || oldDelegate.totalSeconds != totalSeconds || oldDelegate.isDark != isDark;
+}
+
+// =======================================================================
+// 5. SUBTLE 3D SPATIAL PRESS WRAPPER (CLEAN UI + 3D TOUCH FEEL)
+// =======================================================================
+class _Clean3DFeelButton extends StatefulWidget {
+  final Widget child;
+  final VoidCallback? onTap;
+
+  const _Clean3DFeelButton({
+    required this.child,
+    this.onTap,
+  });
+
+  @override
+  State<_Clean3DFeelButton> createState() => _Clean3DFeelButtonState();
+}
+
+class _Clean3DFeelButtonState extends State<_Clean3DFeelButton> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTapDown: widget.onTap != null ? (_) => setState(() => _pressed = true) : null,
+      onTapUp: widget.onTap != null
+          ? (_) {
+              setState(() => _pressed = false);
+              widget.onTap!();
+            }
+          : null,
+      onTapCancel: widget.onTap != null ? () => setState(() => _pressed = false) : null,
+      behavior: HitTestBehavior.opaque,
+      child: AnimatedScale(
+        scale: _pressed ? 0.96 : 1.0,
+        duration: const Duration(milliseconds: 110),
+        curve: Curves.easeOutCubic,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+// =======================================================================
+// 6. MODERN & COMPACT QUESTION OVERVIEW + STUDENT SIDE SHEET
+// =======================================================================
+enum _QuestionFilterType { all, answered, review, unanswered }
+
+class _CompactQuestionOverviewSheet extends StatefulWidget {
+  final ExamPlayerController controller;
+  final ValueChanged<int> onSelectQuestion;
+
+  const _CompactQuestionOverviewSheet({
+    required this.controller,
+    required this.onSelectQuestion,
+  });
+
+  @override
+  State<_CompactQuestionOverviewSheet> createState() => _CompactQuestionOverviewSheetState();
+}
+
+class _CompactQuestionOverviewSheetState extends State<_CompactQuestionOverviewSheet> {
+  _QuestionFilterType _activeFilter = _QuestionFilterType.all;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryColor = AppTheme.primaryGradient.colors.first;
+    final user = widget.controller.user.value;
+
+    return Obx(() {
+      final _ = widget.controller.listAnswer.length;
+      final questions = widget.controller.questionIds;
+      final int total = questions.length;
+      final int answeredCount = widget.controller.answeredQuestionCount;
+      final int reviewCount = widget.controller.reviewQuestionCount;
+      final int unansweredCount = math.max(0, total - answeredCount);
+      final int currentPage = widget.controller.activePage.value;
+
+      // Filter indices based on selected filter tab
+      final List<int> filteredIndices = [];
+      for (int i = 0; i < total; i++) {
+        final ans = widget.controller.getAnswerForQuestion(questions[i]);
+        final bool isAns = widget.controller.isQuestionAnswered(ans);
+        final bool isRev = ans?.inReview ?? false;
+
+        switch (_activeFilter) {
+          case _QuestionFilterType.all:
+            filteredIndices.add(i);
+            break;
+          case _QuestionFilterType.answered:
+            if (isAns) filteredIndices.add(i);
+            break;
+          case _QuestionFilterType.review:
+            if (isRev) filteredIndices.add(i);
+            break;
+          case _QuestionFilterType.unanswered:
+            if (!isAns) filteredIndices.add(i);
+            break;
+        }
+      }
+
+      final double answeredRatio = total > 0 ? (answeredCount / total).clamp(0.0, 1.0) : 0.0;
+
+      return Container(
+        height: double.infinity,
+        color: Theme.of(context).cardColor,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // 1. Compact Header + Close Button
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 16, 12, 10),
+              child: Row(
+                children: [
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: primaryColor.withOpacity(0.10),
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: Icon(EvaIcons.gridOutline, size: 17, color: primaryColor),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          AppHelper.translate("question_overview"),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14.5,
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          '${widget.controller.answeredQuestionCount} / $total ${AppHelper.translate("answered_label")}',
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.onSurface.withOpacity(0.55),
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppTheme.green.withOpacity(0.10),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      '${(answeredRatio * 100).toInt()}%',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.green,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: Icon(
+                      EvaIcons.close,
+                      size: 20,
+                      color: Theme.of(context).iconTheme.color?.withOpacity(0.55),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // 2. Compact Student Identity Strip
+            if (user != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: isDark ? Colors.white.withOpacity(0.035) : const Color(0xFFF6F8FC),
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(
+                      color: isDark ? Colors.white.withOpacity(0.06) : Colors.black.withOpacity(0.05),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: primaryColor.withOpacity(0.12),
+                          image: (user.image != null && user.image!.isNotEmpty) ? DecorationImage(image: NetworkImage(user.image!), fit: BoxFit.cover) : null,
+                        ),
+                        child: (user.image == null || user.image!.isEmpty)
+                            ? Center(
+                                child: Text(
+                                  (user.name ?? 'S').substring(0, 1).toUpperCase(),
+                                  style: TextStyle(
+                                    color: primaryColor,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              )
+                            : null,
+                      ),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Text(
+                          user.name ?? AppHelper.translate("student_label"),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: isDark ? Colors.white.withOpacity(0.06) : Colors.black.withOpacity(0.04),
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        child: Text(
+                          AppHelper.translate("id", args: [user.regId ?? '-']),
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            color: Theme.of(context).colorScheme.onSurface.withOpacity(0.65),
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+            // 3. Sleek Progress Bar + Compact Interactive Filter Tabs
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: Column(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: LinearProgressIndicator(
+                      value: answeredRatio,
+                      minHeight: 4,
+                      backgroundColor: isDark ? Colors.white.withOpacity(0.06) : Colors.grey.shade200,
+                      valueColor: AlwaysStoppedAnimation<Color>(AppTheme.green),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    child: Row(
+                      children: [
+                        _buildFilterChip(
+                          label: AppHelper.translate("all"),
+                          count: total,
+                          isSelected: _activeFilter == _QuestionFilterType.all,
+                          accentColor: primaryColor,
+                          isDark: isDark,
+                          onTap: () => setState(() => _activeFilter = _QuestionFilterType.all),
+                        ),
+                        const SizedBox(width: 6),
+                        _buildFilterChip(
+                          label: AppHelper.translate("done_label"),
+                          count: answeredCount,
+                          isSelected: _activeFilter == _QuestionFilterType.answered,
+                          accentColor: AppTheme.green,
+                          isDark: isDark,
+                          onTap: () => setState(() => _activeFilter = _QuestionFilterType.answered),
+                        ),
+                        const SizedBox(width: 6),
+                        _buildFilterChip(
+                          label: AppHelper.translate("review_label"),
+                          count: reviewCount,
+                          isSelected: _activeFilter == _QuestionFilterType.review,
+                          accentColor: AppTheme.orange,
+                          isDark: isDark,
+                          onTap: () => setState(() => _activeFilter = _QuestionFilterType.review),
+                        ),
+                        const SizedBox(width: 6),
+                        _buildFilterChip(
+                          label: AppHelper.translate("unanswered_label"),
+                          count: unansweredCount,
+                          isSelected: _activeFilter == _QuestionFilterType.unanswered,
+                          accentColor: Colors.grey,
+                          isDark: isDark,
+                          onTap: () => setState(() => _activeFilter = _QuestionFilterType.unanswered),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            Divider(height: 1, color: Theme.of(context).dividerColor.withOpacity(0.12)),
+
+            // 4. Compact 6-Column Modern Question Grid
+            Expanded(
+              child: filteredIndices.isEmpty
+                  ? Center(
+                      child: Text(
+                        AppHelper.translate("no_data_found"),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: Theme.of(context).hintColor,
+                        ),
+                      ),
+                    )
+                  : GridView.builder(
+                      padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+                      physics: const BouncingScrollPhysics(),
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 6,
+                        mainAxisSpacing: 8,
+                        crossAxisSpacing: 8,
+                        childAspectRatio: 1.05,
+                      ),
+                      itemCount: filteredIndices.length,
+                      itemBuilder: (context, idx) {
+                        final int index = filteredIndices[idx];
+                        final String questionId = questions[index];
+                        final answer = widget.controller.getAnswerForQuestion(questionId);
+                        final bool isCurrent = currentPage == index;
+                        final bool isAnswered = widget.controller.isQuestionAnswered(answer);
+                        final bool isReview = answer?.inReview ?? false;
+
+                        final Color statusColor = isReview ? AppTheme.orange : (isAnswered ? AppTheme.green : Colors.grey.shade400);
+
+                        final Color bgColor = isCurrent ? primaryColor : ((isAnswered || isReview) ? statusColor.withOpacity(isDark ? 0.14 : 0.10) : (isDark ? Colors.white.withOpacity(0.04) : const Color(0xFFF6F8FC)));
+
+                        final Color borderColor = isCurrent ? primaryColor : ((isAnswered || isReview) ? statusColor.withOpacity(0.35) : (isDark ? Colors.white.withOpacity(0.07) : Colors.black.withOpacity(0.06)));
+
+                        final Color textColor = isCurrent ? Colors.white : ((isAnswered || isReview) ? statusColor : (isDark ? Colors.white70 : Colors.black87));
+
+                        return _Clean3DFeelButton(
+                          onTap: () => widget.onSelectQuestion(index),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: bgColor,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: borderColor, width: isCurrent ? 1.4 : 1.0),
+                            ),
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                Text(
+                                  '${index + 1}',
+                                  style: TextStyle(
+                                    color: textColor,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 12.5,
+                                    fontFeatures: const [FontFeature.tabularFigures()],
+                                  ),
+                                ),
+                                if (isReview || isAnswered)
+                                  Positioned(
+                                    top: 4,
+                                    right: 4,
+                                    child: Container(
+                                      width: 5,
+                                      height: 5,
+                                      decoration: BoxDecoration(
+                                        color: isCurrent ? Colors.white : statusColor,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+
+            // 5. Compact Bottom Legend Bar
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+              decoration: BoxDecoration(
+                color: isDark ? Colors.white.withOpacity(0.02) : const Color(0xFFF9FAFC),
+                border: Border(
+                  top: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.12)),
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  _buildCompactLegend(AppTheme.green, AppHelper.translate("done_label"), context),
+                  _buildCompactLegend(AppTheme.orange, AppHelper.translate("review_label"), context),
+                  _buildCompactLegend(Colors.grey.shade400, AppHelper.translate("unanswered_label"), context),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
+  Widget _buildFilterChip({
+    required String label,
+    required int count,
+    required bool isSelected,
+    required Color accentColor,
+    required bool isDark,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        decoration: BoxDecoration(
+          color: isSelected ? accentColor.withOpacity(isDark ? 0.20 : 0.12) : (isDark ? Colors.white.withOpacity(0.04) : const Color(0xFFF4F6FA)),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: isSelected ? accentColor.withOpacity(0.45) : (isDark ? Colors.white.withOpacity(0.06) : Colors.black.withOpacity(0.05)),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                color: isSelected ? accentColor : (isDark ? Colors.white70 : Colors.black87),
+              ),
+            ),
+            const SizedBox(width: 5),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+              decoration: BoxDecoration(
+                color: isSelected ? accentColor.withOpacity(0.20) : (isDark ? Colors.white.withOpacity(0.06) : Colors.black.withOpacity(0.05)),
+                borderRadius: BorderRadius.circular(5),
+              ),
+              child: Text(
+                '$count',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: isSelected ? accentColor : (isDark ? Colors.white60 : Colors.black54),
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCompactLegend(Color color, String label, BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 5),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            color: Theme.of(context).textTheme.bodySmall?.color,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// =======================================================================
+// EXAM PLAYER SCREEN (CLEAN MODERN MINIMALIST + 3D SWIPE & HOURGLASS TIMER)
 // =======================================================================
 class ExamPlayerScreen extends StatefulWidget {
   final String examId;
@@ -123,14 +1172,23 @@ class ExamPlayerScreen extends StatefulWidget {
   State<ExamPlayerScreen> createState() => _ExamPlayerScreenState();
 }
 
-class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
+class _ExamPlayerScreenState extends State<ExamPlayerScreen> with SingleTickerProviderStateMixin {
   late final ExamPlayerController controller;
+
+  // --- STATE UNTUK INTERACTIVE 3D SWIPE & FEEL ---
+  late final AnimationController _swapAnimController;
+  final ValueNotifier<Offset> _dragOffset = ValueNotifier<Offset>(Offset.zero);
 
   String get _controllerTag => widget.examResultId ?? widget.examId;
 
   @override
   void initState() {
     super.initState();
+    _swapAnimController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 260),
+    );
+
     controller = Get.put(
       ExamPlayerController(
         examId: widget.examId,
@@ -147,14 +1205,99 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final media = MediaQuery.of(context);
-      controller.initCameraPosition(media.size.width, media.padding.top);
+      controller.initCameraPosition(media.size.width, media.padding.top + 8);
     });
   }
 
   @override
   void dispose() {
+    _swapAnimController.dispose();
+    _dragOffset.dispose();
     Get.delete<ExamPlayerController>(tag: _controllerTag);
     super.dispose();
+  }
+
+  Future<void> _animateCardSwapTo(int targetPage, {required bool isForward}) async {
+    if (_swapAnimController.isAnimating) return;
+    final int total = controller.questionIds.length;
+    if (targetPage < 0 || targetPage >= total || targetPage == controller.activePage.value) {
+      _animateResetDrag();
+      return;
+    }
+
+    FocusScope.of(context).unfocus();
+    final double screenW = MediaQuery.of(context).size.width;
+    final Offset startOffset = _dragOffset.value;
+    final Offset exitOffset = Offset(isForward ? -screenW * 0.85 : screenW * 0.85, -10.0);
+
+    Animation<Offset> anim = Tween<Offset>(begin: startOffset, end: exitOffset).animate(
+      CurvedAnimation(parent: _swapAnimController, curve: Curves.easeInCubic),
+    );
+    void listener() => _dragOffset.value = anim.value;
+    anim.addListener(listener);
+    await _swapAnimController.forward(from: 0.0);
+    anim.removeListener(listener);
+
+    controller.changePage(targetPage);
+
+    // Subtle 3D entrance settle from opposite side
+    _dragOffset.value = Offset(isForward ? 32.0 : -32.0, 5.0);
+    Animation<Offset> enterAnim = Tween<Offset>(begin: _dragOffset.value, end: Offset.zero).animate(
+      CurvedAnimation(parent: _swapAnimController, curve: Curves.easeOutCubic),
+    );
+    void enterListener() => _dragOffset.value = enterAnim.value;
+    enterAnim.addListener(enterListener);
+    _swapAnimController.duration = const Duration(milliseconds: 190);
+    await _swapAnimController.forward(from: 0.0);
+    enterAnim.removeListener(enterListener);
+    _swapAnimController.duration = const Duration(milliseconds: 260);
+    _dragOffset.value = Offset.zero;
+  }
+
+  Future<void> _animateResetDrag() async {
+    if (_dragOffset.value == Offset.zero) return;
+    final Offset startOffset = _dragOffset.value;
+    Animation<Offset> anim = Tween<Offset>(begin: startOffset, end: Offset.zero).animate(
+      CurvedAnimation(parent: _swapAnimController, curve: Curves.easeOutBack),
+    );
+    void listener() => _dragOffset.value = anim.value;
+    anim.addListener(listener);
+    await _swapAnimController.forward(from: 0.0);
+    anim.removeListener(listener);
+    _dragOffset.value = Offset.zero;
+  }
+
+  void _onCardHorizontalDragUpdate(DragUpdateDetails details) {
+    if (_swapAnimController.isAnimating) return;
+    final int page = controller.activePage.value;
+    final int total = controller.questionIds.length;
+    double dx = details.primaryDelta ?? 0.0;
+
+    if ((page == 0 && _dragOffset.value.dx + dx > 0) || (page >= total - 1 && _dragOffset.value.dx + dx < 0)) {
+      dx *= 0.25;
+    }
+    final double nextX = (_dragOffset.value.dx + dx).clamp(-360.0, 360.0);
+    final double nextY = (nextX.abs() * 0.035).clamp(0.0, 14.0);
+    _dragOffset.value = Offset(nextX, nextY);
+  }
+
+  void _onCardHorizontalDragEnd(DragEndDetails details) {
+    if (_swapAnimController.isAnimating) return;
+    final double vx = details.primaryVelocity ?? 0.0;
+    final double dx = _dragOffset.value.dx;
+    final int page = controller.activePage.value;
+    final int total = controller.questionIds.length;
+
+    const double distanceThreshold = 75.0;
+    const double velocityThreshold = 420.0;
+
+    if ((dx < -distanceThreshold || vx < -velocityThreshold) && page + 1 < total) {
+      _animateCardSwapTo(page + 1, isForward: true);
+    } else if ((dx > distanceThreshold || vx > velocityThreshold) && page > 0) {
+      _animateCardSwapTo(page - 1, isForward: false);
+    } else {
+      _animateResetDrag();
+    }
   }
 
   // =======================================================================
@@ -166,20 +1309,27 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final Widget mainScaffold = Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: isDark ? const Color(0xFF111318) : const Color(0xFFF4F6FA),
       appBar: _buildAppBar(context, isDesktop: isDesktop, isDark: isDark),
       body: GestureDetector(
         onTap: () => FocusScope.of(context).unfocus(),
         behavior: HitTestBehavior.translucent,
         child: Stack(
           children: [
-            Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: isDesktop ? desktopContentPadding : kSpacing,
-                vertical: kSpacing,
-              ),
-              child: RepaintBoundary(
-                child: _buildQuestionArea(),
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 960),
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    isDesktop ? 24 : 14,
+                    12,
+                    isDesktop ? 24 : 14,
+                    12,
+                  ),
+                  child: RepaintBoundary(
+                    child: _buildSwapCardDeck(isDark: isDark, isDesktop: isDesktop),
+                  ),
+                ),
               ),
             ),
             Positioned.fill(
@@ -200,9 +1350,9 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
               if (isPaused || msg.isEmpty) return const SizedBox.shrink();
 
               return Positioned(
-                top: kSpacing,
-                left: isDesktop ? desktopContentPadding : kSpacing,
-                right: isDesktop ? desktopContentPadding : kSpacing,
+                top: 12,
+                left: isDesktop ? desktopContentPadding : 16,
+                right: isDesktop ? desktopContentPadding : 16,
                 child: _buildFloatingMessage(msg, isDark),
               );
             }),
@@ -225,13 +1375,13 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
             ),
           ),
 
-          // 1. Smooth Blur Focus Shield
+          // 1. Smooth Blur Focus Shield (with 3D Animated Canvas Warning)
           _buildFocusBlurShield(isDark),
 
           // 2. Kamera Proctoring
           _buildCameraOverlay(),
 
-          // 3. Overlay Pause dari Pengawas
+          // 3. Overlay Pause dari Pengawas (with 3D Animated Canvas)
           _buildPauseOverlay(isDark),
         ],
       ),
@@ -239,7 +1389,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
   }
 
   // =======================================================================
-  // --- KOMPONEN APP BAR ---
+  // --- KOMPONEN APP BAR MODERN MINIMALIST + FIXED-WIDTH 3D HOURGLASS TIMER ---
   // =======================================================================
   PreferredSizeWidget _buildAppBar(
     BuildContext context, {
@@ -247,6 +1397,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
     required bool isDark,
   }) {
     final isMobile = !isDesktop;
+    final primaryColor = AppTheme.primaryGradient.colors.first;
 
     return AppBar(
       backgroundColor: Theme.of(context).cardColor,
@@ -254,98 +1405,123 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
       surfaceTintColor: Theme.of(context).cardColor,
       centerTitle: false,
       automaticallyImplyLeading: false,
-      title: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: AppTheme.deepBlue.withOpacity(0.1),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(EvaIcons.questionMark, size: 18, color: AppTheme.deepBlue),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Obx(() {
-              final page = controller.activePage.value;
-              final total = controller.questionIds.length;
-              final question = controller.questionMap[controller.currentQuestion.value];
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Q ${page + 1} / $total',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: Theme.of(context).textTheme.titleLarge?.color,
-                    ),
-                  ),
-                  Text(
-                    QuestionModel.questionTypeText(question?.questionType) ?? '',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey),
-                  ),
-                ],
-              );
-            }),
-          ),
-        ],
-      ),
-      actions: [
-        Center(
-          child: RepaintBoundary(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      titleSpacing: isDesktop ? 24 : 16,
+      title: Obx(() {
+        final page = controller.activePage.value;
+        final total = controller.questionIds.length;
+        final question = controller.questionMap[controller.currentQuestion.value];
+        final String typeLabel = QuestionModel.questionTypeText(question?.questionType) ?? '';
+        final double? mark = question?.mark;
+
+        return Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                color: AppTheme.red.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(20),
+                color: primaryColor.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(10),
               ),
+              child: Text(
+                '${(page + 1).toString().padLeft(2, '0')} / ${total.toString().padLeft(2, '0')}',
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13,
+                  color: primaryColor,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
               child: Row(
-                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(EvaIcons.clockOutline, size: 16, color: AppTheme.red),
-                  const SizedBox(width: 4),
-                  Obx(
-                    () => Text(
-                      AppHelper.formatCountDown(controller.duration.value),
-                      style: const TextStyle(
-                        color: AppTheme.red,
-                        fontWeight: FontWeight.w700,
+                  Flexible(
+                    child: Text(
+                      typeLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
                         fontSize: 13,
-                        fontFeatures: [FontFeature.tabularFigures()],
                       ),
                     ),
                   ),
+                  if (mark != null && mark > 0) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: isDark ? Colors.white.withOpacity(0.06) : Colors.black.withOpacity(0.04),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        '${mark % 1 == 0 ? mark.toInt() : mark} ${AppHelper.translate("pts_short")}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
+          ],
+        );
+      }),
+      actions: [
+        // Subtle Cloud Sync status indicator
+        Obx(() {
+          final isSyncing = controller.isSyncingAnswer.value;
+          final hasPending = controller.hasPendingSync.value;
+          return Tooltip(
+            message: isSyncing ? AppHelper.translate("syncing_answers") : (hasPending ? AppHelper.translate("saved_locally_pending_sync") : AppHelper.translate("all_answers_synced")),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Icon(
+                isSyncing ? EvaIcons.syncOutline : (hasPending ? EvaIcons.cloudUploadOutline : EvaIcons.checkmarkCircle2Outline),
+                size: 17,
+                color: isSyncing ? AppTheme.blue : (hasPending ? AppTheme.orange : AppTheme.green.withOpacity(0.8)),
+              ),
+            ),
+          );
+        }),
+
+        // Fixed-Width 3D Animated Hourglass Canvas Timer (Zero width jitter!)
+        Center(
+          child: RepaintBoundary(
+            child: Obx(() {
+              return _Animated3DHourglassTimer(
+                durationListenable: controller.durationNotifier,
+                totalSeconds: controller.totalDurationSeconds,
+                onTap: _showExamDetailsSheet,
+              );
+            }),
           ),
         ),
         const SizedBox(width: 8),
         Padding(
-          padding: const EdgeInsets.only(right: 8),
+          padding: EdgeInsets.only(right: isDesktop ? 20 : 12),
           child: InkWell(
             onTap: _showExamDetailsSheet,
             borderRadius: BorderRadius.circular(20),
             child: Container(
-              padding: isMobile ? const EdgeInsets.all(8) : const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              height: 32,
+              padding: isMobile ? const EdgeInsets.symmetric(horizontal: 8) : const EdgeInsets.symmetric(horizontal: 11),
               decoration: BoxDecoration(
-                color: isDark ? Colors.white.withOpacity(0.1) : Colors.grey.shade100,
-                borderRadius: BorderRadius.circular(isMobile ? 50 : 20),
+                color: isDark ? Colors.white.withOpacity(0.06) : Colors.grey.shade100,
+                borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: isDark ? Colors.white.withOpacity(0.1) : Colors.grey.shade300,
+                  color: isDark ? Colors.white.withOpacity(0.08) : Colors.grey.shade200,
                 ),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(EvaIcons.infoOutline, size: 18, color: Theme.of(context).iconTheme.color),
+                  Icon(EvaIcons.infoOutline, size: 16, color: Theme.of(context).iconTheme.color),
                   if (!isMobile) ...[
-                    const SizedBox(width: 4),
+                    const SizedBox(width: 5),
                     Text(
                       AppHelper.translate("info_label"),
                       style: TextStyle(
@@ -362,22 +1538,19 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
         ),
       ],
       bottom: PreferredSize(
-        preferredSize: const Size.fromHeight(4),
+        preferredSize: const Size.fromHeight(3),
         child: RepaintBoundary(
           child: Obx(() {
-            final int remainingSeconds = controller.duration.value;
-            double totalSeconds = (controller.exam.value?.durationMinutes ?? 0) * 60.0;
-            if (totalSeconds == 0) totalSeconds = 1;
-            final double progressPercent = (remainingSeconds / totalSeconds).clamp(0.0, 1.0);
-            final bool isUrgent = remainingSeconds < 300;
-
-            return LinearPercentIndicator(
-              padding: EdgeInsets.zero,
-              linearGradient: isUrgent ? LinearGradient(colors: [AppTheme.red, AppTheme.orange]) : const LinearGradient(colors: [Color(0xFF2CBF6C), Color(0xFF6EDD30)]),
-              backgroundColor: Colors.transparent,
-              percent: progressPercent,
-              lineHeight: 4,
-              animation: false,
+            return SizedBox(
+              width: double.infinity,
+              height: 3,
+              child: CustomPaint(
+                painter: _TimerProgressLinePainter(
+                  durationListenable: controller.durationNotifier,
+                  totalSeconds: controller.totalDurationSeconds,
+                  isDark: isDark,
+                ),
+              ),
             );
           }),
         ),
@@ -386,47 +1559,128 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
   }
 
   // =======================================================================
-  // --- KOMPONEN AREA SOAL ---
+  // --- KOMPONEN AREA SOAL: CLEAN CARD + 3D PERSPECTIVE SWIPE DECK ---
   // =======================================================================
-  Widget _buildQuestionArea() {
-    return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.03),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: Obx(() {
-          if (controller.loading.value || controller.questionIds.isEmpty || controller.questionMap.isEmpty) {
-            return const Center(child: LoadingAnimationWidget());
-          }
+  Widget _buildSwapCardDeck({required bool isDark, required bool isDesktop}) {
+    return Obx(() {
+      if (controller.loading.value || controller.questionIds.isEmpty || controller.questionMap.isEmpty) {
+        return const Center(child: LoadingAnimationWidget());
+      }
 
-          final questions = controller.questionIds;
-          return PageView.builder(
-            key: const PageStorageKey('exam_page_view'),
-            controller: controller.pageController,
-            physics: const NeverScrollableScrollPhysics(),
-            allowImplicitScrolling: false,
-            itemCount: questions.length,
-            itemBuilder: (context, index) {
-              final questionId = questions[index];
-              final question = controller.questionMap[questionId];
-              if (question == null) return const Center(child: LoadingAnimationWidget());
-              return RepaintBoundary(
-                child: _buildQuestionItem(question),
-              );
-            },
+      final questions = controller.questionIds;
+      final int currentIndex = controller.activePage.value.clamp(0, questions.length - 1);
+      final String activeQuestionId = questions[currentIndex];
+      final QuestionModel? activeQuestion = controller.questionMap[activeQuestionId];
+
+      if (activeQuestion == null) {
+        return const Center(child: LoadingAnimationWidget());
+      }
+
+      final int remainingCardsAfter = (questions.length - 1 - currentIndex).clamp(0, 2);
+      final bool isCrossword = activeQuestion.questionType == QuestionType.crossWord;
+
+      return ValueListenableBuilder<Offset>(
+        valueListenable: _dragOffset,
+        builder: (context, dragOffset, child) {
+          final double dragX = dragOffset.dx;
+          final double dragY = dragOffset.dy;
+          final double dragProgress = (dragX.abs() / 250.0).clamp(0.0, 1.0);
+
+          final double rotateY = (-dragX * 0.00062).clamp(-0.22, 0.22);
+          final double rotateZ = (dragX * 0.00032).clamp(-0.10, 0.10);
+          final double rotateX = (dragY * 0.0012).clamp(-0.06, 0.06);
+
+          return Stack(
+            alignment: Alignment.center,
+            clipBehavior: Clip.none,
+            children: [
+              // Background Card Layer 2 (deepest in 3D stack)
+              if (remainingCardsAfter >= 2)
+                Positioned.fill(
+                  top: 14 - (4 * dragProgress),
+                  bottom: 0,
+                  child: Transform.scale(
+                    scale: 0.94 + (0.02 * dragProgress),
+                    alignment: Alignment.bottomCenter,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: isDark ? Theme.of(context).cardColor.withOpacity(0.45) : Theme.of(context).cardColor.withOpacity(0.6),
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(
+                          color: isDark ? Colors.white.withOpacity(0.05) : Colors.black.withOpacity(0.05),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+
+              // Background Card Layer 1 (next card preview in 3D stack)
+              if (remainingCardsAfter >= 1)
+                Positioned.fill(
+                  top: 7 - (4 * dragProgress),
+                  bottom: 4,
+                  child: Transform.scale(
+                    scale: 0.97 + (0.03 * dragProgress),
+                    alignment: Alignment.bottomCenter,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: isDark ? Theme.of(context).cardColor.withOpacity(0.75) : Theme.of(context).cardColor.withOpacity(0.85),
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(
+                          color: isDark ? Colors.white.withOpacity(0.07) : Colors.black.withOpacity(0.06),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+
+              // Active Foreground Question Card (Interactive 3D Perspective Swap Card)
+              Positioned.fill(
+                bottom: remainingCardsAfter > 0 ? 8 : 0,
+                child: GestureDetector(
+                  onHorizontalDragUpdate: isCrossword ? null : _onCardHorizontalDragUpdate,
+                  onHorizontalDragEnd: isCrossword ? null : _onCardHorizontalDragEnd,
+                  behavior: HitTestBehavior.translucent,
+                  child: Transform(
+                    alignment: Alignment.center,
+                    transform: Matrix4.identity()
+                      ..setEntry(3, 2, 0.0012)
+                      ..translate(dragX, dragY)
+                      ..rotateY(rotateY)
+                      ..rotateX(rotateX)
+                      ..rotateZ(rotateZ),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).cardColor,
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(
+                          color: isDark ? Colors.white.withOpacity(0.08) : Colors.black.withOpacity(0.07),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(isDark ? 0.25 : (0.04 + 0.03 * dragProgress)),
+                            blurRadius: 24 + (8 * dragProgress),
+                            offset: Offset(-dragX * 0.05, 8 + (5 * dragProgress)),
+                          ),
+                        ],
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(22),
+                        child: child,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           );
-        }),
-      ),
-    );
+        },
+        child: KeyedSubtree(
+          key: ValueKey<String>(activeQuestion.id),
+          child: _buildQuestionItem(activeQuestion),
+        ),
+      );
+    });
   }
 
   Widget _buildQuestionItem(QuestionModel question) {
@@ -453,7 +1707,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
   }
 
   // =======================================================================
-  // --- KOMPONEN OVERLAY (SMOOTH BLUR FOCUS, KAMERA AI, PESAN, & PAUSE) ---
+  // --- KOMPONEN OVERLAY (3D ANIMATED CANVAS FOCUS SHIELD, KAMERA, PAUSE) ---
   // =======================================================================
   Widget _buildFocusBlurShield(bool isDark) {
     return ValueListenableBuilder<bool>(
@@ -467,7 +1721,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
             if (animValue <= 0.001) return const SizedBox.shrink();
 
             final double blurSigma = 12.0 * animValue;
-            final double bgOpacity = (isDark ? 0.25 : 0.35) * animValue;
+            final double bgOpacity = (isDark ? 0.30 : 0.40) * animValue;
 
             return Positioned.fill(
               child: AbsorbPointer(
@@ -483,14 +1737,14 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
-                              EvaIcons.eyeOffOutline,
-                              size: 48,
-                              color: isDark ? Colors.white60 : Colors.black54,
+                            _Animated3DWarningOverlayCanvas(
+                              color: AppTheme.red,
+                              size: 112,
+                              isPauseMode: false,
                             ),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 18),
                             Text(
-                              "Fokus Layar Terputus",
+                              AppHelper.translate("screen_focus_interrupted"),
                               style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w800,
@@ -580,11 +1834,11 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
               return AnimatedContainer(
                 duration: const Duration(milliseconds: 300),
                 curve: Curves.easeInOut,
-                width: isExpanded ? 120.0 : 40.0,
-                height: isExpanded ? 180.0 : 60.0,
+                width: isExpanded ? 120.0 : 44.0,
+                height: isExpanded ? 180.0 : 64.0,
                 decoration: BoxDecoration(
                   color: Colors.black,
-                  borderRadius: BorderRadius.circular(isExpanded ? 12 : 5),
+                  borderRadius: BorderRadius.circular(isExpanded ? 14 : 8),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withOpacity(0.3),
@@ -597,7 +1851,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
                   children: [
                     Positioned.fill(
                       child: ClipRRect(
-                        borderRadius: BorderRadius.circular(isExpanded ? 12 : 5),
+                        borderRadius: BorderRadius.circular(isExpanded ? 14 : 8),
                         child: FittedBox(
                           fit: BoxFit.cover,
                           child: cameraChild,
@@ -619,7 +1873,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
                           child: Icon(
                             isExpanded ? Icons.close_fullscreen : Icons.open_in_full,
                             color: Colors.white,
-                            size: isExpanded ? 20 : 12,
+                            size: isExpanded ? 18 : 12,
                           ),
                         ),
                       ),
@@ -684,9 +1938,9 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
                   color: Colors.blue.withOpacity(0.2),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(EvaIcons.messageCircleOutline, color: Colors.blue, size: 24),
+                child: const Icon(EvaIcons.messageCircleOutline, color: Colors.blue, size: 22),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -708,7 +1962,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
                           ),
                         ),
                         Tooltip(
-                          message: "Sembunyikan pesan",
+                          message: AppHelper.translate("hide_message"),
                           child: InkWell(
                             onTap: () => controller.isMessageMinimized.value = true,
                             child: Container(
@@ -771,19 +2025,12 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.orange.withOpacity(0.1),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        EvaIcons.pauseCircleOutline,
-                        size: 64,
-                        color: Colors.orange,
-                      ),
+                    _Animated3DWarningOverlayCanvas(
+                      color: AppTheme.orange,
+                      size: 100,
+                      isPauseMode: true,
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 20),
                     Text(
                       AppHelper.translate("exam_paused"),
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
@@ -793,11 +2040,12 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      proctorMessage.isNotEmpty ? proctorMessage : "Pengawas menghentikan sementara ujian Anda. Waktu ujian telah dibekukan.\nSilakan tunggu instruksi selanjutnya.",
+                      proctorMessage.isNotEmpty ? proctorMessage : AppHelper.translate("exam_paused_by_proctor_desc"),
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: isDark ? Colors.grey.shade300 : Colors.grey.shade600,
                         height: 1.5,
+                        fontSize: 13,
                       ),
                     ),
                   ],
@@ -811,199 +2059,197 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
   }
 
   // =======================================================================
-  // --- KOMPONEN BOTTOM BAR ---
+  // --- KOMPONEN BOTTOM BAR MODERN MINIMALIST ---
   // =======================================================================
   Widget _buildBottomBar({required bool isDesktop, required bool isDark}) {
     return Obx(() {
       if (controller.questionIds.isEmpty || controller.exam.value == null) {
-        return const SizedBox(height: 60, child: LoadingAnimationWidget());
+        return const SizedBox(height: 64, child: LoadingAnimationWidget());
       }
 
       final actionGradient = AppTheme.primaryGradient;
+      final primaryColor = actionGradient.colors.first;
 
       return Container(
         padding: EdgeInsets.only(
           left: isDesktop ? desktopContentPadding : 16,
           right: isDesktop ? desktopContentPadding : 16,
-          top: 12,
-          bottom: 12 + MediaQuery.of(context).padding.bottom,
+          top: 10,
+          bottom: 10 + MediaQuery.of(context).padding.bottom,
         ),
         decoration: BoxDecoration(
           color: Theme.of(context).cardColor,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              offset: const Offset(0, -5),
-              blurRadius: 20,
+          border: Border(
+            top: BorderSide(
+              color: isDark ? Colors.white.withOpacity(0.06) : Colors.black.withOpacity(0.06),
             ),
-          ],
+          ),
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Obx(() {
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 960),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              // Left tools: Review Flag + Overview Grid with answered badge
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Obx(() {
+                    final page = controller.activePage.value;
+                    final questions = controller.questionIds;
+                    final _ = controller.listAnswer.length;
+                    final activeQuestionId = (page >= 0 && page < questions.length) ? questions[page] : '';
+                    final answer = controller.getAnswerForQuestion(activeQuestionId);
+                    final isReviewing = answer?.inReview ?? false;
+
+                    return _buildToolButton(
+                      icon: isReviewing ? EvaIcons.flag : EvaIcons.flagOutline,
+                      label: isDesktop ? AppHelper.translate("mark_for_review") : null,
+                      isActive: isReviewing,
+                      activeColor: AppTheme.orange,
+                      onTap: controller.review,
+                      tooltip: AppHelper.translate("mark_for_review"),
+                    );
+                  }),
+                  const SizedBox(width: 8),
+                  Obx(() {
+                    final int answered = controller.answeredCountRx.value;
+                    final int total = controller.questionIds.length;
+
+                    return _buildToolButton(
+                      icon: EvaIcons.gridOutline,
+                      label: '$answered/$total',
+                      isActive: false,
+                      activeColor: primaryColor,
+                      onTap: () => SideSheet.right(
+                        context: context,
+                        width: 340,
+                        body: (sheetContext) => _buildQuestionsSideSheet(sheetContext),
+                      ),
+                      tooltip: AppHelper.translate("question_overview"),
+                    );
+                  }),
+                ],
+              ),
+              const SizedBox(width: 8),
+
+              // Right controls: Previous + Next / Finish
+              Flexible(
+                child: Obx(() {
                   final page = controller.activePage.value;
-                  final questions = controller.questionIds;
-                  final activeQuestionId = (page >= 0 && page < questions.length) ? questions[page] : '';
-                  final answer = controller.getAnswerForQuestion(activeQuestionId);
-                  final isReviewing = answer?.inReview ?? false;
+                  final totalQuestions = controller.questionIds.length;
+                  final isFirstPage = page == 0;
+                  final isLast = page + 1 >= totalQuestions;
 
-                  return _buildToolButton(
-                    icon: isReviewing ? EvaIcons.eye : EvaIcons.eyeOffOutline,
-                    isActive: isReviewing,
-                    activeColor: AppTheme.orange,
-                    onTap: controller.review,
-                    tooltip: "Mark for Review",
-                  );
-                }),
-                const SizedBox(width: 10),
-                _buildToolButton(
-                  icon: EvaIcons.gridOutline,
-                  isActive: false,
-                  activeColor: AppTheme.deepBlue,
-                  onTap: () => SideSheet.right(
-                    context: context,
-                    width: 320,
-                    body: (sheetContext) => _buildQuestionsSideSheet(sheetContext),
-                  ),
-                  tooltip: "Overview",
-                ),
-              ],
-            ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Obx(() {
-                final page = controller.activePage.value;
-                final totalQuestions = controller.questionIds.length;
-                final isFirstPage = page == 0;
-                final isLast = page + 1 >= totalQuestions;
-
-                return Row(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    if (!isFirstPage)
-                      Flexible(
-                        child: TextButton.icon(
-                          onPressed: controller.previous,
-                          style: TextButton.styleFrom(
-                            foregroundColor: isDark ? Colors.grey.shade300 : Colors.grey.shade600,
-                            padding: EdgeInsets.symmetric(
-                              horizontal: isDesktop ? 12 : 8,
-                              vertical: 12,
+                  return Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      if (!isFirstPage)
+                        OutlinedButton.icon(
+                          onPressed: () => _animateCardSwapTo(page - 1, isForward: false),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: isDark ? Colors.grey.shade200 : Colors.grey.shade800,
+                            side: BorderSide(
+                              color: isDark ? Colors.white.withOpacity(0.12) : Colors.grey.shade300,
                             ),
+                            padding: EdgeInsets.symmetric(
+                              horizontal: isDesktop ? 16 : 12,
+                              vertical: 11,
+                            ),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           ),
-                          icon: const Icon(EvaIcons.arrowIosBack, size: 18),
+                          icon: const Icon(EvaIcons.arrowIosBack, size: 16),
                           label: Text(
                             AppHelper.translate("previous_label"),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w600),
+                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                           ),
                         ),
-                      ),
-                    if (!isFirstPage) const SizedBox(width: 8),
-                    if (!isLast)
-                      Flexible(
-                        child: InkWell(
-                          onTap: controller.next,
-                          borderRadius: BorderRadius.circular(30),
+                      if (!isFirstPage) const SizedBox(width: 8),
+                      if (!isLast)
+                        _Clean3DFeelButton(
+                          onTap: () => _animateCardSwapTo(page + 1, isForward: true),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            padding: EdgeInsets.symmetric(
+                              horizontal: isDesktop ? 18 : 14,
+                              vertical: 11,
+                            ),
                             decoration: BoxDecoration(
                               gradient: actionGradient,
-                              borderRadius: BorderRadius.circular(30),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppTheme.blue.withOpacity(0.3),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
+                              borderRadius: BorderRadius.circular(12),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Flexible(
-                                  child: Text(
-                                    AppHelper.translate("next_label"),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 13,
-                                    ),
+                                Text(
+                                  AppHelper.translate("next_label"),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13,
                                   ),
                                 ),
-                                const SizedBox(width: 8),
-                                const Icon(EvaIcons.arrowIosForward, color: Colors.white, size: 18),
+                                const SizedBox(width: 6),
+                                const Icon(EvaIcons.arrowIosForward, color: Colors.white, size: 16),
                               ],
                             ),
                           ),
-                        ),
-                      )
-                    else
-                      Flexible(
-                        child: Obx(() {
+                        )
+                      else
+                        Obx(() {
                           final canSubmit = controller.canSubmit;
                           final isSubmitting = controller.isSubmitting.value;
-                          return InkWell(
+                          return _Clean3DFeelButton(
                             onTap: (canSubmit && !isSubmitting) ? _showSubmitDialog : null,
-                            borderRadius: BorderRadius.circular(30),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              padding: EdgeInsets.symmetric(
+                                horizontal: isDesktop ? 18 : 14,
+                                vertical: 11,
+                              ),
                               decoration: BoxDecoration(
-                                color: canSubmit ? null : Colors.grey.shade400,
-                                gradient: canSubmit ? actionGradient : null,
-                                borderRadius: BorderRadius.circular(30),
-                                boxShadow: canSubmit
-                                    ? [
-                                        BoxShadow(
-                                          color: AppTheme.blue.withOpacity(0.3),
-                                          blurRadius: 10,
-                                          offset: const Offset(0, 4),
-                                        ),
-                                      ]
-                                    : [],
+                                color: canSubmit ? AppTheme.green : Colors.grey.shade400,
+                                borderRadius: BorderRadius.circular(12),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Flexible(
-                                    child: Text(
-                                      canSubmit
-                                          ? 'Finish'
-                                          : AppHelper.formatCountDown(
-                                              controller.secondsUntilSubmitAllowed,
-                                            ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 13,
-                                      ),
+                                  Text(
+                                    canSubmit
+                                        ? AppHelper.translate("finish_exam")
+                                        : AppHelper.formatCountDown(
+                                            controller.secondsUntilSubmitAllowed,
+                                          ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13,
                                     ),
                                   ),
                                   if (canSubmit) ...[
-                                    const SizedBox(width: 8),
-                                    const Icon(EvaIcons.checkmarkCircle2, color: Colors.white, size: 18),
+                                    const SizedBox(width: 6),
+                                    const Icon(
+                                      EvaIcons.checkmarkCircle2,
+                                      color: Colors.white,
+                                      size: 16,
+                                    ),
                                   ],
                                 ],
                               ),
                             ),
                           );
                         }),
-                      ),
-                  ],
-                );
-              }),
-            ),
-          ],
+                    ],
+                  );
+                }),
+              ),
+            ],
+          ),
         ),
       );
     });
@@ -1011,6 +2257,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
 
   Widget _buildToolButton({
     required IconData icon,
+    String? label,
     required bool isActive,
     required Color activeColor,
     required VoidCallback onTap,
@@ -1025,19 +2272,36 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
           onTap: onTap,
           borderRadius: BorderRadius.circular(12),
           child: Container(
-            height: 44,
-            width: 44,
+            height: 42,
+            padding: EdgeInsets.symmetric(horizontal: label != null ? 12 : 11),
             decoration: BoxDecoration(
-              color: isActive ? activeColor.withOpacity(0.1) : (isDark ? Colors.white.withOpacity(0.05) : Colors.grey.shade50),
+              color: isActive ? activeColor.withOpacity(0.12) : (isDark ? Colors.white.withOpacity(0.05) : Colors.grey.shade100),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: isActive ? activeColor.withOpacity(0.3) : (isDark ? Colors.white.withOpacity(0.1) : Colors.grey.shade200),
+                color: isActive ? activeColor.withOpacity(0.4) : (isDark ? Colors.white.withOpacity(0.08) : Colors.grey.shade200),
               ),
             ),
-            child: Icon(
-              icon,
-              color: isActive ? activeColor : (isDark ? Colors.grey.shade300 : Colors.grey.shade500),
-              size: 22,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  icon,
+                  color: isActive ? activeColor : (isDark ? Colors.grey.shade300 : Colors.grey.shade700),
+                  size: 18,
+                ),
+                if (label != null) ...[
+                  const SizedBox(width: 6),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: isActive ? activeColor : (isDark ? Colors.grey.shade300 : Colors.grey.shade700),
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ),
@@ -1046,136 +2310,18 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
   }
 
   // =======================================================================
-  // --- SIDE SHEET, BOTTOM SHEET INFO, & DIALOG SUBMIT ---
+  // --- SIDE SHEET (COMPACT GRID), BOTTOM SHEET INFO, & DIALOG SUBMIT ---
   // =======================================================================
   Widget _buildQuestionsSideSheet(BuildContext sheetContext) {
-    return Obx(
-      () => Container(
-        height: double.infinity,
-        color: Theme.of(sheetContext).cardColor,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 20, 24, 10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      AppHelper.translate("question_overview"),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(sheetContext).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.of(sheetContext).pop(),
-                    icon: Icon(
-                      EvaIcons.close,
-                      color: Theme.of(sheetContext).iconTheme.color?.withOpacity(0.5),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Divider(height: 1, color: Theme.of(sheetContext).dividerColor),
-            Expanded(
-              child: GridView.builder(
-                padding: const EdgeInsets.all(24),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 5,
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                  childAspectRatio: 1,
-                ),
-                itemCount: controller.questionIds.length,
-                itemBuilder: (context, index) {
-                  final questionId = controller.questionIds[index];
-                  final answer = controller.getAnswerForQuestion(questionId);
-                  final isCurrent = controller.activePage.value == index;
-                  final statusColor = controller.getQuestionStatusColor(answer);
-                  final isDark = Theme.of(sheetContext).brightness == Brightness.dark;
-
-                  return InkWell(
-                    onTap: () {
-                      controller.changePage(index);
-                      Navigator.of(sheetContext).pop();
-                    },
-                    borderRadius: BorderRadius.circular(16),
-                    child: Container(
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: isCurrent ? Theme.of(context).primaryColor : (answer == null ? (isDark ? Colors.grey.shade800 : Colors.grey.shade100) : statusColor.withOpacity(0.1)),
-                        borderRadius: BorderRadius.circular(16),
-                        border: isCurrent
-                            ? null
-                            : Border.all(
-                                color: answer == null ? (isDark ? Colors.grey.shade700 : Colors.grey.shade300) : statusColor.withOpacity(0.3),
-                                width: 1,
-                              ),
-                        boxShadow: isCurrent
-                            ? [
-                                BoxShadow(
-                                  color: Theme.of(context).primaryColor.withOpacity(0.4),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ]
-                            : [],
-                      ),
-                      child: Text(
-                        '${index + 1}',
-                        style: TextStyle(
-                          color: isCurrent ? Colors.white : (answer == null ? (isDark ? Colors.grey.shade400 : Colors.grey.shade600) : statusColor),
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: Theme.of(sheetContext).scaffoldBackgroundColor,
-                border: Border(top: BorderSide(color: Theme.of(sheetContext).dividerColor)),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  _buildLegendPill(AppTheme.green, "Done", sheetContext),
-                  _buildLegendPill(AppTheme.orange, "Review", sheetContext),
-                  _buildLegendPill(Colors.grey.shade400, "Left", sheetContext),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildLegendPill(Color color, String label, BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 10,
-          height: 10,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 8),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            color: Theme.of(context).textTheme.bodySmall?.color,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
+    return _CompactQuestionOverviewSheet(
+      controller: controller,
+      onSelectQuestion: (int index) {
+        final int prev = controller.activePage.value;
+        Navigator.of(sheetContext).pop();
+        if (index != prev) {
+          _animateCardSwapTo(index, isForward: index > prev);
+        }
+      },
     );
   }
 
@@ -1191,22 +2337,23 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (context) {
+        final bool isDark = Theme.of(context).brightness == Brightness.dark;
         return DraggableScrollableSheet(
-          initialChildSize: 0.6,
-          minChildSize: 0.4,
-          maxChildSize: 0.9,
+          initialChildSize: 0.52,
+          minChildSize: 0.38,
+          maxChildSize: 0.88,
           expand: false,
           builder: (context, scrollController) {
             return SingleChildScrollView(
               controller: scrollController,
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.fromLTRB(22, 16, 22, 28),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Center(
                     child: Container(
-                      width: 40,
+                      width: 36,
                       height: 4,
                       decoration: BoxDecoration(
                         color: Colors.grey.withOpacity(0.3),
@@ -1214,78 +2361,75 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  _buildStudentInfo(context),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 18),
+                  _buildStudentInfo(context, isDark: isDark),
+                  const SizedBox(height: 18),
                   Text(
                     exam.title,
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 18,
                     ),
                   ),
-                  if (exam.description?.isNotEmpty ?? false) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      exam.description!,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey),
-                    ),
-                  ],
-                  const SizedBox(height: 24),
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).scaffoldBackgroundColor,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: Theme.of(context).dividerColor),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        _detailItem(
+                  const SizedBox(height: 14),
+                  // Compact 3-Column Exam Stats Grid
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _compactDetailTile(
                           context,
-                          "Duration",
-                          "${exam.durationMinutes} mins",
-                          EvaIcons.clockOutline,
-                          AppTheme.orange,
+                          label: AppHelper.translate("duration_label"),
+                          value: "${exam.durationMinutes} ${AppHelper.translate("minutes_short")}",
+                          icon: EvaIcons.clockOutline,
+                          color: AppTheme.orange,
+                          isDark: isDark,
                         ),
-                        _detailItem(
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _compactDetailTile(
                           context,
-                          "Pass Grade",
-                          "${exam.passingGrade}",
-                          EvaIcons.awardOutline,
-                          AppTheme.green,
+                          label: AppHelper.translate("passing_boundary"),
+                          value: "${exam.passingGrade}",
+                          icon: EvaIcons.awardOutline,
+                          color: AppTheme.green,
+                          isDark: isDark,
                         ),
-                        _detailItem(
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _compactDetailTile(
                           context,
-                          "Questions",
-                          "${controller.displayQuestionCount}",
-                          EvaIcons.questionMarkCircleOutline,
-                          AppTheme.blue,
+                          label: AppHelper.translate("questions_label"),
+                          value: "${controller.displayQuestionCount}",
+                          icon: EvaIcons.questionMarkCircleOutline,
+                          color: AppTheme.blue,
+                          isDark: isDark,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 24),
-                  Divider(color: Theme.of(context).dividerColor),
-                  const SizedBox(height: 16),
                   if (exam.description?.isNotEmpty ?? false) ...[
+                    const SizedBox(height: 20),
+                    Divider(height: 1, color: Theme.of(context).dividerColor.withOpacity(0.15)),
+                    const SizedBox(height: 16),
                     Row(
                       children: [
                         Icon(
                           EvaIcons.bookOpenOutline,
-                          size: 20,
+                          size: 18,
                           color: Theme.of(context).textTheme.titleMedium?.color,
                         ),
                         const SizedBox(width: 8),
                         Text(
                           AppHelper.translate("instructions_label"),
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
+                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     Text(
                       exam.description!,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -1293,9 +2437,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
                         fontSize: 13,
                       ),
                     ),
-                    const SizedBox(height: 16),
                   ],
-                  const SizedBox(height: 40),
                 ],
               ),
             );
@@ -1305,96 +2447,125 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
     );
   }
 
-  Widget _buildStudentInfo(BuildContext context) {
+  Widget _buildStudentInfo(BuildContext context, {required bool isDark}) {
     final user = controller.user.value;
     if (user == null) return const SizedBox.shrink();
+    final primaryColor = AppTheme.primaryGradient.colors.first;
 
-    return Row(
-      children: [
-        Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: AppTheme.deepBlue.withOpacity(0.1),
-            border: Border.all(color: AppTheme.deepBlue.withOpacity(0.2)),
-            image: (user.image != null && user.image!.isNotEmpty) ? DecorationImage(image: NetworkImage(user.image!), fit: BoxFit.cover) : null,
-          ),
-          child: (user.image == null || user.image!.isEmpty)
-              ? Center(
-                  child: Text(
-                    (user.name ?? 'S').substring(0, 1).toUpperCase(),
-                    style: const TextStyle(
-                      color: AppTheme.deepBlue,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 20,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      decoration: BoxDecoration(
+        color: isDark ? Colors.white.withOpacity(0.035) : const Color(0xFFF6F8FC),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isDark ? Colors.white.withOpacity(0.06) : Colors.black.withOpacity(0.05),
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: primaryColor.withOpacity(0.12),
+              border: Border.all(color: primaryColor.withOpacity(0.22)),
+              image: (user.image != null && user.image!.isNotEmpty) ? DecorationImage(image: NetworkImage(user.image!), fit: BoxFit.cover) : null,
+            ),
+            child: (user.image == null || user.image!.isEmpty)
+                ? Center(
+                    child: Text(
+                      (user.name ?? 'S').substring(0, 1).toUpperCase(),
+                      style: TextStyle(
+                        color: primaryColor,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                      ),
                     ),
-                  ),
-                )
-              : null,
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                user.name ?? 'Student',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 15,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 4),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).dividerColor.withOpacity(0.2),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  'ID: ${user.regId ?? '-'}',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.8),
-                  ),
-                ),
-              ),
-            ],
+                  )
+                : null,
           ),
-        ),
-      ],
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  user.name ?? AppHelper.translate("student_label"),
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  AppHelper.translate("id", args: [user.regId ?? '-']),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.65),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _detailItem(
-    BuildContext context,
-    String label,
-    String value,
-    IconData icon,
-    Color color,
-  ) {
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(color: color.withOpacity(0.1), shape: BoxShape.circle),
-          child: Icon(icon, color: color, size: 20),
+  Widget _compactDetailTile(
+    BuildContext context, {
+    required String label,
+    required String value,
+    required IconData icon,
+    required Color color,
+    required bool isDark,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+      decoration: BoxDecoration(
+        color: isDark ? Colors.white.withOpacity(0.035) : const Color(0xFFF6F8FC),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isDark ? Colors.white.withOpacity(0.06) : Colors.black.withOpacity(0.05),
         ),
-        const SizedBox(height: 8),
-        Text(
-          value,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey, fontSize: 11),
-        ),
-      ],
+      ),
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(7),
+            decoration: BoxDecoration(
+              color: color.withOpacity(0.12),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, color: color, size: 17),
+          ),
+          const SizedBox(height: 7),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+              fontSize: 13.5,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Colors.grey,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1427,7 +2598,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
 }
 
 // =======================================================================
-// ⚡ DIALOG KONFIRMASI SUBMIT UJIAN TERISOLASI (AMAN DARI DISPOSED CONTROLLER)
+// DIALOG KONFIRMASI SUBMIT UJIAN TERISOLASI (AMAN DARI DISPOSED CONTROLLER)
 // =======================================================================
 class _ExamSubmitConfirmationDialog extends StatefulWidget {
   final ExamPlayerController controller;
@@ -1463,7 +2634,7 @@ class _ExamSubmitConfirmationDialogState extends State<_ExamSubmitConfirmationDi
       final String expected = (widget.controller.exam.value?.endToken ?? '').trim();
       if (input != expected) {
         setState(() {
-          _errorText = 'Invalid End Token';
+          _errorText = AppHelper.translate("invalid_end_token");
         });
         return;
       }
@@ -1481,6 +2652,9 @@ class _ExamSubmitConfirmationDialogState extends State<_ExamSubmitConfirmationDi
   Widget build(BuildContext context) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final bool requiresToken = widget.controller.requiresEndToken;
+    final int answered = widget.controller.answeredQuestionCount;
+    final int total = widget.controller.questionIds.length;
+    final int unanswered = math.max(0, total - answered);
 
     return AlertDialog(
       backgroundColor: Theme.of(context).cardColor,
@@ -1518,6 +2692,54 @@ class _ExamSubmitConfirmationDialogState extends State<_ExamSubmitConfirmationDi
               style: TextStyle(
                 color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
                 height: 1.5,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: isDark ? Colors.white.withOpacity(0.04) : Colors.grey.shade100,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  Column(
+                    children: [
+                      Text(
+                        '$answered / $total',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                          color: AppTheme.green,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        AppHelper.translate("answered_label"),
+                        style: const TextStyle(fontSize: 11, color: Colors.grey),
+                      ),
+                    ],
+                  ),
+                  Container(width: 1, height: 24, color: Colors.grey.withOpacity(0.3)),
+                  Column(
+                    children: [
+                      Text(
+                        '$unanswered',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                          color: unanswered > 0 ? AppTheme.orange : Colors.grey,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        AppHelper.translate("unanswered_label"),
+                        style: const TextStyle(fontSize: 11, color: Colors.grey),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
             if (requiresToken) ...[

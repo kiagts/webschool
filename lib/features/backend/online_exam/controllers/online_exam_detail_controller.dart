@@ -1,20 +1,16 @@
 import 'dart:io' show Platform;
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:device_info_plus/device_info_plus.dart';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:device_info_plus/device_info_plus.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
-
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
-import 'package:universal_platform/universal_platform.dart'; // 🔹 IMPORT UNIVERSAL PLATFORM
-
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/face_recognition/views/face_verification_view.dart';
@@ -30,6 +26,7 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/services/app_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
+import 'package:universal_platform/universal_platform.dart';
 
 class LeaderboardItem {
   final ExamResultModel result;
@@ -76,9 +73,19 @@ class OnlineExamDetailController extends GetxController {
 
   bool get isStudent => userController.userData.value?.role == 'student';
 
-  ExamResultModel? get activeResult => examResults.firstWhereOrNull((r) => r.status == ExamResultStatus.working || r.status == ExamResultStatus.paused || r.status == ExamResultStatus.pending);
+  ExamResultModel? get activeResult => examResults.firstWhereOrNull(
+    (r) => r.status == ExamResultStatus.working || r.status == ExamResultStatus.paused || r.status == ExamResultStatus.pending,
+  );
 
   bool get canStartNew => (exam.value?.maxAttempts ?? 1) > examResults.length && activeResult == null;
+
+  /// Helper to check if an active exam result is genuinely locked to another device.
+  bool isLockedToAnotherDevice(ExamResultModel result) {
+    final String savedDevice = (result.deviceId ?? '').trim();
+    final String myDevice = currentDeviceId.trim();
+    if (!result.isLogin || savedDevice.isEmpty || myDevice.isEmpty) return false;
+    return savedDevice != myDevice;
+  }
 
   @override
   void onInit() {
@@ -88,8 +95,10 @@ class OnlineExamDetailController extends GetxController {
   }
 
   Future<void> _initializeApp() async {
-    await _initDeviceData();
-    await _loadExamDetails();
+    await Future.wait([
+      _initDeviceData(),
+      _loadExamDetails(),
+    ]);
   }
 
   Future<void> _initDeviceData() async {
@@ -109,20 +118,20 @@ class OnlineExamDetailController extends GetxController {
         currentDeviceInfo = iosInfo.name;
       }
     } catch (e) {
-      debugPrint("Gagal mengambil info perangkat: $e");
+      debugPrint("Failed to fetch device info: $e");
     }
   }
 
   Future<void> _calibrateTime() async {
     if (_isTimeCalibrated) return;
     try {
-      final internetTime = await AppService.getInternetTime(returnUtc: false);
+      final internetTime = await AppService.getInternetTime(returnUtc: false).timeout(const Duration(seconds: 3), onTimeout: () => null);
       if (internetTime != null) {
         _timeOffset = internetTime.difference(DateTime.now());
         _isTimeCalibrated = true;
       }
     } catch (e) {
-      debugPrint("Gagal kalibrasi waktu di Exam Detail: $e");
+      debugPrint("Time calibration fallback to local clock in Exam Detail: $e");
     }
   }
 
@@ -132,36 +141,49 @@ class OnlineExamDetailController extends GetxController {
       errorMessage.value = '';
 
       final doc = await dbRefs.onlineExamRef.doc(examId).get();
-      if (!doc.exists) throw Exception("Ujian tidak ditemukan");
+      if (!doc.exists) throw Exception(AppHelper.translate("exam_not_found"));
 
       final examData = OnlineExamModel.fromFirestore(doc);
       exam.value = examData;
 
-      final subjectDoc = await dbRefs.subjectRef.doc(examData.subjectId).get();
-      if (subjectDoc.exists) {
-        subject.value = SubjectModel.fromFirestore(subjectDoc);
-      }
-
       final currentUser = userController.userData.value;
 
-      if (currentUser != null) {
-        if (isStudent) {
-          final myClasses = await AcademyService.getStudentClassroom(currentUser.id ?? '');
-          final myClassIds = myClasses.map((c) => c.id ?? '').toList();
+      if (currentUser != null && isStudent) {
+        isFetchingResults.value = true;
+        // Start subject, classroom, and examResults queries concurrently with exact static types
+        final subjectFuture = dbRefs.subjectRef.doc(examData.subjectId).get();
+        final classesFuture = AcademyService.getStudentClassroom(currentUser.id ?? '');
+        final resultsFuture = dbRefs.examResultsRef.where('examId', isEqualTo: examId).where('studentId', isEqualTo: currentUser.id).get();
 
-          myRelevantClassIds.assignAll(examData.assignedClassIds.where((id) => myClassIds.contains(id)).toList());
+        final subjectDoc = await subjectFuture;
+        if (subjectDoc.exists) {
+          subject.value = SubjectModel.fromFirestore(subjectDoc);
+        }
 
-          for (var c in myClasses) {
-            if (myRelevantClassIds.contains(c.id)) classroomsMap[c.id!] = c;
-          }
+        final myClasses = await classesFuture;
+        final myClassIds = myClasses.map((c) => c.id ?? '').toList();
 
-          isFetchingResults.value = true;
-          final resultsQuery = await dbRefs.examResultsRef.where('examId', isEqualTo: examId).where('studentId', isEqualTo: currentUser.id).get();
+        myRelevantClassIds.assignAll(
+          examData.assignedClassIds.where((id) => myClassIds.contains(id)).toList(),
+        );
 
-          examResults.assignAll(resultsQuery.docs.map((e) => ExamResultModel.fromFirestore(e)).toList());
-          examResults.sort((a, b) => (b.startAt ?? Timestamp.now()).compareTo(a.startAt ?? Timestamp.now()));
-          isFetchingResults.value = false;
-        } else {
+        for (var c in myClasses) {
+          if (myRelevantClassIds.contains(c.id)) classroomsMap[c.id!] = c;
+        }
+
+        final resultsQuery = await resultsFuture;
+        examResults.assignAll(resultsQuery.docs.map((e) => ExamResultModel.fromFirestore(e)).toList());
+        examResults.sort(
+          (a, b) => (b.startAt ?? Timestamp.now()).compareTo(a.startAt ?? Timestamp.now()),
+        );
+        isFetchingResults.value = false;
+      } else {
+        final subjectDoc = await dbRefs.subjectRef.doc(examData.subjectId).get();
+        if (subjectDoc.exists) {
+          subject.value = SubjectModel.fromFirestore(subjectDoc);
+        }
+
+        if (currentUser != null) {
           List<String> monitoredClasses = [];
           if (currentUser.role == 'admin') {
             monitoredClasses = examData.assignedClassIds;
@@ -179,10 +201,14 @@ class OnlineExamDetailController extends GetxController {
           myRelevantClassIds.assignAll(monitoredClasses);
 
           if (monitoredClasses.isNotEmpty) {
+            final List<Future<QuerySnapshot<Object?>>> classFutures = [];
             for (var i = 0; i < monitoredClasses.length; i += 10) {
               final chunk = monitoredClasses.skip(i).take(10).toList();
-              final classDocs = await dbRefs.classroomRef.where(FieldPath.documentId, whereIn: chunk).get();
-              for (var c in classDocs.docs) {
+              classFutures.add(dbRefs.classroomRef.where(FieldPath.documentId, whereIn: chunk).get());
+            }
+            final snapshots = await Future.wait(classFutures);
+            for (final snap in snapshots) {
+              for (var c in snap.docs) {
                 classroomsMap[c.id] = ClassroomModel.fromFirestore(c);
               }
             }
@@ -233,13 +259,13 @@ class OnlineExamDetailController extends GetxController {
         int minTimeRequiredSecs = durationSecs - allowedEarlySecs;
         if (minTimeRequiredSecs < 0) minTimeRequiredSecs = 0;
 
-        bool isA_ValidTime = a.result.timeSpentSeconds >= minTimeRequiredSecs;
-        bool isB_ValidTime = b.result.timeSpentSeconds >= minTimeRequiredSecs;
+        bool isAValidTime = a.result.timeSpentSeconds >= minTimeRequiredSecs;
+        bool isBValidTime = b.result.timeSpentSeconds >= minTimeRequiredSecs;
 
-        if (isA_ValidTime && !isB_ValidTime) return -1;
-        if (!isA_ValidTime && isB_ValidTime) return 1;
+        if (isAValidTime && !isBValidTime) return -1;
+        if (!isAValidTime && isBValidTime) return 1;
 
-        if (isA_ValidTime && isB_ValidTime) {
+        if (isAValidTime && isBValidTime) {
           return a.result.timeSpentSeconds.compareTo(b.result.timeSpentSeconds);
         }
 
@@ -258,16 +284,22 @@ class OnlineExamDetailController extends GetxController {
     }
   }
 
-  String getSubjectName() => subject.value?.name ?? exam.value?.subjectId ?? 'Mata Pelajaran';
-  String getClassName(String classId) => classroomsMap[classId]?.name ?? 'Kelas Tidak Dikenal';
+  String getSubjectName() => subject.value?.name ?? exam.value?.subjectId ?? AppHelper.translate("subject_label");
+  String getClassName(String classId) => classroomsMap[classId]?.name ?? AppHelper.translate("unknown_class");
 
   bool validateExamAvailability(BuildContext context, String classroomId) {
     final currentExam = exam.value;
     if (currentExam == null) return false;
 
     if (activeResult != null) {
-      if (activeResult!.isLogin && activeResult!.deviceId != null && activeResult!.deviceId != currentDeviceId) {
-        AppSnackbar.error(context, 'Sesi Anda terkunci di perangkat lain (${activeResult!.deviceInfo ?? "Unknown"}). Silakan minta Proktor untuk mereset perangkat.');
+      if (isLockedToAnotherDevice(activeResult!)) {
+        AppSnackbar.error(
+          context,
+          AppHelper.translate(
+            "session_locked_on_other_device",
+            args: [activeResult!.deviceInfo ?? "Unknown"],
+          ),
+        );
         return false;
       }
     }
@@ -279,19 +311,19 @@ class OnlineExamDetailController extends GetxController {
 
     final schedule = currentExam.classSchedules[classroomId];
     if (schedule == null) {
-      AppSnackbar.error(context, 'Tidak ada jadwal ujian untuk kelas Anda.');
+      AppSnackbar.error(context, AppHelper.translate("no_exam_schedule_for_your_class"));
       return false;
     }
 
     final now = trueTimeNow;
 
     if (now.isBefore(schedule.start)) {
-      AppSnackbar.error(context, 'Ujian belum tersedia. Silakan tunggu waktu yang dijadwalkan.');
+      AppSnackbar.error(context, AppHelper.translate("exam_not_available_yet_wait_schedule"));
       return false;
     }
 
     if (now.isAfter(schedule.end)) {
-      AppSnackbar.error(context, 'Waktu ujian telah berakhir untuk kelas Anda.');
+      AppSnackbar.error(context, AppHelper.translate("exam_time_ended_for_your_class"));
       return false;
     }
 
@@ -303,24 +335,28 @@ class OnlineExamDetailController extends GetxController {
       final fileName = 'face_verif_${studentId}_${DateTime.now().millisecondsSinceEpoch}.jpg';
       final ref = FirebaseStorage.instance.ref().child('exam_proofs/$examId/$fileName');
 
-      final uploadTask = await ref.putData(bytes, SettableMetadata(contentType: 'image/jpeg'));
+      final uploadTask = await ref.putData(bytes, SettableMetadata(contentType: 'image/jpeg')).timeout(const Duration(seconds: 10));
       return await uploadTask.ref.getDownloadURL();
     } catch (e) {
-      debugPrint("Gagal mengunggah bukti wajah: $e");
+      debugPrint("Failed to upload face proof: $e");
       return null;
     }
   }
 
-  Future<void> startExam(BuildContext context, String classroomId, {String? examResultId, String? enteredToken}) async {
+  Future<void> startExam(
+    BuildContext context,
+    String classroomId, {
+    String? examResultId,
+    String? enteredToken,
+  }) async {
     final validToken = exam.value?.startToken;
-    final requiresToken = validToken != null && validToken.isNotEmpty;
+    final requiresToken = validToken != null && validToken.trim().isNotEmpty;
 
-    // 🔹 PERBAIKAN: Wajibkan Face Auth HANYA jika dijalankan di Mobile
     final requiresFaceAuth = (exam.value?.needsFaceVerification ?? false) && (UniversalPlatform.isAndroid || UniversalPlatform.isIOS);
 
     if (requiresToken) {
-      if (enteredToken == null || enteredToken != validToken) {
-        AppSnackbar.error(context, 'Token atau QR Code tidak valid.');
+      if (enteredToken == null || enteredToken.trim() != validToken.trim()) {
+        AppSnackbar.error(context, AppHelper.translate("invalid_token_or_qr"));
         return;
       }
     }
@@ -335,7 +371,7 @@ class OnlineExamDetailController extends GetxController {
         final faceDoc = await dbRefs.userFacesRef.doc(currentUser.id).get();
 
         if (!faceDoc.exists) {
-          AppSnackbar.error(context, "Data wajah Anda belum terdaftar. Silakan rekam wajah di menu Profil terlebih dahulu.");
+          AppSnackbar.error(context, AppHelper.translate("face_data_not_registered_desc"));
           return;
         }
 
@@ -343,7 +379,7 @@ class OnlineExamDetailController extends GetxController {
         final List<double>? userEmbedding = faceData.embedding;
 
         if (userEmbedding == null || userEmbedding.isEmpty) {
-          AppSnackbar.error(context, "Data vektor wajah tidak valid. Silakan rekam ulang wajah di menu Profil.");
+          AppSnackbar.error(context, AppHelper.translate("invalid_face_vector_desc"));
           return;
         }
 
@@ -353,45 +389,53 @@ class OnlineExamDetailController extends GetxController {
         );
 
         if (verifResult == null || verifResult['isMatch'] != true) {
-          AppSnackbar.error(context, "Verifikasi wajah gagal atau dibatalkan.");
+          AppSnackbar.error(context, AppHelper.translate("face_verification_failed_or_cancelled"));
           return;
         }
 
         final Uint8List? imageBytes = verifResult['imageBytes'];
         if (imageBytes != null) {
-          AppSnackbar.info(context, "Verifikasi sukses. Mengunggah bukti...");
+          AppSnackbar.info(context, AppHelper.translate("verification_success_uploading_proof"));
           uploadedImageUrl = await _uploadFaceProof(imageBytes, currentUser.id!);
 
           if (uploadedImageUrl == null) {
-            AppSnackbar.error(context, "Gagal mengunggah bukti keamanan, silakan coba lagi.");
+            AppSnackbar.error(context, AppHelper.translate("failed_to_upload_security_proof"));
             return;
           }
         }
       } catch (e) {
         debugPrint("Error fetching face data: $e");
-        AppSnackbar.error(context, "Terjadi kesalahan saat memuat data biometrik.");
+        AppSnackbar.error(context, AppHelper.translate("biometric_load_error"));
         return;
       }
     }
 
     if (examResultId != null && uploadedImageUrl != null) {
       try {
-        await dbRefs.examResultsRef.doc(examResultId).update({
-          'faceVerificationUrls': FieldValue.arrayUnion([uploadedImageUrl]),
-        });
+        await dbRefs.examResultsRef
+            .doc(examResultId)
+            .update({
+              'faceVerificationUrls': FieldValue.arrayUnion([uploadedImageUrl]),
+            })
+            .timeout(const Duration(seconds: 3), onTimeout: () {});
       } catch (e) {
-        debugPrint("Gagal mengupdate array foto wajah: $e");
+        debugPrint("Failed to update face verification URLs: $e");
       }
     }
 
-    AppSnackbar.success(context, '${examResultId != null ? "Melanjutkan" : "Memulai"} ujian...');
+    if (context.mounted) {
+      AppSnackbar.success(
+        context,
+        examResultId != null ? AppHelper.translate("resuming_exam_status") : AppHelper.translate("starting_exam_status"),
+      );
+    }
+
     AppRoutes.pushGlobalScreen(
       child: ExamPlayerScreen(
         examId: examId,
         examResultId: examResultId,
         classroomId: classroomId,
         examEventId: exam.value?.examEventId ?? '',
-        // Meneruskan URL foto verifikasi ke layar ExamPlayer untuk pembuatan dokumen baru
         initialFaceProofUrl: uploadedImageUrl,
         onExamSubmitted: (result) {
           _loadExamDetails();
@@ -405,31 +449,41 @@ class OnlineExamDetailController extends GetxController {
     if (currentExam == null) return;
 
     if (!currentExam.viewStatisticAfterExamFinish) {
-      AppSnackbar.error(context, "Fitur statistik dan kunci jawaban tidak diaktifkan untuk ujian ini.");
+      AppSnackbar.error(context, AppHelper.translate("statistics_not_enabled_for_exam"));
       return;
     }
 
     final schedule = currentExam.classSchedules[result.classroomId];
     if (schedule == null) {
-      AppSnackbar.error(context, "Jadwal ujian kelas tidak ditemukan.");
+      AppSnackbar.error(context, AppHelper.translate("class_exam_schedule_not_found"));
       return;
     }
 
-    isLoading.value = true;
-    DateTime validTimeNow = DateTime.now();
-    try {
-      final internetTime = await AppService.getInternetTime(returnUtc: false);
-      if (internetTime != null) {
-        validTimeNow = internetTime;
+    DateTime validTimeNow = trueTimeNow;
+    if (!_isTimeCalibrated) {
+      isLoading.value = true;
+      try {
+        final internetTime = await AppService.getInternetTime(returnUtc: false).timeout(const Duration(seconds: 3), onTimeout: () => null);
+        if (internetTime != null) {
+          _timeOffset = internetTime.difference(DateTime.now());
+          _isTimeCalibrated = true;
+          validTimeNow = internetTime;
+        }
+      } catch (e) {
+        debugPrint("Fallback to local calibrated time for statistic check: $e");
+      } finally {
+        isLoading.value = false;
       }
-    } catch (e) {
-      debugPrint("Gagal mengambil waktu internet untuk validasi statistik: $e");
-    } finally {
-      isLoading.value = false;
     }
 
     if (validTimeNow.isBefore(schedule.end)) {
-      AppSnackbar.error(context, "Statistik baru dapat dilihat setelah jadwal ujian kelas ini berakhir pada ${DateFormat('dd MMM HH:mm').format(schedule.end)}.");
+      AppSnackbar.error(
+        context,
+        AppHelper.translate(
+          "statistics_available_after_schedule_end",
+          args: [DateFormat('dd MMM HH:mm').format(schedule.end)],
+        ),
+      );
       return;
     }
 
@@ -441,15 +495,19 @@ class OnlineExamDetailController extends GetxController {
     );
   }
 
-  Future<void> printLeaderboardPdf(BuildContext context, String examTitle, List<LeaderboardItem> currentLeaderboard) async {
+  Future<void> printLeaderboardPdf(
+    BuildContext context,
+    String examTitle,
+    List<LeaderboardItem> currentLeaderboard,
+  ) async {
     if (currentLeaderboard.isEmpty) {
-      AppSnackbar.info(context, 'Tidak ada data leaderboard untuk dicetak.');
+      AppSnackbar.info(context, AppHelper.translate("no_leaderboard_data_to_print"));
       return;
     }
 
     if (isPrinting.value) return;
     isPrinting.value = true;
-    AppSnackbar.info(context, 'Menyiapkan dokumen PDF...');
+    AppSnackbar.info(context, AppHelper.translate("preparing_pdf_document"));
 
     try {
       final currentExam = exam.value;
@@ -464,7 +522,7 @@ class OnlineExamDetailController extends GetxController {
       String academicYear = currentExam?.academicYear ?? '-';
       String semester = currentExam?.semester ?? '-';
       String category = currentExam?.category ?? '-';
-      String duration = '${currentExam?.durationMinutes ?? 0} Menit';
+      String duration = '${currentExam?.durationMinutes ?? 0} ${AppHelper.translate("minutes_label")}';
       String kkm = '${currentExam?.passingGrade ?? 0}';
       String code = (currentExam?.code != null && currentExam!.code!.isNotEmpty) ? currentExam.code! : '-';
 
@@ -498,8 +556,14 @@ class OnlineExamDetailController extends GetxController {
               child: pw.Row(
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
-                  pw.Text('Dicetak pada: $timestamp', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey)),
-                  pw.Text('Halaman ${context.pageNumber} dari ${context.pagesCount}', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey)),
+                  pw.Text(
+                    '${AppHelper.translate("printed_on")}: $timestamp',
+                    style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey),
+                  ),
+                  pw.Text(
+                    '${AppHelper.translate("page_label")} ${context.pageNumber} / ${context.pagesCount}',
+                    style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey),
+                  ),
                 ],
               ),
             );
@@ -509,22 +573,30 @@ class OnlineExamDetailController extends GetxController {
               pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.center,
                 children: [
-                  pw.Text('LAPORAN PERINGKAT HASIL UJIAN', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, letterSpacing: 1.0)),
+                  pw.Text(
+                    AppHelper.translate("exam_leaderboard_report_title").toUpperCase(),
+                    style: pw.TextStyle(
+                      fontSize: 14,
+                      fontWeight: pw.FontWeight.bold,
+                      letterSpacing: 1.0,
+                    ),
+                  ),
                   pw.SizedBox(height: 4),
                   pw.Text(
                     examTitle.toUpperCase(),
-                    style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold, color: PdfColors.black),
+                    style: pw.TextStyle(
+                      fontSize: 12,
+                      fontWeight: pw.FontWeight.bold,
+                      color: PdfColors.black,
+                    ),
                   ),
                   pw.SizedBox(height: 8),
-
                   pw.Divider(thickness: 1.5, color: PdfColors.black, height: 0),
                   pw.SizedBox(height: 1.5),
                   pw.Divider(thickness: 0.5, color: PdfColors.black, height: 0),
-
                   pw.SizedBox(height: 12),
                 ],
               ),
-
               pw.Row(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
@@ -532,9 +604,12 @@ class OnlineExamDetailController extends GetxController {
                     child: pw.Column(
                       crossAxisAlignment: pw.CrossAxisAlignment.start,
                       children: [
-                        _buildHeaderDetailRow('Kode Ujian', code),
-                        _buildHeaderDetailRow('Kategori', category),
-                        _buildHeaderDetailRow('T.A / Semester', '$academicYear / $semester'),
+                        _buildHeaderDetailRow(AppHelper.translate("exam_code"), code),
+                        _buildHeaderDetailRow(AppHelper.translate("category"), category),
+                        _buildHeaderDetailRow(
+                          AppHelper.translate("academic_year_semester"),
+                          '$academicYear / $semester',
+                        ),
                       ],
                     ),
                   ),
@@ -543,16 +618,18 @@ class OnlineExamDetailController extends GetxController {
                     child: pw.Column(
                       crossAxisAlignment: pw.CrossAxisAlignment.start,
                       children: [
-                        _buildHeaderDetailRow('Waktu Mulai', dateStr),
-                        _buildHeaderDetailRow('Durasi / KKM', '$duration  |  KKM: $kkm'),
-                        _buildHeaderDetailRow('Daftar Kelas', classesStr),
+                        _buildHeaderDetailRow(AppHelper.translate("start_time"), dateStr),
+                        _buildHeaderDetailRow(
+                          '${AppHelper.translate("duration_label")} / ${AppHelper.translate("passing_boundary")}',
+                          '$duration  |  $kkm',
+                        ),
+                        _buildHeaderDetailRow(AppHelper.translate("class_list"), classesStr),
                       ],
                     ),
                   ),
                 ],
               ),
               pw.SizedBox(height: 24),
-
               if (topParticipants.isNotEmpty)
                 pw.Container(
                   margin: const pw.EdgeInsets.only(bottom: 32),
@@ -568,15 +645,21 @@ class OnlineExamDetailController extends GetxController {
                     ],
                   ),
                 ),
-
               pw.Text(
-                'DETAIL HASIL UJIAN KESELURUHAN',
-                style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: PdfColors.black),
+                AppHelper.translate("overall_exam_results_detail").toUpperCase(),
+                style: pw.TextStyle(
+                  fontSize: 10,
+                  fontWeight: pw.FontWeight.bold,
+                  color: PdfColors.black,
+                ),
               ),
               pw.SizedBox(height: 8),
-
               pw.TableHelper.fromTextArray(
-                headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9, color: PdfColors.white),
+                headerStyle: pw.TextStyle(
+                  fontWeight: pw.FontWeight.bold,
+                  fontSize: 9,
+                  color: PdfColors.white,
+                ),
                 cellPadding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 4),
                 headerPadding: const pw.EdgeInsets.symmetric(vertical: 6, horizontal: 4),
                 headerDecoration: const pw.BoxDecoration(color: PdfColors.blueGrey900),
@@ -593,7 +676,16 @@ class OnlineExamDetailController extends GetxController {
                   6: const pw.FlexColumnWidth(1.2),
                   7: const pw.FlexColumnWidth(1.0),
                 },
-                headers: ['#', 'Nama Siswa', 'Kelas', 'Mulai', 'Selesai', 'Durasi', 'Pelanggaran', 'Nilai (%)'],
+                headers: [
+                  '#',
+                  AppHelper.translate("student_name"),
+                  AppHelper.translate("class_label"),
+                  AppHelper.translate("start_label"),
+                  AppHelper.translate("finish_label"),
+                  AppHelper.translate("duration_label"),
+                  AppHelper.translate("violations_label"),
+                  AppHelper.translate("score_percent_label"),
+                ],
                 data: List<List<dynamic>>.generate(currentLeaderboard.length, (index) {
                   final item = currentLeaderboard[index];
                   final result = item.result;
@@ -614,11 +706,18 @@ class OnlineExamDetailController extends GetxController {
                     duration,
                     suspicious > 0
                         ? pw.Text(
-                            '$suspicious Kali',
-                            style: pw.TextStyle(color: PdfColors.red700, fontWeight: pw.FontWeight.bold, fontSize: 9),
+                            '$suspicious x',
+                            style: pw.TextStyle(
+                              color: PdfColors.red700,
+                              fontWeight: pw.FontWeight.bold,
+                              fontSize: 9,
+                            ),
                           )
-                        : 'Aman',
-                    pw.Text(formattedMark, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9)),
+                        : AppHelper.translate("safe_status"),
+                    pw.Text(
+                      formattedMark,
+                      style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9),
+                    ),
                   ];
                 }),
               ),
@@ -632,7 +731,9 @@ class OnlineExamDetailController extends GetxController {
         name: 'Leaderboard_${examTitle.replaceAll(' ', '_')}',
       );
     } catch (e) {
-      if (context.mounted) AppSnackbar.error(context, "Gagal mencetak Leaderboard PDF: $e");
+      if (context.mounted) {
+        AppSnackbar.error(context, "${AppHelper.translate("failed_to_print_leaderboard_pdf")}: $e");
+      }
     } finally {
       isPrinting.value = false;
     }
@@ -648,7 +749,11 @@ class OnlineExamDetailController extends GetxController {
             width: 80,
             child: pw.Text(
               label,
-              style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: PdfColors.black),
+              style: pw.TextStyle(
+                fontSize: 9,
+                fontWeight: pw.FontWeight.bold,
+                color: PdfColors.black,
+              ),
             ),
           ),
           pw.Text(' : ', style: const pw.TextStyle(fontSize: 9, color: PdfColors.black)),
@@ -687,7 +792,6 @@ class OnlineExamDetailController extends GetxController {
           ),
         ),
         pw.SizedBox(height: 8),
-
         pw.Text(
           name,
           style: pw.TextStyle(fontSize: rank == 1 ? 12 : 10, fontWeight: pw.FontWeight.bold),
@@ -696,10 +800,13 @@ class OnlineExamDetailController extends GetxController {
         pw.SizedBox(height: 2),
         pw.Text(
           formattedMark,
-          style: pw.TextStyle(fontSize: rank == 1 ? 12 : 10, fontWeight: pw.FontWeight.bold, color: color),
+          style: pw.TextStyle(
+            fontSize: rank == 1 ? 12 : 10,
+            fontWeight: pw.FontWeight.bold,
+            color: color,
+          ),
         ),
         pw.SizedBox(height: 8),
-
         pw.Container(
           width: fixedWidth,
           height: height,

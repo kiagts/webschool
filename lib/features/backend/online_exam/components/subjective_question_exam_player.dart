@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -35,6 +36,12 @@ class SubjectiveQuestionExamPlayer extends StatefulWidget {
 
 class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPlayer> {
   final TextEditingController answerController = TextEditingController();
+  final FocusNode _editorFocusNode = FocusNode();
+
+  /// Isolates character count updates so typing never triggers full widget rebuilds.
+  late final ValueNotifier<int> _charCountNotifier;
+  final ValueNotifier<bool> _isFocusedNotifier = ValueNotifier<bool>(false);
+
   Timer? _debounce;
   bool isUploading = false;
 
@@ -44,34 +51,69 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
   @override
   void initState() {
     super.initState();
+    _charCountNotifier = ValueNotifier<int>(0);
+    _editorFocusNode.addListener(_onFocusChange);
     initData();
+  }
+
+  void _onFocusChange() {
+    if (_isFocusedNotifier.value != _editorFocusNode.hasFocus) {
+      _isFocusedNotifier.value = _editorFocusNode.hasFocus;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant SubjectiveQuestionExamPlayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.question.id != widget.question.id) {
+      if (_debounce?.isActive ?? false) {
+        _debounce?.cancel();
+        widget.controller.selectSubjectiveAnswer(
+          subjectiveAnswer: answerController.text,
+          subjectiveFile: fileUrl,
+          question: oldWidget.question,
+        );
+      }
+      initData();
+    }
   }
 
   @override
   void dispose() {
     if (_debounce?.isActive ?? false) {
       _debounce?.cancel();
+      final pendingText = answerController.text;
+      final pendingUrl = fileUrl;
+      final targetQuestion = widget.question;
       widget.controller.selectSubjectiveAnswer(
-        subjectiveAnswer: answerController.text,
-        subjectiveFile: fileUrl,
-        question: widget.question,
+        subjectiveAnswer: pendingText,
+        subjectiveFile: pendingUrl,
+        question: targetQuestion,
       );
     }
+    _editorFocusNode.removeListener(_onFocusChange);
+    _editorFocusNode.dispose();
+    _charCountNotifier.dispose();
+    _isFocusedNotifier.dispose();
     answerController.dispose();
     super.dispose();
   }
 
   void initData() {
     final ExamResultAnswerModel? answer = widget.controller.getAnswerForQuestion(widget.question.id);
-    if (answer == null) return;
-
-    answerController.text = answer.subjectiveAnswer;
-    fileUrl = answer.answerFile;
+    answerController.text = answer?.subjectiveAnswer ?? '';
+    _charCountNotifier.value = answerController.text.trim().length;
+    fileUrl = answer?.answerFile ?? '';
+    fileImage = null;
   }
 
-  void _onTextChanged() {
+  void _onTextChanged(String value) {
+    final int trimmedLen = value.trim().length;
+    if (_charCountNotifier.value != trimmedLen) {
+      _charCountNotifier.value = trimmedLen;
+    }
     if (_debounce?.isActive ?? false) _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 500), () {
+    _debounce = Timer(const Duration(milliseconds: 350), () {
       if (!mounted) return;
       widget.controller.selectSubjectiveAnswer(
         subjectiveAnswer: answerController.text,
@@ -105,11 +147,11 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
           setState(() {
             fileImage = null;
           });
-          AppSnackbar.success(context, 'Image uploaded successfully');
+          AppSnackbar.success(context, AppHelper.translate("image_uploaded_successfully"));
         }
       }
     } catch (e) {
-      if (mounted) AppSnackbar.error(context, 'Upload failed');
+      if (mounted) AppSnackbar.error(context, AppHelper.translate("upload_failed"));
     } finally {
       if (mounted) setState(() => isUploading = false);
     }
@@ -121,8 +163,8 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
       barrierDismissible: true,
       builder: (pickerContext) {
         return Container(
-          width: 300,
-          padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+          width: 310,
+          padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
           decoration: BoxDecoration(
             color: Theme.of(context).cardColor,
             borderRadius: BorderRadius.circular(24),
@@ -132,15 +174,15 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
             children: [
               Text(
                 AppHelper.translate("upload_image"),
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
                   _buildPickerOption(
                     icon: Remix.camera_line,
-                    label: 'Camera',
+                    label: AppHelper.translate("camera"),
                     onTap: () async {
                       Navigator.of(pickerContext).pop();
                       final getImage = await StorageService.getImage(
@@ -153,7 +195,7 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
                   ),
                   _buildPickerOption(
                     icon: Remix.gallery_line,
-                    label: 'Gallery',
+                    label: AppHelper.translate("gallery"),
                     onTap: () async {
                       Navigator.of(pickerContext).pop();
                       final getImage = await StorageService.getImage(
@@ -182,18 +224,23 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
       child: Container(
-        width: 100,
-        padding: const EdgeInsets.all(16),
+        width: 110,
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
         decoration: BoxDecoration(
           color: Theme.of(context).scaffoldBackgroundColor,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Theme.of(context).dividerColor),
+          border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.15)),
         ),
         child: Column(
           children: [
-            Icon(icon, size: 32, color: Theme.of(context).primaryColor),
+            Icon(icon, size: 28, color: Theme.of(context).primaryColor),
             const SizedBox(height: 8),
-            Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
+            ),
           ],
         ),
       ),
@@ -202,11 +249,15 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryColor = AppTheme.primaryGradient.colors.first;
+
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
       child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -214,43 +265,124 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
               child: ViewQuestionContent(question: widget.question),
             ),
             const SizedBox(height: 24),
-            Divider(height: 1, color: Theme.of(context).dividerColor),
-            const SizedBox(height: 24),
-            Text(
-              AppHelper.translate("type_your_answer"),
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Colors.grey,
-                fontStyle: FontStyle.italic,
-              ),
+            Container(
+              height: 1,
+              color: isDark ? Colors.white.withOpacity(0.06) : Colors.black.withOpacity(0.06),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    Icon(EvaIcons.edit2Outline, size: 16, color: primaryColor),
+                    const SizedBox(width: 8),
+                    Text(
+                      AppHelper.translate("type_your_answer"),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.65),
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ],
+                ),
+                // Isolated character counter (0 full-screen rebuilds on keystrokes)
+                ValueListenableBuilder<int>(
+                  valueListenable: _charCountNotifier,
+                  builder: (context, charCount, _) {
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: isDark ? Colors.white.withOpacity(0.05) : Colors.black.withOpacity(0.04),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '$charCount ${AppHelper.translate("characters_label")}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
             ),
             const SizedBox(height: 12),
-            TextField(
-              controller: answerController,
-              maxLines: 8,
-              minLines: 4,
-              decoration:
-                  AppDecoration.customInputDecoration(
-                    context,
-                    hintText: "Write your answer here...",
-                  ).copyWith(
-                    filled: true,
-                    fillColor: Theme.of(context).cardColor,
-                    contentPadding: const EdgeInsets.all(16),
+            ValueListenableBuilder<bool>(
+              valueListenable: _isFocusedNotifier,
+              builder: (context, isFocused, child) {
+                return AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
+                  transformAlignment: Alignment.center,
+                  transform: Matrix4.identity()
+                    ..setEntry(3, 2, 0.001)
+                    ..translate(0.0, isFocused ? -1.5 : 0.0),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: isFocused
+                        ? [
+                            BoxShadow(
+                              color: primaryColor.withOpacity(isDark ? 0.14 : 0.08),
+                              blurRadius: 16,
+                              offset: const Offset(0, 6),
+                            ),
+                          ]
+                        : null,
                   ),
-              style: AppDecoration.inputTextStyle(context),
-              onChanged: (value) => _onTextChanged(),
+                  child: child,
+                );
+              },
+              child: TextField(
+                controller: answerController,
+                focusNode: _editorFocusNode,
+                maxLines: 8,
+                minLines: 5,
+                decoration:
+                    AppDecoration.customInputDecoration(
+                      context,
+                      hintText: AppHelper.translate("write_your_answer_here"),
+                    ).copyWith(
+                      filled: true,
+                      fillColor: isDark ? const Color(0xFF1E222B) : const Color(0xFFF9FAFC),
+                      contentPadding: const EdgeInsets.all(16),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(
+                          color: isDark ? Colors.white.withOpacity(0.08) : Colors.black.withOpacity(0.08),
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(color: primaryColor, width: 1.5),
+                      ),
+                    ),
+                style: AppDecoration.inputTextStyle(context),
+                onChanged: _onTextChanged,
+              ),
             ),
             if (widget.question.subjectiveAllowFileUpload ?? false) ...[
-              const SizedBox(height: 32),
-              Text(
-                AppHelper.translate("attachment_optional"),
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Colors.grey,
-                  fontStyle: FontStyle.italic,
-                ),
+              const SizedBox(height: 28),
+              Row(
+                children: [
+                  Icon(EvaIcons.attach2Outline, size: 16, color: primaryColor),
+                  const SizedBox(width: 8),
+                  Text(
+                    AppHelper.translate("attachment_optional"),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurface.withOpacity(0.65),
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 12),
-              _buildAttachmentZone(),
+              _buildAttachmentZone(isDark),
             ],
           ],
         ),
@@ -258,7 +390,7 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
     );
   }
 
-  Widget _buildAttachmentZone() {
+  Widget _buildAttachmentZone(bool isDark) {
     final bool hasFile = fileImage != null;
     final bool hasUrl = fileUrl.isNotEmpty;
     final bool showUploadButton = hasFile && !isUploading;
@@ -270,13 +402,13 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
           borderRadius: BorderRadius.circular(16),
           child: Container(
             width: double.infinity,
-            height: 200,
+            height: 190,
             decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
+              color: isDark ? const Color(0xFF1E222B) : const Color(0xFFF9FAFC),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: (hasFile || hasUrl) ? Theme.of(context).primaryColor.withOpacity(0.5) : Theme.of(context).dividerColor,
-                width: (hasFile || hasUrl) ? 2 : 1,
+                color: (hasFile || hasUrl) ? Theme.of(context).primaryColor.withOpacity(0.5) : (isDark ? Colors.white.withOpacity(0.08) : Colors.black.withOpacity(0.08)),
+                width: (hasFile || hasUrl) ? 1.6 : 1,
               ),
             ),
             child: (hasFile || hasUrl)
@@ -288,7 +420,7 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
                           child: ImageFieldWidget(
                             width: double.infinity,
                             height: double.infinity,
-                            borderRadius: 15,
+                            borderRadius: 14,
                             imageUrl: fileUrl,
                             fileImage: fileImage,
                             onTap: _showImagePicker,
@@ -300,7 +432,7 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                             decoration: BoxDecoration(
-                              color: Colors.black.withOpacity(0.6),
+                              color: Colors.black.withOpacity(0.65),
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Row(
@@ -313,7 +445,7 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 12,
-                                    fontWeight: FontWeight.bold,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ],
@@ -322,7 +454,7 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
                         ),
                         if (isUploading)
                           Container(
-                            color: Colors.black.withOpacity(0.4),
+                            color: Colors.black.withOpacity(0.45),
                             child: const Center(
                               child: LoadingAnimationWidget(),
                             ),
@@ -333,18 +465,22 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
                 : Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Remix.upload_cloud_2_line, size: 48, color: Colors.grey.shade400),
-                      const SizedBox(height: 12),
+                      Icon(Remix.upload_cloud_2_line, size: 42, color: Colors.grey.shade400),
+                      const SizedBox(height: 10),
                       Text(
                         AppHelper.translate("tap_to_upload_image"),
-                        style: TextStyle(color: Colors.grey.shade600, fontWeight: FontWeight.w600),
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.55),
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                        ),
                       ),
                     ],
                   ),
           ),
         ),
         if (showUploadButton) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           DynamicButton(
             onTap: uploadImage,
             backgroundColor: AppTheme.primaryGradient.colors.first,
@@ -353,7 +489,7 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Remix.upload_2_line, color: Colors.white, size: 20),
+                  const Icon(Remix.upload_2_line, color: Colors.white, size: 18),
                   const SizedBox(width: 8),
                   Text(
                     AppHelper.translate("upload_image"),

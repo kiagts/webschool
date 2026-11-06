@@ -1,3 +1,4 @@
+import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_markdown_plus_latex/flutter_markdown_plus_latex.dart';
@@ -7,6 +8,7 @@ import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/features/backend/online_exam/controllers/exam_player_controller.dart';
 import 'package:skulhub/models/question/question_model.dart';
 import 'package:skulhub/shared_components/backend/widget/view_question_content.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 class McqQuestionExamPlayer extends StatelessWidget {
   final ExamPlayerController controller;
@@ -23,13 +25,24 @@ class McqQuestionExamPlayer extends StatelessWidget {
     required this.controller,
   });
 
+  String _optionLetter(int index) {
+    const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    if (index >= 0 && index < letters.length) {
+      return letters[index];
+    }
+    return '${index + 1}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final isSingleAnswer = question.questionType == QuestionType.mcqSingleAnswer;
     final options = question.mcqOptions ?? const <McqOptionModel>[];
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryColor = AppTheme.primaryGradient.colors.first;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -37,17 +50,35 @@ class McqQuestionExamPlayer extends StatelessWidget {
             child: ViewQuestionContent(question: question),
           ),
           const SizedBox(height: 24),
-          Divider(height: 1, color: Theme.of(context).dividerColor),
-          const SizedBox(height: 24),
-          Text(
-            isSingleAnswer ? "Select one answer:" : "Select all that apply:",
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Colors.grey,
-              fontStyle: FontStyle.italic,
-            ),
+          Container(
+            height: 1,
+            color: isDark ? Colors.white.withOpacity(0.06) : Colors.black.withOpacity(0.06),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Icon(
+                isSingleAnswer ? EvaIcons.checkmarkCircle2Outline : EvaIcons.doneAllOutline,
+                size: 16,
+                color: primaryColor,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  isSingleAnswer ? AppHelper.translate("select_one_answer") : AppHelper.translate("select_all_that_apply"),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12.5,
+                    letterSpacing: 0.2,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
           Obx(() {
+            final _ = controller.listAnswer.length;
             final answer = controller.getAnswerForQuestion(question.id);
             final Set<String> selectedIds = (answer?.mcqAnswer ?? const []).map((e) => e.toString()).toSet();
 
@@ -55,16 +86,18 @@ class McqQuestionExamPlayer extends StatelessWidget {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: options.length,
-              separatorBuilder: (ctx, i) => const SizedBox(height: 12),
+              separatorBuilder: (ctx, i) => const SizedBox(height: 10),
               itemBuilder: (context, index) {
                 final McqOptionModel option = options[index];
                 final String optionId = option.id ?? '';
                 final bool isSelected = selectedIds.contains(optionId);
-                return _buildAnimatedOption(
-                  context,
+                return _McqClean3DFeelOptionTile(
+                  letter: _optionLetter(index),
                   option: option,
                   isSingleAnswer: isSingleAnswer,
                   isSelected: isSelected,
+                  latexExtensionSet: _latexExtensionSet,
+                  onTap: () => controller.selectMcqOption(option: option, question: question),
                 );
               },
             );
@@ -73,114 +106,141 @@ class McqQuestionExamPlayer extends StatelessWidget {
       ),
     );
   }
+}
 
-  Widget _buildAnimatedOption(
-    BuildContext context, {
-    required McqOptionModel option,
-    required bool isSingleAnswer,
-    required bool isSelected,
-  }) {
-    final String optionText = option.text ?? '';
+// =======================================================================
+// CLEAN MODERN MINIMALIST OPTION CARD WITH SUBTLE 3D SPATIAL TOUCH FEEL
+// =======================================================================
+class _McqClean3DFeelOptionTile extends StatefulWidget {
+  final String letter;
+  final McqOptionModel option;
+  final bool isSingleAnswer;
+  final bool isSelected;
+  final md.ExtensionSet latexExtensionSet;
+  final VoidCallback onTap;
+
+  const _McqClean3DFeelOptionTile({
+    required this.letter,
+    required this.option,
+    required this.isSingleAnswer,
+    required this.isSelected,
+    required this.latexExtensionSet,
+    required this.onTap,
+  });
+
+  @override
+  State<_McqClean3DFeelOptionTile> createState() => _McqClean3DFeelOptionTileState();
+}
+
+class _McqClean3DFeelOptionTileState extends State<_McqClean3DFeelOptionTile> {
+  bool _isPressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final String optionText = widget.option.text ?? '';
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final bool isSelected = widget.isSelected;
 
     final Color activeColor = AppTheme.primaryGradient.colors.first;
-    final Color baseColor = isDark ? Theme.of(context).cardColor : Colors.white;
-    final Color solidSelectedColor = Color.alphaBlend(activeColor.withOpacity(0.08), baseColor);
-    final Color borderColor = isSelected ? activeColor : (isDark ? Colors.grey.shade700 : Colors.grey.shade300);
-    final Color textColor = isDark ? Colors.white : Colors.black87;
+    final Color baseColor = isDark ? const Color(0xFF1E222B) : const Color(0xFFF9FAFC);
+    final Color selectedBg = isDark ? activeColor.withOpacity(0.14) : activeColor.withOpacity(0.06);
+    final Color borderColor = isSelected ? activeColor : (isDark ? Colors.white.withOpacity(0.08) : Colors.black.withOpacity(0.07));
+    final Color textColor = Theme.of(context).colorScheme.onSurface;
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () {
-          controller.selectMcqOption(option: option, question: question);
-        },
-        borderRadius: BorderRadius.circular(12),
+    return GestureDetector(
+      onTapDown: (_) => setState(() => _isPressed = true),
+      onTapUp: (_) {
+        setState(() => _isPressed = false);
+        widget.onTap();
+      },
+      onTapCancel: () => setState(() => _isPressed = false),
+      behavior: HitTestBehavior.opaque,
+      child: AnimatedScale(
+        scale: _isPressed ? 0.985 : 1.0,
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOutCubic,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
-          curve: Curves.easeInOut,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          curve: Curves.easeOutCubic,
+          transformAlignment: Alignment.center,
+          transform: Matrix4.identity()
+            ..setEntry(3, 2, 0.001)
+            ..translate(0.0, isSelected ? -1.5 : 0.0)
+            ..rotateX(_isPressed ? 0.025 : 0.0),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: BoxDecoration(
-            color: isSelected ? solidSelectedColor : baseColor,
-            borderRadius: BorderRadius.circular(12),
+            color: isSelected ? selectedBg : baseColor,
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: borderColor,
-              width: 1,
+              width: isSelected ? 1.5 : 1.0,
             ),
             boxShadow: isSelected
                 ? [
                     BoxShadow(
-                      color: activeColor.withOpacity(0.2),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                      spreadRadius: 0,
+                      color: activeColor.withOpacity(isDark ? 0.16 : 0.08),
+                      blurRadius: 14,
+                      offset: const Offset(0, 5),
                     ),
                   ]
-                : [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.03),
-                      blurRadius: 4,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
+                : null,
           ),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: _buildAnimatedIndicator(isSelected, isSingleAnswer, activeColor, isDark),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                width: 30,
+                height: 30,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: widget.isSingleAnswer ? BoxShape.circle : BoxShape.rectangle,
+                  borderRadius: widget.isSingleAnswer ? null : BorderRadius.circular(8),
+                  color: isSelected ? activeColor : (isDark ? Colors.white.withOpacity(0.06) : Colors.white),
+                  border: Border.all(
+                    color: isSelected ? activeColor : (isDark ? Colors.white.withOpacity(0.14) : Colors.black.withOpacity(0.12)),
+                    width: 1.2,
+                  ),
+                ),
+                child: Text(
+                  widget.letter,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: isSelected ? Colors.white : (isDark ? Colors.white70 : Colors.black87),
+                  ),
+                ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 14),
               Expanded(
                 child: MarkdownBody(
                   data: optionText,
                   styleSheet: MarkdownStyleSheet(
                     p: TextStyle(
-                      fontSize: 13,
-                      height: 1.4,
-                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                      color: isSelected ? textColor : textColor.withOpacity(0.8),
+                      fontSize: 13.5,
+                      height: 1.45,
+                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                      color: isSelected ? textColor : textColor.withOpacity(0.85),
                     ),
                   ),
                   builders: {
                     'latex': LatexElementBuilder(),
                   },
-                  extensionSet: _latexExtensionSet,
+                  extensionSet: widget.latexExtensionSet,
                 ),
               ),
+              if (isSelected) ...[
+                const SizedBox(width: 10),
+                Icon(
+                  EvaIcons.checkmarkCircle2,
+                  size: 18,
+                  color: activeColor,
+                ),
+              ],
             ],
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildAnimatedIndicator(bool isSelected, bool isRadio, Color activeColor, bool isDark) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 180),
-      height: 22,
-      width: 22,
-      decoration: BoxDecoration(
-        shape: isRadio ? BoxShape.circle : BoxShape.rectangle,
-        borderRadius: isRadio ? null : BorderRadius.circular(6),
-        color: isSelected ? activeColor : Colors.transparent,
-        border: Border.all(
-          color: isSelected ? activeColor : (isDark ? Colors.grey.shade600 : Colors.grey.shade400),
-          width: 2,
-        ),
-      ),
-      child: isSelected
-          ? Center(
-              child: isRadio
-                  ? Container(
-                      height: 8,
-                      width: 8,
-                      decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                    )
-                  : const Icon(Icons.check, size: 14, color: Colors.white),
-            )
-          : null,
     );
   }
 }

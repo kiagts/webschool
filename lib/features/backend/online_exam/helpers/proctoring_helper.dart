@@ -19,7 +19,7 @@ import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:universal_platform/universal_platform.dart';
 
 // =======================================================================
-// 🔧 KONFIGURASI MODEL, KEYAKINAN (50%), JARAK HP, & SUDUT FOKUS WAJAH
+// KONFIGURASI MODEL, KEYAKINAN (50%), JARAK HP, & SUDUT FOKUS WAJAH
 // =======================================================================
 const String kYoloModelAssetPath = 'assets/models/yolo26n_int8.tflite';
 
@@ -55,7 +55,7 @@ class DetectionResult {
 }
 
 // =======================================================================
-// ⚡ 1. FUNGSI PEKERJA LATAR BELAKANG YOLO (SINGLE-PASS TENSOR + FAST NMS)
+// 1. FUNGSI PEKERJA LATAR BELAKANG YOLO (SINGLE-PASS TENSOR + FAST NMS)
 // =======================================================================
 void yoloProctoringWorkerEntry(SendPort mainSendPort) {
   final port = ReceivePort();
@@ -194,7 +194,7 @@ void yoloProctoringWorkerEntry(SendPort mainSendPort) {
           );
           mainSendPort.send(true);
         } catch (err) {
-          debugPrint("❌ Gagal memuat model YOLO di Isolate: $err");
+          debugPrint("Failed to load YOLO model in Isolate: $err");
           mainSendPort.send(false);
         }
       }
@@ -220,7 +220,6 @@ void yoloProctoringWorkerEntry(SendPort mainSendPort) {
         final String format = params['format'];
         final bool isAndroid = params['isAndroid'];
 
-        // ⚡ SINGLE-PASS RESIZE + ROTATE + NORMALIZE KE FLOAT32 TENSOR (TANPA ALLOCATE IMG.IMAGE)
         int outIdx = 0;
         const double inv255 = 1.0 / 255.0;
 
@@ -338,7 +337,6 @@ void yoloProctoringWorkerEntry(SendPort mainSendPort) {
             }
           }
         } else {
-          // ⚡ HANYA PERIKSA BARIS KELAS TARGET (26x LEBIH CEPAT DARI LOOP 80 KELAS)
           for (int col = 0; col < 8400; col++) {
             double maxScore = 0;
             int bestClassIdx = -1;
@@ -427,7 +425,7 @@ void yoloProctoringWorkerEntry(SendPort mainSendPort) {
 }
 
 // =======================================================================
-// ⚡ 2. KELAS UTAMA PROCTORING (YOLO + ML KIT FACE DETECTION)
+// 2. KELAS UTAMA PROCTORING (YOLO + ML KIT FACE DETECTION)
 // =======================================================================
 class ProctoringHelper {
   bool _isInitialized = false;
@@ -439,10 +437,8 @@ class ProctoringHelper {
   final int sensorOrientation;
   final CameraLensDirection lensDirection;
 
-  // 🔹 EMBEDDING REFERENSI UNTUK VERIFIKASI IDENTITAS BACKGROUND
   final List<double> referenceEmbedding;
 
-  // 🔹 TRACKER IDENTITAS (OPTIMASI PERSISTENT ISOLATE & COOLDOWN)
   int _failedMatchCount = 0;
   bool _isVerifyingIdentity = false;
   int? _verifiedTrackingId;
@@ -522,15 +518,16 @@ class ProctoringHelper {
         }
       });
 
-      _isInitialized = await initCompleter.future;
+      _isInitialized = await initCompleter.future.timeout(
+        const Duration(seconds: 6),
+        onTimeout: () => false,
+      );
 
       if (referenceEmbedding.isNotEmpty) {
         _initFaceVerificationIsolate();
       }
-
-      debugPrint("✅ ProctoringHelper Initialized ($_isInitialized)");
     } catch (e) {
-      debugPrint("❌ ProctoringHelper Error Initializing: $e");
+      debugPrint("ProctoringHelper Error Initializing: $e");
     }
   }
 
@@ -546,7 +543,7 @@ class ProctoringHelper {
       _faceIsolateHelper = helper;
       _faceIsolateReady = true;
     } catch (e) {
-      debugPrint("⚠️ Gagal menyiapkan persistent Face Isolate: $e");
+      debugPrint("Failed to initialize persistent Face Isolate: $e");
     }
   }
 
@@ -554,7 +551,6 @@ class ProctoringHelper {
     isPaused = false;
     _resetCounters();
     _updateFocusState(true, '');
-    debugPrint("▶️ ProctoringHelper: AI Resumed.");
   }
 
   // =======================================================================
@@ -580,7 +576,15 @@ class ProctoringHelper {
       _isolateSendPort!.send([_receivePort!.sendPort, params]);
 
       final results = await Future.wait([
-        _frameCompleter!.future,
+        _frameCompleter!.future.timeout(
+          const Duration(milliseconds: 1800),
+          onTimeout: () {
+            if (_frameCompleter != null && !_frameCompleter!.isCompleted) {
+              _frameCompleter!.complete(<dynamic>[]);
+            }
+            return <dynamic>[];
+          },
+        ),
         _detectFacesWithMlKit(cameraImage),
       ]);
 
@@ -600,11 +604,12 @@ class ProctoringHelper {
       onDetectionsUpdated?.call(finalDetections);
       await _evaluateViolations(finalDetections, faces);
 
-      // 🔹 VERIFIKASI WAJAH BACKGROUND (DENGAN PERSISTENT ISOLATE & COOLDOWN)
       if (referenceEmbedding.isNotEmpty && _currentlyFocused && faces.isNotEmpty && !_isVerifyingIdentity) {
         Face primaryFace = faces.first;
         if (faces.length > 1) {
-          primaryFace = faces.reduce((a, b) => (a.boundingBox.width * a.boundingBox.height) >= (b.boundingBox.width * b.boundingBox.height) ? a : b);
+          primaryFace = faces.reduce(
+            (a, b) => (a.boundingBox.width * a.boundingBox.height) >= (b.boundingBox.width * b.boundingBox.height) ? a : b,
+          );
         }
 
         final currentTrackingId = primaryFace.trackingId;
@@ -617,7 +622,7 @@ class ProctoringHelper {
         }
       }
     } catch (e) {
-      debugPrint("❌ Error Proses Kamera: $e");
+      debugPrint("Camera processing error: $e");
     }
   }
 
@@ -650,14 +655,12 @@ class ProctoringHelper {
         }
       } else {
         _failedMatchCount++;
-        debugPrint("⚠️ Wajah tidak cocok! (Percobaan $_failedMatchCount/10)");
-
         if (_failedMatchCount >= 10) {
           _failedMatchCount = 0;
           await _triggerViolation(
             "UNAUTHORIZED_PERSON",
-            "Identitas Tidak Cocok",
-            "Sistem mendeteksi bahwa orang yang mengerjakan ujian bukan pemilik akun yang sah.",
+            AppHelper.translate("identity_mismatch"),
+            AppHelper.translate("identity_mismatch_desc"),
           );
         }
       }
@@ -769,7 +772,7 @@ class ProctoringHelper {
       if (_unfocusedFrameCount >= 2) {
         _updateFocusState(
           false,
-          "Wajah tidak terdeteksi di kamera. Harap posisikan wajah Anda di depan layar.",
+          AppHelper.translate("face_not_detected_in_camera_desc"),
         );
       }
       return;
@@ -791,7 +794,7 @@ class ProctoringHelper {
       if (_unfocusedFrameCount >= 2) {
         _updateFocusState(
           false,
-          "Anda terdeteksi tidak fokus / menoleh dari layar. Harap menghadap lurus ke layar untuk membuka soal.",
+          AppHelper.translate("unfocused_head_turn_desc"),
         );
       }
     } else {
@@ -824,8 +827,8 @@ class ProctoringHelper {
     if (isDeviceDetectedInThisFrame) {
       await _triggerViolation(
         "DEVICE_DETECTED",
-        "Perangkat Terlarang",
-        "Sistem mendeteksi keberadaan perangkat yang tidak diizinkan di dekat layar.",
+        AppHelper.translate("forbidden_device_detected"),
+        AppHelper.translate("forbidden_device_detected_desc"),
       );
       return;
     }
@@ -841,8 +844,8 @@ class ProctoringHelper {
         _noFaceSince = null;
         await _triggerViolation(
           "NO_FACE",
-          "Wajah Tidak Terdeteksi",
-          "Sistem kehilangan pelacakan wajah Anda lebih dari 60 detik.",
+          AppHelper.translate("face_not_detected"),
+          AppHelper.translate("face_lost_over_60_seconds_desc"),
         );
         return;
       }
@@ -858,7 +861,7 @@ class ProctoringHelper {
         await _triggerViolation(
           "MULTIPLE_FACES",
           AppHelper.translate("suspicious_activity"),
-          "Sistem mendeteksi kehadiran orang lain. Harap kerjakan ujian Anda sendiri.",
+          AppHelper.translate("multiple_people_detected_desc"),
         );
         return;
       }
@@ -873,7 +876,11 @@ class ProctoringHelper {
     _updateFocusState(true, '');
 
     final Uint8List? rawScreenshotBytes = await capturePhotoCallback();
-    final String? photoUrl = await _uploadEvidenceBytes(rawScreenshotBytes);
+    // Gunakan timeout agar upload pada jaringan lambat tidak membekukan alur ujian
+    final String? photoUrl = await _uploadEvidenceBytes(rawScreenshotBytes).timeout(
+      const Duration(seconds: 6),
+      onTimeout: () => null,
+    );
 
     onViolationDetected(type, title, message, photoUrl);
   }
@@ -916,7 +923,7 @@ class ProctoringHelper {
       }
       return null;
     } catch (e) {
-      debugPrint('❌ ProctoringHelper: Gagal mengupload bukti foto - $e');
+      debugPrint('ProctoringHelper: Failed to upload evidence photo - $e');
       return null;
     }
   }

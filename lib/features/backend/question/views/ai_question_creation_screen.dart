@@ -8,6 +8,7 @@ import 'package:markdown/markdown.dart' as md;
 import 'package:get/get.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/models/question/question_group_model.dart';
 import 'package:skulhub/models/question/question_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dropdown_search_field_widget.dart';
@@ -22,15 +23,22 @@ import 'package:skulhub/utils/services/user_service.dart';
 import '../controllers/ai_question_creation_controller.dart';
 
 class AiQuestionCreationScreen extends StatefulWidget {
-  const AiQuestionCreationScreen({super.key});
+  final QuestionGroupModel? initialGroup;
+  const AiQuestionCreationScreen({super.key, this.initialGroup});
 
   @override
   State<AiQuestionCreationScreen> createState() => _AiQuestionCreationScreenState();
 }
 
 class _AiQuestionCreationScreenState extends State<AiQuestionCreationScreen> {
-  final controller = Get.put(AiQuestionCreationController());
+  late final AiQuestionCreationController controller;
   final user = Get.find<UserController>().userData.value;
+
+  @override
+  void initState() {
+    super.initState();
+    controller = Get.put(AiQuestionCreationController(initialGroup: widget.initialGroup));
+  }
 
   @override
   void dispose() {

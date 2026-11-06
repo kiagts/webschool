@@ -2,13 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart'; // Clipboard
+import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_markdown_plus_latex/flutter_markdown_plus_latex.dart';
 import 'package:markdown/markdown.dart' as md;
+import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
-import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/helpers/quill_helper.dart';
 import 'package:translator/translator.dart';
 
@@ -18,7 +18,7 @@ class HtmlTextWidget extends StatefulWidget {
   final String text;
   final double? fontSize;
 
-  /// If true, user can select text and translate selection.
+  /// If true, user can select text and translate the exact selection.
   final bool isTranslatable;
 
   /// Source language code (e.g., 'en', 'de').
@@ -44,25 +44,18 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
   final GoogleTranslator _translator = GoogleTranslator();
   late String _processedMarkdown;
 
-  // ✅ Cached plain text version of markdown (used when fullText == null)
-  late String _plainMarkdownText;
-
-  // Selection state
+  // Selection & Pointer state
   Timer? _selectionDebounce;
-  String _selectedText = "";
-  String _fullSelectableText = "";
-  TextSelection? _lastSelection;
-
-  // Popup menu state
+  String _selectedText = '';
+  String _lastShownSelectionText = '';
+  bool _isPointerDown = false;
   bool _menuOpen = false;
-  String _lastShownSelectionKey = "";
   Offset? _lastTapGlobalPos;
 
   @override
   void initState() {
     super.initState();
     _processedMarkdown = _prepareContent(widget.text);
-    _plainMarkdownText = _markdownToPlainText(_processedMarkdown);
   }
 
   @override
@@ -71,7 +64,8 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
     if (oldWidget.text != widget.text || oldWidget.isTranslatable != widget.isTranslatable || oldWidget.sourceLang != widget.sourceLang || oldWidget.targetLang != widget.targetLang) {
       setState(() {
         _processedMarkdown = _prepareContent(widget.text);
-        _plainMarkdownText = _markdownToPlainText(_processedMarkdown);
+        _selectedText = '';
+        _lastShownSelectionText = '';
       });
     }
   }
@@ -83,196 +77,328 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
   }
 
   String _prepareContent(String rawDelta) {
-    // Cek apakah string ini adalah JSON array (Delta format lama)
-    if (rawDelta.trim().startsWith('[') && rawDelta.trim().endsWith(']')) {
+    final trimmed = rawDelta.trim();
+    if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
       try {
-        // Coba validasi apakah ini benar-benar JSON
-        jsonDecode(rawDelta);
+        jsonDecode(trimmed);
         return QuillHelper.deltaStringToMarkdown(rawDelta);
-      } catch (e) {
-        // Jika gagal decode, berarti ini murni Markdown. Langsung kembalikan.
+      } catch (_) {
         return rawDelta;
       }
     }
-
-    // Jika bukan array, berarti ini format Markdown baru kita. Langsung kembalikan!
     return rawDelta;
+  }
+
+  /// Schedules the Translate/Copy popup ONLY after the user has released their pointer/finger.
+  /// Never fires while [_isPointerDown] is true, preventing premature popups during long selections.
+  void _scheduleTranslatePopupIfSelected() {
+    if (!widget.isTranslatable) return;
+    _selectionDebounce?.cancel();
+
+    if (_isPointerDown || _menuOpen) return;
+    if (_selectedText.trim().isEmpty) return;
+
+    _selectionDebounce = Timer(const Duration(milliseconds: 300), () {
+      if (!mounted || _isPointerDown || _menuOpen) return;
+      final selected = _selectedText.trim();
+      if (selected.isEmpty) return;
+      if (selected == _lastShownSelectionText) return;
+
+      _lastShownSelectionText = selected;
+      _showTranslateMenu(context, selected);
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? Colors.white : Theme.of(context).colorScheme.onSurface;
+    final markdownBody = MarkdownBody(
+      data: _processedMarkdown,
+      selectable: false,
+      fitContent: false,
+      builders: {
+        'latex': LatexElementBuilder(),
+      },
+      extensionSet: md.ExtensionSet(
+        [
+          ...md.ExtensionSet.gitHubFlavored.blockSyntaxes,
+          LatexBlockSyntax(),
+        ],
+        [
+          ...md.ExtensionSet.gitHubFlavored.inlineSyntaxes,
+          LatexInlineSyntax(),
+        ],
+      ),
+      styleSheet: _buildModernMinimalistStyleSheet(context),
+    );
+
+    if (!widget.isTranslatable) {
+      return SizedBox(
+        width: double.infinity,
+        child: markdownBody,
+      );
+    }
 
     return SizedBox(
       width: double.infinity,
-      child: GestureDetector(
+      child: Listener(
         behavior: HitTestBehavior.translucent,
-        onTapDown: (d) => _lastTapGlobalPos = d.globalPosition,
-        onLongPressStart: (d) => _lastTapGlobalPos = d.globalPosition,
-        onPanDown: (d) => _lastTapGlobalPos = d.globalPosition,
-        child: MarkdownBody(
-          data: _processedMarkdown,
-
-          // ✅ Use Markdown selectable mode (more reliable than SelectionArea for markdown)
-          selectable: widget.isTranslatable,
-
-          // ✅ Fires continuously while dragging selection handles; we debounce.
-          onSelectionChanged: (String? fullText, TextSelection selection, SelectionChangedCause? cause) {
+        onPointerDown: (event) {
+          _isPointerDown = true;
+          _lastTapGlobalPos = event.position;
+          // Cancel any pending popup while user is pressing/dragging
+          _selectionDebounce?.cancel();
+        },
+        onPointerMove: (event) {
+          _isPointerDown = true;
+          _lastTapGlobalPos = event.position;
+          // Keep cancelling while dragging so popup never interrupts active selection
+          _selectionDebounce?.cancel();
+        },
+        onPointerUp: (event) {
+          _isPointerDown = false;
+          _lastTapGlobalPos = event.position;
+          // User finished selecting and lifted finger/mouse button -> trigger popup
+          _scheduleTranslatePopupIfSelected();
+        },
+        onPointerCancel: (_) {
+          _isPointerDown = false;
+          _selectionDebounce?.cancel();
+        },
+        child: SelectionArea(
+          // Suppress default browser/system context menu so only our custom Translate/Copy popup appears
+          contextMenuBuilder: (_, __) => const SizedBox.shrink(),
+          onSelectionChanged: (content) {
             if (!widget.isTranslatable) return;
+            final exactSelected = content?.plainText.trim() ?? '';
+            _selectedText = exactSelected;
 
-            // ✅ When markdown contains rich spans (bold, italic, links), some builds return null.
-            final effectiveFullText = fullText ?? _plainMarkdownText;
-            if (effectiveFullText.isEmpty) return;
-
-            _fullSelectableText = effectiveFullText;
-            _lastSelection = selection;
-
-            if (selection.isCollapsed) {
+            if (exactSelected.isEmpty) {
               _selectionDebounce?.cancel();
-              _selectedText = "";
-              _lastShownSelectionKey = "";
+              _lastShownSelectionText = '';
               return;
             }
 
-            // Optional: filter causes (still allow drag; longPress alone is not enough)
-            final allowed = cause == null || cause == SelectionChangedCause.longPress || cause == SelectionChangedCause.drag || cause == SelectionChangedCause.doubleTap || cause == SelectionChangedCause.tap;
-            if (!allowed) return;
-
-            final start = selection.start;
-            final end = selection.end;
-            if (start < 0 || end < 0 || start >= effectiveFullText.length || end > effectiveFullText.length) {
-              return;
+            // Only schedule if pointer is already up (e.g. mobile handle release or double-tap)
+            if (!_isPointerDown) {
+              _scheduleTranslatePopupIfSelected();
             }
-
-            _selectedText = effectiveFullText.substring(start, end).trim();
-            if (_selectedText.isEmpty) return;
-
-            // ✅ "User finished selecting" == selection didn't change for 350ms
-            _selectionDebounce?.cancel();
-            _selectionDebounce = Timer(const Duration(milliseconds: 800), () {
-              if (!mounted) return;
-              if (_menuOpen) return;
-
-              final s = _lastSelection;
-              if (s == null || s.isCollapsed) return;
-
-              final key = "${s.start}:${s.end}";
-              if (key == _lastShownSelectionKey) return; // don't reopen for same selection
-
-              _lastShownSelectionKey = key;
-              _showTranslateMenu(context);
-            });
           },
-          builders: {
-            'latex': LatexElementBuilder(),
-          },
-          extensionSet: md.ExtensionSet(
-            [LatexBlockSyntax()],
-            [LatexInlineSyntax()],
+          child: markdownBody,
+        ),
+      ),
+    );
+  }
+
+  // =====================================================================
+  // MODERN MINIMALIST EDITORIAL MARKDOWN STYLESHEET
+  // =====================================================================
+  MarkdownStyleSheet _buildModernMinimalistStyleSheet(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final primaryColor = theme.primaryColor;
+    final double baseSize = widget.fontSize ?? 13.5;
+
+    final Color textMain = isDark ? Colors.white.withOpacity(0.92) : theme.colorScheme.onSurface.withOpacity(0.88);
+    final Color textStrong = isDark ? Colors.white : theme.colorScheme.onSurface;
+    final Color textMuted = isDark ? Colors.white.withOpacity(0.62) : theme.colorScheme.onSurface.withOpacity(0.60);
+    final Color borderColor = isDark ? Colors.white.withOpacity(0.08) : theme.dividerColor.withOpacity(0.12);
+    final Color surfaceSubtle = isDark
+        ? const Color(0xFF161C2A)
+        : Color.alphaBlend(
+            primaryColor.withOpacity(0.035),
+            theme.scaffoldBackgroundColor,
+          );
+    final Color codeBg = isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9);
+    final Color codeBlockBg = isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
+
+    return MarkdownStyleSheet(
+      // Paragraph
+      p: TextStyle(
+        fontSize: baseSize,
+        height: 1.72,
+        letterSpacing: 0.1,
+        fontWeight: FontWeight.w400,
+        color: textMain,
+      ),
+      pPadding: const EdgeInsets.only(bottom: 10),
+
+      // Inline formatting
+      strong: TextStyle(
+        fontSize: baseSize,
+        fontWeight: FontWeight.w700,
+        color: textStrong,
+      ),
+      em: TextStyle(
+        fontSize: baseSize,
+        fontStyle: FontStyle.italic,
+        color: textMain,
+      ),
+      del: TextStyle(
+        fontSize: baseSize,
+        decoration: TextDecoration.lineThrough,
+        color: textMuted,
+      ),
+      a: TextStyle(
+        fontSize: baseSize,
+        fontWeight: FontWeight.w600,
+        color: primaryColor,
+        decoration: TextDecoration.underline,
+        decorationColor: primaryColor.withOpacity(0.45),
+      ),
+
+      // Editorial Headings
+      h1: TextStyle(
+        fontSize: baseSize + 7,
+        fontWeight: FontWeight.w800,
+        height: 1.3,
+        letterSpacing: -0.4,
+        color: textStrong,
+      ),
+      h1Padding: const EdgeInsets.only(top: 14, bottom: 8),
+      h2: TextStyle(
+        fontSize: baseSize + 4.5,
+        fontWeight: FontWeight.w800,
+        height: 1.35,
+        letterSpacing: -0.3,
+        color: textStrong,
+      ),
+      h2Padding: const EdgeInsets.only(top: 12, bottom: 6),
+      h3: TextStyle(
+        fontSize: baseSize + 2.5,
+        fontWeight: FontWeight.w700,
+        height: 1.4,
+        letterSpacing: -0.2,
+        color: textStrong,
+      ),
+      h3Padding: const EdgeInsets.only(top: 10, bottom: 4),
+      h4: TextStyle(
+        fontSize: baseSize + 1,
+        fontWeight: FontWeight.w700,
+        height: 1.45,
+        color: textStrong,
+      ),
+      h4Padding: const EdgeInsets.only(top: 8, bottom: 4),
+      h5: TextStyle(
+        fontSize: baseSize,
+        fontWeight: FontWeight.w700,
+        color: textStrong,
+      ),
+      h6: TextStyle(
+        fontSize: baseSize - 0.5,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.4,
+        color: textMuted,
+      ),
+
+      // Lists
+      listIndent: 20.0,
+      listBulletPadding: const EdgeInsets.only(right: 6),
+      listBullet: TextStyle(
+        fontSize: baseSize,
+        fontWeight: FontWeight.w700,
+        height: 1.65,
+        color: primaryColor,
+      ),
+      blockSpacing: 12.0,
+
+      // Modern Minimalist Blockquote
+      blockquote: TextStyle(
+        fontSize: baseSize - 0.2,
+        height: 1.65,
+        fontStyle: FontStyle.italic,
+        color: textMuted,
+      ),
+      blockquotePadding: const EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: 12,
+      ),
+      blockquoteDecoration: BoxDecoration(
+        color: surfaceSubtle,
+        borderRadius: const BorderRadius.only(
+          topRight: Radius.circular(12),
+          bottomRight: Radius.circular(12),
+          topLeft: Radius.circular(4),
+          bottomLeft: Radius.circular(4),
+        ),
+        border: Border(
+          left: BorderSide(
+            color: primaryColor,
+            width: 3.5,
           ),
-          styleSheet: MarkdownStyleSheet(
-            p: Theme.of(context).textTheme.bodySmall?.copyWith(
-              fontSize: widget.fontSize ?? 13,
-              height: 1.6,
-              color: textColor,
-            ),
-            a: TextStyle(color: textColor),
-            h1: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: textColor),
-            h2: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: textColor),
-            blockquote: TextStyle(
-              color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-              fontStyle: FontStyle.italic,
-            ),
-            code: TextStyle(
-              backgroundColor: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
-              fontFamily: 'monospace',
-              color: isDark ? Colors.white : Colors.black,
-            ),
+        ),
+      ),
+
+      // Inline Code & Code Blocks
+      code: TextStyle(
+        fontSize: baseSize * 0.88,
+        fontFamily: 'monospace',
+        fontWeight: FontWeight.w600,
+        backgroundColor: codeBg,
+        color: isDark ? const Color(0xFF93C5FD) : const Color(0xFF1E40AF),
+      ),
+      codeblockPadding: const EdgeInsets.all(14),
+      codeblockDecoration: BoxDecoration(
+        color: codeBlockBg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: borderColor),
+      ),
+
+      // Clean Minimalist Tables
+      tableHead: TextStyle(
+        fontSize: baseSize - 1,
+        fontWeight: FontWeight.w700,
+        color: textStrong,
+      ),
+      tableBody: TextStyle(
+        fontSize: baseSize - 1,
+        height: 1.5,
+        color: textMain,
+      ),
+      tableCellsPadding: const EdgeInsets.symmetric(
+        horizontal: 12,
+        vertical: 9,
+      ),
+      tableBorder: TableBorder.all(
+        color: borderColor,
+        width: 1,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      tableCellsDecoration: BoxDecoration(
+        color: isDark ? Colors.transparent : theme.cardColor,
+      ),
+
+      // Horizontal Rule Divider
+      horizontalRuleDecoration: BoxDecoration(
+        border: Border(
+          top: BorderSide(
+            color: borderColor,
+            width: 1,
           ),
         ),
       ),
     );
   }
 
-  // ---------------------------
-  // Markdown -> Plain Text (robust for bold/italic/links)
-  // ---------------------------
-
-  String _markdownToPlainText(String markdownText) {
-    final doc = md.Document(encodeHtml: false);
-    final nodes = doc.parseLines(markdownText.split('\n'));
-
-    final buffer = StringBuffer();
-
-    void addSpaceIfNeeded() {
-      if (buffer.isEmpty) return;
-      final s = buffer.toString();
-      if (s.isNotEmpty && !s.endsWith(' ') && !s.endsWith('\n')) buffer.write(' ');
-    }
-
-    void addNewlineIfNeeded() {
-      if (buffer.isEmpty) return;
-      final s = buffer.toString();
-      if (!s.endsWith('\n')) buffer.write('\n');
-    }
-
-    bool isBlockTag(String tag) {
-      return tag == 'p' || tag == 'li' || tag == 'h1' || tag == 'h2' || tag == 'h3' || tag == 'h4' || tag == 'h5' || tag == 'h6' || tag == 'blockquote' || tag == 'pre';
-    }
-
-    void walk(List<md.Node> list) {
-      for (final node in list) {
-        if (node is md.Text) {
-          // md.Text can include multiple spaces; keep as-is
-          buffer.write(node.text);
-        } else if (node is md.Element) {
-          final tag = node.tag;
-
-          // Handle common structure with spacing
-          if (tag == 'br') {
-            buffer.write('\n');
-            continue;
-          }
-
-          if (tag == 'li') {
-            addNewlineIfNeeded();
-            buffer.write('• ');
-          } else if (isBlockTag(tag)) {
-            addNewlineIfNeeded();
-          } else {
-            // inline element: ensure separation when needed
-            addSpaceIfNeeded();
-          }
-
-          walk(node.children ?? const []);
-
-          if (tag == 'li' || isBlockTag(tag)) {
-            addNewlineIfNeeded();
-          }
-        }
-      }
-    }
-
-    walk(nodes);
-
-    // Normalize big gaps, keep indices fairly stable, and trim end only
-    return buffer.toString().replaceAll(RegExp(r'\n{3,}'), '\n\n').trimRight();
-  }
-
-  // ---------------------------
-  // Popup Menu near selection
-  // ---------------------------
-
-  Future<void> _showTranslateMenu(BuildContext context) async {
-    final selected = _selectedText.trim();
+  // =====================================================================
+  // POPUP MENU NEAR SELECTION (FIRES ONLY AFTER POINTER RELEASE)
+  // =====================================================================
+  Future<void> _showTranslateMenu(
+    BuildContext context,
+    String exactSelectedText,
+  ) async {
+    final selected = exactSelectedText.trim();
     if (selected.isEmpty) return;
 
-    // Best-effort anchor position.
-    final fallback = Offset(MediaQuery.of(context).size.width / 2, 100);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final primaryColor = theme.primaryColor;
+
+    final fallback = Offset(MediaQuery.of(context).size.width / 2, 120);
     final pos = _lastTapGlobalPos ?? fallback;
 
-    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox?;
+    if (overlay == null) return;
+
     final position = RelativeRect.fromRect(
       Rect.fromCenter(center: pos, width: 12, height: 12),
       Offset.zero & overlay.size,
@@ -283,75 +409,119 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
       final result = await showMenu<String>(
         context: context,
         position: position,
+        color: isDark ? const Color(0xFF1E2638) : Colors.white,
+        elevation: 8,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: isDark ? Colors.white.withOpacity(0.1) : theme.dividerColor.withOpacity(0.12),
+          ),
+        ),
         items: [
-          PopupMenuItem(value: "translate", child: Text(AppHelper.translate("translate_label"))),
-          PopupMenuItem(value: "copy", child: Text(AppHelper.translate("copy_label"))),
+          PopupMenuItem<String>(
+            value: 'translate',
+            height: 40,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: primaryColor.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(
+                    Remix.translate_2,
+                    size: 14,
+                    color: primaryColor,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  AppHelper.translate('translate_label'),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          PopupMenuItem<String>(
+            value: 'copy',
+            height: 40,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: theme.dividerColor.withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(
+                    Remix.file_copy_line,
+                    size: 14,
+                    color: theme.colorScheme.onSurface.withOpacity(0.75),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  AppHelper.translate('copy_label'),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       );
 
       if (!mounted) return;
 
-      if (result == "translate") {
-        final toTranslate = _expandSelectionToSentenceBestEffort(
-          fullText: _fullSelectableText,
-          selection: _lastSelection,
-          fallbackSelected: selected,
-        );
-        await _translateAndShow(context, toTranslate);
-      } else if (result == "copy") {
-        await Clipboard.setData(ClipboardData(text: selected));
+      // Use the latest exact selection if the user adjusted it, otherwise the captured selection
+      final targetText = _selectedText.trim().isNotEmpty ? _selectedText.trim() : selected;
+
+      if (result == 'translate') {
+        // Translate ONLY the exact selected text (never expand to whole paragraph!)
+        await _translateAndShow(context, targetText);
+      } else if (result == 'copy') {
+        await Clipboard.setData(ClipboardData(text: targetText));
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(AppHelper.translate('copied_to_clipboard')),
+              duration: const Duration(seconds: 1),
+            ),
+          );
+        }
       }
     } finally {
       _menuOpen = false;
+      // Allow re-triggering if user selects again
+      _lastShownSelectionText = '';
     }
   }
 
-  /// Expands selection to nearest sentence boundaries using indices.
-  String _expandSelectionToSentenceBestEffort({
-    required String fullText,
-    required TextSelection? selection,
-    required String fallbackSelected,
-  }) {
-    if (selection == null || selection.isCollapsed) return fallbackSelected;
-
-    int start = selection.start;
-    int end = selection.end;
-
-    if (start < 0 || end < 0 || start >= fullText.length || end > fullText.length) {
-      return fallbackSelected;
-    }
-
-    const boundaries = ['.', '!', '?', '。', '！', '？', '\n'];
-
-    while (start > 0 && !boundaries.contains(fullText[start - 1])) {
-      start--;
-    }
-    while (end < fullText.length && !boundaries.contains(fullText[end])) {
-      end++;
-    }
-    if (end < fullText.length && boundaries.contains(fullText[end])) end++;
-
-    final expanded = fullText.substring(start, end).trim();
-    return expanded.isEmpty ? fallbackSelected : expanded;
-  }
-
-  // ---------------------------
-  // Translation Logic
-  // ---------------------------
-
+  // =====================================================================
+  // TRANSLATION EXECUTION (TRANSLATES ONLY THE EXACT SELECTED TEXT)
+  // =====================================================================
   Future<void> _translateAndShow(BuildContext context, String text) async {
     final clean = text.trim();
     if (clean.isEmpty) return;
 
-    // Loading
     showDialog(
       context: context,
       barrierDismissible: false,
-      barrierColor: Colors.black.withOpacity(0.3),
+      barrierColor: Colors.black.withOpacity(0.28),
       builder: (ctx) => const Center(
         child: SizedBox(
-          width: 50,
-          height: 50,
+          width: 48,
+          height: 48,
           child: LoadingAnimationWidget(),
         ),
       ),
@@ -365,38 +535,41 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
       );
 
       if (mounted) {
-        Navigator.pop(context); // Close Loader
-        _showModernDialog(clean, translation.text);
+        Navigator.pop(context); // Close loader
+        _showModernDialog(clean, translation.text.trim());
       }
     } catch (_) {
       if (mounted) {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppHelper.translate("connection_failed"))),
+          SnackBar(content: Text(AppHelper.translate('connection_failed'))),
         );
       }
     }
   }
 
-  // --- MODERN POPUP (Dark Mode Supported) ---
+  // =====================================================================
+  // MODERN MINIMALIST TRANSLATION DIALOG (DARK & LIGHT MODE)
+  // =====================================================================
   void _showModernDialog(String original, String translated) {
-    final String langLabel = "${widget.sourceLang.toUpperCase()} → ${widget.targetLang.toUpperCase()}";
+    final String langLabel = '${widget.sourceLang.toUpperCase()} → ${widget.targetLang.toUpperCase()}';
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final primaryColor = theme.primaryColor;
 
-    final bgColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
-    final textPrimary = isDark ? Colors.grey.shade300 : Colors.grey.shade600;
-    final iconColor = isDark ? Colors.grey.shade500 : Colors.grey;
-
-    final pillBg = isDark ? Colors.indigo.shade900.withOpacity(0.5) : Colors.indigo.shade50;
-    final pillText = isDark ? Colors.indigo.shade100 : Colors.indigo.shade700;
+    final Color bgColor = isDark ? const Color(0xFF161C2A) : Colors.white;
+    final Color surfaceBox = isDark ? const Color(0xFF0F1522) : const Color(0xFFF8FAFC);
+    final Color borderColor = isDark ? Colors.white.withOpacity(0.08) : theme.dividerColor.withOpacity(0.12);
+    final Color textMain = theme.colorScheme.onSurface;
+    final Color textSub = theme.colorScheme.onSurface.withOpacity(0.62);
 
     showGeneralDialog(
       context: context,
       barrierDismissible: true,
-      barrierLabel: "Close",
-      barrierColor: Colors.black.withOpacity(0.6),
-      transitionDuration: const Duration(milliseconds: 200),
+      barrierLabel: 'Close',
+      barrierColor: Colors.black.withOpacity(0.55),
+      transitionDuration: const Duration(milliseconds: 220),
       pageBuilder: (ctx, anim1, anim2) {
         return Center(
           child: Material(
@@ -405,70 +578,200 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
               width: double.infinity,
               constraints: const BoxConstraints(maxWidth: 500),
               margin: const EdgeInsets.all(kSpacing),
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
                 color: bgColor,
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: borderColor),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.2),
-                    blurRadius: 20,
-                    offset: const Offset(0, 10),
+                    color: Colors.black.withOpacity(isDark ? 0.4 : 0.16),
+                    blurRadius: 28,
+                    offset: const Offset(0, 12),
                   ),
                 ],
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // Top Bar: Language Pair Badge + Copy + Close
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: pillBg,
-                          borderRadius: BorderRadius.circular(20),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
                         ),
-                        child: Text(
-                          langLabel,
-                          style: TextStyle(
-                            color: pillText,
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
+                        decoration: BoxDecoration(
+                          color: primaryColor.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: primaryColor.withOpacity(0.28),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Remix.translate_2,
+                              size: 13,
+                              color: primaryColor,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              langLabel,
+                              style: TextStyle(
+                                color: primaryColor,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.4,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Spacer(),
+                      InkWell(
+                        onTap: () async {
+                          await Clipboard.setData(
+                            ClipboardData(text: translated),
+                          );
+                          if (ctx.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  AppHelper.translate('copied_to_clipboard'),
+                                ),
+                                duration: const Duration(seconds: 1),
+                              ),
+                            );
+                          }
+                        },
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: surfaceBox,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: borderColor),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Remix.file_copy_line,
+                                size: 13,
+                                color: textSub,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                AppHelper.translate('copy_label'),
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: textMain,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
+                      const SizedBox(width: 6),
                       InkWell(
                         onTap: () => Navigator.pop(ctx),
-                        borderRadius: BorderRadius.circular(20),
-                        child: Padding(
-                          padding: const EdgeInsets.all(4.0),
-                          child: Icon(Icons.close, color: iconColor, size: 20),
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          padding: const EdgeInsets.all(5.5),
+                          decoration: BoxDecoration(
+                            color: surfaceBox,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: borderColor),
+                          ),
+                          child: Icon(
+                            Remix.close_line,
+                            color: textSub,
+                            size: 16,
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 16),
+
+                  // Scrollable Original & Translated Content
                   Flexible(
                     child: SingleChildScrollView(
+                      physics: const BouncingScrollPhysics(),
                       child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          // Original Selected Text Box
                           Text(
-                            original.toSentenceCase(),
-                            textAlign: TextAlign.center,
+                            AppHelper.translate('original_text').toUpperCase(),
                             style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: textPrimary,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.6,
+                              color: textSub,
                             ),
                           ),
-                          const SizedBox(height: 12),
-                          Icon(Icons.arrow_downward_rounded, color: iconColor.withOpacity(0.5), size: 24),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 6),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(13),
+                            decoration: BoxDecoration(
+                              color: surfaceBox,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: borderColor),
+                            ),
+                            child: SelectableText(
+                              original,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                height: 1.55,
+                                fontWeight: FontWeight.w500,
+                                color: textSub,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+
+                          // Translated Result Box
                           Text(
-                            translated.toSentenceCase(),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFF6C63FF), fontStyle: FontStyle.italic),
+                            AppHelper.translate('translated_text').toUpperCase(),
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.6,
+                              color: primaryColor,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: primaryColor.withOpacity(
+                                isDark ? 0.12 : 0.06,
+                              ),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: primaryColor.withOpacity(0.28),
+                              ),
+                            ),
+                            child: SelectableText(
+                              translated,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                height: 1.6,
+                                fontWeight: FontWeight.w700,
+                                color: textMain,
+                              ),
+                            ),
                           ),
                         ],
                       ),

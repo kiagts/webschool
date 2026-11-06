@@ -24,6 +24,8 @@ class AiQuestionCreationFolderNode {
 }
 
 class AiQuestionCreationController extends GetxController {
+  final QuestionGroupModel? initialGroup;
+  AiQuestionCreationController({this.initialGroup});
   final UserController userController = Get.find<UserController>();
   final FirestoreReferences _firestoreRef = Get.find<FirestoreReferences>();
   final TextEditingController topicController = TextEditingController();
@@ -64,6 +66,9 @@ class AiQuestionCreationController extends GetxController {
     super.onInit();
     _initializeOpenAI();
     _initializeMarkdownConverter();
+    if (initialGroup != null) {
+      selectedQuestionGroup.value = initialGroup;
+    }
     if (userController.userData.value?.role == 'admin') {
       fetchTeachers();
     }

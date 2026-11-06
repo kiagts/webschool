@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
@@ -36,7 +35,8 @@ class QuestionFormFolderNode {
 class QuestionFormController extends GetxController {
   final QuestionModel? question;
   final BuildContext context;
-  QuestionFormController({this.question, required this.context});
+  final QuestionGroupModel? initialGroup;
+  QuestionFormController({this.question, this.initialGroup, required this.context});
 
   UserModel? get user => Get.find<UserController>().userData.value;
   UserController userController = Get.find();
@@ -469,7 +469,12 @@ class QuestionFormController extends GetxController {
   }
 
   Future<void> initValueEditForm() async {
-    if (question == null) return;
+    if (question == null) {
+      if (initialGroup != null) {
+        questionGroup.value = initialGroup;
+      }
+      return;
+    }
 
     _isLoadingData = true;
 

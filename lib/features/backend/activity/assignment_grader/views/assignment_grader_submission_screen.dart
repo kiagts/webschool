@@ -46,23 +46,28 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
   String displayedFeedback = '';
   final GlobalKey<FormBuilderState> _formKey = GlobalKey<FormBuilderState>();
 
-  // Colors Palette
+  // Futuristic Palette
   final Color _primarySoft = const Color(0xFF5B8DEF);
+  final Color _amberAccent = const Color(0xFFF59E0B);
   final Color _emeraldSoft = const Color(0xFF10B981);
-  final Color _roseSoft = const Color(0xFFFB7185);
+  final Color _roseSoft = const Color(0xFFF43F5E);
 
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
   Color get _cardBg => Theme.of(context).cardColor;
   Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
-  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.05) : Theme.of(context).dividerColor.withOpacity(0.08);
+  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.07) : Theme.of(context).dividerColor.withOpacity(0.09);
   Color get _textMain => Theme.of(context).colorScheme.onSurface;
-  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
+  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.55);
 
   @override
   void initState() {
     super.initState();
     controller = Get.put(
-      AssignmentGraderSubmissionController(activity: widget.activity, programId: widget.programId, classroomId: widget.classroomId),
+      AssignmentGraderSubmissionController(
+        activity: widget.activity,
+        programId: widget.programId,
+        classroomId: widget.classroomId,
+      ),
       tag: widget.activity.id,
     );
 
@@ -70,14 +75,16 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
       if (controller.isStreaming.value) {
         _updateDisplayedFeedback(feedback);
       } else {
-        setState(() {
-          displayedFeedback = feedback;
-        });
+        if (mounted) {
+          setState(() {
+            displayedFeedback = feedback;
+          });
+        }
       }
     });
   }
 
-  void _updateDisplayedFeedback(String feedback) async {
+  void _updateDisplayedFeedback(String feedback) {
     if (!mounted) return;
     setState(() {
       displayedFeedback = feedback;
@@ -88,7 +95,9 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
     final feedback = controller.feedbackStream.value.isNotEmpty ? controller.feedbackStream.value : controller.submission.value?.feedback ?? '';
     if (feedback.isNotEmpty) {
       Clipboard.setData(ClipboardData(text: feedback));
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppHelper.translate('feedback_copied'))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppHelper.translate('feedback_copied'))),
+      );
     }
   }
 
@@ -129,7 +138,9 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
     final submission = controller.submission.value;
 
     if (feedback.isEmpty && submission == null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppHelper.translate('nothing_to_export'))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppHelper.translate('nothing_to_export'))),
+      );
       return;
     }
 
@@ -140,28 +151,66 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
       List<String>? headerRow;
       bool inTable = false;
 
-      contentWidgets.add(pw.Text(AppHelper.translate('assignment_report'), style: pw.TextStyle(fontSize: 24, fontWeight: pw.FontWeight.bold)));
+      contentWidgets.add(
+        pw.Text(
+          AppHelper.translate('assignment_report'),
+          style: pw.TextStyle(fontSize: 24, fontWeight: pw.FontWeight.bold),
+        ),
+      );
       contentWidgets.add(pw.SizedBox(height: 10));
 
       final student = controller.userController.userData.value;
-      contentWidgets.add(pw.Text(AppHelper.translate('student_label', args: [student?.name ?? AppHelper.translate('unknown')]), style: pw.TextStyle(fontSize: 13)));
+      contentWidgets.add(
+        pw.Text(
+          AppHelper.translate(
+            'student_label',
+            args: [student?.name ?? AppHelper.translate('unknown')],
+          ),
+          style: const pw.TextStyle(fontSize: 13),
+        ),
+      );
       contentWidgets.add(pw.SizedBox(height: 10));
 
       if (submission?.content != null) {
-        contentWidgets.add(pw.Text(AppHelper.translate('submission_label'), style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)));
-        contentWidgets.add(pw.Paragraph(text: submission!.content!.trim(), style: const pw.TextStyle(fontSize: 12)));
+        contentWidgets.add(
+          pw.Text(
+            AppHelper.translate('submission_label'),
+            style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold),
+          ),
+        );
+        contentWidgets.add(
+          pw.Paragraph(
+            text: submission!.content!.trim(),
+            style: const pw.TextStyle(fontSize: 12),
+          ),
+        );
         contentWidgets.add(pw.SizedBox(height: 20));
       }
 
-      contentWidgets.add(pw.Text(AppHelper.translate('ai_feedback_label'), style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)));
+      contentWidgets.add(
+        pw.Text(
+          AppHelper.translate('ai_feedback_label'),
+          style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold),
+        ),
+      );
       contentWidgets.add(pw.SizedBox(height: 10));
 
       for (var line in feedback.split('\n')) {
         line = line.trim();
         if (line.startsWith('# ')) {
-          contentWidgets.add(pw.Text(line.replaceFirst('# ', ''), style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)));
+          contentWidgets.add(
+            pw.Text(
+              line.replaceFirst('# ', ''),
+              style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold),
+            ),
+          );
         } else if (line.startsWith('## ')) {
-          contentWidgets.add(pw.Text(line.replaceFirst('## ', ''), style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)));
+          contentWidgets.add(
+            pw.Text(
+              line.replaceFirst('## ', ''),
+              style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
+            ),
+          );
         } else if (line.startsWith('|') && line.endsWith('|')) {
           if (line.contains('---')) {
             inTable = true;
@@ -176,7 +225,10 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
         } else if (line.isNotEmpty && !inTable) {
           contentWidgets.add(
             pw.RichText(
-              text: pw.TextSpan(children: _parseInlineMarkdown(line), style: const pw.TextStyle(fontSize: 12)),
+              text: pw.TextSpan(
+                children: _parseInlineMarkdown(line),
+                style: const pw.TextStyle(fontSize: 12),
+              ),
             ),
           );
           contentWidgets.add(pw.SizedBox(height: 4));
@@ -187,10 +239,14 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
         contentWidgets.add(pw.SizedBox(height: 10));
         int maxColumns = headerRow.length;
         for (var row in tableRows) {
-          while (row.length < maxColumns) row.add('');
+          while (row.length < maxColumns) {
+            row.add('');
+          }
         }
         final columnWidths = <int, pw.TableColumnWidth>{};
-        for (int i = 0; i < maxColumns; i++) columnWidths[i] = const pw.FlexColumnWidth(1);
+        for (int i = 0; i < maxColumns; i++) {
+          columnWidths[i] = const pw.FlexColumnWidth(1);
+        }
 
         contentWidgets.add(
           pw.Table(
@@ -198,12 +254,15 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
             columnWidths: columnWidths,
             children: [
               pw.TableRow(
-                decoration: pw.BoxDecoration(color: PdfColors.grey300),
+                decoration: const pw.BoxDecoration(color: PdfColors.grey300),
                 children: headerRow
                     .map(
                       (cell) => pw.Padding(
                         padding: const pw.EdgeInsets.all(4),
-                        child: pw.Text(cell, style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+                        child: pw.Text(
+                          cell,
+                          style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+                        ),
                       ),
                     )
                     .toList(),
@@ -215,7 +274,10 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
                         (cell) => pw.Padding(
                           padding: const pw.EdgeInsets.all(4),
                           child: pw.RichText(
-                            text: pw.TextSpan(children: _parseInlineMarkdown(cell), style: const pw.TextStyle(fontSize: 10)),
+                            text: pw.TextSpan(
+                              children: _parseInlineMarkdown(cell),
+                              style: const pw.TextStyle(fontSize: 10),
+                            ),
                           ),
                         ),
                       )
@@ -227,7 +289,13 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
         );
       }
 
-      pdf.addPage(pw.MultiPage(pageFormat: PdfPageFormat.a4, margin: const pw.EdgeInsets.all(32), build: (pw.Context context) => contentWidgets));
+      pdf.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(32),
+          build: (pw.Context context) => contentWidgets,
+        ),
+      );
       final pdfBytes = await pdf.save();
 
       await FileSaver.instance.saveFile(
@@ -237,10 +305,28 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
         mimeType: MimeType.pdf,
       );
 
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppHelper.translate('export_successful'))));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppHelper.translate('export_successful'))),
+        );
+      }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppHelper.translate('export_failed', args: [e.toString()]))));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppHelper.translate('export_failed', args: [e.toString()]),
+            ),
+          ),
+        );
+      }
     }
+  }
+
+  int get _totalRubricPoints {
+    final items = widget.activity.aiRubricItems ?? [];
+    if (items.isEmpty) return 100;
+    return items.fold<int>(0, (sum, item) => sum + (item.score ?? 0));
   }
 
   @override
@@ -251,38 +337,34 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
 
   @override
   Widget build(BuildContext context) {
-    bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    final bool isDesktop = ResponsiveBuilder.isDesktop(context);
 
+    // Zero individual AppBar — integrates 100% seamlessly into ActivityDetailWrapper
     return Scaffold(
       backgroundColor: _scaffoldBg,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        iconTheme: IconThemeData(color: _textMain),
-        centerTitle: true,
-        title: Text(
-          widget.activity.title.toUpperCase(),
-          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textSub, letterSpacing: 1.2),
-        ),
-      ),
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1000),
+          constraints: const BoxConstraints(maxWidth: 960),
           child: Container(
             height: double.infinity,
             margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
             decoration: BoxDecoration(
               color: _cardBg,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-              boxShadow: [
-                if (isDesktop && !_isDark) BoxShadow(color: _primarySoft.withOpacity(0.1), blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10)),
-              ],
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
               border: Border.all(color: _borderColor, width: 1),
+              boxShadow: [
+                if (isDesktop && !_isDark)
+                  BoxShadow(
+                    color: _primarySoft.withOpacity(0.06),
+                    blurRadius: 32,
+                    spreadRadius: -4,
+                    offset: const Offset(0, 8),
+                  ),
+              ],
             ),
             child: ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
               child: Obx(() {
                 if (controller.firstLoading.value) {
                   return const Center(child: LoadingAnimationWidget());
@@ -298,56 +380,34 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
                   slivers: [
                     SliverToBoxAdapter(
                       child: Padding(
-                        padding: EdgeInsets.fromLTRB(isDesktop ? 32 : 16, 24, isDesktop ? 32 : 16, 100),
+                        padding: EdgeInsets.fromLTRB(
+                          isDesktop ? 28 : 16,
+                          18,
+                          isDesktop ? 28 : 16,
+                          96,
+                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Header Info
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(10),
-                                  decoration: BoxDecoration(color: Colors.orange.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
-                                  child: const Icon(Remix.draft_line, color: Colors.orange, size: 20),
-                                ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        widget.activity.title.toTitleCase(),
-                                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: _textMain),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(AppHelper.translate('assignment_details'), style: TextStyle(fontSize: 12, color: _textSub)),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 32),
+                            // 1. Executive AI Grader Status & Score Hero Card
+                            _buildExecutiveStatusHeroCard(submission),
+                            const SizedBox(height: 16),
 
-                            // 1. Status Card
-                            _buildStatusCard(submission),
-                            const SizedBox(height: 24),
+                            // 2. Assignment Prompt, Instructions & AI Rubric Card
+                            _buildBlueprintAndRubricCard(),
+                            const SizedBox(height: 16),
 
-                            // 2. Info Accordion
-                            _buildInfoCard(),
-                            const SizedBox(height: 24),
+                            // 3. Submission Editor OR Submitted Response Card
+                            if (!isSubmitted) _buildSubmissionFormCard() else _buildSubmittedResponseCard(submission),
+                            const SizedBox(height: 16),
 
-                            // 3. Submission Area OR Submitted View
-                            if (!isSubmitted) _buildSubmissionForm() else _buildSubmittedView(submission),
-                            const SizedBox(height: 24),
-
-                            // 4. Feedback / Loading Section
+                            // 4. Live AI Evaluation Feedback Section
                             AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 400),
+                              duration: const Duration(milliseconds: 350),
                               child: hasFeedback && !controller.isLoading.value
-                                  ? _buildFeedbackSection()
+                                  ? _buildAiFeedbackCard()
                                   : controller.isLoading.value
-                                  ? _buildStreamingPlaceholder()
+                                  ? _buildStreamingPlaceholderCard()
                                   : const SizedBox.shrink(),
                             ),
                           ],
@@ -364,88 +424,199 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
     );
   }
 
-  // --- WIDGET COMPONENTS ---
-
-  Widget _buildStatusCard(AssignmentGraderSubmissionModel? submission) {
+  // =====================================================================
+  // 1. EXECUTIVE AI GRADER STATUS & SCORE HERO CARD
+  // =====================================================================
+  Widget _buildExecutiveStatusHeroCard(
+    AssignmentGraderSubmissionModel? submission,
+  ) {
     final isSubmitted = submission != null;
     final grade = submission?.grade;
 
-    Color gradeColor = const Color(0xFFE11D48); // Red
-    if (grade != null) {
-      if (grade >= 75)
-        gradeColor = _emeraldSoft; // Green
-      else if (grade >= 50)
-        gradeColor = Colors.orange;
+    Color statusColor = _amberAccent;
+    IconData statusIcon = Remix.sparkling_2_line;
+    String statusTitle = AppHelper.translate('pending').toTitleCase();
+
+    if (isSubmitted && grade != null) {
+      statusTitle = AppHelper.translate('graded').toTitleCase();
+      statusIcon = Remix.checkbox_circle_fill;
+      if (grade >= 75) {
+        statusColor = _emeraldSoft;
+      } else if (grade >= 50) {
+        statusColor = _amberAccent;
+      } else {
+        statusColor = _roseSoft;
+      }
+    } else if (isSubmitted) {
+      statusTitle = AppHelper.translate('processing');
+      statusIcon = Remix.loader_4_line;
+      statusColor = _primarySoft;
     }
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: _isDark ? const Color(0xFF1E1E1E) : _cardBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _borderColor),
-        boxShadow: [if (!_isDark) BoxShadow(color: _primarySoft.withOpacity(0.05), blurRadius: 15, offset: const Offset(0, 8))],
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: _isDark
+              ? [
+                  const Color(0xFF1A2234),
+                  Color.alphaBlend(
+                    statusColor.withOpacity(0.1),
+                    const Color(0xFF131926),
+                  ),
+                ]
+              : [
+                  _cardBg,
+                  Color.alphaBlend(statusColor.withOpacity(0.05), _scaffoldBg),
+                ],
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: statusColor.withOpacity(_isDark ? 0.38 : 0.25),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: statusColor.withOpacity(_isDark ? 0.12 : 0.06),
+            blurRadius: 20,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: (isSubmitted ? _emeraldSoft : Colors.orange).withOpacity(0.15), shape: BoxShape.circle),
-            child: Icon(isSubmitted ? Remix.checkbox_circle_fill : Remix.time_line, color: isSubmitted ? _emeraldSoft : Colors.orange, size: 20),
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: statusColor.withOpacity(0.14),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: statusColor.withOpacity(0.35)),
+            ),
+            child: Icon(statusIcon, color: statusColor, size: 22),
           ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  AppHelper.translate('submission_status').toTitleCase(),
-                  style: TextStyle(color: _textSub, fontSize: 11, fontWeight: FontWeight.w500),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: statusColor.withOpacity(0.14),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        statusTitle.toUpperCase(),
+                        style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.6,
+                          color: statusColor,
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _primarySoft.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        '$_totalRubricPoints ${AppHelper.translate("pts").toUpperCase()}',
+                        style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w800,
+                          color: _primarySoft,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 5),
                 Text(
-                  isSubmitted && grade != null
-                      ? AppHelper.translate('graded').toTitleCase()
-                      : isSubmitted
-                      ? AppHelper.translate('processing')
-                      : AppHelper.translate('pending').toTitleCase(),
-                  style: TextStyle(color: _textMain, fontSize: 15, fontWeight: FontWeight.w700),
+                  widget.activity.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: _textMain,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  AppHelper.translate('assignment_details'),
+                  style: TextStyle(fontSize: 11, color: _textSub),
                 ),
               ],
             ),
           ),
-          if (grade != null)
+          if (grade != null) ...[
+            const SizedBox(width: 12),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
-                color: gradeColor.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: gradeColor.withOpacity(0.2)),
+                color: statusColor.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: statusColor.withOpacity(0.35)),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
                     AppHelper.translate('grade').toUpperCase(),
-                    style: TextStyle(fontSize: 9, color: gradeColor, fontWeight: FontWeight.w700, letterSpacing: 0.5),
+                    style: TextStyle(
+                      fontSize: 8.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.6,
+                      color: statusColor,
+                    ),
                   ),
+                  const SizedBox(height: 2),
                   Text(
                     grade.toInt().toString(),
-                    style: TextStyle(color: gradeColor, fontSize: 18, fontWeight: FontWeight.w800),
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      color: statusColor,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ],
               ),
             ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildInfoCard() {
+  // =====================================================================
+  // 2. ASSIGNMENT BLUEPRINT, INSTRUCTIONS & AI RUBRIC CARD
+  // =====================================================================
+  Widget _buildBlueprintAndRubricCard() {
+    final rubricItems = widget.activity.aiRubricItems ?? [];
+    final hasInstructions = (widget.activity.aiAssignmentGraderInstructions ?? '').isNotEmpty;
+
     return Container(
       decoration: BoxDecoration(
-        color: _isDark ? const Color(0xFF1E1E1E) : _cardBg,
+        color: _isDark ? const Color(0xFF161C2A) : _cardBg,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: _borderColor),
       ),
@@ -453,67 +624,169 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
           initiallyExpanded: true,
-          tilePadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+          tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           expandedCrossAxisAlignment: CrossAxisAlignment.start,
-          childrenPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
           leading: Container(
             padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: Colors.amber.withOpacity(0.15), borderRadius: BorderRadius.circular(8)),
-            child: const Icon(Remix.book_read_line, color: Colors.amber, size: 16),
+            decoration: BoxDecoration(
+              color: _amberAccent.withOpacity(0.14),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(
+              Remix.book_read_line,
+              color: _amberAccent,
+              size: 16,
+            ),
           ),
           title: Text(
-            AppHelper.translate("details_and_rubric"),
-            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: _textMain),
+            AppHelper.translate('details_and_rubric'),
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+              color: _textMain,
+            ),
+          ),
+          subtitle: Text(
+            '${rubricItems.length} ${AppHelper.translate("criteria")} • $_totalRubricPoints ${AppHelper.translate("pts")}',
+            style: TextStyle(fontSize: 10.5, color: _textSub),
           ),
           children: [
             Divider(color: _borderColor, height: 1),
+            const SizedBox(height: 14),
+            _buildSectionBadge(
+              icon: Remix.file_info_line,
+              label: AppHelper.translate('overview'),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              (widget.activity.briefDescription ?? '').isNotEmpty ? widget.activity.briefDescription! : AppHelper.translate('no_overview_provided'),
+              style: TextStyle(fontSize: 12, height: 1.55, color: _textSub),
+            ),
             const SizedBox(height: 16),
-            _buildLabel(AppHelper.translate("overview")),
+            _buildSectionBadge(
+              icon: Remix.file_list_3_line,
+              label: AppHelper.translate('details'),
+            ),
             const SizedBox(height: 6),
-            Text(widget.activity.briefDescription ?? AppHelper.translate("no_overview_provided"), style: TextStyle(fontSize: 12, height: 1.5, color: _textSub)),
-            const SizedBox(height: 20),
-            _buildLabel(AppHelper.translate("details")),
-            const SizedBox(height: 6),
-            Text(widget.activity.aiAssignmentGraderDetails ?? AppHelper.translate("no_details_provided"), style: TextStyle(fontSize: 12, height: 1.5, color: _textSub)),
-            const SizedBox(height: 24),
-            if ((widget.activity.aiRubricItems ?? []).isNotEmpty) ...[
-              _buildLabel(AppHelper.translate("rubric")),
-              const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: _scaffoldBg.withOpacity(0.6),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: _borderColor),
+              ),
+              child: Text(
+                (widget.activity.aiAssignmentGraderDetails ?? '').isNotEmpty ? widget.activity.aiAssignmentGraderDetails! : AppHelper.translate('no_details_provided'),
+                style: TextStyle(fontSize: 12, height: 1.55, color: _textMain),
+              ),
+            ),
+            if (hasInstructions) ...[
+              const SizedBox(height: 16),
+              _buildSectionBadge(
+                icon: Remix.lightbulb_flash_line,
+                label: AppHelper.translate('instructions'),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                widget.activity.aiAssignmentGraderInstructions!,
+                style: TextStyle(fontSize: 12, height: 1.55, color: _textSub),
+              ),
+            ],
+            if (rubricItems.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              _buildSectionBadge(
+                icon: Remix.scales_3_line,
+                label: AppHelper.translate('rubric'),
+              ),
+              const SizedBox(height: 8),
               Container(
                 decoration: BoxDecoration(
                   border: Border.all(color: _borderColor),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(12),
                 ),
+                clipBehavior: Clip.antiAlias,
                 child: Column(
-                  children: widget.activity.aiRubricItems!.asMap().entries.map((entry) {
+                  children: rubricItems.asMap().entries.map((entry) {
                     final item = entry.value;
-                    final isLast = entry.key == widget.activity.aiRubricItems!.length - 1;
+                    final isLast = entry.key == rubricItems.length - 1;
                     return Container(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
                       decoration: BoxDecoration(
+                        color: entry.key.isEven ? _scaffoldBg.withOpacity(0.35) : Colors.transparent,
                         border: isLast ? null : Border(bottom: BorderSide(color: _borderColor)),
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            flex: 2,
+                          Container(
+                            width: 22,
+                            height: 22,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: _primarySoft.withOpacity(0.12),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
                             child: Text(
-                              item.content ?? '',
-                              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11, color: _textMain),
+                              '${entry.key + 1}',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                color: _primarySoft,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.content ?? '',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 11.5,
+                                    color: _textMain,
+                                  ),
+                                ),
+                                if ((item.description ?? '').isNotEmpty) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    item.description!,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      height: 1.4,
+                                      color: _textSub,
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
                           const SizedBox(width: 8),
-                          Expanded(
-                            flex: 3,
-                            child: Text(item.description ?? '', style: TextStyle(fontSize: 11, color: _textSub)),
-                          ),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(color: _scaffoldBg, borderRadius: BorderRadius.circular(6)),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _amberAccent.withOpacity(0.12),
+                              borderRadius: BorderRadius.circular(7),
+                              border: Border.all(
+                                color: _amberAccent.withOpacity(0.3),
+                              ),
+                            ),
                             child: Text(
-                              "${item.score} ${AppHelper.translate('pts')}",
-                              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 10, color: _textMain),
+                              '${item.score} ${AppHelper.translate("pts")}',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 10,
+                                color: _amberAccent,
+                              ),
                             ),
                           ),
                         ],
@@ -529,11 +802,14 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
     );
   }
 
-  Widget _buildSubmissionForm() {
+  // =====================================================================
+  // 3. STUDENT SUBMISSION EDITOR OR SUBMITTED VIEW
+  // =====================================================================
+  Widget _buildSubmissionFormCard() {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: _isDark ? const Color(0xFF1E1E1E) : _cardBg,
+        color: _isDark ? const Color(0xFF161C2A) : _cardBg,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: _borderColor),
       ),
@@ -542,26 +818,29 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildLabel(AppHelper.translate("your_submission")),
+            _buildSectionBadge(
+              icon: Remix.edit_box_line,
+              label: AppHelper.translate('your_submission'),
+            ),
             const SizedBox(height: 12),
             FormBuilderTextField(
               name: 'submission',
               controller: controller.submissionTextController,
-              maxLines: 8,
-              minLines: 4,
+              maxLines: 9,
+              minLines: 5,
               validator: FormBuilderValidators.required(),
               style: AppDecoration.inputTextStyle(context),
               decoration: AppDecoration.customInputDecoration(
                 context,
-                hintText: AppHelper.translate("type_your_answer_hint"),
+                hintText: AppHelper.translate('type_your_answer_hint'),
                 bgColor: _scaffoldBg,
                 borderRadius: 12,
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
-              height: 45,
+              height: 44,
               child: DynamicButton(
                 isLoading: controller.isLoading.value,
                 onTap: () async {
@@ -573,16 +852,25 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
                 builder: (isHovered) => Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(
-                      AppHelper.translate("submit_assignment").toUpperCase(),
-                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.0),
+                    const Icon(
+                      Remix.sparkling_2_fill,
+                      color: Colors.white,
+                      size: 16,
                     ),
                     const SizedBox(width: 8),
-                    const Icon(Remix.send_plane_line, color: Colors.white, size: 16),
+                    Text(
+                      AppHelper.translate('submit_assignment').toUpperCase(),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
                   ],
                 ),
                 backgroundColor: _primarySoft,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
               ),
             ),
           ],
@@ -591,45 +879,87 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
     );
   }
 
-  Widget _buildSubmittedView(dynamic submission) {
+  Widget _buildSubmittedResponseCard(dynamic submission) {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: _emeraldSoft.withOpacity(0.05),
+        color: _emeraldSoft.withOpacity(_isDark ? 0.08 : 0.05),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _emeraldSoft.withOpacity(0.3)),
+        border: Border.all(color: _emeraldSoft.withOpacity(0.32)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Remix.file_text_line, color: _emeraldSoft, size: 18),
+              Container(
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                  color: _emeraldSoft.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(
+                  Remix.file_text_line,
+                  color: _emeraldSoft,
+                  size: 16,
+                ),
+              ),
               const SizedBox(width: 10),
-              Text(
-                AppHelper.translate("your_answer"),
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
+              Expanded(
+                child: Text(
+                  AppHelper.translate('your_answer'),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: _textMain,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: _emeraldSoft.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  AppHelper.translate('submitted').toUpperCase(),
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                    color: _emeraldSoft,
+                  ),
+                ),
               ),
             ],
           ),
           const SizedBox(height: 12),
           Divider(height: 1, color: _emeraldSoft.withOpacity(0.2)),
           const SizedBox(height: 12),
-          Text(submission.content ?? AppHelper.translate("no_content"), style: TextStyle(fontSize: 12, height: 1.6, color: _textSub)),
+          SelectableText(
+            submission.content ?? AppHelper.translate('no_content'),
+            style: TextStyle(
+              fontSize: 12.5,
+              height: 1.6,
+              color: _textMain.withOpacity(0.9),
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildFeedbackSection() {
+  // =====================================================================
+  // 4. AI EVALUATION FEEDBACK REPORT CARD
+  // =====================================================================
+  Widget _buildAiFeedbackCard() {
     final feedbackText = controller.isStreaming.value ? displayedFeedback : (controller.feedbackStream.value.isNotEmpty ? controller.feedbackStream.value : controller.submission.value?.feedback ?? '');
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: _primarySoft.withOpacity(0.05),
+        color: _primarySoft.withOpacity(_isDark ? 0.08 : 0.04),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _primarySoft.withOpacity(0.2)),
+        border: Border.all(color: _primarySoft.withOpacity(0.28)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -639,11 +969,26 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
             children: [
               Row(
                 children: [
-                  Icon(Remix.sparkling_2_fill, color: _primarySoft, size: 18),
+                  Container(
+                    padding: const EdgeInsets.all(7),
+                    decoration: BoxDecoration(
+                      color: _primarySoft.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(
+                      Remix.sparkling_2_fill,
+                      color: _primarySoft,
+                      size: 16,
+                    ),
+                  ),
                   const SizedBox(width: 10),
                   Text(
-                    AppHelper.translate("ai_feedback"),
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _primarySoft),
+                    AppHelper.translate('ai_feedback'),
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                      color: _primarySoft,
+                    ),
                   ),
                 ],
               ),
@@ -651,28 +996,43 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
                 children: [
                   IconButton(
                     onPressed: _copyFeedback,
-                    icon: Icon(Remix.file_copy_line, size: 16, color: _primarySoft),
-                    tooltip: AppHelper.translate("copy"),
-                    style: IconButton.styleFrom(backgroundColor: _primarySoft.withOpacity(0.1)),
+                    icon: Icon(
+                      Remix.file_copy_line,
+                      size: 15,
+                      color: _primarySoft,
+                    ),
+                    tooltip: AppHelper.translate('copy'),
+                    style: IconButton.styleFrom(
+                      backgroundColor: _primarySoft.withOpacity(0.1),
+                    ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 6),
                   DynamicButton(
                     onTap: _exportToPdf,
                     builder: (isHovered) => Row(
                       children: [
-                        const Icon(Remix.file_pdf_line, color: Colors.white, size: 14),
-                        if (ResponsiveBuilder.isDesktop(context)) ...[
-                          const SizedBox(width: 6),
-                          Text(
-                            AppHelper.translate("export_pdf"),
-                            style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+                        const Icon(
+                          Remix.file_pdf_line,
+                          color: Colors.white,
+                          size: 14,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          AppHelper.translate('export_pdf'),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
                           ),
-                        ],
+                        ),
                       ],
                     ),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
                     backgroundColor: _primarySoft,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(9),
                   ),
                 ],
               ),
@@ -684,10 +1044,22 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
           Markdown(
             data: feedbackText,
             styleSheet: MarkdownHelper.markdownStyleSheet(context).copyWith(
-              p: TextStyle(fontSize: 12, height: 1.6, color: _textSub),
-              h1: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: _textMain),
-              h2: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: _textMain),
-              h3: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: _textMain),
+              p: TextStyle(fontSize: 12.5, height: 1.65, color: _textMain),
+              h1: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: _textMain,
+              ),
+              h2: TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w700,
+                color: _textMain,
+              ),
+              h3: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: _textMain,
+              ),
             ),
             padding: EdgeInsets.zero,
             shrinkWrap: true,
@@ -698,33 +1070,41 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
     );
   }
 
-  Widget _buildStreamingPlaceholder() {
+  Widget _buildStreamingPlaceholderCard() {
     return Container(
       padding: const EdgeInsets.all(24),
       width: double.infinity,
       decoration: BoxDecoration(
-        color: _isDark ? const Color(0xFF1E1E1E) : _cardBg,
+        color: _isDark ? const Color(0xFF161C2A) : _cardBg,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _primarySoft.withOpacity(0.2)),
+        border: Border.all(color: _primarySoft.withOpacity(0.28)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           const LoadingAnimationWidget(height: 30),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
           Text(
-            AppHelper.translate("processing_submission"),
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textMain),
+            AppHelper.translate('processing_submission'),
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: _textMain,
+            ),
           ),
           const SizedBox(height: 6),
           Obx(
             () => Text(
-              controller.loadingStatusText.value.isNotEmpty ? controller.loadingStatusText.value : AppHelper.translate("please_wait"),
+              controller.loadingStatusText.value.isNotEmpty ? controller.loadingStatusText.value : AppHelper.translate('please_wait'),
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 11, color: _textSub, fontStyle: FontStyle.italic),
+              style: TextStyle(
+                fontSize: 11,
+                color: _textSub,
+                fontStyle: FontStyle.italic,
+              ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
             child: LinearProgressIndicator(
@@ -738,10 +1118,21 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
     );
   }
 
-  Widget _buildLabel(String text) {
-    return Text(
-      text.toUpperCase(),
-      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: _primarySoft),
+  Widget _buildSectionBadge({required IconData icon, required String label}) {
+    return Row(
+      children: [
+        Icon(icon, size: 13, color: _primarySoft),
+        const SizedBox(width: 6),
+        Text(
+          label.toUpperCase(),
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.7,
+            color: _primarySoft,
+          ),
+        ),
+      ],
     );
   }
 }

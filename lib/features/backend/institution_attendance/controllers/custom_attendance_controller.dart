@@ -130,9 +130,10 @@ class CustomAttendanceController extends GetxController {
 
   /// Menghapus sesi Custom Attendance SEKALIGUS seluruh subcollection records-nya:
   /// 1. Subcollection `custom_attendances/{id}/records` (untuk tipe Satu Tanggal / Single Date).
-  /// 2. Subcollection `custom_attendances/{id}/daily_records/{dd-MM-yyyy}/records` beserta dokumen tanggalnya
+  /// 2. Subcollection `custom_attendances/{id}/daily_records/{dd-MM-yyyy}/records`
   ///    (untuk tipe Rentang Tanggal / Date Range maupun Jadwal Rutin / Recurring).
-  /// 3. Dokumen induk `custom_attendances/{id}`.
+  /// 3. Dokumen tanggal perantara `daily_records/{dateId}` dan dokumen induk `custom_attendances/{id}`
+  ///    dihapus bersamaan dalam batch commit terakhir (atomic & efisien).
   Future<void> deleteEvent(String id) async {
     isLoading.value = true;
     try {
@@ -168,16 +169,33 @@ class CustomAttendanceController extends GetxController {
         }
       }
 
-      // Hapus seluruh `records` di setiap tanggal pada `daily_records/{dateId}/records`,
-      // lalu hapus dokumen `daily_records/{dateId}`
+      // Hapus seluruh subcollection `records` di setiap tanggal pada `daily_records/{dateId}/records`
       for (final dateId in dateIdsToDelete) {
         final dateDocRef = eventDocRef.collection('daily_records').doc(dateId);
         await _deleteCollectionDocsInBatches(dateDocRef.collection('records'));
-        await dateDocRef.delete();
       }
 
-      // 3. Terakhir, hapus dokumen utama kegiatan `custom_attendances/{id}`
-      await eventDocRef.delete();
+      // 3. Terakhir, hapus seluruh dokumen tanggal `daily_records/{dateId}` dan dokumen induk `custom_attendances/{id}`
+      // dalam batch commit (atomik, cepat, & tanpa round-trip network terpisah per dokumen)
+      final List<DocumentReference> parentDocsToDelete = [
+        for (final dateId in dateIdsToDelete) eventDocRef.collection('daily_records').doc(dateId),
+        eventDocRef,
+      ];
+
+      WriteBatch finalBatch = FirebaseFirestore.instance.batch();
+      int opCount = 0;
+      for (final docRef in parentDocsToDelete) {
+        finalBatch.delete(docRef);
+        opCount++;
+        if (opCount == 400) {
+          await finalBatch.commit();
+          finalBatch = FirebaseFirestore.instance.batch();
+          opCount = 0;
+        }
+      }
+      if (opCount > 0) {
+        await finalBatch.commit();
+      }
 
       items.removeWhere((element) => element.id == id);
       if (context.mounted) {

@@ -5,16 +5,16 @@ import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'package:openai_dart/openai_dart.dart' hide Container;
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:syncfusion_flutter_pdf/pdf.dart';
-import 'package:skulhub/models/curriculum/module.dart';
-import 'package:skulhub/models/curriculum/learning_unit.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
+import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/activity/activity.dart';
+import 'package:skulhub/models/curriculum/learning_unit.dart';
+import 'package:skulhub/models/curriculum/module.dart';
 import 'package:skulhub/models/curriculum/study_program.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
-import 'package:skulhub/controller/user_controller.dart';
-import 'package:skulhub/controller/institution_setting_controller.dart';
+import 'package:syncfusion_flutter_pdf/pdf.dart';
 
 import '../../../../models/curriculum/curriculum_entity.dart';
 
@@ -34,11 +34,18 @@ class StudyProgramCurriculumController extends GetxController {
   final studyProgram = Rxn<StudyProgram>();
   final RxSet<String> expandedNodeIds = <String>{}.obs;
 
+  // === Futuristic UI & 3D Workspace State ===
+  final RxBool show3DCanvas = true.obs;
+  // 'swap' (Chapter Swap Deck), 'board' (Clean Modular Cards), 'tree' (Classic Blueprint Tree)
+  final RxString layoutMode = 'board'.obs;
+  final RxInt activeModuleIndex = 0.obs;
+  final RxString searchFilter = ''.obs;
+
   // === AI Generation States ===
   final TextEditingController aiPromptController = TextEditingController();
   final RxBool isGeneratingAi = false.obs;
   final RxString selectedAiLanguage = 'Indonesian'.obs;
-  final RxString aiLoadingMessage = 'Menyiapkan AI...'.obs;
+  final RxString aiLoadingMessage = ''.obs;
   OpenAIClient? openAIClient;
 
   // State untuk Syllabus Control & Preview
@@ -54,12 +61,50 @@ class StudyProgramCurriculumController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    aiLoadingMessage.value = AppHelper.translate('preparing_ai');
     _initializeOpenAI();
     firestoreRefs.init().then((_) {
       loadStudyProgram();
       loadEntities();
     });
   }
+
+  @override
+  void onClose() {
+    aiPromptController.dispose();
+    super.onClose();
+  }
+
+  // --- Telemetry & Summary Counters ---
+  int get totalModulesCount => roots.where((n) => n.type == CurriculumEntityType.module).length;
+
+  int get totalUnitsCount {
+    int count = 0;
+    void walk(List<CurriculumEntity> list) {
+      for (final n in list) {
+        if (n.type == CurriculumEntityType.learningUnit) count++;
+        if (n.children.isNotEmpty) walk(n.children);
+      }
+    }
+
+    walk(roots);
+    return count;
+  }
+
+  int get totalActivitiesCount {
+    int count = 0;
+    void walk(List<CurriculumEntity> list) {
+      for (final n in list) {
+        if (n.type == CurriculumEntityType.activity) count++;
+        if (n.children.isNotEmpty) walk(n.children);
+      }
+    }
+
+    walk(roots);
+    return count;
+  }
+
+  bool get areAllExpanded => expandedNodeIds.isNotEmpty;
 
   // --- Expansion Logic ---
   void toggleExpansion(String nodeId) {
@@ -68,6 +113,7 @@ class StudyProgramCurriculumController extends GetxController {
     } else {
       expandedNodeIds.add(nodeId);
     }
+    updateSignal.value++;
   }
 
   bool isExpanded(String nodeId) => expandedNodeIds.contains(nodeId);
@@ -83,6 +129,23 @@ class StudyProgramCurriculumController extends GetxController {
     }
 
     traverse(roots);
+    updateSignal.value++;
+  }
+
+  void collapseAll() {
+    expandedNodeIds.clear();
+    updateSignal.value++;
+  }
+
+  void selectModuleIndex(int index) {
+    if (index >= 0 && index < roots.length) {
+      activeModuleIndex.value = index;
+      final node = roots[index];
+      if (!expandedNodeIds.contains(node.id)) {
+        expandedNodeIds.add(node.id);
+      }
+      updateSignal.value++;
+    }
   }
 
   // --- Data Loading ---
@@ -107,22 +170,46 @@ class StudyProgramCurriculumController extends GetxController {
 
       final modules = moduleSnapshot.docs.map((doc) {
         final m = Module.fromFirestore(doc);
-        return ModuleEntity(id: doc.id, title: m.title.isNotEmpty ? m.title : 'Modul Tanpa Judul', order: m.order, data: m);
+        return ModuleEntity(
+          id: doc.id,
+          title: m.title.isNotEmpty ? m.title : AppHelper.translate('untitled'),
+          briefDescription: m.briefDescription,
+          order: m.order,
+          data: m,
+        );
       }).toList();
 
       final units = unitSnapshot.docs.map((doc) {
         final u = LearningUnit.fromFirestore(doc);
-        return LearningUnitEntity(id: doc.id, title: u.title.isNotEmpty ? u.title : 'Unit Tanpa Judul', order: u.order, moduleId: u.moduleId ?? '', data: u);
+        return LearningUnitEntity(
+          id: doc.id,
+          title: u.title.isNotEmpty ? u.title : AppHelper.translate('untitled'),
+          briefDescription: u.briefDescription,
+          order: u.order,
+          moduleId: u.moduleId ?? '',
+          data: u,
+        );
       }).toList();
 
       final activities = activitySnapshot.docs.map((doc) {
         final a = Activity.fromFirebase(doc);
-        return ActivityEntity(id: doc.id, title: a.title.isNotEmpty ? a.title : 'Aktivitas Tanpa Judul', order: a.order ?? 0, moduleId: a.moduleId ?? '', unitId: a.unitId ?? '', data: a);
+        return ActivityEntity(
+          id: doc.id,
+          title: a.title.isNotEmpty ? a.title : AppHelper.translate('untitled_activity'),
+          briefDescription: a.briefDescription,
+          order: a.order ?? 0,
+          moduleId: a.moduleId ?? '',
+          unitId: a.unitId ?? '',
+          data: a,
+        );
       }).toList();
 
       buildHierarchy(modules, units, activities);
 
       if (firstLoading.value) expandAll();
+      if (activeModuleIndex.value >= roots.length) {
+        activeModuleIndex.value = 0;
+      }
     } catch (e) {
       debugPrint('Error loading entities: $e');
     } finally {
@@ -132,13 +219,21 @@ class StudyProgramCurriculumController extends GetxController {
     }
   }
 
-  void buildHierarchy(List<CurriculumEntity> modules, List<CurriculumEntity> units, List<CurriculumEntity> activities) {
+  void buildHierarchy(
+    List<CurriculumEntity> modules,
+    List<CurriculumEntity> units,
+    List<CurriculumEntity> activities,
+  ) {
     modules.sort((a, b) => a.order.compareTo(b.order));
     units.sort((a, b) => a.order.compareTo(b.order));
     activities.sort((a, b) => a.order.compareTo(b.order));
 
-    for (var m in modules) m.children.clear();
-    for (var u in units) u.children.clear();
+    for (var m in modules) {
+      m.children.clear();
+    }
+    for (var u in units) {
+      u.children.clear();
+    }
 
     final unassignedUnits = <CurriculumEntity>[];
     final unassignedActivities = <CurriculumEntity>[];
@@ -160,7 +255,7 @@ class StudyProgramCurriculumController extends GetxController {
 
     for (var activity in activities) {
       final unitId = (activity as ActivityEntity).unitId;
-      final moduleId = (activity as ActivityEntity).moduleId;
+      final moduleId = activity.moduleId;
       bool assigned = false;
 
       if (unitId.isNotEmpty) {
@@ -201,7 +296,10 @@ class StudyProgramCurriculumController extends GetxController {
 
     final prevNode = parentChildren[currentIndex - 1];
     if (getNodeLevel(entity) != getNodeLevel(prevNode)) {
-      AppSnackbar.error(context, 'Tidak dapat memindahkan: Item harus berada di level yang sama');
+      AppSnackbar.error(
+        context,
+        AppHelper.translate('cannot_move_different_level'),
+      );
       return;
     }
 
@@ -222,7 +320,9 @@ class StudyProgramCurriculumController extends GetxController {
         await batch.commit();
       }
     } catch (e) {
-      AppSnackbar.error(context, 'Terjadi kesalahan saat memindahkan item');
+      if (context.mounted) {
+        AppSnackbar.error(context, AppHelper.translate('error_moving_item'));
+      }
       loadEntities();
     } finally {
       isRefreshing.value = false;
@@ -237,7 +337,10 @@ class StudyProgramCurriculumController extends GetxController {
 
     final nextNode = parentChildren[currentIndex + 1];
     if (getNodeLevel(entity) != getNodeLevel(nextNode)) {
-      AppSnackbar.error(context, 'Tidak dapat memindahkan: Item harus berada di level yang sama');
+      AppSnackbar.error(
+        context,
+        AppHelper.translate('cannot_move_different_level'),
+      );
       return;
     }
 
@@ -258,30 +361,36 @@ class StudyProgramCurriculumController extends GetxController {
         await batch.commit();
       }
     } catch (e) {
-      AppSnackbar.error(context, 'Terjadi kesalahan saat memindahkan item');
+      if (context.mounted) {
+        AppSnackbar.error(context, AppHelper.translate('error_moving_item'));
+      }
       loadEntities();
     } finally {
       isRefreshing.value = false;
     }
   }
 
-  Future<bool> deleteEntity({required CurriculumEntity entity, required BuildContext context}) async {
+  Future<bool> deleteEntity({
+    required CurriculumEntity entity,
+    required BuildContext context,
+  }) async {
     try {
       if (entity.type == CurriculumEntityType.studyProgram) return false;
       final docRef = getDocRef(entity);
       if (docRef == null) return false;
 
-      // 1. Cek Hierarchy
       if (entity.children.isNotEmpty) {
-        AppSnackbar.error(context, 'Tidak dapat menghapus item yang memiliki sub-item. Hapus sub-item terlebih dahulu.');
+        AppSnackbar.error(
+          context,
+          AppHelper.translate('cannot_delete_entity_with_children'),
+        );
         return false;
       }
 
-      // 2. Jika ini adalah Activity, Bersihkan semua Data Terkait
       if (entity.type == CurriculumEntityType.activity) {
         final activityType = entity.data.type;
         final batch = FirebaseFirestore.instance.batch();
-        final int batchLimit = 500;
+        const int batchLimit = 500;
         int operationCount = 0;
 
         if (activityType == 'task') {
@@ -308,15 +417,14 @@ class StudyProgramCurriculumController extends GetxController {
         } else if (activityType == 'whiteboard') {
           final whiteboardDoc = firestoreRefs.whiteboardRef.doc(entity.id);
           batch.delete(whiteboardDoc);
+          operationCount++;
         }
 
-        // Commit batch penghapusan data anak
         if (operationCount > 0) {
           await batch.commit();
         }
       }
 
-      // 3. Update UI Root Nodes
       if (entity.parent != null) {
         entity.parent!.children.removeWhere((e) => e.id == entity.id);
       } else {
@@ -326,14 +434,18 @@ class StudyProgramCurriculumController extends GetxController {
       updateSignal.value++;
       roots.refresh();
 
-      // 4. Hapus Dokumen Utama
       await docRef.delete();
 
       return true;
     } catch (e) {
       debugPrint('Error deleting entity: $e');
       loadEntities();
-      AppSnackbar.error(context, 'Terjadi kesalahan saat menghapus data.');
+      if (context.mounted) {
+        AppSnackbar.error(
+          context,
+          AppHelper.translate('error_deleting_data'),
+        );
+      }
       return false;
     }
   }
@@ -360,7 +472,6 @@ class StudyProgramCurriculumController extends GetxController {
       final settingsController = Get.find<InstitutionSettingController>();
       final apiKey = settingsController.schoolSetting.value?.gptApiKey ?? '';
       if (apiKey.isNotEmpty) {
-        // [UPDATE] Menggunakan .withApiKey
         openAIClient = OpenAIClient.withApiKey(apiKey);
       }
     } catch (e) {
@@ -391,12 +502,19 @@ class StudyProgramCurriculumController extends GetxController {
         document.dispose();
         return true;
       } else {
-        AppSnackbar.error(context, 'Gagal mengunduh silabus (Status: ${response.statusCode})');
+        if (context.mounted) {
+          AppSnackbar.error(
+            context,
+            '${AppHelper.translate('failed_to_download_syllabus')} (${response.statusCode})',
+          );
+        }
         return false;
       }
     } catch (e) {
-      debugPrint("Gagal mengekstrak PDF dari URL: $e");
-      AppSnackbar.error(context, 'Gagal memproses file silabus. Pastikan file valid.');
+      debugPrint('Gagal mengekstrak PDF dari URL: $e');
+      if (context.mounted) {
+        AppSnackbar.error(context, AppHelper.translate('failed_to_read_pdf'));
+      }
       return false;
     } finally {
       isFetchingSyllabus.value = false;
@@ -405,23 +523,29 @@ class StudyProgramCurriculumController extends GetxController {
 
   Future<bool> generateCurriculumWithAi(BuildContext context) async {
     if (openAIClient == null) {
-      AppSnackbar.error(context, 'API Key OpenAI belum dikonfigurasi.');
+      AppSnackbar.error(
+        context,
+        AppHelper.translate('openai_api_key_not_configured'),
+      );
       return false;
     }
 
     if (studyProgram.value == null) {
-      AppSnackbar.error(context, 'Data Program Studi tidak ditemukan.');
+      AppSnackbar.error(
+        context,
+        AppHelper.translate('study_program_data_not_found'),
+      );
       return false;
     }
 
     isGeneratingAi.value = true;
     try {
       if (useSyllabus.value && (studyProgram.value?.syllabusUrl ?? '').isNotEmpty) {
-        aiLoadingMessage.value = "Mengunduh dan mengekstrak file silabus PDF...";
+        aiLoadingMessage.value = AppHelper.translate('analyzing_syllabus_file');
         await extractSyllabusText(context);
       }
 
-      aiLoadingMessage.value = "Menyusun instruksi untuk AI...";
+      aiLoadingMessage.value = AppHelper.translate('drafting_curriculum_outline');
       final sp = studyProgram.value!;
       final spContext =
           '''
@@ -466,14 +590,15 @@ JANGAN isi dengan kalimat basa-basi (seperti "Unit ini membahas..."). Langsung t
 Hasilkan daftar Modul Pembelajaran beserta Unit Pembelajarannya. Pastikan respon Anda adalah JSON valid sesuai dengan skema yang diberikan.
 ''';
 
-      aiLoadingMessage.value = "Menunggu respon dan kerangka dari AI...";
+      aiLoadingMessage.value = AppHelper.translate('generating_instructions');
 
-      // [UPDATE] Pemanggilan Fungsi ke-1
       final completion = await openAIClient!.chat.completions.create(
         ChatCompletionCreateRequest(
           model: gptModel,
           messages: [
-            ChatMessage.system('Anda adalah seorang ahli perancang kurikulum. Kembalikan JSON valid yang mematuhi skema yang diberikan. Format JSON harus ketat.'),
+            ChatMessage.system(
+              'Anda adalah seorang ahli perancang kurikulum. Kembalikan JSON valid yang mematuhi skema yang diberikan. Format JSON harus ketat.',
+            ),
             ChatMessage.user(prompt),
           ],
           responseFormat: ResponseFormat.jsonSchema(
@@ -514,34 +639,43 @@ Hasilkan daftar Modul Pembelajaran beserta Unit Pembelajarannya. Pastikan respon
         ),
       );
 
-      aiLoadingMessage.value = "Menyelesaikan data...";
+      aiLoadingMessage.value = AppHelper.translate('finalizing_data');
       final responseContent = completion.choices.first.message.content;
 
       if (responseContent != null) {
         final data = AppHelper.jsonDecodeHelper(responseContent);
         final List<dynamic> generatedModules = data['modules'] ?? [];
 
-        generatedPreview.assignAll(generatedModules.map((e) => e as Map<String, dynamic>).toList());
+        generatedPreview.assignAll(
+          generatedModules.map((e) => e as Map<String, dynamic>).toList(),
+        );
         return true;
       }
       return false;
     } catch (e) {
       debugPrint('Error generating curriculum AI: $e');
-      AppSnackbar.error(context, 'Gagal menghasilkan kurikulum: $e');
+      if (context.mounted) {
+        AppSnackbar.error(
+          context,
+          '${AppHelper.translate('error_generating_content')}: $e',
+        );
+      }
       return false;
     } finally {
       isGeneratingAi.value = false;
     }
   }
 
-  Future<void> saveGeneratedCurriculum(BuildContext context, {bool isOverride = false}) async {
+  Future<void> saveGeneratedCurriculum(
+    BuildContext context, {
+    bool isOverride = false,
+  }) async {
     if (generatedPreview.isEmpty) return;
 
     try {
       isLoading.value = true;
       final batch = FirebaseFirestore.instance.batch();
 
-      // Jika Override, hapus semua modul & learning unit lama terlebih dahulu
       if (isOverride) {
         final existingModules = await firestoreRefs.learningModuleRef.where('studyProgramId', isEqualTo: studyProgramId).get();
         for (var doc in existingModules.docs) {
@@ -564,7 +698,7 @@ Hasilkan daftar Modul Pembelajaran beserta Unit Pembelajarannya. Pastikan respon
           id: moduleRef.id,
           userId: currentUserId,
           studyProgramId: studyProgramId,
-          title: modData['title'] ?? 'Modul AI',
+          title: modData['title'] ?? AppHelper.translate('module'),
           briefDescription: modData['brief_description'],
           order: currentModuleOrder++,
           assignedClassIds: assignedClasses,
@@ -581,7 +715,7 @@ Hasilkan daftar Modul Pembelajaran beserta Unit Pembelajarannya. Pastikan respon
             userId: currentUserId,
             studyProgramId: studyProgramId,
             moduleId: moduleRef.id,
-            title: unitData['title'] ?? 'Unit AI',
+            title: unitData['title'] ?? AppHelper.translate('learning_unit'),
             briefDescription: unitData['brief_description'],
             order: currentUnitOrder++,
             assignedClassIds: assignedClasses,
@@ -592,11 +726,22 @@ Hasilkan daftar Modul Pembelajaran beserta Unit Pembelajarannya. Pastikan respon
 
       await batch.commit();
       generatedPreview.clear();
-      AppSnackbar.success(context, 'Berhasil disimpan ke kurikulum.');
+      if (context.mounted) {
+        AppSnackbar.success(
+          context,
+          AppHelper.translate('successfully_saved_to_curriculum'),
+        );
+      }
 
       await loadEntities();
+      expandAll();
     } catch (e) {
-      AppSnackbar.error(context, 'Error menyimpan kurikulum: $e');
+      if (context.mounted) {
+        AppSnackbar.error(
+          context,
+          '${AppHelper.translate('failed_to_save_data')}: $e',
+        );
+      }
     } finally {
       isLoading.value = false;
     }
@@ -606,21 +751,29 @@ Hasilkan daftar Modul Pembelajaran beserta Unit Pembelajarannya. Pastikan respon
   // AI GENERATION UNTUK DAFTAR ACTIVITY DI DALAM LEARNING UNIT
   // =====================================================================
 
-  Future<void> generateActivitiesForUnit(CurriculumEntity unitNode, BuildContext context) async {
+  Future<void> generateActivitiesForUnit(
+    CurriculumEntity unitNode,
+    BuildContext context,
+  ) async {
     if (openAIClient == null) {
-      AppSnackbar.error(context, 'API Key OpenAI belum dikonfigurasi.');
+      AppSnackbar.error(
+        context,
+        AppHelper.translate('openai_api_key_not_configured'),
+      );
       return;
     }
 
     final unit = unitNode.data as LearningUnit;
 
-    // Validasi apakah deskripsi unit ada (sebagai konteks AI)
     if (unit.briefDescription == null || unit.briefDescription!.isEmpty) {
-      AppSnackbar.warning(context, 'Learning Unit ini tidak memiliki deskripsi. AI mungkin kekurangan konteks.');
+      AppSnackbar.warning(
+        context,
+        AppHelper.translate('unit_no_description_ai_warning'),
+      );
     }
 
     isGeneratingAi.value = true;
-    aiLoadingMessage.value = "Menganalisis materi unit dan merancang alur aktivitas...";
+    aiLoadingMessage.value = AppHelper.translate('analyzing_topic');
 
     try {
       final language = selectedAiLanguage.value;
@@ -638,7 +791,7 @@ PILIHAN JENIS AKTIVITAS YANG DIIZINKAN HANYA:
 3. "readingMaterial" (Materi bacaan PDF/dokumen referensi)
 4. "youtubeVideo" (Aktivitas untuk menonton video referensi dari YouTube)
 5. "quiz" (Kuis/Ujian untuk menguji pemahaman siswa)
-6. "task" (Tugas/Assignment reguler berba-sis file/teks untuk dikumpulkan siswa)
+6. "task" (Tugas/Assignment reguler berbasis file/teks untuk dikumpulkan siswa)
 7. "slideDeck" (Presentasi slide/PowerPoint interaktif)
 8. "assignmentGrader" (Tugas terstruktur yang dinilai secara otomatis oleh AI dengan rubrik)
 9. "whiteboard" (Papan tulis digital interaktif untuk sesi diskusi/penjelasan konsep secara visual)
@@ -647,12 +800,13 @@ Buatkan alur yang logis dan pedagogis (misalnya: diawali dengan Lesson Plan, lal
 Hasilkan response dalam format JSON yang valid.
 ''';
 
-      // [UPDATE] Pemanggilan Fungsi ke-2
       final completion = await openAIClient!.chat.completions.create(
         ChatCompletionCreateRequest(
           model: gptModel,
           messages: [
-            ChatMessage.system('Anda adalah ahli desain instruksional. Kembalikan JSON dengan struktur array "activities".'),
+            ChatMessage.system(
+              'Anda adalah ahli desain instruksional. Kembalikan JSON dengan struktur array "activities".',
+            ),
             ChatMessage.user(prompt),
           ],
           responseFormat: ResponseFormat.jsonSchema(
@@ -668,7 +822,17 @@ Hasilkan response dalam format JSON yang valid.
                     'properties': {
                       'type': {
                         'type': 'string',
-                        'enum': ['lessonPlan', 'textLesson', 'readingMaterial', 'youtubeVideo', 'quiz', 'task', 'slideDeck', 'assignmentGrader', 'whiteboard'],
+                        'enum': [
+                          'lessonPlan',
+                          'textLesson',
+                          'readingMaterial',
+                          'youtubeVideo',
+                          'quiz',
+                          'task',
+                          'slideDeck',
+                          'assignmentGrader',
+                          'whiteboard',
+                        ],
                       },
                       'title': {'type': 'string'},
                       'brief_description': {'type': 'string'},
@@ -685,7 +849,7 @@ Hasilkan response dalam format JSON yang valid.
         ),
       );
 
-      aiLoadingMessage.value = "Menyimpan aktivitas ke kurikulum...";
+      aiLoadingMessage.value = AppHelper.translate('finalizing_content');
       final responseContent = completion.choices.first.message.content;
 
       if (responseContent != null) {
@@ -693,17 +857,20 @@ Hasilkan response dalam format JSON yang valid.
         final List<dynamic> generatedActivities = data['activities'] ?? [];
 
         if (generatedActivities.isEmpty) {
-          AppSnackbar.warning(context, 'AI tidak mengembalikan aktivitas apapun.');
+          if (context.mounted) {
+            AppSnackbar.warning(
+              context,
+              AppHelper.translate('ai_returned_no_activities'),
+            );
+          }
           return;
         }
 
-        // Simpan langsung ke database menggunakan batch (Append ke urutan terakhir)
         final batch = FirebaseFirestore.instance.batch();
         int currentOrder = unitNode.children.length;
         final currentUserId = studyProgram.value?.userId ?? userController.userData.value?.id ?? '';
 
         for (var act in generatedActivities) {
-          // Parse tipe aktivitas secara dinamis
           ActivityType actType = Activity.activityTypeEnum(act['type']) ?? ActivityType.textLesson;
           final activityRef = firestoreRefs.activityRef.doc();
 
@@ -714,23 +881,21 @@ Hasilkan response dalam format JSON yang valid.
             moduleId: unit.moduleId,
             unitId: unit.id,
             type: actType,
-            title: act['title'] ?? 'Aktivitas AI',
+            title: act['title'] ?? AppHelper.translate('ai_activity'),
             briefDescription: act['brief_description'],
             order: currentOrder++,
-            settingsByClass: {}, // Default settings
+            settingsByClass: {},
             assignedClassIds: unit.assignedClassIds ?? [],
           );
 
-          // Simpan Activity Utama
           batch.set(activityRef, newActivity.toFirebase());
 
-          // KHUSUS WHITEBOARD: Inisialisasi data Realtime Database agar form tidak error saat dibuka nantinya
           if (actType == ActivityType.whiteboard) {
             final whiteboardData = {
               'id': activityRef.id,
               'title': newActivity.title,
               'slides': [
-                {'drawingData': [], 'backgroundUrl': ""},
+                {'drawingData': [], 'backgroundUrl': ''},
               ],
               'adminUserId': currentUserId,
               'currentSlideIndex': 0,
@@ -739,19 +904,35 @@ Hasilkan response dalam format JSON yang valid.
               'lastUpdatedBy': {'userId': currentUserId},
               'accessedBy': [],
             };
-            // Gunakan reference whiteboard dari firestoreRefs
             final databaseRef = firestoreRefs.whiteboardRef.doc(activityRef.id);
             batch.set(databaseRef, whiteboardData);
           }
         }
 
         await batch.commit();
-        AppSnackbar.success(context, 'Berhasil men-generate ${generatedActivities.length} aktivitas baru.');
-        await loadEntities(); // Refresh tampilan Tree
+        expandedNodeIds.add(unitNode.id);
+        if (unitNode.parent != null) {
+          expandedNodeIds.add(unitNode.parent!.id);
+        }
+        if (context.mounted) {
+          AppSnackbar.success(
+            context,
+            AppHelper.translate(
+              'generated_activities_count_success',
+              args: [generatedActivities.length.toString()],
+            ),
+          );
+        }
+        await loadEntities();
       }
     } catch (e) {
       debugPrint('Error generating activities for unit: $e');
-      AppSnackbar.error(context, 'Gagal menghasilkan aktivitas: $e');
+      if (context.mounted) {
+        AppSnackbar.error(
+          context,
+          '${AppHelper.translate('error_generating_content')}: $e',
+        );
+      }
     } finally {
       isGeneratingAi.value = false;
     }

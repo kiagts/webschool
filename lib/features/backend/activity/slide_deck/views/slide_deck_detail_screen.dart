@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,7 +7,6 @@ import 'package:flutter_fullscreen/flutter_fullscreen.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
-import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/activity/slide_deck_item.dart';
 import 'package:skulhub/shared_components/backend/widget/bounding_box_widget.dart';
@@ -29,20 +29,16 @@ class SlideDeckDetailScreen extends StatefulWidget {
 class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with FullScreenListener {
   late final SlideDeckDetailController controller;
 
-  // Controllers
   late PageController _pageController;
   PageController? _fsPageController;
 
-  // Separate TransformationControllers to avoid "Multiple views attached" error
   final TransformationController _zoomController = TransformationController();
   final TransformationController _fsZoomController = TransformationController();
 
-  // Animation Constants
-  static const _kDuration = Duration(milliseconds: 600);
+  static const _kDuration = Duration(milliseconds: 520);
   static const _kCurve = Curves.easeOutQuart;
 
-  // ── Futuristic Soft Palette ───────────────────────────────────────────────
-  final Color _primarySoft = const Color(0xFF7BAAF7);
+  final Color _primarySoft = const Color(0xFF6366F1);
   final Color _roseSoft = const Color(0xFFE56A63);
 
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
@@ -50,13 +46,16 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
   Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
   Color get _borderColor => _isDark ? Colors.white.withOpacity(0.08) : Theme.of(context).dividerColor.withOpacity(0.1);
   Color get _textMain => Theme.of(context).colorScheme.onSurface;
-  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
+  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.55);
 
   @override
   void initState() {
     super.initState();
     FullScreen.addListener(this);
-    controller = Get.put(SlideDeckDetailController(activity: widget.activity), tag: widget.activity.id);
+    controller = Get.put(
+      SlideDeckDetailController(activity: widget.activity),
+      tag: widget.activity.id,
+    );
 
     _pageController = PageController(initialPage: controller.currentSlideIndex.value);
   }
@@ -69,13 +68,15 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
     _fsZoomController.dispose();
     FullScreen.removeListener(this);
     Get.delete<SlideDeckDetailController>(tag: widget.activity.id);
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: SystemUiOverlay.values);
+    SystemChrome.setEnabledSystemUIMode(
+      SystemUiMode.manual,
+      overlays: SystemUiOverlay.values,
+    );
     super.dispose();
   }
 
   @override
   void onFullScreenChanged(bool enabled, SystemUiMode? systemUiMode) {
-    // Apabila user keluar dari fullscreen melalui tombol ESC / System Gesture
     if (!enabled && controller.isFullscreen.value) {
       Navigator.of(context).pop();
     }
@@ -83,14 +84,13 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
 
   void _toggleFullscreen() {
     if (controller.isFullscreen.value) {
-      Navigator.of(context).pop(); // Trigger pop dialog overlay
+      Navigator.of(context).pop();
     } else {
       controller.isFullscreen.value = true;
       FullScreen.setFullScreen(true);
 
       _fsPageController = PageController(initialPage: controller.currentSlideIndex.value);
 
-      // Gunakan Overlay/Dialog agar Widget Tree layar utama tidak hancur (Mencegah RenderBox Exception)
       Navigator.of(context)
           .push(
             PageRouteBuilder(
@@ -104,13 +104,11 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
             ),
           )
           .then((_) {
-            // Callback ketika dialog fullscreen ditutup
             controller.isFullscreen.value = false;
             FullScreen.setFullScreen(false);
             _fsPageController?.dispose();
             _fsPageController = null;
 
-            // Sinkronisasi posisi slide di layar utama
             if (_pageController.hasClients) {
               _pageController.jumpToPage(controller.currentSlideIndex.value);
             }
@@ -121,39 +119,27 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
   void _resetZoom() {
     final activeZoomController = controller.isFullscreen.value ? _fsZoomController : _zoomController;
     if (activeZoomController.value != Matrix4.identity()) {
-      final animation =
-          Matrix4Tween(
-            begin: activeZoomController.value,
-            end: Matrix4.identity(),
-          ).animate(
-            CurvedAnimation(
-              parent: AnimationController(
-                vsync: Navigator.of(context),
-                duration: const Duration(milliseconds: 200),
-              )..forward(),
-              curve: Curves.easeOut,
-            ),
-          );
-
-      animation.addListener(() {
-        activeZoomController.value = animation.value;
-      });
+      activeZoomController.value = Matrix4.identity();
     }
   }
 
-  void _previousSlide() {
+  void _jumpToSlide(int index) {
+    final total = (controller.activity.aiSlides ?? []).length;
+    if (index < 0 || index >= total) return;
     _resetZoom();
+    controller.currentSlideIndex.value = index;
+    _animateActiveController();
+  }
+
+  void _previousSlide() {
     if (controller.currentSlideIndex.value > 0) {
-      controller.currentSlideIndex.value--;
-      _animateActiveController();
+      _jumpToSlide(controller.currentSlideIndex.value - 1);
     }
   }
 
   void _nextSlide() {
-    _resetZoom();
     if (controller.currentSlideIndex.value < ((controller.activity.aiSlides ?? []).length - 1)) {
-      controller.currentSlideIndex.value++;
-      _animateActiveController();
+      _jumpToSlide(controller.currentSlideIndex.value + 1);
     }
   }
 
@@ -173,30 +159,9 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
     final isDesktop = ResponsiveBuilder.isDesktop(context);
     final hasSlides = controller.activity.aiSlides != null && controller.activity.aiSlides!.isNotEmpty;
 
-    // ── STANDARD MODE (Futuristic Master Card) ───────────────────────────
-    // Scaffold utama yang tidak pernah unmount
     return Scaffold(
-      backgroundColor: isDesktop ? _scaffoldBg : _cardBg,
-      appBar: AppBar(
-        backgroundColor: isDesktop ? Colors.transparent : _cardBg,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        iconTheme: IconThemeData(color: _textMain),
-        centerTitle: true,
-        leading: IconButton(
-          onPressed: () => AppRoutes.goBack(context: context),
-          icon: const Icon(Remix.arrow_left_s_line, size: 22),
-        ),
-        title: Text(
-          "SLIDE DECK",
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: _textSub,
-            letterSpacing: 1.5,
-          ),
-        ),
-      ),
+      backgroundColor: _scaffoldBg,
+      // No AppBar or Back Button — handled seamlessly by ActivityDetailWrapper
       body: Obx(() {
         if (controller.firstLoading.value) {
           return const Center(child: LoadingAnimationWidget());
@@ -205,15 +170,23 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
         return Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1000),
+            constraints: const BoxConstraints(maxWidth: 960),
             child: CustomScrollView(
               physics: const BouncingScrollPhysics(),
               slivers: [
                 SliverToBoxAdapter(
                   child: Padding(
-                    // Padding wrapper luar: Edge-to-edge (0) untuk mobile, margin untuk desktop
-                    padding: EdgeInsets.fromLTRB(isDesktop ? 32 : 0, isDesktop ? 16 : 0, isDesktop ? 32 : 0, 60),
-                    child: _buildFuturisticMasterCard(context, hasSlides, isDesktop),
+                    padding: EdgeInsets.fromLTRB(
+                      isDesktop ? 24 : 0,
+                      isDesktop ? 16 : 0,
+                      isDesktop ? 24 : 0,
+                      90,
+                    ),
+                    child: _buildFuturisticMasterCard(
+                      context,
+                      hasSlides,
+                      isDesktop,
+                    ),
                   ),
                 ),
               ],
@@ -224,7 +197,6 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
     );
   }
 
-  // ── FULLSCREEN MODE OVERLAY ──────────────────────────────────────────────
   Widget _buildFullscreenMode(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
@@ -240,7 +212,6 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
               ),
             ),
           ),
-          // Floating Controls
           Positioned(
             bottom: 40,
             left: 0,
@@ -249,15 +220,19 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                 decoration: BoxDecoration(
-                  color: Colors.black.withOpacity(0.7),
+                  color: Colors.black.withOpacity(0.75),
                   borderRadius: BorderRadius.circular(30),
-                  border: Border.all(color: Colors.white.withOpacity(0.1)),
+                  border: Border.all(color: Colors.white.withOpacity(0.12)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      icon: const Icon(Remix.arrow_left_s_line, color: Colors.white, size: 20),
+                      icon: const Icon(
+                        Remix.arrow_left_s_line,
+                        color: Colors.white,
+                        size: 20,
+                      ),
                       onPressed: _previousSlide,
                       constraints: const BoxConstraints(),
                       padding: EdgeInsets.zero,
@@ -277,7 +252,11 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Remix.arrow_right_s_line, color: Colors.white, size: 20),
+                      icon: const Icon(
+                        Remix.arrow_right_s_line,
+                        color: Colors.white,
+                        size: 20,
+                      ),
                       onPressed: _nextSlide,
                       constraints: const BoxConstraints(),
                       padding: EdgeInsets.zero,
@@ -287,7 +266,6 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
               ),
             ),
           ),
-          // Close Fullscreen
           Positioned(
             top: 40,
             right: 20,
@@ -296,11 +274,15 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
               icon: Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: Colors.black.withOpacity(0.4),
+                  color: Colors.black.withOpacity(0.45),
                   shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white.withOpacity(0.1)),
+                  border: Border.all(color: Colors.white.withOpacity(0.12)),
                 ),
-                child: const Icon(Remix.close_line, color: Colors.white, size: 18),
+                child: const Icon(
+                  Remix.close_line,
+                  color: Colors.white,
+                  size: 18,
+                ),
               ),
             ),
           ),
@@ -309,48 +291,39 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
     );
   }
 
-  // ── THE FUTURISTIC MASTER CARD ───────────────────────────────────────────
-  Widget _buildFuturisticMasterCard(BuildContext context, bool hasSlides, bool isDesktop) {
+  Widget _buildFuturisticMasterCard(
+    BuildContext context,
+    bool hasSlides,
+    bool isDesktop,
+  ) {
     return Container(
       decoration: BoxDecoration(
         color: _cardBg,
-        // Card edge-to-edge tanpa border radius & border di mobile
-        borderRadius: isDesktop ? BorderRadius.circular(28) : BorderRadius.zero,
-        border: isDesktop ? Border.all(color: _borderColor, width: 1.2) : null,
-        boxShadow: [
-          if (isDesktop && !_isDark)
-            BoxShadow(
-              color: _primarySoft.withOpacity(0.08),
-              blurRadius: 40,
-              spreadRadius: 0,
-              offset: const Offset(0, 15),
-            ),
-        ],
+        borderRadius: isDesktop ? BorderRadius.circular(24) : BorderRadius.zero,
+        border: Border.all(color: _borderColor, width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 1. Edge-to-Edge Slide Container (Top Corners Rounded only on Desktop)
           _buildStandardSlideContainer(context, hasSlides, isDesktop),
-
-          // 2. Seamless Controls
           if (hasSlides) _buildFuturisticControls(isDesktop),
-
-          // 3. Info Section
           _buildFuturisticInfoSection(isDesktop),
         ],
       ),
     );
   }
 
-  Widget _buildStandardSlideContainer(BuildContext context, bool hasSlides, bool isDesktop) {
+  Widget _buildStandardSlideContainer(
+    BuildContext context,
+    bool hasSlides,
+    bool isDesktop,
+  ) {
     return AspectRatio(
       aspectRatio: 16 / 9,
       child: Container(
         decoration: BoxDecoration(
           color: Colors.black,
-          // Me-round sudut atas hanya di mode desktop
-          borderRadius: isDesktop ? const BorderRadius.vertical(top: Radius.circular(27)) : BorderRadius.zero,
+          borderRadius: isDesktop ? const BorderRadius.vertical(top: Radius.circular(24)) : BorderRadius.zero,
         ),
         clipBehavior: Clip.antiAlias,
         child: hasSlides
@@ -362,20 +335,24 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
                     pageController: _pageController,
                   ),
                   Positioned(
-                    top: 16,
-                    right: 16,
+                    top: 14,
+                    right: 14,
                     child: Material(
-                      color: Colors.black.withOpacity(0.4),
+                      color: Colors.black.withOpacity(0.45),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
-                        side: BorderSide(color: Colors.white.withOpacity(0.1)),
+                        side: BorderSide(color: Colors.white.withOpacity(0.12)),
                       ),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
                         onTap: _toggleFullscreen,
                         child: Padding(
-                          padding: const EdgeInsets.all(10.0),
-                          child: Icon(Remix.fullscreen_line, color: Colors.white.withOpacity(0.9), size: 18),
+                          padding: const EdgeInsets.all(9.0),
+                          child: Icon(
+                            Remix.fullscreen_line,
+                            color: Colors.white.withOpacity(0.92),
+                            size: 18,
+                          ),
                         ),
                       ),
                     ),
@@ -384,8 +361,11 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
               )
             : Center(
                 child: Text(
-                  'No slides available',
-                  style: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 13),
+                  AppHelper.translate('no_slides_available'),
+                  style: TextStyle(
+                    color: Colors.white.withOpacity(0.55),
+                    fontSize: 13,
+                  ),
                 ),
               ),
       ),
@@ -395,114 +375,145 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
   Widget _buildFuturisticControls(bool isDesktop) {
     final slidesCount = controller.activity.aiSlides!.length;
 
-    return Padding(
-      // Padding spesifik: 16 untuk mobile, 24 untuk desktop
-      padding: EdgeInsets.fromLTRB(isDesktop ? 24 : 16, 24, isDesktop ? 24 : 16, 8),
-      child: Column(
-        children: [
-          // Segmented LED Progress Bar
-          Row(
-            children: [
-              for (int i = 0; i < slidesCount; i++)
-                Expanded(
+    return GestureDetector(
+      onHorizontalDragEnd: (details) {
+        final vx = details.primaryVelocity ?? 0;
+        if (vx < -180) {
+          _nextSlide();
+        } else if (vx > 180) {
+          _previousSlide();
+        }
+      },
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          isDesktop ? 24 : 16,
+          18,
+          isDesktop ? 24 : 16,
+          8,
+        ),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                for (int i = 0; i < slidesCount; i++)
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => _jumpToSlide(i),
+                      behavior: HitTestBehavior.opaque,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Obx(
+                          () => AnimatedContainer(
+                            duration: const Duration(milliseconds: 280),
+                            margin: EdgeInsets.only(
+                              right: i < slidesCount - 1 ? 5 : 0,
+                            ),
+                            height: controller.currentSlideIndex.value == i ? 5 : 4,
+                            decoration: BoxDecoration(
+                              color: controller.currentSlideIndex.value == i ? _roseSoft : (controller.currentSlideIndex.value > i ? _roseSoft.withOpacity(0.35) : _borderColor),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                InkWell(
+                  onTap: _previousSlide,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: _scaffoldBg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: _borderColor),
+                    ),
+                    child: Icon(
+                      Remix.arrow_left_s_line,
+                      color: _textMain,
+                      size: 20,
+                    ),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: _primarySoft.withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: _primarySoft.withOpacity(0.2)),
+                  ),
                   child: Obx(
-                    () => AnimatedContainer(
-                      duration: const Duration(milliseconds: 300),
-                      margin: EdgeInsets.only(right: i < slidesCount - 1 ? 6 : 0),
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: controller.currentSlideIndex.value == i ? _roseSoft : (controller.currentSlideIndex.value > i ? _roseSoft.withOpacity(0.3) : _borderColor),
-                        borderRadius: BorderRadius.circular(4),
-                        boxShadow: controller.currentSlideIndex.value == i ? [BoxShadow(color: _roseSoft.withOpacity(0.5), blurRadius: 6)] : [],
+                    () => Text(
+                      '${AppHelper.translate("slide_label").toUpperCase()} ${controller.currentSlideIndex.value + 1} ${AppHelper.translate("of_label").toUpperCase()} $slidesCount',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: _primarySoft,
+                        letterSpacing: 1,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ),
                 ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          // Clean Navigation
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              InkWell(
-                onTap: _previousSlide,
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: _scaffoldBg,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: _borderColor),
-                  ),
-                  child: Icon(Remix.arrow_left_s_line, color: _textMain, size: 20),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                decoration: BoxDecoration(
-                  color: _primarySoft.withOpacity(0.08),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Obx(
-                  () => Text(
-                    'SLIDE ${controller.currentSlideIndex.value + 1} OF $slidesCount',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: _primarySoft,
-                      letterSpacing: 1,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                InkWell(
+                  onTap: _nextSlide,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: _scaffoldBg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: _borderColor),
+                    ),
+                    child: Icon(
+                      Remix.arrow_right_s_line,
+                      color: _textMain,
+                      size: 20,
                     ),
                   ),
                 ),
-              ),
-              InkWell(
-                onTap: _nextSlide,
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: _scaffoldBg,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: _borderColor),
-                  ),
-                  child: Icon(Remix.arrow_right_s_line, color: _textMain, size: 20),
-                ),
-              ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildFuturisticInfoSection(bool isDesktop) {
+    final hasDesc = controller.activity.briefDescription != null && controller.activity.briefDescription!.trim().isNotEmpty;
+
     return Padding(
-      // Padding spesifik: 16 untuk mobile, 24 untuk desktop
       padding: EdgeInsets.all(isDesktop ? 24 : 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Divider(height: 1, color: _borderColor),
-          const SizedBox(height: 24),
+          const SizedBox(height: 18),
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(9),
                 decoration: BoxDecoration(
                   color: _roseSoft.withOpacity(0.1),
                   borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: _roseSoft.withOpacity(0.2)),
                 ),
-                child: Icon(Remix.slideshow_line, color: _roseSoft, size: 16),
+                child: Icon(Remix.slideshow_line, color: _roseSoft, size: 18),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   controller.activity.title,
                   style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
+                    fontSize: isDesktop ? 20 : 17,
+                    fontWeight: FontWeight.w800,
                     color: _textMain,
                     letterSpacing: -0.3,
                   ),
@@ -510,9 +521,9 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           Text(
-            controller.activity.briefDescription ?? 'No description available.',
+            hasDesc ? controller.activity.briefDescription!.trim() : AppHelper.translate('no_description_available'),
             style: TextStyle(
               fontSize: 13,
               height: 1.6,
@@ -524,14 +535,20 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
     );
   }
 
-  // --- SMOOTH FLIP LOGIC ---
-  Widget _buildSmoothFlipView(BuildContext context, {required bool isFullscreen, required PageController pageController}) {
+  Widget _buildSmoothFlipView(
+    BuildContext context, {
+    required bool isFullscreen,
+    required PageController pageController,
+  }) {
     final bgColor = isFullscreen ? Colors.grey[900] : _cardBg;
 
     return PageView.builder(
       controller: pageController,
       itemCount: controller.activity.aiSlides!.length,
-      physics: const NeverScrollableScrollPhysics(),
+      onPageChanged: (idx) {
+        controller.currentSlideIndex.value = idx;
+      },
+      physics: const BouncingScrollPhysics(),
       itemBuilder: (context, index) {
         return AnimatedBuilder(
           animation: pageController,
@@ -562,7 +579,11 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
     );
   }
 
-  Widget _buildInteractiveSlide(int index, Color? bgColor, bool isFullscreen) {
+  Widget _buildInteractiveSlide(
+    int index,
+    Color? bgColor,
+    bool isFullscreen,
+  ) {
     if (index < 0 || index >= (controller.activity.aiSlides?.length ?? 0)) {
       return const SizedBox();
     }
@@ -570,7 +591,9 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
     final slide = controller.activity.aiSlides![index];
 
     return Obx(() {
-      final theme = controller.themes.firstWhereOrNull((t) => t.id == controller.activity.slideDeckTheme);
+      final theme = controller.themes.firstWhereOrNull(
+        (t) => t.id == controller.activity.slideDeckTheme,
+      );
       final activeZoomController = isFullscreen ? _fsZoomController : _zoomController;
 
       return InteractiveViewer(
@@ -628,7 +651,6 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
     );
   }
 
-  // --- Content Components ---
   Widget _buildSlideContent(SlideItem slide, int index) {
     final hasImage = slide.image != null && slide.image!.isNotEmpty;
 
@@ -649,7 +671,11 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
           );
           return Text(
             slide.title,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: fontSize, fontWeight: FontWeight.bold, color: Colors.black87),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              fontSize: fontSize,
+              fontWeight: FontWeight.bold,
+              color: Colors.black87,
+            ),
           );
         },
       ),
@@ -676,10 +702,24 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
-              p: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: fontSize, color: Colors.black87),
-              listBullet: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: fontSize, color: Colors.black87),
-              strong: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: fontSize, fontWeight: FontWeight.w700, color: Colors.black87),
-              em: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: fontSize, fontStyle: FontStyle.italic, color: Colors.black87),
+              p: Theme.of(context).textTheme.bodySmall?.copyWith(
+                fontSize: fontSize,
+                color: Colors.black87,
+              ),
+              listBullet: Theme.of(context).textTheme.bodySmall?.copyWith(
+                fontSize: fontSize,
+                color: Colors.black87,
+              ),
+              strong: Theme.of(context).textTheme.bodySmall?.copyWith(
+                fontSize: fontSize,
+                fontWeight: FontWeight.w700,
+                color: Colors.black87,
+              ),
+              em: Theme.of(context).textTheme.bodySmall?.copyWith(
+                fontSize: fontSize,
+                fontStyle: FontStyle.italic,
+                color: Colors.black87,
+              ),
             ),
           );
         },
@@ -704,17 +744,47 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
     return Stack(
       children: [
         descriptionWidget(
-          position: slide.descriptionOffset != null ? Offset(slide.descriptionOffset!['x'] ?? 80, slide.descriptionOffset!['y'] ?? 220) : null,
-          size: slide.descriptionSize != null ? Size(slide.descriptionSize!['width'] ?? 660, slide.descriptionSize!['height'] ?? 440) : null,
+          position: slide.descriptionOffset != null
+              ? Offset(
+                  slide.descriptionOffset!['x'] ?? 80,
+                  slide.descriptionOffset!['y'] ?? 220,
+                )
+              : null,
+          size: slide.descriptionSize != null
+              ? Size(
+                  slide.descriptionSize!['width'] ?? 660,
+                  slide.descriptionSize!['height'] ?? 440,
+                )
+              : null,
         ),
         titleWidget(
-          position: slide.titleOffset != null ? Offset(slide.titleOffset!['x'] ?? 80, slide.titleOffset!['y'] ?? 80) : null,
-          size: slide.titleSize != null ? Size(slide.titleSize!['width'] ?? 1120, slide.titleSize!['height'] ?? 100) : null,
+          position: slide.titleOffset != null
+              ? Offset(
+                  slide.titleOffset!['x'] ?? 80,
+                  slide.titleOffset!['y'] ?? 80,
+                )
+              : null,
+          size: slide.titleSize != null
+              ? Size(
+                  slide.titleSize!['width'] ?? 1120,
+                  slide.titleSize!['height'] ?? 100,
+                )
+              : null,
         ),
         if (hasImage)
           imageWidget(
-            position: slide.imageOffset != null ? Offset(slide.imageOffset!['x'] ?? 800, slide.imageOffset!['y'] ?? 220) : null,
-            size: slide.imageSize != null ? Size(slide.imageSize!['width'] ?? 400, slide.imageSize!['height'] ?? 440) : null,
+            position: slide.imageOffset != null
+                ? Offset(
+                    slide.imageOffset!['x'] ?? 800,
+                    slide.imageOffset!['y'] ?? 220,
+                  )
+                : null,
+            size: slide.imageSize != null
+                ? Size(
+                    slide.imageSize!['width'] ?? 400,
+                    slide.imageSize!['height'] ?? 440,
+                  )
+                : null,
           )!,
       ],
     );

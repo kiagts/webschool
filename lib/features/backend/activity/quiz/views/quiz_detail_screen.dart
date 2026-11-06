@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
@@ -37,11 +36,11 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
   late final QuizDetailController controller;
 
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
-  Color get _scaffoldBg => _isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
-  Color get _cardBg => _isDark ? const Color(0xFF1E293B) : Colors.white;
-  Color get _borderColor => _isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
-  Color get _textMain => _isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
-  Color get _textSub => _isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+  Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
+  Color get _cardBg => Theme.of(context).cardColor;
+  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.08) : Theme.of(context).dividerColor.withOpacity(0.1);
+  Color get _textMain => Theme.of(context).colorScheme.onSurface;
+  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.55);
 
   Color get _indigo => const Color(0xFF6366F1);
   Color get _emerald => const Color(0xFF10B981);
@@ -81,54 +80,70 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final isDesktop = ResponsiveBuilder.isDesktop(context);
+    final double hPadding = isDesktop ? 32.0 : 18.0;
 
     return Scaffold(
       backgroundColor: _scaffoldBg,
-      appBar: _buildMinimalAppBar(),
+      // No AppBar or Back Button — handled seamlessly by ActivityDetailWrapper
       body: Obx(() {
         if (controller.isFetchingQuizResults.value && controller.quizResults.isEmpty) {
           return const Center(child: LoadingAnimationWidget());
         }
 
-        return Center(
+        return Align(
+          alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1000),
-            child: CustomScrollView(
-              physics: const BouncingScrollPhysics(),
-              slivers: [
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
-                  sliver: SliverList(
-                    delegate: SliverChildListDelegate([
-                      // 1. Quiz Overview, Schedule & Spec Strip Card
-                      _buildQuizOverviewCard(isDesktop),
-                      const SizedBox(height: 14),
-
-                      // 2. Clean, Spacious Modern Graph Card
-                      if (controller.isStudent) _buildStudentPerformanceGraphCard() else if (controller.isTeacherOrAdmin) _buildTeacherClassSnapshotGraphCard(),
-
-                      // 3. Quiz Instructions (if present)
-                      if (widget.activity.quizInstruction != null && widget.activity.quizInstruction!.trim().isNotEmpty) ...[
-                        const SizedBox(height: 14),
-                        _buildInstructionsCard(),
-                      ],
-
-                      const SizedBox(height: 18),
-
-                      // 4. Primary Action Button & Attempt History
-                      if (controller.isStudent) ...[
-                        _buildStudentPrimaryAction(),
-                        if (controller.quizResults.isNotEmpty) ...[
-                          const SizedBox(height: 22),
-                          _buildStudentAttemptHistoryList(),
-                        ],
-                      ] else if (controller.isTeacherOrAdmin) ...[
-                        _buildTeacherManageButton(),
-                      ],
-                    ]),
-                  ),
+            constraints: const BoxConstraints(maxWidth: 960),
+            child: Container(
+              height: double.infinity,
+              margin: EdgeInsets.fromLTRB(
+                isDesktop ? 24 : 0,
+                isDesktop ? 16 : 0,
+                isDesktop ? 24 : 0,
+                0,
+              ),
+              decoration: BoxDecoration(
+                color: _cardBg,
+                borderRadius: isDesktop ? const BorderRadius.vertical(top: Radius.circular(24)) : BorderRadius.zero,
+                border: Border.all(color: _borderColor, width: 1),
+              ),
+              child: ClipRRect(
+                borderRadius: isDesktop ? const BorderRadius.vertical(top: Radius.circular(24)) : BorderRadius.zero,
+                child: CustomScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  slivers: [
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(
+                        hPadding,
+                        20,
+                        hPadding,
+                        90,
+                      ),
+                      sliver: SliverList(
+                        delegate: SliverChildListDelegate([
+                          _buildQuizOverviewCard(isDesktop),
+                          const SizedBox(height: 14),
+                          if (controller.isStudent) _buildStudentPerformanceGraphCard() else if (controller.isTeacherOrAdmin) _buildTeacherClassSnapshotGraphCard(),
+                          if (widget.activity.quizInstruction != null && widget.activity.quizInstruction!.trim().isNotEmpty) ...[
+                            const SizedBox(height: 14),
+                            _buildInstructionsCard(),
+                          ],
+                          const SizedBox(height: 18),
+                          if (controller.isStudent) ...[
+                            _buildStudentPrimaryAction(),
+                            if (controller.quizResults.isNotEmpty) ...[
+                              const SizedBox(height: 22),
+                              _buildStudentAttemptHistoryList(),
+                            ],
+                          ] else if (controller.isTeacherOrAdmin) ...[
+                            _buildTeacherManageButton(),
+                          ],
+                        ]),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         );
@@ -136,74 +151,6 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
     );
   }
 
-  // ── 1. MINIMALIST APP BAR ─────────────────────────────────────────────────
-  PreferredSizeWidget _buildMinimalAppBar() {
-    String scheduleLabel = 'Terjadwal';
-    Color scheduleColor = _slate;
-
-    if (controller.isScheduleActive) {
-      scheduleLabel = 'Berlangsung';
-      scheduleColor = _emerald;
-    } else if (controller.isScheduleUpcoming) {
-      scheduleLabel = 'Belum Mulai';
-      scheduleColor = _amber;
-    } else if (controller.isScheduleEnded) {
-      scheduleLabel = 'Berakhir';
-      scheduleColor = _rose;
-    }
-
-    return AppBar(
-      backgroundColor: _cardBg,
-      elevation: 0,
-      surfaceTintColor: Colors.transparent,
-      leading: IconButton(
-        onPressed: () => context.pop(),
-        icon: Icon(Remix.arrow_left_line, color: _textMain, size: 20),
-      ),
-      titleSpacing: 0,
-      title: Text(
-        AppHelper.translate('quiz_activity').toTitleCase(),
-        style: TextStyle(
-          color: _textMain,
-          fontWeight: FontWeight.w600,
-          fontSize: 15,
-        ),
-      ),
-      actions: [
-        Padding(
-          padding: const EdgeInsets.only(right: 16),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 7,
-                height: 7,
-                decoration: BoxDecoration(
-                  color: scheduleColor,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                scheduleLabel,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                  color: scheduleColor,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-      bottom: PreferredSize(
-        preferredSize: const Size.fromHeight(1),
-        child: Container(height: 1, color: _borderColor),
-      ),
-    );
-  }
-
-  // ── 2. QUIZ OVERVIEW, TIMELINE & SPEC STRIP CARD ──────────────────────────
   Widget _buildQuizOverviewCard(bool isDesktop) {
     final startTs = widget.activity.classSchedules?[widget.classroomId]?['startTime'] as Timestamp?;
     final endTs = widget.activity.classSchedules?[widget.classroomId]?['endTime'] as Timestamp?;
@@ -214,23 +161,106 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
     final maxAttempts = widget.activity.quizNumberOfAttempt ?? 1;
     final isRandom = widget.activity.quizRandomQuestion ?? false;
 
+    String scheduleLabel = AppHelper.translate('scheduled');
+    Color scheduleColor = _slate;
+
+    if (controller.isScheduleActive) {
+      scheduleLabel = AppHelper.translate('ongoing');
+      scheduleColor = _emerald;
+    } else if (controller.isScheduleUpcoming) {
+      scheduleLabel = AppHelper.translate('upcoming');
+      scheduleColor = _amber;
+    } else if (controller.isScheduleEnded) {
+      scheduleLabel = AppHelper.translate('ended');
+      scheduleColor = _rose;
+    }
+
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: _cardBg,
-        borderRadius: BorderRadius.circular(14),
+        color: _isDark ? const Color(0xFF1E293B) : _scaffoldBg,
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: _borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Top Status & Random Question Badges
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 9,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: scheduleColor.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: scheduleColor.withOpacity(0.3)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: scheduleColor,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      scheduleLabel,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: scheduleColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (isRandom)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _cardBg,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: _borderColor),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Remix.shuffle_line, size: 11, color: _textSub),
+                      const SizedBox(width: 4),
+                      Text(
+                        AppHelper.translate('random_questions'),
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: _textSub,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
                 padding: const EdgeInsets.all(9),
                 decoration: BoxDecoration(
-                  color: _indigo.withOpacity(0.1),
+                  color: _indigo.withOpacity(0.12),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(Remix.questionnaire_line, size: 18, color: _indigo),
@@ -243,8 +273,8 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                     Text(
                       widget.activity.title,
                       style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
+                        fontSize: isDesktop ? 18 : 16,
+                        fontWeight: FontWeight.w800,
                         color: _textMain,
                         height: 1.25,
                       ),
@@ -263,43 +293,11 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                   ],
                 ),
               ),
-              if (isRandom) ...[
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _scaffoldBg,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: _borderColor),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Remix.shuffle_line, size: 11, color: _textSub),
-                      const SizedBox(width: 4),
-                      Text(
-                        'Soal Acak',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          color: _textSub,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
             ],
           ),
-
           const SizedBox(height: 16),
           Divider(height: 1, color: _borderColor),
           const SizedBox(height: 14),
-
-          // Schedule Row (Start & End Time)
           Row(
             children: [
               Expanded(
@@ -326,14 +324,11 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
               ),
             ],
           ),
-
           const SizedBox(height: 14),
-
-          // 4-Column Equal-Width Spec Strip
           Container(
             padding: const EdgeInsets.symmetric(vertical: 10),
             decoration: BoxDecoration(
-              color: _scaffoldBg,
+              color: _cardBg,
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: _borderColor),
             ),
@@ -341,23 +336,23 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
               children: [
                 Expanded(
                   child: _buildSpecCol(
-                    'Durasi',
-                    '$durationMins mnt',
+                    AppHelper.translate('duration'),
+                    '$durationMins ${AppHelper.translate("min_short")}',
                     Remix.timer_line,
                   ),
                 ),
                 Container(width: 1, height: 26, color: _borderColor),
                 Expanded(
                   child: _buildSpecCol(
-                    'Soal',
-                    '$questionCount butir',
+                    AppHelper.translate('questions'),
+                    '$questionCount ${AppHelper.translate("items_short")}',
                     Remix.file_list_3_line,
                   ),
                 ),
                 Container(width: 1, height: 26, color: _borderColor),
                 Expanded(
                   child: _buildSpecCol(
-                    'KKM',
+                    AppHelper.translate('passing_grade_short'),
                     '$passingGrade%',
                     Remix.award_line,
                   ),
@@ -365,7 +360,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                 Container(width: 1, height: 26, color: _borderColor),
                 Expanded(
                   child: _buildSpecCol(
-                    'Kesempatan',
+                    AppHelper.translate('attempts'),
                     '${maxAttempts}x',
                     Remix.refresh_line,
                   ),
@@ -429,12 +424,16 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
           children: [
             Icon(icon, size: 12, color: _indigo),
             const SizedBox(width: 4),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: _textMain,
+            Flexible(
+              child: Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: _textMain,
+                ),
               ),
             ),
           ],
@@ -442,13 +441,14 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
         const SizedBox(height: 2),
         Text(
           label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(fontSize: 10, color: _textSub),
         ),
       ],
     );
   }
 
-  // ── 3A. STUDENT PERSONAL PERFORMANCE GRAPH CARD (CLEAN & SPACIOUS) ────────
   Widget _buildStudentPerformanceGraphCard() {
     final results = controller.quizResults;
     final maxAttempts = math.max(1, widget.activity.quizNumberOfAttempt ?? 1);
@@ -477,21 +477,20 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: _cardBg,
-        borderRadius: BorderRadius.circular(14),
+        color: _isDark ? const Color(0xFF1E293B) : _scaffoldBg,
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: _borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Overflow-safe Header Row
           Row(
             children: [
               Icon(Remix.bar_chart_box_line, size: 16, color: _indigo),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Capaian & Progres Anda',
+                  AppHelper.translate('your_achievement_and_progress'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -509,7 +508,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
-                  '$usedAttempts/$maxAttempts Attempt',
+                  '$usedAttempts/$maxAttempts ${AppHelper.translate("attempts")}',
                   style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w600,
@@ -520,10 +519,8 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
             ],
           ),
           const SizedBox(height: 16),
-
           Row(
             children: [
-              // Spacious Radial Score Donut (80x80)
               SizedBox(
                 width: 80,
                 height: 80,
@@ -552,7 +549,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Terbaik',
+                          AppHelper.translate('best_score'),
                           style: TextStyle(fontSize: 9, color: _textSub),
                         ),
                       ],
@@ -561,15 +558,13 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                 ),
               ),
               const SizedBox(width: 18),
-
-              // Attempt Trend Bars or Readiness Info
               Expanded(
                 child: results.isEmpty
                     ? Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Belum Ada Riwayat Pengerjaan',
+                            AppHelper.translate('no_attempt_history_yet'),
                             style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
@@ -578,7 +573,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Anda memiliki $maxAttempts kesempatan mengerjakan. Pastikan koneksi stabil sebelum memulai.',
+                            '${AppHelper.translate("you_have_attempts_hint")} (${maxAttempts}x).',
                             style: TextStyle(
                               fontSize: 11,
                               color: _textSub,
@@ -601,7 +596,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
 
                             final Color barColor = isPending ? _blue : (!isVal ? _amber : ((r.passingStatus == QuizResultPassingStatus.passed) ? _emerald : _rose));
 
-                            final String rightText = isPending ? '$ansQ/$totalQ' : (isVal ? '${(r.markPercentage ?? 0).toStringAsFixed(0)}%' : 'Validasi');
+                            final String rightText = isPending ? '$ansQ/$totalQ' : (isVal ? '${(r.markPercentage ?? 0).toStringAsFixed(0)}%' : AppHelper.translate('reviewing'));
 
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 7),
@@ -633,10 +628,12 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                                   ),
                                   const SizedBox(width: 8),
                                   SizedBox(
-                                    width: 48,
+                                    width: 56,
                                     child: Text(
                                       rightText,
                                       textAlign: TextAlign.right,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w600,
@@ -652,7 +649,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                             Padding(
                               padding: const EdgeInsets.only(top: 2),
                               child: Text(
-                                'Rata-rata skor: ${avgScore.toStringAsFixed(1)}%',
+                                '${AppHelper.translate("average_score")}: ${avgScore.toStringAsFixed(1)}%',
                                 style: TextStyle(
                                   fontSize: 10.5,
                                   color: _textSub,
@@ -669,7 +666,6 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
     );
   }
 
-  // ── 3B. TEACHER / ADMIN LIVE CLASS SNAPSHOT GRAPH CARD (MODERN & CLEAN) ──
   Widget _buildTeacherClassSnapshotGraphCard() {
     final results = controller.quizResults;
     final totalAttempts = results.length;
@@ -706,21 +702,20 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: _cardBg,
-        borderRadius: BorderRadius.circular(14),
+        color: _isDark ? const Color(0xFF1E293B) : _scaffoldBg,
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: _borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 1. Clean Overflow-Proof Header Row
           Row(
             children: [
               Icon(Remix.donut_chart_line, size: 16, color: _indigo),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Partisipasi & Capaian Kelas',
+                  AppHelper.translate('class_participation_and_achievement'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -738,7 +733,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
-                  '$uniqueStudents Siswa',
+                  '$uniqueStudents ${AppHelper.translate("students")}',
                   style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w600,
@@ -748,10 +743,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
               ),
             ],
           ),
-
           const SizedBox(height: 18),
-
-          // 2. Spacious Radial Donut Ring + Segmented Progress Overview
           Row(
             children: [
               SizedBox(
@@ -782,7 +774,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Rata-rata',
+                          AppHelper.translate('average_short'),
                           style: TextStyle(
                             fontSize: 9,
                             color: _textSub,
@@ -803,7 +795,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                       children: [
                         Flexible(
                           child: Text(
-                            'Kelulusan ${passRate.toStringAsFixed(0)}%',
+                            '${AppHelper.translate("pass_rate")} ${passRate.toStringAsFixed(0)}%',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -814,7 +806,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                           ),
                         ),
                         Text(
-                          '$totalAttempts Attempt',
+                          '$totalAttempts ${AppHelper.translate("attempts")}',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w500,
@@ -824,7 +816,6 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    // Modern Segmented Bar
                     ClipRRect(
                       borderRadius: BorderRadius.circular(4),
                       child: SizedBox(
@@ -863,7 +854,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Nilai tertinggi: ${maxScore.toStringAsFixed(0)}%  •  KKM: ${widget.activity.quizPassingGrade ?? 0}%',
+                      '${AppHelper.translate("highest_score")}: ${maxScore.toStringAsFixed(0)}%  •  ${AppHelper.translate("passing_grade_short")}: ${widget.activity.quizPassingGrade ?? 0}%',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -876,37 +867,46 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
               ),
             ],
           ),
-
           const SizedBox(height: 16),
-
-          // 3. Clean 4-Column Equal-Width Status Strip (Matches Top Card Spec Strip!)
           Container(
             padding: const EdgeInsets.symmetric(vertical: 10),
             decoration: BoxDecoration(
-              color: _scaffoldBg,
+              color: _cardBg,
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: _borderColor),
             ),
             child: Row(
               children: [
                 Expanded(
-                  child: _buildStatusMetricCol('Lulus', '$passed', _emerald),
-                ),
-                Container(width: 1, height: 26, color: _borderColor),
-                Expanded(
-                  child: _buildStatusMetricCol('Gagal', '$failed', _rose),
+                  child: _buildStatusMetricCol(
+                    AppHelper.translate('passed'),
+                    '$passed',
+                    _emerald,
+                  ),
                 ),
                 Container(width: 1, height: 26, color: _borderColor),
                 Expanded(
                   child: _buildStatusMetricCol(
-                    'Validasi',
+                    AppHelper.translate('failed'),
+                    '$failed',
+                    _rose,
+                  ),
+                ),
+                Container(width: 1, height: 26, color: _borderColor),
+                Expanded(
+                  child: _buildStatusMetricCol(
+                    AppHelper.translate('reviewing'),
                     '$needValidate',
                     _amber,
                   ),
                 ),
                 Container(width: 1, height: 26, color: _borderColor),
                 Expanded(
-                  child: _buildStatusMetricCol('Aktif', '$working', _blue),
+                  child: _buildStatusMetricCol(
+                    AppHelper.translate('active_status'),
+                    '$working',
+                    _blue,
+                  ),
                 ),
               ],
             ),
@@ -950,13 +950,12 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
     );
   }
 
-  // ── 4. INSTRUCTIONS CARD ──────────────────────────────────────────────────
   Widget _buildInstructionsCard() {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _cardBg,
-        borderRadius: BorderRadius.circular(14),
+        color: _isDark ? const Color(0xFF1E293B) : _scaffoldBg,
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: _borderColor),
       ),
       child: Column(
@@ -990,7 +989,6 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
     );
   }
 
-  // ── 5. STUDENT PRIMARY ACTION BUTTON ──────────────────────────────────────
   Widget _buildStudentPrimaryAction() {
     final active = controller.activeAttempt;
 
@@ -1021,7 +1019,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Sesi Kuis Sedang Berlangsung',
+                    AppHelper.translate('quiz_session_in_progress'),
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -1030,7 +1028,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Progres saat ini: $ansQ dari $totalQ soal terjawab',
+                    '${AppHelper.translate("current_progress")}: $ansQ / $totalQ ${AppHelper.translate("questions_answered")}',
                     style: TextStyle(fontSize: 11.5, color: _textSub),
                   ),
                 ],
@@ -1044,9 +1042,9 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                 size: 15,
                 color: Colors.white,
               ),
-              label: const Text(
-                'Lanjutkan',
-                style: TextStyle(
+              label: Text(
+                AppHelper.translate('continue_quiz'),
+                style: const TextStyle(
                   color: Colors.white,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -1115,7 +1113,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       decoration: BoxDecoration(
-        color: _cardBg,
+        color: _isDark ? const Color(0xFF1E293B) : _scaffoldBg,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: _borderColor),
       ),
@@ -1138,7 +1136,6 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
     );
   }
 
-  // ── 6. STUDENT ATTEMPT HISTORY LIST ───────────────────────────────────────
   Widget _buildStudentAttemptHistoryList() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1173,7 +1170,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
     final isValidated = result.isValidated ?? false;
     final isPassed = result.passingStatus == QuizResultPassingStatus.passed;
 
-    String statusLabel = 'Mengerjakan';
+    String statusLabel = AppHelper.translate('in_progress');
     Color statusColor = _blue;
     if (isFinished) {
       if (isValidated) {
@@ -1195,7 +1192,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: _cardBg,
+          color: _isDark ? const Color(0xFF1E293B) : _scaffoldBg,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: _borderColor),
         ),
@@ -1210,7 +1207,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: _scaffoldBg,
+                    color: _cardBg,
                     borderRadius: BorderRadius.circular(6),
                     border: Border.all(color: _borderColor),
                   ),
@@ -1267,7 +1264,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${_formatTimestamp(result.startAt)}  •  $ansQ/$totalQ soal',
+                        '${_formatTimestamp(result.startAt)}  •  $ansQ/$totalQ ${AppHelper.translate("questions_short")}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 11, color: _textSub),
@@ -1306,7 +1303,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      'Lanjutkan',
+                      AppHelper.translate('continue_quiz'),
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
@@ -1336,7 +1333,6 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
     );
   }
 
-  // ── 7. TEACHER / ADMIN ACTION BUTTON ──────────────────────────────────────
   Widget _buildTeacherManageButton() {
     return SizedBox(
       width: double.infinity,
@@ -1373,7 +1369,6 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
     );
   }
 
-  // ── 8. ATTEMPT DETAIL BOTTOM SHEET ────────────────────────────────────────
   void _showResultDetails(
     BuildContext context,
     QuizResultModel result,
@@ -1448,7 +1443,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '${(result.totalMark ?? 0).toStringAsFixed(1)} / ${(result.maxMark ?? 0).toStringAsFixed(1)} Poin',
+                            '${(result.totalMark ?? 0).toStringAsFixed(1)} / ${(result.maxMark ?? 0).toStringAsFixed(1)} ${AppHelper.translate("points_label")}',
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,

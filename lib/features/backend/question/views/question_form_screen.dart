@@ -14,6 +14,7 @@ import 'package:markdown/markdown.dart' as md;
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/models/question/question_group_model.dart';
 import 'package:skulhub/models/question/question_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dropdown_search_field_widget.dart';
@@ -33,7 +34,8 @@ import '../controllers/question_form_controller.dart';
 
 class QuestionFormScreen extends StatefulWidget {
   final QuestionModel? question;
-  const QuestionFormScreen({super.key, this.question});
+  final QuestionGroupModel? initialGroup;
+  const QuestionFormScreen({super.key, this.question, this.initialGroup});
 
   @override
   State<QuestionFormScreen> createState() => _QuestionFormScreenState();
@@ -48,7 +50,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
   void initState() {
     tag = widget.question == null ? 'add_question' : widget.question!.id;
     formController = Get.put(
-      QuestionFormController(question: widget.question, context: context),
+      QuestionFormController(question: widget.question, initialGroup: widget.initialGroup, context: context),
       tag: tag,
     );
     super.initState();
@@ -281,49 +283,96 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
     compareFn: (i, s) => i?.id == s?.id,
   );
 
-  // ---> PENGGANTIAN DROPDOWN MENJADI TOMBOL HIERARKI FOLDER <---
+  // ---> TOMBOL HIERARKI FOLDER DENGAN INDIKATOR MODERN SOFT <---
   Widget _groupField() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          '${AppHelper.translate('group').toTitleCase()}*',
-          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey.shade600),
-        ),
-        const SizedBox(height: 8),
-        InkWell(
-          onTap: () => _showGroupSelectorDialog(context),
-          borderRadius: BorderRadius.circular(10),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: BoxDecoration(
-              color: Theme.of(context).canvasColor,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.5)),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Obx(
-                    () => Text(
-                      formController.questionGroup.value?.title ?? AppHelper.translate('select_group').toSentenceCase(),
+    final theme = Theme.of(context);
+
+    return Obx(() {
+      final selectedGroup = formController.questionGroup.value;
+      final bool hasGroup = selectedGroup != null;
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                '${AppHelper.translate('group').toTitleCase()}*',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.grey.shade600,
+                ),
+              ),
+              if (hasGroup)
+                GestureDetector(
+                  onTap: () => formController.questionGroup.value = null,
+                  child: Text(
+                    AppHelper.translate('reset_to_root') ?? 'Reset ke Root',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          InkWell(
+            onTap: () => _showGroupSelectorDialog(context),
+            borderRadius: BorderRadius.circular(12),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: hasGroup ? const Color(0xFFFFFBEB) : theme.canvasColor,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: hasGroup ? const Color(0xFFFDE68A) : theme.dividerColor.withOpacity(0.35),
+                  width: hasGroup ? 1.2 : 1.0,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: hasGroup ? const Color(0xFFFEF3C7) : Colors.grey.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(
+                      hasGroup ? EvaIcons.folder : EvaIcons.folderOutline,
+                      size: 18,
+                      color: hasGroup ? const Color(0xFFD97706) : Colors.grey.shade500,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      selectedGroup?.title ?? AppHelper.translate('select_group').toSentenceCase(),
                       style: TextStyle(
-                        fontSize: 14,
-                        color: formController.questionGroup.value == null ? Colors.grey.shade500 : Theme.of(context).colorScheme.onSurface,
+                        fontSize: 13,
+                        fontWeight: hasGroup ? FontWeight.w600 : FontWeight.normal,
+                        color: hasGroup ? theme.colorScheme.onSurface : Colors.grey.shade500,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                ),
-                Icon(EvaIcons.folderOutline, size: 20, color: Colors.grey.shade500),
-              ],
+                  Icon(
+                    EvaIcons.chevronDownOutline,
+                    size: 18,
+                    color: Colors.grey.shade500,
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-      ],
-    );
+        ],
+      );
+    });
   }
 
   // --- DIALOG PEMILIHAN FOLDER BERHIERARKI ---

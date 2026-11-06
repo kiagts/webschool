@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/shared_components/backend/widget/youtube_video_player.dart';
@@ -15,85 +14,57 @@ class YoutubeVideoDetailScreen extends StatefulWidget {
 }
 
 class _YoutubeVideoDetailScreenState extends State<YoutubeVideoDetailScreen> {
-  // ── Futuristic Soft Palette ───────────────────────────────────────────────
-  final Color _primarySoft = const Color(0xFF7BAAF7);
-  final Color _cyanSoft = const Color(0xFF5EEAD4);
+  final Color _primarySoft = const Color(0xFF6366F1);
+  final Color _roseSoft = const Color(0xFFF43F5E);
 
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
   Color get _cardBg => Theme.of(context).cardColor;
   Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
   Color get _borderColor => _isDark ? Colors.white.withOpacity(0.08) : Theme.of(context).dividerColor.withOpacity(0.1);
   Color get _textMain => Theme.of(context).colorScheme.onSurface;
-  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
+  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.55);
 
   @override
   Widget build(BuildContext context) {
     final isDesktop = ResponsiveBuilder.isDesktop(context);
-    final double hPadding = isDesktop ? 32.0 : 16.0;
+    final double hPadding = isDesktop ? 32.0 : 18.0;
 
     return Scaffold(
       backgroundColor: _scaffoldBg,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        iconTheme: IconThemeData(color: _textMain),
-        centerTitle: true,
-        leading: IconButton(
-          onPressed: () => Navigator.pop(context),
-          icon: const Icon(Remix.arrow_left_s_line, size: 22),
-        ),
-        title: Text(
-          AppHelper.translate("video_lesson"),
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: _textSub,
-            letterSpacing: 1.5,
-          ),
-        ),
-      ),
+      // No AppBar or Back Button — handled seamlessly by ActivityDetailWrapper
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1000),
+          constraints: const BoxConstraints(maxWidth: 960),
           child: Container(
-            height: double.infinity, // Wrapper penuh ke bawah
-            margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
+            height: double.infinity,
+            margin: EdgeInsets.fromLTRB(
+              isDesktop ? 24 : 0,
+              isDesktop ? 16 : 0,
+              isDesktop ? 24 : 0,
+              0,
+            ),
             decoration: BoxDecoration(
               color: _cardBg,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              borderRadius: isDesktop ? const BorderRadius.vertical(top: Radius.circular(24)) : BorderRadius.zero,
               border: Border.all(color: _borderColor, width: 1),
-              boxShadow: [
-                if (isDesktop && !_isDark)
-                  BoxShadow(
-                    color: _primarySoft.withOpacity(0.08),
-                    blurRadius: 40,
-                    spreadRadius: 0,
-                    offset: const Offset(0, 10),
-                  ),
-              ],
             ),
             child: ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              borderRadius: isDesktop ? const BorderRadius.vertical(top: Radius.circular(24)) : BorderRadius.zero,
               child: CustomScrollView(
                 physics: const BouncingScrollPhysics(),
                 slivers: [
-                  // Hapus SliverPadding di sini agar child bisa menembus tepi (edge-to-edge)
                   SliverList(
                     delegate: SliverChildListDelegate([
                       _buildVideoContainer(isDesktop),
-                      // Beri padding hanya untuk bagian deskripsi
                       Padding(
-                        padding: EdgeInsets.symmetric(horizontal: hPadding),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const SizedBox(height: 24),
-                            _buildFuturisticInfoSection(),
-                            const SizedBox(height: 50),
-                          ],
+                        padding: EdgeInsets.fromLTRB(
+                          hPadding,
+                          20,
+                          hPadding,
+                          90,
                         ),
+                        child: _buildFuturisticInfoSection(isDesktop),
                       ),
                     ]),
                   ),
@@ -112,62 +83,105 @@ class _YoutubeVideoDetailScreenState extends State<YoutubeVideoDetailScreen> {
       child: Container(
         decoration: BoxDecoration(
           color: Colors.black,
-          // Rounded corners pada bagian atas hanya di desktop agar sejajar dengan outer card wrapper
           borderRadius: isDesktop ? const BorderRadius.vertical(top: Radius.circular(24)) : BorderRadius.zero,
-          boxShadow: [
-            if (!_isDark)
-              BoxShadow(
-                color: _primarySoft.withOpacity(0.1),
-                blurRadius: 20,
-                offset: const Offset(0, 5),
-              ),
-          ],
         ),
         clipBehavior: Clip.antiAlias,
         child: YoutubeVideoPlayerWidget(
+          key: ValueKey(widget.activity.id),
           youtubeUrl: widget.activity.lessonVideoUrl ?? '',
         ),
       ),
     );
   }
 
-  Widget _buildFuturisticInfoSection() {
+  Widget _buildFuturisticInfoSection(bool isDesktop) {
+    final hasNotes = widget.activity.lessonNote != null && widget.activity.lessonNote!.trim().isNotEmpty;
+    final hasBrief = widget.activity.briefDescription != null && widget.activity.briefDescription!.trim().isNotEmpty;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.all(9),
               decoration: BoxDecoration(
-                color: _primarySoft.withOpacity(0.1),
+                color: _roseSoft.withOpacity(0.1),
                 borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: _roseSoft.withOpacity(0.2)),
               ),
-              child: Icon(Remix.play_circle_line, color: _primarySoft, size: 16),
+              child: Icon(Remix.play_circle_line, color: _roseSoft, size: 18),
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(
-                widget.activity.title,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: _textMain,
-                  letterSpacing: -0.3,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.activity.title,
+                    style: TextStyle(
+                      fontSize: isDesktop ? 20 : 17,
+                      fontWeight: FontWeight.w800,
+                      color: _textMain,
+                      letterSpacing: -0.3,
+                      height: 1.25,
+                    ),
+                  ),
+                  if (hasBrief) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      widget.activity.briefDescription!.trim(),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: _textSub,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
           ],
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 18),
         Divider(height: 1, color: _borderColor),
-        const SizedBox(height: 20),
-        Text(
-          widget.activity.lessonNote ?? 'No notes available.',
-          style: TextStyle(
-            fontSize: 13,
-            height: 1.6,
-            color: _textSub,
+        const SizedBox(height: 16),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: _scaffoldBg,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: _borderColor),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Remix.sticky_note_line, size: 15, color: _primarySoft),
+                  const SizedBox(width: 7),
+                  Text(
+                    AppHelper.translate("lesson_notes"),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: _textMain,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                hasNotes ? widget.activity.lessonNote!.trim() : AppHelper.translate("no_notes_available"),
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.6,
+                  color: _textSub,
+                ),
+              ),
+            ],
           ),
         ),
       ],

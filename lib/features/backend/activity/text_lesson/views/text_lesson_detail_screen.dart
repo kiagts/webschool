@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
-import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/shared_components/backend/widget/custom_content_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -11,7 +11,13 @@ import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class TextLessonDetailScreen extends StatefulWidget {
   final Activity activity;
-  const TextLessonDetailScreen({super.key, required this.activity});
+  final VoidCallback? onCompleteLesson;
+
+  const TextLessonDetailScreen({
+    super.key,
+    required this.activity,
+    this.onCompleteLesson,
+  });
 
   @override
   State<TextLessonDetailScreen> createState() => _TextLessonDetailScreenState();
@@ -19,32 +25,41 @@ class TextLessonDetailScreen extends StatefulWidget {
 
 class _TextLessonDetailScreenState extends State<TextLessonDetailScreen> with WidgetsBindingObserver {
   final ScrollController _scrollController = ScrollController();
-  final ValueNotifier<bool> _showTitleInAppBar = ValueNotifier<bool>(false);
   final ValueNotifier<double> _readingProgress = ValueNotifier<double>(0.0);
 
-  // --- Reading Logic State ---
-  double _fontSize = 12;
+  double _fontSize = 14;
   Timer? _timer;
   int _secondsElapsed = 0;
-  int _requiredSeconds = 10; // Default minimum
+  int _requiredSeconds = 10;
   bool _isThresholdMet = false;
   int _totalWordCount = 0;
 
-  // --- Design Variables (Senada dengan StudyProgram) ---
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
   Color get _cardBg => Theme.of(context).cardColor;
   Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
-  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.05) : Theme.of(context).dividerColor.withOpacity(0.08);
+  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.07) : Theme.of(context).dividerColor.withOpacity(0.1);
   Color get _textMain => Theme.of(context).colorScheme.onSurface;
-  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
+  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.55);
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this); // Monitor app lifecycle
+    WidgetsBinding.instance.addObserver(this);
     _scrollController.addListener(_onScroll);
     _calculateReadingRequirements();
     _startTimer();
+  }
+
+  @override
+  void didUpdateWidget(covariant TextLessonDetailScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.activity.id != widget.activity.id) {
+      _secondsElapsed = 0;
+      _isThresholdMet = false;
+      _readingProgress.value = 0.0;
+      _calculateReadingRequirements();
+      _startTimer();
+    }
   }
 
   @override
@@ -53,7 +68,6 @@ class _TextLessonDetailScreenState extends State<TextLessonDetailScreen> with Wi
     _stopTimer();
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
-    _showTitleInAppBar.dispose();
     _readingProgress.dispose();
     super.dispose();
   }
@@ -67,7 +81,6 @@ class _TextLessonDetailScreenState extends State<TextLessonDetailScreen> with Wi
     }
   }
 
-  // --- Logic Helpers ---
   void _calculateReadingRequirements() {
     int words = 0;
     if (widget.activity.lessonTextContent != null) {
@@ -79,7 +92,7 @@ class _TextLessonDetailScreenState extends State<TextLessonDetailScreen> with Wi
           textToProcess = content.toString();
         }
         String cleanText = textToProcess.replaceAll(RegExp(r'<[^>]*>'), '');
-        words += cleanText.split(RegExp(r'\s+')).length;
+        words += cleanText.split(RegExp(r'\s+')).where((w) => w.trim().isNotEmpty).length;
       }
     }
     _totalWordCount = words;
@@ -110,8 +123,6 @@ class _TextLessonDetailScreenState extends State<TextLessonDetailScreen> with Wi
 
   void _onScroll() {
     if (!_scrollController.hasClients) return;
-    _showTitleInAppBar.value = _scrollController.offset > 50;
-
     final maxScroll = _scrollController.position.maxScrollExtent;
     final currentScroll = _scrollController.offset;
     if (maxScroll > 0) {
@@ -122,40 +133,72 @@ class _TextLessonDetailScreenState extends State<TextLessonDetailScreen> with Wi
   void _handleCompletion() {
     if (!_isThresholdMet) {
       int remaining = _requiredSeconds - _secondsElapsed;
-      AppSnackbar.info(context, "Please read for $remaining more seconds.");
+      AppSnackbar.info(
+        context,
+        '${AppHelper.translate("please_read_for")} $remaining ${AppHelper.translate("seconds_more")}',
+      );
       return;
     }
-    AppRoutes.goBack(context: context);
+    if (widget.onCompleteLesson != null) {
+      widget.onCompleteLesson!();
+    }
   }
 
-  // --- UI Builders ---
   void _showTextSettings() {
     showModalBottomSheet(
       context: context,
-      backgroundColor: _scaffoldBg,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      backgroundColor: _cardBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setModalState) {
             return Container(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 28),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  Container(
+                    width: 36,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                      color: _borderColor,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        "Text Size",
-                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: _textMain),
+                      Row(
+                        children: [
+                          Icon(
+                            Remix.font_size_2,
+                            size: 18,
+                            color: Theme.of(context).primaryColor,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            AppHelper.translate("text_size"),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 15,
+                              color: _textMain,
+                            ),
+                          ),
+                        ],
                       ),
-                      IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(EvaIcons.close)),
+                      IconButton(
+                        onPressed: () => Navigator.pop(context),
+                        icon: Icon(EvaIcons.close, size: 20, color: _textSub),
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 16),
                   Row(
                     children: [
-                      const Icon(EvaIcons.textOutline, size: 16),
+                      Icon(EvaIcons.textOutline, size: 15, color: _textSub),
                       Expanded(
                         child: Slider(
                           value: _fontSize,
@@ -163,17 +206,16 @@ class _TextLessonDetailScreenState extends State<TextLessonDetailScreen> with Wi
                           max: 22.0,
                           divisions: 10,
                           activeColor: Theme.of(context).primaryColor,
-                          label: _fontSize.round().toString(),
+                          label: '${_fontSize.round()}',
                           onChanged: (val) {
                             setModalState(() => _fontSize = val);
                             setState(() => _fontSize = val);
                           },
                         ),
                       ),
-                      const Icon(EvaIcons.textOutline, size: 24),
+                      Icon(EvaIcons.textOutline, size: 22, color: _textMain),
                     ],
                   ),
-                  const SizedBox(height: 16),
                 ],
               ),
             );
@@ -183,104 +225,36 @@ class _TextLessonDetailScreenState extends State<TextLessonDetailScreen> with Wi
     );
   }
 
-  PreferredSizeWidget _buildCompactAppBar() {
-    return AppBar(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      scrolledUnderElevation: 0,
-      centerTitle: true,
-      iconTheme: IconThemeData(color: _textMain),
-      leading: IconButton(
-        onPressed: () => AppRoutes.goBack(context: context),
-        icon: const Icon(EvaIcons.arrowBack, size: 22),
-      ),
-      title: ValueListenableBuilder<bool>(
-        valueListenable: _showTitleInAppBar,
-        builder: (context, show, child) => AnimatedOpacity(
-          opacity: show ? 1.0 : 0.0,
-          duration: const Duration(milliseconds: 200),
-          child: Text(
-            widget.activity.title.toUpperCase(),
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textSub, letterSpacing: 1.2),
-          ),
-        ),
-      ),
-      actions: [
-        IconButton(
-          onPressed: _showTextSettings,
-          icon: const Icon(EvaIcons.textOutline, size: 22),
-          tooltip: "Text Settings",
-        ),
-        const SizedBox(width: 8),
-      ],
-      // Bottom property dihapus agar tidak ada "potongan" yang merusak desain
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDesktop = ResponsiveBuilder.isDesktop(context);
-    final double hPadding = isDesktop ? 32.0 : 16.0;
+    final double hPadding = isDesktop ? 36.0 : 18.0;
+    final int estMinutes = (_totalWordCount / 200).ceil().clamp(1, 60);
+    final double timerRatio = _requiredSeconds > 0 ? (_secondsElapsed / _requiredSeconds).clamp(0.0, 1.0) : 1.0;
 
     return Scaffold(
       backgroundColor: _scaffoldBg,
-      appBar: _buildCompactAppBar(),
-      floatingActionButton: AnimatedContainer(
-        duration: const Duration(milliseconds: 300),
-        width: _isThresholdMet ? 130 : 150,
-        child: FloatingActionButton.extended(
-          onPressed: _isThresholdMet ? _handleCompletion : null,
-          backgroundColor: _isThresholdMet ? theme.primaryColor : theme.disabledColor.withOpacity(0.5),
-          elevation: _isThresholdMet ? 2 : 0,
-          label: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (!_isThresholdMet) ...[
-                SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    value: _secondsElapsed / _requiredSeconds,
-                    color: Colors.white,
-                    backgroundColor: Colors.white.withOpacity(0.3),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  "Wait ${_requiredSeconds - _secondsElapsed}s",
-                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
-                ),
-              ] else ...[
-                const Icon(EvaIcons.checkmarkCircle2, color: Colors.white, size: 18),
-                const SizedBox(width: 6),
-                Text(
-                  AppHelper.translate("done_label"),
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
+      // No AppBar or Back Button — handled seamlessly by ActivityDetailWrapper
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1000),
+          constraints: const BoxConstraints(maxWidth: 960),
           child: Container(
             height: double.infinity,
-            margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
+            margin: EdgeInsets.fromLTRB(
+              isDesktop ? 24 : 0,
+              isDesktop ? 16 : 0,
+              isDesktop ? 24 : 0,
+              0,
+            ),
             decoration: BoxDecoration(
               color: _cardBg,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-              boxShadow: [
-                if (isDesktop && !_isDark) BoxShadow(color: theme.primaryColor.withOpacity(0.08), blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10)),
-              ],
+              borderRadius: isDesktop ? const BorderRadius.vertical(top: Radius.circular(24)) : BorderRadius.zero,
               border: Border.all(color: _borderColor, width: 1),
             ),
             child: ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              borderRadius: isDesktop ? const BorderRadius.vertical(top: Radius.circular(24)) : BorderRadius.zero,
               child: Stack(
                 children: [
                   CustomScrollView(
@@ -289,31 +263,197 @@ class _TextLessonDetailScreenState extends State<TextLessonDetailScreen> with Wi
                     slivers: [
                       SliverToBoxAdapter(
                         child: Padding(
-                          padding: EdgeInsets.symmetric(horizontal: hPadding, vertical: 24),
+                          padding: EdgeInsets.fromLTRB(
+                            hPadding,
+                            20,
+                            hPadding,
+                            90,
+                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // Metadata Header
-                              Row(
+                              // Unified Inline Controls Bar: Reading Time + Timer Chip + Font Stepper
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                alignment: WrapAlignment.spaceBetween,
                                 children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: theme.primaryColor.withOpacity(0.1),
-                                      borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(color: theme.primaryColor.withOpacity(0.2)),
-                                    ),
-                                    child: Text(
-                                      AppHelper.translate("text_lesson"),
-                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: theme.primaryColor, letterSpacing: 1.2),
-                                    ),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Remix.time_line,
+                                        size: 14,
+                                        color: _textSub,
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        '$estMinutes ${AppHelper.translate("min_read")}',
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          color: _textSub,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  const Spacer(),
-                                  Icon(EvaIcons.clockOutline, size: 14, color: _textSub),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    "${(_totalWordCount / 200).ceil()} min read",
-                                    style: TextStyle(fontSize: 11, color: _textSub, fontWeight: FontWeight.w600),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      // Smart Reading Timer / Done Chip
+                                      InkWell(
+                                        onTap: _handleCompletion,
+                                        borderRadius: BorderRadius.circular(18),
+                                        child: AnimatedContainer(
+                                          duration: const Duration(milliseconds: 250),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 5,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: _isThresholdMet ? const Color(0xFF10B981).withOpacity(0.14) : theme.primaryColor.withOpacity(0.08),
+                                            borderRadius: BorderRadius.circular(18),
+                                            border: Border.all(
+                                              color: _isThresholdMet ? const Color(0xFF10B981).withOpacity(0.4) : theme.primaryColor.withOpacity(0.2),
+                                            ),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              if (!_isThresholdMet) ...[
+                                                SizedBox(
+                                                  width: 11,
+                                                  height: 11,
+                                                  child: CircularProgressIndicator(
+                                                    strokeWidth: 2,
+                                                    value: timerRatio,
+                                                    color: theme.primaryColor,
+                                                    backgroundColor: theme.primaryColor.withOpacity(0.2),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Text(
+                                                  '${_requiredSeconds - _secondsElapsed}s',
+                                                  style: TextStyle(
+                                                    fontSize: 10.5,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: theme.primaryColor,
+                                                  ),
+                                                ),
+                                              ] else ...[
+                                                const Icon(
+                                                  Remix.checkbox_circle_fill,
+                                                  size: 13,
+                                                  color: Color(0xFF10B981),
+                                                ),
+                                                const SizedBox(width: 4),
+                                                Text(
+                                                  AppHelper.translate(
+                                                    "done_label",
+                                                  ),
+                                                  style: const TextStyle(
+                                                    fontSize: 10.5,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: Color(0xFF10B981),
+                                                  ),
+                                                ),
+                                              ],
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      // Inline Font Size Stepper + Settings Trigger
+                                      Container(
+                                        decoration: BoxDecoration(
+                                          color: _scaffoldBg,
+                                          borderRadius: BorderRadius.circular(8),
+                                          border: Border.all(color: _borderColor),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            InkWell(
+                                              onTap: () {
+                                                if (_fontSize > 12) {
+                                                  setState(
+                                                    () => _fontSize -= 1,
+                                                  );
+                                                }
+                                              },
+                                              borderRadius: const BorderRadius.horizontal(
+                                                left: Radius.circular(8),
+                                              ),
+                                              child: Padding(
+                                                padding: const EdgeInsets.symmetric(
+                                                  horizontal: 8,
+                                                  vertical: 4,
+                                                ),
+                                                child: Text(
+                                                  'A-',
+                                                  style: TextStyle(
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: _textSub,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                            Container(
+                                              width: 1,
+                                              height: 14,
+                                              color: _borderColor,
+                                            ),
+                                            InkWell(
+                                              onTap: () {
+                                                if (_fontSize < 22) {
+                                                  setState(
+                                                    () => _fontSize += 1,
+                                                  );
+                                                }
+                                              },
+                                              child: Padding(
+                                                padding: const EdgeInsets.symmetric(
+                                                  horizontal: 8,
+                                                  vertical: 4,
+                                                ),
+                                                child: Text(
+                                                  'A+',
+                                                  style: TextStyle(
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: _textMain,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                            Container(
+                                              width: 1,
+                                              height: 14,
+                                              color: _borderColor,
+                                            ),
+                                            InkWell(
+                                              onTap: _showTextSettings,
+                                              borderRadius: const BorderRadius.horizontal(
+                                                right: Radius.circular(8),
+                                              ),
+                                              child: Padding(
+                                                padding: const EdgeInsets.symmetric(
+                                                  horizontal: 7,
+                                                  vertical: 4,
+                                                ),
+                                                child: Icon(
+                                                  Remix.font_size_2,
+                                                  size: 13,
+                                                  color: _textSub,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
@@ -323,25 +463,25 @@ class _TextLessonDetailScreenState extends State<TextLessonDetailScreen> with Wi
                               Text(
                                 widget.activity.title,
                                 style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 18,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: isDesktop ? 21 : 17.5,
                                   height: 1.3,
                                   color: _textMain,
-                                  letterSpacing: -0.2,
+                                  letterSpacing: -0.3,
                                 ),
                               ),
-                              const SizedBox(height: 20),
+                              const SizedBox(height: 16),
                               Divider(height: 1, color: _borderColor),
-                              const SizedBox(height: 20),
+                              const SizedBox(height: 18),
 
                               // Content List
-                              if (widget.activity.lessonTextContent != null)
+                              if (widget.activity.lessonTextContent != null && widget.activity.lessonTextContent!.isNotEmpty)
                                 ListView.separated(
                                   physics: const NeverScrollableScrollPhysics(),
                                   shrinkWrap: true,
                                   padding: EdgeInsets.zero,
                                   itemCount: widget.activity.lessonTextContent!.length,
-                                  separatorBuilder: (context, index) => const SizedBox(height: 20),
+                                  separatorBuilder: (context, index) => const SizedBox(height: 18),
                                   itemBuilder: (context, index) {
                                     return CustomContentWidget(
                                       data: widget.activity.lessonTextContent![index],
@@ -351,18 +491,107 @@ class _TextLessonDetailScreenState extends State<TextLessonDetailScreen> with Wi
                                       targetLang: widget.activity.targetLang ?? 'id',
                                     );
                                   },
+                                )
+                              else
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 32),
+                                  child: Center(
+                                    child: Text(
+                                      AppHelper.translate(
+                                        "no_content_available",
+                                      ),
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: _textSub,
+                                      ),
+                                    ),
+                                  ),
                                 ),
 
-                              // Padding to prevent FAB from overlapping content
-                              const SizedBox(height: 120),
+                              const SizedBox(height: 28),
+                              Divider(height: 1, color: _borderColor),
+                              const SizedBox(height: 18),
+
+                              // Bottom Completion Action Card
+                              InkWell(
+                                onTap: _handleCompletion,
+                                borderRadius: BorderRadius.circular(14),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 250),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 18,
+                                    vertical: 14,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: _isThresholdMet ? const Color(0xFF10B981).withOpacity(0.1) : _scaffoldBg,
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: _isThresholdMet ? const Color(0xFF10B981).withOpacity(0.4) : _borderColor,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.all(8),
+                                        decoration: BoxDecoration(
+                                          color: _isThresholdMet ? const Color(0xFF10B981) : theme.primaryColor.withOpacity(0.12),
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: Icon(
+                                          _isThresholdMet ? Remix.check_line : Remix.time_line,
+                                          size: 16,
+                                          color: _isThresholdMet ? Colors.white : theme.primaryColor,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              _isThresholdMet
+                                                  ? AppHelper.translate(
+                                                      "lesson_completed_ready",
+                                                    )
+                                                  : AppHelper.translate(
+                                                      "keep_reading_to_complete",
+                                                    ),
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w700,
+                                                color: _textMain,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              _isThresholdMet
+                                                  ? AppHelper.translate(
+                                                      "tap_to_finish_or_continue",
+                                                    )
+                                                  : '${AppHelper.translate("remaining_reading_time")}: ${_requiredSeconds - _secondsElapsed}s',
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                color: _textSub,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Icon(
+                                        Remix.arrow_right_s_line,
+                                        size: 18,
+                                        color: _isThresholdMet ? const Color(0xFF10B981) : _textSub,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             ],
                           ),
                         ),
                       ),
                     ],
                   ),
-
-                  // NEW DESIGN: Sleek Progress Bar Integrated into the Card's Top Edge
                   Positioned(
                     top: 0,
                     left: 0,
@@ -371,15 +600,15 @@ class _TextLessonDetailScreenState extends State<TextLessonDetailScreen> with Wi
                       valueListenable: _readingProgress,
                       builder: (context, progress, _) {
                         return AnimatedOpacity(
-                          // Sembunyikan ketika progress 0 agar tidak ada titik/garis sisa
                           opacity: progress > 0.0 ? 1.0 : 0.0,
                           duration: const Duration(milliseconds: 200),
                           child: LinearProgressIndicator(
                             value: progress,
-                            minHeight: 4,
-                            // Dibuat transparent agar menyatu mulus sebagai border terisi
+                            minHeight: 3,
                             backgroundColor: Colors.transparent,
-                            valueColor: AlwaysStoppedAnimation<Color>(theme.primaryColor),
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              theme.primaryColor,
+                            ),
                           ),
                         );
                       },

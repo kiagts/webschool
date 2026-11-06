@@ -624,11 +624,11 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                   if (value == 0) {
                     _showAddFolderDialog(context);
                   } else if (value == 1) {
-                    result = await AppRoutes.pushGlobalScreen(child: const QuestionFormScreen());
+                    result = await AppRoutes.pushGlobalScreen(child: QuestionFormScreen(initialGroup: controller.currentActiveGroup));
                   } else if (value == 2) {
-                    result = await AppRoutes.pushGlobalScreen(child: const QuestionImportScreen());
+                    result = await AppRoutes.pushGlobalScreen(child: QuestionImportScreen(initialGroup: controller.currentActiveGroup));
                   } else if (value == 3) {
-                    result = await AppRoutes.pushGlobalScreen(child: const AiQuestionCreationScreen());
+                    result = await AppRoutes.pushGlobalScreen(child: AiQuestionCreationScreen(initialGroup: controller.currentActiveGroup));
                   }
                   if (result != null) await controller.refreshData();
                 },
@@ -829,6 +829,10 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
             borderColor: Theme.of(context).dividerColor.withOpacity(0.06),
             primaryColor: _primarySoft,
             onTap: () => controller.enterGroup(group),
+            onAddQuestion: () async {
+              final result = await AppRoutes.pushGlobalScreen(child: QuestionFormScreen(initialGroup: group));
+              if (result != null) await controller.refreshData();
+            },
             onEdit: () => _showAddFolderDialog(context, existingGroup: group),
             onMove: () => _showMoveGroupDialog(context, group),
             onDelete: () => controller.confirmDeleteGroup(group),
@@ -980,17 +984,17 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
               }),
               _buildBottomSheetOption(Remix.quill_pen_line, _primarySoft, AppHelper.translate('add_new').toTitleCase(), () async {
                 Navigator.pop(context);
-                final result = await AppRoutes.pushGlobalScreen(child: const QuestionFormScreen());
+                final result = await AppRoutes.pushGlobalScreen(child: QuestionFormScreen(initialGroup: controller.currentActiveGroup));
                 if (result != null) await controller.refreshData();
               }),
               _buildBottomSheetOption(Remix.file_excel_2_line, Colors.teal, AppHelper.translate('import_excel').toTitleCase(), () async {
                 Navigator.pop(context);
-                final result = await AppRoutes.pushGlobalScreen(child: const QuestionImportScreen());
+                final result = await AppRoutes.pushGlobalScreen(child: QuestionImportScreen(initialGroup: controller.currentActiveGroup));
                 if (result != null) await controller.refreshData();
               }),
               _buildBottomSheetOption(Remix.ri_robot_2_line, _primarySoft, AppHelper.translate('create_with_ai').toTitleCase(), () async {
                 Navigator.pop(context);
-                final result = await AppRoutes.pushGlobalScreen(child: const AiQuestionCreationScreen());
+                final result = await AppRoutes.pushGlobalScreen(child: AiQuestionCreationScreen(initialGroup: controller.currentActiveGroup));
                 if (result != null) await controller.refreshData();
               }, isLast: true),
             ],
@@ -1404,6 +1408,22 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
 // CUSTOM WIDGETS
 // =========================================================================
 
+class _FolderPalette {
+  final Color bg;
+  final Color border;
+  final Color icon;
+  const _FolderPalette({required this.bg, required this.border, required this.icon});
+}
+
+const List<_FolderPalette> _folderPalettes = [
+  _FolderPalette(bg: Color(0xFFFFFBEB), border: Color(0xFFFDE68A), icon: Color(0xFFD97706)), // Soft Amber
+  _FolderPalette(bg: Color(0xFFEEF2FF), border: Color(0xFFC7D2FE), icon: Color(0xFF4F46E5)), // Soft Indigo
+  _FolderPalette(bg: Color(0xFFECFDF5), border: Color(0xFFA7F3D0), icon: Color(0xFF059669)), // Soft Emerald
+  _FolderPalette(bg: Color(0xFFF0F9FF), border: Color(0xFFBAE6FD), icon: Color(0xFF0284C7)), // Soft Sky
+  _FolderPalette(bg: Color(0xFFFAF5FF), border: Color(0xFFE9D5FF), icon: Color(0xFF9333EA)), // Soft Purple
+  _FolderPalette(bg: Color(0xFFFFF1F2), border: Color(0xFFFECDD3), icon: Color(0xFFE11D48)), // Soft Rose
+];
+
 class _FolderCardWidget extends StatefulWidget {
   final QuestionGroupModel group;
   final bool isGridMode;
@@ -1414,6 +1434,7 @@ class _FolderCardWidget extends StatefulWidget {
   final VoidCallback onEdit;
   final VoidCallback onMove;
   final VoidCallback onDelete;
+  final VoidCallback? onAddQuestion;
 
   const _FolderCardWidget({
     required this.group,
@@ -1425,6 +1446,7 @@ class _FolderCardWidget extends StatefulWidget {
     required this.onEdit,
     required this.onMove,
     required this.onDelete,
+    this.onAddQuestion,
   });
 
   @override
@@ -1434,9 +1456,15 @@ class _FolderCardWidget extends StatefulWidget {
 class _FolderCardWidgetState extends State<_FolderCardWidget> {
   bool isHovered = false;
 
+  _FolderPalette get _palette {
+    final key = widget.group.title ?? widget.group.id;
+    return _folderPalettes[key.hashCode.abs() % _folderPalettes.length];
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = _palette;
 
     return MouseRegion(
       onEnter: (_) => setState(() => isHovered = true),
@@ -1444,21 +1472,32 @@ class _FolderCardWidgetState extends State<_FolderCardWidget> {
       child: GestureDetector(
         onTap: widget.onTap,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 250),
+          duration: const Duration(milliseconds: 200),
           curve: Curves.easeOutCubic,
           decoration: BoxDecoration(
-            color: theme.cardColor,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: isHovered ? widget.primaryColor.withOpacity(0.4) : widget.borderColor),
-            boxShadow: isHovered ? [BoxShadow(color: widget.primaryColor.withOpacity(0.08), blurRadius: 12, offset: const Offset(0, 4))] : [BoxShadow(color: theme.shadowColor.withOpacity(0.01), blurRadius: 4, offset: const Offset(0, 2))],
+            color: isHovered ? palette.bg.withOpacity(0.45) : theme.cardColor,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isHovered ? palette.icon.withOpacity(0.45) : widget.borderColor,
+              width: 1,
+            ),
+            boxShadow: isHovered
+                ? [
+                    BoxShadow(
+                      color: palette.icon.withOpacity(0.08),
+                      blurRadius: 12,
+                      offset: const Offset(0, 3),
+                    ),
+                  ]
+                : [],
           ),
-          child: widget.isGridMode ? _buildGridLayout(theme) : _buildListLayout(theme),
+          child: widget.isGridMode ? _buildGridLayout(theme, palette) : _buildListLayout(theme, palette),
         ),
       ),
     );
   }
 
-  Widget _buildGridLayout(ThemeData theme) {
+  Widget _buildGridLayout(ThemeData theme, _FolderPalette palette) {
     return Stack(
       children: [
         Padding(
@@ -1468,25 +1507,34 @@ class _FolderCardWidgetState extends State<_FolderCardWidget> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                padding: const EdgeInsets.all(10),
+                padding: const EdgeInsets.all(9),
                 decoration: BoxDecoration(
-                  color: widget.primaryColor.withOpacity(0.08),
+                  color: palette.bg,
                   borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: palette.border.withOpacity(0.6)),
                 ),
-                child: Icon(Remix.folder_2_fill, color: widget.primaryColor, size: 22),
+                child: Icon(Remix.folder_2_fill, color: palette.icon, size: 22),
               ),
               const SizedBox(height: 12),
               Text(
                 widget.group.title ?? 'Untitled',
-                style: TextStyle(fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface, fontSize: 13),
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: theme.colorScheme.onSurface,
+                  fontSize: 13,
+                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.left,
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 3),
               Text(
                 widget.group.authorName ?? 'Unknown',
-                style: TextStyle(fontSize: 10, color: theme.disabledColor, fontWeight: FontWeight.w500),
+                style: TextStyle(
+                  fontSize: 11,
+                  color: theme.disabledColor,
+                  fontWeight: FontWeight.w500,
+                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.left,
@@ -1503,19 +1551,20 @@ class _FolderCardWidgetState extends State<_FolderCardWidget> {
     );
   }
 
-  Widget _buildListLayout(ThemeData theme) {
+  Widget _buildListLayout(ThemeData theme, _FolderPalette palette) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: widget.primaryColor.withOpacity(0.08),
+              color: palette.bg,
               borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: palette.border.withOpacity(0.6)),
             ),
-            child: Icon(Remix.folder_2_fill, color: widget.primaryColor, size: 20),
+            child: Icon(Remix.folder_2_fill, color: palette.icon, size: 20),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -1529,7 +1578,7 @@ class _FolderCardWidgetState extends State<_FolderCardWidget> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 3),
                 Row(
                   children: [
                     Icon(Remix.user_3_line, size: 11, color: theme.disabledColor),
@@ -1537,7 +1586,7 @@ class _FolderCardWidgetState extends State<_FolderCardWidget> {
                     Expanded(
                       child: Text(
                         widget.group.authorName ?? 'Unknown Author',
-                        style: TextStyle(fontSize: 10, color: theme.disabledColor, fontWeight: FontWeight.w500),
+                        style: TextStyle(fontSize: 11, color: theme.disabledColor, fontWeight: FontWeight.w500),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -1565,11 +1614,23 @@ class _FolderCardWidgetState extends State<_FolderCardWidget> {
       elevation: 4,
       tooltip: "Options",
       onSelected: (value) {
+        if (value == 'add_question') widget.onAddQuestion?.call();
         if (value == 'edit') widget.onEdit();
         if (value == 'move') widget.onMove();
         if (value == 'delete') widget.onDelete();
       },
       itemBuilder: (context) => [
+        if (widget.onAddQuestion != null)
+          PopupMenuItem(
+            value: 'add_question',
+            child: Row(
+              children: [
+                Icon(Remix.add_circle_line, size: 16, color: widget.primaryColor),
+                const SizedBox(width: 10),
+                Text(AppHelper.translate("add_question") ?? "Tambah Soal", style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+              ],
+            ),
+          ),
         PopupMenuItem(
           value: 'edit',
           child: Row(

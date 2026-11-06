@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_fullscreen/flutter_fullscreen.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
-import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -24,32 +23,28 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
   final RxBool isFullscreen = false.obs;
   final RxBool _firstLoading = true.obs;
 
-  // PDF Controllers
   late final PdfViewerController _pdfController;
   PdfViewerController? _fsPdfController;
 
-  // State for Pages, Zoom & Sizing
   final RxInt _currentPage = 1.obs;
   final RxInt _totalPages = 0.obs;
-  final RxDouble _documentAspectRatio = 0.7.obs;
+  final RxDouble _documentAspectRatio = 0.72.obs;
   final RxDouble _zoomLevel = 1.0.obs;
   final TextEditingController _pageInputController = TextEditingController();
 
-  // State for Search
   final RxBool _isSearchActive = false.obs;
   final TextEditingController _searchController = TextEditingController();
   final Rx<PdfTextSearchResult> _searchResult = PdfTextSearchResult().obs;
 
-  // ── Futuristic Soft Palette ───────────────────────────────────────────────
-  final Color _primarySoft = const Color(0xFF7BAAF7);
-  final Color _cyanSoft = const Color(0xFF5EEAD4);
+  final Color _primarySoft = const Color(0xFF6366F1);
+  final Color _cyanSoft = const Color(0xFF06B6D4);
 
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
   Color get _cardBg => Theme.of(context).cardColor;
   Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
   Color get _borderColor => _isDark ? Colors.white.withOpacity(0.08) : Theme.of(context).dividerColor.withOpacity(0.1);
   Color get _textMain => Theme.of(context).colorScheme.onSurface;
-  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
+  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.55);
 
   @override
   void initState() {
@@ -58,7 +53,7 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
     _pdfController = PdfViewerController();
     _pageInputController.text = "1";
 
-    Future.delayed(const Duration(milliseconds: 400), () {
+    Future.delayed(const Duration(milliseconds: 300), () {
       if (mounted) _firstLoading.value = false;
     });
   }
@@ -70,7 +65,10 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
     _fsPdfController?.dispose();
     _pageInputController.dispose();
     _searchController.dispose();
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: SystemUiOverlay.values);
+    SystemChrome.setEnabledSystemUIMode(
+      SystemUiMode.manual,
+      overlays: SystemUiOverlay.values,
+    );
     super.dispose();
   }
 
@@ -103,16 +101,13 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
             isFullscreen.value = false;
             FullScreen.setFullScreen(false);
             _zoomLevel.value = _pdfController.zoomLevel;
-
             _pdfController.jumpToPage(_currentPage.value);
-
             _fsPdfController?.dispose();
             _fsPdfController = null;
           });
     }
   }
 
-  // ── CONTROLS LOGIC ────────────────────────────────────────────────────────
   void _performSearch() {
     if (_searchController.text.isNotEmpty) {
       final activeController = isFullscreen.value ? _fsPdfController : _pdfController;
@@ -139,7 +134,7 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
 
   void _handlePageInput(String value) {
     int? page = int.tryParse(value);
-    if (page != null) {
+    if (page != null && _totalPages.value > 0) {
       if (page < 1) page = 1;
       if (page > _totalPages.value) page = _totalPages.value;
 
@@ -156,30 +151,11 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
   @override
   Widget build(BuildContext context) {
     final isDesktop = ResponsiveBuilder.isDesktop(context);
-    final double hPadding = isDesktop ? 32.0 : 16.0;
+    final double hPadding = isDesktop ? 32.0 : 18.0;
 
     return Scaffold(
       backgroundColor: _scaffoldBg,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        iconTheme: IconThemeData(color: _textMain),
-        centerTitle: true,
-        leading: IconButton(
-          onPressed: () => AppRoutes.goBack(context: context),
-          icon: const Icon(Remix.arrow_left_s_line, size: 22),
-        ),
-        title: Text(
-          "MATERIAL VIEW",
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: _textSub,
-            letterSpacing: 1.5,
-          ),
-        ),
-      ),
+      // No AppBar or Back Button — handled seamlessly by ActivityDetailWrapper
       body: Obx(() {
         if (_firstLoading.value) {
           return const Center(child: LoadingAnimationWidget());
@@ -188,44 +164,41 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
         return Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1000),
+            constraints: const BoxConstraints(maxWidth: 960),
             child: Container(
-              height: double.infinity, // Wrapper penuh ke bawah
-              margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
+              height: double.infinity,
+              margin: EdgeInsets.fromLTRB(
+                isDesktop ? 24 : 0,
+                isDesktop ? 16 : 0,
+                isDesktop ? 24 : 0,
+                0,
+              ),
               decoration: BoxDecoration(
                 color: _cardBg,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                borderRadius: isDesktop ? const BorderRadius.vertical(top: Radius.circular(24)) : BorderRadius.zero,
                 border: Border.all(color: _borderColor, width: 1),
-                boxShadow: [
-                  if (isDesktop && !_isDark)
-                    BoxShadow(
-                      color: _primarySoft.withOpacity(0.08),
-                      blurRadius: 40,
-                      spreadRadius: 0,
-                      offset: const Offset(0, 10),
-                    ),
-                ],
               ),
               child: ClipRRect(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                borderRadius: isDesktop ? const BorderRadius.vertical(top: Radius.circular(24)) : BorderRadius.zero,
                 child: CustomScrollView(
                   physics: const BouncingScrollPhysics(),
                   slivers: [
-                    // Hapus SliverPadding di sini agar PDF bisa menembus tepi (edge-to-edge)
                     SliverList(
                       delegate: SliverChildListDelegate([
                         _buildPdfViewerContainer(isDesktop),
-                        // Beri padding untuk kontrol dan informasi
                         Padding(
-                          padding: EdgeInsets.symmetric(horizontal: hPadding),
+                          padding: EdgeInsets.fromLTRB(
+                            hPadding,
+                            18,
+                            hPadding,
+                            90,
+                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              const SizedBox(height: 20),
                               _buildFuturisticControls(),
-                              const SizedBox(height: 24),
-                              _buildFuturisticInfoSection(),
-                              const SizedBox(height: 50),
+                              const SizedBox(height: 20),
+                              _buildFuturisticInfoSection(isDesktop),
                             ],
                           ),
                         ),
@@ -243,20 +216,11 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
 
   Widget _buildPdfViewerContainer(bool isDesktop) {
     return AspectRatio(
-      aspectRatio: _documentAspectRatio.value == 0 ? 0.7 : _documentAspectRatio.value,
+      aspectRatio: _documentAspectRatio.value == 0 ? 0.72 : _documentAspectRatio.value,
       child: Container(
         decoration: BoxDecoration(
           color: Colors.black,
-          // Rounded corners pada bagian atas hanya di desktop agar sejajar dengan outer card wrapper
           borderRadius: isDesktop ? const BorderRadius.vertical(top: Radius.circular(24)) : BorderRadius.zero,
-          boxShadow: [
-            if (!_isDark)
-              BoxShadow(
-                color: _primarySoft.withOpacity(0.1),
-                blurRadius: 20,
-                offset: const Offset(0, 5),
-              ),
-          ],
         ),
         clipBehavior: Clip.antiAlias,
         child: Stack(
@@ -267,6 +231,7 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
                 onHorizontalDragUpdate: _zoomLevel.value <= 1.0 ? (details) {} : null,
                 child: SfPdfViewer.network(
                   widget.activity.lessonDocumentUrl ?? '',
+                  key: ValueKey(widget.activity.id),
                   controller: _pdfController,
                   pageLayoutMode: PdfPageLayoutMode.single,
                   enableDoubleTapZooming: true,
@@ -290,20 +255,27 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
                 ),
               ),
             ),
-
             Positioned(
-              top: 16,
-              right: 16,
-              left: 16,
+              top: 14,
+              right: 14,
+              left: 14,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (_isSearchActive.value) Expanded(child: _buildFloatingSearchBar()) else _buildFloatingButton(Remix.search_line, () => _isSearchActive.value = true),
-
+                  if (_isSearchActive.value)
+                    Expanded(child: _buildFloatingSearchBar())
+                  else
+                    _buildFloatingButton(
+                      Remix.search_line,
+                      () => _isSearchActive.value = true,
+                    ),
                   if (!_isSearchActive.value) ...[
                     const SizedBox(width: 8),
-                    _buildFloatingButton(Remix.fullscreen_line, _toggleFullscreen),
+                    _buildFloatingButton(
+                      Remix.fullscreen_line,
+                      _toggleFullscreen,
+                    ),
                   ],
                 ],
               ),
@@ -316,17 +288,17 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
 
   Widget _buildFloatingButton(IconData icon, VoidCallback onTap) {
     return Material(
-      color: Colors.black.withOpacity(0.4),
+      color: Colors.black.withOpacity(0.45),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.white.withOpacity(0.1)),
+        side: BorderSide(color: Colors.white.withOpacity(0.12)),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(10.0),
-          child: Icon(icon, color: Colors.white.withOpacity(0.9), size: 18),
+          padding: const EdgeInsets.all(9.0),
+          child: Icon(icon, color: Colors.white.withOpacity(0.92), size: 18),
         ),
       ),
     );
@@ -337,7 +309,7 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
       margin: const EdgeInsets.only(right: 8),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(
-        color: Colors.black.withOpacity(0.7),
+        color: Colors.black.withOpacity(0.75),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Colors.white.withOpacity(0.2)),
       ),
@@ -349,7 +321,10 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
               style: const TextStyle(color: Colors.white, fontSize: 13),
               decoration: InputDecoration(
                 hintText: AppHelper.translate("find_in_document_hint"),
-                hintStyle: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 13),
+                hintStyle: TextStyle(
+                  color: Colors.white.withOpacity(0.5),
+                  fontSize: 13,
+                ),
                 border: InputBorder.none,
                 isDense: true,
               ),
@@ -358,20 +333,37 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
             ),
           ),
           if (_searchResult.value.hasResult) ...[
-            Container(height: 14, width: 1, color: Colors.white.withOpacity(0.3), margin: const EdgeInsets.symmetric(horizontal: 10)),
+            Container(
+              height: 14,
+              width: 1,
+              color: Colors.white.withOpacity(0.3),
+              margin: const EdgeInsets.symmetric(horizontal: 10),
+            ),
             Text(
               "${_searchResult.value.currentInstanceIndex} / ${_searchResult.value.totalInstanceCount}",
-              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
             ),
             const SizedBox(width: 10),
             InkWell(
               onTap: () => _searchResult.value.previousInstance(),
-              child: const Icon(Remix.arrow_up_s_line, color: Colors.white, size: 20),
+              child: const Icon(
+                Remix.arrow_up_s_line,
+                color: Colors.white,
+                size: 20,
+              ),
             ),
             const SizedBox(width: 8),
             InkWell(
               onTap: () => _searchResult.value.nextInstance(),
-              child: const Icon(Remix.arrow_down_s_line, color: Colors.white, size: 20),
+              child: const Icon(
+                Remix.arrow_down_s_line,
+                color: Colors.white,
+                size: 20,
+              ),
             ),
           ],
           const SizedBox(width: 8),
@@ -401,18 +393,18 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
             child: Icon(Remix.arrow_left_s_line, color: _textMain, size: 20),
           ),
         ),
-
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           decoration: BoxDecoration(
             color: _primarySoft.withOpacity(0.08),
             borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: _primarySoft.withOpacity(0.2)),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'PAGE',
+                AppHelper.translate("page_label").toUpperCase(),
                 style: TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
@@ -422,12 +414,17 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
               ),
               const SizedBox(width: 8),
               SizedBox(
-                width: 24,
+                width: 28,
                 child: TextField(
                   controller: _pageInputController,
                   keyboardType: TextInputType.number,
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: _primarySoft, fontWeight: FontWeight.w700, fontSize: 11, fontFeatures: const [FontFeature.tabularFigures()]),
+                  style: TextStyle(
+                    color: _primarySoft,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 11.5,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                   decoration: const InputDecoration(
                     isDense: true,
                     contentPadding: EdgeInsets.zero,
@@ -437,13 +434,18 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
                 ),
               ),
               Text(
-                'OF ${_totalPages.value}',
-                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: _primarySoft, letterSpacing: 1, fontFeatures: const [FontFeature.tabularFigures()]),
+                '${AppHelper.translate("of_label").toUpperCase()} ${_totalPages.value}',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: _primarySoft,
+                  letterSpacing: 1,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ],
           ),
         ),
-
         InkWell(
           onTap: _nextPage,
           borderRadius: BorderRadius.circular(12),
@@ -461,29 +463,32 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
     );
   }
 
-  Widget _buildFuturisticInfoSection() {
+  Widget _buildFuturisticInfoSection(bool isDesktop) {
+    final hasNotes = widget.activity.lessonNote != null && widget.activity.lessonNote!.trim().isNotEmpty;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Divider(height: 1, color: _borderColor),
-        const SizedBox(height: 24),
+        const SizedBox(height: 18),
         Row(
           children: [
             Container(
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.all(9),
               decoration: BoxDecoration(
                 color: _cyanSoft.withOpacity(0.1),
                 borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: _cyanSoft.withOpacity(0.2)),
               ),
-              child: Icon(Remix.file_text_line, color: _cyanSoft, size: 16),
+              child: Icon(Remix.file_text_line, color: _cyanSoft, size: 18),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 widget.activity.title,
                 style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
+                  fontSize: isDesktop ? 20 : 17,
+                  fontWeight: FontWeight.w800,
                   color: _textMain,
                   letterSpacing: -0.3,
                 ),
@@ -491,20 +496,28 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
             ),
           ],
         ),
-        const SizedBox(height: 16),
-        Text(
-          widget.activity.lessonNote ?? 'No description available.',
-          style: TextStyle(
-            fontSize: 13,
-            height: 1.6,
-            color: _textSub,
+        const SizedBox(height: 14),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: _scaffoldBg,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: _borderColor),
+          ),
+          child: Text(
+            hasNotes ? widget.activity.lessonNote!.trim() : AppHelper.translate("no_description_available"),
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.6,
+              color: _textSub,
+            ),
           ),
         ),
       ],
     );
   }
 
-  // ── FULLSCREEN OVERLAY ───────────────────────────────────────────────────
   Widget _buildFullscreenMode(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
@@ -512,7 +525,7 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
         children: [
           Center(
             child: AspectRatio(
-              aspectRatio: _documentAspectRatio.value == 0 ? 0.7 : _documentAspectRatio.value,
+              aspectRatio: _documentAspectRatio.value == 0 ? 0.72 : _documentAspectRatio.value,
               child: ScrollConfiguration(
                 behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
                 child: GestureDetector(
@@ -537,7 +550,6 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
               ),
             ),
           ),
-
           if (_isSearchActive.value)
             Positioned(
               top: 50,
@@ -550,7 +562,6 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
                 ),
               ),
             ),
-
           Positioned(
             bottom: 40,
             left: 0,
@@ -559,15 +570,19 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                 decoration: BoxDecoration(
-                  color: Colors.black.withOpacity(0.7),
+                  color: Colors.black.withOpacity(0.75),
                   borderRadius: BorderRadius.circular(30),
-                  border: Border.all(color: Colors.white.withOpacity(0.1)),
+                  border: Border.all(color: Colors.white.withOpacity(0.12)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      icon: const Icon(Remix.arrow_left_s_line, color: Colors.white, size: 20),
+                      icon: const Icon(
+                        Remix.arrow_left_s_line,
+                        color: Colors.white,
+                        size: 20,
+                      ),
                       onPressed: _previousPage,
                       constraints: const BoxConstraints(),
                       padding: EdgeInsets.zero,
@@ -576,7 +591,7 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                       child: Obx(
                         () => Text(
-                          'PAGE ${_currentPage.value} OF ${_totalPages.value}',
+                          '${AppHelper.translate("page_label").toUpperCase()} ${_currentPage.value} ${AppHelper.translate("of_label").toUpperCase()} ${_totalPages.value}',
                           style: const TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.w600,
@@ -587,7 +602,11 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Remix.arrow_right_s_line, color: Colors.white, size: 20),
+                      icon: const Icon(
+                        Remix.arrow_right_s_line,
+                        color: Colors.white,
+                        size: 20,
+                      ),
                       onPressed: _nextPage,
                       constraints: const BoxConstraints(),
                       padding: EdgeInsets.zero,
@@ -597,14 +616,16 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
               ),
             ),
           ),
-
           if (!_isSearchActive.value)
             Positioned(
               top: 40,
               right: 20,
               child: Row(
                 children: [
-                  _buildFloatingButton(Remix.search_line, () => _isSearchActive.value = true),
+                  _buildFloatingButton(
+                    Remix.search_line,
+                    () => _isSearchActive.value = true,
+                  ),
                   const SizedBox(width: 12),
                   _buildFloatingButton(Remix.close_line, _toggleFullscreen),
                 ],

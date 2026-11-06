@@ -32,6 +32,7 @@ class QuestionListController extends GetxController {
   final currentGroups = RxList<QuestionGroupModel>([]);
   final breadcrumbs = RxList<QuestionGroupModel>([]);
   String? get currentParentId => breadcrumbs.isEmpty ? null : breadcrumbs.last.id;
+  QuestionGroupModel? get currentActiveGroup => breadcrumbs.isEmpty ? null : breadcrumbs.last;
 
   // --- Question System State ---
   final items = RxList<QuestionModel>([]);
@@ -600,7 +601,7 @@ class QuestionListController extends GetxController {
 
   void edit(QuestionModel item) async {
     final result = await AppRoutes.pushGlobalScreen(
-      child: QuestionFormScreen(question: item),
+      child: QuestionFormScreen(question: item, initialGroup: currentActiveGroup),
     );
 
     if (result != null) {

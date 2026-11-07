@@ -135,6 +135,20 @@ class OnlineExamEventDetailController extends GetxController {
   // Student specific
   final RxList<String> studentClassIds = <String>[].obs;
 
+  // === 3D Hero Canvas & Dual 3D Card-Stack Swipe State (Ongoing, Upcoming, Finished) ===
+  final RxBool show3DHeroCanvas = true.obs;
+  // 'stack' (3D Card-Stack Swipe - Default) or 'list' (Modern Minimalist Timeline List)
+  final RxString examViewMode = 'stack'.obs;
+  // 0: Ongoing (activeExams), 1: Upcoming (upcomingExams), 2: Finished (completedExams)
+  final RxInt currentStatusDeckIndex = 0.obs;
+  // Active exam card index inside each status category deck (0, 1, 2)
+  final RxMap<int, int> activeExamIndexByStatus = <int, int>{
+    0: 0,
+    1: 0,
+    2: 0,
+  }.obs;
+  bool _initialDeckAutoSelected = false;
+
   @override
   void onInit() {
     super.onInit();
@@ -771,7 +785,7 @@ class OnlineExamEventDetailController extends GetxController {
       );
 
       // SHEET 1: RINGKASAN
-      final summarySheet = excel['RINGKASAN'];
+      final summarySheet = excel[AppHelper.translate('summary_sheet_name')];
       final timestamp = DateFormat('dd MMM yyyy, HH:mm').format(DateTime.now());
 
       summarySheet.merge(
@@ -782,7 +796,7 @@ class OnlineExamEventDetailController extends GetxController {
         summarySheet,
         0,
         0,
-        'LAPORAN ANALITIK REKAP NILAI: ${currentEvent.title.toUpperCase()}',
+        '${AppHelper.translate("analytic_score_recap_report_title")}: ${currentEvent.title.toUpperCase()}',
         bannerTitleStyle,
       );
       summarySheet.setRowHeight(0, 28);
@@ -795,26 +809,26 @@ class OnlineExamEventDetailController extends GetxController {
         summarySheet,
         0,
         1,
-        'T.A ${currentEvent.academicYear} | Semester ${currentEvent.semester} | Tipe: ${currentEvent.type.toUpperCase()} | Dicetak: $timestamp',
+        '${AppHelper.translate("academic_year_sem", args: [currentEvent.academicYear, currentEvent.semester])} | ${AppHelper.translate("type")}: ${currentEvent.type.toUpperCase()} | ${AppHelper.translate("printed_at_label")}: $timestamp',
         bannerSubStyle,
       );
       summarySheet.setRowHeight(1, 20);
 
       // KPI Strip
       final kpiItems = [
-        ('Total Kelas', '${analytics.classStats.length} Kelas'),
-        ('Total Siswa', '${analytics.totalStudents} Siswa'),
-        ('Total Ujian', '${analytics.examStats.length} Ujian'),
+        (AppHelper.translate('total_classes'), '${analytics.classStats.length} ${AppHelper.translate("classes_label")}'),
+        (AppHelper.translate('total_students'), '${analytics.totalStudents} ${AppHelper.translate("students")}'),
+        (AppHelper.translate('total_exams_short'), '${analytics.examStats.length} ${AppHelper.translate("exams_count_label")}'),
         (
-          'Partisipasi',
+          AppHelper.translate('exam_participation'),
           '${analytics.overallParticipationRate.toStringAsFixed(1)}%',
         ),
         (
-          'Rata-rata Event',
+          AppHelper.translate('event_average'),
           analytics.overallAverage.toStringAsFixed(1),
         ),
         (
-          'Ketuntasan',
+          AppHelper.translate('pass_rate'),
           '${analytics.overallPassRate.toStringAsFixed(1)}%',
         ),
       ];
@@ -862,21 +876,21 @@ class OnlineExamEventDetailController extends GetxController {
         summarySheet,
         0,
         sRow,
-        'A. PERBANDINGAN CAPAIAN NILAI ANTAR KELAS',
+        AppHelper.translate('section_a_class_score_comparison'),
         sectionHeaderStyle,
       );
       summarySheet.setRowHeight(sRow, 22);
       sRow++;
 
       final classChartHeaders = [
-        'No',
-        'Nama Kelas',
-        'Siswa',
-        'Partisipasi',
-        'Rata-rata',
-        'Tertinggi',
-        'Terendah',
-        'Ketuntasan',
+        AppHelper.translate('col_no'),
+        AppHelper.translate('class_name'),
+        AppHelper.translate('students'),
+        AppHelper.translate('exam_participation'),
+        AppHelper.translate('average'),
+        AppHelper.translate('highest'),
+        AppHelper.translate('lowest'),
+        AppHelper.translate('pass_rate'),
       ];
       summarySheet.setRowHeight(sRow, 20);
       for (int c = 0; c < classChartHeaders.length; c++) {
@@ -944,21 +958,21 @@ class OnlineExamEventDetailController extends GetxController {
         summarySheet,
         0,
         sRow,
-        'B. ANALITIK PER UJIAN & MATA PELAJARAN',
+        AppHelper.translate('section_b_per_exam_subject_analytics'),
         sectionHeaderStyle,
       );
       summarySheet.setRowHeight(sRow, 22);
       sRow++;
 
       final examChartHeaders = [
-        'No',
-        'Nama Ujian & Kode (Mata Pelajaran)',
-        'Guru Mapel',
-        'Peserta',
-        'Rata-rata',
-        'Tertinggi',
-        'Lulus KKM',
-        'Pelanggaran',
+        AppHelper.translate('col_no'),
+        AppHelper.translate('exam_name_code_subject_col'),
+        AppHelper.translate('subject_teacher'),
+        AppHelper.translate('participants'),
+        AppHelper.translate('average'),
+        AppHelper.translate('highest'),
+        AppHelper.translate('passed_kkm'),
+        AppHelper.translate('violations'),
       ];
       summarySheet.setRowHeight(sRow, 20);
       for (int c = 0; c < examChartHeaders.length; c++) {
@@ -1019,7 +1033,7 @@ class OnlineExamEventDetailController extends GetxController {
 
       // PER-CLASS SHEETS
       for (final cs in analytics.classStats) {
-        String sheetName = cs.classroom.name?.replaceAll(RegExp(r'[\\/?*\[\]:]'), '') ?? 'Kelas';
+        String sheetName = cs.classroom.name?.replaceAll(RegExp(r'[\\/?*\[\]:]'), '') ?? AppHelper.translate('class_label');
         if (sheetName.length > 30) sheetName = sheetName.substring(0, 30);
 
         final sheet = excel[sheetName];
@@ -1037,7 +1051,7 @@ class OnlineExamEventDetailController extends GetxController {
           sheet,
           0,
           0,
-          'LEGER REKAP NILAI EVENT: ${currentEvent.title.toUpperCase()}',
+          '${AppHelper.translate("class_matrix_leger").toUpperCase()}: ${currentEvent.title.toUpperCase()}',
           bannerTitleStyle,
         );
         sheet.setRowHeight(0, 26);
@@ -1053,7 +1067,7 @@ class OnlineExamEventDetailController extends GetxController {
           sheet,
           0,
           1,
-          'Kelas: ${cs.classroom.name ?? "-"} | Jumlah Siswa: ${cs.students.length} | Rata-rata: ${cs.classAverage.toStringAsFixed(1)} | Ketuntasan: ${cs.passRate.toStringAsFixed(1)}%',
+          '${AppHelper.translate("class_label")}: ${cs.classroom.name ?? "-"} | ${AppHelper.translate("total_students")}: ${cs.students.length} | ${AppHelper.translate("average")}: ${cs.classAverage.toStringAsFixed(1)} | ${AppHelper.translate("pass_rate")}: ${cs.passRate.toStringAsFixed(1)}%',
           bannerSubStyle,
         );
         sheet.setRowHeight(1, 18);
@@ -1068,7 +1082,7 @@ class OnlineExamEventDetailController extends GetxController {
             sheet,
             2,
             currentRow,
-            'Tim Ujian',
+            AppHelper.translate('assigned_staff'),
             kpiLabelStyle,
           );
           for (int eIdx = 0; eIdx < classExams.length; eIdx++) {
@@ -1092,18 +1106,18 @@ class OnlineExamEventDetailController extends GetxController {
         }
 
         final List<String> columns = [
-          'No',
-          'No. Peserta',
-          'Nama Siswa',
+          AppHelper.translate('col_no'),
+          AppHelper.translate('participant_no_short'),
+          AppHelper.translate('col_student_name'),
           ...classExams.map((e) {
             final code = (e.code ?? '').trim();
             final subText = code.isNotEmpty ? code : getSubjectName(e.subjectId);
             return '${e.title}\n($subText)';
           }),
-          'Diikuti',
-          'RATA-RATA',
-          if (includeRanking) 'PERINGKAT',
-          if (includeRanking) 'PREDIKAT',
+          AppHelper.translate('exam_participation'),
+          AppHelper.translate('average_caps'),
+          if (includeRanking) AppHelper.translate('rank_caps'),
+          if (includeRanking) AppHelper.translate('predikat_label').toUpperCase(),
         ];
 
         sheet.setRowHeight(currentRow, 26);
@@ -1414,8 +1428,8 @@ class OnlineExamEventDetailController extends GetxController {
                 schoolName: schoolName,
                 currentEvent: currentEvent,
                 timestamp: timestamp,
-                subtitle: '${AppHelper.translate("class_matrix_leger")}: KELAS ${(cs.classroom.name ?? "-").toUpperCase()}',
-                staffStrip: includeStaffInfo ? 'Total Siswa: ${cs.students.length} | Sesi Selesai: ${cs.studentExamResults.values.fold<int>(0, (prev, m) => prev + m.length)}' : null,
+                subtitle: '${AppHelper.translate("class_matrix_leger")}: ${(cs.classroom.name ?? "-").toUpperCase()}',
+                staffStrip: includeStaffInfo ? '${AppHelper.translate("total_students")}: ${cs.students.length} | ${AppHelper.translate("completed")}: ${cs.studentExamResults.values.fold<int>(0, (prev, m) => prev + m.length)}' : null,
               ),
               footer: (pw.Context ctx) => _buildPdfFooter(ctx, schoolName),
               build: (pw.Context ctx) {
@@ -1479,7 +1493,7 @@ class OnlineExamEventDetailController extends GetxController {
                   currentEvent: currentEvent,
                   timestamp: timestamp,
                   subtitle: '${AppHelper.translate("class_name_format", args: [cs.classroom.name ?? "-"])} | ${(examModel.code != null && examModel.code!.trim().isNotEmpty) ? "${examModel.title} (${examModel.code})" : examModel.title} - ${getSubjectName(examModel.subjectId)}',
-                  staffStrip: includeStaffInfo ? 'Guru: $teachersText | Proktor: $proctorsText | Pengawas: $pengawasText' : null,
+                  staffStrip: includeStaffInfo ? '${AppHelper.translate("teacher")}: $teachersText | ${AppHelper.translate("technical_proctor")}: $proctorsText | ${AppHelper.translate("room_supervisor")}: $pengawasText' : null,
                 ),
                 footer: (pw.Context ctx) => _buildPdfFooter(ctx, schoolName),
                 build: (pw.Context ctx) {
@@ -1533,7 +1547,7 @@ class OnlineExamEventDetailController extends GetxController {
       if (context.mounted) {
         AppSnackbar.success(
           context,
-          'Laporan PDF berhasil diunduh.',
+          AppHelper.translate('pdf_report_printed_successfully'),
         );
       }
     } catch (e) {
@@ -1608,7 +1622,7 @@ class OnlineExamEventDetailController extends GetxController {
                 crossAxisAlignment: pw.CrossAxisAlignment.end,
                 children: [
                   pw.Text(
-                    'T.A ${currentEvent.academicYear} | Sem ${currentEvent.semester}',
+                    AppHelper.translate('academic_year_sem', args: [currentEvent.academicYear, currentEvent.semester]),
                     style: pw.TextStyle(
                       fontSize: 7.5,
                       fontWeight: pw.FontWeight.bold,
@@ -2069,7 +2083,7 @@ class OnlineExamEventDetailController extends GetxController {
         7: const pw.FlexColumnWidth(1.1),
       },
       headers: [
-        'No',
+        AppHelper.translate('col_no'),
         AppHelper.translate("classes_label"),
         AppHelper.translate("total_participants"),
         AppHelper.translate("average_score"),
@@ -2089,7 +2103,7 @@ class OnlineExamEventDetailController extends GetxController {
               style: const pw.TextStyle(fontSize: 7),
             ),
           ),
-          '${cs.students.length} Siswa',
+          '${cs.students.length} ${AppHelper.translate("students")}',
           cs.classAverage.toStringAsFixed(1),
           cs.highestAverage.toStringAsFixed(1),
           cs.lowestAverage.toStringAsFixed(1),
@@ -2113,7 +2127,7 @@ class OnlineExamEventDetailController extends GetxController {
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
           pw.Text(
-            'LEGER MATRIKS NILAI: KELAS ${(cs.classroom.name ?? "-").toUpperCase()}',
+            '${AppHelper.translate("class_matrix_leger").toUpperCase()}: ${(cs.classroom.name ?? "-").toUpperCase()}',
             style: pw.TextStyle(
               fontSize: 8,
               fontWeight: pw.FontWeight.bold,
@@ -2121,7 +2135,7 @@ class OnlineExamEventDetailController extends GetxController {
             ),
           ),
           pw.Text(
-            'Total Siswa: ${cs.students.length} | Rata-rata: ${cs.classAverage.toStringAsFixed(1)} | Ketuntasan: ${cs.passRate.toStringAsFixed(1)}%',
+            '${AppHelper.translate("total_students")}: ${cs.students.length} | ${AppHelper.translate("average")}: ${cs.classAverage.toStringAsFixed(1)} | ${AppHelper.translate("pass_rate")}: ${cs.passRate.toStringAsFixed(1)}%',
             style: pw.TextStyle(
               fontSize: 7.2,
               color: PdfColor.fromInt(0xFFCBD5E1),
@@ -2138,7 +2152,7 @@ class OnlineExamEventDetailController extends GetxController {
   }) {
     final exams = cs.exams;
     final headers = <String>[
-      'No',
+      AppHelper.translate('col_no'),
       AppHelper.translate("student_name_label"),
       ...exams.map((e) {
         final code = (e.code ?? '').trim();
@@ -2278,13 +2292,13 @@ class OnlineExamEventDetailController extends GetxController {
             PdfColor.fromInt(0xFF0284C7),
           ),
           _buildMiniExamStatItem(
-            'Lulus KKM (${kkm.toStringAsFixed(0)})',
+            '${AppHelper.translate("passed_kkm")} (${kkm.toStringAsFixed(0)})',
             '${passRate.toStringAsFixed(1)}%',
             PdfColor.fromInt(0xFF10B981),
           ),
           _buildMiniExamStatItem(
             AppHelper.translate("violations"),
-            '$totalViolations Kali',
+            '$totalViolations',
             totalViolations > 0 ? PdfColor.fromInt(0xFFEF4444) : PdfColor.fromInt(0xFF64748B),
           ),
         ],
@@ -2355,15 +2369,15 @@ class OnlineExamEventDetailController extends GetxController {
         8: const pw.FlexColumnWidth(0.9),
       },
       headers: [
-        'No',
-        'Nama Siswa',
-        'Status',
-        'Pelanggaran',
-        'Terjawab',
-        'Mulai',
-        'Selesai',
-        'Durasi',
-        'Nilai',
+        AppHelper.translate('col_no'),
+        AppHelper.translate('col_student_name'),
+        AppHelper.translate('col_status'),
+        AppHelper.translate('violations'),
+        AppHelper.translate('col_answered'),
+        AppHelper.translate('col_start_time'),
+        AppHelper.translate('col_finish_time'),
+        AppHelper.translate('duration'),
+        AppHelper.translate('score'),
       ],
       data: List<List<dynamic>>.generate(students.length, (index) {
         final student = students[index];
@@ -2433,7 +2447,7 @@ class OnlineExamEventDetailController extends GetxController {
             ),
             textAlign: pw.TextAlign.center,
           ),
-          suspicious > 0 ? '$suspicious Kali' : '0 Kali',
+          '$suspicious',
           answered,
           startTime,
           finishTime,
@@ -2506,6 +2520,108 @@ class OnlineExamEventDetailController extends GetxController {
     activeExams.assignAll(nextActive);
     upcomingExams.assignAll(nextUpcoming);
     completedExams.assignAll(nextCompleted);
+
+    if (!_initialDeckAutoSelected && _allExams.isNotEmpty) {
+      _initialDeckAutoSelected = true;
+      if (nextActive.isNotEmpty) {
+        currentStatusDeckIndex.value = 0;
+      } else if (nextUpcoming.isNotEmpty) {
+        currentStatusDeckIndex.value = 1;
+      } else if (nextCompleted.isNotEmpty) {
+        currentStatusDeckIndex.value = 2;
+      }
+    }
+
+    for (int sIdx = 0; sIdx < 3; sIdx++) {
+      final list = getExamsForStatusDeck(sIdx);
+      final cur = activeExamIndexByStatus[sIdx] ?? 0;
+      if (list.isEmpty || cur >= list.length) {
+        activeExamIndexByStatus[sIdx] = 0;
+      }
+    }
+    activeExamIndexByStatus.refresh();
+  }
+
+  // ==========================================
+  // 3D CARD-STACK SWIPE & EXAM STATUS HELPERS
+  // ==========================================
+
+  List<OnlineExamModel> getExamsForStatusDeck(int deckIndex) {
+    switch (deckIndex) {
+      case 0:
+        return activeExams;
+      case 1:
+        return upcomingExams;
+      case 2:
+        return completedExams;
+      default:
+        return activeExams;
+    }
+  }
+
+  ExamStatus getExamStatusForDeck(int deckIndex) {
+    switch (deckIndex) {
+      case 0:
+        return ExamStatus.active;
+      case 1:
+        return ExamStatus.upcoming;
+      case 2:
+        return ExamStatus.completed;
+      default:
+        return ExamStatus.active;
+    }
+  }
+
+  void setStatusDeckIndex(int index) {
+    final wrapped = (index % 3 + 3) % 3;
+    currentStatusDeckIndex.value = wrapped;
+  }
+
+  void nextStatusDeck() {
+    setStatusDeckIndex(currentStatusDeckIndex.value + 1);
+  }
+
+  void prevStatusDeck() {
+    setStatusDeckIndex(currentStatusDeckIndex.value - 1);
+  }
+
+  int getActiveExamIndex(int deckIdx, int maxLen) {
+    if (maxLen <= 0) return 0;
+    final cur = activeExamIndexByStatus[deckIdx] ?? 0;
+    return cur.clamp(0, maxLen - 1);
+  }
+
+  void setActiveExamIndex(int deckIdx, int examIdx, int maxLen) {
+    if (maxLen <= 0) return;
+    final wrapped = (examIdx % maxLen + maxLen) % maxLen;
+    activeExamIndexByStatus[deckIdx] = wrapped;
+    activeExamIndexByStatus.refresh();
+  }
+
+  double get eventCompletionProgress {
+    final total = _allExams.length;
+    if (total == 0) return 0.0;
+    final doneOrActive = completedExams.length + (activeExams.length * 0.5);
+    return (doneOrActive / total).clamp(0.0, 1.0);
+  }
+
+  OnlineExamModel? get priorityRecommendedExam {
+    if (activeExams.isNotEmpty) return activeExams.first;
+    if (upcomingExams.isNotEmpty) return upcomingExams.first;
+    if (completedExams.isNotEmpty) return completedExams.first;
+    return null;
+  }
+
+  String getExamStatusBadgeText(OnlineExamModel exam) {
+    final st = determineExamStatus(exam);
+    switch (st) {
+      case ExamStatus.active:
+        return AppHelper.translate("status_ongoing");
+      case ExamStatus.upcoming:
+        return AppHelper.translate("status_upcoming");
+      case ExamStatus.completed:
+        return AppHelper.translate("status_finished");
+    }
   }
 
   ExamStatus determineExamStatus(OnlineExamModel exam) {

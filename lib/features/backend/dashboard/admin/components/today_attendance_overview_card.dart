@@ -1,6 +1,7 @@
 // today_attendance_overview_card.dart
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -8,13 +9,6 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
 import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
-import 'package:skulhub/shared_components/responsive_builder.dart';
-import 'package:skulhub/utils/helpers/app_helper.dart';
-
-import '../../../institution_attendance/views/attendance_records_screen.dart';
-import '../../../institution_attendance/views/custom_attendance_report_screen.dart';
-
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/institution_attendance/attendance_record_model.dart';
 import 'package:skulhub/models/institution_attendance/attendance_special_case_model.dart';
@@ -22,6 +16,12 @@ import 'package:skulhub/models/institution_attendance/custom_attendance_session_
 import 'package:skulhub/models/institution_attendance/institution_attendance_model.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
+
+import '../../../institution_attendance/views/attendance_records_screen.dart';
+import '../../../institution_attendance/views/custom_attendance_report_screen.dart';
 
 class TodaySessionTab {
   final String id;
@@ -75,6 +75,27 @@ class TodayAttendanceOverviewController extends GetxController {
   int get absentCount {
     int count = totalTargetStudents.value - (presentCount.value + lateCount.value);
     return count < 0 ? 0 : count;
+  }
+
+  double get attendanceRate {
+    if (totalTargetStudents.value <= 0) return 0.0;
+    final attended = presentCount.value + lateCount.value;
+    return ((attended / totalTargetStudents.value) * 100).clamp(0.0, 100.0);
+  }
+
+  double get presentRatio {
+    if (totalTargetStudents.value <= 0) return 0.0;
+    return (presentCount.value / totalTargetStudents.value).clamp(0.0, 1.0);
+  }
+
+  double get lateRatio {
+    if (totalTargetStudents.value <= 0) return 0.0;
+    return (lateCount.value / totalTargetStudents.value).clamp(0.0, 1.0);
+  }
+
+  double get absentRatio {
+    if (totalTargetStudents.value <= 0) return 0.0;
+    return (absentCount / totalTargetStudents.value).clamp(0.0, 1.0);
   }
 
   @override
@@ -553,17 +574,20 @@ class _TodayAttendanceOverviewCardState extends State<TodayAttendanceOverviewCar
         ),
       );
     }
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: SizedBox(
-        height: 32,
-        child: ListView.separated(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          scrollDirection: Axis.horizontal,
-          physics: const BouncingScrollPhysics(),
-          itemCount: controller.availableSessions.length,
-          separatorBuilder: (context, index) => const SizedBox(width: 8),
-          itemBuilder: (context, index) => _buildTabItem(context, controller.availableSessions[index]),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        child: Row(
+          children: controller.availableSessions.map((tab) {
+            return Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: _buildTabItem(context, tab),
+            );
+          }).toList(),
         ),
       ),
     );
@@ -592,6 +616,17 @@ class _TodayAttendanceOverviewCardState extends State<TodayAttendanceOverviewCar
     bool isFullWidth = false,
   }) {
     final isSelected = controller.selectedSessionId.value == tab.id;
+    final textWidget = Text(
+      tab.title,
+      style: TextStyle(
+        fontSize: 10,
+        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+        color: isSelected ? tab.color : Theme.of(context).disabledColor,
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+
     return GestureDetector(
       onTap: () => controller.switchSession(tab.id),
       child: AnimatedContainer(
@@ -614,19 +649,7 @@ class _TodayAttendanceOverviewCardState extends State<TodayAttendanceOverviewCar
               color: isSelected ? tab.color : Theme.of(context).disabledColor,
             ),
             const SizedBox(width: 6),
-            Expanded(
-              flex: isFullWidth ? 1 : 0,
-              child: Text(
-                tab.title,
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                  color: isSelected ? tab.color : Theme.of(context).disabledColor,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
+            if (isFullWidth) Expanded(child: textWidget) else textWidget,
           ],
         ),
       ),
@@ -634,14 +657,15 @@ class _TodayAttendanceOverviewCardState extends State<TodayAttendanceOverviewCar
   }
 
   Widget _buildStatsContent(BuildContext context) {
+    final theme = Theme.of(context);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 24),
+      padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
       decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5),
+        color: theme.scaffoldBackgroundColor.withOpacity(0.5),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: Theme.of(context).dividerColor.withOpacity(0.04),
+          color: theme.dividerColor.withOpacity(0.04),
           width: 1,
         ),
       ),
@@ -655,6 +679,7 @@ class _TodayAttendanceOverviewCardState extends State<TodayAttendanceOverviewCar
             )
           : controller.isHolidayState.value
           ? Column(
+              mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 const Icon(
@@ -675,33 +700,105 @@ class _TodayAttendanceOverviewCardState extends State<TodayAttendanceOverviewCar
                   controller.holidayMessageState.value.isNotEmpty ? controller.holidayMessageState.value : AppHelper.translate("no_attendance_to_monitor"),
                   style: TextStyle(
                     fontSize: 10,
-                    color: Theme.of(context).disabledColor,
+                    color: theme.disabledColor,
                   ),
                 ),
               ],
             )
-          : Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              crossAxisAlignment: CrossAxisAlignment.center,
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                _buildStatItem(
-                  context,
-                  AppHelper.translate("present_status"),
-                  controller.presentCount.value,
-                  const Color(0xFF51C790),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    _buildStatItem(
+                      context,
+                      AppHelper.translate("present_status"),
+                      controller.presentCount.value,
+                      const Color(0xFF51C790),
+                    ),
+                    _buildStatItem(
+                      context,
+                      AppHelper.translate("late_status"),
+                      controller.lateCount.value,
+                      const Color(0xFFF9AC53),
+                    ),
+                    _buildStatItem(
+                      context,
+                      AppHelper.translate("absent_status"),
+                      controller.absentCount,
+                      const Color(0xFFFF7E84),
+                    ),
+                  ],
                 ),
-                _buildStatItem(
-                  context,
-                  AppHelper.translate("late_status"),
-                  controller.lateCount.value,
-                  const Color(0xFFF9AC53),
-                ),
-                _buildStatItem(
-                  context,
-                  AppHelper.translate("absent_status"),
-                  controller.absentCount,
-                  const Color(0xFFFF7E84),
-                ),
+                if (controller.totalTargetStudents.value > 0) ...[
+                  const SizedBox(height: 14),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: SizedBox(
+                      height: 4,
+                      width: double.infinity,
+                      child: Row(
+                        children: [
+                          if (controller.presentCount.value > 0)
+                            Expanded(
+                              flex: math.max(
+                                1,
+                                (controller.presentRatio * 100).round(),
+                              ),
+                              child: Container(
+                                color: const Color(0xFF51C790),
+                              ),
+                            ),
+                          if (controller.lateCount.value > 0)
+                            Expanded(
+                              flex: math.max(
+                                1,
+                                (controller.lateRatio * 100).round(),
+                              ),
+                              child: Container(
+                                color: const Color(0xFFF9AC53),
+                              ),
+                            ),
+                          if (controller.absentCount > 0)
+                            Expanded(
+                              flex: math.max(
+                                1,
+                                (controller.absentRatio * 100).round(),
+                              ),
+                              child: Container(
+                                color: const Color(0xFFFF7E84).withOpacity(0.28),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        '${controller.presentCount.value + controller.lateCount.value}/${controller.totalTargetStudents.value} ${AppHelper.translate("student_id")}',
+                        style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w500,
+                          color: theme.disabledColor,
+                        ),
+                      ),
+                      Text(
+                        '${controller.attendanceRate.toStringAsFixed(0)}% ${AppHelper.translate("present_status")}',
+                        style: const TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF51C790),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
     );
@@ -714,6 +811,7 @@ class _TodayAttendanceOverviewCardState extends State<TodayAttendanceOverviewCar
     Color color,
   ) {
     return Column(
+      mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Text(

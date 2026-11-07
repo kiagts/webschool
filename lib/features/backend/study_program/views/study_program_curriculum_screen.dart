@@ -1641,42 +1641,42 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
               if (_isOwner) ...[
                 const SizedBox(width: 6),
                 // Compact 1-Click AI Button
-                InkWell(
-                  onTap: () => controller.generateActivitiesForUnit(unitNode, context),
-                  borderRadius: BorderRadius.circular(7),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF8B5CF6).withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(7),
-                      border: Border.all(
-                        color: const Color(0xFF8B5CF6).withOpacity(0.25),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Remix.sparkling_line,
-                          size: 11,
-                          color: Color(0xFF8B5CF6),
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          AppHelper.translate('ai_generate'),
-                          style: const TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF8B5CF6),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                // InkWell(
+                //   onTap: () => controller.generateActivitiesForUnit(unitNode, context),
+                //   borderRadius: BorderRadius.circular(7),
+                //   child: Container(
+                //     padding: const EdgeInsets.symmetric(
+                //       horizontal: 8,
+                //       vertical: 4,
+                //     ),
+                //     decoration: BoxDecoration(
+                //       color: const Color(0xFF8B5CF6).withOpacity(0.1),
+                //       borderRadius: BorderRadius.circular(7),
+                //       border: Border.all(
+                //         color: const Color(0xFF8B5CF6).withOpacity(0.25),
+                //       ),
+                //     ),
+                //     child: Row(
+                //       mainAxisSize: MainAxisSize.min,
+                //       children: [
+                //         const Icon(
+                //           Remix.sparkling_line,
+                //           size: 11,
+                //           color: Color(0xFF8B5CF6),
+                //         ),
+                //         const SizedBox(width: 4),
+                //         Text(
+                //           AppHelper.translate('ai_generate'),
+                //           style: const TextStyle(
+                //             fontSize: 10,
+                //             fontWeight: FontWeight.w700,
+                //             color: Color(0xFF8B5CF6),
+                //           ),
+                //         ),
+                //       ],
+                //     ),
+                //   ),
+                // ),
                 _buildNodePopupMenu(unitNode),
               ],
             ],

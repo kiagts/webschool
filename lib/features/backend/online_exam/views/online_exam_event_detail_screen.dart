@@ -2962,6 +2962,7 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: deckIndex == 0 ? _emeraldSoft : accentColor,
                                 elevation: 0,
+                                padding: EdgeInsets.symmetric(vertical: 0),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(10),
                                 ),

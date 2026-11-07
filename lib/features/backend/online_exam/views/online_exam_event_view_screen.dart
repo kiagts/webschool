@@ -2647,6 +2647,7 @@ class _OnlineExamEventViewScreenState extends State<OnlineExamEventViewScreen> w
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: accentColor,
                                 elevation: 0,
+                                padding: EdgeInsets.symmetric(vertical: 0),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(10),
                                 ),

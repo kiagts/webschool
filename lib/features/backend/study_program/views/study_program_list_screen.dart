@@ -833,7 +833,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Si
                     Text(
                       AppHelper.translate('study_program').toTitleCase(),
                       style: TextStyle(
-                        fontSize: 15.5,
+                        fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: theme.colorScheme.onSurface,
                       ),
@@ -856,7 +856,6 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Si
                     isActive: controller.searchQuery.value.isNotEmpty,
                     onTap: () => _isSearchExpanded.value = true,
                   ),
-                  const SizedBox(width: 4),
                   if (isAdmin) ...[
                     _buildHeaderCircleIconButton(
                       icon: EvaIcons.personOutline,
@@ -870,7 +869,6 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Si
                         },
                       ),
                     ),
-                    const SizedBox(width: 4),
                   ],
                   _buildHeaderCircleIconButton(
                     icon: EvaIcons.bookOpenOutline,
@@ -995,6 +993,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Si
           onPressed: onTap,
           icon: Icon(icon, color: theme.colorScheme.onSurface, size: 20),
           splashRadius: 18,
+          visualDensity: VisualDensity.compact,
           padding: const EdgeInsets.all(6),
           constraints: const BoxConstraints(),
         ),

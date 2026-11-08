@@ -12,6 +12,8 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 /// Serta memiliki:
 /// - Daftar **Petugas / Guru Pembimbing Khusus Kegiatan (`assignedOfficerIds`)** yang terpisah dari petugas absensi harian gerbang.
 /// - Pengaturan **Verifikasi Wajah Mandiri per Sesi & per Kelas (`enableFacial` & `facialEnabledClassIds`)** yang fleksibel seperti Daily Attendance.
+/// - Pengaturan **Perizinan Khusus Kegiatan (`enableCustomPermission`, `enableMenstruationPermit`, `syncInstitutionPermission`, `defaultMenstruationDays`)**
+///   yang disimpan di subcollection `custom_attendances/{id}/permissions`.
 class CustomAttendanceSessionModel {
   final String id;
   final String title;
@@ -65,6 +67,21 @@ class CustomAttendanceSessionModel {
   /// Apakah Guru Pembimbing yang ditugaskan diizinkan mengubah status kehadiran (Dispensasi / Rekap Manual)?
   final bool allowOfficerStatusOverride;
 
+  /// --- PENGATURAN PERIZINAN KHUSUS KEGIATAN & IZIN HAID ---
+  /// Apakah kegiatan ini mengizinkan pencatatan perizinan khusus kegiatan (disimpan di subcollection `permissions`)?
+  final bool enableCustomPermission;
+
+  /// Apakah kegiatan ini menyediakan status & perizinan khusus "Izin Haid / Halangan Ibadah"?
+  /// Otomatis aktif secara default untuk kategori 'prayer' (Sholat Dzuhur / Dhuha / Ibadah).
+  final bool enableMenstruationPermit;
+
+  /// Apakah rekap kegiatan ini otomatis menyinkronkan perizinan siswa dari perizinan institusi/sekolah
+  /// (`student_permissions` baik izin seharian maupun izin per jam pelajaran)?
+  final bool syncInstitutionPermission;
+
+  /// Durasi rentang hari maksimal/default saat menginput Izin Haid berlanjut (misal 7 hari).
+  final int defaultMenstruationDays;
+
   /// --- VERIFIKASI WAJAH FLEKSIBEL PER SESI & PER KELAS ---
   /// Apakah kegiatan ini mewajibkan verifikasi wajah (Face Recognition)?
   final bool enableFacial;
@@ -115,6 +132,10 @@ class CustomAttendanceSessionModel {
     this.assignedOfficerIds = const [],
     this.assignedOfficerNames = const [],
     this.allowOfficerStatusOverride = true,
+    this.enableCustomPermission = true,
+    bool? enableMenstruationPermit,
+    this.syncInstitutionPermission = true,
+    this.defaultMenstruationDays = 7,
     this.enableFacial = false,
     this.facialEnabledClassIds = const [],
     this.totalExpected = 0,
@@ -126,7 +147,8 @@ class CustomAttendanceSessionModel {
     this.checkOutLateTolerance,
     this.createdAt,
     this.updatedAt,
-  }) : scheduleType = scheduleType ?? (isRecurring ? 'recurring' : (endDate != null ? 'date_range' : 'single'));
+  }) : scheduleType = scheduleType ?? (isRecurring ? 'recurring' : (endDate != null ? 'date_range' : 'single')),
+       enableMenstruationPermit = enableMenstruationPermit ?? (category == 'prayer');
 
   factory CustomAttendanceSessionModel.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>? ?? {};
@@ -137,12 +159,15 @@ class CustomAttendanceSessionModel {
     final bool parsedIsRecurring = data['is_recurring'] ?? (data['schedule_type'] == 'recurring');
     final Timestamp? parsedEndDate = data['end_date'] is Timestamp ? data['end_date'] as Timestamp : null;
     final String parsedScheduleType = data['schedule_type']?.toString() ?? (parsedIsRecurring ? 'recurring' : (parsedEndDate != null ? 'date_range' : 'single'));
+    final String parsedCategory = data['category']?.toString() ?? 'event';
+
+    final int parsedMenstruationDays = data['default_menstruation_days'] is int ? data['default_menstruation_days'] as int : (int.tryParse(data['default_menstruation_days']?.toString() ?? '') ?? 7);
 
     return CustomAttendanceSessionModel(
       id: doc.id,
       title: data['title'] ?? 'Unknown Event',
       description: data['description'] ?? '',
-      category: data['category'] ?? 'event',
+      category: parsedCategory,
       scheduleType: parsedScheduleType,
       date: data['date'] ?? Timestamp.now(),
       endDate: parsedEndDate,
@@ -157,6 +182,10 @@ class CustomAttendanceSessionModel {
       assignedOfficerIds: (data['assigned_officer_ids'] as List?)?.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList() ?? const [],
       assignedOfficerNames: (data['assigned_officer_names'] as List?)?.map((e) => e.toString()).toList() ?? const [],
       allowOfficerStatusOverride: data['allow_officer_status_override'] ?? true,
+      enableCustomPermission: data['enable_custom_permission'] ?? true,
+      enableMenstruationPermit: data['enable_menstruation_permit'] ?? (parsedCategory == 'prayer'),
+      syncInstitutionPermission: data['sync_institution_permission'] ?? true,
+      defaultMenstruationDays: parsedMenstruationDays.clamp(1, 30),
       enableFacial: data['enable_facial'] ?? false,
       facialEnabledClassIds: (data['facial_enabled_class_ids'] as List?)?.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList() ?? const [],
       totalExpected: data['total_expected'] ?? 0,
@@ -190,6 +219,10 @@ class CustomAttendanceSessionModel {
       'assigned_officer_ids': normalizedAssignedOfficerIds,
       'assigned_officer_names': assignedOfficerNames,
       'allow_officer_status_override': allowOfficerStatusOverride,
+      'enable_custom_permission': enableCustomPermission,
+      'enable_menstruation_permit': enableMenstruationPermit,
+      'sync_institution_permission': syncInstitutionPermission,
+      'default_menstruation_days': defaultMenstruationDays,
       'enable_facial': enableFacial,
       'facial_enabled_class_ids': normalizedFacialEnabledClassIds,
       'total_expected': totalExpected,
@@ -377,5 +410,11 @@ class CustomAttendanceSessionModel {
     String dateStrDdMmYyyy,
   ) {
     return dbRefs.customAttendancesRef.doc(id).collection('daily_records').doc(dateStrDdMmYyyy).collection('recaps');
+  }
+
+  /// Mengembalikan referensi subcollection perizinan khusus pada sesi kegiatan ini:
+  /// `school/{schoolId}/custom_attendances/{id}/permissions`
+  CollectionReference getPermissionsCollection(FirestoreReferences dbRefs) {
+    return dbRefs.customAttendancePermissionsRef(sessionId: id);
   }
 }

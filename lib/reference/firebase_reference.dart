@@ -356,8 +356,7 @@ class FirestoreReferences extends GetxController {
 
   // Dynamic reference for the records subcollection of a specific day
   CollectionReference dailyAttendanceRecordsRef({required String dateId}) {
-    _checkInitialization();
-    return _firestore.collection('school/${schoolId.value}/daily_attendance/$dateId/records');
+    return _getSubcollectionRef('daily_attendance/$dateId/records');
   }
 
   // --- NEW: ATTENDANCE REFERENCES ---
@@ -385,15 +384,18 @@ class FirestoreReferences extends GetxController {
 
   // Dynamic reference untuk record absensi pada suatu event/custom attendance
   CollectionReference customAttendanceRecordsRef({required String sessionId}) {
-    _checkInitialization();
-    return _firestore.collection('school/${schoolId.value}/custom_attendances/$sessionId/records');
+    return _getSubcollectionRef('custom_attendances/$sessionId/records');
+  }
+
+  // Dynamic reference untuk subcollection perizinan khusus pada suatu sesi custom attendance
+  // Path: school/{schoolId}/custom_attendances/{sessionId}/permissions
+  CollectionReference customAttendancePermissionsRef({required String sessionId}) {
+    return _getSubcollectionRef('custom_attendances/$sessionId/permissions');
   }
 
   // Dynamic References
   CollectionReference chatMessagesRef({required String roomId}) {
-    _checkInitialization();
-    // Note: This matches the structure in your snippet, ensuring it doesn't break
-    return _firestore.collection('schools/${schoolId.value}/chat_room/$roomId/messages');
+    return _getSubcollectionRef('chat_room/$roomId/messages');
   }
 
   //Public Questions

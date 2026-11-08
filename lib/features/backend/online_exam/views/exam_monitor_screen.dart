@@ -703,7 +703,7 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
     BuildContext context,
     String activeClassId,
   ) {
-    bool exportAllClasses = controller.monitoredClasses.length > 1;
+    final ValueNotifier<bool> exportAllNotifier = ValueNotifier<bool>(controller.monitoredClasses.length > 1);
     final activeClassObj = controller.monitoredClasses.firstWhereOrNull(
       (c) => c.id == activeClassId,
     );
@@ -716,8 +716,9 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
       isScrollControlled: true,
       constraints: const BoxConstraints(maxWidth: 460),
       builder: (sheetCtx) {
-        return StatefulBuilder(
-          builder: (ctx, setSheetState) {
+        return ValueListenableBuilder<bool>(
+          valueListenable: exportAllNotifier,
+          builder: (ctx, exportAllClasses, _) {
             return Container(
               constraints: const BoxConstraints(maxWidth: 460),
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
@@ -802,9 +803,7 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
                             child: _buildScopePill(
                               label: '${AppHelper.translate('active_class')} ($activeClassName)',
                               selected: !exportAllClasses,
-                              onTap: () => setSheetState(
-                                () => exportAllClasses = false,
-                              ),
+                              onTap: () => exportAllNotifier.value = false,
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -812,9 +811,7 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
                             child: _buildScopePill(
                               label: '${AppHelper.translate('all_classes')} (${controller.monitoredClasses.length} ${AppHelper.translate('classroom')})',
                               selected: exportAllClasses,
-                              onTap: () => setSheetState(
-                                () => exportAllClasses = true,
-                              ),
+                              onTap: () => exportAllNotifier.value = true,
                             ),
                           ),
                         ],
@@ -1247,15 +1244,19 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
             children: [
               Icon(icon, size: 15, color: color),
               const SizedBox(width: 7),
-              Text(
-                title,
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 12,
-                  color: color,
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12,
+                    color: color,
+                  ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
@@ -1342,6 +1343,8 @@ class _ExamClassLiveCache {
 class _ClassMonitorTabState extends State<_ClassMonitorTab> with AutomaticKeepAliveClientMixin {
   late Future<List<UserModel>> _studentsFuture;
   late Stream<List<ExamResultModel>> _resultsStream;
+  final TextEditingController _searchController = TextEditingController();
+  final ValueNotifier<String> _searchQueryNotifier = ValueNotifier<String>('');
 
   String get classId => widget.classId;
   ExamMonitorController get controller => widget.controller;
@@ -1373,13 +1376,42 @@ class _ClassMonitorTabState extends State<_ClassMonitorTab> with AutomaticKeepAl
   }
 
   @override
+  void dispose() {
+    _searchController.dispose();
+    _searchQueryNotifier.dispose();
+    super.dispose();
+  }
+
+  bool _matchesFilter(String activeFilter, ExamResultModel? liveData) {
+    final norm = activeFilter.trim().toLowerCase();
+    if (norm.isEmpty || norm == 'total' || norm == AppHelper.translate('total').trim().toLowerCase()) {
+      return true;
+    }
+    if (norm == 'working' || norm == AppHelper.translate('working').trim().toLowerCase()) {
+      return liveData != null && liveData.status == ExamResultStatus.working && !liveData.isPaused;
+    }
+    if (norm == 'submitted' || norm == AppHelper.translate('submitted').trim().toLowerCase()) {
+      return liveData != null && (liveData.status == ExamResultStatus.submitted || liveData.status == ExamResultStatus.auto_submitted);
+    }
+    if (norm == 'pending' || norm == AppHelper.translate('pending').trim().toLowerCase()) {
+      return liveData == null || liveData.status == ExamResultStatus.pending;
+    }
+    if (norm == 'issues' || norm == AppHelper.translate('issues').trim().toLowerCase()) {
+      return liveData != null && (liveData.isPaused || liveData.status == ExamResultStatus.paused || liveData.status == ExamResultStatus.disconnected || liveData.status == ExamResultStatus.suspended);
+    }
+    return true;
+  }
+
+  @override
   Widget build(BuildContext context) {
     super.build(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
     final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final textMain = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
     final textSub = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
     const indigo = Color(0xFF6366F1);
+    const emerald = Color(0xFF10B981);
 
     final bool hasAcadRights = controller.isAdmin || controller.hasAcademicRights(classId);
 
@@ -1409,7 +1441,7 @@ class _ClassMonitorTabState extends State<_ClassMonitorTab> with AutomaticKeepAl
               for (var result in liveResults) result.studentId: result,
             };
 
-            int total = students.length;
+            final int total = students.length;
             int submitted = 0, working = 0, pending = 0, issues = 0;
 
             for (var student in students) {
@@ -1427,147 +1459,338 @@ class _ClassMonitorTabState extends State<_ClassMonitorTab> with AutomaticKeepAl
               }
             }
 
+            final double classCompletionRatio = total > 0 ? (submitted / total).clamp(0.0, 1.0) : 0.0;
+            final int classCompletionPercent = (classCompletionRatio * 100).round();
+
             return Obx(() {
               final activeFilter = controller.selectedFilter.value;
-              final filteredStudents = students.where((student) {
-                final liveData = resultByStudentMap[student.id];
-                if (activeFilter == 'Total') return true;
-                if (activeFilter == 'Working') {
-                  return liveData != null && liveData.status == ExamResultStatus.working && !liveData.isPaused;
-                }
-                if (activeFilter == 'Submitted') {
-                  return liveData != null && (liveData.status == ExamResultStatus.submitted || liveData.status == ExamResultStatus.auto_submitted);
-                }
-                if (activeFilter == 'Pending') {
-                  return liveData == null || liveData.status == ExamResultStatus.pending;
-                }
-                if (activeFilter == 'Issues') {
-                  return liveData != null && (liveData.isPaused || liveData.status == ExamResultStatus.paused || liveData.status == ExamResultStatus.disconnected || liveData.status == ExamResultStatus.suspended);
-                }
-                return true;
-              }).toList();
 
-              return Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1000),
-                  child: CustomScrollView(
-                    physics: const BouncingScrollPhysics(),
-                    slivers: [
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-                          child: Column(
-                            children: [
-                              MonitorStatsBoard(
-                                activeFilter: activeFilter,
-                                total: total,
-                                submitted: submitted,
-                                working: working,
-                                pending: pending,
-                                issues: issues,
-                                onFilterChanged: controller.setFilter,
-                              ),
-                              if (hasAcadRights) ...[
-                                const SizedBox(height: 10),
-                                InkWell(
-                                  onTap: onOpenQuestionStats,
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 14,
-                                      vertical: 10,
-                                    ),
+              return ValueListenableBuilder<String>(
+                valueListenable: _searchQueryNotifier,
+                builder: (context, searchQuery, _) {
+                  final String cleanQuery = searchQuery.trim().toLowerCase();
+
+                  final filteredStudents = students.where((student) {
+                    final liveData = resultByStudentMap[student.id];
+                    if (!_matchesFilter(activeFilter, liveData)) return false;
+                    if (cleanQuery.isNotEmpty) {
+                      final name = (student.name ?? '').toLowerCase();
+                      final regId = (student.regId ?? '').toLowerCase();
+                      if (!name.contains(cleanQuery) && !regId.contains(cleanQuery)) {
+                        return false;
+                      }
+                    }
+                    return true;
+                  }).toList();
+
+                  final bool isFilterActive = activeFilter.toLowerCase() != 'total' && activeFilter.toLowerCase() != AppHelper.translate('total').toLowerCase();
+
+                  return Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1040),
+                      child: CustomScrollView(
+                        physics: const BouncingScrollPhysics(),
+                        slivers: [
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  // 1. STATS BOARD FILTER CARDS
+                                  MonitorStatsBoard(
+                                    activeFilter: activeFilter,
+                                    total: total,
+                                    submitted: submitted,
+                                    working: working,
+                                    pending: pending,
+                                    issues: issues,
+                                    onFilterChanged: controller.setFilter,
+                                  ),
+
+                                  // 2. CLASS COMPLETION BAR + QUESTION ANALYSIS SHORTCUT
+                                  const SizedBox(height: 12),
+                                  Container(
+                                    padding: const EdgeInsets.all(14),
                                     decoration: BoxDecoration(
                                       color: cardBg,
-                                      borderRadius: BorderRadius.circular(10),
+                                      borderRadius: BorderRadius.circular(14),
                                       border: Border.all(color: borderColor),
                                     ),
-                                    child: Row(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        const Icon(
-                                          Remix.bar_chart_grouped_line,
-                                          size: 15,
-                                          color: indigo,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: Text(
-                                            AppHelper.translate(
-                                              'exam_question_item_analysis',
+                                        Row(
+                                          crossAxisAlignment: CrossAxisAlignment.center,
+                                          children: [
+                                            Container(
+                                              padding: const EdgeInsets.all(7),
+                                              decoration: BoxDecoration(
+                                                color: emerald.withOpacity(0.10),
+                                                borderRadius: BorderRadius.circular(9),
+                                              ),
+                                              child: const Icon(
+                                                Remix.pie_chart_2_line,
+                                                size: 15,
+                                                color: emerald,
+                                              ),
                                             ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 11.5,
-                                              fontWeight: FontWeight.w500,
-                                              color: textSub,
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    AppHelper.translate("class_completion_overview"),
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      fontSize: 12.5,
+                                                      fontWeight: FontWeight.w700,
+                                                      color: textMain,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 2),
+                                                  Text(
+                                                    AppHelper.translate(
+                                                      "students_completed_ratio",
+                                                      args: [submitted.toString(), total.toString()],
+                                                    ),
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      fontSize: 11,
+                                                      fontWeight: FontWeight.w500,
+                                                      color: textSub,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(
+                                                horizontal: 9,
+                                                vertical: 4,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: emerald.withOpacity(0.12),
+                                                borderRadius: BorderRadius.circular(8),
+                                              ),
+                                              child: Text(
+                                                '$classCompletionPercent%',
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: emerald,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 10),
+                                        // Progress Bar Kelas menggunakan LayoutBuilder agar akurat 100%
+                                        LayoutBuilder(
+                                          builder: (context, constraints) {
+                                            final double maxW = constraints.maxWidth;
+                                            final double fillW = (maxW * classCompletionRatio).clamp(0.0, maxW);
+                                            return Container(
+                                              height: 6,
+                                              width: maxW,
+                                              decoration: BoxDecoration(
+                                                color: isDark ? Colors.white.withOpacity(0.07) : const Color(0xFFE2E8F0),
+                                                borderRadius: BorderRadius.circular(99),
+                                              ),
+                                              alignment: Alignment.centerLeft,
+                                              child: AnimatedContainer(
+                                                duration: const Duration(milliseconds: 400),
+                                                curve: Curves.easeOutCubic,
+                                                height: 6,
+                                                width: fillW,
+                                                decoration: BoxDecoration(
+                                                  color: emerald,
+                                                  borderRadius: BorderRadius.circular(99),
+                                                ),
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                        if (hasAcadRights) ...[
+                                          const SizedBox(height: 12),
+                                          Divider(height: 1, color: borderColor),
+                                          const SizedBox(height: 10),
+                                          InkWell(
+                                            onTap: onOpenQuestionStats,
+                                            borderRadius: BorderRadius.circular(8),
+                                            child: Padding(
+                                              padding: const EdgeInsets.symmetric(vertical: 2),
+                                              child: Row(
+                                                children: [
+                                                  const Icon(
+                                                    Remix.bar_chart_grouped_line,
+                                                    size: 15,
+                                                    color: indigo,
+                                                  ),
+                                                  const SizedBox(width: 8),
+                                                  Expanded(
+                                                    child: Text(
+                                                      AppHelper.translate(
+                                                        'exam_question_item_analysis',
+                                                      ),
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
+                                                      style: TextStyle(
+                                                        fontSize: 11.5,
+                                                        fontWeight: FontWeight.w500,
+                                                        color: textSub,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 6),
+                                                  Text(
+                                                    AppHelper.translate('question_statistics'),
+                                                    style: const TextStyle(
+                                                      fontSize: 11.5,
+                                                      fontWeight: FontWeight.w700,
+                                                      color: indigo,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 2),
+                                                  const Icon(
+                                                    Remix.arrow_right_s_line,
+                                                    size: 15,
+                                                    color: indigo,
+                                                  ),
+                                                ],
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Text(
-                                          AppHelper.translate(
-                                            'question_statistics',
-                                          ),
-                                          style: const TextStyle(
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: indigo,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 2),
-                                        const Icon(
-                                          Remix.arrow_right_s_line,
-                                          size: 15,
-                                          color: indigo,
-                                        ),
+                                        ],
                                       ],
                                     ),
                                   ),
-                                ),
-                              ],
-                            ],
+
+                                  // 3. LIVE SEARCH BAR & FILTER COUNTER
+                                  const SizedBox(height: 12),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Container(
+                                          height: 42,
+                                          decoration: BoxDecoration(
+                                            color: cardBg,
+                                            borderRadius: BorderRadius.circular(12),
+                                            border: Border.all(color: borderColor),
+                                          ),
+                                          child: TextField(
+                                            controller: _searchController,
+                                            onChanged: (val) => _searchQueryNotifier.value = val,
+                                            style: TextStyle(fontSize: 13, color: textMain),
+                                            decoration: InputDecoration(
+                                              hintText: AppHelper.translate("search_student_monitor_hint"),
+                                              hintStyle: TextStyle(fontSize: 12, color: textSub),
+                                              prefixIcon: Icon(
+                                                Remix.search_line,
+                                                size: 16,
+                                                color: textSub,
+                                              ),
+                                              suffixIcon: cleanQuery.isNotEmpty
+                                                  ? IconButton(
+                                                      onPressed: () {
+                                                        _searchController.clear();
+                                                        _searchQueryNotifier.value = '';
+                                                      },
+                                                      icon: Icon(
+                                                        Remix.close_circle_fill,
+                                                        size: 16,
+                                                        color: textSub,
+                                                      ),
+                                                    )
+                                                  : null,
+                                              border: InputBorder.none,
+                                              contentPadding: const EdgeInsets.symmetric(
+                                                horizontal: 12,
+                                                vertical: 10,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      if (isFilterActive || cleanQuery.isNotEmpty) ...[
+                                        const SizedBox(width: 8),
+                                        TextButton.icon(
+                                          onPressed: () {
+                                            controller.setFilter('total');
+                                            _searchController.clear();
+                                            _searchQueryNotifier.value = '';
+                                          },
+                                          style: TextButton.styleFrom(
+                                            foregroundColor: indigo,
+                                            backgroundColor: indigo.withOpacity(0.08),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius: BorderRadius.circular(10),
+                                            ),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 12,
+                                              vertical: 10,
+                                            ),
+                                          ),
+                                          icon: const Icon(Remix.filter_off_line, size: 14),
+                                          label: Text(
+                                            AppHelper.translate("clear_filter"),
+                                            style: const TextStyle(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                      SliverPadding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 10,
-                        ),
-                        sliver: filteredStudents.isEmpty
-                            ? SliverToBoxAdapter(
-                                child: Center(
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(40),
-                                    child: Text(
-                                      AppHelper.translate("empty_data"),
-                                      style: TextStyle(
-                                        color: Theme.of(context).disabledColor,
+                          SliverPadding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 10,
+                            ),
+                            sliver: filteredStudents.isEmpty
+                                ? SliverToBoxAdapter(
+                                    child: Center(
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(40),
+                                        child: Text(
+                                          AppHelper.translate("empty_data"),
+                                          style: TextStyle(
+                                            color: Theme.of(context).disabledColor,
+                                          ),
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                ),
-                              )
-                            : SliverList(
-                                delegate: SliverChildBuilderDelegate(
-                                  (context, index) => Padding(
-                                    padding: const EdgeInsets.only(bottom: 10),
-                                    child: StudentMonitorCard(
-                                      student: filteredStudents[index],
-                                      liveData: resultByStudentMap[filteredStudents[index].id],
-                                      controller: controller,
-                                      classId: classId,
+                                  )
+                                : SliverList(
+                                    delegate: SliverChildBuilderDelegate(
+                                      (context, index) => Padding(
+                                        padding: const EdgeInsets.only(bottom: 10),
+                                        child: StudentMonitorCard(
+                                          student: filteredStudents[index],
+                                          liveData: resultByStudentMap[filteredStudents[index].id],
+                                          controller: controller,
+                                          classId: classId,
+                                        ),
+                                      ),
+                                      childCount: filteredStudents.length,
                                     ),
                                   ),
-                                  childCount: filteredStudents.length,
-                                ),
-                              ),
+                          ),
+                          const SliverPadding(padding: EdgeInsets.only(bottom: 40)),
+                        ],
                       ),
-                      const SliverPadding(padding: EdgeInsets.only(bottom: 40)),
-                    ],
-                  ),
-                ),
+                    ),
+                  );
+                },
               );
             });
           },

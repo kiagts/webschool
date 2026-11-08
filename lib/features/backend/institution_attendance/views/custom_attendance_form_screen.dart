@@ -349,6 +349,7 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
     final Color borderColor = isDark ? Colors.white.withOpacity(0.08) : const Color(0xFFE2E8F0);
     final Color textMain = isDark ? Colors.white : const Color(0xFF0F172A);
     final Color textSub = isDark ? Colors.white60 : const Color(0xFF64748B);
+    const Color roseColor = Color(0xFFEC4899);
 
     Widget bodyContent() {
       return Column(
@@ -1151,6 +1152,255 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
                       );
                     }).toList(),
                   ),
+              ],
+            );
+          }),
+
+          // ── Pengaturan Perizinan Kegiatan & Izin Haid (Khusus Custom Attendance) ──
+          Obx(() {
+            if (controller.selectedParticipant.value == 'teacher') {
+              return const SizedBox.shrink();
+            }
+
+            final bool isPermEnabled = controller.enableCustomPermission.value;
+            final bool isMenstruationEnabled = controller.enableMenstruationPermit.value;
+            final bool isSyncInstEnabled = controller.syncInstitutionPermission.value;
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: isPermEnabled ? primaryColor.withOpacity(0.04) : inputBg,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: isPermEnabled ? primaryColor.withOpacity(0.28) : borderColor,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(7),
+                            decoration: BoxDecoration(
+                              color: primaryColor.withOpacity(0.10),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Icon(
+                              Remix.file_shield_2_line,
+                              size: 16,
+                              color: primaryColor,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  AppHelper.translate('custom_activity_permission_and_sync_title'),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: textMain,
+                                  ),
+                                ),
+                                const SizedBox(height: 1),
+                                Text(
+                                  AppHelper.translate('custom_activity_permission_and_sync_desc'),
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    color: textSub,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          SizedBox(
+                            height: 24,
+                            child: Transform.scale(
+                              scale: 0.78,
+                              child: Switch(
+                                value: isPermEnabled,
+                                onChanged: (val) => controller.enableCustomPermission.value = val,
+                                activeColor: Colors.white,
+                                activeTrackColor: primaryColor,
+                                inactiveThumbColor: Colors.white,
+                                inactiveTrackColor: Theme.of(context).dividerColor.withOpacity(0.18),
+                                trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (isPermEnabled) ...[
+                        const SizedBox(height: 12),
+                        Divider(color: borderColor, height: 1),
+                        const SizedBox(height: 10),
+
+                        // Opsi 1: Sinkronisasi Perizinan Institusi (Harian & Per-Jam)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: cardBg,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: borderColor),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(Remix.links_line, size: 15, color: primaryColor),
+                              const SizedBox(width: 9),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      AppHelper.translate('sync_school_daily_and_slot_permission_title'),
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: textMain,
+                                      ),
+                                    ),
+                                    Text(
+                                      AppHelper.translate('sync_school_daily_and_slot_permission_desc'),
+                                      style: TextStyle(fontSize: 10, color: textSub),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              SizedBox(
+                                height: 22,
+                                child: Transform.scale(
+                                  scale: 0.74,
+                                  child: Switch(
+                                    value: isSyncInstEnabled,
+                                    onChanged: (val) => controller.syncInstitutionPermission.value = val,
+                                    activeColor: Colors.white,
+                                    activeTrackColor: primaryColor,
+                                    inactiveThumbColor: Colors.white,
+                                    inactiveTrackColor: Theme.of(context).dividerColor.withOpacity(0.18),
+                                    trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+
+                        // Opsi 2: Izin Haid / Halangan Ibadah (Khusus Sholat Dzuhur/Dhuha/Ibadah)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                          decoration: BoxDecoration(
+                            color: isMenstruationEnabled ? roseColor.withOpacity(0.06) : cardBg,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: isMenstruationEnabled ? roseColor.withOpacity(0.35) : borderColor,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(Remix.heart_pulse_line, size: 15, color: roseColor),
+                                  const SizedBox(width: 9),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          AppHelper.translate('enable_menstruation_permit_title'),
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: textMain,
+                                          ),
+                                        ),
+                                        Text(
+                                          AppHelper.translate('enable_menstruation_permit_desc'),
+                                          style: TextStyle(fontSize: 10, color: textSub),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  SizedBox(
+                                    height: 22,
+                                    child: Transform.scale(
+                                      scale: 0.74,
+                                      child: Switch(
+                                        value: isMenstruationEnabled,
+                                        onChanged: (val) => controller.enableMenstruationPermit.value = val,
+                                        activeColor: Colors.white,
+                                        activeTrackColor: roseColor,
+                                        inactiveThumbColor: Colors.white,
+                                        inactiveTrackColor: Theme.of(context).dividerColor.withOpacity(0.18),
+                                        trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (isMenstruationEnabled) ...[
+                                const SizedBox(height: 10),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        AppHelper.translate('default_menstruation_duration_days_label'),
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w500,
+                                          color: textMain,
+                                        ),
+                                      ),
+                                    ),
+                                    SizedBox(
+                                      width: 90,
+                                      height: 34,
+                                      child: TextField(
+                                        controller: controller.defaultMenstruationDaysCtrl,
+                                        keyboardType: TextInputType.number,
+                                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: textMain,
+                                        ),
+                                        decoration: InputDecoration(
+                                          hintText: "7",
+                                          suffixText: AppHelper.translate('days_label'),
+                                          suffixStyle: TextStyle(fontSize: 10, color: textSub),
+                                          filled: true,
+                                          fillColor: cardBg,
+                                          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                          border: OutlineInputBorder(
+                                            borderRadius: BorderRadius.circular(7),
+                                            borderSide: BorderSide(color: borderColor),
+                                          ),
+                                          enabledBorder: OutlineInputBorder(
+                                            borderRadius: BorderRadius.circular(7),
+                                            borderSide: BorderSide(color: borderColor),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ],
             );
           }),

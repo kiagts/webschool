@@ -106,8 +106,8 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                         Text(
                           title,
                           style: TextStyle(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
                             color: textMain,
                           ),
                         ),
@@ -120,8 +120,8 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
               Text(
                 description,
                 style: TextStyle(
-                  fontSize: 13,
-                  height: 1.55,
+                  fontSize: 12,
+                  height: 1.5,
                   color: textSub,
                 ),
               ),
@@ -913,7 +913,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
     required Color inputBg,
   }) {
     return Container(
-      padding: EdgeInsets.all(isMobile ? 16 : 20),
+      padding: EdgeInsets.all(isMobile ? 14 : 16),
       decoration: BoxDecoration(
         color: isDark ? inputBg.withOpacity(0.6) : primaryColor.withOpacity(0.025),
         borderRadius: BorderRadius.circular(16),
@@ -944,8 +944,8 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                           child: Text(
                             AppHelper.translate("global_staff_assignment"),
                             style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
                               color: textMain,
                             ),
                           ),
@@ -967,7 +967,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                     const SizedBox(height: 2),
                     Text(
                       AppHelper.translate("global_staff_assignment_subtitle"),
-                      style: TextStyle(fontSize: 11.5, color: textSub),
+                      style: TextStyle(fontSize: 11, color: textSub),
                     ),
                   ],
                 ),
@@ -977,20 +977,24 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                 if (!hasAnyGlobal || controller.selectedClassIds.isEmpty) {
                   return const SizedBox.shrink();
                 }
-                return Tooltip(
-                  message: AppHelper.translate("apply_global_to_all_classes"),
-                  child: TextButton.icon(
-                    onPressed: () => controller.syncGlobalStaffToAllSelectedClasses(showFeedback: true),
-                    style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      foregroundColor: primaryColor,
-                      backgroundColor: primaryColor.withOpacity(0.08),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    ),
-                    icon: const Icon(Remix.refresh_line, size: 14),
-                    label: Text(
-                      AppHelper.translate("apply_global_to_all_classes"),
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                return Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: Tooltip(
+                    message: AppHelper.translate("apply_global_to_all_classes"),
+                    child: InkWell(
+                      onTap: () => controller.syncGlobalStaffToAllSelectedClasses(showFeedback: true),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        width: 32,
+                        height: 32,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: primaryColor.withOpacity(0.08),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: primaryColor.withOpacity(0.2)),
+                        ),
+                        child: Icon(Remix.refresh_line, size: 15, color: primaryColor),
+                      ),
                     ),
                   ),
                 );
@@ -1078,15 +1082,16 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
 
       return InkWell(
         onTap: () => _showGlobalStaffDialog(context, initialTabIndex: roleTabIndex),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         child: Container(
-          padding: const EdgeInsets.all(14),
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: Theme.of(context).cardColor,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: hasStaff ? roleColor.withOpacity(0.45) : borderColor,
-              width: hasStaff ? 1.4 : 1.0,
+              color: hasStaff ? roleColor.withOpacity(0.4) : borderColor,
+              width: 1.0,
             ),
           ),
           child: Column(
@@ -1109,8 +1114,8 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                         color: textMain,
                       ),
                     ),
@@ -1181,8 +1186,8 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w500,
                                 color: roleColor,
                               ),
                             ),
@@ -1206,7 +1211,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                     AppHelper.translate("staff_selected_count", args: [ids.length.toString()]),
                     style: TextStyle(
                       fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w500,
                       color: hasStaff ? roleColor : textSub,
                     ),
                   ),
@@ -1216,8 +1221,8 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                       Text(
                         AppHelper.translate("select_global_staff"),
                         style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
                           color: roleColor,
                         ),
                       ),
@@ -1528,7 +1533,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                   Flexible(
                     child: Text(
                       title,
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: textMain),
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: textMain),
                     ),
                   ),
                   if (helpDescription != null) ...[
@@ -1544,7 +1549,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                 ],
               ),
               const SizedBox(height: 2),
-              Text(subtitle, style: TextStyle(fontSize: 11.5, color: textSub)),
+              Text(subtitle, style: TextStyle(fontSize: 11, color: textSub)),
             ],
           ),
         ),
@@ -1559,7 +1564,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
         if (child is Flexible) return child.child;
         return child;
       }).toList();
-      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: mobileChildren);
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: mobileChildren);
     }
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: children);
   }
@@ -1576,7 +1581,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
         Flexible(
           child: Text(
             label.toUpperCase(),
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.2),
+            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: textSub, letterSpacing: 1.0),
           ),
         ),
         if (helpDescription != null) ...[
@@ -1608,7 +1613,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
             Flexible(
               child: Text(
                 label,
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: textSub, letterSpacing: 0.2),
+                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.2),
               ),
             ),
             if (helpDescription != null) ...[
@@ -1664,7 +1669,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
             Flexible(
               child: Text(
                 label,
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: textSub, letterSpacing: 0.2),
+                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.2),
               ),
             ),
             if (helpDescription != null) ...[
@@ -1727,7 +1732,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
             Flexible(
               child: Text(
                 label,
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: textSub, letterSpacing: 0.2),
+                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.2),
               ),
             ),
             if (helpDescription != null) ...[
@@ -1800,7 +1805,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
             Flexible(
               child: Text(
                 label,
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: textSub, letterSpacing: 0.2),
+                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.2),
               ),
             ),
             if (helpDescription != null) ...[
@@ -2094,7 +2099,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
               ),
               title: Text(
                 className,
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: textMain),
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: textMain),
               ),
               subtitle: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

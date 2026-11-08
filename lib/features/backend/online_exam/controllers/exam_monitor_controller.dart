@@ -35,7 +35,7 @@ class ExamMonitorController extends GetxController {
   final isExporting = false.obs;
   final isResyncing = false.obs;
 
-  final selectedFilter = AppHelper.translate('total').obs;
+  final selectedFilter = 'total'.obs;
   final monitoredClasses = <ClassroomModel>[].obs;
 
   // --- TIME CALIBRATION (Anti-Lag & Anti-Cheat) ---
@@ -186,12 +186,12 @@ class ExamMonitorController extends GetxController {
       });
 
       if (context.mounted) {
-        showSnackBar(context, "Sesi login perangkat berhasil di-reset.");
+        showSnackBar(context, AppHelper.translate("device_session_reset_success"));
       }
     } catch (e) {
       debugPrint('Failed to reset device session: $e');
       if (context.mounted) {
-        showSnackBar(context, "Gagal me-reset sesi perangkat: $e", isError: true);
+        showSnackBar(context, AppHelper.translate("device_session_reset_failed", args: [e.toString()]), isError: true);
       }
     }
   }
@@ -201,7 +201,7 @@ class ExamMonitorController extends GetxController {
     try {
       String finalMessage = '';
       if (message.trim().isNotEmpty) {
-        final senderName = userController.userData.value?.name ?? 'Pengawas';
+        final senderName = userController.userData.value?.name ?? AppHelper.translate('pengawas_role_short');
         finalMessage = '[$senderName]: $message';
       }
       await dbRefs.examResultsRef.doc(resultId).update({'proctorMessage': finalMessage});
@@ -231,7 +231,7 @@ class ExamMonitorController extends GetxController {
 
         String finalMessage = '';
         if (pauseMessage != null && pauseMessage.isNotEmpty) {
-          final senderName = userController.userData.value?.name ?? 'Pengawas';
+          final senderName = userController.userData.value?.name ?? AppHelper.translate('pengawas_role_short');
           finalMessage = '[$senderName]: $pauseMessage';
         }
 
@@ -244,16 +244,16 @@ class ExamMonitorController extends GetxController {
         showSnackBar(context, AppHelper.translate('exam_paused'));
       }
     } catch (e) {
-      showSnackBar(context, 'Gagal menjeda/melanjutkan ujian: $e', isError: true);
+      showSnackBar(context, AppHelper.translate('failed_toggle_pause_exam', args: [e.toString()]), isError: true);
     }
   }
 
   Future<void> suspendStudentExam(BuildContext context, String resultId) async {
     try {
-      await _forceSubmitAndGradeExam(context, resultId, ExamResultStatus.suspended, "Ujian dihentikan paksa oleh pengawas.");
+      await _forceSubmitAndGradeExam(context, resultId, ExamResultStatus.suspended, AppHelper.translate("exam_force_suspended_by_proctor"));
       showSnackBar(context, AppHelper.translate('exam_suspended_success'));
     } catch (e) {
-      showSnackBar(context, 'Gagal menghentikan ujian: $e', isError: true);
+      showSnackBar(context, AppHelper.translate('failed_suspend_exam', args: [e.toString()]), isError: true);
     }
   }
 
@@ -262,7 +262,7 @@ class ExamMonitorController extends GetxController {
       await _forceSubmitAndGradeExam(context, resultId, ExamResultStatus.submitted, AppHelper.translate("completed_manually_by_proctor"));
       showSnackBar(context, AppHelper.translate('exam_marked_done_success'));
     } catch (e) {
-      showSnackBar(context, 'Gagal menandai selesai: $e', isError: true);
+      showSnackBar(context, AppHelper.translate('failed_mark_exam_done', args: [e.toString()]), isError: true);
     }
   }
 
@@ -277,7 +277,7 @@ class ExamMonitorController extends GetxController {
       });
       showSnackBar(context, AppHelper.translate("exam_access_reopened_time_resumed"));
     } catch (e) {
-      showSnackBar(context, 'Gagal membuka akses ujian: $e', isError: true);
+      showSnackBar(context, AppHelper.translate('failed_reopen_exam_access', args: [e.toString()]), isError: true);
     }
   }
 
@@ -312,11 +312,11 @@ class ExamMonitorController extends GetxController {
         'timeSpentSeconds': 0,
         'remainingSeconds': 0,
         'isPaused': false,
-        'proctorMessage': "Waktu ujian telah di-reset dari 0. Silakan lanjutkan.",
+        'proctorMessage': AppHelper.translate("exam_time_reset_from_zero_msg"),
       });
       showSnackBar(context, AppHelper.translate('exam_reset_success'));
     } catch (e) {
-      showSnackBar(context, 'Gagal mereset ujian: $e', isError: true);
+      showSnackBar(context, AppHelper.translate('failed_reset_exam', args: [e.toString()]), isError: true);
     }
   }
 
@@ -344,7 +344,7 @@ class ExamMonitorController extends GetxController {
       await dbRefs.examResultsRef.doc(resultId).delete();
       showSnackBar(context, AppHelper.translate('exam_delete_success'));
     } catch (e) {
-      showSnackBar(context, 'Gagal menghapus riwayat ujian: $e', isError: true);
+      showSnackBar(context, AppHelper.translate('failed_delete_exam_history', args: [e.toString()]), isError: true);
     }
   }
 
@@ -440,7 +440,7 @@ class ExamMonitorController extends GetxController {
 
       if (showSnack) showSnackBar(context, AppHelper.translate("successfully_synced_scores"));
     } catch (e) {
-      if (showSnack) showSnackBar(context, 'Gagal sinkronisasi: $e', isError: true);
+      if (showSnack) showSnackBar(context, AppHelper.translate('failed_sync_score', args: [e.toString()]), isError: true);
     }
   }
 
@@ -462,9 +462,9 @@ class ExamMonitorController extends GetxController {
       for (var doc in resultsSnapshot.docs) {
         await resyncStudentScore(context, doc.id, showSnack: false);
       }
-      showSnackBar(context, 'Resynchronize berhasil untuk ${resultsSnapshot.docs.length} siswa.');
+      showSnackBar(context, AppHelper.translate('bulk_resync_success_count', args: [resultsSnapshot.docs.length.toString()]));
     } catch (e) {
-      showSnackBar(context, 'Gagal sinkronisasi massal: $e', isError: true);
+      showSnackBar(context, AppHelper.translate('failed_bulk_sync_score', args: [e.toString()]), isError: true);
     } finally {
       isResyncing.value = false;
     }
@@ -473,7 +473,7 @@ class ExamMonitorController extends GetxController {
   Future<void> _forceSubmitAndGradeExam(BuildContext context, String resultId, ExamResultStatus status, String proctorMessage) async {
     try {
       final resultDoc = await dbRefs.examResultsRef.doc(resultId).get();
-      if (!resultDoc.exists) throw Exception("Document not found");
+      if (!resultDoc.exists) throw Exception(AppHelper.translate("exam_result_not_found"));
 
       final examResult = ExamResultModel.fromFirestore(resultDoc);
 
@@ -502,7 +502,7 @@ class ExamMonitorController extends GetxController {
   // --- PRINT TOKENS PDF ---
   Future<void> printTokensPdf(BuildContext context) async {
     if (!canPrintToken()) {
-      showSnackBar(context, 'Hanya Admin atau Proktor yang dapat mencetak token.', isError: true);
+      showSnackBar(context, AppHelper.translate('only_admin_or_proctor_can_print_token'), isError: true);
       return;
     }
 
@@ -510,7 +510,7 @@ class ExamMonitorController extends GetxController {
     if (currentExam == null) return;
 
     final doc = pw.Document();
-    final classNames = monitoredClasses.map((c) => c.name ?? 'Unknown Class').join(', ');
+    final classNames = monitoredClasses.map((c) => c.name ?? AppHelper.translate('unknown_class')).join(', ');
     final currentDate = AppHelper.dateFormat(timestamp: Timestamp.now(), format: 'dd MMM yyyy, HH:mm');
 
     doc.addPage(
@@ -655,7 +655,7 @@ class ExamMonitorController extends GetxController {
 
     try {
       final currentExam = exam.value;
-      if (currentExam == null) throw Exception("Ujian tidak ditemukan");
+      if (currentExam == null) throw Exception(AppHelper.translate("exam_not_found"));
 
       List<ClassroomModel> classesToExport = [];
       if (exportAll) {
@@ -665,7 +665,7 @@ class ExamMonitorController extends GetxController {
         if (target != null) classesToExport.add(target);
       }
 
-      if (classesToExport.isEmpty) throw Exception("Tidak ada kelas untuk di-export");
+      if (classesToExport.isEmpty) throw Exception(AppHelper.translate("no_classes_to_export"));
 
       final excel = excel_package.Excel.createExcel();
       String? defaultSheet = excel.getDefaultSheet();
@@ -741,7 +741,7 @@ class ExamMonitorController extends GetxController {
 
         sheet.merge(excel_package.CellIndex.indexByString("A1"), excel_package.CellIndex.indexByColumnRow(columnIndex: columns.length - 1, rowIndex: 0));
         var cellA1 = sheet.cell(excel_package.CellIndex.indexByString("A1"));
-        cellA1.value = excel_package.TextCellValue("LAPORAN HASIL UJIAN ONLINE");
+        cellA1.value = excel_package.TextCellValue(AppHelper.translate("online_exam_result_report_title"));
         cellA1.cellStyle = mainTitleStyle;
         sheet.setRowHeight(0, 40);
 
@@ -754,7 +754,7 @@ class ExamMonitorController extends GetxController {
         sheet.merge(excel_package.CellIndex.indexByString("A3"), excel_package.CellIndex.indexByColumnRow(columnIndex: columns.length - 1, rowIndex: 2));
         var cellA3 = sheet.cell(excel_package.CellIndex.indexByString("A3"));
         String timestamp = DateTime.now().toString().substring(0, 16);
-        cellA3.value = excel_package.TextCellValue("Dicetak pada: $timestamp");
+        cellA3.value = excel_package.TextCellValue(AppHelper.translate("printed_on_date", args: [timestamp]));
         cellA3.cellStyle = infoStyle.copyWith(fontSizeVal: 9, fontColorHexVal: excel_package.ExcelColor.fromHexString('FF757575'));
         sheet.setRowHeight(2, 20);
 
@@ -785,13 +785,13 @@ class ExamMonitorController extends GetxController {
 
             _setCell(sheet, 2, currentRow, statusText, isPending ? alertStyle : baseStyle);
 
-            _setCell(sheet, 3, currentRow, "${(result.suspiciousAttempts) + (result.aiSuspiciousAttempts)} Kali", baseStyle);
+            _setCell(sheet, 3, currentRow, AppHelper.translate("times_count", args: [((result.suspiciousAttempts) + (result.aiSuspiciousAttempts)).toString()]), baseStyle);
             _setCell(sheet, 4, currentRow, '${result.answeredCount}/${result.totalQuestionsCount}', baseStyle);
             _setCell(sheet, 5, currentRow, result.markPercentage.toStringAsFixed(1), baseStyle.copyWith(boldVal: true));
             _setCell(sheet, 6, currentRow, result.startAt != null ? result.startAt!.toDate().toString().substring(11, 16) : '-', baseStyle);
             _setCell(sheet, 7, currentRow, result.finishAt != null ? result.finishAt!.toDate().toString().substring(11, 16) : '-', baseStyle);
             _setCell(sheet, 8, currentRow, "${(result.timeSpentSeconds / 60).toStringAsFixed(0)} m", baseStyle);
-            _setCell(sheet, 9, currentRow, result.isValidated ? "YA" : "TIDAK", baseStyle);
+            _setCell(sheet, 9, currentRow, result.isValidated ? AppHelper.translate("Validation_yes") : AppHelper.translate("Validation_no"), baseStyle);
             _setCell(sheet, 10, currentRow, result.proctorMessage.isNotEmpty ? result.proctorMessage : "-", baseStyle.copyWith(horizontalAlignVal: excel_package.HorizontalAlign.Left));
           }
           currentRow++;
@@ -839,7 +839,7 @@ class ExamMonitorController extends GetxController {
 
       showSnackBar(context, AppHelper.translate("export_excel_report_success"));
     } catch (e) {
-      showSnackBar(context, "Export Gagal: $e", isError: true);
+      showSnackBar(context, AppHelper.translate("export_failed_msg", args: [e.toString()]), isError: true);
     } finally {
       isExporting.value = false;
     }

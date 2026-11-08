@@ -4,28 +4,37 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/models/attendance/subject_attendance_model.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
+import 'package:skulhub/models/institution_attendance/custom_attendance_permission_model.dart';
 import 'package:skulhub/models/institution_attendance/custom_attendance_recap_model.dart';
 import 'package:skulhub/models/institution_attendance/custom_attendance_session_model.dart';
 import 'package:skulhub/models/permission/student_permission_model.dart';
+import 'package:skulhub/models/schedule/academic_schedule_model.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
+import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 /// Controller khusus untuk Rekapitulasi Kehadiran Kegiatan (Custom Attendance Recap),
-/// terpisah sepenuhnya dari `InstitutionAttendanceRecapController` (Absensi Harian).
-///
-/// Mendukung:
+/// mendukung:
 /// - Pengelompokan & filter tipe jadwal:
-///   1. `recurring` (Jadwal Rutin Mingguan)
+///   1. `recurring` (Jadwal Rutin Mingguan, misal Sholat Dzuhur setiap hari)
 ///   2. `single` (Satu Tanggal / Single Date)
 ///   3. `date_range` (Rentang Tanggal / Date Range)
-/// - Penyimpanan data rekap terpisah per tanggal & kelas menggunakan `CustomAttendanceRecapModel`
-/// - Sinkronisasi otomatis perubahan manual ke koleksi record sesi (`getRecordsCollection`)
-/// - Pembatasan hak akses berdasarkan `assignedOfficerIds` (jika kosong -> semua Guru/Staff,
-///   jika terisi -> hanya Petugas yang ditugaskan, Admin, dan Principal).
+/// - **Perizinan Khusus Kegiatan (`CustomAttendancePermissionModel`)** di subcollection
+///   `school/{schoolId}/custom_attendances/{sessionId}/permissions`:
+///   Mendukung pencatatan oleh Petugas Absen (`assignedOfficerIds`), Admin, maupun Principal untuk
+///   **Izin Haid / Halangan Ibadah (`menstruation`)**, **Izin Kegiatan (`permission`)**,
+///   **Dispensasi (`dispensation`)**, dan **Sakit (`sick`)** baik untuk 1 hari maupun rentang tanggal.
+/// - **Statistik Perizinan & Statistik Bentuk Izin** (`permissionStatsSummary`):
+///   Menghitung total perizinan, persentase perizinan, rincian bentuk izin (Izin Haid, Dispensasi, Izin, Sakit),
+///   serta rincian sumber izin (Izin Khusus Kegiatan vs Izin Sekolah).
+/// - **Integrasi Penuh Perizinan Sekolah & Jam Pelajaran (`student_permissions` & `slots`)**:
+///   Menampilkan dan menyinkronkan perizinan siswa (Izin Seharian maupun Izin Per Jam Pelajaran beserta detail slot mapel)
+///   layaknya di `InstitutionAttendanceRecapController`.
 class CustomAttendanceRecapController extends GetxController {
   final BuildContext context;
   final CustomAttendanceSessionModel? initialSession;
@@ -44,6 +53,7 @@ class CustomAttendanceRecapController extends GetxController {
   final isLoading = true.obs;
   final isProcessingRecap = false.obs;
   final isFetchingData = false.obs;
+  final isSavingPermission = false.obs;
 
   final selectedDate = DateTime.now().obs;
 
@@ -62,6 +72,21 @@ class CustomAttendanceRecapController extends GetxController {
 
   final currentRecap = Rxn<CustomAttendanceRecapModel>();
   final filteredStudentDetails = RxList<MapEntry<String, CustomAttendanceStudentDetail>>([]);
+
+  /// Daftar siswa aktif di kelas terpilih (digunakan untuk form tambah izin khusus kegiatan / izin haid)
+  final classStudentsList = RxList<StudentAdmissionModel>([]);
+
+  /// Daftar perizinan khusus kegiatan dari subcollection `custom_attendances/{sessionId}/permissions`
+  /// (misal: Izin Haid, Dispensasi Kegiatan) yang aktif pada tanggal & kelas terpilih
+  final activeCustomPermissions = RxList<CustomAttendancePermissionModel>([]);
+
+  /// Daftar perizinan sekolah (`student_permissions`: Izin Seharian & Izin Jam Pelajaran) yang aktif pada tanggal & kelas terpilih
+  final activeInstitutionPermissions = RxList<StudentPermissionModel>([]);
+
+  // --- IN-MEMORY CACHES UNTUK JADWAL & SLOT MAPEL (LAYAKNYA INSTITUTION RECAP) ---
+  Map<String, String>? _cachedSubjectMap;
+  Map<String, String>? _cachedTeacherMap;
+  List<DayConfig>? _cachedDayConfigs;
 
   final hasUnsavedChanges = false.obs;
   final activeFilters = <String>{}.obs;
@@ -84,8 +109,9 @@ class CustomAttendanceRecapController extends GetxController {
 
   String? get _currentUserId => userController.userData.value?.id;
   String? get _currentUserRole => userController.userData.value?.role;
+  String get _currentUserName => userController.userData.value?.name ?? AppHelper.translate('officer');
 
-  /// Apakah user saat ini diizinkan mengelola/mengubah rekap pada sesi yang dipilih
+  /// Apakah user saat ini (Petugas Absen / Admin / Principal) diizinkan mengelola/mengubah rekap & menambahkan izin
   bool get canManageCurrentSession {
     final s = selectedSession.value;
     if (s == null) return false;
@@ -97,6 +123,98 @@ class CustomAttendanceRecapController extends GetxController {
     final s = selectedSession.value;
     if (s == null) return false;
     return s.isActiveOnDate(selectedDate.value);
+  }
+
+  /// Apakah fitur Izin Haid aktif untuk sesi saat ini
+  bool get isMenstruationPermitEnabledForCurrentSession {
+    final s = selectedSession.value;
+    if (s == null) return false;
+    return s.enableMenstruationPermit || s.category == 'prayer';
+  }
+
+  int get totalActivePermissionsCount => activeCustomPermissions.length + activeInstitutionPermissions.length;
+
+  /// Ringkasan Statistik Perizinan & Statistik Bentuk Izin (menggabungkan data rekap + dokumen izin aktif)
+  ({
+    int totalStudents,
+    int totalPermissions,
+    double permissionRatePct,
+    int menstruationCount,
+    int dispensationCount,
+    int regularPermitCount,
+    int sickCount,
+    int customSourceCount,
+    int institutionSourceCount,
+  })
+  get permissionStatsSummary {
+    final r = currentRecap.value;
+    if (r != null) {
+      final breakdown = r.permissionTypeBreakdown;
+      final totalSt = r.totalStudents > 0 ? r.totalStudents : classStudentsList.length;
+      final totalPerm = r.totalAllPermissionsCount;
+      final pct = totalSt > 0 ? ((totalPerm / totalSt) * 100).clamp(0.0, 100.0) : 0.0;
+      return (
+        totalStudents: totalSt,
+        totalPermissions: totalPerm,
+        permissionRatePct: pct,
+        menstruationCount: breakdown['menstruation'] ?? 0,
+        dispensationCount: breakdown['dispensation'] ?? 0,
+        regularPermitCount: breakdown['permission'] ?? 0,
+        sickCount: breakdown['sick'] ?? 0,
+        customSourceCount: breakdown['custom_source'] ?? 0,
+        institutionSourceCount: breakdown['institution_source'] ?? 0,
+      );
+    }
+
+    // Fallback sebelum rekap di-sync: hitung dari activeCustomPermissions & activeInstitutionPermissions
+    final int totalSt = classStudentsList.length;
+    final Set<String> handledStudents = {};
+    int menstruation = 0;
+    int dispensation = 0;
+    int regularPermit = 0;
+    int sick = 0;
+    int customSrc = 0;
+    int instSrc = 0;
+
+    for (final cp in activeCustomPermissions) {
+      if (handledStudents.add(cp.studentId)) {
+        customSrc++;
+        if (cp.permissionType == 'menstruation') {
+          menstruation++;
+        } else if (cp.permissionType == 'dispensation') {
+          dispensation++;
+        } else if (cp.permissionType == 'sick') {
+          sick++;
+        } else {
+          regularPermit++;
+        }
+      }
+    }
+
+    for (final ip in activeInstitutionPermissions) {
+      if (handledStudents.add(ip.studentId)) {
+        instSrc++;
+        if (ip.attendanceStatus == 'sick') {
+          sick++;
+        } else {
+          regularPermit++;
+        }
+      }
+    }
+
+    final int totalPerm = menstruation + dispensation + regularPermit + sick;
+    final double pct = totalSt > 0 ? ((totalPerm / totalSt) * 100).clamp(0.0, 100.0) : 0.0;
+    return (
+      totalStudents: totalSt,
+      totalPermissions: totalPerm,
+      permissionRatePct: pct,
+      menstruationCount: menstruation,
+      dispensationCount: dispensation,
+      regularPermitCount: regularPermit,
+      sickCount: sick,
+      customSourceCount: customSrc,
+      institutionSourceCount: instSrc,
+    );
   }
 
   // --- GETTER PENGELOMPOKAN TIPE JADWAL (RECURRING, SINGLE DATE, DATE RANGE) ---
@@ -184,6 +302,15 @@ class CustomAttendanceRecapController extends GetxController {
     }
   }
 
+  Future<void> refreshAfterPermissionForm() async {
+    isFetchingData.value = true;
+    try {
+      await _fetchRecapDataOnly();
+    } finally {
+      isFetchingData.value = false;
+    }
+  }
+
   Future<void> _fetchClasses() async {
     try {
       final classrooms = await AcademyService.getClassroom();
@@ -230,9 +357,6 @@ class CustomAttendanceRecapController extends GetxController {
         final session = CustomAttendanceSessionModel.fromFirestore(doc);
         if (session.isClosed) continue;
         if (session.targetParticipants == 'teacher') continue;
-        // Filter berdasarkan hak akses petugas:
-        // Jika assignedOfficerIds kosong -> semua guru/staff/admin/principal bisa akses.
-        // Jika assignedOfficerIds ada -> hanya petugas yang ditugaskan, admin, dan principal.
         if (session.canUserActAsOfficer(_currentUserId, _currentUserRole) || session.canUserOverrideOrRecap(_currentUserId, _currentUserRole)) {
           list.add(session);
         }
@@ -405,30 +529,106 @@ class CustomAttendanceRecapController extends GetxController {
     return _getRecapsCollection(s, _dateKeyDdMmYyyy()).doc(c.id);
   }
 
+  /// Mengambil daftar siswa kelas serta perizinan aktif:
+  /// 1. Subcollection `custom_attendances/{sessionId}/permissions` (Izin Haid, Dispensasi Kegiatan, dll)
+  /// 2. Koleksi `student_permissions` (Izin Harian & Jam Pelajaran Sekolah)
+  Future<void> fetchClassPermissionsAndStudents() async {
+    final s = selectedSession.value;
+    final c = selectedClass.value;
+    if (s == null || c == null || c.id == null) {
+      activeCustomPermissions.clear();
+      activeInstitutionPermissions.clear();
+      classStudentsList.clear();
+      return;
+    }
+
+    try {
+      final runningYear = settingController.schoolSetting.value?.runningYear ?? '';
+      final attendanceDateOnly = DateTime(
+        selectedDate.value.year,
+        selectedDate.value.month,
+        selectedDate.value.day,
+      );
+      final startOfDay = Timestamp.fromDate(attendanceDateOnly);
+
+      final results = await Future.wait([
+        dbRefs.studentAdmissionRef.where('running_year', isEqualTo: runningYear).where('classroom_id', isEqualTo: c.id).where('admission_status', isEqualTo: 'active').get(),
+        s.getPermissionsCollection(dbRefs).where('classroom_id', isEqualTo: c.id).where('end_date', isGreaterThanOrEqualTo: startOfDay).get(),
+        dbRefs.studentPermissionRef.where('classroom_id', isEqualTo: c.id).where('end_date', isGreaterThanOrEqualTo: startOfDay).get(),
+      ]);
+
+      final admissionSnap = results[0];
+      final customPermSnap = results[1];
+      final instPermSnap = results[2];
+
+      final students = admissionSnap.docs.map((doc) => StudentAdmissionModel.fromFirestore(doc)).where((st) => st.userId != null && st.userId!.isNotEmpty).toList()..sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));
+      classStudentsList.assignAll(students);
+
+      final List<CustomAttendancePermissionModel> customPerms = [];
+      for (final doc in customPermSnap.docs) {
+        final perm = CustomAttendancePermissionModel.fromFirestore(doc);
+        if (perm.appliesToDate(attendanceDateOnly)) {
+          customPerms.add(perm);
+        }
+      }
+      customPerms.sort((a, b) => a.studentName.compareTo(b.studentName));
+      activeCustomPermissions.assignAll(customPerms);
+
+      final List<StudentPermissionModel> instPerms = [];
+      for (final doc in instPermSnap.docs) {
+        final perm = StudentPermissionModel.fromFirestore(doc);
+        if (perm.appliesToDate(attendanceDateOnly)) {
+          instPerms.add(perm);
+        }
+      }
+      activeInstitutionPermissions.assignAll(instPerms);
+    } catch (e) {
+      debugPrint("Error fetching class permissions and students: $e");
+    }
+  }
+
+  CustomAttendancePermissionModel? getCustomPermissionForStudent(String studentId) {
+    return activeCustomPermissions.firstWhereOrNull(
+      (p) => p.studentId == studentId,
+    );
+  }
+
+  List<StudentPermissionModel> getInstitutionPermissionsForStudent(String studentId) {
+    return activeInstitutionPermissions.where((p) => p.studentId == studentId).toList();
+  }
+
   Future<void> _fetchRecapDataOnly() async {
     final s = selectedSession.value;
     final c = selectedClass.value;
     if (s == null || c == null || c.id == null) {
       currentRecap.value = null;
       filteredStudentDetails.clear();
+      activeCustomPermissions.clear();
+      activeInstitutionPermissions.clear();
       return;
     }
 
     if (!s.isActiveOnDate(selectedDate.value)) {
       currentRecap.value = null;
       filteredStudentDetails.clear();
+      activeCustomPermissions.clear();
+      activeInstitutionPermissions.clear();
       return;
     }
 
     final docRef = _currentRecapDocRef();
     if (docRef == null) return;
 
-    final docSnap = await docRef.get();
-    if (docSnap.exists) {
-      currentRecap.value = CustomAttendanceRecapModel.fromFirestore(docSnap);
-    } else {
-      currentRecap.value = null;
-    }
+    await Future.wait([
+      fetchClassPermissionsAndStudents(),
+      docRef.get().then((docSnap) {
+        if (docSnap.exists) {
+          currentRecap.value = CustomAttendanceRecapModel.fromFirestore(docSnap);
+        } else {
+          currentRecap.value = null;
+        }
+      }),
+    ]);
 
     hasUnsavedChanges.value = false;
     applyFilters();
@@ -447,8 +647,12 @@ class CustomAttendanceRecapController extends GetxController {
       if (query.isNotEmpty && !detail.name.toLowerCase().contains(query)) {
         return false;
       }
-      if (activeFilters.isNotEmpty && !activeFilters.contains(detail.finalStatus)) {
-        return false;
+      if (activeFilters.isNotEmpty) {
+        final matchesStatus = activeFilters.contains(detail.finalStatus);
+        final matchesDispensation = activeFilters.contains('dispensation') && detail.isDispensation;
+        if (!matchesStatus && !matchesDispensation) {
+          return false;
+        }
       }
       return true;
     }).toList();
@@ -457,14 +661,335 @@ class CustomAttendanceRecapController extends GetxController {
     filteredStudentDetails.assignAll(results);
   }
 
+  /// Helper untuk menghitung ulang statistik rekapitulasi termasuk `menstruation`, `dispensation`, `customPerm`, dan `instPerm`
+  ({
+    int present,
+    int late,
+    int sick,
+    int permit,
+    int menstruation,
+    int dispensation,
+    int customPerm,
+    int instPerm,
+    int absent,
+    int early,
+    int lateAndEarly,
+  })
+  _recalculateCounts(Map<String, CustomAttendanceStudentDetail> dataMap) {
+    int present = 0, late = 0, sick = 0, permit = 0, menstruation = 0, dispensation = 0, customPerm = 0, instPerm = 0, absent = 0, early = 0, lateAndEarly = 0;
+
+    dataMap.forEach((_, detail) {
+      if (detail.isDispensation) {
+        dispensation++;
+      }
+      if (detail.hasCustomPermission) {
+        customPerm++;
+      } else if (detail.hasInstitutionPermission) {
+        instPerm++;
+      }
+
+      switch (detail.finalStatus) {
+        case 'present':
+          present++;
+          break;
+        case 'late':
+          late++;
+          break;
+        case 'sick':
+          sick++;
+          break;
+        case 'permission':
+          permit++;
+          break;
+        case 'menstruation':
+          menstruation++;
+          break;
+        case 'absent':
+          absent++;
+          break;
+        case 'early':
+          early++;
+          break;
+        case 'late_and_early':
+          late++;
+          early++;
+          lateAndEarly++;
+          break;
+      }
+    });
+    return (
+      present: present,
+      late: late,
+      sick: sick,
+      permit: permit,
+      menstruation: menstruation,
+      dispensation: dispensation,
+      customPerm: customPerm,
+      instPerm: instPerm,
+      absent: absent,
+      early: early,
+      lateAndEarly: lateAndEarly,
+    );
+  }
+
+  /// Menyimpan perizinan khusus kegiatan (seperti Izin Haid rentang beberapa hari, Izin Kegiatan, Sakit, Dispensasi)
+  /// ke subcollection `school/{schoolId}/custom_attendances/{sessionId}/permissions`,
+  /// dan langsung memperbarui rekap saat ini jika sudah ada.
+  Future<bool> saveCustomAttendancePermission({
+    required String studentId,
+    required String studentName,
+    String? nisn,
+    required String permissionType, // 'menstruation' | 'permission' | 'sick' | 'dispensation'
+    required String reason,
+    required DateTime startDate,
+    required DateTime endDate,
+    String? existingPermissionId,
+  }) async {
+    final s = selectedSession.value;
+    final c = selectedClass.value;
+    if (s == null || c == null || c.id == null) return false;
+
+    if (!canManageCurrentSession) {
+      AppSnackbar.error(
+        context,
+        AppHelper.translate('not_authorized_officer_modify_recap'),
+      );
+      return false;
+    }
+
+    isSavingPermission.value = true;
+    try {
+      final startOnly = DateTime(startDate.year, startDate.month, startDate.day);
+      final endOnly = DateTime(endDate.year, endDate.month, endDate.day, 23, 59, 59);
+      if (endOnly.isBefore(startOnly)) {
+        AppSnackbar.error(
+          context,
+          AppHelper.translate('end_date_cannot_be_before_start_date'),
+        );
+        return false;
+      }
+
+      final officerId = _currentUserId ?? 'sys';
+      final officerName = _currentUserName;
+
+      // Cek apakah siswa sudah punya izin aktif di subcollection permissions sesi ini pada tanggal ini
+      final existingPerm = existingPermissionId != null ? activeCustomPermissions.firstWhereOrNull((p) => p.id == existingPermissionId) : getCustomPermissionForStudent(studentId);
+
+      final permCol = s.getPermissionsCollection(dbRefs);
+      final docRef = existingPerm != null ? permCol.doc(existingPerm.id) : permCol.doc();
+
+      final defaultReason = reason.trim().isNotEmpty ? reason.trim() : CustomAttendancePermissionModel.defaultReasonForType(permissionType);
+
+      final permModel = CustomAttendancePermissionModel(
+        id: docRef.id,
+        sessionId: s.id,
+        sessionTitle: s.title,
+        category: s.category,
+        studentId: studentId,
+        studentName: studentName,
+        nisn: nisn,
+        classroomId: c.id!,
+        className: c.name ?? '-',
+        permissionType: permissionType,
+        reason: defaultReason,
+        startDate: Timestamp.fromDate(startOnly),
+        endDate: Timestamp.fromDate(endOnly),
+        issuerId: officerId,
+        issuerName: officerName,
+        isActive: true,
+        createdAt: existingPerm?.createdAt ?? Timestamp.now(),
+        updatedAt: Timestamp.now(),
+      );
+
+      await docRef.set(permModel.toFirestore(), SetOptions(merge: true));
+
+      await fetchClassPermissionsAndStudents();
+
+      // Jika dokumen rekap untuk hari ini sudah ada di memori, langsung terapkan statusnya
+      if (currentRecap.value != null && permModel.appliesToDate(selectedDate.value)) {
+        final currentData = Map<String, CustomAttendanceStudentDetail>.from(
+          currentRecap.value!.attendanceData,
+        );
+        if (currentData.containsKey(studentId)) {
+          final oldDetail = currentData[studentId]!;
+          currentData[studentId] = oldDetail.copyWith(
+            finalStatus: permModel.attendanceStatus,
+            notes: permModel.reason,
+            permissionId: permModel.id,
+            permissionSource: 'custom',
+            permissionType: permModel.permissionType,
+            permissionStartDate: permModel.startDate,
+            permissionEndDate: permModel.endDate,
+            isManualOverride: true,
+            editedById: officerId,
+            editedByName: officerName,
+          );
+
+          final counts = _recalculateCounts(currentData);
+          final newLog = CustomRecapLog(
+            action: 'custom_permission_${permModel.permissionType}_$studentName',
+            userId: officerId,
+            userName: officerName,
+            timestamp: Timestamp.now(),
+          );
+          final logs = List<CustomRecapLog>.from(currentRecap.value!.recapLogs)..add(newLog);
+
+          currentRecap.value = currentRecap.value!.copyWith(
+            attendanceData: currentData,
+            presentCount: counts.present,
+            lateCount: counts.late,
+            sickCount: counts.sick,
+            permitCount: counts.permit,
+            menstruationCount: counts.menstruation,
+            dispensationCount: counts.dispensation,
+            customPermissionCount: counts.customPerm,
+            institutionPermissionCount: counts.instPerm,
+            absentCount: counts.absent,
+            earlyCount: counts.early,
+            lateAndEarlyCount: counts.lateAndEarly,
+            recapLogs: logs,
+          );
+          hasUnsavedChanges.value = true;
+          applyFilters();
+        }
+      }
+
+      AppSnackbar.success(
+        context,
+        AppHelper.translate(
+          'permission_saved_for_student_name',
+          args: [permModel.permissionTypeLabel, studentName],
+        ),
+      );
+      return true;
+    } catch (e) {
+      AppSnackbar.error(
+        context,
+        "${AppHelper.translate('failed_to_save_permission')}: $e",
+      );
+      return false;
+    } finally {
+      isSavingPermission.value = false;
+    }
+  }
+
+  /// Mengakhiri izin rentang hari lebih awal (misal siswi sudah suci hari ini) atau menghapus izin
+  /// dari subcollection `custom_attendances/{sessionId}/permissions`
+  Future<void> endOrDeleteCustomPermission(
+    CustomAttendancePermissionModel perm, {
+    bool endYesterday = false,
+  }) async {
+    final s = selectedSession.value;
+    if (s == null) return;
+
+    if (!canManageCurrentSession) {
+      AppSnackbar.error(
+        context,
+        AppHelper.translate('not_authorized_officer_modify_recap'),
+      );
+      return;
+    }
+
+    isSavingPermission.value = true;
+    try {
+      final docRef = s.getPermissionsCollection(dbRefs).doc(perm.id);
+      final selectedDateOnly = DateTime(
+        selectedDate.value.year,
+        selectedDate.value.month,
+        selectedDate.value.day,
+      );
+      final permStartOnly = DateTime(
+        perm.startDate.toDate().year,
+        perm.startDate.toDate().month,
+        perm.startDate.toDate().day,
+      );
+
+      if (endYesterday && selectedDateOnly.isAfter(permStartOnly)) {
+        final yesterdayEnd = DateTime(
+          selectedDateOnly.year,
+          selectedDateOnly.month,
+          selectedDateOnly.day,
+        ).subtract(const Duration(seconds: 1));
+        await docRef.update({
+          'end_date': Timestamp.fromDate(yesterdayEnd),
+          'ended_early_at': Timestamp.now(),
+          'updated_at': Timestamp.now(),
+        });
+      } else {
+        await docRef.delete();
+      }
+
+      await fetchClassPermissionsAndStudents();
+
+      // Kembalikan status siswa pada rekap hari ini ke status asli mesin/sekolah
+      if (currentRecap.value != null && currentRecap.value!.attendanceData.containsKey(perm.studentId)) {
+        final raw = await fetchRawStudentStatus(perm.studentId);
+        final currentData = Map<String, CustomAttendanceStudentDetail>.from(
+          currentRecap.value!.attendanceData,
+        );
+        final oldDetail = currentData[perm.studentId]!;
+        currentData[perm.studentId] = oldDetail.copyWith(
+          finalStatus: raw['status']?.toString() ?? 'absent',
+          notes: raw['note']?.toString(),
+          clearNotes: raw['note'] == null,
+          clearPermissionMeta: raw['permission_source'] == null,
+          permissionId: raw['permission_id']?.toString(),
+          permissionSource: raw['permission_source']?.toString(),
+          permissionType: raw['permission_type']?.toString(),
+          isManualOverride: raw['permission_source'] != null,
+          clearEditor: raw['permission_source'] == null,
+        );
+        final counts = _recalculateCounts(currentData);
+        currentRecap.value = currentRecap.value!.copyWith(
+          attendanceData: currentData,
+          presentCount: counts.present,
+          lateCount: counts.late,
+          sickCount: counts.sick,
+          permitCount: counts.permit,
+          menstruationCount: counts.menstruation,
+          dispensationCount: counts.dispensation,
+          customPermissionCount: counts.customPerm,
+          institutionPermissionCount: counts.instPerm,
+          absentCount: counts.absent,
+          earlyCount: counts.early,
+          lateAndEarlyCount: counts.lateAndEarly,
+        );
+        hasUnsavedChanges.value = true;
+        applyFilters();
+      }
+
+      AppSnackbar.success(
+        context,
+        endYesterday ? AppHelper.translate('permission_ended_today_for_student', args: [perm.studentName]) : AppHelper.translate('permission_deleted_for_student', args: [perm.studentName]),
+      );
+    } catch (e) {
+      AppSnackbar.error(
+        context,
+        "${AppHelper.translate('failed_to_update_permission')}: $e",
+      );
+    } finally {
+      isSavingPermission.value = false;
+    }
+  }
+
   Future<void> updateStudentStatus(
     String studentId,
     String newStatus,
     String? notes, {
     required bool isChanged,
     bool isManualOverride = true,
+    String? permissionTypeOverride,
+    Map<int, String>? slotStatusUpdates,
+    Map<int, String>? slotNoteUpdates,
+    Map<int, bool>? slotManualOverrides,
+    bool saveToCustomPermissionCollection = false,
+    int permissionDurationDays = 1,
   }) async {
-    if (currentRecap.value == null || !isChanged) return;
+    final bool anySlotChanged = (slotStatusUpdates != null && slotStatusUpdates.isNotEmpty) || (slotNoteUpdates != null && slotNoteUpdates.isNotEmpty) || (slotManualOverrides != null && slotManualOverrides.isNotEmpty);
+
+    if (currentRecap.value == null || (!isChanged && !anySlotChanged && !saveToCustomPermissionCollection)) {
+      return;
+    }
     if (!canManageCurrentSession) {
       AppSnackbar.error(
         context,
@@ -475,13 +1000,83 @@ class CustomAttendanceRecapController extends GetxController {
 
     try {
       final officerId = _currentUserId ?? 'sys';
-      final officerName = userController.userData.value?.name ?? AppHelper.translate('officer');
+      final officerName = _currentUserName;
+
+      // Normalisasi apabila user memilih 'dispensation' sebagai bentuk izin
+      final String effectiveFinalStatus = newStatus == 'dispensation' ? 'permission' : newStatus;
+      final String? effectivePermType = permissionTypeOverride ?? (newStatus == 'dispensation' ? 'dispensation' : (newStatus == 'menstruation' ? 'menstruation' : (newStatus == 'sick' ? 'sick' : (newStatus == 'permission' ? 'permission' : null))));
 
       final currentData = Map<String, CustomAttendanceStudentDetail>.from(
         currentRecap.value!.attendanceData,
       );
+
+      String? savedPermId;
+      String? savedPermSource;
+      String? savedPermType = effectivePermType;
+      Timestamp? savedStartTs;
+      Timestamp? savedEndTs;
+
+      // Jika petugas memilih menyimpan ke subcollection `custom_attendances/{sessionId}/permissions`
+      if (saveToCustomPermissionCollection && (effectiveFinalStatus == 'menstruation' || effectiveFinalStatus == 'permission' || effectiveFinalStatus == 'sick') && currentData.containsKey(studentId)) {
+        final stDetail = currentData[studentId]!;
+        final startD = DateTime(
+          selectedDate.value.year,
+          selectedDate.value.month,
+          selectedDate.value.day,
+        );
+        final endD = startD.add(Duration(days: (permissionDurationDays - 1).clamp(0, 30)));
+        final permTypeToSave = effectivePermType ?? (effectiveFinalStatus == 'menstruation' ? 'menstruation' : (effectiveFinalStatus == 'sick' ? 'sick' : 'permission'));
+
+        await saveCustomAttendancePermission(
+          studentId: studentId,
+          studentName: stDetail.name,
+          nisn: stDetail.nisn,
+          permissionType: permTypeToSave,
+          reason: notes?.trim() ?? '',
+          startDate: startD,
+          endDate: endD,
+        );
+        final createdPerm = getCustomPermissionForStudent(studentId);
+        if (createdPerm != null) {
+          savedPermId = createdPerm.id;
+          savedPermSource = 'custom';
+          savedPermType = createdPerm.permissionType;
+          savedStartTs = createdPerm.startDate;
+          savedEndTs = createdPerm.endDate;
+        }
+      }
+
       if (currentData.containsKey(studentId)) {
         final oldDetail = currentData[studentId]!;
+        final updatedSlots = Map<String, CustomSlotAttendanceDetail>.from(oldDetail.slots);
+
+        if (anySlotChanged) {
+          updatedSlots.forEach((keyStr, oldSlot) {
+            final int sNum = oldSlot.slotNumber;
+            final bool slotStatusChanged = slotStatusUpdates?.containsKey(sNum) ?? false;
+            final bool slotNoteChanged = slotNoteUpdates?.containsKey(sNum) ?? false;
+            final bool overrideChanged = slotManualOverrides?.containsKey(sNum) ?? false;
+
+            if (slotStatusChanged || slotNoteChanged || overrideChanged) {
+              final bool newOverrideStatus = overrideChanged ? slotManualOverrides![sNum]! : true;
+              updatedSlots[keyStr] = CustomSlotAttendanceDetail(
+                slotNumber: oldSlot.slotNumber,
+                status: slotStatusChanged ? slotStatusUpdates![sNum]! : oldSlot.status,
+                time: oldSlot.time ?? Timestamp.now(),
+                subjectId: oldSlot.subjectId,
+                teacherId: oldSlot.teacherId,
+                notes: slotNoteChanged ? slotNoteUpdates![sNum] : oldSlot.notes,
+                isManualOverride: newOverrideStatus,
+                editedById: newOverrideStatus ? officerId : null,
+                editedByName: newOverrideStatus ? officerName : null,
+              );
+            }
+          });
+        }
+
+        final bool finalOverrideStatus = isChanged ? isManualOverride : oldDetail.isManualOverride;
+        final bool isPermStatus = effectiveFinalStatus == 'menstruation' || effectiveFinalStatus == 'permission' || effectiveFinalStatus == 'sick';
+
         currentData[studentId] = CustomAttendanceStudentDetail(
           name: oldDetail.name,
           nisn: oldDetail.nisn,
@@ -489,33 +1084,21 @@ class CustomAttendanceRecapController extends GetxController {
           classroomId: oldDetail.classroomId,
           checkIn: oldDetail.checkIn,
           checkOut: oldDetail.checkOut,
-          finalStatus: newStatus,
-          notes: notes?.trim().isEmpty == true ? null : notes?.trim(),
-          isManualOverride: isManualOverride,
-          editedById: isManualOverride ? officerId : null,
-          editedByName: isManualOverride ? officerName : null,
+          finalStatus: effectiveFinalStatus,
+          notes: notes?.trim().isEmpty == true ? (effectivePermType != null ? CustomAttendancePermissionModel.defaultReasonForType(effectivePermType) : null) : notes?.trim(),
+          slots: updatedSlots,
+          permissionId: isPermStatus ? (savedPermId ?? (isManualOverride ? oldDetail.permissionId : null)) : null,
+          permissionSource: isPermStatus ? (savedPermSource ?? (effectiveFinalStatus == 'menstruation' || effectivePermType == 'dispensation' ? 'custom' : (isManualOverride ? (oldDetail.permissionSource ?? 'custom') : null))) : null,
+          permissionType: isPermStatus ? (savedPermType ?? (isManualOverride ? oldDetail.permissionType : null)) : null,
+          permissionStartDate: isPermStatus ? (savedStartTs ?? oldDetail.permissionStartDate) : null,
+          permissionEndDate: isPermStatus ? (savedEndTs ?? oldDetail.permissionEndDate) : null,
+          isManualOverride: finalOverrideStatus,
+          editedById: finalOverrideStatus ? (isChanged ? officerId : oldDetail.editedById) : null,
+          editedByName: finalOverrideStatus ? (isChanged ? officerName : oldDetail.editedByName) : null,
         );
       }
 
-      int present = 0, late = 0, sick = 0, permit = 0, absent = 0, early = 0;
-      currentData.forEach((_, detail) {
-        if (detail.finalStatus == 'present') {
-          present++;
-        } else if (detail.finalStatus == 'late') {
-          late++;
-        } else if (detail.finalStatus == 'sick') {
-          sick++;
-        } else if (detail.finalStatus == 'permission') {
-          permit++;
-        } else if (detail.finalStatus == 'absent') {
-          absent++;
-        } else if (detail.finalStatus == 'early') {
-          early++;
-        } else if (detail.finalStatus == 'late_and_early') {
-          late++;
-          early++;
-        }
-      });
+      final counts = _recalculateCounts(currentData);
 
       final newLog = CustomRecapLog(
         action: 'manual_edit_${currentData[studentId]?.name ?? studentId}',
@@ -525,17 +1108,19 @@ class CustomAttendanceRecapController extends GetxController {
       );
       final List<CustomRecapLog> currentLogs = List.from(currentRecap.value!.recapLogs)..add(newLog);
 
-      final int lateAndEarly = currentData.values.where((d) => d.finalStatus == 'late_and_early').length;
-
       currentRecap.value = currentRecap.value!.copyWith(
         attendanceData: currentData,
-        presentCount: present,
-        lateCount: late,
-        sickCount: sick,
-        permitCount: permit,
-        absentCount: absent,
-        earlyCount: early,
-        lateAndEarlyCount: lateAndEarly,
+        presentCount: counts.present,
+        lateCount: counts.late,
+        sickCount: counts.sick,
+        permitCount: counts.permit,
+        menstruationCount: counts.menstruation,
+        dispensationCount: counts.dispensation,
+        customPermissionCount: counts.customPerm,
+        institutionPermissionCount: counts.instPerm,
+        absentCount: counts.absent,
+        earlyCount: counts.early,
+        lateAndEarlyCount: counts.lateAndEarly,
         recapLogs: currentLogs,
       );
 
@@ -549,8 +1134,41 @@ class CustomAttendanceRecapController extends GetxController {
     }
   }
 
-  /// Mengambil status asli dari record scan kegiatan atau perizinan siswa
-  Future<Map<String, dynamic>> fetchRawStudentStatus(String studentId) async {
+  /// Mengecek apakah rentang jam slot pelajaran (misal "11:45 - 12:30") beririsan dengan waktu kegiatan ("12:00" - "13:00")
+  bool _doesSlotOverlapWithSession(
+    String slotTimeRange,
+    String sessionStartStr,
+    String sessionEndStr,
+  ) {
+    int? parseMinutes(String hhmm) {
+      final clean = hhmm.trim();
+      final parts = clean.split(':');
+      if (parts.length < 2) return null;
+      final h = int.tryParse(parts[0].replaceAll(RegExp(r'[^0-9]'), ''));
+      final m = int.tryParse(parts[1].replaceAll(RegExp(r'[^0-9]'), ''));
+      if (h == null || m == null) return null;
+      return h * 60 + m;
+    }
+
+    final rangeParts = slotTimeRange.split('-');
+    if (rangeParts.length != 2) return false;
+    final slotStart = parseMinutes(rangeParts[0]);
+    final slotEnd = parseMinutes(rangeParts[1]);
+    final sessStart = parseMinutes(sessionStartStr);
+    final sessEnd = parseMinutes(sessionEndStr);
+
+    if (slotStart == null || slotEnd == null || sessStart == null || sessEnd == null) {
+      return false;
+    }
+    return slotStart < sessEnd && slotEnd > sessStart;
+  }
+
+  /// Mengambil status asli dari subcollection `custom_attendances/{sessionId}/permissions` (Izin Haid, dll.),
+  /// Perizinan Sekolah (Seharian / Jam Pelajaran), atau Record Scan Kegiatan
+  Future<Map<String, dynamic>> fetchRawStudentStatus(
+    String studentId, {
+    int? slotNumber,
+  }) async {
     final s = selectedSession.value;
     if (s == null) return {'status': 'absent', 'note': null};
 
@@ -560,51 +1178,144 @@ class CustomAttendanceRecapController extends GetxController {
       selectedDate.value.month,
       selectedDate.value.day,
     );
-    String rawStatus = 'absent';
-    String? rawNote;
+    final runningYear = settingController.schoolSetting.value?.runningYear ?? '';
 
-    final permSnap = await dbRefs.studentPermissionRef
-        .where('student_id', isEqualTo: studentId)
-        .where(
-          'end_date',
-          isGreaterThanOrEqualTo: Timestamp.fromDate(attendanceDateOnly),
-        )
-        .get();
+    final results = await Future.wait([
+      s.getPermissionsCollection(dbRefs).where('student_id', isEqualTo: studentId).where('end_date', isGreaterThanOrEqualTo: Timestamp.fromDate(attendanceDateOnly)).get(),
+      dbRefs.studentPermissionRef.where('student_id', isEqualTo: studentId).where('end_date', isGreaterThanOrEqualTo: Timestamp.fromDate(attendanceDateOnly)).get(),
+    ]);
 
-    final List<StudentPermissionModel> activePerms = [];
-    for (var doc in permSnap.docs) {
-      final perm = StudentPermissionModel.fromFirestore(doc);
-      if (perm.appliesToDate(attendanceDateOnly)) {
-        activePerms.add(perm);
+    final customPermSnap = results[0];
+    final instPermSnap = results[1];
+
+    final List<CustomAttendancePermissionModel> activeCustomPerms = [];
+    for (var doc in customPermSnap.docs) {
+      final cp = CustomAttendancePermissionModel.fromFirestore(doc);
+      if (cp.appliesToDate(attendanceDateOnly)) {
+        activeCustomPerms.add(cp);
       }
     }
 
-    final StudentPermissionModel? globalPerm = activePerms.firstWhereOrNull(
-      (p) => p.isFullDay || p.affectDailyStatus,
-    );
-
-    if (globalPerm != null) {
-      rawStatus = globalPerm.attendanceStatus;
-      rawNote = globalPerm.reason;
-    } else {
-      final recSnap = await s.getRecordsCollection(dbRefs, dateStr).doc(studentId).get();
-      if (recSnap.exists) {
-        final rec = recSnap.data() as Map<String, dynamic>;
-        rawStatus = rec['status'] ?? rec['check_in_status'] ?? 'present';
+    final List<StudentPermissionModel> activeInstPerms = [];
+    for (var doc in instPermSnap.docs) {
+      final perm = StudentPermissionModel.fromFirestore(doc);
+      if (perm.appliesToDate(attendanceDateOnly)) {
+        activeInstPerms.add(perm);
       }
-      final oldDetail = currentRecap.value?.attendanceData[studentId];
-      if (s.requireCheckOut && oldDetail != null && oldDetail.checkIn.time != null && oldDetail.checkOut.time == null) {
-        if (rawStatus != 'sick' && rawStatus != 'permission') {
-          if (oldDetail.checkIn.status == 'late' || rawStatus == 'late') {
-            rawStatus = 'late_and_early';
-          } else {
-            rawStatus = 'early';
+    }
+
+    // Jika me-reset slot jam pelajaran tertentu (Tab 2)
+    if (slotNumber != null) {
+      String rawSlotStatus = 'none';
+      String? rawSlotNote;
+
+      PermissionSlotDetail? matchedSlotPerm;
+      for (final perm in activeInstPerms) {
+        final resolved = perm.resolveForSlot(slotNumber);
+        if (resolved != null) {
+          matchedSlotPerm = resolved;
+          if (!perm.isFullDay) break;
+        }
+      }
+
+      if (matchedSlotPerm != null) {
+        rawSlotStatus = matchedSlotPerm.status;
+        rawSlotNote = matchedSlotPerm.note;
+      } else if (selectedClass.value?.id != null) {
+        final startOfDay = Timestamp.fromDate(attendanceDateOnly);
+        final endOfDay = Timestamp.fromDate(attendanceDateOnly.add(const Duration(days: 1)));
+        final subjectAttSnap = await dbRefs.subjectAttendanceRef.where('running_year', isEqualTo: runningYear).where('classroom_id', isEqualTo: selectedClass.value!.id).where('date_time', isGreaterThanOrEqualTo: startOfDay).where('date_time', isLessThan: endOfDay).get();
+
+        for (var doc in subjectAttSnap.docs) {
+          final att = SubjectAttendanceModel.fromFirestore(doc);
+          if (att.slotNumbers != null && att.slotNumbers!.contains(slotNumber)) {
+            if (att.attendanceData != null && att.attendanceData![studentId] != null) {
+              final sData = att.attendanceData![studentId];
+              if (sData is Map) {
+                rawSlotStatus = sData['status'] ?? 'none';
+                rawSlotNote = sData['note'];
+              }
+            }
+            break;
           }
         }
       }
-      if (oldDetail != null && oldDetail.checkIn.time == null && !recSnap.exists && rawStatus != 'sick' && rawStatus != 'permission') {
-        rawStatus = 'absent';
+      return {'status': rawSlotStatus, 'note': rawSlotNote};
+    }
+
+    // 1. Cek Perizinan Khusus Kegiatan pada subcollection `custom_attendances/{sessionId}/permissions`
+    if (s.enableCustomPermission && activeCustomPerms.isNotEmpty) {
+      final customPerm = activeCustomPerms.first;
+      return {
+        'status': customPerm.attendanceStatus,
+        'note': customPerm.reason,
+        'permission_id': customPerm.id,
+        'permission_source': 'custom',
+        'permission_type': customPerm.permissionType,
+      };
+    }
+
+    // 2. Cek Perizinan Sekolah (Full-Day / Affect Daily Status)
+    if (s.syncInstitutionPermission) {
+      final StudentPermissionModel? globalPerm = activeInstPerms.firstWhereOrNull(
+        (p) => p.isFullDay || p.affectDailyStatus,
+      );
+      if (globalPerm != null) {
+        return {
+          'status': globalPerm.attendanceStatus,
+          'note': globalPerm.reason,
+          'permission_id': globalPerm.id,
+          'permission_source': 'institution_full_day',
+          'permission_type': globalPerm.attendanceStatus,
+        };
       }
+
+      // 3. Cek Perizinan Jam Pelajaran Sekolah yang beririsan dengan waktu kegiatan
+      final perSlotPerms = activeInstPerms.where((p) => !p.isFullDay).toList();
+      if (perSlotPerms.isNotEmpty && currentRecap.value != null) {
+        for (final slotPerm in perSlotPerms) {
+          for (final entry in currentRecap.value!.slotMetadata.entries) {
+            final slotNum = int.tryParse(entry.key);
+            if (slotNum == null) continue;
+            if (_doesSlotOverlapWithSession(entry.value.timeRange, s.startTime, s.endTime)) {
+              final resolved = slotPerm.resolveForSlot(slotNum);
+              if (resolved != null) {
+                return {
+                  'status': resolved.status,
+                  'note': resolved.note ?? slotPerm.reason,
+                  'permission_id': slotPerm.id,
+                  'permission_source': 'institution_slot',
+                  'permission_type': resolved.status,
+                };
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // 4. Cek Record Scan Mesin / QR Kegiatan
+    String rawStatus = 'absent';
+    String? rawNote;
+    final recSnap = await s.getRecordsCollection(dbRefs, dateStr).doc(studentId).get();
+    if (recSnap.exists) {
+      final rec = recSnap.data() as Map<String, dynamic>;
+      rawStatus = (rec['status'] ?? rec['check_in_status'] ?? 'present').toString().toLowerCase();
+      if (rawStatus == 'excused') rawStatus = 'permission';
+      rawNote = rec['notes']?.toString();
+    }
+    final oldDetail = currentRecap.value?.attendanceData[studentId];
+    if (s.requireCheckOut && oldDetail != null && oldDetail.checkIn.time != null && oldDetail.checkOut.time == null) {
+      if (rawStatus != 'sick' && rawStatus != 'permission' && rawStatus != 'menstruation') {
+        if (oldDetail.checkIn.status == 'late' || rawStatus == 'late') {
+          rawStatus = 'late_and_early';
+        } else {
+          rawStatus = 'early';
+        }
+      }
+    }
+    if (oldDetail != null && oldDetail.checkIn.time == null && !recSnap.exists && rawStatus != 'sick' && rawStatus != 'permission' && rawStatus != 'menstruation') {
+      rawStatus = 'absent';
     }
 
     return {'status': rawStatus, 'note': rawNote};
@@ -632,7 +1343,7 @@ class CustomAttendanceRecapController extends GetxController {
     final payload = recapModel.toFirestore(exceptNull: true);
     await docRef.set(payload);
 
-    // Sinkronkan status manual override ke koleksi records agar laporan & tab records selaras
+    // Sinkronkan status manual override & perizinan ke koleksi records agar laporan & tab records selaras
     final recordsCol = s.getRecordsCollection(dbRefs, dateStr);
     final batch = FirebaseFirestore.instance.batch();
     int batchOps = 0;
@@ -652,7 +1363,9 @@ class CustomAttendanceRecapController extends GetxController {
             'check_in_status': detail.finalStatus,
             'status': detail.finalStatus,
             if (detail.notes != null) 'notes': detail.notes,
-            'scanned_by': detail.editedByName ?? 'Manual Recap Officer',
+            if (detail.permissionSource != null) 'permission_source': detail.permissionSource,
+            if (detail.permissionType != null) 'permission_type': detail.permissionType,
+            'scanned_by': detail.editedByName ?? AppHelper.translate('officer'),
           },
           SetOptions(merge: true),
         );
@@ -766,29 +1479,124 @@ class CustomAttendanceRecapController extends GetxController {
         selectedDate.value.day,
       );
       final startOfDay = Timestamp.fromDate(attendanceDateOnly);
+      final endOfDay = Timestamp.fromDate(attendanceDateOnly.add(const Duration(days: 1)));
+      final currentDay = DateFormat('EEEE', 'en_US').format(attendanceDateOnly);
 
       final parallelQueries = await Future.wait([
         // [0] Siswa aktif di kelas
         dbRefs.studentAdmissionRef.where('running_year', isEqualTo: runningYear).where('classroom_id', isEqualTo: targetClass.id).where('admission_status', isEqualTo: 'active').get(),
-        // [1] Perizinan Siswa
+        // [1] Perizinan Siswa Institusi (`student_permissions`: Harian & Jam Pelajaran)
         dbRefs.studentPermissionRef.where('classroom_id', isEqualTo: targetClass.id).where('end_date', isGreaterThanOrEqualTo: startOfDay).get(),
-        // [2] Record Scan Kegiatan (mendukung single, date_range, dan recurring melalui getRecordsCollection)
+        // [2] Record Scan Kegiatan (mendukung single, date_range, dan recurring)
         targetSession.getRecordsCollection(dbRefs, dateStr).get(),
+        // [3] Perizinan Khusus Kegiatan pada subcollection `custom_attendances/{sessionId}/permissions`
+        targetSession.getPermissionsCollection(dbRefs).where('classroom_id', isEqualTo: targetClass.id).where('end_date', isGreaterThanOrEqualTo: startOfDay).get(),
+        // [4] DayConfigs Jadwal Sekolah
+        if (_cachedDayConfigs == null) dbRefs.scheduleRef.doc(runningYear).get() else Future.value(null),
+        // [5] Jadwal Jam Pelajaran Kelas Hari Ini
+        dbRefs.scheduleRef.doc(runningYear).collection('timeslot').where('day', isEqualTo: currentDay).where('classroomId', isEqualTo: targetClass.id).get(),
+        // [6] Absensi Mapel Guru Hari Ini
+        dbRefs.subjectAttendanceRef.where('running_year', isEqualTo: runningYear).where('classroom_id', isEqualTo: targetClass.id).where('date_time', isGreaterThanOrEqualTo: startOfDay).where('date_time', isLessThan: endOfDay).get(),
+        // [7] Daftar Mapel
+        if (_cachedSubjectMap == null) AcademyService.getSubject('') else Future.value(null),
+        // [8] Daftar Guru
+        if (_cachedTeacherMap == null) UserService.getUserByType('teacher') else Future.value(null),
       ]);
 
       final admissionSnap = parallelQueries[0] as QuerySnapshot;
       final permissionSnap = parallelQueries[1] as QuerySnapshot;
       final recordsSnap = parallelQueries[2] as QuerySnapshot;
+      final customPermSnap = parallelQueries[3] as QuerySnapshot;
 
-      final classStudents = admissionSnap.docs.map((doc) => StudentAdmissionModel.fromFirestore(doc)).where((s) => s.userId != null && s.userId!.isNotEmpty).toList();
+      final classStudents = admissionSnap.docs.map((doc) => StudentAdmissionModel.fromFirestore(doc)).where((s) => s.userId != null && s.userId!.isNotEmpty).toList()..sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));
+      classStudentsList.assignAll(classStudents);
 
-      final Map<String, List<StudentPermissionModel>> activePermissionsByStudent = {};
+      // --- SUSUN METADATA JAM PELAJARAN & ABSENSI MAPEL (LAYAKNYA INSTITUTION RECAP) ---
+      List<ScheduleSlot> classSlots = [];
+      List<SubjectAttendanceModel> todaySubjectAttendances = [];
+      final Map<String, CustomClassSlotMetadata> compiledSlotMetadata = {};
+
+      final scheduleDocSnap = parallelQueries[4] as DocumentSnapshot?;
+      if (scheduleDocSnap != null) {
+        if (scheduleDocSnap.exists && (scheduleDocSnap.data() as Map).containsKey('dayConfigs')) {
+          _cachedDayConfigs = ((scheduleDocSnap.data() as Map)['dayConfigs'] as List).map((e) => DayConfig.fromJson(e)).toList();
+        } else {
+          _cachedDayConfigs = [];
+        }
+      }
+
+      final DayConfig? todayConfig = _cachedDayConfigs?.firstWhereOrNull(
+        (c) => c.day == currentDay && c.isActive,
+      );
+      todayConfig?.ensureTimeRanges();
+
+      final scheduleSnap = parallelQueries[5] as QuerySnapshot?;
+      if (scheduleSnap != null) {
+        classSlots = scheduleSnap.docs.map((d) => ScheduleSlot.fromJson(d.data() as Map<String, dynamic>)).toList();
+      }
+
+      final subjectAttSnap = parallelQueries[6] as QuerySnapshot?;
+      if (subjectAttSnap != null) {
+        todaySubjectAttendances = subjectAttSnap.docs.map((d) => SubjectAttendanceModel.fromFirestore(d)).toList();
+      }
+
+      final activeSubjects = parallelQueries[7] as List?;
+      if (activeSubjects != null) {
+        _cachedSubjectMap = {
+          for (var subj in activeSubjects) subj.id!: subj.name ?? AppHelper.translate('unknown'),
+        };
+      }
+
+      final teachersList = parallelQueries[8] as List?;
+      if (teachersList != null) {
+        _cachedTeacherMap = {
+          for (var teacher in teachersList) teacher.id!: teacher.name ?? AppHelper.translate('unknown'),
+        };
+      }
+
+      final subjectMap = _cachedSubjectMap ?? {};
+      final teacherMap = _cachedTeacherMap ?? {};
+
+      for (var slot in classSlots) {
+        if (slot.slotNumber == null) continue;
+        final sNumStr = slot.slotNumber.toString();
+
+        String timeRangeStr = '';
+        if (todayConfig != null && slot.slotNumber! > 0 && slot.slotNumber! <= todayConfig.slots) {
+          timeRangeStr = todayConfig.timeRanges[slot.slotNumber! - 1].format(context);
+        }
+
+        compiledSlotMetadata[sNumStr] = CustomClassSlotMetadata(
+          subjectName: subjectMap[slot.subjectId] ?? '-',
+          teacherName: teacherMap[slot.teacherId] ?? '-',
+          timeRange: timeRangeStr,
+        );
+      }
+
+      // --- SUSUN PERIZINAN SEKOLAH (`student_permissions`) ---
+      final Map<String, List<StudentPermissionModel>> activeInstPermsByStudent = {};
+      final List<StudentPermissionModel> allActiveInstPerms = [];
       for (var doc in permissionSnap.docs) {
         final perm = StudentPermissionModel.fromFirestore(doc);
         if (perm.appliesToDate(attendanceDateOnly)) {
-          activePermissionsByStudent.putIfAbsent(perm.studentId, () => []).add(perm);
+          activeInstPermsByStudent.putIfAbsent(perm.studentId, () => []).add(perm);
+          allActiveInstPerms.add(perm);
         }
       }
+      activeInstitutionPermissions.assignAll(allActiveInstPerms);
+
+      // --- SUSUN PERIZINAN KHUSUS KEGIATAN DARI SUBCOLLECTION (`custom_attendances/{sessionId}/permissions`) ---
+      final Map<String, List<CustomAttendancePermissionModel>> activeCustomPermsByStudent = {};
+      final List<CustomAttendancePermissionModel> allActiveCustomPerms = [];
+      for (var doc in customPermSnap.docs) {
+        final cPerm = CustomAttendancePermissionModel.fromFirestore(doc);
+        if (cPerm.appliesToDate(attendanceDateOnly)) {
+          activeCustomPermsByStudent.putIfAbsent(cPerm.studentId, () => []).add(cPerm);
+          allActiveCustomPerms.add(cPerm);
+        }
+      }
+      allActiveCustomPerms.sort((a, b) => a.studentName.compareTo(b.studentName));
+      activeCustomPermissions.assignAll(allActiveCustomPerms);
 
       final recordsMap = {
         for (var d in recordsSnap.docs) d.id: d.data() as Map<String, dynamic>,
@@ -816,6 +1624,105 @@ class CustomAttendanceRecapController extends GetxController {
           outStatus = rec['check_out_status'] ?? 'none';
         }
 
+        // Susun data per-jam pelajaran (slots) siswa hari ini layaknya InstitutionAttendanceRecap
+        Map<String, CustomSlotAttendanceDetail> compiledSlots = {};
+        if (!isHardSync && existingDetail != null) {
+          compiledSlots = Map<String, CustomSlotAttendanceDetail>.from(existingDetail.slots);
+        }
+
+        for (var slot in classSlots) {
+          if (slot.slotNumber == null || slot.subjectId == null) continue;
+          final sNum = slot.slotNumber!;
+          final sNumStr = sNum.toString();
+
+          final matchingAtt = todaySubjectAttendances.firstWhereOrNull(
+            (att) => att.subjectId == slot.subjectId && att.slotNumbers != null && att.slotNumbers!.contains(sNum),
+          );
+
+          String originalSlotStatus = 'none';
+          Timestamp? slotTime;
+          String? slotNotes;
+
+          if (matchingAtt != null && matchingAtt.attendanceData != null) {
+            final studentAtt = matchingAtt.attendanceData![studentUid];
+            if (studentAtt != null && studentAtt is Map) {
+              originalSlotStatus = studentAtt['status'] ?? 'none';
+              slotTime = matchingAtt.dateTime;
+              slotNotes = studentAtt['note'];
+            }
+          }
+
+          final newSlotDetail = CustomSlotAttendanceDetail(
+            slotNumber: sNum,
+            status: originalSlotStatus,
+            time: slotTime,
+            subjectId: slot.subjectId,
+            teacherId: slot.teacherId,
+            notes: slotNotes,
+            isManualOverride: false,
+          );
+
+          if (isHardSync) {
+            compiledSlots[sNumStr] = newSlotDetail;
+          } else {
+            final isManualSlot = compiledSlots[sNumStr]?.isManualOverride ?? false;
+            if (!isManualSlot) {
+              if (matchingAtt != null && originalSlotStatus != 'none' && originalSlotStatus != 'not_set') {
+                compiledSlots[sNumStr] = newSlotDetail;
+              } else if (compiledSlots[sNumStr] == null || compiledSlots[sNumStr]!.status == 'none' || compiledSlots[sNumStr]!.status == 'not_set') {
+                compiledSlots[sNumStr] = newSlotDetail;
+              }
+            }
+          }
+        }
+
+        final List<StudentPermissionModel> studentInstPerms = activeInstPermsByStudent[studentUid] ?? const [];
+        final StudentPermissionModel? fullDayPerm = studentInstPerms.firstWhereOrNull((p) => p.isFullDay);
+        final List<StudentPermissionModel> perSlotPerms = studentInstPerms.where((p) => !p.isFullDay).toList();
+
+        // Terapkan perizinan sekolah ke masing-masing slot jam pelajaran agar tampilan slot identik dengan Institution Recap
+        if (fullDayPerm != null) {
+          for (var slotKey in compiledSlots.keys) {
+            final existingSlot = compiledSlots[slotKey]!;
+            if (isHardSync || !existingSlot.isManualOverride) {
+              compiledSlots[slotKey] = CustomSlotAttendanceDetail(
+                slotNumber: existingSlot.slotNumber,
+                status: fullDayPerm.attendanceStatus,
+                time: existingSlot.time,
+                subjectId: existingSlot.subjectId,
+                teacherId: existingSlot.teacherId,
+                notes: fullDayPerm.reason,
+                isManualOverride: true,
+                editedById: fullDayPerm.issuerId,
+                editedByName: fullDayPerm.issuerName,
+              );
+            }
+          }
+        }
+
+        if (perSlotPerms.isNotEmpty) {
+          for (final slotPermDoc in perSlotPerms) {
+            for (final slotKey in compiledSlots.keys) {
+              final existingSlot = compiledSlots[slotKey]!;
+              final resolved = slotPermDoc.resolveForSlot(existingSlot.slotNumber);
+              if (resolved != null && (isHardSync || !existingSlot.isManualOverride)) {
+                compiledSlots[slotKey] = CustomSlotAttendanceDetail(
+                  slotNumber: existingSlot.slotNumber,
+                  status: resolved.status,
+                  time: existingSlot.time,
+                  subjectId: existingSlot.subjectId,
+                  teacherId: existingSlot.teacherId,
+                  notes: resolved.note ?? slotPermDoc.reason,
+                  isManualOverride: true,
+                  editedById: slotPermDoc.issuerId,
+                  editedByName: slotPermDoc.issuerName,
+                );
+              }
+            }
+          }
+        }
+
+        // Hitung status dasar dari record scan kegiatan
         String computedFinalStatus = rec != null ? ((rec['status'] ?? rec['check_in_status'] ?? 'present').toString().toLowerCase()) : 'absent';
         if (computedFinalStatus == 'excused') {
           computedFinalStatus = 'permission';
@@ -824,7 +1731,7 @@ class CustomAttendanceRecapController extends GetxController {
 
         if (targetSession.requireCheckOut) {
           if (inTime != null && outTime == null) {
-            if (computedFinalStatus != 'sick' && computedFinalStatus != 'permission') {
+            if (computedFinalStatus != 'sick' && computedFinalStatus != 'permission' && computedFinalStatus != 'menstruation') {
               if (inStatus == 'late' || computedFinalStatus == 'late') {
                 computedFinalStatus = 'late_and_early';
               } else {
@@ -833,30 +1740,111 @@ class CustomAttendanceRecapController extends GetxController {
             }
           }
         }
-        if (inTime == null && rec == null && computedFinalStatus != 'sick' && computedFinalStatus != 'permission') {
+        if (inTime == null && rec == null && computedFinalStatus != 'sick' && computedFinalStatus != 'permission' && computedFinalStatus != 'menstruation') {
           computedFinalStatus = 'absent';
         }
 
-        final List<StudentPermissionModel> studentPerms = activePermissionsByStudent[studentUid] ?? const [];
-        final StudentPermissionModel? activePerm = studentPerms.firstWhereOrNull((p) => p.isFullDay || p.affectDailyStatus);
-
         String finalStatusToSave = computedFinalStatus;
         String? finalNotesToSave = computedNotes;
+        String? permIdToSave;
+        String? permSourceToSave;
+        String? permTypeToSave;
+        Timestamp? permStartToSave;
+        Timestamp? permEndToSave;
         bool isManual = false;
         String? editedById;
         String? editedByName;
 
-        if (activePerm != null) {
-          finalStatusToSave = activePerm.attendanceStatus;
-          finalNotesToSave = activePerm.reason;
+        // PRIORITAS 1: Perizinan Khusus Kegiatan pada subcollection `custom_attendances/{sessionId}/permissions`
+        final List<CustomAttendancePermissionModel> studentCustomPerms = activeCustomPermsByStudent[studentUid] ?? const [];
+        final CustomAttendancePermissionModel? activeCustomPerm = targetSession.enableCustomPermission ? studentCustomPerms.firstOrNull : null;
+
+        if (activeCustomPerm != null) {
+          finalStatusToSave = activeCustomPerm.attendanceStatus;
+          finalNotesToSave = activeCustomPerm.reason;
+          permIdToSave = activeCustomPerm.id;
+          permSourceToSave = 'custom';
+          permTypeToSave = activeCustomPerm.permissionType;
+          permStartToSave = activeCustomPerm.startDate;
+          permEndToSave = activeCustomPerm.endDate;
           isManual = true;
-          editedById = activePerm.issuerId;
-          editedByName = activePerm.issuerName;
+          editedById = activeCustomPerm.issuerId;
+          editedByName = activeCustomPerm.issuerName;
+        }
+        // PRIORITAS 2: Perizinan Sekolah (`student_permissions` Seharian maupun Per Jam Pelajaran)
+        else if (targetSession.syncInstitutionPermission) {
+          final StudentPermissionModel? activeGlobalPerm = studentInstPerms.firstWhereOrNull(
+            (p) => p.isFullDay || p.affectDailyStatus,
+          );
+
+          if (activeGlobalPerm != null) {
+            finalStatusToSave = activeGlobalPerm.attendanceStatus;
+            finalNotesToSave = activeGlobalPerm.reason;
+            permIdToSave = activeGlobalPerm.id;
+            permSourceToSave = 'institution_full_day';
+            permTypeToSave = activeGlobalPerm.attendanceStatus;
+            permStartToSave = activeGlobalPerm.startDate;
+            permEndToSave = activeGlobalPerm.endDate;
+            isManual = true;
+            editedById = activeGlobalPerm.issuerId;
+            editedByName = activeGlobalPerm.issuerName;
+          } else if (perSlotPerms.isNotEmpty) {
+            for (final slotPermDoc in perSlotPerms) {
+              PermissionSlotDetail? overlappingPerm;
+              for (final entry in compiledSlotMetadata.entries) {
+                final sNum = int.tryParse(entry.key);
+                if (sNum == null) continue;
+                if (_doesSlotOverlapWithSession(
+                  entry.value.timeRange,
+                  targetSession.startTime,
+                  targetSession.endTime,
+                )) {
+                  final resolved = slotPermDoc.resolveForSlot(sNum);
+                  if (resolved != null) {
+                    overlappingPerm = resolved;
+                    break;
+                  }
+                }
+              }
+
+              if (overlappingPerm == null && inTime == null && rec == null) {
+                for (final slotKey in compiledSlots.keys) {
+                  final sNum = int.tryParse(slotKey);
+                  if (sNum == null) continue;
+                  final resolved = slotPermDoc.resolveForSlot(sNum);
+                  if (resolved != null) {
+                    overlappingPerm = resolved;
+                    break;
+                  }
+                }
+              }
+
+              if (overlappingPerm != null) {
+                finalStatusToSave = overlappingPerm.status;
+                finalNotesToSave = overlappingPerm.note ?? slotPermDoc.reason;
+                permIdToSave = slotPermDoc.id;
+                permSourceToSave = 'institution_slot';
+                permTypeToSave = overlappingPerm.status;
+                permStartToSave = slotPermDoc.startDate;
+                permEndToSave = slotPermDoc.endDate;
+                isManual = true;
+                editedById = slotPermDoc.issuerId;
+                editedByName = slotPermDoc.issuerName;
+                break;
+              }
+            }
+          }
         }
 
+        // PRIORITAS 3: Pertahankan manual override pada Soft Sync
         if (!isManual && !isHardSync && existingDetail != null && existingDetail.isManualOverride) {
           finalStatusToSave = existingDetail.finalStatus;
           finalNotesToSave = existingDetail.notes;
+          permIdToSave = existingDetail.permissionId;
+          permSourceToSave = existingDetail.permissionSource;
+          permTypeToSave = existingDetail.permissionType;
+          permStartToSave = existingDetail.permissionStartDate;
+          permEndToSave = existingDetail.permissionEndDate;
           isManual = true;
           editedById = existingDetail.editedById;
           editedByName = existingDetail.editedByName;
@@ -877,36 +1865,21 @@ class CustomAttendanceRecapController extends GetxController {
           ),
           finalStatus: finalStatusToSave,
           notes: finalNotesToSave,
+          slots: compiledSlots,
+          permissionId: permIdToSave,
+          permissionSource: permSourceToSave,
+          permissionType: permTypeToSave,
+          permissionStartDate: permStartToSave,
+          permissionEndDate: permEndToSave,
           isManualOverride: isManual,
           editedById: isManual ? editedById : null,
           editedByName: isManual ? editedByName : null,
         );
       }
 
-      int present = 0, late = 0, sick = 0, permit = 0, absent = 0, early = 0;
-      compiledData.forEach((_, detail) {
-        if (detail.finalStatus == 'present') {
-          present++;
-        } else if (detail.finalStatus == 'late') {
-          late++;
-        } else if (detail.finalStatus == 'sick') {
-          sick++;
-        } else if (detail.finalStatus == 'permission') {
-          permit++;
-        } else if (detail.finalStatus == 'absent') {
-          absent++;
-        } else if (detail.finalStatus == 'early') {
-          early++;
-        } else if (detail.finalStatus == 'late_and_early') {
-          late++;
-          early++;
-        }
-      });
-
+      final counts = _recalculateCounts(compiledData);
       final officerId = _currentUserId ?? 'sys';
-      final officerName = userController.userData.value?.name ?? AppHelper.translate('officer');
-
-      final int lateAndEarlyCount = compiledData.values.where((d) => d.finalStatus == 'late_and_early').length;
+      final officerName = _currentUserName;
 
       final recapModel = CustomAttendanceRecapModel(
         id: docId,
@@ -923,13 +1896,18 @@ class CustomAttendanceRecapController extends GetxController {
         requireCheckOut: targetSession.requireCheckOut,
         isFinalized: isFinal || (currentRecap.value?.isFinalized ?? false),
         totalStudents: classStudents.length,
-        presentCount: present,
-        lateCount: late,
-        sickCount: sick,
-        permitCount: permit,
-        absentCount: absent,
-        earlyCount: early,
-        lateAndEarlyCount: lateAndEarlyCount,
+        presentCount: counts.present,
+        lateCount: counts.late,
+        sickCount: counts.sick,
+        permitCount: counts.permit,
+        menstruationCount: counts.menstruation,
+        dispensationCount: counts.dispensation,
+        customPermissionCount: counts.customPerm,
+        institutionPermissionCount: counts.instPerm,
+        absentCount: counts.absent,
+        earlyCount: counts.early,
+        lateAndEarlyCount: counts.lateAndEarly,
+        slotMetadata: compiledSlotMetadata,
         attendanceData: compiledData,
         listStudentId: classStudents.map((s) => s.userId!).toList(),
         recapLogs: [

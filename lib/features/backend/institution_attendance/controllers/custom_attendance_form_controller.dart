@@ -34,6 +34,7 @@ class CustomAttendanceFormController extends GetxController {
   final checkInLateToleranceCtrl = TextEditingController();
   final checkOutEarlyToleranceCtrl = TextEditingController();
   final checkOutLateToleranceCtrl = TextEditingController();
+  final defaultMenstruationDaysCtrl = TextEditingController(text: '7');
 
   // Kategori kegiatan: 'prayer' | 'routine' | 'extracurricular' | 'event'
   final selectedCategory = 'event'.obs;
@@ -70,6 +71,11 @@ class CustomAttendanceFormController extends GetxController {
   // Kelas peserta
   final availableClasses = RxList<Map<String, dynamic>>([]);
   final selectedClassIds = <String>[].obs;
+
+  // --- PENGATURAN PERIZINAN KHUSUS KEGIATAN & IZIN HAID ---
+  final enableCustomPermission = true.obs;
+  final enableMenstruationPermit = false.obs;
+  final syncInstitutionPermission = true.obs;
 
   // --- VERIFIKASI WAJAH FLEKSIBEL PER SESI & PER KELAS ---
   final enableFacial = false.obs;
@@ -108,6 +114,15 @@ class CustomAttendanceFormController extends GetxController {
     super.onInit();
     _fetchClasses();
     _fetchTeachersAndStaff();
+
+    // Otomatis aktifkan izin haid ketika pengguna memilih kategori 'prayer' (Ibadah)
+    ever<String>(selectedCategory, (cat) {
+      if (cat == 'prayer') {
+        enableCustomPermission.value = true;
+        enableMenstruationPermit.value = true;
+      }
+    });
+
     if (existingSession != null) {
       _populateForm();
     } else {
@@ -124,6 +139,7 @@ class CustomAttendanceFormController extends GetxController {
     checkInLateToleranceCtrl.dispose();
     checkOutEarlyToleranceCtrl.dispose();
     checkOutLateToleranceCtrl.dispose();
+    defaultMenstruationDaysCtrl.dispose();
     super.onClose();
   }
 
@@ -204,6 +220,10 @@ class CustomAttendanceFormController extends GetxController {
       scanMethod.value = 'both';
       requireCheckOut.value = false;
       selectedParticipant.value = 'student';
+      enableCustomPermission.value = true;
+      enableMenstruationPermit.value = true;
+      syncInstitutionPermission.value = true;
+      defaultMenstruationDaysCtrl.text = '7';
       checkInEarlyToleranceCtrl.text = '15';
       checkInLateToleranceCtrl.text = '30';
     } else if (presetKey == 'dhuha') {
@@ -223,6 +243,10 @@ class CustomAttendanceFormController extends GetxController {
       scanMethod.value = 'both';
       requireCheckOut.value = false;
       selectedParticipant.value = 'student';
+      enableCustomPermission.value = true;
+      enableMenstruationPermit.value = true;
+      syncInstitutionPermission.value = true;
+      defaultMenstruationDaysCtrl.text = '7';
       checkInEarlyToleranceCtrl.text = '15';
       checkInLateToleranceCtrl.text = '20';
     } else if (presetKey == 'morning_assembly') {
@@ -242,6 +266,9 @@ class CustomAttendanceFormController extends GetxController {
       scanMethod.value = 'both';
       requireCheckOut.value = false;
       selectedParticipant.value = 'student';
+      enableCustomPermission.value = true;
+      enableMenstruationPermit.value = false;
+      syncInstitutionPermission.value = true;
       checkInEarlyToleranceCtrl.text = '15';
       checkInLateToleranceCtrl.text = '15';
     } else if (presetKey == 'extracurricular') {
@@ -255,6 +282,9 @@ class CustomAttendanceFormController extends GetxController {
       scanMethod.value = 'both';
       requireCheckOut.value = false;
       selectedParticipant.value = 'student';
+      enableCustomPermission.value = true;
+      enableMenstruationPermit.value = false;
+      syncInstitutionPermission.value = true;
     } else if (presetKey == 'seminar') {
       selectedCategory.value = 'event';
       titleController.text = '';
@@ -265,6 +295,9 @@ class CustomAttendanceFormController extends GetxController {
       endTime.value = const TimeOfDay(hour: 12, minute: 0);
       scanMethod.value = 'both';
       requireCheckOut.value = true;
+      enableCustomPermission.value = true;
+      enableMenstruationPermit.value = false;
+      syncInstitutionPermission.value = true;
     }
   }
 
@@ -404,6 +437,11 @@ class CustomAttendanceFormController extends GetxController {
     isClose.value = data.isClosed;
     allowOfficerStatusOverride.value = data.allowOfficerStatusOverride;
 
+    enableCustomPermission.value = data.enableCustomPermission;
+    enableMenstruationPermit.value = data.enableMenstruationPermit;
+    syncInstitutionPermission.value = data.syncInstitutionPermission;
+    defaultMenstruationDaysCtrl.text = data.defaultMenstruationDays.toString();
+
     enableFacial.value = data.enableFacial;
     facialEnabledClassIds.assignAll(data.normalizedFacialEnabledClassIds);
     facialTargetMode.value = data.normalizedFacialEnabledClassIds.isNotEmpty ? 'selected' : 'all';
@@ -503,6 +541,8 @@ class CustomAttendanceFormController extends GetxController {
 
       final List<String> effectiveFacialClassIds = (effectiveEnableFacial && facialTargetMode.value == 'selected') ? facialEnabledClassIds.toList() : const [];
 
+      final int parsedDefaultMenstruationDays = (int.tryParse(defaultMenstruationDaysCtrl.text.trim()) ?? 7).clamp(1, 30);
+
       final model = CustomAttendanceSessionModel(
         id: docRef.id,
         title: titleController.text.trim(),
@@ -522,6 +562,10 @@ class CustomAttendanceFormController extends GetxController {
         assignedOfficerIds: officerIds,
         assignedOfficerNames: officerNames,
         allowOfficerStatusOverride: allowOfficerStatusOverride.value,
+        enableCustomPermission: enableCustomPermission.value,
+        enableMenstruationPermit: enableCustomPermission.value ? enableMenstruationPermit.value : false,
+        syncInstitutionPermission: syncInstitutionPermission.value,
+        defaultMenstruationDays: parsedDefaultMenstruationDays,
         enableFacial: effectiveEnableFacial,
         facialEnabledClassIds: effectiveFacialClassIds,
         isClosed: isClose.value,

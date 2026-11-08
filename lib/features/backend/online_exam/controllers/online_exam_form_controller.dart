@@ -27,7 +27,7 @@ class OnlineExamFormController extends GetxController {
   final isLoading = RxBool(false);
   final isSaving = RxBool(false);
 
-  // --- MANUAL CONTROLLERS (MENGGANTIKAN FORM BUILDER) ---
+  // --- MANUAL CONTROLLERS ---
   final titleCtrl = TextEditingController();
   final codeCtrl = TextEditingController();
   final startTokenCtrl = TextEditingController();
@@ -47,7 +47,7 @@ class OnlineExamFormController extends GetxController {
   final kioskMode = RxBool(false);
   final disableScreenCapture = RxBool(false);
   final viewStatisticAfterExamFinish = RxBool(false);
-  final needsFaceVerification = RxBool(false); // 隼 State untuk Verifikasi Wajah
+  final needsFaceVerification = RxBool(false);
 
   // Data Sources
   final parentEvent = Rxn<ExamEventModel>();
@@ -62,6 +62,11 @@ class OnlineExamFormController extends GetxController {
   // UI Toggles State
   final isSuspicionProtectionEnabled = RxBool(true);
   final isAiProctoringEnabled = RxBool(false);
+
+  // --- GLOBAL STAFF ROLES (OTOMATIS MASUK KE SETIAP KELAS) ---
+  final globalTeachers = RxList<String>([]);
+  final globalProctors = RxList<String>([]);
+  final globalPengawas = RxList<String>([]);
 
   // Advanced Configuration per Class
   final selectedClassIds = RxList<String>([]);
@@ -84,6 +89,8 @@ class OnlineExamFormController extends GetxController {
     selectedObjects.sort((a, b) => (a['name'] as String).compareTo(b['name'] as String));
     return selectedObjects.map((c) => c['id'] as String).toList();
   }
+
+  bool get isAllClassesSelected => availableClasses.isNotEmpty && selectedClassIds.length == availableClasses.length;
 
   @override
   void onInit() {
@@ -136,7 +143,7 @@ class OnlineExamFormController extends GetxController {
     kioskMode.value = false;
     disableScreenCapture.value = false;
     viewStatisticAfterExamFinish.value = false;
-    needsFaceVerification.value = false; // 隼 Default
+    needsFaceVerification.value = false;
 
     durationCtrl.text = '90';
     passingGradeCtrl.text = '75';
@@ -156,7 +163,7 @@ class OnlineExamFormController extends GetxController {
     if (doc.exists) {
       parentEvent.value = ExamEventModel.fromSnapshot(doc);
     } else {
-      throw Exception("Parent Event not found");
+      throw Exception(AppHelper.translate("parent_event_not_found"));
     }
   }
 
@@ -205,7 +212,7 @@ class OnlineExamFormController extends GetxController {
       for (var snapshot in snapshots) {
         final classes = snapshot.docs.map((doc) {
           final data = doc.data() as Map<String, dynamic>;
-          return {'id': doc.id, 'name': data['name'] ?? 'Unknown Class'};
+          return {'id': doc.id, 'name': data['name'] ?? AppHelper.translate("unknown_class")};
         }).toList();
         allClasses.addAll(classes);
       }
@@ -241,7 +248,7 @@ class OnlineExamFormController extends GetxController {
       disableScreenCapture.value = exam.disableScreenCapture;
       isRandomQuestion.value = exam.isRandomQuestion;
       viewStatisticAfterExamFinish.value = exam.viewStatisticAfterExamFinish;
-      needsFaceVerification.value = exam.needsFaceVerification; // 隼 Load Data
+      needsFaceVerification.value = exam.needsFaceVerification;
 
       List<String> cleanPlatforms = [];
       for (var p in exam.supportedPlatforms) {
@@ -261,17 +268,46 @@ class OnlineExamFormController extends GetxController {
       selectedClassIds.assignAll(exam.assignedClassIds);
 
       customClassSchedules.assignAll(exam.classSchedules);
-      customClassTeachers.assignAll(exam.classTeachers);
-      customClassProctors.assignAll(exam.classProctors);
-      customClassPengawas.assignAll(exam.classPengawas);
+      customClassTeachers.assignAll(
+        exam.classTeachers.map((k, v) => MapEntry(k, List<String>.from(v))),
+      );
+      customClassProctors.assignAll(
+        exam.classProctors.map((k, v) => MapEntry(k, List<String>.from(v))),
+      );
+      customClassPengawas.assignAll(
+        exam.classPengawas.map((k, v) => MapEntry(k, List<String>.from(v))),
+      );
 
-      startDate.value = exam.classSchedules.isNotEmpty ? exam.classSchedules.values.first.start : null;
-      endDate.value = exam.classSchedules.isNotEmpty ? exam.classSchedules.values.first.end : null;
+      // Deteksi otomatis petugas global (petugas yang ada di seluruh kelas terpilih)
+      globalTeachers.assignAll(_extractCommonStaffIds(exam.assignedClassIds, exam.classTeachers, exam.teacherIds));
+      globalProctors.assignAll(_extractCommonStaffIds(exam.assignedClassIds, exam.classProctors, exam.proctorIds));
+      globalPengawas.assignAll(_extractCommonStaffIds(exam.assignedClassIds, exam.classPengawas, exam.pengawasIds));
+
+      startDate.value = exam.classSchedules.isNotEmpty ? exam.classSchedules.values.first.start : parentEvent.value?.startDate;
+      endDate.value = exam.classSchedules.isNotEmpty ? exam.classSchedules.values.first.end : parentEvent.value?.endDate;
 
       if (exam.questions != null) {
         examQuestions.assignAll(exam.questions!);
       }
     }
+  }
+
+  List<String> _extractCommonStaffIds(
+    List<String> classIds,
+    Map<String, List<String>> classMap,
+    List<String> fallbackIds,
+  ) {
+    if (classIds.isEmpty) return List<String>.from(fallbackIds);
+    Set<String>? common;
+    for (final cid in classIds) {
+      final list = classMap[cid] ?? const <String>[];
+      if (common == null) {
+        common = Set<String>.from(list);
+      } else {
+        common = common.intersection(Set<String>.from(list));
+      }
+    }
+    return common?.toList() ?? [];
   }
 
   void generateToken(TextEditingController ctrl) {
@@ -283,7 +319,7 @@ class OnlineExamFormController extends GetxController {
 
   String getTeacherName(String id) {
     final t = teachers.firstWhereOrNull((e) => e['id'] == id);
-    return t != null ? t['name'] : 'Unknown';
+    return t != null ? (t['name']?.toString() ?? AppHelper.translate("unknown_staff")) : AppHelper.translate("unknown_staff");
   }
 
   void togglePlatform(String platform) {
@@ -294,23 +330,180 @@ class OnlineExamFormController extends GetxController {
     }
   }
 
-  void updateClassConfig(String classId, ExamTimeWindow schedule, List<String>? tIds, List<String>? pIds, List<String>? pwIds) {
+  // =======================================================================
+  // --- MANAJEMEN KELAS & PETUGAS GLOBAL (OTOMATIS MASUK KE SETIAP KELAS) ---
+  // =======================================================================
+  void toggleClassSelection(String classId) {
+    if (selectedClassIds.contains(classId)) {
+      selectedClassIds.remove(classId);
+    } else {
+      selectedClassIds.add(classId);
+      _applyGlobalStaffToSingleClass(classId);
+    }
+  }
+
+  void toggleSelectAllClasses() {
+    if (isAllClassesSelected) {
+      selectedClassIds.clear();
+    } else {
+      final allIds = availableClasses.map((c) => c['id'].toString()).toList();
+      selectedClassIds.assignAll(allIds);
+      for (final cid in allIds) {
+        _applyGlobalStaffToSingleClass(cid);
+      }
+    }
+  }
+
+  void _applyGlobalStaffToSingleClass(String classId) {
+    if (globalTeachers.isNotEmpty) {
+      final merged = <String>{...(customClassTeachers[classId] ?? const <String>[]), ...globalTeachers}.toList();
+      customClassTeachers[classId] = merged;
+    }
+    if (globalProctors.isNotEmpty) {
+      final merged = <String>{...(customClassProctors[classId] ?? const <String>[]), ...globalProctors}.toList();
+      customClassProctors[classId] = merged;
+    }
+    if (globalPengawas.isNotEmpty) {
+      final merged = <String>{...(customClassPengawas[classId] ?? const <String>[]), ...globalPengawas}.toList();
+      customClassPengawas[classId] = merged;
+    }
+  }
+
+  /// Memperbarui daftar Global Guru, Global Proktor, dan Global Pengawas,
+  /// lalu otomatis menyinkronkannya ke seluruh kelas yang dipilih.
+  void updateGlobalRoles({
+    required List<String> newTeachers,
+    required List<String> newProctors,
+    required List<String> newPengawas,
+  }) {
+    final prevTeachers = Set<String>.from(globalTeachers);
+    final prevProctors = Set<String>.from(globalProctors);
+    final prevPengawas = Set<String>.from(globalPengawas);
+
+    final nextTeachers = newTeachers.toSet().toList();
+    final nextProctors = newProctors.toSet().toList();
+    final nextPengawas = newPengawas.toSet().toList();
+
+    final removedTeachers = prevTeachers.difference(nextTeachers.toSet());
+    final removedProctors = prevProctors.difference(nextProctors.toSet());
+    final removedPengawas = prevPengawas.difference(nextPengawas.toSet());
+
+    globalTeachers.assignAll(nextTeachers);
+    globalProctors.assignAll(nextProctors);
+    globalPengawas.assignAll(nextPengawas);
+
+    final targetClasses = <String>{
+      ...selectedClassIds,
+      ...customClassTeachers.keys,
+      ...customClassProctors.keys,
+      ...customClassPengawas.keys,
+    };
+
+    for (final cid in targetClasses) {
+      // Sync Teachers
+      final currentT = <String>{...(customClassTeachers[cid] ?? const <String>[])};
+      currentT.removeAll(removedTeachers);
+      if (selectedClassIds.contains(cid)) {
+        currentT.addAll(nextTeachers);
+      }
+      if (currentT.isNotEmpty) {
+        customClassTeachers[cid] = currentT.toList();
+      } else {
+        customClassTeachers.remove(cid);
+      }
+
+      // Sync Proctors
+      final currentP = <String>{...(customClassProctors[cid] ?? const <String>[])};
+      currentP.removeAll(removedProctors);
+      if (selectedClassIds.contains(cid)) {
+        currentP.addAll(nextProctors);
+      }
+      if (currentP.isNotEmpty) {
+        customClassProctors[cid] = currentP.toList();
+      } else {
+        customClassProctors.remove(cid);
+      }
+
+      // Sync Pengawas
+      final currentPw = <String>{...(customClassPengawas[cid] ?? const <String>[])};
+      currentPw.removeAll(removedPengawas);
+      if (selectedClassIds.contains(cid)) {
+        currentPw.addAll(nextPengawas);
+      }
+      if (currentPw.isNotEmpty) {
+        customClassPengawas[cid] = currentPw.toList();
+      } else {
+        customClassPengawas.remove(cid);
+      }
+    }
+
+    customClassTeachers.refresh();
+    customClassProctors.refresh();
+    customClassPengawas.refresh();
+  }
+
+  void removeGlobalTeacher(String id) {
+    final updated = List<String>.from(globalTeachers)..remove(id);
+    updateGlobalRoles(
+      newTeachers: updated,
+      newProctors: globalProctors.toList(),
+      newPengawas: globalPengawas.toList(),
+    );
+  }
+
+  void removeGlobalProctor(String id) {
+    final updated = List<String>.from(globalProctors)..remove(id);
+    updateGlobalRoles(
+      newTeachers: globalTeachers.toList(),
+      newProctors: updated,
+      newPengawas: globalPengawas.toList(),
+    );
+  }
+
+  void removeGlobalPengawas(String id) {
+    final updated = List<String>.from(globalPengawas)..remove(id);
+    updateGlobalRoles(
+      newTeachers: globalTeachers.toList(),
+      newProctors: globalProctors.toList(),
+      newPengawas: updated,
+    );
+  }
+
+  void syncGlobalStaffToAllSelectedClasses({bool showFeedback = true}) {
+    for (final cid in selectedClassIds) {
+      _applyGlobalStaffToSingleClass(cid);
+    }
+    customClassTeachers.refresh();
+    customClassProctors.refresh();
+    customClassPengawas.refresh();
+    if (showFeedback && context.mounted) {
+      AppSnackbar.success(context, AppHelper.translate("global_staff_synced_to_classes"));
+    }
+  }
+
+  void updateClassConfig(
+    String classId,
+    ExamTimeWindow schedule,
+    List<String>? tIds,
+    List<String>? pIds,
+    List<String>? pwIds,
+  ) {
     customClassSchedules[classId] = schedule;
 
     if (tIds != null && tIds.isNotEmpty) {
-      customClassTeachers[classId] = tIds;
+      customClassTeachers[classId] = tIds.toSet().toList();
     } else {
       customClassTeachers.remove(classId);
     }
 
     if (pIds != null && pIds.isNotEmpty) {
-      customClassProctors[classId] = pIds;
+      customClassProctors[classId] = pIds.toSet().toList();
     } else {
       customClassProctors.remove(classId);
     }
 
     if (pwIds != null && pwIds.isNotEmpty) {
-      customClassPengawas[classId] = pwIds;
+      customClassPengawas[classId] = pwIds.toSet().toList();
     } else {
       customClassPengawas.remove(classId);
     }
@@ -321,18 +514,40 @@ class OnlineExamFormController extends GetxController {
     customClassTeachers.remove(classId);
     customClassProctors.remove(classId);
     customClassPengawas.remove(classId);
+    // Kembalikan ke default global staff jika ada
+    _applyGlobalStaffToSingleClass(classId);
   }
 
   ExamTimeWindow getClassScheduleOrGlobal(String classId) {
     if (customClassSchedules.containsKey(classId)) {
       return customClassSchedules[classId]!;
     }
-    return ExamTimeWindow(start: startDate.value ?? DateTime.now(), end: endDate.value ?? DateTime.now());
+    return ExamTimeWindow(
+      start: startDate.value ?? DateTime.now(),
+      end: endDate.value ?? DateTime.now(),
+    );
   }
 
-  List<String> getClassTeachers(String classId) => customClassTeachers[classId] ?? [];
-  List<String> getClassProctors(String classId) => customClassProctors[classId] ?? [];
-  List<String> getClassPengawas(String classId) => customClassPengawas[classId] ?? [];
+  List<String> getClassTeachers(String classId) {
+    return <String>{
+      ...globalTeachers,
+      ...(customClassTeachers[classId] ?? const <String>[]),
+    }.toList();
+  }
+
+  List<String> getClassProctors(String classId) {
+    return <String>{
+      ...globalProctors,
+      ...(customClassProctors[classId] ?? const <String>[]),
+    }.toList();
+  }
+
+  List<String> getClassPengawas(String classId) {
+    return <String>{
+      ...globalPengawas,
+      ...(customClassPengawas[classId] ?? const <String>[]),
+    }.toList();
+  }
 
   void onGlobalScheduleChanged() {
     Future.microtask(() {
@@ -350,11 +565,11 @@ class OnlineExamFormController extends GetxController {
       return;
     }
     if (selectedSubject.value == null || selectedSubject.value!.isEmpty) {
-      AppSnackbar.error(context, 'Please select a Subject');
+      AppSnackbar.error(context, AppHelper.translate("please_select_subject"));
       return;
     }
     if (startDate.value == null || endDate.value == null) {
-      AppSnackbar.error(context, 'Please set Default Start and End Date');
+      AppSnackbar.error(context, AppHelper.translate("please_set_default_start_end_date"));
       return;
     }
     if (endDate.value!.isBefore(startDate.value!)) {
@@ -381,22 +596,28 @@ class OnlineExamFormController extends GetxController {
         } else {
           finalSchedules[cid] = ExamTimeWindow(start: startDate.value!, end: endDate.value!);
         }
-        if (customClassTeachers.containsKey(cid)) finalTeachers[cid] = customClassTeachers[cid]!;
-        if (customClassProctors.containsKey(cid)) finalProctors[cid] = customClassProctors[cid]!;
-        if (customClassPengawas.containsKey(cid)) finalPengawas[cid] = customClassPengawas[cid]!;
+
+        final mergedTeachers = getClassTeachers(cid);
+        if (mergedTeachers.isNotEmpty) finalTeachers[cid] = mergedTeachers;
+
+        final mergedProctors = getClassProctors(cid);
+        if (mergedProctors.isNotEmpty) finalProctors[cid] = mergedProctors;
+
+        final mergedPengawas = getClassPengawas(cid);
+        if (mergedPengawas.isNotEmpty) finalPengawas[cid] = mergedPengawas;
       }
 
-      Set<String> uniqueTeacherIds = {};
+      Set<String> uniqueTeacherIds = {...globalTeachers};
       for (var t in finalTeachers.values) {
         uniqueTeacherIds.addAll(t);
       }
 
-      Set<String> uniqueProctorIds = {};
+      Set<String> uniqueProctorIds = {...globalProctors};
       for (var p in finalProctors.values) {
         uniqueProctorIds.addAll(p);
       }
 
-      Set<String> uniquePengawasIds = {};
+      Set<String> uniquePengawasIds = {...globalPengawas};
       for (var pw in finalPengawas.values) {
         uniquePengawasIds.addAll(pw);
       }
@@ -436,7 +657,7 @@ class OnlineExamFormController extends GetxController {
         enableAiProctoring: isAiProctoringEnabled.value,
         aiProctoringTolerance: int.tryParse(aiProctoringTolCtrl.text) ?? 2,
 
-        needsFaceVerification: needsFaceVerification.value, // 隼 Update data
+        needsFaceVerification: needsFaceVerification.value,
 
         disableScreenCapture: disableScreenCapture.value,
         kioskMode: kioskMode.value,
@@ -449,16 +670,19 @@ class OnlineExamFormController extends GetxController {
       if (examId == null) {
         final docRef = dbRefs.onlineExamRef.doc();
         await docRef.set(model.toFirestore()..['id'] = docRef.id);
-        AppSnackbar.success(context, AppHelper.translate('Exam created successfully'));
+        AppSnackbar.success(context, AppHelper.translate("exam_created_successfully"));
       } else {
         await dbRefs.onlineExamRef.doc(examId).update(model.toFirestore());
-        AppSnackbar.success(context, AppHelper.translate('Exam updated successfully'));
+        AppSnackbar.success(context, AppHelper.translate("exam_updated_successfully"));
       }
 
       if (context.mounted) Navigator.pop(context, true);
     } catch (e) {
       debugPrint('Error saving exam: $e');
-      AppSnackbar.error(context, 'Failed to save exam: $e');
+      AppSnackbar.error(
+        context,
+        AppHelper.translate("failed_to_save_exam", args: [e.toString()]),
+      );
     } finally {
       isSaving.value = false;
     }

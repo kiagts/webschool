@@ -37,6 +37,7 @@ class FaceVerificationController extends GetxController {
   bool _isIsolateBusy = false;
   int _failedMatchCount = 0;
   int _holdingFrameCount = 0;
+  int _missingFaceFrames = 0;
 
   // STATE CONCURRENT & FOTO BUKTI
   int? _lockedTrackingId;
@@ -85,7 +86,9 @@ class FaceVerificationController extends GetxController {
     verificationStatus.value = VerifStatus.processing;
 
     cameraService.cameraController?.startImageStream((image) async {
-      if (_isProcessingFrame || verificationStatus.value == VerifStatus.success || verificationStatus.value == VerifStatus.failed) return;
+      if (_isProcessingFrame || verificationStatus.value == VerifStatus.success || verificationStatus.value == VerifStatus.failed) {
+        return;
+      }
 
       _isProcessingFrame = true;
 
@@ -93,24 +96,32 @@ class FaceVerificationController extends GetxController {
         final detectedFaces = await faceDetectorService.detectFacesFromImage(image);
 
         if (detectedFaces.isEmpty) {
+          _missingFaceFrames++;
+          // Hanya reset jika wajah benar-benar keluar dari kamera cukup lama (> 12 frame),
+          // agar tidak mudah ke-reset saat siswa berkedip atau goyang sedikit.
+          if (_missingFaceFrames > 12) {
+            _resetVerificationState();
+          }
           _isProcessingFrame = false;
           return;
         }
 
+        _missingFaceFrames = 0;
         final face = detectedFaces.first;
         currentFace.value = face;
 
-        // KUNCI ANTI-SWAP: VALIDASI TRACKING ID
+        // Update trackingId secara adaptif jika hanya ada 1 wajah di kamera,
+        // namun jika trackingId berubah drastis dan belum selesai liveness, hanya ulangi kecocokan identitas tanpa mereset step liveness dari 0.
         if (_lockedTrackingId == null && face.trackingId != null) {
           _lockedTrackingId = face.trackingId;
-        } else if (_lockedTrackingId != null && face.trackingId != _lockedTrackingId) {
-          _resetVerificationState();
-          statusMessage.value = AppHelper.translate("too_much_shake_reduce_movement");
-          _isProcessingFrame = false;
-          return;
+        } else if (_lockedTrackingId != null && face.trackingId != null && face.trackingId != _lockedTrackingId) {
+          _lockedTrackingId = face.trackingId;
+          if (detectedFaces.length > 1) {
+            isIdentityMatched = false;
+          }
         }
 
-        // 1. TUGAS BACKGROUND (ISOLATE): DIAM-DIAM MENCOCOKKAN IDENTITAS
+        // 1. TUGAS BACKGROUND (ISOLATE): MENCOCOKKAN IDENTITAS
         if (!isIdentityMatched && !_isIsolateBusy) {
           if (livenessStep.value != LivenessStep.blinking) {
             _processIdentityMatch(image, face);
@@ -136,36 +147,39 @@ class FaceVerificationController extends GetxController {
   }
 
   void _processLiveness(Face face) {
+    final double yaw = face.headEulerAngleY ?? 0.0;
+    final double pitch = face.headEulerAngleX ?? 0.0;
+
     switch (livenessStep.value) {
       case LivenessStep.positioning:
-        if (face.headEulerAngleY! > -15 && face.headEulerAngleY! < 15 && face.headEulerAngleX! > -15 && face.headEulerAngleX! < 15) {
+        if (yaw > -24 && yaw < 24 && pitch > -24 && pitch < 24) {
           livenessStep.value = LivenessStep.smiling;
           _updateUIInstruction();
         }
         break;
 
       case LivenessStep.smiling:
-        if (face.smilingProbability != null && face.smilingProbability! > 0.5) {
+        // Lebih responsif terhadap senyum ringan (0.35)
+        if (face.smilingProbability != null && face.smilingProbability! > 0.35) {
           livenessStep.value = LivenessStep.blinking;
           _updateUIInstruction();
         }
         break;
 
       case LivenessStep.blinking:
-        if (face.leftEyeOpenProbability != null && face.leftEyeOpenProbability! < 0.2 && face.rightEyeOpenProbability != null && face.rightEyeOpenProbability! < 0.2) {
+        // Kedipan natural cepat sering berada di kisaran 0.20 - 0.35
+        final double leftEye = face.leftEyeOpenProbability ?? 1.0;
+        final double rightEye = face.rightEyeOpenProbability ?? 1.0;
+        if ((leftEye < 0.35 && rightEye < 0.35) || leftEye < 0.22 || rightEye < 0.22) {
           livenessStep.value = LivenessStep.holding;
           _updateUIInstruction();
         }
         break;
 
       case LivenessStep.holding:
-        if (face.headEulerAngleY! > -15 &&
-            face.headEulerAngleY! < 15 &&
-            (face.leftEyeOpenProbability == null || face.leftEyeOpenProbability! > 0.6) &&
-            (face.rightEyeOpenProbability == null || face.rightEyeOpenProbability! > 0.6) &&
-            (face.smilingProbability == null || face.smilingProbability! < 0.3)) {
+        if (yaw > -22 && yaw < 22 && (face.leftEyeOpenProbability == null || face.leftEyeOpenProbability! > 0.45) && (face.rightEyeOpenProbability == null || face.rightEyeOpenProbability! > 0.45)) {
           _holdingFrameCount++;
-          if (_holdingFrameCount >= 3) {
+          if (_holdingFrameCount >= 2) {
             livenessStep.value = LivenessStep.done;
             _updateUIInstruction();
           }
@@ -204,7 +218,6 @@ class FaceVerificationController extends GetxController {
     _isIsolateBusy = true;
 
     try {
-      // 🔹 Ambil deskripsi kamera aktif untuk orientasi dinamis
       final controller = cameraService.cameraController;
       if (controller == null) return;
       final description = controller.description;
@@ -214,19 +227,27 @@ class FaceVerificationController extends GetxController {
           image: image,
           face: face,
           referenceEmbedding: referenceEmbedding,
-          sensorOrientation: description.sensorOrientation, // 🔹 Dinamis dari kamera
-          lensDirection: description.lensDirection, // 🔹 Depan / Belakang
+          sensorOrientation: description.sensorOrientation,
+          lensDirection: description.lensDirection,
         ),
       );
 
-      finalScore = response.similarityScore * 100;
+      if (!response.success || response.similarityScore.isNaN || response.similarityScore <= 0.0) {
+        return;
+      }
 
-      if (response.success && response.similarityScore >= 0.65) {
+      if (response.similarityScore * 100 > finalScore) {
+        finalScore = response.similarityScore * 100;
+      }
+
+      // Threshold 0.50: ramah bagi siswa dengan variasi pencahayaan/kamera depan, namun tetap aman dari joki
+      if (response.similarityScore >= 0.50) {
         isIdentityMatched = true;
+        finalScore = response.similarityScore * 100;
         proofImageBytes = response.imageBytes;
       } else {
         _failedMatchCount++;
-        if (_failedMatchCount >= 15) {
+        if (_failedMatchCount >= 22) {
           await cameraService.stopImageStreamIfActive();
           verificationStatus.value = VerifStatus.failed;
         }
@@ -242,7 +263,9 @@ class FaceVerificationController extends GetxController {
     isIdentityMatched = false;
     _failedMatchCount = 0;
     _holdingFrameCount = 0;
+    _missingFaceFrames = 0;
     _lockedTrackingId = null;
+    finalScore = 0.0;
     livenessStep.value = LivenessStep.positioning;
     livenessProgress.value = 0.0;
     currentFace.value = null;

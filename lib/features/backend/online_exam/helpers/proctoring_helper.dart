@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:camera/camera.dart';
 import 'package:firebase_storage/firebase_storage.dart';
@@ -19,25 +20,72 @@ import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:universal_platform/universal_platform.dart';
 
 // =======================================================================
-// KONFIGURASI MODEL, KEYAKINAN (50%), JARAK HP, & SUDUT FOKUS WAJAH
+// PILIHAN MODEL EFFICIENTDET-LITE (TANPA YOLO)
 // =======================================================================
-const String kYoloModelAssetPath = 'assets/models/yolo26n_int8.tflite';
+enum EfficientDetModelVariant {
+  /// EfficientDet-Lite0 (Input 320x320 - Sangat Cepat ~30-37ms di CPU)
+  lite0(
+    assetPath: 'assets/models/efficientdet_lite0.tflite',
+    inputSize: 320,
+    displayName: 'EfficientDet-Lite0 (320x320)',
+  ),
+
+  /// EfficientDet-Lite2 (Input 448x448 - Akurasi Lebih Tinggi ~60-69ms di CPU)
+  lite2(
+    assetPath: 'assets/models/efficientdet_lite2.tflite',
+    inputSize: 448,
+    displayName: 'EfficientDet-Lite2 (448x448)',
+  );
+
+  final String assetPath;
+  final int inputSize;
+  final String displayName;
+
+  const EfficientDetModelVariant({
+    required this.assetPath,
+    required this.inputSize,
+    required this.displayName,
+  });
+}
+
+// UBAH KONSTANTA INI UNTUK MENGGANTI DEFAULT MODEL DENGAN MUDAH:
+// Pilihan: EfficientDetModelVariant.lite2 (Default) atau EfficientDetModelVariant.lite0
+const EfficientDetModelVariant kDefaultEfficientDetModel = EfficientDetModelVariant.lite2;
 
 const List<String> kForbiddenDeviceLabels = [
   'cell phone',
   'remote',
 ];
 
-const double kMinDeviceConfidence = 0.50;
-const double kMinPersonConfidence = 0.40;
+// Threshold & ukuran diturunkan agar HP yang dipegang di depan dada/agak jauh tetap terdeteksi
+const double kMinDeviceConfidence = 0.30;
+const double kMinPersonConfidence = 0.38;
 
-const double kMinDeviceBoxArea = 0.14;
-const double kMinDeviceDimension = 0.38;
-const double kMinPersonBoxArea = 0.20;
+const double kMinDeviceBoxArea = 0.015;
+const double kMinDeviceDimension = 0.10;
+const double kMinPersonBoxArea = 0.10;
 
-const double kMaxHeadYawAngle = 22.0;
-const double kMaxHeadPitchAngle = 20.0;
-const double kMaxHeadRollAngle = 28.0;
+const double kMaxHeadYawAngle = 24.0;
+const double kMaxHeadPitchAngle = 22.0;
+const double kMaxHeadRollAngle = 32.0;
+
+// =======================================================================
+// KONFIGURASI HYBRID VERIFIKASI WAJAH (SILENT BACKGROUND -> GUIDED SHIELD)
+// =======================================================================
+// Jika kEnableGuidedFaceReverification = true:
+// 1. Saat siswa kembali ke layar, sistem mencoba verifikasi diam-diam sebanyak 3 kali (~1.3 detik).
+// 2. Jika masih belum cocok (misal karena siswa duduk miring/tertutup tangan), layar ujian akan
+//    otomatis menampilkan Blur Shield (tanpa pelanggaran) agar siswa tahu sedang diverifikasi
+//    dan menegakkan wajah ke kamera sebentar.
+// 3. Begitu wajah cocok, Blur Shield langsung hilang otomatis. Pelanggaran UNAUTHORIZED_PERSON
+//    hanya dicatat jika wajah tetap tidak cocok hingga kBgFaceMaxFailedAttempts (15 kali).
+const bool kEnableGuidedFaceReverification = true;
+const int kSilentAttemptsBeforeGuidedPrompt = 3;
+
+const double kBgFaceVerifyMaxAngle = 32.0;
+const double kBgFaceSimilarityThreshold = 0.42;
+const int kBgFaceVerifyIntervalMs = 450;
+const int kBgFaceMaxFailedAttempts = 15;
 
 // =======================================================================
 // --- DATA CLASS UNTUK BOUNDING BOX ---
@@ -55,102 +103,61 @@ class DetectionResult {
 }
 
 // =======================================================================
-// 1. FUNGSI PEKERJA LATAR BELAKANG YOLO (SINGLE-PASS TENSOR + FAST NMS)
+// 1. FUNGSI PEKERJA LATAR BELAKANG (KHUSUS EFFICIENTDET-LITE0 & LITE2)
 // =======================================================================
-void yoloProctoringWorkerEntry(SendPort mainSendPort) {
+void efficientDetProctoringWorkerEntry(SendPort mainSendPort) {
   final port = ReceivePort();
   mainSendPort.send(port.sendPort);
 
-  CompiledModel? yoloModel;
+  Interpreter? interpreter;
 
-  const int inputSize = 640;
-  final Float32List reusableInputBuffer = Float32List(1 * inputSize * inputSize * 3);
+  int inputSize = kDefaultEfficientDetModel.inputSize;
+  bool useUint8Input = true;
+  bool isSignedInt8Input = false;
 
-  const List<String> yoloClasses = [
-    'person',
-    'bicycle',
-    'car',
-    'motorcycle',
-    'airplane',
-    'bus',
-    'train',
-    'truck',
-    'boat',
-    'traffic light',
-    'fire hydrant',
-    'stop sign',
-    'parking meter',
-    'bench',
-    'bird',
-    'cat',
-    'dog',
-    'horse',
-    'sheep',
-    'cow',
-    'elephant',
-    'bear',
-    'zebra',
-    'giraffe',
-    'backpack',
-    'umbrella',
-    'handbag',
-    'tie',
-    'suitcase',
-    'frisbee',
-    'skis',
-    'snowboard',
-    'sports ball',
-    'kite',
-    'baseball bat',
-    'baseball glove',
-    'skateboard',
-    'surfboard',
-    'tennis racket',
-    'bottle',
-    'wine glass',
-    'cup',
-    'fork',
-    'knife',
-    'spoon',
-    'bowl',
-    'banana',
-    'apple',
-    'sandwich',
-    'orange',
-    'broccoli',
-    'carrot',
-    'hot dog',
-    'pizza',
-    'donut',
-    'cake',
-    'chair',
-    'couch',
-    'potted plant',
-    'bed',
-    'dining table',
-    'toilet',
-    'tv',
-    'laptop',
-    'mouse',
-    'remote',
-    'keyboard',
-    'cell phone',
-    'microwave',
-    'oven',
-    'toaster',
-    'sink',
-    'refrigerator',
-    'book',
-    'clock',
-    'vase',
-    'scissors',
-    'teddy bear',
-    'hair drier',
-    'toothbrush',
-  ];
+  // Pre-computed FPN anchors untuk EfficientDet 2-output-tensor ([1, 19206, 4] untuk 320x320 atau [1, 37638, 4] untuk 448x448)
+  List<List<double>>? efficientDetAnchors;
 
-  // Hanya indeks kelas yang relevan: 0 ('person'), 65 ('remote'), 67 ('cell phone')
-  const List<int> targetClassIndices = [0, 65, 67];
+  Float32List reusableFloatInputBuffer = Float32List(1 * inputSize * inputSize * 3);
+  Uint8List reusableUint8InputBuffer = Uint8List(1 * inputSize * inputSize * 3);
+
+  // Generator FPN Anchors (Level P3-P7, 9 anchor per sel)
+  List<List<double>> generateEfficientDetAnchors(int imageSize) {
+    const int minLevel = 3, maxLevel = 7, numScales = 3;
+    const List<double> aspectRatios = [1.0, 2.0, 0.5];
+    const double anchorScale = 4.0;
+    final List<List<double>> anchors = <List<double>>[];
+
+    for (int level = minLevel; level <= maxLevel; level++) {
+      final int stride = 1 << level;
+      final int featureSize = (imageSize / stride).ceil();
+      final double baseSize = anchorScale * stride.toDouble();
+      for (int y = 0; y < featureSize; y++) {
+        for (int x = 0; x < featureSize; x++) {
+          final double cy = (y + 0.5) * stride / imageSize;
+          final double cx = (x + 0.5) * stride / imageSize;
+          for (int s = 0; s < numScales; s++) {
+            final double scale = math.pow(2, s / numScales).toDouble();
+            for (final double aspect in aspectRatios) {
+              final double sqA = math.sqrt(aspect);
+              final double w = baseSize * scale * sqA / imageSize;
+              final double h = baseSize * scale / sqA / imageSize;
+              anchors.add([cx, cy, w, h]);
+            }
+          }
+        }
+      }
+    }
+    return anchors;
+  }
+
+  // Pemetaan indeks kelas COCO untuk post-processed 4-tensor EfficientDet
+  String? mapEfficientDetClassToLabel(int classIdx) {
+    if (classIdx == 0 || classIdx == 1) return 'person';
+    if (classIdx == 76 || classIdx == 77 || classIdx == 67) return 'cell phone';
+    if (classIdx == 74 || classIdx == 65) return 'remote';
+    return null;
+  }
 
   double calculateIoU(Rect a, Rect b) {
     final Rect intersection = a.intersect(b);
@@ -171,30 +178,96 @@ void yoloProctoringWorkerEntry(SendPort mainSendPort) {
     return false;
   }
 
+  /// Membaca Tensor output Interpreter menjadi Float32List secara otomatis,
+  /// baik untuk tensor Float32 (4 byte/elemen) maupun Quantized Uint8 / Int8 (1 byte/elemen).
+  Float32List readTensorAsFloat32(Tensor tensor) {
+    final Uint8List raw = tensor.data;
+    final List<int> shape = tensor.shape;
+    int numElements = 1;
+    for (final int dim in shape) {
+      if (dim > 0) numElements *= dim;
+    }
+
+    if (raw.lengthInBytes == numElements * 4) {
+      final Uint8List alignedCopy = Uint8List.fromList(raw);
+      return alignedCopy.buffer.asFloat32List();
+    }
+
+    if (raw.lengthInBytes == numElements) {
+      final Float32List out = Float32List(numElements);
+      double scale = 1.0;
+      int zeroPoint = 0;
+      try {
+        if (tensor.params.scale != 0.0) {
+          scale = tensor.params.scale;
+        }
+        zeroPoint = tensor.params.zeroPoint;
+      } catch (_) {}
+
+      final String typeStr = tensor.type.toString().toLowerCase();
+      final bool isSigned = typeStr.contains('int8') && !typeStr.contains('uint8');
+
+      if (isSigned) {
+        final Int8List signedView = Int8List.view(raw.buffer, raw.offsetInBytes, numElements);
+        for (int i = 0; i < numElements; i++) {
+          out[i] = (signedView[i] - zeroPoint) * scale;
+        }
+      } else {
+        for (int i = 0; i < numElements; i++) {
+          out[i] = (raw[i] - zeroPoint) * scale;
+        }
+      }
+      return out;
+    }
+
+    final int floatCount = raw.lengthInBytes ~/ 4;
+    final Uint8List alignedCopy = Uint8List.fromList(raw.sublist(0, floatCount * 4));
+    return alignedCopy.buffer.asFloat32List();
+  }
+
+  void configureEfficientDetInputAndAnchors(Interpreter interp) {
+    final Tensor inTensor = interp.getInputTensor(0);
+    final List<int> inShape = inTensor.shape;
+    if (inShape.length >= 3 && inShape[1] > 0) {
+      inputSize = inShape[1];
+    }
+    reusableFloatInputBuffer = Float32List(1 * inputSize * inputSize * 3);
+    reusableUint8InputBuffer = Uint8List(1 * inputSize * inputSize * 3);
+
+    final int inputBytesLen = inTensor.data.lengthInBytes;
+    useUint8Input = (inputBytesLen == inputSize * inputSize * 3);
+    final String inTypeStr = inTensor.type.toString().toLowerCase();
+    isSignedInt8Input = useUint8Input && inTypeStr.contains('int8') && !inTypeStr.contains('uint8');
+
+    final List<Tensor> outTensors = interp.getOutputTensors();
+    if (outTensors.length == 2) {
+      efficientDetAnchors = generateEfficientDetAnchors(inputSize);
+    }
+  }
+
   port.listen((message) async {
-    if (message is List && message.length == 2 && message[0] is RootIsolateToken) {
+    // Inisialisasi Model: [RootIsolateToken, modelBytes, modelInputSize]
+    if (message is List && message.length >= 2 && message[0] is RootIsolateToken) {
       BackgroundIsolateBinaryMessenger.ensureInitialized(message[0] as RootIsolateToken);
       final Uint8List modelBytes = message[1] as Uint8List;
+      if (message.length >= 3 && message[2] is int) {
+        inputSize = message[2] as int;
+      }
 
       try {
-        yoloModel = CompiledModel.fromBuffer(
-          modelBytes,
-          accelerators: {
-            Accelerator.npu,
-            if (!Platform.isIOS && !Platform.isMacOS) Accelerator.gpu,
-            Accelerator.cpu,
-          },
-        );
+        final options = InterpreterOptions()..threads = 4;
+        interpreter = Interpreter.fromBuffer(modelBytes, options: options);
+        interpreter!.allocateTensors();
+        configureEfficientDetInputAndAnchors(interpreter!);
         mainSendPort.send(true);
       } catch (e) {
         try {
-          yoloModel = CompiledModel.fromBuffer(
-            modelBytes,
-            accelerators: {Accelerator.cpu},
-          );
+          interpreter = Interpreter.fromBuffer(modelBytes);
+          interpreter!.allocateTensors();
+          configureEfficientDetInputAndAnchors(interpreter!);
           mainSendPort.send(true);
         } catch (err) {
-          debugPrint("Failed to load YOLO model in Isolate: $err");
+          debugPrint("Failed to load EfficientDet model in Isolate: $err");
           mainSendPort.send(false);
         }
       }
@@ -205,7 +278,7 @@ void yoloProctoringWorkerEntry(SendPort mainSendPort) {
       final SendPort replyPort = message[0] as SendPort;
       final Map<String, dynamic> params = message[1] as Map<String, dynamic>;
 
-      if (yoloModel == null) {
+      if (interpreter == null) {
         replyPort.send(<Map<String, dynamic>>[]);
         return;
       }
@@ -219,50 +292,82 @@ void yoloProctoringWorkerEntry(SendPort mainSendPort) {
         final int uvPixelStride = params['uvPixelStride'];
         final String format = params['format'];
         final bool isAndroid = params['isAndroid'];
+        final int sensorOrientation = params['sensorOrientation'] ?? 270;
 
         int outIdx = 0;
-        const double inv255 = 1.0 / 255.0;
+        const double inv127_5 = 1.0 / 127.5;
 
         if (format == 'yuv420') {
           final Uint8List yPlane = planes[0];
           final Uint8List uPlane = planes[1];
           final Uint8List vPlane = planes[2];
+          final int yLen = yPlane.length;
+          final int uLen = uPlane.length;
+          final int vLen = vPlane.length;
 
           for (int ty = 0; ty < inputSize; ty++) {
             for (int tx = 0; tx < inputSize; tx++) {
               final int srcX;
               final int srcY;
               if (isAndroid) {
-                srcX = ((inputSize - 1 - ty) * width) ~/ inputSize;
-                srcY = (tx * height) ~/ inputSize;
+                if (sensorOrientation == 90) {
+                  srcX = (ty * width) ~/ inputSize;
+                  srcY = ((inputSize - 1 - tx) * height) ~/ inputSize;
+                } else if (sensorOrientation == 180) {
+                  srcX = ((inputSize - 1 - tx) * width) ~/ inputSize;
+                  srcY = ((inputSize - 1 - ty) * height) ~/ inputSize;
+                } else if (sensorOrientation == 0) {
+                  srcX = (tx * width) ~/ inputSize;
+                  srcY = (ty * height) ~/ inputSize;
+                } else {
+                  srcX = ((inputSize - 1 - ty) * width) ~/ inputSize;
+                  srcY = (tx * height) ~/ inputSize;
+                }
               } else {
                 srcX = (tx * width) ~/ inputSize;
                 srcY = (ty * height) ~/ inputSize;
               }
 
-              final int yVal = yPlane[srcY * yRowStride + srcX];
-              final int uvIndex = (srcY >> 1) * uvRowStride + (srcX >> 1) * uvPixelStride;
+              final int yIdx = (srcY * yRowStride + srcX).clamp(0, yLen - 1);
+              final int uvIndex = ((srcY >> 1) * uvRowStride + (srcX >> 1) * uvPixelStride).clamp(0, math.min(uLen, vLen) - 1);
+
+              final int yVal = yPlane[yIdx];
               final int uVal = uPlane[uvIndex] - 128;
               final int vVal = vPlane[uvIndex] - 128;
 
-              int r = (yVal + ((359 * vVal) >> 8)).clamp(0, 255);
-              int g = (yVal - ((88 * uVal + 183 * vVal) >> 8)).clamp(0, 255);
-              int b = (yVal + ((454 * uVal) >> 8)).clamp(0, 255);
+              final int r = (yVal + ((359 * vVal) >> 8)).clamp(0, 255);
+              final int g = (yVal - ((88 * uVal + 183 * vVal) >> 8)).clamp(0, 255);
+              final int b = (yVal + ((454 * uVal) >> 8)).clamp(0, 255);
 
-              reusableInputBuffer[outIdx++] = r * inv255;
-              reusableInputBuffer[outIdx++] = g * inv255;
-              reusableInputBuffer[outIdx++] = b * inv255;
+              if (useUint8Input) {
+                if (isSignedInt8Input) {
+                  reusableUint8InputBuffer[outIdx] = (r - 128) & 0xFF;
+                  reusableUint8InputBuffer[outIdx + 1] = (g - 128) & 0xFF;
+                  reusableUint8InputBuffer[outIdx + 2] = (b - 128) & 0xFF;
+                } else {
+                  reusableUint8InputBuffer[outIdx] = r;
+                  reusableUint8InputBuffer[outIdx + 1] = g;
+                  reusableUint8InputBuffer[outIdx + 2] = b;
+                }
+              } else {
+                reusableFloatInputBuffer[outIdx] = (r - 127.5) * inv127_5;
+                reusableFloatInputBuffer[outIdx + 1] = (g - 127.5) * inv127_5;
+                reusableFloatInputBuffer[outIdx + 2] = (b - 127.5) * inv127_5;
+              }
+              outIdx += 3;
             }
           }
         } else if (format == 'bgra8888') {
           final Uint8List bgra = planes[0];
           final int rowStride = yRowStride;
+          final int bgraLen = bgra.length;
+          final bool isAlreadyPortrait = width < height;
 
           for (int ty = 0; ty < inputSize; ty++) {
             for (int tx = 0; tx < inputSize; tx++) {
               final int srcX;
               final int srcY;
-              if (!isAndroid) {
+              if (!isAndroid && !isAlreadyPortrait) {
                 srcX = (ty * width) ~/ inputSize;
                 srcY = ((inputSize - 1 - tx) * height) ~/ inputSize;
               } else {
@@ -270,14 +375,27 @@ void yoloProctoringWorkerEntry(SendPort mainSendPort) {
                 srcY = (ty * height) ~/ inputSize;
               }
 
-              final int pOffset = srcY * rowStride + (srcX << 2);
+              final int pOffset = (srcY * rowStride + (srcX << 2)).clamp(0, bgraLen - 4);
               final int b = bgra[pOffset];
               final int g = bgra[pOffset + 1];
               final int r = bgra[pOffset + 2];
 
-              reusableInputBuffer[outIdx++] = r * inv255;
-              reusableInputBuffer[outIdx++] = g * inv255;
-              reusableInputBuffer[outIdx++] = b * inv255;
+              if (useUint8Input) {
+                if (isSignedInt8Input) {
+                  reusableUint8InputBuffer[outIdx] = (r - 128) & 0xFF;
+                  reusableUint8InputBuffer[outIdx + 1] = (g - 128) & 0xFF;
+                  reusableUint8InputBuffer[outIdx + 2] = (b - 128) & 0xFF;
+                } else {
+                  reusableUint8InputBuffer[outIdx] = r;
+                  reusableUint8InputBuffer[outIdx + 1] = g;
+                  reusableUint8InputBuffer[outIdx + 2] = b;
+                }
+              } else {
+                reusableFloatInputBuffer[outIdx] = (r - 127.5) * inv127_5;
+                reusableFloatInputBuffer[outIdx + 1] = (g - 127.5) * inv127_5;
+                reusableFloatInputBuffer[outIdx + 2] = (b - 127.5) * inv127_5;
+              }
+              outIdx += 3;
             }
           }
         } else {
@@ -285,102 +403,180 @@ void yoloProctoringWorkerEntry(SendPort mainSendPort) {
           return;
         }
 
-        final outputs = yoloModel!.run([reusableInputBuffer]);
-        final Float32List flatOutput = outputs[0];
+        if (useUint8Input) {
+          interpreter!.getInputTensor(0).data = reusableUint8InputBuffer;
+        } else {
+          interpreter!.getInputTensor(0).data = reusableFloatInputBuffer.buffer.asUint8List();
+        }
+        interpreter!.invoke();
 
+        final List<Tensor> outTensors = interpreter!.getOutputTensors();
         final List<DetectionResult> rawDetections = [];
-        final bool isEndToEndFormat = (flatOutput.length == 300 * 6);
+        final double lowestThreshold = math.min(kMinDeviceConfidence, kMinPersonConfidence);
 
-        if (isEndToEndFormat) {
-          for (int i = 0; i < 300; i++) {
-            final int baseIdx = i * 6;
-            final double score = flatOutput[baseIdx + 4];
-            if (score < kMinPersonConfidence) continue;
+        // ===================================================================
+        // CABANG A: EfficientDet 2-Output-Tensor ([1, N, 4] & [1, N, 90])
+        // ===================================================================
+        if (outTensors.length == 2) {
+          int boxesIdx = 0;
+          int classesIdx = 1;
+          int numClasses = 90;
 
-            final int classIdx = flatOutput[baseIdx + 5].round();
-            if (classIdx >= 0 && classIdx < yoloClasses.length) {
-              final String label = yoloClasses[classIdx];
-              final bool isDevice = kForbiddenDeviceLabels.contains(label);
-              if (!isDevice && label != 'person') continue;
-
-              final double minConfidence = isDevice ? kMinDeviceConfidence : kMinPersonConfidence;
-              if (score >= minConfidence) {
-                double x1 = flatOutput[baseIdx + 0];
-                double y1 = flatOutput[baseIdx + 1];
-                double x2 = flatOutput[baseIdx + 2];
-                double y2 = flatOutput[baseIdx + 3];
-
-                if (x2 > 2.0 || y2 > 2.0) {
-                  x1 /= inputSize;
-                  y1 /= inputSize;
-                  x2 /= inputSize;
-                  y2 /= inputSize;
-                }
-
-                final double nWidth = (x2 - x1).abs();
-                final double nHeight = (y2 - y1).abs();
-
-                if (!isCloseEnoughToScreen(label, nWidth, nHeight)) continue;
-
-                final double nXCenter = x1 + (nWidth / 2);
-                final double mirroredXCenter = 1.0 - nXCenter;
-                final double left = mirroredXCenter - (nWidth / 2);
-
-                rawDetections.add(
-                  DetectionResult(
-                    rect: Rect.fromLTWH(left, y1, nWidth, nHeight),
-                    label: label,
-                    confidence: score,
-                  ),
-                );
+          for (int i = 0; i < 2; i++) {
+            final List<int> s = outTensors[i].shape;
+            if (s.isNotEmpty) {
+              final int lastDim = s.last;
+              if (lastDim == 4) {
+                boxesIdx = i;
+              } else if (lastDim > 4) {
+                classesIdx = i;
+                numClasses = lastDim;
               }
             }
           }
-        } else {
-          for (int col = 0; col < 8400; col++) {
-            double maxScore = 0;
-            int bestClassIdx = -1;
 
-            for (int k = 0; k < targetClassIndices.length; k++) {
-              final int cIdx = targetClassIndices[k];
-              final double score = flatOutput[((cIdx + 4) * 8400) + col];
-              if (score > maxScore) {
-                maxScore = score;
-                bestClassIdx = cIdx;
+          final Float32List boxBuf = readTensorAsFloat32(outTensors[boxesIdx]);
+          final Float32List clsBuf = readTensorAsFloat32(outTensors[classesIdx]);
+
+          efficientDetAnchors ??= generateEfficientDetAnchors(inputSize);
+          final List<List<double>> anchors = efficientDetAnchors!;
+          final int numAnchors = math.min(anchors.length, boxBuf.length ~/ 4);
+
+          bool scoresAreLogits = false;
+          final int sampleCheckCount = math.min(clsBuf.length, 180);
+          for (int i = 0; i < sampleCheckCount; i++) {
+            final double v = clsBuf[i];
+            if (v < -0.001 || v > 1.001) {
+              scoresAreLogits = true;
+              break;
+            }
+          }
+
+          final double minRawScore = scoresAreLogits ? math.log(lowestThreshold / (1.0 - lowestThreshold)) : lowestThreshold;
+
+          // Hanya periksa 3 kelas relevan (COCO 90-label: 0=person, 74=remote, 76=cell phone)
+          final List<(int classIdx, String label, bool isDevice)> targetClasses = numClasses >= 90
+              ? const <(int, String, bool)>[
+                  (0, 'person', false),
+                  (74, 'remote', true),
+                  (76, 'cell phone', true),
+                ]
+              : const <(int, String, bool)>[
+                  (0, 'person', false),
+                  (65, 'remote', true),
+                  (67, 'cell phone', true),
+                ];
+
+          for (int i = 0; i < numAnchors; i++) {
+            final int clsBase = i * numClasses;
+            if (clsBase + numClasses > clsBuf.length) break;
+
+            double bestRaw = -double.infinity;
+            String? bestLabel;
+            bool bestIsDevice = false;
+
+            for (int k = 0; k < targetClasses.length; k++) {
+              final (int cIdx, String lbl, bool isDev) = targetClasses[k];
+              if (cIdx < numClasses) {
+                final double val = clsBuf[clsBase + cIdx];
+                if (!val.isNaN && val > bestRaw) {
+                  bestRaw = val;
+                  bestLabel = lbl;
+                  bestIsDevice = isDev;
+                }
               }
             }
 
-            if (bestClassIdx != -1) {
-              final String label = yoloClasses[bestClassIdx];
-              final bool isDevice = bestClassIdx != 0;
-              final double minConfidence = isDevice ? kMinDeviceConfidence : kMinPersonConfidence;
+            if (bestLabel == null || bestRaw < minRawScore) continue;
 
-              if (maxScore >= minConfidence) {
-                final double rawX = flatOutput[(0 * 8400) + col];
-                final double rawY = flatOutput[(1 * 8400) + col];
-                final double rawW = flatOutput[(2 * 8400) + col];
-                final double rawH = flatOutput[(3 * 8400) + col];
+            final double score = scoresAreLogits ? (1.0 / (1.0 + math.exp(-bestRaw))) : bestRaw;
+            final double minConfidence = bestIsDevice ? kMinDeviceConfidence : kMinPersonConfidence;
+            if (score < minConfidence) continue;
 
-                final double nXCenter = rawX > 2.0 ? rawX / inputSize : rawX;
-                final double nYCenter = rawY > 2.0 ? rawY / inputSize : rawY;
-                final double nWidth = rawW > 2.0 ? rawW / inputSize : rawW;
-                final double nHeight = rawH > 2.0 ? rawH / inputSize : rawH;
+            final List<double> a = anchors[i];
+            final double cxA = a[0], cyA = a[1], wA = a[2], hA = a[3];
+            final int boxBase = i * 4;
 
-                if (!isCloseEnoughToScreen(label, nWidth, nHeight)) continue;
+            final double ty = boxBuf[boxBase + 0];
+            final double tx = boxBuf[boxBase + 1];
+            final double th = boxBuf[boxBase + 2].clamp(-10.0, 10.0);
+            final double tw = boxBuf[boxBase + 3].clamp(-10.0, 10.0);
 
-                final double mirroredXCenter = 1.0 - nXCenter;
-                final double left = mirroredXCenter - (nWidth / 2);
-                final double top = nYCenter - (nHeight / 2);
+            final double cy = ty * hA + cyA;
+            final double cx = tx * wA + cxA;
+            final double h = math.exp(th) * hA;
+            final double w = math.exp(tw) * wA;
 
-                rawDetections.add(
-                  DetectionResult(
-                    rect: Rect.fromLTWH(left, top, nWidth, nHeight),
-                    label: label,
-                    confidence: maxScore,
-                  ),
-                );
-              }
-            }
+            final double rawLeft = (cx - w * 0.5).clamp(0.0, 1.0);
+            final double top = (cy - h * 0.5).clamp(0.0, 1.0);
+            final double rawRight = (cx + w * 0.5).clamp(0.0, 1.0);
+            final double bottom = (cy + h * 0.5).clamp(0.0, 1.0);
+
+            final double nWidth = (rawRight - rawLeft).abs();
+            final double nHeight = (bottom - top).abs();
+            if (nWidth < 1e-3 || nHeight < 1e-3) continue;
+
+            if (!isCloseEnoughToScreen(bestLabel, nWidth, nHeight)) continue;
+
+            final double nXCenter = rawLeft + (nWidth / 2);
+            final double mirroredXCenter = 1.0 - nXCenter;
+            final double left = (mirroredXCenter - (nWidth / 2)).clamp(0.0, 1.0);
+
+            rawDetections.add(
+              DetectionResult(
+                rect: Rect.fromLTWH(left, top, nWidth, nHeight),
+                label: bestLabel,
+                confidence: score,
+              ),
+            );
+          }
+        }
+        // ===================================================================
+        // CABANG B: EfficientDet 4-Output-Tensor (Post-Processed)
+        // ===================================================================
+        else if (outTensors.length >= 4) {
+          final Float32List boxes = readTensorAsFloat32(outTensors[0]);
+          final Float32List classes = readTensorAsFloat32(outTensors[1]);
+          final Float32List scores = readTensorAsFloat32(outTensors[2]);
+          final Float32List countTensor = readTensorAsFloat32(outTensors[3]);
+          final int numDetections = countTensor.isNotEmpty ? countTensor[0].round().clamp(0, scores.length) : scores.length;
+
+          for (int i = 0; i < numDetections; i++) {
+            final double score = scores[i];
+            if (score.isNaN || score < lowestThreshold) continue;
+
+            final int classIdx = classes[i].round();
+            final String? label = mapEfficientDetClassToLabel(classIdx);
+            if (label == null) continue;
+
+            final bool isDevice = kForbiddenDeviceLabels.contains(label);
+            final double minConfidence = isDevice ? kMinDeviceConfidence : kMinPersonConfidence;
+            if (score < minConfidence) continue;
+
+            final int bIdx = i * 4;
+            if (bIdx + 3 >= boxes.length) continue;
+
+            final double top = boxes[bIdx + 0].clamp(0.0, 1.0);
+            final double rawLeft = boxes[bIdx + 1].clamp(0.0, 1.0);
+            final double bottom = boxes[bIdx + 2].clamp(0.0, 1.0);
+            final double rawRight = boxes[bIdx + 3].clamp(0.0, 1.0);
+
+            final double nWidth = (rawRight - rawLeft).abs();
+            final double nHeight = (bottom - top).abs();
+
+            if (!isCloseEnoughToScreen(label, nWidth, nHeight)) continue;
+
+            final double nXCenter = rawLeft + (nWidth / 2);
+            final double mirroredXCenter = 1.0 - nXCenter;
+            final double left = (mirroredXCenter - (nWidth / 2)).clamp(0.0, 1.0);
+
+            rawDetections.add(
+              DetectionResult(
+                rect: Rect.fromLTWH(left, top, nWidth, nHeight),
+                label: label,
+                confidence: score,
+              ),
+            );
           }
         }
 
@@ -418,6 +614,7 @@ void yoloProctoringWorkerEntry(SendPort mainSendPort) {
 
         replyPort.send(finalResults);
       } catch (e) {
+        debugPrint("EfficientDet worker frame error: $e");
         replyPort.send(<Map<String, dynamic>>[]);
       }
     }
@@ -425,7 +622,7 @@ void yoloProctoringWorkerEntry(SendPort mainSendPort) {
 }
 
 // =======================================================================
-// 2. KELAS UTAMA PROCTORING (YOLO + ML KIT FACE DETECTION)
+// 2. KELAS UTAMA PROCTORING (EFFICIENTDET-LITE + ML KIT FACE + HYBRID VERIF)
 // =======================================================================
 class ProctoringHelper {
   bool _isInitialized = false;
@@ -436,19 +633,23 @@ class ProctoringHelper {
   final String examResultId;
   final int sensorOrientation;
   final CameraLensDirection lensDirection;
+  final EfficientDetModelVariant modelVariant;
 
   final List<double> referenceEmbedding;
 
   int _failedMatchCount = 0;
   bool _isVerifyingIdentity = false;
+  bool _isGuidedVerificationActive = false;
   int? _verifiedTrackingId;
+  bool _hasUploadedSessionFaceProof;
   DateTime? _lastIdentityCheckAt;
   IsolateHelper? _faceIsolateHelper;
   bool _faceIsolateReady = false;
-  Uint8List? _cachedNv21Buffer;
+  Future<void>? _faceIsolateInitFuture;
 
   DateTime? _noFaceSince;
   DateTime? _multipleFaceSince;
+  int _deviceDetectedConsecutiveFrames = 0;
 
   int _unfocusedFrameCount = 0;
   bool _currentlyFocused = true;
@@ -458,6 +659,7 @@ class ProctoringHelper {
   final Function(List<DetectionResult> detections)? onDetectionsUpdated;
   final Function(bool isFocused, String reason)? onFocusStateChanged;
   final Function(Uint8List imageBytes)? onBackgroundFaceVerified;
+  final bool hasInitialSessionProof;
 
   Isolate? _isolate;
   SendPort? _isolateSendPort;
@@ -475,10 +677,27 @@ class ProctoringHelper {
     this.sensorOrientation = 270,
     this.lensDirection = CameraLensDirection.front,
     this.referenceEmbedding = const [],
+    this.modelVariant = kDefaultEfficientDetModel,
     this.onDetectionsUpdated,
     this.onFocusStateChanged,
     this.onBackgroundFaceVerified,
-  });
+    this.hasInitialSessionProof = false,
+  }) : _hasUploadedSessionFaceProof = hasInitialSessionProof;
+
+  /// Memuat model EfficientDet sesuai pilihan `modelVariant` (default: `kDefaultEfficientDetModel` = Lite2).
+  /// Jika file model pilihan utama belum ada di folder assets/models/, otomatis fallback ke varian EfficientDet lainnya.
+  Future<(Uint8List bytes, int inputSize)> _loadEfficientDetModel() async {
+    try {
+      final ByteData data = await rootBundle.load(modelVariant.assetPath);
+      debugPrint("✅ ProctoringHelper: Menggunakan ${modelVariant.displayName}");
+      return (data.buffer.asUint8List(), modelVariant.inputSize);
+    } catch (_) {
+      final EfficientDetModelVariant fallback = modelVariant == EfficientDetModelVariant.lite2 ? EfficientDetModelVariant.lite0 : EfficientDetModelVariant.lite2;
+      final ByteData data = await rootBundle.load(fallback.assetPath);
+      debugPrint("ℹ️ ProctoringHelper: File ${modelVariant.assetPath} tidak ditemukan, beralih ke ${fallback.displayName}");
+      return (data.buffer.asUint8List(), fallback.inputSize);
+    }
+  }
 
   Future<void> initialize() async {
     if (!UniversalPlatform.isAndroid && !UniversalPlatform.isIOS) return;
@@ -489,24 +708,31 @@ class ProctoringHelper {
           performanceMode: FaceDetectorMode.fast,
           enableTracking: true,
           enableContours: false,
-          enableLandmarks: false,
-          enableClassification: false,
-          minFaceSize: 0.15,
+          enableLandmarks: true,
+          enableClassification: true,
         ),
       );
 
-      final ByteData modelData = await rootBundle.load(kYoloModelAssetPath);
-      final Uint8List modelBytes = modelData.buffer.asUint8List();
+      // Inisialisasi Face Verification Isolate terlebih dahulu agar mendapat prioritas akselerator
+      if (referenceEmbedding.isNotEmpty) {
+        await _initFaceVerificationIsolate();
+      }
+
+      final (Uint8List modelBytes, int modelInputSize) = await _loadEfficientDetModel();
 
       _receivePort = ReceivePort();
-      _isolate = await Isolate.spawn(yoloProctoringWorkerEntry, _receivePort!.sendPort);
+      _isolate = await Isolate.spawn(efficientDetProctoringWorkerEntry, _receivePort!.sendPort);
 
       final Completer<bool> initCompleter = Completer<bool>();
 
       _receivePort!.listen((message) {
         if (message is SendPort) {
           _isolateSendPort = message;
-          _isolateSendPort!.send([RootIsolateToken.instance!, modelBytes]);
+          _isolateSendPort!.send([
+            RootIsolateToken.instance!,
+            modelBytes,
+            modelInputSize,
+          ]);
         } else if (message is bool) {
           if (!initCompleter.isCompleted) {
             initCompleter.complete(message);
@@ -522,17 +748,23 @@ class ProctoringHelper {
         const Duration(seconds: 6),
         onTimeout: () => false,
       );
-
-      if (referenceEmbedding.isNotEmpty) {
-        _initFaceVerificationIsolate();
-      }
     } catch (e) {
       debugPrint("ProctoringHelper Error Initializing: $e");
     }
   }
 
-  Future<void> _initFaceVerificationIsolate() async {
-    if (_faceIsolateReady || _faceIsolateHelper != null) return;
+  Future<void> _initFaceVerificationIsolate() {
+    if (_faceIsolateReady && _faceIsolateHelper != null) {
+      return Future.value();
+    }
+    if (_faceIsolateInitFuture != null) {
+      return _faceIsolateInitFuture!;
+    }
+    _faceIsolateInitFuture = _doInitFaceIsolate();
+    return _faceIsolateInitFuture!;
+  }
+
+  Future<void> _doInitFaceIsolate() async {
     try {
       final helper = IsolateHelper();
       final modelData = await rootBundle.load('assets/models/mobilefacenet.tflite');
@@ -544,6 +776,7 @@ class ProctoringHelper {
       _faceIsolateReady = true;
     } catch (e) {
       debugPrint("Failed to initialize persistent Face Isolate: $e");
+      _faceIsolateInitFuture = null;
     }
   }
 
@@ -561,6 +794,37 @@ class ProctoringHelper {
     if (_frameCompleter != null && !_frameCompleter!.isCompleted) return;
 
     try {
+      // 1. Deteksi Wajah ML Kit terlebih dahulu (~15ms)
+      final List<Face> faces = await _detectFacesWithMlKit(cameraImage);
+
+      // 2. Jika wajah belum terverifikasi (misal baru masuk atau kembali ke kamera),
+      // jalankan verifikasi identitas SEGERA pada buffer CameraImage yang masih segar.
+      if (referenceEmbedding.isNotEmpty && !isPaused && faces.isNotEmpty && !_isVerifyingIdentity) {
+        Face primaryFace = faces.first;
+        if (faces.length > 1) {
+          primaryFace = faces.reduce(
+            (a, b) => (a.boundingBox.width * a.boundingBox.height) >= (b.boundingBox.width * b.boundingBox.height) ? a : b,
+          );
+        }
+
+        final currentTrackingId = primaryFace.trackingId;
+        if (currentTrackingId == null || currentTrackingId != _verifiedTrackingId) {
+          final double yaw = primaryFace.headEulerAngleY ?? 0.0;
+          final double pitch = primaryFace.headEulerAngleX ?? 0.0;
+
+          if (yaw > -kBgFaceVerifyMaxAngle && yaw < kBgFaceVerifyMaxAngle && pitch > -kBgFaceVerifyMaxAngle && pitch < kBgFaceVerifyMaxAngle) {
+            final now = DateTime.now();
+            if (_lastIdentityCheckAt == null || now.difference(_lastIdentityCheckAt!).inMilliseconds >= kBgFaceVerifyIntervalMs) {
+              _lastIdentityCheckAt = now;
+              await _verifyIdentityInBackground(cameraImage, primaryFace, currentTrackingId);
+            }
+          }
+        }
+      }
+
+      if (isPaused) return;
+
+      // 3. Jalankan Object Detector (EfficientDet-Lite2 / Lite0) di Background Isolate
       final params = {
         'width': cameraImage.width,
         'height': cameraImage.height,
@@ -570,26 +834,21 @@ class ProctoringHelper {
         'uvPixelStride': cameraImage.planes.length > 1 ? (cameraImage.planes[1].bytesPerPixel ?? 2) : 0,
         'format': cameraImage.format.group == ImageFormatGroup.yuv420 ? 'yuv420' : 'bgra8888',
         'isAndroid': UniversalPlatform.isAndroid,
+        'sensorOrientation': sensorOrientation,
       };
 
       _frameCompleter = Completer<List<dynamic>>();
       _isolateSendPort!.send([_receivePort!.sendPort, params]);
 
-      final results = await Future.wait([
-        _frameCompleter!.future.timeout(
-          const Duration(milliseconds: 1800),
-          onTimeout: () {
-            if (_frameCompleter != null && !_frameCompleter!.isCompleted) {
-              _frameCompleter!.complete(<dynamic>[]);
-            }
-            return <dynamic>[];
-          },
-        ),
-        _detectFacesWithMlKit(cameraImage),
-      ]);
-
-      final List<dynamic> rawResults = results[0] as List<dynamic>;
-      final List<Face> faces = results[1] as List<Face>;
+      final List<dynamic> rawResults = await _frameCompleter!.future.timeout(
+        const Duration(milliseconds: 1800),
+        onTimeout: () {
+          if (_frameCompleter != null && !_frameCompleter!.isCompleted) {
+            _frameCompleter!.complete(<dynamic>[]);
+          }
+          return <dynamic>[];
+        },
+      );
 
       final List<DetectionResult> finalDetections = rawResults.map((e) {
         final Map<String, dynamic> data = e as Map<String, dynamic>;
@@ -603,24 +862,6 @@ class ProctoringHelper {
       _evaluateFaceFocus(faces);
       onDetectionsUpdated?.call(finalDetections);
       await _evaluateViolations(finalDetections, faces);
-
-      if (referenceEmbedding.isNotEmpty && _currentlyFocused && faces.isNotEmpty && !_isVerifyingIdentity) {
-        Face primaryFace = faces.first;
-        if (faces.length > 1) {
-          primaryFace = faces.reduce(
-            (a, b) => (a.boundingBox.width * a.boundingBox.height) >= (b.boundingBox.width * b.boundingBox.height) ? a : b,
-          );
-        }
-
-        final currentTrackingId = primaryFace.trackingId;
-        if (currentTrackingId == null || currentTrackingId != _verifiedTrackingId) {
-          final now = DateTime.now();
-          if (_lastIdentityCheckAt == null || now.difference(_lastIdentityCheckAt!).inMilliseconds >= 2500) {
-            _lastIdentityCheckAt = now;
-            _verifyIdentityInBackground(cameraImage, primaryFace, currentTrackingId);
-          }
-        }
-      }
     } catch (e) {
       debugPrint("Camera processing error: $e");
     }
@@ -644,23 +885,51 @@ class ProctoringHelper {
         ),
       );
 
-      if (response.success && response.similarityScore >= 0.50) {
+      if (!response.success || response.similarityScore.isNaN || response.similarityScore <= 0.0) {
+        return;
+      }
+
+      debugPrint("🔍 [Proctoring BG Face] score: ${(response.similarityScore * 100).toStringAsFixed(1)}% (threshold: ${(kBgFaceSimilarityThreshold * 100).toStringAsFixed(0)}%)");
+
+      if (response.similarityScore >= kBgFaceSimilarityThreshold) {
         if (trackingId != null) {
           _verifiedTrackingId = trackingId;
         }
         _failedMatchCount = 0;
 
-        if (response.imageBytes != null) {
+        // Jika sebelumnya menampilkan Guided Blur Shield untuk verifikasi wajah, langsung buka kunci layar!
+        if (_isGuidedVerificationActive) {
+          _isGuidedVerificationActive = false;
+          _updateFocusState(true, '');
+        }
+
+        // Hanya unggah bukti wajah saat masuk/resume ujian (maksimal 1x per sesi jika belum ada initialFaceProofUrl),
+        // tidak diunggah berulang kali setiap verifikasi background agar tidak membebani server.
+        if (!_hasUploadedSessionFaceProof && response.imageBytes != null) {
+          _hasUploadedSessionFaceProof = true;
           onBackgroundFaceVerified?.call(response.imageBytes!);
         }
       } else {
         _failedMatchCount++;
-        if (_failedMatchCount >= 10) {
+
+        // Mode Hybrid: Setelah 3x gagal diam-diam di background (misal karena siswa miring/tertutup tangan),
+        // tampilkan Focus Blur Shield non-pelanggaran agar siswa sadar & menegakkan wajah ke kamera sebentar.
+        if (kEnableGuidedFaceReverification && _failedMatchCount >= kSilentAttemptsBeforeGuidedPrompt && _failedMatchCount < kBgFaceMaxFailedAttempts) {
+          _isGuidedVerificationActive = true;
+          _updateFocusState(
+            false,
+            AppHelper.translate("guided_face_reverification_desc"),
+          );
+        }
+
+        if (_failedMatchCount >= kBgFaceMaxFailedAttempts) {
           _failedMatchCount = 0;
+          _isGuidedVerificationActive = false;
           await _triggerViolation(
             "UNAUTHORIZED_PERSON",
             AppHelper.translate("identity_mismatch"),
             AppHelper.translate("identity_mismatch_desc"),
+            fallbackEvidenceBytes: response.imageBytes,
           );
         }
       }
@@ -686,9 +955,12 @@ class ProctoringHelper {
   }
 
   InputImage? _buildInputImage(CameraImage image) {
-    final rotation = InputImageRotationValue.fromRawValue(sensorOrientation) ?? InputImageRotation.rotation270deg;
+    InputImageRotation rotation = InputImageRotationValue.fromRawValue(sensorOrientation) ?? InputImageRotation.rotation270deg;
 
     if (UniversalPlatform.isIOS) {
+      if (image.width < image.height) {
+        rotation = InputImageRotation.rotation0deg;
+      }
       return InputImage.fromBytes(
         bytes: image.planes[0].bytes,
         metadata: InputImageMetadata(
@@ -718,47 +990,49 @@ class ProctoringHelper {
   Uint8List _yuv420ToNv21(CameraImage image) {
     final int width = image.width;
     final int height = image.height;
-    final yPlane = image.planes[0];
-    final uPlane = image.planes[1];
-    final vPlane = image.planes[2];
+    final int ySize = width * height;
+    final int uvSize = ySize ~/ 2;
+
+    final Plane yPlane = image.planes[0];
+    final Plane uPlane = image.planes[1];
+    final Plane vPlane = image.planes[2];
 
     final Uint8List yBuffer = yPlane.bytes;
     final Uint8List uBuffer = uPlane.bytes;
     final Uint8List vBuffer = vPlane.bytes;
 
-    final int numPixels = width * height + (width * height ~/ 2);
-    if (_cachedNv21Buffer == null || _cachedNv21Buffer!.length != numPixels) {
-      _cachedNv21Buffer = Uint8List(numPixels);
-    }
-    final Uint8List nv21 = _cachedNv21Buffer!;
+    final Uint8List nv21 = Uint8List(ySize + uvSize);
 
     int idY = 0;
     final int yRowStride = yPlane.bytesPerRow;
     final int yPixelStride = yPlane.bytesPerPixel ?? 1;
 
-    if (yRowStride == width && yPixelStride == 1) {
-      nv21.setRange(0, width * height, yBuffer);
-    } else {
-      for (int y = 0; y < height; y++) {
-        final int yOffset = y * yRowStride;
+    for (int y = 0; y < height; y++) {
+      final int yOffset = y * yRowStride;
+      if (yPixelStride == 1) {
+        nv21.setRange(idY, idY + width, yBuffer.sublist(yOffset, yOffset + width));
+        idY += width;
+      } else {
         for (int x = 0; x < width; x++) {
           nv21[idY++] = yBuffer[yOffset + x * yPixelStride];
         }
       }
     }
 
-    int idUV = width * height;
-    final int uvRowStride = uPlane.bytesPerRow;
-    final int uvPixelStride = uPlane.bytesPerPixel ?? 2;
+    int idUV = ySize;
+    final int uvRowStrideU = uPlane.bytesPerRow;
+    final int uvRowStrideV = vPlane.bytesPerRow;
+    final int uvPixelStrideU = uPlane.bytesPerPixel ?? 1;
+    final int uvPixelStrideV = vPlane.bytesPerPixel ?? 1;
     final int uvWidth = width ~/ 2;
     final int uvHeight = height ~/ 2;
 
     for (int y = 0; y < uvHeight; y++) {
-      final int uvOffset = y * uvRowStride;
       for (int x = 0; x < uvWidth; x++) {
-        final int bufferIndex = uvOffset + (x * uvPixelStride);
-        nv21[idUV++] = vBuffer[bufferIndex];
-        nv21[idUV++] = uBuffer[bufferIndex];
+        final int uIndex = y * uvRowStrideU + (x * uvPixelStrideU);
+        final int vIndex = y * uvRowStrideV + (x * uvPixelStrideV);
+        nv21[idUV++] = vBuffer[vIndex];
+        nv21[idUV++] = uBuffer[uIndex];
       }
     }
     return nv21;
@@ -770,11 +1044,24 @@ class ProctoringHelper {
     if (faces.isEmpty) {
       _unfocusedFrameCount++;
       if (_unfocusedFrameCount >= 2) {
+        _failedMatchCount = 0;
+        _verifiedTrackingId = null;
+        _isGuidedVerificationActive = false;
         _updateFocusState(
           false,
           AppHelper.translate("face_not_detected_in_camera_desc"),
         );
       }
+      return;
+    }
+
+    // Jika sedang dalam mode Guided Re-Verification (menunggu wajah terverifikasi),
+    // pertahankan petunjuk di layar sampai verifikasi wajah berhasil.
+    if (_isGuidedVerificationActive) {
+      _updateFocusState(
+        false,
+        AppHelper.translate("guided_face_reverification_desc"),
+      );
       return;
     }
 
@@ -791,7 +1078,7 @@ class ProctoringHelper {
 
     if (yaw > kMaxHeadYawAngle || pitch > kMaxHeadPitchAngle || roll > kMaxHeadRollAngle) {
       _unfocusedFrameCount++;
-      if (_unfocusedFrameCount >= 2) {
+      if (_unfocusedFrameCount >= 3) {
         _updateFocusState(
           false,
           AppHelper.translate("unfocused_head_turn_desc"),
@@ -814,28 +1101,38 @@ class ProctoringHelper {
 
   Future<void> _evaluateViolations(List<DetectionResult> finalDetections, List<Face> faces) async {
     bool isDeviceDetectedInThisFrame = false;
-    int yoloPersonCount = 0;
+    double maxDeviceConfidence = 0.0;
+    int personCount = 0;
 
     for (var detection in finalDetections) {
       if (kForbiddenDeviceLabels.contains(detection.label) && detection.confidence >= kMinDeviceConfidence) {
         isDeviceDetectedInThisFrame = true;
+        if (detection.confidence > maxDeviceConfidence) {
+          maxDeviceConfidence = detection.confidence;
+        }
       } else if (detection.label == 'person') {
-        yoloPersonCount++;
+        personCount++;
       }
     }
 
     if (isDeviceDetectedInThisFrame) {
-      await _triggerViolation(
-        "DEVICE_DETECTED",
-        AppHelper.translate("forbidden_device_detected"),
-        AppHelper.translate("forbidden_device_detected_desc"),
-      );
-      return;
+      _deviceDetectedConsecutiveFrames++;
+      if (maxDeviceConfidence >= 0.45 || _deviceDetectedConsecutiveFrames >= 2) {
+        _deviceDetectedConsecutiveFrames = 0;
+        await _triggerViolation(
+          "DEVICE_DETECTED",
+          AppHelper.translate("forbidden_device_detected"),
+          AppHelper.translate("forbidden_device_detected_desc"),
+        );
+        return;
+      }
+    } else {
+      _deviceDetectedConsecutiveFrames = 0;
     }
 
     final now = DateTime.now();
-    final bool noPersonPresent = faces.isEmpty && yoloPersonCount == 0;
-    final bool multiplePeoplePresent = faces.length > 1 || yoloPersonCount > 1;
+    final bool noPersonPresent = faces.isEmpty && personCount == 0;
+    final bool multiplePeoplePresent = faces.length > 1 || personCount > 1;
 
     if (noPersonPresent) {
       if (_noFaceSince == null) {
@@ -870,13 +1167,17 @@ class ProctoringHelper {
     }
   }
 
-  Future<void> _triggerViolation(String type, String title, String message) async {
+  Future<void> _triggerViolation(
+    String type,
+    String title,
+    String message, {
+    Uint8List? fallbackEvidenceBytes,
+  }) async {
     isPaused = true;
     _resetCounters();
     _updateFocusState(true, '');
 
-    final Uint8List? rawScreenshotBytes = await capturePhotoCallback();
-    // Gunakan timeout agar upload pada jaringan lambat tidak membekukan alur ujian
+    final Uint8List? rawScreenshotBytes = await capturePhotoCallback() ?? fallbackEvidenceBytes;
     final String? photoUrl = await _uploadEvidenceBytes(rawScreenshotBytes).timeout(
       const Duration(seconds: 6),
       onTimeout: () => null,
@@ -931,9 +1232,11 @@ class ProctoringHelper {
   void _resetCounters() {
     _noFaceSince = null;
     _multipleFaceSince = null;
+    _deviceDetectedConsecutiveFrames = 0;
     _unfocusedFrameCount = 0;
     _failedMatchCount = 0;
     _verifiedTrackingId = null;
+    _isGuidedVerificationActive = false;
   }
 
   void dispose() {
@@ -942,10 +1245,10 @@ class ProctoringHelper {
     if (_frameCompleter != null && !_frameCompleter!.isCompleted) {
       _frameCompleter!.complete(<dynamic>[]);
     }
-    _cachedNv21Buffer = null;
     _faceIsolateHelper?.dispose();
     _faceIsolateHelper = null;
     _faceIsolateReady = false;
+    _faceIsolateInitFuture = null;
     _faceDetector?.close();
     _faceDetector = null;
     _receivePort?.close();

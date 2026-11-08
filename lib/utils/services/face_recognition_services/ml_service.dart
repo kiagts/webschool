@@ -9,8 +9,6 @@ import 'package:flutter_litert/flutter_litert.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:image/image.dart' as imglib;
 
-import 'image_converter.dart';
-
 class FaceData {
   final List<double> embedding;
   final Uint8List imageBytes;
@@ -20,57 +18,97 @@ class FaceData {
 
 class MLService {
   CompiledModel? _compiledModel;
-  double threshold = 0.70;
+  Interpreter? _fallbackInterpreter;
+  Uint8List? _modelBytesCache;
+  double threshold = 0.50;
 
   Future<void> initialize() async {
-    final String modelPath = 'assets/models/mobilefacenet.tflite';
+    const String modelPath = 'assets/models/mobilefacenet.tflite';
 
     try {
-      // 1. Muat file bytes ke memori (jika gagal, akan langsung lari ke catch paling luar)
       final ByteData modelData = await rootBundle.load(modelPath);
       final Uint8List modelBytes = modelData.buffer.asUint8List();
-
-      try {
-        // 2. Percobaan Pertama: Gunakan NPU (dan GPU jika bukan Apple)
-        _compiledModel = CompiledModel.fromBuffer(
-          modelBytes,
-          accelerators: {
-            Accelerator.npu,
-            // 🚨 Hindari mendaftarkan GPU di Apple agar tidak bentrok dengan NPU
-            if (!Platform.isIOS && !Platform.isMacOS) Accelerator.gpu,
-            Accelerator.cpu,
-          },
-        );
-        dev.log('✅ MLService: Model berhasil dimuat dengan Hardware Acceleration');
-      } catch (e) {
-        dev.log('⚠️ Gagal dengan NPU/GPU: $e. Mencoba fallback ke CPU...');
-
-        // 3. Percobaan Kedua (Fallback): HANYA gunakan CPU
-        _compiledModel = CompiledModel.fromBuffer(
-          modelBytes,
-          accelerators: {
-            Accelerator.cpu, // 🚨 Hanya daftarkan CPU
-          },
-        );
-        dev.log('✅ MLService: Model berhasil dimuat dengan CPU Fallback');
-      }
+      await initializeFromBytes(modelBytes);
     } catch (e) {
-      // Catch ini akan menangani error jika file model tidak ditemukan (salah path)
-      // atau jika fallback CPU ternyata juga gagal dimuat.
       dev.log('❌ MLService Fatal Error: $e');
     }
   }
 
-  /// 🔹 Didefinisikan ulang: Menerima sensorOrientation & lensDirection secara dinamis
+  /// Memuat MobileFaceNet menggunakan konfigurasi akselerator yang identik dengan
+  /// saat registrasi & verifikasi awal (NPU/GPU/CPU), disertai fallback Interpreter FP32
+  /// jika perangkat gagal menginisialisasi CompiledModel.
+  Future<void> initializeFromBytes(Uint8List modelBytes) async {
+    _modelBytesCache = modelBytes;
+    try {
+      _compiledModel = CompiledModel.fromBuffer(
+        modelBytes,
+        accelerators: {
+          Accelerator.npu,
+          if (!Platform.isIOS && !Platform.isMacOS) Accelerator.gpu,
+          Accelerator.cpu,
+        },
+      );
+      dev.log('✅ MLService: Model berhasil dimuat dengan Hardware Acceleration');
+    } catch (e) {
+      dev.log('⚠️ Gagal dengan NPU/GPU ($e), beralih ke Interpreter CPU FP32...');
+      _initFallbackInterpreter(modelBytes);
+    }
+  }
+
+  void _initFallbackInterpreter(Uint8List modelBytes) {
+    try {
+      final options = InterpreterOptions()..threads = 4;
+      _fallbackInterpreter = Interpreter.fromBuffer(modelBytes, options: options);
+      _fallbackInterpreter!.allocateTensors();
+      dev.log('✅ MLService: Model berhasil dimuat dengan Interpreter CPU FP32');
+    } catch (e) {
+      try {
+        _compiledModel = CompiledModel.fromBuffer(
+          modelBytes,
+          accelerators: {Accelerator.cpu},
+        );
+      } catch (err) {
+        dev.log('❌ MLService Isolate Fatal Error: $err');
+      }
+    }
+  }
+
+  List<double> _runInferenceWithFallback(Float32List inputTensor) {
+    if (_compiledModel != null) {
+      try {
+        final outputs = _compiledModel!.run([inputTensor]);
+        if (outputs.isNotEmpty && outputs[0].isNotEmpty && !outputs[0][0].isNaN) {
+          return List<double>.from(outputs[0]);
+        }
+      } catch (e) {
+        dev.log('⚠️ CompiledModel run error ($e), switching to Interpreter FP32...');
+      }
+    }
+
+    if (_fallbackInterpreter == null && _modelBytesCache != null) {
+      _initFallbackInterpreter(_modelBytesCache!);
+    }
+
+    if (_fallbackInterpreter != null) {
+      _fallbackInterpreter!.getInputTensor(0).data = inputTensor.buffer.asUint8List();
+      _fallbackInterpreter!.invoke();
+      final Uint8List rawOut = _fallbackInterpreter!.getOutputTensor(0).data;
+      final Uint8List alignedCopy = Uint8List.fromList(rawOut);
+      final Float32List floatOut = alignedCopy.buffer.asFloat32List();
+      return List<double>.from(floatOut);
+    }
+
+    throw Exception('MLService: Tidak ada engine inferensi yang aktif');
+  }
+
+  /// Menerima sensorOrientation & lensDirection secara dinamis
   FaceData extractFaceData(
     CameraImage cameraImage,
     Face face, {
     required int sensorOrientation,
     required CameraLensDirection lensDirection,
   }) {
-    if (_compiledModel == null) throw Exception('CompiledModel is null');
-
-    // 1. Crop wajah berdasarkan rotasi dinamis
+    // 1. Crop wajah (otomatis meluruskan wajah yang miring & mendukung rowStride)
     imglib.Image croppedImage = _cropFace(
       cameraImage,
       face,
@@ -78,19 +116,18 @@ class MLService {
       lensDirection: lensDirection,
     );
 
-    // 2. Encode JPG
+    // 2. Encode JPG untuk bukti foto
     Uint8List imageBytes = Uint8List.fromList(imglib.encodeJpg(croppedImage, quality: 85));
 
-    // 3. Preproses Tensor
+    // 3. Preproses Tensor 112x112
     imglib.Image img = imglib.copyResizeCropSquare(croppedImage, size: 112);
     Float32List inputTensor = imageToByteListFloat32(img);
 
     // 4. Run Model
-    final outputs = _compiledModel!.run([inputTensor]);
-    final Float32List flatOutput = outputs[0];
+    final List<double> embedding = _runInferenceWithFallback(inputTensor);
 
     return FaceData(
-      embedding: List<double>.from(flatOutput),
+      embedding: embedding,
       imageBytes: imageBytes,
     );
   }
@@ -101,8 +138,6 @@ class MLService {
     required int sensorOrientation,
     required CameraLensDirection lensDirection,
   }) {
-    if (_compiledModel == null) throw Exception('CompiledModel is null');
-
     Float32List inputTensor = _preProcess(
       cameraImage,
       face,
@@ -110,10 +145,7 @@ class MLService {
       lensDirection: lensDirection,
     );
 
-    final outputs = _compiledModel!.run([inputTensor]);
-    final Float32List flatOutput = outputs[0];
-
-    return List<double>.from(flatOutput);
+    return _runInferenceWithFallback(inputTensor);
   }
 
   Float32List _preProcess(
@@ -133,36 +165,74 @@ class MLService {
     return imageToByteListFloat32(img);
   }
 
-  // imglib.Image _cropFace(
-  //   CameraImage image,
-  //   Face faceDetected, {
-  //   required int sensorOrientation,
-  //   required CameraLensDirection lensDirection,
-  // }) {
-  //   // 🔹 Dapatkan gambar tegak (upright) secara dinamis
-  //   imglib.Image rotatedImage = _convertAndRotateImage(
-  //     image,
-  //     sensorOrientation: sensorOrientation,
-  //     lensDirection: lensDirection,
-  //   );
-  //
-  //   // Clamp bounding box agar tidak melebihi batas area gambar
-  //   double left = (faceDetected.boundingBox.left - 10.0).clamp(0, rotatedImage.width - 1.0);
-  //   double top = (faceDetected.boundingBox.top - 10.0).clamp(0, rotatedImage.height - 1.0);
-  //   double right = (faceDetected.boundingBox.right + 10.0).clamp(1.0, rotatedImage.width.toDouble());
-  //   double bottom = (faceDetected.boundingBox.bottom + 10.0).clamp(1.0, rotatedImage.height.toDouble());
-  //
-  //   int w = (right - left).round().clamp(1, rotatedImage.width - left.round());
-  //   int h = (bottom - top).round().clamp(1, rotatedImage.height - top.round());
-  //
-  //   return imglib.copyCrop(
-  //     rotatedImage,
-  //     x: left.round(),
-  //     y: top.round(),
-  //     width: w,
-  //     height: h,
-  //   );
-  // }
+  /// Konversi CameraImage ke imglib.Image yang 100% menghormati bytesPerRow (yRowStride).
+  /// Mencegah gambar wajah rusak/miring (diagonal skew) saat CameraController menggunakan
+  /// ResolutionPreset.medium (720x480 di mana bytesPerRow = 768 != width 720).
+  imglib.Image _convertCameraImageSafe(CameraImage image) {
+    final int width = image.width;
+    final int height = image.height;
+    final imglib.Image img = imglib.Image(width: width, height: height);
+
+    if (image.format.group == ImageFormatGroup.bgra8888 || image.planes.length == 1) {
+      final Plane plane = image.planes[0];
+      final Uint8List bytes = plane.bytes;
+      final int rowStride = plane.bytesPerRow;
+      final int bytesLen = bytes.length;
+
+      for (int y = 0; y < height; y++) {
+        final int rowOffset = y * rowStride;
+        for (int x = 0; x < width; x++) {
+          final int idx = (rowOffset + (x << 2)).clamp(0, bytesLen - 4);
+          final int b = bytes[idx];
+          final int g = bytes[idx + 1];
+          final int r = bytes[idx + 2];
+          final int a = bytes[idx + 3];
+          img.setPixelRgba(x, y, r, g, b, a);
+        }
+      }
+      return img;
+    }
+
+    // Format YUV420 (Android) dengan dukungan penuh yRowStride & uvPixelStride
+    final Plane yPlane = image.planes[0];
+    final Plane uPlane = image.planes[1];
+    final Plane vPlane = image.planes[2];
+
+    final Uint8List yBytes = yPlane.bytes;
+    final Uint8List uBytes = uPlane.bytes;
+    final Uint8List vBytes = vPlane.bytes;
+
+    final int yRowStride = yPlane.bytesPerRow;
+    final int yPixelStride = yPlane.bytesPerPixel ?? 1;
+    final int uvRowStride = uPlane.bytesPerRow;
+    final int uvPixelStride = uPlane.bytesPerPixel ?? 1;
+
+    final int yLen = yBytes.length;
+    final int uvMaxLen = min(uBytes.length, vBytes.length);
+
+    for (int y = 0; y < height; y++) {
+      final int yRowOffset = y * yRowStride;
+      final int uvRowOffset = (y >> 1) * uvRowStride;
+
+      for (int x = 0; x < width; x++) {
+        final int yIndex = (yRowOffset + x * yPixelStride).clamp(0, yLen - 1);
+        final int uvIndex = (uvRowOffset + (x >> 1) * uvPixelStride).clamp(0, uvMaxLen - 1);
+
+        final int yp = yBytes[yIndex];
+        final int up = uBytes[uvIndex];
+        final int vp = vBytes[uvIndex];
+
+        // Rumus konversi warna identik dengan image_converter.dart agar embedding 100% konsisten
+        final int r = (yp + vp * 1436 / 1024 - 179).round().clamp(0, 255);
+        final int g = (yp - up * 46549 / 131072 + 44 - vp * 93604 / 131072 + 91).round().clamp(0, 255);
+        final int b = (yp + up * 1814 / 1024 - 227).round().clamp(0, 255);
+
+        img.setPixelRgb(x, y, r, g, b);
+      }
+    }
+
+    return img;
+  }
 
   imglib.Image _cropFace(
     CameraImage image,
@@ -170,8 +240,8 @@ class MLService {
     required int sensorOrientation,
     required CameraLensDirection lensDirection,
   }) {
-    // 1. Konversi CameraImage ke format imglib.Image
-    imglib.Image convertedImage = convertToImage(image);
+    // 1. Konversi CameraImage ke format imglib.Image dengan stride-safe converter
+    imglib.Image convertedImage = _convertCameraImageSafe(image);
     int rotationAngle = sensorOrientation;
 
     // 🔹 GUARD CLAMP iOS: Cegah rotasi berlebih jika buffer sudah portrait
@@ -184,13 +254,8 @@ class MLService {
       rotatedImage = imglib.copyRotate(convertedImage, angle: rotationAngle);
     }
 
-    // 2. 🚨 FIX CROSS-PLATFORM MIRRORING 🚨
-    // Kamera depan iOS menghasilkan frame 'Mirrored' (seperti cermin).
-    // Kamera depan Android menghasilkan frame 'Unmirrored' (asli sensor).
-    // Kita wajib men-standardisasi keduanya menjadi UNMIRRORED agar AI
-    // memproses orientasi dan sisi wajah yang konsisten di kedua OS.
+    // 2. Standarisasi Mirroring Kamera Depan iOS
     bool isIOSMirrored = Platform.isIOS && lensDirection == CameraLensDirection.front;
-
     if (isIOSMirrored) {
       rotatedImage = imglib.flipHorizontal(rotatedImage);
     }
@@ -201,75 +266,102 @@ class MLService {
     double right = faceDetected.boundingBox.right;
     double bottom = faceDetected.boundingBox.bottom;
 
-    // 4. 🚨 FIX KOORDINAT BOUNDING BOX 🚨
-    // Jika kita melakukan flip pada gambar iOS di atas, kita WAJIB membalik
-    // titik koordinat X (kiri/kanan) pada Bounding Box. Jika tidak,
-    // cropper akan memotong gambar background kosong (sisi yang salah).
+    // 4. Sesuaikan koordinat X jika di-flip pada iOS
     if (isIOSMirrored) {
       double originalLeft = left;
       left = rotatedImage.width.toDouble() - right;
       right = rotatedImage.width.toDouble() - originalLeft;
     }
 
-    // 5. Beri padding margin & pastikan tidak melewati batas gambar (Clamp)
-    left = (left - 10.0).clamp(0, rotatedImage.width - 1.0);
-    top = (top - 10.0).clamp(0, rotatedImage.height - 1.0);
-    right = (right + 10.0).clamp(1.0, rotatedImage.width.toDouble());
-    bottom = (bottom + 10.0).clamp(1.0, rotatedImage.height.toDouble());
+    final double maxW = rotatedImage.width.toDouble();
+    final double maxH = rotatedImage.height.toDouble();
 
-    int w = (right - left).round().clamp(1, rotatedImage.width - left.round());
-    int h = (bottom - top).round().clamp(1, rotatedImage.height - top.round());
+    // 5. 🔹 AUTO-ALIGNMENT KEPALA MIRING (IN-PLANE ROLL ALIGNMENT):
+    // Saat siswa mengerjakan soal sambil menopang dagu / miring, MobileFaceNet dapat
+    // kehilangan akurasi jika garis mata miring. Kita hitung sudut kemiringan antar mata
+    // dari landmark ML Kit lalu luruskan crop wajah sebelum masuk ke MobileFaceNet.
+    double rollCorrectionDeg = 0.0;
+    final leftEyeLm = faceDetected.landmarks[FaceLandmarkType.leftEye]?.position;
+    final rightEyeLm = faceDetected.landmarks[FaceLandmarkType.rightEye]?.position;
 
-    // 6. Potong wajah akhir
+    if (leftEyeLm != null && rightEyeLm != null) {
+      double lx = leftEyeLm.x.toDouble();
+      double ly = leftEyeLm.y.toDouble();
+      double rx = rightEyeLm.x.toDouble();
+      double ry = rightEyeLm.y.toDouble();
+
+      if (isIOSMirrored) {
+        lx = maxW - lx;
+        rx = maxW - rx;
+      }
+
+      final double x1 = lx <= rx ? lx : rx;
+      final double y1 = lx <= rx ? ly : ry;
+      final double x2 = lx <= rx ? rx : lx;
+      final double y2 = lx <= rx ? ry : ly;
+
+      final double dx = x2 - x1;
+      final double dy = y2 - y1;
+      if (dx.abs() > 8.0) {
+        final double eyeAngleDeg = atan2(dy, dx) * 180.0 / pi;
+        if (eyeAngleDeg.abs() >= 6.0 && eyeAngleDeg.abs() <= 45.0) {
+          rollCorrectionDeg = -eyeAngleDeg;
+        }
+      }
+    }
+
+    if (rollCorrectionDeg.abs() >= 6.0) {
+      final double faceW = (right - left).abs();
+      final double faceH = (bottom - top).abs();
+      final double pad = max(faceW, faceH) * 0.35 + 12.0;
+
+      final int px = (left - pad).round().clamp(0, max(0, rotatedImage.width - 2));
+      final int py = (top - pad).round().clamp(0, max(0, rotatedImage.height - 2));
+      final int pw = ((right + pad) - px).round().clamp(1, rotatedImage.width - px);
+      final int ph = ((bottom + pad) - py).round().clamp(1, rotatedImage.height - py);
+
+      final imglib.Image paddedCrop = imglib.copyCrop(
+        rotatedImage,
+        x: px,
+        y: py,
+        width: pw,
+        height: ph,
+      );
+
+      final imglib.Image straightened = imglib.copyRotate(paddedCrop, angle: rollCorrectionDeg);
+      final int targetW = (faceW + 20.0).round().clamp(1, straightened.width);
+      final int targetH = (faceH + 20.0).round().clamp(1, straightened.height);
+      final int cx = ((straightened.width - targetW) ~/ 2).clamp(0, max(0, straightened.width - targetW));
+      final int cy = ((straightened.height - targetH) ~/ 2).clamp(0, max(0, straightened.height - targetH));
+
+      return imglib.copyCrop(
+        straightened,
+        x: cx,
+        y: cy,
+        width: targetW,
+        height: targetH,
+      );
+    }
+
+    // 6. Beri padding margin standar jika wajah sudah tegak (< 6 derajat)
+    left = (left - 10.0).clamp(0.0, max(0.0, maxW - 2.0));
+    top = (top - 10.0).clamp(0.0, max(0.0, maxH - 2.0));
+    right = (right + 10.0).clamp(left + 1.0, maxW);
+    bottom = (bottom + 10.0).clamp(top + 1.0, maxH);
+
+    int x = left.round().clamp(0, max(0, rotatedImage.width - 1));
+    int y = top.round().clamp(0, max(0, rotatedImage.height - 1));
+    int w = (right - left).round().clamp(1, rotatedImage.width - x);
+    int h = (bottom - top).round().clamp(1, rotatedImage.height - y);
+
     return imglib.copyCrop(
       rotatedImage,
-      x: left.round(),
-      y: top.round(),
+      x: x,
+      y: y,
       width: w,
       height: h,
     );
   }
-
-  /// 🔹 ROTASI DINAMIS: Menggunakan sensorOrientation & lensDirection
-  // imglib.Image _convertAndRotateImage(
-  //   CameraImage image, {
-  //   required int sensorOrientation,
-  //   required CameraLensDirection lensDirection,
-  // }) {
-  //   imglib.Image convertedImage = convertToImage(image);
-  //   int rotationAngle = sensorOrientation;
-  //
-  //   // 🔹 FIX KHUSUS iOS: Raw buffer iOS sering berlawanan arah dengan Android
-  //   if (Platform.isIOS) {
-  //     if (lensDirection == CameraLensDirection.front) {
-  //       // Kamera depan iOS seringkali butuh diputar 270 derajat agar tegak, bukan 90
-  //       rotationAngle = 270;
-  //     } else {
-  //       rotationAngle = 90;
-  //     }
-  //   }
-  //
-  //   // 🔹 GUARD CLAMP: Cek jika buffer gambar ternyata sudah tegak (portrait)
-  //   // Di beberapa versi iOS, buffer terkadang sudah otomatis pre-rotated oleh sistem.
-  //   // Jika lebarnya lebih kecil dari tinggi, berarti gambar sudah portrait.
-  //   if (convertedImage.width < convertedImage.height) {
-  //     rotationAngle = 0; // Jangan diputar lagi, nanti malah miring 90 derajat
-  //   }
-  //
-  //   imglib.Image rotatedImage = convertedImage;
-  //
-  //   // Terapkan rotasi jika sudut tidak 0
-  //   if (rotationAngle != 0) {
-  //     rotatedImage = imglib.copyRotate(convertedImage, angle: rotationAngle);
-  //   }
-  //
-  //   // Mirroring horizontal khusus untuk kamera depan agar hasil tidak terbalik
-  //   if (lensDirection == CameraLensDirection.front) {
-  //     rotatedImage = imglib.flipHorizontal(rotatedImage);
-  //   }
-  //
-  //   return rotatedImage;
-  // }
 
   Float32List imageToByteListFloat32(imglib.Image image) {
     var convertedBytes = Float32List(1 * 112 * 112 * 3);
@@ -288,52 +380,35 @@ class MLService {
   }
 
   double calculateCosineSimilarity(List<double>? e1, List<double>? e2) {
-    if (e1 == null || e2 == null) throw Exception('Null argument');
+    if (e1 == null || e2 == null || e1.isEmpty || e2.isEmpty) return -1.0;
+    final int len = min(e1.length, e2.length);
 
     double dot = 0.0;
     double normA = 0.0;
     double normB = 0.0;
 
-    for (int i = 0; i < e1.length; i++) {
+    for (int i = 0; i < len; i++) {
       final double a = e1[i];
       final double b = e2[i];
+      if (a.isNaN || a.isInfinite || b.isNaN || b.isInfinite) {
+        return -1.0;
+      }
       dot += a * b;
       normA += a * a;
       normB += b * b;
     }
 
     final double denom = sqrt(normA) * sqrt(normB);
-    if (denom == 0.0) return -1.0;
+    if (denom <= 1e-12 || denom.isNaN) return -1.0;
 
-    return dot / denom;
-  }
-
-  Future<void> initializeFromBytes(Uint8List modelBytes) async {
-    try {
-      try {
-        _compiledModel = CompiledModel.fromBuffer(
-          modelBytes,
-          accelerators: {
-            Accelerator.npu,
-            if (!Platform.isIOS && !Platform.isMacOS) Accelerator.gpu,
-            Accelerator.cpu,
-          },
-        );
-      } catch (e) {
-        dev.log('⚠️ Isolate gagal dengan NPU/GPU: $e. Fallback ke CPU...');
-        _compiledModel = CompiledModel.fromBuffer(
-          modelBytes,
-          accelerators: {
-            Accelerator.cpu, // 🚨 Hanya CPU
-          },
-        );
-      }
-    } catch (e) {
-      dev.log('❌ MLService Isolate Fatal Error: $e');
-    }
+    final double score = dot / denom;
+    return score.isNaN ? -1.0 : score;
   }
 
   void dispose() {
     _compiledModel?.close();
+    _compiledModel = null;
+    _fallbackInterpreter?.close();
+    _fallbackInterpreter = null;
   }
 }

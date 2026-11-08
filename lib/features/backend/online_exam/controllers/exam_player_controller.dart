@@ -362,6 +362,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   bool _isProcessingFrame = false;
   bool _isRequestingPermission = false;
   bool _isScanningToken = false;
+  bool _hasUploadedSessionFaceProof = false;
   DateTime? _lastFrameProcessedAt;
   bool _cameraPosInitialized = false;
 
@@ -649,7 +650,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     try {
       final cameras = await availableCameras();
       frontCamera = cameras.firstWhere(
-        (c) => c.lensDirection == CameraLensDirection.front,
+            (c) => c.lensDirection == CameraLensDirection.front,
         orElse: () => cameras.first,
       );
 
@@ -690,19 +691,22 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       sensorOrientation: frontCamera.sensorOrientation,
       lensDirection: frontCamera.lensDirection,
       referenceEmbedding: referenceEmbedding,
+      hasInitialSessionProof: initialFaceProofUrl != null || _hasUploadedSessionFaceProof,
       onBackgroundFaceVerified: (Uint8List imageBytes) {
+        if (_hasUploadedSessionFaceProof || initialFaceProofUrl != null) return;
         final currentUser = user.value;
         final resultId = activeExamResult.value?.id;
         if (currentUser == null || resultId == null) return;
 
+        _hasUploadedSessionFaceProof = true;
         _uploadFaceProof(imageBytes, currentUser.id!).then((uploadedUrl) {
           if (uploadedUrl != null) {
             activeExamResult.value?.faceVerificationUrls.add(uploadedUrl);
             dbRefs.examResultsRef
                 .doc(resultId)
                 .update({
-                  'faceVerificationUrls': firestore.FieldValue.arrayUnion([uploadedUrl]),
-                })
+              'faceVerificationUrls': firestore.FieldValue.arrayUnion([uploadedUrl]),
+            })
                 .catchError((_) {});
           }
         });
@@ -713,6 +717,9 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
         }
         if (isUserFocusedNotifier.value != isFocused) {
           isUserFocusedNotifier.value = isFocused;
+          // Otomatis perbesar preview kamera saat layar blur (tidak fokus / re-verifikasi wajah)
+          // agar siswa dapat melihat posisi wajahnya sendiri dengan jelas.
+          isCameraExpandedNotifier.value = !isFocused;
         }
       },
       onDetectionsUpdated: (detections) {
@@ -865,8 +872,8 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       await dbRefs.examResultsRef
           .doc(activeExamResult.value!.id)
           .update({
-            'violationLogs': firestore.FieldValue.arrayUnion([newLog.toMap()]),
-          })
+        'violationLogs': firestore.FieldValue.arrayUnion([newLog.toMap()]),
+      })
           .timeout(const Duration(seconds: 4));
     } catch (e) {
       debugPrint("Deferred violation log sync: $e");
@@ -997,16 +1004,30 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
             dbRefs.examResultsRef
                 .doc(activeExamResult.value!.id)
                 .update({
-                  'status': examResultStatusRequest(ExamResultStatus.working),
-                  'startAt': resetStart,
-                  'endAt': resetEnd,
-                  'remainingSeconds': durationMinutes * 60,
-                  'timeSpentSeconds': 0,
-                  'isPaused': false,
-                  'answers': [],
-                  'currentQuestionId': firstQuestionId.isNotEmpty ? firstQuestionId : firestore.FieldValue.delete(),
-                  'faceVerificationUrls': currentFaceUrls,
-                })
+              'status': examResultStatusRequest(ExamResultStatus.working),
+              'startAt': resetStart,
+              'endAt': resetEnd,
+              'remainingSeconds': durationMinutes * 60,
+              'timeSpentSeconds': 0,
+              'isPaused': false,
+              'answers': [],
+              'currentQuestionId': firstQuestionId.isNotEmpty ? firstQuestionId : firestore.FieldValue.delete(),
+              'faceVerificationUrls': currentFaceUrls,
+            })
+                .timeout(const Duration(seconds: 3), onTimeout: () {})
+                .catchError((_) {}),
+          );
+        } else if (initialFaceProofUrl != null &&
+            activeExamResult.value != null &&
+            !activeExamResult.value!.faceVerificationUrls.contains(initialFaceProofUrl!)) {
+          activeExamResult.value!.faceVerificationUrls.add(initialFaceProofUrl!);
+          _hasUploadedSessionFaceProof = true;
+          unawaited(
+            dbRefs.examResultsRef
+                .doc(activeExamResult.value!.id)
+                .update({
+              'faceVerificationUrls': firestore.FieldValue.arrayUnion([initialFaceProofUrl!]),
+            })
                 .timeout(const Duration(seconds: 3), onTimeout: () {})
                 .catchError((_) {}),
           );
@@ -1016,11 +1037,25 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
         final querySnapshot = await dbRefs.examResultsRef.where('studentId', isEqualTo: user.value!.id).where('classroomId', isEqualTo: classroomId).where('examId', isEqualTo: examId).where('examEventId', isEqualTo: examEventId).get();
         final existingResults = querySnapshot.docs.map((doc) => ExamResultModel.fromFirestore(doc)).toList();
         final activeResult = existingResults.firstWhereOrNull(
-          (r) => r.status == ExamResultStatus.working || r.status == ExamResultStatus.paused || r.status == ExamResultStatus.pending,
+              (r) => r.status == ExamResultStatus.working || r.status == ExamResultStatus.paused || r.status == ExamResultStatus.pending,
         );
 
         if (activeResult != null) {
           activeExamResult.value = activeResult;
+          if (initialFaceProofUrl != null &&
+              !activeExamResult.value!.faceVerificationUrls.contains(initialFaceProofUrl!)) {
+            activeExamResult.value!.faceVerificationUrls.add(initialFaceProofUrl!);
+            _hasUploadedSessionFaceProof = true;
+            unawaited(
+              dbRefs.examResultsRef
+                  .doc(activeExamResult.value!.id)
+                  .update({
+                'faceVerificationUrls': firestore.FieldValue.arrayUnion([initialFaceProofUrl!]),
+              })
+                  .timeout(const Duration(seconds: 3), onTimeout: () {})
+                  .catchError((_) {}),
+            );
+          }
         } else {
           if (existingResults.length >= maxAttempts) {
             AppSnackbar.error(context, AppHelper.translate("max_exam_attempts_reached"));
@@ -1141,38 +1176,38 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
 
     Navigator.of(context)
         .push<String>(
-          MaterialPageRoute(
-            builder: (scannerCtx) => Scaffold(
-              appBar: AppBar(title: Text(AppHelper.translate("scan_end_token"))),
-              body: MobileScanner(
-                onDetect: (capture) {
-                  if (hasPoppedScanner) return;
-                  for (final barcode in capture.barcodes) {
-                    if (barcode.rawValue != null) {
-                      hasPoppedScanner = true;
-                      Navigator.of(scannerCtx).pop(barcode.rawValue);
-                      break;
-                    }
-                  }
-                },
-              ),
-            ),
+      MaterialPageRoute(
+        builder: (scannerCtx) => Scaffold(
+          appBar: AppBar(title: Text(AppHelper.translate("scan_end_token"))),
+          body: MobileScanner(
+            onDetect: (capture) {
+              if (hasPoppedScanner) return;
+              for (final barcode in capture.barcodes) {
+                if (barcode.rawValue != null) {
+                  hasPoppedScanner = true;
+                  Navigator.of(scannerCtx).pop(barcode.rawValue);
+                  break;
+                }
+              }
+            },
           ),
-        )
+        ),
+      ),
+    )
         .then((scannedValue) {
-          _isScanningToken = false;
-          if (scannedValue != null) {
-            if (scannedValue.trim() == (exam.value?.endToken ?? '').trim()) {
-              submitExam();
-            } else {
-              proctoringHelper?.resume();
-              if (context.mounted) AppSnackbar.error(context, AppHelper.translate("invalid_end_token"));
-              onInvalidToken();
-            }
-          } else {
-            proctoringHelper?.resume();
-          }
-        });
+      _isScanningToken = false;
+      if (scannedValue != null) {
+        if (scannedValue.trim() == (exam.value?.endToken ?? '').trim()) {
+          submitExam();
+        } else {
+          proctoringHelper?.resume();
+          if (context.mounted) AppSnackbar.error(context, AppHelper.translate("invalid_end_token"));
+          onInvalidToken();
+        }
+      } else {
+        proctoringHelper?.resume();
+      }
+    });
   }
 
   void confirmSubmitWithToken(String inputToken, BuildContext dialogContext) {
@@ -1206,8 +1241,8 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       dbRefs.examResultsRef
           .doc(activeExamResult.value!.id)
           .update({
-            'violationLogs': firestore.FieldValue.arrayUnion([newLog.toMap()]),
-          })
+        'violationLogs': firestore.FieldValue.arrayUnion([newLog.toMap()]),
+      })
           .catchError((e) => debugPrint("Failed to save violation log: $e"));
       return false;
     }
@@ -1218,19 +1253,19 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     dbRefs.examResultsRef
         .doc(activeExamResult.value!.id)
         .update({
-          'suspiciousAttempts': nextAttempts,
-          'violationLogs': firestore.FieldValue.arrayUnion([newLog.toMap()]),
-        })
+      'suspiciousAttempts': nextAttempts,
+      'violationLogs': firestore.FieldValue.arrayUnion([newLog.toMap()]),
+    })
         .catchError((e) => debugPrint("Failed to save APP_SWITCH violation log: $e"));
 
     return nextAttempts > quizTolerance;
   }
 
   Future<bool> _recordAiSuspiciousAttemptAndCheckForceSubmit(
-    String type,
-    String message, {
-    String? photoUrl,
-  }) async {
+      String type,
+      String message, {
+        String? photoUrl,
+      }) async {
     final aiTolerance = exam.value?.aiProctoringTolerance ?? 0;
     final userAiAttempted = activeExamResult.value?.aiSuspiciousAttempts ?? 0;
     final int nextAttempts = userAiAttempted + 1;
@@ -1247,22 +1282,22 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     dbRefs.examResultsRef
         .doc(activeExamResult.value!.id)
         .update({
-          'aiSuspiciousAttempts': nextAttempts,
-          'violationLogs': firestore.FieldValue.arrayUnion([newLog.toMap()]),
-        })
+      'aiSuspiciousAttempts': nextAttempts,
+      'violationLogs': firestore.FieldValue.arrayUnion([newLog.toMap()]),
+    })
         .catchError((e) => debugPrint("Failed to save AI violation log: $e"));
 
     return nextAttempts > aiTolerance;
   }
 
   Future<void> showWarningDialog(
-    String type,
-    String title,
-    String message, {
-    bool isAiViolation = false,
-    String? photoUrl,
-    VoidCallback? onDialogClosed,
-  }) async {
+      String type,
+      String title,
+      String message, {
+        bool isAiViolation = false,
+        String? photoUrl,
+        VoidCallback? onDialogClosed,
+      }) async {
     if (warningDialogOpen.value || isSubmitting.value || !context.mounted) {
       if (onDialogClosed != null) {
         Future.delayed(const Duration(seconds: 3), onDialogClosed);
@@ -1720,10 +1755,10 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       await dbRefs.examResultsRef
           .doc(activeExamResult.value!.id)
           .update({
-            'answers': currentAnswersSnapshot.map((e) => e.toMap()).toList(),
-            'currentQuestionId': currentQId,
-            'remainingSeconds': currentRemaining,
-          })
+        'answers': currentAnswersSnapshot.map((e) => e.toMap()).toList(),
+        'currentQuestionId': currentQId,
+        'remainingSeconds': currentRemaining,
+      })
           .timeout(const Duration(seconds: 5));
 
       hasPendingSync.value = false;

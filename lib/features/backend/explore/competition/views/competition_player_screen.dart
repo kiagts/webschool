@@ -238,7 +238,7 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Question ${page + 1} / ${questions.length}',
+                    '${AppHelper.translate("question")} ${page + 1} / ${questions.length}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -274,9 +274,10 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
                 children: [
                   Icon(Remix.timer_line, size: 16, color: _redSoft),
                   const SizedBox(width: 6),
-                  Obx(
-                    () => Text(
-                      controller.formatTime(controller.duration.value),
+                  ValueListenableBuilder<int>(
+                    valueListenable: controller.durationNotifier,
+                    builder: (context, remainingSeconds, _) => Text(
+                      controller.formatTime(remainingSeconds),
                       style: TextStyle(
                         color: _redSoft,
                         fontWeight: FontWeight.w700,
@@ -296,19 +297,23 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
         child: RepaintBoundary(
           child: Obx(() {
             if (controller.loading.value) return const SizedBox.shrink();
-            final int remainingSeconds = controller.duration.value;
-            final double totalSeconds = controller.totalTimeSeconds.toDouble();
-            final double progressPercent = remainingSeconds / (totalSeconds > 0 ? totalSeconds : 1);
+            return ValueListenableBuilder<int>(
+              valueListenable: controller.durationNotifier,
+              builder: (context, remainingSeconds, _) {
+                final double totalSeconds = controller.totalTimeSeconds.toDouble();
+                final double progressPercent = remainingSeconds / (totalSeconds > 0 ? totalSeconds : 1);
 
-            return LinearPercentIndicator(
-              padding: EdgeInsets.zero,
-              linearGradient: const LinearGradient(
-                colors: [Color(0xFF2CBF6C), Color(0xFF6EDD30)],
-              ),
-              backgroundColor: Colors.transparent,
-              percent: progressPercent.clamp(0.0, 1.0),
-              lineHeight: 4,
-              animation: false,
+                return LinearPercentIndicator(
+                  padding: EdgeInsets.zero,
+                  linearGradient: const LinearGradient(
+                    colors: [Color(0xFF2CBF6C), Color(0xFF6EDD30)],
+                  ),
+                  backgroundColor: Colors.transparent,
+                  percent: progressPercent.clamp(0.0, 1.0),
+                  lineHeight: 4,
+                  animation: false,
+                );
+              },
             );
           }),
         ),
@@ -446,7 +451,7 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
                             ),
                             const SizedBox(height: 16),
                             Text(
-                              "Fokus Terminal Terputus",
+                              AppHelper.translate("terminal_focus_interrupted"),
                               style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w800,
@@ -663,7 +668,7 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
                           ),
                         ),
                         Tooltip(
-                          message: "Sembunyikan pesan",
+                          message: AppHelper.translate("hide_message"),
                           child: InkWell(
                             onTap: () => controller.isMessageMinimized.value = true,
                             child: Container(
@@ -749,7 +754,7 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      proctorMessage.isNotEmpty ? proctorMessage : "Pengawas menghentikan sementara operasi terminal Anda. Waktu misi telah dibekukan.\nSilakan tunggu instruksi selanjutnya.",
+                      proctorMessage.isNotEmpty ? proctorMessage : AppHelper.translate("proctor_paused_terminal_desc"),
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: _isDark ? Colors.grey.shade300 : Colors.grey.shade600,
@@ -820,7 +825,7 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        "Mengunci terminal & menyinkronkan hasil...",
+                        AppHelper.translate("locking_terminal_syncing_results"),
                         style: TextStyle(
                           fontSize: 12,
                           color: Theme.of(context).disabledColor,
@@ -1005,99 +1010,108 @@ class _CompetitionPlayerScreenState extends State<CompetitionPlayerScreen> {
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       if (!isFirstPage)
-                        Flexible(
-                          child: SizedBox(
-                            height: 42,
-                            child: TextButton.icon(
-                              onPressed: isSubmitting ? null : controller.previous,
-                              style: TextButton.styleFrom(
-                                foregroundColor: Theme.of(context).disabledColor,
-                                padding: EdgeInsets.symmetric(horizontal: isDesktop ? 16 : 10),
-                              ),
-                              icon: const Icon(EvaIcons.arrowIosBack, size: 16),
-                              label: Text(
-                                AppHelper.translate("prev"),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 11,
-                                  letterSpacing: 0.5,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      if (!isFirstPage) const SizedBox(width: 8),
-                      if (!isLastPage)
-                        Flexible(
-                          child: SizedBox(
-                            height: 42,
-                            child: ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: _primarySoft,
-                                foregroundColor: Colors.white,
-                                elevation: 0,
-                                padding: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 16),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                              ),
-                              onPressed: isSubmitting ? null : controller.next,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      AppHelper.translate("next"),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 11,
-                                        letterSpacing: 0.5,
-                                      ),
+                        isDesktop
+                            ? SizedBox(
+                                height: 42,
+                                child: TextButton.icon(
+                                  onPressed: isSubmitting ? null : controller.previous,
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: Theme.of(context).disabledColor,
+                                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                                  ),
+                                  icon: const Icon(EvaIcons.arrowIosBack, size: 16),
+                                  label: Text(
+                                    AppHelper.translate("prev"),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 11,
+                                      letterSpacing: 0.5,
                                     ),
                                   ),
-                                  const SizedBox(width: 6),
-                                  const Icon(EvaIcons.arrowIosForward, size: 16),
-                                ],
+                                ),
+                              )
+                            : _buildToolButton(
+                                icon: EvaIcons.arrowIosBack,
+                                isActive: false,
+                                activeColor: _primarySoft,
+                                onTap: isSubmitting ? () {} : controller.previous,
                               ),
+                      if (!isFirstPage) const SizedBox(width: 8),
+                      if (!isLastPage)
+                        SizedBox(
+                          height: 42,
+                          width: isDesktop ? null : 42,
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: _primarySoft,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              padding: isDesktop ? const EdgeInsets.symmetric(horizontal: 24) : EdgeInsets.zero,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
+                            onPressed: isSubmitting ? null : controller.next,
+                            child: isDesktop
+                                ? Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        AppHelper.translate("next"),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 11,
+                                          letterSpacing: 0.5,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      const Icon(EvaIcons.arrowIosForward, size: 16),
+                                    ],
+                                  )
+                                : const Icon(EvaIcons.arrowIosForward, size: 18),
                           ),
                         )
                       else
-                        Flexible(
-                          child: SizedBox(
-                            height: 42,
-                            child: ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF10B981),
-                                disabledBackgroundColor: const Color(0xFF10B981).withOpacity(0.7),
-                                foregroundColor: Colors.white,
-                                elevation: 0,
-                                padding: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 16),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                              ),
-                              onPressed: isSubmitting ? null : _showSubmitWarningDialog,
-                              child: isSubmitting
-                                  ? const SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(
-                                        color: Colors.white,
-                                        strokeWidth: 2.2,
-                                      ),
-                                    )
-                                  : Text(
-                                      AppHelper.translate("transmit"),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 11,
-                                        letterSpacing: 0.5,
-                                      ),
-                                    ),
+                        SizedBox(
+                          height: 42,
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF10B981),
+                              disabledBackgroundColor: const Color(0xFF10B981).withOpacity(0.7),
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              padding: EdgeInsets.symmetric(horizontal: isDesktop ? 22 : 14),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
+                            onPressed: isSubmitting ? null : _showSubmitWarningDialog,
+                            child: isSubmitting
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      color: Colors.white,
+                                      strokeWidth: 2.2,
+                                    ),
+                                  )
+                                : Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        AppHelper.translate("submit"),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 12,
+                                          letterSpacing: 0.3,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      const Icon(EvaIcons.checkmarkCircle2, size: 16),
+                                    ],
+                                  ),
                           ),
                         ),
                     ],
@@ -1195,7 +1209,7 @@ class _SubmitConfirmationDialog extends StatefulWidget {
 
 class _SubmitConfirmationDialogState extends State<_SubmitConfirmationDialog> {
   late final TextEditingController _tokenController;
-  String? _errorText;
+  final ValueNotifier<String?> _errorTextNotifier = ValueNotifier<String?>(null);
 
   @override
   void initState() {
@@ -1205,6 +1219,7 @@ class _SubmitConfirmationDialogState extends State<_SubmitConfirmationDialog> {
 
   @override
   void dispose() {
+    _errorTextNotifier.dispose();
     _tokenController.dispose();
     super.dispose();
   }
@@ -1215,9 +1230,7 @@ class _SubmitConfirmationDialogState extends State<_SubmitConfirmationDialog> {
       final String input = _tokenController.text.trim();
       final String expected = (widget.controller.stage.value?.endToken ?? '').trim();
       if (input != expected) {
-        setState(() {
-          _errorText = 'Invalid End Token';
-        });
+        _errorTextNotifier.value = AppHelper.translate("invalid_end_token");
         return;
       }
     }
@@ -1274,34 +1287,39 @@ class _SubmitConfirmationDialogState extends State<_SubmitConfirmationDialog> {
             ),
             if (requiresToken) ...[
               const SizedBox(height: 20),
-              const Text(
-                "End Token Required",
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+              Text(
+                AppHelper.translate("end_token_required"),
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
               ),
               const SizedBox(height: 10),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: TextField(
-                      controller: _tokenController,
-                      onChanged: (_) {
-                        if (_errorText != null) {
-                          setState(() => _errorText = null);
-                        }
+                    child: ValueListenableBuilder<String?>(
+                      valueListenable: _errorTextNotifier,
+                      builder: (context, errorText, _) {
+                        return TextField(
+                          controller: _tokenController,
+                          onChanged: (_) {
+                            if (_errorTextNotifier.value != null) {
+                              _errorTextNotifier.value = null;
+                            }
+                          },
+                          onSubmitted: (_) => _handleConfirm(),
+                          decoration: InputDecoration(
+                            hintText: AppHelper.translate("enter_end_token"),
+                            errorText: errorText,
+                            filled: true,
+                            fillColor: widget.isDark ? Colors.grey.shade800 : Colors.grey.shade100,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide.none,
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          ),
+                        );
                       },
-                      onSubmitted: (_) => _handleConfirm(),
-                      decoration: InputDecoration(
-                        hintText: "Enter end token",
-                        errorText: _errorText,
-                        filled: true,
-                        fillColor: widget.isDark ? Colors.grey.shade800 : Colors.grey.shade100,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide.none,
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -1331,7 +1349,7 @@ class _SubmitConfirmationDialogState extends State<_SubmitConfirmationDialog> {
             Navigator.of(context).pop();
           },
           child: Text(
-            "Review",
+            AppHelper.translate("review"),
             style: TextStyle(
               color: widget.isDark ? Colors.grey.shade400 : Colors.grey.shade600,
               fontWeight: FontWeight.bold,
@@ -1347,7 +1365,7 @@ class _SubmitConfirmationDialogState extends State<_SubmitConfirmationDialog> {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
           onPressed: _handleConfirm,
-          child: const Text("Confirm"),
+          child: Text(AppHelper.translate("confirm")),
         ),
       ],
     );

@@ -98,8 +98,10 @@ class FastFaceVerificationController extends GetxController {
           final face = faces.first;
           currentFace.value = face;
 
-          if (face.headEulerAngleY! > -30 && face.headEulerAngleY! < 30 && face.headEulerAngleX! > -30 && face.headEulerAngleX! < 30) {
-            // 🔹 Ambil deskripsi kamera aktif untuk orientasi dinamis
+          final double yaw = face.headEulerAngleY ?? 0.0;
+          final double pitch = face.headEulerAngleX ?? 0.0;
+
+          if (yaw > -30 && yaw < 30 && pitch > -30 && pitch < 30) {
             final controller = cameraService.cameraController;
             if (controller == null) {
               _isProcessingFrame = false;
@@ -112,18 +114,23 @@ class FastFaceVerificationController extends GetxController {
                 image: image,
                 face: face,
                 referenceEmbedding: referenceEmbedding,
-                sensorOrientation: description.sensorOrientation, // 🔹 Dinamis dari kamera
-                lensDirection: description.lensDirection, // 🔹 Depan / Belakang
+                sensorOrientation: description.sensorOrientation,
+                lensDirection: description.lensDirection,
               ),
             );
 
-            if (response.success && response.similarityScore >= 0.60) {
+            if (!response.success || response.similarityScore.isNaN || response.similarityScore <= 0.0) {
+              _isProcessingFrame = false;
+              return;
+            }
+
+            if (response.similarityScore >= 0.48) {
               finalScore = response.similarityScore * 100;
               await cameraService.stopImageStreamIfActive();
               verificationStatus.value = FastVerifStatus.success;
             } else {
               _failedMatchCount++;
-              if (_failedMatchCount >= 7) {
+              if (_failedMatchCount >= 14) {
                 finalScore = response.similarityScore * 100;
                 await cameraService.stopImageStreamIfActive();
                 verificationStatus.value = FastVerifStatus.failed;

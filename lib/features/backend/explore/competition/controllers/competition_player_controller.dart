@@ -62,6 +62,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
   final activePage = RxInt(0);
   final currentQuestionId = RxString('');
   final duration = RxInt(0);
+  final ValueNotifier<int> durationNotifier = ValueNotifier<int>(0);
   final warningDialogOpen = RxBool(false);
   final submitAlertDialogOpen = RxBool(false);
 
@@ -78,6 +79,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
   bool _isProcessingFrame = false;
   bool _isRequestingPermission = false;
   bool _isScanningToken = false;
+  bool _hasUploadedSessionFaceProof = false;
   DateTime? _lastFrameProcessedAt;
   bool _cameraPosInitialized = false;
 
@@ -165,6 +167,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
     WidgetsBinding.instance.removeObserver(this);
 
     stopProctoring();
+    durationNotifier.dispose();
     camPosNotifier.dispose();
     isCameraExpandedNotifier.dispose();
     detectionsNotifier.dispose();
@@ -187,8 +190,8 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
 
         showWarningDialog(
           "CAMERA_REVOKED",
-          "Pelanggaran Fatal",
-          "Anda mencabut izin kamera. Ini adalah pelanggaran serius terhadap integritas terminal.",
+          AppHelper.translate("fatal_violation"),
+          AppHelper.translate("camera_permission_revoked_terminal"),
           isAiViolation: true,
         );
         _initProctoringIfNeeded();
@@ -307,11 +310,14 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
       sensorOrientation: frontCamera.sensorOrientation,
       lensDirection: frontCamera.lensDirection,
       referenceEmbedding: referenceEmbedding,
+      hasInitialSessionProof: _hasUploadedSessionFaceProof,
       onBackgroundFaceVerified: (Uint8List imageBytes) {
+        if (_hasUploadedSessionFaceProof) return;
         final currentUser = user.value;
         final resultId = activeResult.value?.id;
         if (currentUser == null || resultId == null) return;
 
+        _hasUploadedSessionFaceProof = true;
         _uploadFaceProof(imageBytes, currentUser.id!).then((uploadedUrl) {
           if (uploadedUrl != null) {
             dbRefs
@@ -330,6 +336,9 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
         }
         if (isUserFocusedNotifier.value != isFocused) {
           isUserFocusedNotifier.value = isFocused;
+          // Otomatis perbesar preview kamera saat layar blur (tidak fokus / re-verifikasi wajah)
+          // agar peserta dapat melihat posisi wajahnya sendiri dengan jelas.
+          isCameraExpandedNotifier.value = !isFocused;
         }
       },
       onDetectionsUpdated: (detections) {
@@ -514,6 +523,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
       proctorMessage.value = activeResult.value?.proctorMessage ?? '';
 
       duration.value = activeResult.value!.remainingSeconds;
+      durationNotifier.value = duration.value;
       _startTimer();
       _listenToUpdates();
       _getCurrentQuestion();
@@ -538,6 +548,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
       if (loading.value || isExamPaused.value || isSubmitting.value) return;
 
       duration.value--;
+      durationNotifier.value = duration.value;
 
       if (duration.value % 15 == 0 && activeResult.value != null) {
         dbRefs.competitionStageResultRef(competitionId, stageId).doc(activeResult.value!.id).update({'remainingSeconds': duration.value}).catchError((_) {});
@@ -577,7 +588,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
       if (isSubmitting.value) return;
 
       if (!snapshot.exists) {
-        _handleKickOut("Data ujian Anda telah direset/dihapus oleh pengawas.");
+        _handleKickOut(AppHelper.translate("exam_data_deleted_by_proctor"));
         return;
       }
 
@@ -585,14 +596,14 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
       final currentStatus = activeResult.value?.status;
 
       if (!isSubmitting.value && (updated.status == StageResultStatus.submitted || updated.status == StageResultStatus.auto_submitted || updated.status == StageResultStatus.suspended)) {
-        String msg = updated.status == StageResultStatus.suspended ? "Operasi Anda dihentikan paksa (Suspend) oleh Komandan." : "Operasi diselesaikan oleh pengawas.";
+        String msg = updated.status == StageResultStatus.suspended ? AppHelper.translate("operation_suspended_by_commander") : AppHelper.translate("operation_completed_by_proctor");
         _handleKickOut(updated.proctorMessage.isNotEmpty ? updated.proctorMessage : msg);
         activeResult.value = updated;
         return;
       }
 
       if (updated.status == StageResultStatus.pending && currentStatus != updated.status) {
-        _handleKickOut(updated.proctorMessage.isNotEmpty ? updated.proctorMessage : 'Sesi di-reset oleh pengawas. Silakan masuk kembali.');
+        _handleKickOut(updated.proctorMessage.isNotEmpty ? updated.proctorMessage : AppHelper.translate("session_reset_by_proctor_reenter"));
         return;
       }
 
@@ -1047,7 +1058,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
               submitExam();
             } else {
               proctoringHelper?.resume();
-              if (ctx.mounted) AppSnackbar.error(ctx, 'Invalid End Token');
+              if (ctx.mounted) AppSnackbar.error(ctx, AppHelper.translate("invalid_end_token"));
               onInvalidToken();
             }
           } else {
@@ -1063,7 +1074,7 @@ class CompetitionPlayerController extends GetxController with WidgetsBindingObse
         Navigator.of(dialogContext).pop('SUBMIT');
         Future.microtask(() => submitExam());
       } else {
-        AppSnackbar.error(_globalContext ?? dialogContext, 'Invalid End Token');
+        AppSnackbar.error(_globalContext ?? dialogContext, AppHelper.translate("invalid_end_token"));
       }
     } else {
       FocusScope.of(dialogContext).unfocus();

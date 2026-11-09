@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -48,6 +49,9 @@ class StudentIdCardPrintController extends GetxController {
   // State internal identifier for element selection
   final selectedElement = 'select_element_placeholder'.obs;
 
+  // Active sidebar tab: 0 = Data & Cetak, 1 = Desain & Elemen
+  final activeEditorTab = 0.obs;
+
   final targetCategory = 'student'.obs;
 
   final selectedClassIdsToPrint = <String>[].obs;
@@ -61,30 +65,15 @@ class StudentIdCardPrintController extends GetxController {
   final isFetchingStaff = false.obs;
   final searchStaffQuery = ''.obs;
 
-  List<StudentAdmissionModel> get filteredStudentsForPrint {
-    if (searchStudentQuery.value.isEmpty) {
-      return availableStudentsForPrint;
-    }
-    return availableStudentsForPrint.where((student) {
-      return (student.name ?? '').toLowerCase().contains(searchStudentQuery.value.toLowerCase());
-    }).toList();
-  }
-
-  List<UserModel> get filteredStaffForPrint {
-    if (searchStaffQuery.value.isEmpty) {
-      return availableStaffForPrint;
-    }
-    return availableStaffForPrint.where((u) {
-      final matchName = (u.name ?? '').toLowerCase().contains(searchStaffQuery.value.toLowerCase());
-      final matchId = (u.regId ?? '').toLowerCase().contains(searchStaffQuery.value.toLowerCase());
-      return matchName || matchId;
-    }).toList();
-  }
-
+  // Print side & page alignment options
   final printFront = true.obs;
   final printBack = true.obs;
+  final frontPrintAlign = 'left'.obs; // 'left' | 'center' | 'right'
+  final backPrintAlign = 'right'.obs; // 'left' | 'center' | 'right' (default right for duplex matching)
+  final mirrorBackRowOrder = true.obs; // Reverse row card order on back page so duplex front/back match
 
   final isPrinting = false.obs;
+  final isSaving = false.obs;
   final isUploadingBg = false.obs;
   final printProgress = 0.obs;
   final printTotal = 0.obs;
@@ -94,11 +83,50 @@ class StudentIdCardPrintController extends GetxController {
 
   late PageController pageController;
 
+  // Concurrency & anti-double-execution guards
+  bool _isFetchingTemplate = false;
+  bool _isFetchingClassrooms = false;
+  int _studentFetchToken = 0;
+  int _staffFetchToken = 0;
+  DateTime? _lastPrintTriggerTime;
+  DateTime? _lastSaveTriggerTime;
+
+  List<StudentAdmissionModel> get filteredStudentsForPrint {
+    if (searchStudentQuery.value.isEmpty) {
+      return availableStudentsForPrint;
+    }
+    final q = searchStudentQuery.value.toLowerCase();
+    return availableStudentsForPrint.where((student) {
+      return (student.name ?? '').toLowerCase().contains(q);
+    }).toList();
+  }
+
+  List<UserModel> get filteredStaffForPrint {
+    if (searchStaffQuery.value.isEmpty) {
+      return availableStaffForPrint;
+    }
+    final q = searchStaffQuery.value.toLowerCase();
+    return availableStaffForPrint.where((u) {
+      final matchName = (u.name ?? '').toLowerCase().contains(q);
+      final matchId = (u.regId ?? '').toLowerCase().contains(q);
+      return matchName || matchId;
+    }).toList();
+  }
+
+  int get activeSelectedCount {
+    if (targetCategory.value == 'student') {
+      return selectedStudentIdsToPrint.length;
+    }
+    return selectedStaffIdsToPrint.length;
+  }
+
   @override
   void onInit() {
     super.onInit();
     pageController = PageController(initialPage: 0);
     fetchGlobalTemplates();
+    fetchIdCardTemplate();
+    fetchClassroomsForPrint();
   }
 
   @override
@@ -135,8 +163,18 @@ class StudentIdCardPrintController extends GetxController {
   }
 
   void switchSide(int pageIndex) {
-    activeSide.value = pageIndex == 0 ? 'front' : 'back';
+    final newSide = pageIndex == 0 ? 'front' : 'back';
+    if (activeSide.value == newSide) return;
+    activeSide.value = newSide;
     _resetSelectedElementIfOutOfBounds();
+    refreshTemplate();
+  }
+
+  void selectElementOnCanvas(String elementKey) {
+    selectedElement.value = elementKey;
+    if (elementKey != 'select_element_placeholder') {
+      activeEditorTab.value = 1; // Auto-focus design tab when element is clicked
+    }
     refreshTemplate();
   }
 
@@ -154,18 +192,28 @@ class StudentIdCardPrintController extends GetxController {
   }
 
   Future<void> fetchClassroomsForPrint() async {
+    if (_isFetchingClassrooms || availableClassroomsForPrint.isNotEmpty) return;
+    _isFetchingClassrooms = true;
     try {
-      if (availableClassroomsForPrint.isEmpty) {
-        List<ClassroomModel> classrooms = await AcademyService.getClassroom();
-        classrooms.sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
-        availableClassroomsForPrint.value = classrooms;
+      List<ClassroomModel> classrooms = await AcademyService.getClassroom();
+      final Map<String, ClassroomModel> uniqueMap = {};
+      for (final c in classrooms) {
+        if (c.id != null && c.id!.isNotEmpty) {
+          uniqueMap[c.id!] = c;
+        }
       }
+      final deduplicated = uniqueMap.values.toList()
+        ..sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
+      availableClassroomsForPrint.value = deduplicated;
     } catch (e) {
       debugPrint("Error fetching classrooms: $e");
+    } finally {
+      _isFetchingClassrooms = false;
     }
   }
 
   Future<void> fetchStaffForPrint(String roleType) async {
+    final int currentToken = ++_staffFetchToken;
     isFetchingStaff.value = true;
     searchStaffQuery.value = '';
     availableStaffForPrint.clear();
@@ -173,28 +221,78 @@ class StudentIdCardPrintController extends GetxController {
 
     try {
       List<UserModel> users = await UserService.getUserByType(roleType);
-      users.sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
+      if (currentToken != _staffFetchToken) return;
 
-      availableStaffForPrint.value = users;
-      selectedStaffIdsToPrint.value = users.map((u) => u.id ?? '').where((id) => id.isNotEmpty).toList();
+      final Map<String, UserModel> uniqueUsers = {};
+      for (final u in users) {
+        if (u.id != null && u.id!.isNotEmpty) {
+          uniqueUsers[u.id!] = u;
+        }
+      }
+      final sortedUsers = uniqueUsers.values.toList()
+        ..sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
+
+      availableStaffForPrint.value = sortedUsers;
+      selectedStaffIdsToPrint.value = sortedUsers.map((u) => u.id!).toList();
     } catch (e) {
       debugPrint("Error fetching staff/teacher: $e");
     } finally {
-      isFetchingStaff.value = false;
+      if (currentToken == _staffFetchToken) {
+        isFetchingStaff.value = false;
+      }
     }
   }
 
   void toggleClassroomSelection(String classId, bool isSelected) {
+    if (classId.isEmpty) return;
+    bool changed = false;
+
     if (isSelected) {
-      selectedClassIdsToPrint.add(classId);
+      if (!selectedClassIdsToPrint.contains(classId)) {
+        selectedClassIdsToPrint.add(classId);
+        changed = true;
+      }
     } else {
-      selectedClassIdsToPrint.remove(classId);
+      if (selectedClassIdsToPrint.contains(classId)) {
+        selectedClassIdsToPrint.remove(classId);
+        changed = true;
+      }
     }
+
+    if (changed) {
+      _fetchStudentsForSelectedClasses();
+    }
+  }
+
+  void selectAllClassrooms() {
+    final allIds = availableClassroomsForPrint
+        .map((c) => c.id ?? '')
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .toList();
+    if (selectedClassIdsToPrint.length == allIds.length &&
+        selectedClassIdsToPrint.toSet().containsAll(allIds)) {
+      return;
+    }
+    selectedClassIdsToPrint.value = allIds;
     _fetchStudentsForSelectedClasses();
   }
 
+  void clearClassroomSelection() {
+    if (selectedClassIdsToPrint.isEmpty) return;
+    selectedClassIdsToPrint.clear();
+    _studentFetchToken++;
+    isFetchingStudents.value = false;
+    availableStudentsForPrint.clear();
+    selectedStudentIdsToPrint.clear();
+    searchStudentQuery.value = '';
+  }
+
   Future<void> _fetchStudentsForSelectedClasses() async {
+    final int currentToken = ++_studentFetchToken;
+
     if (selectedClassIdsToPrint.isEmpty) {
+      isFetchingStudents.value = false;
       availableStudentsForPrint.clear();
       selectedStudentIdsToPrint.clear();
       searchStudentQuery.value = '';
@@ -203,78 +301,178 @@ class StudentIdCardPrintController extends GetxController {
 
     isFetchingStudents.value = true;
     searchStudentQuery.value = '';
+
+    // Debounce rapid multi-class clicks so Firestore only executes once for the final selection
+    await Future.delayed(const Duration(milliseconds: 90));
+    if (currentToken != _studentFetchToken) return;
+
     try {
-      List<StudentAdmissionModel> targetAdmissions = [];
+      final List<String> uniqueClassIds = selectedClassIdsToPrint.toSet().toList();
+      final Map<String, StudentAdmissionModel> uniqueAdmissions = {};
+
       String? activeYear = setting.schoolSetting.value?.runningYear;
       Query query = dbRefs.studentAdmissionRef.where('admission_status', isEqualTo: 'active');
       if (activeYear != null) query = query.where('running_year', isEqualTo: activeYear);
 
-      for (var i = 0; i < selectedClassIdsToPrint.length; i += 10) {
-        final chunk = selectedClassIdsToPrint.skip(i).take(10).toList();
+      for (var i = 0; i < uniqueClassIds.length; i += 10) {
+        final chunk = uniqueClassIds.skip(i).take(10).toList();
         final snap = await query.where('classroom_id', whereIn: chunk).get();
-        targetAdmissions.addAll(snap.docs.map((doc) => StudentAdmissionModel.fromFirestore(doc)).toList());
+        if (currentToken != _studentFetchToken) return;
+
+        for (var doc in snap.docs) {
+          final model = StudentAdmissionModel.fromFirestore(doc);
+          final key = (model.id != null && model.id!.isNotEmpty) ? model.id! : doc.id;
+          uniqueAdmissions[key] = model;
+        }
       }
 
-      targetAdmissions.sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
+      if (currentToken != _studentFetchToken) return;
+
+      final List<StudentAdmissionModel> targetAdmissions = uniqueAdmissions.values.toList()
+        ..sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
+
       availableStudentsForPrint.value = targetAdmissions;
-      selectedStudentIdsToPrint.value = targetAdmissions.map((e) => e.id!).where((id) => id.isNotEmpty).toList();
+      selectedStudentIdsToPrint.value = targetAdmissions
+          .map((e) => e.id ?? '')
+          .where((id) => id.isNotEmpty)
+          .toSet()
+          .toList();
     } catch (e) {
       debugPrint("Error fetching students: $e");
     } finally {
-      isFetchingStudents.value = false;
+      if (currentToken == _studentFetchToken) {
+        isFetchingStudents.value = false;
+      }
     }
   }
 
   Future<void> fetchIdCardTemplate() async {
+    if (_isFetchingTemplate || template.value != null) return;
+    _isFetchingTemplate = true;
     try {
       final doc = await dbRefs.settingRef.collection('settings').doc('id_card_template').get();
-      if (doc.exists) {
-        template.value = IdCardTemplateModel.fromMap(doc.data() as Map<String, dynamic>);
+      if (doc.exists && doc.data() != null) {
+        final data = doc.data() as Map<String, dynamic>;
+        template.value = IdCardTemplateModel.fromMap(data);
+        if (data['front_print_align'] is String) {
+          frontPrintAlign.value = data['front_print_align'];
+        }
+        if (data['back_print_align'] is String) {
+          backPrintAlign.value = data['back_print_align'];
+        }
+        if (data['mirror_back_row_order'] is bool) {
+          mirrorBackRowOrder.value = data['mirror_back_row_order'];
+        }
       } else {
         template.value = IdCardTemplateModel.defaultTemplate();
       }
     } catch (e) {
       debugPrint('Error fetching ID Card template: $e');
       template.value = IdCardTemplateModel.defaultTemplate();
+    } finally {
+      _isFetchingTemplate = false;
     }
   }
 
+  Map<String, dynamic> _serializeTemplateWithPrintAlign() {
+    return {
+      ...template.value!.toMap(),
+      'front_print_align': frontPrintAlign.value,
+      'back_print_align': backPrintAlign.value,
+      'mirror_back_row_order': mirrorBackRowOrder.value,
+    };
+  }
+
   Future<void> saveSettingsOnly(BuildContext context) async {
-    if (template.value == null) return;
+    if (template.value == null || isSaving.value || isPrinting.value) return;
+    final now = DateTime.now();
+    if (_lastSaveTriggerTime != null && now.difference(_lastSaveTriggerTime!).inMilliseconds < 800) {
+      return;
+    }
+    _lastSaveTriggerTime = now;
+
+    isSaving.value = true;
     try {
-      await dbRefs.settingRef.collection('settings').doc('id_card_template').set(template.value!.toMap());
-      AppSnackbar.success(context, AppHelper.translate("design_settings_saved_successfully"));
+      await dbRefs.settingRef.collection('settings').doc('id_card_template').set(_serializeTemplateWithPrintAlign());
+      if (context.mounted) {
+        AppSnackbar.success(context, AppHelper.translate("design_settings_saved_successfully"));
+      }
     } catch (e) {
-      AppSnackbar.error(context, "${AppHelper.translate("failed_to_save")}: $e");
+      if (context.mounted) {
+        AppSnackbar.error(context, "${AppHelper.translate("failed_to_save")}: $e");
+      }
+    } finally {
+      isSaving.value = false;
     }
   }
 
   Future<void> saveTemplateAndPrintIdCards(BuildContext context) async {
-    if (isPrinting.value || template.value == null) return;
+    // Immediate synchronous guard against double-taps & parallel execution
+    if (isPrinting.value || isSaving.value || template.value == null) return;
+    final now = DateTime.now();
+    if (_lastPrintTriggerTime != null && now.difference(_lastPrintTriggerTime!).inMilliseconds < 1000) {
+      return;
+    }
+    _lastPrintTriggerTime = now;
+
     if (!printFront.value && !printBack.value) {
       if (context.mounted) AppSnackbar.error(context, AppHelper.translate("select_at_least_one_side_to_print"));
       return;
     }
 
+    if (targetCategory.value == 'student') {
+      if (isFetchingStudents.value) return;
+      if (selectedClassIdsToPrint.isEmpty) {
+        if (context.mounted) AppSnackbar.error(context, AppHelper.translate("select_at_least_one_class_to_print"));
+        return;
+      }
+      if (selectedStudentIdsToPrint.isEmpty) {
+        if (context.mounted) AppSnackbar.error(context, AppHelper.translate("no_student_selected_for_print"));
+        return;
+      }
+    } else {
+      if (isFetchingStaff.value) return;
+      if (selectedStaffIdsToPrint.isEmpty) {
+        String roleLabel = targetCategory.value == 'teacher' ? AppHelper.translate("teacher") : AppHelper.translate("staff_tu");
+        if (context.mounted) AppSnackbar.error(context, AppHelper.translate("no_role_selected_for_print", args: [roleLabel]));
+        return;
+      }
+    }
+
+    // Lock printing state BEFORE any async await so a second click can never slip through
+    isPrinting.value = true;
+    printProgress.value = 0;
+    printTotal.value = 0;
+    bool isDialogOpen = false;
+
     try {
-      List<IdCardPrintItem> printItems = [];
+      final List<IdCardPrintItem> printItems = [];
+      final Set<String> seenItemIds = {};
 
       if (targetCategory.value == 'student') {
-        if (selectedClassIdsToPrint.isEmpty) {
-          if (context.mounted) AppSnackbar.error(context, AppHelper.translate("select_at_least_one_class_to_print"));
-          return;
+        final selectedSet = selectedStudentIdsToPrint.toSet();
+        final List<StudentAdmissionModel> targetAdmissions = [];
+        for (final s in availableStudentsForPrint) {
+          if (s.id != null && selectedSet.contains(s.id) && seenItemIds.add(s.id!)) {
+            targetAdmissions.add(s);
+          }
         }
-
-        List<StudentAdmissionModel> targetAdmissions = availableStudentsForPrint.where((s) => s.id != null && selectedStudentIdsToPrint.contains(s.id)).toList();
 
         if (targetAdmissions.isEmpty) {
           if (context.mounted) AppSnackbar.error(context, AppHelper.translate("no_student_selected_for_print"));
           return;
         }
 
-        List<String> userIds = targetAdmissions.map((e) => e.userId ?? '').where((id) => id.isNotEmpty).toSet().toList();
-        List<UserModel> users = await UserService.getUserByListId(userIds);
-        Map<String, UserModel> userMap = {for (var u in users) u.id!: u};
+        final List<String> userIds = targetAdmissions
+            .map((e) => e.userId ?? '')
+            .where((id) => id.isNotEmpty)
+            .toSet()
+            .toList();
+        final List<UserModel> users = userIds.isNotEmpty ? await UserService.getUserByListId(userIds) : [];
+        final Map<String, UserModel> userMap = {
+          for (var u in users)
+            if (u.id != null) u.id!: u
+        };
 
         for (var admission in targetAdmissions) {
           final u = userMap[admission.userId];
@@ -290,7 +488,13 @@ class StudentIdCardPrintController extends GetxController {
           );
         }
       } else {
-        List<UserModel> targetStaff = availableStaffForPrint.where((u) => u.id != null && selectedStaffIdsToPrint.contains(u.id)).toList();
+        final selectedSet = selectedStaffIdsToPrint.toSet();
+        final List<UserModel> targetStaff = [];
+        for (final u in availableStaffForPrint) {
+          if (u.id != null && selectedSet.contains(u.id) && seenItemIds.add(u.id!)) {
+            targetStaff.add(u);
+          }
+        }
 
         if (targetStaff.isEmpty) {
           String roleLabel = targetCategory.value == 'teacher' ? AppHelper.translate("teacher") : AppHelper.translate("staff_tu");
@@ -299,7 +503,9 @@ class StudentIdCardPrintController extends GetxController {
         }
 
         for (var u in targetStaff) {
-          String fallbackRole = targetCategory.value == 'teacher' ? AppHelper.translate("teacher").toUpperCase() : AppHelper.translate("staff_tu").toUpperCase();
+          String fallbackRole = targetCategory.value == 'teacher'
+              ? AppHelper.translate("teacher").toUpperCase()
+              : AppHelper.translate("staff_tu").toUpperCase();
           printItems.add(
             IdCardPrintItem(
               id: u.id ?? '',
@@ -313,50 +519,71 @@ class StudentIdCardPrintController extends GetxController {
         }
       }
 
-      await dbRefs.settingRef.collection('settings').doc('id_card_template').set(template.value!.toMap());
-
-      isPrinting.value = true;
-      printProgress.value = 0;
       printTotal.value = printItems.length;
 
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (ctx) => PopScope(
-          canPop: false,
-          child: AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            content: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 24.0, horizontal: 16.0),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const LoadingAnimationWidget(),
-                  const SizedBox(height: 24),
-                  Text(AppHelper.translate("preparing_pdf_document"), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                  const SizedBox(height: 8),
-                  Obx(
-                    () => Text(
-                      AppHelper.translate("processing_cards_progress", args: [printProgress.value.toString(), printTotal.value.toString()]),
-                      style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
+      if (context.mounted) {
+        isDialogOpen = true;
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (ctx) => PopScope(
+            canPop: false,
+            child: AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              content: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 20.0, horizontal: 12.0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const LoadingAnimationWidget(),
+                    const SizedBox(height: 20),
+                    Text(
+                      AppHelper.translate("preparing_pdf_document"),
+                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 6),
+                    Obx(
+                          () => Text(
+                        AppHelper.translate("processing_cards_progress", args: [printProgress.value.toString(), printTotal.value.toString()]),
+                        style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
+        );
+      }
+
+      await dbRefs.settingRef.collection('settings').doc('id_card_template').set(_serializeTemplateWithPrintAlign());
+
+      final PdfPageFormat selectedPaperFormat = _getPaperFormat(template.value!.paperSize);
+      final Uint8List pdfBytes = await _buildIdCardPdfBytes(printItems, template.value!, selectedPaperFormat);
+
+      // Dismiss progress dialog BEFORE opening native/OS print preview so routes never collide
+      if (isDialogOpen && context.mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+        isDialogOpen = false;
+      }
+
+      await Printing.layoutPdf(
+        format: selectedPaperFormat,
+        onLayout: (PdfPageFormat format) async => pdfBytes,
+        name: 'ID_Cards_${targetCategory.value.toUpperCase()}',
       );
-
-      await _generateIdCardPdf(context, printItems, template.value!);
-
-      if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
     } catch (e) {
+      if (isDialogOpen && context.mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+        isDialogOpen = false;
+      }
       if (context.mounted) {
         AppSnackbar.error(context, '${AppHelper.translate("failed_to_print_card")}: $e');
-        if (isPrinting.value) Navigator.of(context, rootNavigator: true).pop();
       }
     } finally {
+      if (isDialogOpen && context.mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+      }
       isPrinting.value = false;
     }
   }
@@ -374,6 +601,18 @@ class StudentIdCardPrintController extends GetxController {
     if (align == 'center') return pw.Alignment.center;
     if (align == 'right') return pw.Alignment.centerRight;
     return pw.Alignment.centerLeft;
+  }
+
+  pw.Alignment _getPageTopAlignment(String align) {
+    if (align == 'center') return pw.Alignment.topCenter;
+    if (align == 'right') return pw.Alignment.topRight;
+    return pw.Alignment.topLeft;
+  }
+
+  pw.WrapAlignment _getWrapAlignment(String align) {
+    if (align == 'center') return pw.WrapAlignment.center;
+    if (align == 'right') return pw.WrapAlignment.end;
+    return pw.WrapAlignment.start;
   }
 
   pw.TextAlign _getTextAlign(String align) {
@@ -394,7 +633,11 @@ class StudentIdCardPrintController extends GetxController {
     }
   }
 
-  Future<void> _generateIdCardPdf(BuildContext context, List<IdCardPrintItem> items, IdCardTemplateModel templateData) async {
+  Future<Uint8List> _buildIdCardPdfBytes(
+      List<IdCardPrintItem> items,
+      IdCardTemplateModel templateData,
+      PdfPageFormat selectedPaperFormat,
+      ) async {
     final myFont = await PdfGoogleFonts.poppinsRegular();
     final myFontBold = await PdfGoogleFonts.poppinsBold();
 
@@ -405,10 +648,9 @@ class StudentIdCardPrintController extends GetxController {
       ),
     );
 
-    IdCardLayoutModel frontLayout = templateData.activeOrientation == 'vertical' ? templateData.verticalFront : templateData.horizontalFront;
-    IdCardLayoutModel backLayout = templateData.activeOrientation == 'vertical' ? templateData.verticalBack : templateData.horizontalBack;
-
-    final PdfPageFormat selectedPaperFormat = _getPaperFormat(templateData.paperSize);
+    final bool isVert = templateData.activeOrientation == 'vertical';
+    final IdCardLayoutModel frontLayout = isVert ? templateData.verticalFront : templateData.horizontalFront;
+    final IdCardLayoutModel backLayout = isVert ? templateData.verticalBack : templateData.horizontalBack;
 
     pw.ImageProvider? fBg;
     pw.ImageProvider? bBg;
@@ -431,7 +673,7 @@ class StudentIdCardPrintController extends GetxController {
       } catch (_) {}
     }
 
-    Map<String, pw.ImageProvider> customImgs = {};
+    final Map<String, pw.ImageProvider> customImgs = {};
     for (var img in [...frontLayout.customImages, ...backLayout.customImages]) {
       if (img.imageUrl.isNotEmpty && !customImgs.containsKey(img.imageUrl)) {
         try {
@@ -440,17 +682,15 @@ class StudentIdCardPrintController extends GetxController {
       }
     }
 
-    int cardsPerPage = 8;
-    if (templateData.activeOrientation == 'horizontal') {
-      cardsPerPage = (templateData.paperSize == 'F4' || templateData.paperSize == 'Legal') ? 10 : 8;
-    } else {
-      cardsPerPage = 9;
-    }
+    final int cardsPerPage = isVert
+        ? 9
+        : ((templateData.paperSize == 'F4' || templateData.paperSize == 'Legal') ? 10 : 8);
+    final int colsPerRow = isVert ? 3 : 2;
 
     for (var i = 0; i < items.length; i += cardsPerPage) {
       final chunk = items.skip(i).take(cardsPerPage).toList();
-      List<pw.Widget> fCards = [];
-      List<pw.Widget> bCards = [];
+      final List<pw.Widget> fCards = [];
+      final List<pw.Widget> bCards = [];
 
       for (var item in chunk) {
         printProgress.value += 1;
@@ -463,34 +703,81 @@ class StudentIdCardPrintController extends GetxController {
           } catch (_) {}
         }
 
-        if (printFront.value) fCards.add(_buildDynamicIdCardPdf(item, avatar, frontLayout, templateData.activeOrientation, fBg, schoolName, sLogo, customImgs));
-        if (printBack.value) bCards.add(_buildDynamicIdCardPdf(item, avatar, backLayout, templateData.activeOrientation, bBg, schoolName, sLogo, customImgs));
+        if (printFront.value) {
+          fCards.add(_buildDynamicIdCardPdf(item, avatar, frontLayout, templateData.activeOrientation, fBg, schoolName, sLogo, customImgs));
+        }
+        if (printBack.value) {
+          bCards.add(_buildDynamicIdCardPdf(item, avatar, backLayout, templateData.activeOrientation, bBg, schoolName, sLogo, customImgs));
+        }
       }
 
       if (printFront.value) {
+        final String fAlign = frontPrintAlign.value;
         doc.addPage(
           pw.Page(
             pageFormat: selectedPaperFormat,
             margin: const pw.EdgeInsets.all(16),
-            build: (ctx) => pw.Wrap(spacing: 16, runSpacing: 16, children: fCards),
+            build: (ctx) => pw.Container(
+              width: double.infinity,
+              alignment: _getPageTopAlignment(fAlign),
+              child: pw.Wrap(
+                alignment: _getWrapAlignment(fAlign),
+                crossAxisAlignment: pw.WrapCrossAlignment.start,
+                spacing: 16,
+                runSpacing: 16,
+                children: fCards,
+              ),
+            ),
           ),
         );
       }
+
       if (printBack.value) {
+        final String bAlign = backPrintAlign.value;
+        List<pw.Widget> orderedBackCards = bCards;
+
+        // If duplex mirroring is active, reverse each row so Card 1 on Front-Left matches Card 1 on Back-Right when paper is flipped
+        if (printFront.value && mirrorBackRowOrder.value && bCards.length > 1) {
+          orderedBackCards = [];
+          for (int r = 0; r < bCards.length; r += colsPerRow) {
+            final rowSlice = bCards.skip(r).take(colsPerRow).toList();
+            orderedBackCards.addAll(rowSlice.reversed);
+          }
+        }
+
         doc.addPage(
           pw.Page(
             pageFormat: selectedPaperFormat,
             margin: const pw.EdgeInsets.all(16),
-            build: (ctx) => pw.Wrap(spacing: 16, runSpacing: 16, children: bCards),
+            build: (ctx) => pw.Container(
+              width: double.infinity,
+              alignment: _getPageTopAlignment(bAlign),
+              child: pw.Wrap(
+                alignment: _getWrapAlignment(bAlign),
+                crossAxisAlignment: pw.WrapCrossAlignment.start,
+                spacing: 16,
+                runSpacing: 16,
+                children: orderedBackCards,
+              ),
+            ),
           ),
         );
       }
     }
 
-    await Printing.layoutPdf(format: selectedPaperFormat, onLayout: (PdfPageFormat format) async => doc.save(), name: 'ID_Cards_${targetCategory.value.toUpperCase()}');
+    return doc.save();
   }
 
-  pw.Widget _buildDynamicIdCardPdf(IdCardPrintItem item, pw.ImageProvider? avatar, IdCardLayoutModel layout, String orientation, pw.ImageProvider? bg, String instName, pw.ImageProvider? instLogo, Map<String, pw.ImageProvider> cImgs) {
+  pw.Widget _buildDynamicIdCardPdf(
+      IdCardPrintItem item,
+      pw.ImageProvider? avatar,
+      IdCardLayoutModel layout,
+      String orientation,
+      pw.ImageProvider? bg,
+      String instName,
+      pw.ImageProvider? instLogo,
+      Map<String, pw.ImageProvider> cImgs,
+      ) {
     bool isVert = orientation == 'vertical';
     double cW = isVert ? 153 : 244;
     double cH = isVert ? 244 : 153;
@@ -504,7 +791,12 @@ class StudentIdCardPrintController extends GetxController {
         child: pw.Text(
           txt,
           textAlign: _getTextAlign(el.textAlign),
-          style: pw.TextStyle(fontSize: el.fontSize, color: _safePdfColor(el.colorHex), fontWeight: el.isBold ? pw.FontWeight.bold : pw.FontWeight.normal, fontStyle: el.isItalic ? pw.FontStyle.italic : pw.FontStyle.normal),
+          style: pw.TextStyle(
+            fontSize: el.fontSize,
+            color: _safePdfColor(el.colorHex),
+            fontWeight: el.isBold ? pw.FontWeight.bold : pw.FontWeight.normal,
+            fontStyle: el.isItalic ? pw.FontStyle.italic : pw.FontStyle.normal,
+          ),
         ),
       );
       if (el.rotation != 0) w = pw.Transform.rotateBox(angle: el.rotation * math.pi / 180, child: w);
@@ -529,10 +821,13 @@ class StudentIdCardPrintController extends GetxController {
           child: img != null
               ? pw.Image(img, fit: fit)
               : ((isPhoto || isLogo)
-                    ? pw.Center(
-                        child: pw.Text(isPhoto ? AppHelper.translate("photo") : AppHelper.translate("logo_label"), style: const pw.TextStyle(fontSize: 6, color: PdfColors.white)),
-                      )
-                    : pw.SizedBox()),
+              ? pw.Center(
+            child: pw.Text(
+              isPhoto ? AppHelper.translate("photo") : AppHelper.translate("logo_label"),
+              style: const pw.TextStyle(fontSize: 6, color: PdfColors.white),
+            ),
+          )
+              : pw.SizedBox()),
         ),
       );
 
@@ -547,7 +842,12 @@ class StudentIdCardPrintController extends GetxController {
       pw.Widget q = pw.Container(
         width: layout.qrCode.w,
         height: layout.qrCode.h,
-        child: pw.BarcodeWidget(barcode: pw.Barcode.qrCode(), data: item.userId, drawText: false, color: _safePdfColor(layout.qrCode.colorHex)),
+        child: pw.BarcodeWidget(
+          barcode: pw.Barcode.qrCode(),
+          data: item.userId,
+          drawText: false,
+          color: _safePdfColor(layout.qrCode.colorHex),
+        ),
       );
       if (layout.qrCode.rotation != 0) q = pw.Transform.rotateBox(angle: layout.qrCode.rotation * math.pi / 180, child: q);
       layers.add({'z': layout.qrCode.zIndex, 'w': pw.Positioned(left: layout.qrCode.x, top: layout.qrCode.y, child: q)});
@@ -570,10 +870,7 @@ class StudentIdCardPrintController extends GetxController {
     return pw.Container(
       width: cW,
       height: cH,
-      decoration: pw.BoxDecoration(
-        border: pw.Border.all(color: PdfColors.grey400, width: 0.5),
-        color: PdfColors.white,
-      ),
+      color: PdfColors.white,
       child: pw.Stack(
         children: [
           if (bg != null) pw.Positioned.fill(child: pw.Image(bg, fit: pw.BoxFit.fill)),

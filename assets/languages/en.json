@@ -4604,5 +4604,18 @@
   "no_active_school_permissions_on_date": "No students have full-day or subject-slot school permissions on this date.",
   "select_student_label": "Select Student",
   "notes": "Notes",
-  "student_permissions": "Student Permissions"
+  "student_permissions": "Student Permissions",
+  "status_completed_title": "Activity Completed",
+  "status_completed_desc": "You have already completed this learning activity. You can still open it anytime to review the material.",
+  "status_class_finished_title": "Class Session Finished",
+  "status_class_finished_desc": "This activity has been marked as finished for the classroom session.",
+  "status_missing_title": "Missing Activity",
+  "status_missing_desc": "The classroom session or deadline for this activity has ended, but you have not completed it yet. Please complete it as soon as possible.",
+  "status_locked_title": "Activity Locked",
+  "status_locked_desc": "This activity is currently locked by the instructor. Please wait until access is opened for your class.",
+  "status_open_title": "Activity In Progress",
+  "status_open_desc": "This activity is currently open and active for your class. You can start and complete it now.",
+  "status_upcoming_title": "Upcoming Activity",
+  "status_upcoming_desc": "This activity has not been completed yet and is ready for you to study.",
+  "tap_status_icon_for_info": "Tap status icon for details"
 }

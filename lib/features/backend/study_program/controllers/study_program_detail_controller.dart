@@ -74,6 +74,8 @@ class StudyProgramDetailController extends GetxController {
   final RxString curriculumViewMode = 'stack'.obs;
   // Inside a Chapter: 'cards' (Swipeable Activity Card Stack) or 'list' (Compact List)
   final RxString activityDisplayMode = 'cards'.obs;
+  // Status filter for Curriculum tab: 'all', 'completed', 'missing', 'todo'
+  final RxString activityStatusFilter = 'all'.obs;
   final RxBool show3DHeroCanvas = true.obs;
 
   StudyProgramDetailController({
@@ -98,32 +100,174 @@ class StudyProgramDetailController extends GetxController {
     return spUserId != null && spUserId.isNotEmpty && currentUser.id == spUserId;
   }
 
-  /// Evaluates whether an activity is marked 'finished' for the classroom (Teacher/Admin progress).
+  /// Strict check ensuring a Module, LearningUnit, or Activity has valid `assignedClassIds`.
+  /// - Never shows items whose `assignedClassIds` is null or empty.
+  /// - In classroom mode (`!isPreviewMode`), strictly requires `assignedClassIds` to contain `classroomId`.
+  bool isEntityAssignedToClass(List<String>? assignedClassIds) {
+    final cleaned = (assignedClassIds ?? const <String>[]).map((id) => id.trim()).where((id) => id.isNotEmpty).toList();
+    if (cleaned.isEmpty) return false;
+    if (isPreviewMode) {
+      final effId = effectiveClassroomId;
+      if (effId.isNotEmpty && effId != 'preview') {
+        return cleaned.contains(effId);
+      }
+      return true;
+    }
+    return cleaned.contains(classroomId);
+  }
+
+  /// Evaluates whether an activity is marked 'finished' for the classroom (Teacher/Admin class session status).
   bool isActivityFinishedForClass(Activity activity) {
     final targetClassId = effectiveClassroomId;
     if (targetClassId.isNotEmpty && targetClassId != 'preview') {
       final s = activity.settingsByClass[targetClassId];
       if (s != null) return s.status == 'finished';
+      return false;
     }
     return activity.settingsByClass.values.any((s) => s.status == 'finished');
   }
 
-  int get finishedClassActivitiesCount {
-    int count = 0;
-    void walk(CurriculumEntity node) {
-      if (node.type == CurriculumEntityType.activity) {
-        final act = node.data as Activity;
-        if (isActivityFinishedForClass(act)) count++;
-      }
-      for (final c in node.children) {
-        walk(c);
-      }
+  /// Evaluates whether an activity is locked for the current classroom.
+  bool isActivityLocked(CurriculumEntity actNode) {
+    if (actNode.type != CurriculumEntityType.activity) return false;
+    final act = actNode.data as Activity;
+    final targetClassId = effectiveClassroomId;
+    if (targetClassId.isEmpty || targetClassId == 'preview') return false;
+    return act.settingsByClass[targetClassId]?.isLocked ?? false;
+  }
+
+  /// Evaluates whether an activity is completed for the current user:
+  /// - Student: personal completion (`learnedActivityIds.contains(actNode.id)`).
+  /// - Teacher/Admin: class session marked finished (`isActivityFinishedForClass`).
+  bool isActivityCompleted(CurriculumEntity actNode) {
+    if (actNode.type != CurriculumEntityType.activity) return false;
+    if (user.value?.role == 'student') {
+      return learnedActivityIds.contains(actNode.id);
+    }
+    return isActivityFinishedForClass(actNode.data as Activity);
+  }
+
+  /// Evaluates whether an activity is MISSING for a student:
+  /// Class session is already marked 'finished' (or past `endTime`), NOT locked,
+  /// and the student has NOT completed it yet (`!learnedActivityIds.contains(actNode.id)`).
+  bool isActivityMissing(CurriculumEntity actNode) {
+    if (actNode.type != CurriculumEntityType.activity) return false;
+    if (user.value?.role != 'student') return false;
+    if (learnedActivityIds.contains(actNode.id)) return false;
+    if (isActivityLocked(actNode)) return false;
+
+    final act = actNode.data as Activity;
+    final targetClassId = effectiveClassroomId;
+    final ClassActivitySettings? settings = (targetClassId.isNotEmpty && targetClassId != 'preview') ? act.settingsByClass[targetClassId] : null;
+
+    final bool classFinished = settings != null ? settings.status == 'finished' : isActivityFinishedForClass(act);
+    final bool pastDeadline = settings?.endTime != null && settings!.endTime!.toDate().isBefore(DateTime.now());
+
+    return classFinished || pastDeadline;
+  }
+
+  bool matchesStatusFilter(CurriculumEntity actNode, String filter) {
+    if (filter == 'all') return true;
+    final completed = isActivityCompleted(actNode);
+    final missing = isActivityMissing(actNode);
+    final locked = isActivityLocked(actNode) && user.value?.role == 'student';
+
+    switch (filter) {
+      case 'completed':
+        return completed;
+      case 'missing':
+        return missing;
+      case 'todo':
+        return !completed && !missing && !locked;
+      default:
+        return true;
+    }
+  }
+
+  void setActivityStatusFilter(String filter) {
+    activityStatusFilter.value = filter;
+    if (filter == 'all') return;
+
+    // Automatically jump to the first chapter that has activities matching this filter
+    final chapters = chapterNodes;
+    if (chapters.isEmpty) return;
+
+    final currentIdx = currentChapterIndex.value.clamp(0, chapters.length - 1);
+    final currentMatches = getActivitiesForNode(chapters[currentIdx]).where((a) => matchesStatusFilter(a, filter)).toList();
+
+    if (currentMatches.isNotEmpty) {
+      selectedUnitIndexByModule[chapters[currentIdx].id] = 0;
+      activeActivityIndexByChapter[chapters[currentIdx].id] = 0;
+      selectedUnitIndexByModule.refresh();
+      activeActivityIndexByChapter.refresh();
+      return;
     }
 
-    for (final r in roots) {
-      walk(r);
+    for (int i = 0; i < chapters.length; i++) {
+      final matches = getActivitiesForNode(chapters[i]).where((a) => matchesStatusFilter(a, filter)).toList();
+      if (matches.isNotEmpty) {
+        currentChapterIndex.value = i;
+        selectedUnitIndexByModule[chapters[i].id] = 0;
+        activeActivityIndexByChapter[chapters[i].id] = 0;
+        selectedUnitIndexByModule.refresh();
+        activeActivityIndexByChapter.refresh();
+        break;
+      }
     }
-    return count;
+  }
+
+  void jumpToFirstMissingActivity() {
+    final chapters = chapterNodes;
+    for (int i = 0; i < chapters.length; i++) {
+      final acts = getActivitiesForNode(chapters[i]);
+      final missingIdx = acts.indexWhere((a) => isActivityMissing(a));
+      if (missingIdx >= 0) {
+        currentChapterIndex.value = i;
+        selectedUnitIndexByModule[chapters[i].id] = 0;
+        activeActivityIndexByChapter[chapters[i].id] = missingIdx;
+        selectedUnitIndexByModule.refresh();
+        activeActivityIndexByChapter.refresh();
+        return;
+      }
+    }
+  }
+
+  List<CurriculumEntity> get allActivityNodes {
+    final list = <CurriculumEntity>[];
+    for (final r in roots) {
+      list.addAll(getActivitiesForNode(r));
+    }
+    return list;
+  }
+
+  int get finishedClassActivitiesCount {
+    return allActivityNodes.where((node) => isActivityFinishedForClass(node.data as Activity)).length;
+  }
+
+  int get completedActivitiesCount {
+    return allActivityNodes.where((node) => isActivityCompleted(node)).length;
+  }
+
+  int get missingActivitiesCount {
+    return allActivityNodes.where((node) => isActivityMissing(node)).length;
+  }
+
+  int get todoActivitiesCount {
+    return allActivityNodes.where((node) => !isActivityCompleted(node) && !isActivityMissing(node) && !(isActivityLocked(node) && user.value?.role == 'student')).length;
+  }
+
+  List<CurriculumEntity> get missingActivityNodes {
+    return allActivityNodes.where((node) => isActivityMissing(node)).toList();
+  }
+
+  int getNodeCompletedCount(CurriculumEntity node) {
+    final acts = getActivitiesForNode(node);
+    return acts.where((a) => isActivityCompleted(a)).length;
+  }
+
+  int getNodeMissingCount(CurriculumEntity node) {
+    final acts = getActivitiesForNode(node);
+    return acts.where((a) => isActivityMissing(a)).length;
   }
 
   @override
@@ -235,26 +379,27 @@ class StudyProgramDetailController extends GetxController {
   double getChapterProgress(CurriculumEntity chapter) {
     final acts = getActivitiesForNode(chapter);
     if (acts.isEmpty) return 0.0;
-
-    if (user.value?.role == 'student') {
-      final done = acts.where((a) => learnedActivityIds.contains(a.id)).length;
-      return done / acts.length;
-    } else {
-      final done = acts.where((a) => isActivityFinishedForClass(a.data as Activity)).length;
-      return done / acts.length;
-    }
+    final done = acts.where((a) => isActivityCompleted(a)).length;
+    return done / acts.length;
   }
 
   CurriculumEntity? get nextRecommendedActivity {
-    final allActs = <CurriculumEntity>[];
-    for (final r in roots) {
-      allActs.addAll(getActivitiesForNode(r));
-    }
+    final allActs = allActivityNodes;
     if (allActs.isEmpty) return null;
 
     final targetClassId = effectiveClassroomId;
     if (isPreviewMode && targetClassId.isEmpty) return allActs.first;
 
+    // 1. For students, highest priority is any MISSING activity so they don't fall behind
+    if (user.value?.role == 'student') {
+      for (final actNode in allActs) {
+        if (isActivityMissing(actNode)) {
+          return actNode;
+        }
+      }
+    }
+
+    // 2. Next priority: currently open ('onProgress') activity that is not yet completed
     for (final actNode in allActs) {
       final act = actNode.data as Activity;
       final settings = act.settingsByClass[targetClassId];
@@ -262,34 +407,23 @@ class StudyProgramDetailController extends GetxController {
       if (isLocked && user.value?.role == 'student') continue;
 
       final isOpen = settings?.status == 'onProgress';
-      final isDone = user.value?.role == 'student' ? learnedActivityIds.contains(actNode.id) : isActivityFinishedForClass(act);
+      final isDone = isActivityCompleted(actNode);
       if (isOpen && !isDone) return actNode;
     }
 
+    // 3. Any unlocked activity that is not yet completed
     for (final actNode in allActs) {
       final act = actNode.data as Activity;
       final settings = act.settingsByClass[targetClassId];
       final isLocked = settings?.isLocked ?? false;
       if (isLocked && user.value?.role == 'student') continue;
-
-      final isFinished = settings?.status == 'finished';
-      final isLearned = learnedActivityIds.contains(actNode.id);
-      if (isFinished && !isLearned && user.value?.role == 'student') {
-        return actNode;
-      }
-    }
-
-    for (final actNode in allActs) {
-      final act = actNode.data as Activity;
-      final settings = act.settingsByClass[targetClassId];
-      final isLocked = settings?.isLocked ?? false;
-      if (isLocked && user.value?.role == 'student') continue;
-      final isDone = user.value?.role == 'student' ? learnedActivityIds.contains(actNode.id) : isActivityFinishedForClass(act);
+      final isDone = isActivityCompleted(actNode);
       if (!isDone) {
         return actNode;
       }
     }
 
+    // 4. Fallback to first unlocked activity
     for (final actNode in allActs) {
       final act = actNode.data as Activity;
       final settings = act.settingsByClass[targetClassId];
@@ -336,7 +470,12 @@ class StudyProgramDetailController extends GetxController {
           author.value = userData;
         }
 
-        loadStudentProgress();
+        // Re-load entities if preview mode depends on effectiveClassroomId from studyProgram
+        if (isPreviewMode) {
+          await loadEntities();
+        } else {
+          loadStudentProgress();
+        }
         if (user.value?.role != 'student' && studentsInClass.isEmpty && effectiveClassroomId.isNotEmpty) {
           loadClassStudents();
         }
@@ -354,57 +493,80 @@ class StudyProgramDetailController extends GetxController {
       QuerySnapshot unitSnapshot;
       QuerySnapshot activitySnapshot;
 
-      if (isPreviewMode) {
-        moduleSnapshot = await firestoreRefs.learningModuleRef.where('studyProgramId', isEqualTo: studyProgramId).get();
-        unitSnapshot = await firestoreRefs.learningUnitRef.where('studyProgramId', isEqualTo: studyProgramId).get();
-        activitySnapshot = await firestoreRefs.activityRef.where('studyProgramId', isEqualTo: studyProgramId).get();
-      } else {
+      final targetClassId = effectiveClassroomId;
+
+      if (!isPreviewMode && classroomId.isNotEmpty) {
+        // Strictly query only entities assigned to this classroomId
         moduleSnapshot = await firestoreRefs.learningModuleRef.where('studyProgramId', isEqualTo: studyProgramId).where('assignedClassIds', arrayContains: classroomId).get();
         unitSnapshot = await firestoreRefs.learningUnitRef.where('studyProgramId', isEqualTo: studyProgramId).where('assignedClassIds', arrayContains: classroomId).get();
         activitySnapshot = await firestoreRefs.activityRef.where('studyProgramId', isEqualTo: studyProgramId).where('assignedClassIds', arrayContains: classroomId).get();
-
-        if (moduleSnapshot.docs.isEmpty && unitSnapshot.docs.isEmpty && activitySnapshot.docs.isEmpty && user.value?.role != 'student') {
-          moduleSnapshot = await firestoreRefs.learningModuleRef.where('studyProgramId', isEqualTo: studyProgramId).get();
-          unitSnapshot = await firestoreRefs.learningUnitRef.where('studyProgramId', isEqualTo: studyProgramId).get();
-          activitySnapshot = await firestoreRefs.activityRef.where('studyProgramId', isEqualTo: studyProgramId).get();
-        }
+      } else if (targetClassId.isNotEmpty && targetClassId != 'preview') {
+        moduleSnapshot = await firestoreRefs.learningModuleRef.where('studyProgramId', isEqualTo: studyProgramId).where('assignedClassIds', arrayContains: targetClassId).get();
+        unitSnapshot = await firestoreRefs.learningUnitRef.where('studyProgramId', isEqualTo: studyProgramId).where('assignedClassIds', arrayContains: targetClassId).get();
+        activitySnapshot = await firestoreRefs.activityRef.where('studyProgramId', isEqualTo: studyProgramId).where('assignedClassIds', arrayContains: targetClassId).get();
+      } else {
+        moduleSnapshot = await firestoreRefs.learningModuleRef.where('studyProgramId', isEqualTo: studyProgramId).get();
+        unitSnapshot = await firestoreRefs.learningUnitRef.where('studyProgramId', isEqualTo: studyProgramId).get();
+        activitySnapshot = await firestoreRefs.activityRef.where('studyProgramId', isEqualTo: studyProgramId).get();
       }
 
-      final List<CurriculumEntity> modules = moduleSnapshot.docs.map((doc) {
-        final module = Module.fromFirestore(doc);
-        return ModuleEntity(
-          id: module.id.isNotEmpty ? module.id : doc.id,
-          title: module.title.isNotEmpty ? module.title : AppHelper.translate('untitled'),
-          briefDescription: module.briefDescription,
-          order: module.order,
-          data: module.id.isNotEmpty ? module : module.copyWith(id: doc.id),
-        );
-      }).toList();
+      // Strictly filter out any Module, LearningUnit, or Activity whose assignedClassIds is empty or not assigned
+      final List<CurriculumEntity> modules = moduleSnapshot.docs
+          .map((doc) {
+            final module = Module.fromFirestore(doc);
+            final normalized = module.id.isNotEmpty ? module : module.copyWith(id: doc.id);
+            return normalized;
+          })
+          .where((module) => isEntityAssignedToClass(module.assignedClassIds))
+          .map((module) {
+            return ModuleEntity(
+              id: module.id,
+              title: module.title.isNotEmpty ? module.title : AppHelper.translate('untitled'),
+              briefDescription: module.briefDescription,
+              order: module.order,
+              data: module,
+            );
+          })
+          .toList();
 
-      final List<CurriculumEntity> units = unitSnapshot.docs.map((doc) {
-        final unit = LearningUnit.fromFirestore(doc);
-        return LearningUnitEntity(
-          id: unit.id.isNotEmpty ? unit.id : doc.id,
-          title: unit.title.isNotEmpty ? unit.title : AppHelper.translate('untitled'),
-          briefDescription: unit.briefDescription,
-          order: unit.order,
-          moduleId: unit.moduleId ?? '',
-          data: unit.id.isNotEmpty ? unit : unit.copyWith(id: doc.id),
-        );
-      }).toList();
+      final List<CurriculumEntity> units = unitSnapshot.docs
+          .map((doc) {
+            final unit = LearningUnit.fromFirestore(doc);
+            final normalized = unit.id.isNotEmpty ? unit : unit.copyWith(id: doc.id);
+            return normalized;
+          })
+          .where((unit) => isEntityAssignedToClass(unit.assignedClassIds))
+          .map((unit) {
+            return LearningUnitEntity(
+              id: unit.id,
+              title: unit.title.isNotEmpty ? unit.title : AppHelper.translate('untitled'),
+              briefDescription: unit.briefDescription,
+              order: unit.order,
+              moduleId: unit.moduleId ?? '',
+              data: unit,
+            );
+          })
+          .toList();
 
-      final List<CurriculumEntity> activities = activitySnapshot.docs.map((doc) {
-        final activity = Activity.fromFirebase(doc);
-        return ActivityEntity(
-          id: activity.id.isNotEmpty ? activity.id : doc.id,
-          title: activity.title.isNotEmpty ? activity.title : AppHelper.translate('untitled_activity'),
-          briefDescription: activity.briefDescription,
-          order: activity.order,
-          moduleId: activity.moduleId ?? '',
-          unitId: activity.unitId ?? '',
-          data: activity.id.isNotEmpty ? activity : activity.copyWith(id: doc.id),
-        );
-      }).toList();
+      final List<CurriculumEntity> activities = activitySnapshot.docs
+          .map((doc) {
+            final activity = Activity.fromFirebase(doc);
+            final normalized = activity.id.isNotEmpty ? activity : activity.copyWith(id: doc.id);
+            return normalized;
+          })
+          .where((activity) => isEntityAssignedToClass(activity.assignedClassIds))
+          .map((activity) {
+            return ActivityEntity(
+              id: activity.id,
+              title: activity.title.isNotEmpty ? activity.title : AppHelper.translate('untitled_activity'),
+              briefDescription: activity.briefDescription,
+              order: activity.order,
+              moduleId: activity.moduleId ?? '',
+              unitId: activity.unitId ?? '',
+              data: activity,
+            );
+          })
+          .toList();
 
       buildHierarchy(modules, units, activities);
     } catch (e) {
@@ -521,7 +683,9 @@ class StudyProgramDetailController extends GetxController {
 
     if (doc.exists) {
       final relation = StudentStudyProgramRelation.fromFirestore(doc);
-      final learnedIds = relation.activityProgress.where((p) => p.isLearned).map((p) => p.activityId).toList();
+      // Filter learnedActivityIds to only count activities that actually exist in the assigned hierarchy
+      final validIds = _getAllActivityIds().toSet();
+      final learnedIds = relation.activityProgress.where((p) => p.isLearned && (validIds.isEmpty || validIds.contains(p.activityId))).map((p) => p.activityId).toList();
       learnedActivityIds.assignAll(learnedIds);
     }
   }
@@ -608,7 +772,9 @@ class StudyProgramDetailController extends GetxController {
 
     final unassignedUnits = <CurriculumEntity>[];
     final unassignedActivities = <CurriculumEntity>[];
+    final validUnits = <CurriculumEntity>[];
 
+    // 1. Attach assigned units ONLY if their parent module is also assigned (or if the unit has no parent module)
     for (var unit in units) {
       final moduleId = (unit as LearningUnitEntity).moduleId;
       if (moduleId.isNotEmpty) {
@@ -616,36 +782,35 @@ class StudyProgramDetailController extends GetxController {
         if (module != null) {
           unit.parent = module;
           module.children.add(unit);
-        } else {
-          unassignedUnits.add(unit);
+          validUnits.add(unit);
         }
+        // If moduleId is non-empty but parent module is NOT assigned, do NOT leak unit into unassignedUnits!
       } else {
         unassignedUnits.add(unit);
+        validUnits.add(unit);
       }
     }
 
+    // 2. Attach assigned activities ONLY if their parent unit/module is also assigned (or if root-level activity)
     for (var activity in activities) {
       final unitId = (activity as ActivityEntity).unitId;
       final moduleId = activity.moduleId;
-      bool assigned = false;
 
       if (unitId.isNotEmpty) {
-        final unit = units.firstWhereOrNull((u) => u.id == unitId);
+        final unit = validUnits.firstWhereOrNull((u) => u.id == unitId);
         if (unit != null) {
           activity.parent = unit;
           unit.children.add(activity);
-          assigned = true;
         }
-      }
-      if (!assigned && moduleId.isNotEmpty) {
+        // If unitId is non-empty but parent unit is NOT assigned, do NOT leak activity into module or unassignedActivities!
+      } else if (moduleId.isNotEmpty) {
         final module = modules.firstWhereOrNull((m) => m.id == moduleId);
         if (module != null) {
           activity.parent = module;
           module.children.add(activity);
-          assigned = true;
         }
-      }
-      if (!assigned) {
+        // If moduleId is non-empty but parent module is NOT assigned, do NOT leak activity into unassignedActivities!
+      } else {
         unassignedActivities.add(activity);
       }
     }
@@ -691,6 +856,8 @@ class StudyProgramDetailController extends GetxController {
 
   double get ownProgress {
     if (user.value?.role != 'student') return averageClassProgress.value;
-    return learnedActivityIds.length / (totalActivities > 0 ? totalActivities : 1);
+    final total = totalActivities;
+    if (total <= 0) return 0.0;
+    return (completedActivitiesCount / total).clamp(0.0, 1.0);
   }
 }

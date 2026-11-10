@@ -1010,6 +1010,7 @@ class _OnlineExamEventViewScreenState extends State<OnlineExamEventViewScreen> w
         builder: (context, constraints) {
           final isSmall = constraints.maxWidth < 600;
           return GridView.count(
+            padding: EdgeInsets.zero,
             crossAxisCount: isSmall ? 2 : 4,
             crossAxisSpacing: 8,
             mainAxisSpacing: 8,
@@ -2769,6 +2770,7 @@ class _OnlineExamEventViewScreenState extends State<OnlineExamEventViewScreen> w
 
         return GridView.builder(
           shrinkWrap: true,
+          padding: EdgeInsets.zero,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: items.length,
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(

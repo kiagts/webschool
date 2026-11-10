@@ -217,10 +217,30 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
   ActivityStatusUI _getActivityStatus(CurriculumEntity node) {
     final effClassId = controller.effectiveClassroomId;
     final Activity act = node.data as Activity;
+    final bool isStudent = controller.user.value?.role == 'student';
+
     ClassActivitySettings? settings;
     if (effClassId.isNotEmpty && effClassId != 'preview') {
       settings = act.settingsByClass[effClassId];
     }
+
+    if (settings?.isLocked ?? false) {
+      return ActivityStatusUI.locked;
+    }
+
+    if (isStudent) {
+      if (controller.isActivityCompleted(node)) {
+        return ActivityStatusUI.finished;
+      }
+      if (controller.isActivityMissing(node)) {
+        return ActivityStatusUI.missing;
+      }
+      if (settings?.status == 'onProgress') {
+        return ActivityStatusUI.classOpen;
+      }
+      return ActivityStatusUI.upcoming;
+    }
+
     if (settings == null) {
       if (controller.isActivityFinishedForClass(act)) {
         return ActivityStatusUI.finished;
@@ -228,18 +248,343 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
       if (controller.isPreviewMode) return ActivityStatusUI.classOpen;
       settings = ClassActivitySettings();
     }
-    if (settings.isLocked) return ActivityStatusUI.locked;
     if (settings.status == 'finished') return ActivityStatusUI.finished;
     if (settings.status == 'onProgress') return ActivityStatusUI.classOpen;
     return ActivityStatusUI.upcoming;
   }
 
   bool _isActivityCompletedForCurrentUser(CurriculumEntity actNode) {
+    return controller.isActivityCompleted(actNode);
+  }
+
+  bool _isActivityMissingForCurrentUser(CurriculumEntity actNode) {
+    return controller.isActivityMissing(actNode);
+  }
+
+  void _showActivityStatusExplanationDialog(
+      BuildContext context,
+      CurriculumEntity actNode,
+      ) {
+    final status = _getActivityStatus(actNode);
     final isStudent = controller.user.value?.role == 'student';
-    if (isStudent) {
-      return controller.learnedActivityIds.contains(actNode.id);
+    final isLearned = _isActivityCompletedForCurrentUser(actNode);
+    final isMissing = _isActivityMissingForCurrentUser(actNode);
+    final isLockedForStudent = status == ActivityStatusUI.locked && isStudent;
+    final meta = _getActivityTypeConfig(actNode.data.type);
+
+    late final Color statusColor;
+    late final IconData statusIcon;
+    late final String statusBadgeText;
+    late final String dialogTitle;
+    late final String dialogDesc;
+
+    if (isLockedForStudent || status == ActivityStatusUI.locked) {
+      statusColor = Colors.grey;
+      statusIcon = Remix.lock_2_fill;
+      statusBadgeText = AppHelper.translate('locked');
+      dialogTitle = AppHelper.translate('status_locked_title');
+      dialogDesc = AppHelper.translate('status_locked_desc');
+    } else if (isLearned) {
+      statusColor = _emeraldSoft;
+      statusIcon = Remix.checkbox_circle_fill;
+      statusBadgeText = isStudent
+          ? AppHelper.translate('completed')
+          : AppHelper.translate('class_finished');
+      dialogTitle = isStudent
+          ? AppHelper.translate('status_completed_title')
+          : AppHelper.translate('status_class_finished_title');
+      dialogDesc = isStudent
+          ? AppHelper.translate('status_completed_desc')
+          : AppHelper.translate('status_class_finished_desc');
+    } else if (isMissing) {
+      statusColor = _roseSoft;
+      statusIcon = Remix.error_warning_fill;
+      statusBadgeText = AppHelper.translate('missing');
+      dialogTitle = AppHelper.translate('status_missing_title');
+      dialogDesc = AppHelper.translate('status_missing_desc');
+    } else if (status == ActivityStatusUI.classOpen) {
+      statusColor = _primarySoft;
+      statusIcon = Remix.play_circle_fill;
+      statusBadgeText = AppHelper.translate('open');
+      dialogTitle = AppHelper.translate('status_open_title');
+      dialogDesc = AppHelper.translate('status_open_desc');
+    } else {
+      statusColor = _primarySoft;
+      statusIcon = Remix.time_line;
+      statusBadgeText = AppHelper.translate('ready_to_learn');
+      dialogTitle = AppHelper.translate('status_upcoming_title');
+      dialogDesc = AppHelper.translate('status_upcoming_desc');
     }
-    return controller.isActivityFinishedForClass(actNode.data as Activity);
+
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return Dialog(
+          backgroundColor: _cardBg,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: statusColor.withOpacity(0.35), width: 1.2),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 380),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: statusColor.withOpacity(0.14),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: statusColor.withOpacity(0.35),
+                          ),
+                        ),
+                        child: Icon(statusIcon, color: statusColor, size: 22),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: statusColor.withOpacity(0.14),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                statusBadgeText.toUpperCase(),
+                                style: TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w700,
+                                  color: statusColor,
+                                  letterSpacing: 0.4,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              dialogTitle,
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w700,
+                                color: _textMain,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _scaffoldBg.withOpacity(0.7),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: _borderColor),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 24,
+                          height: 24,
+                          padding: const EdgeInsets.all(5),
+                          decoration: BoxDecoration(
+                            color: (meta['color'] as Color).withOpacity(0.14),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: SvgPicture.asset(
+                            'assets/images/vector/${meta['icon']}',
+                            colorFilter: ColorFilter.mode(
+                              meta['color'] as Color,
+                              BlendMode.srcIn,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            actNode.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: isLearned ? FontWeight.w400 : FontWeight.w700,
+                              color: _textMain,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    dialogDesc,
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.45,
+                      color: _textSub,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        child: Text(
+                          AppHelper.translate('got_it_close'),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: _textSub,
+                          ),
+                        ),
+                      ),
+                      if (!isLockedForStudent) ...[
+                        const SizedBox(width: 8),
+                        ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.of(ctx).pop();
+                            _launchActivity(actNode);
+                          },
+                          icon: Icon(
+                            isLearned ? Remix.eye_line : Remix.play_fill,
+                            size: 14,
+                            color: Colors.white,
+                          ),
+                          label: Text(
+                            isLearned
+                                ? AppHelper.translate('review')
+                                : AppHelper.translate('open'),
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: statusColor,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// Renders a clickable status indicator:
+  /// - On mobile (`!isDesktop`), renders ICON ONLY (no text label) so cards & lists stay clean.
+  /// - When tapped, opens `_showActivityStatusExplanationDialog` explaining the status.
+  Widget _buildClickableStatusBadge(
+      CurriculumEntity actNode, {
+        required bool isDesktop,
+        double iconSize = 15,
+      }) {
+    final status = _getActivityStatus(actNode);
+    final isStudent = controller.user.value?.role == 'student';
+    final isLearned = _isActivityCompletedForCurrentUser(actNode);
+    final isMissing = _isActivityMissingForCurrentUser(actNode);
+    final isLockedForStudent = status == ActivityStatusUI.locked && isStudent;
+
+    late final Color statusColor;
+    late final IconData statusIcon;
+    late final String statusLabel;
+
+    if (isLockedForStudent || status == ActivityStatusUI.locked) {
+      statusColor = Colors.grey;
+      statusIcon = Remix.lock_2_fill;
+      statusLabel = AppHelper.translate('locked');
+    } else if (isLearned) {
+      statusColor = _emeraldSoft;
+      statusIcon = Remix.checkbox_circle_fill;
+      statusLabel = isStudent
+          ? AppHelper.translate('completed')
+          : AppHelper.translate('class_finished');
+    } else if (isMissing) {
+      statusColor = _roseSoft;
+      statusIcon = Remix.error_warning_fill;
+      statusLabel = AppHelper.translate('missing');
+    } else if (status == ActivityStatusUI.classOpen) {
+      statusColor = _primarySoft;
+      statusIcon = Remix.play_circle_fill;
+      statusLabel = AppHelper.translate('open');
+    } else {
+      statusColor = _textSub;
+      statusIcon = Remix.time_line;
+      statusLabel = AppHelper.translate('ready_to_learn');
+    }
+
+    return Tooltip(
+      message: AppHelper.translate('tap_status_icon_for_info'),
+      child: InkWell(
+        onTap: () => _showActivityStatusExplanationDialog(context, actNode),
+        borderRadius: BorderRadius.circular(9),
+        child: Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: isDesktop ? 8 : 6.5,
+            vertical: isDesktop ? 4 : 6.5,
+          ),
+          decoration: BoxDecoration(
+            color: statusColor.withOpacity(_isDark ? 0.18 : 0.12),
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(
+              color: statusColor.withOpacity(0.38),
+              width: 0.9,
+            ),
+          ),
+          child: isDesktop
+              ? Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(statusIcon, size: iconSize - 1, color: statusColor),
+              const SizedBox(width: 4),
+              Text(
+                statusLabel,
+                style: TextStyle(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w600,
+                  color: statusColor,
+                ),
+              ),
+            ],
+          )
+              : Icon(
+            statusIcon,
+            size: iconSize,
+            color: statusColor,
+          ),
+        ),
+      ),
+    );
   }
 
   // --- DIRECT EDIT TO FORM FOR AUTHOR TEACHER OR ADMIN ---
@@ -430,8 +775,8 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
 
     context
         .push(
-          '${AppUrl.classroom}/${widget.classroomId}/study-program/${widget.studyProgramId}?activity=${node.id}',
-        )
+      '${AppUrl.classroom}/${widget.classroomId}/study-program/${widget.studyProgramId}?activity=${node.id}',
+    )
         .then((_) => controller.loadStudentProgress());
   }
 
@@ -444,111 +789,111 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
       backgroundColor: _scaffoldBg,
       appBar: _buildCompactAppBar(),
       body: Obx(
-        () => controller.firstLoading.value
+            () => controller.firstLoading.value
             ? const Center(child: LoadingAnimationWidget())
             : controller.authorizedAccess.value == false
             ? const UnauthorizedWidget()
             : Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1020),
-                  child: Container(
-                    height: double.infinity,
-                    margin: EdgeInsets.symmetric(
-                      horizontal: isDesktop ? 24 : 0,
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1020),
+            child: Container(
+              height: double.infinity,
+              margin: EdgeInsets.symmetric(
+                horizontal: isDesktop ? 24 : 0,
+              ),
+              decoration: BoxDecoration(
+                color: _cardBg,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(24),
+                ),
+                boxShadow: [
+                  if (isDesktop && !_isDark)
+                    BoxShadow(
+                      color: _primarySoft.withOpacity(0.08),
+                      blurRadius: 32,
+                      spreadRadius: -5,
+                      offset: const Offset(0, 8),
                     ),
-                    decoration: BoxDecoration(
-                      color: _cardBg,
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(24),
-                      ),
-                      boxShadow: [
-                        if (isDesktop && !_isDark)
-                          BoxShadow(
-                            color: _primarySoft.withOpacity(0.08),
-                            blurRadius: 32,
-                            spreadRadius: -5,
-                            offset: const Offset(0, 8),
-                          ),
-                      ],
-                      border: Border.all(color: _borderColor, width: 1),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(24),
-                      ),
-                      child: CustomScrollView(
-                        physics: const BouncingScrollPhysics(),
-                        slivers: [
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: EdgeInsets.fromLTRB(
-                                hPadding,
-                                16,
-                                hPadding,
-                                12,
+                ],
+                border: Border.all(color: _borderColor, width: 1),
+              ),
+              child: ClipRRect(
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(24),
+                ),
+                child: CustomScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          hPadding,
+                          16,
+                          hPadding,
+                          12,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _buildHeaderInfo(),
+                            if (controller.show3DHeroCanvas.value && controller.chapterNodes.isNotEmpty) ...[
+                              const SizedBox(height: 12),
+                              _buildCompact3DProgressBanner(
+                                isDesktop,
                               ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  _buildHeaderInfo(),
-                                  if (controller.show3DHeroCanvas.value && controller.chapterNodes.isNotEmpty) ...[
-                                    const SizedBox(height: 12),
-                                    _buildCompact3DProgressBanner(
-                                      isDesktop,
-                                    ),
-                                  ],
-                                  _buildOneClickNextActivityBanner(),
-                                ],
-                              ),
-                            ),
-                          ),
-                          SliverPersistentHeader(
-                            pinned: true,
-                            delegate: _SliverAppBarDelegate(
-                              TabBar(
-                                controller: _tabController,
-                                labelColor: _primarySoft,
-                                unselectedLabelColor: _textSub,
-                                indicatorColor: _primarySoft,
-                                indicatorSize: TabBarIndicatorSize.label,
-                                dividerColor: _borderColor,
-                                labelStyle: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                                unselectedLabelStyle: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                                tabs: [
-                                  Tab(
-                                    text: AppHelper.translate('overview').toTitleCase(),
-                                  ),
-                                  Tab(
-                                    text: AppHelper.translate('curriculum').toTitleCase(),
-                                  ),
-                                  Tab(
-                                    text: AppHelper.translate('statistics').toTitleCase(),
-                                  ),
-                                ],
-                              ),
-                              _cardBg,
-                            ),
-                          ),
-                          SliverPadding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: hPadding,
-                              vertical: 16,
-                            ),
-                            sliver: _buildCurrentTabSliver(),
-                          ),
-                        ],
+                            ],
+                            _buildOneClickNextActivityBanner(),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
+                    SliverPersistentHeader(
+                      pinned: true,
+                      delegate: _SliverAppBarDelegate(
+                        TabBar(
+                          controller: _tabController,
+                          labelColor: _primarySoft,
+                          unselectedLabelColor: _textSub,
+                          indicatorColor: _primarySoft,
+                          indicatorSize: TabBarIndicatorSize.label,
+                          dividerColor: _borderColor,
+                          labelStyle: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          unselectedLabelStyle: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                          ),
+                          tabs: [
+                            Tab(
+                              text: AppHelper.translate('overview').toTitleCase(),
+                            ),
+                            Tab(
+                              text: AppHelper.translate('curriculum').toTitleCase(),
+                            ),
+                            Tab(
+                              text: AppHelper.translate('statistics').toTitleCase(),
+                            ),
+                          ],
+                        ),
+                        _cardBg,
+                      ),
+                    ),
+                    SliverPadding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: hPadding,
+                        vertical: 16,
+                      ),
+                      sliver: _buildCurrentTabSliver(),
+                    ),
+                  ],
                 ),
               ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -604,7 +949,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
           );
         }),
         Obx(
-          () => IconButton(
+              () => IconButton(
             tooltip: AppHelper.translate('toggle_3d_view'),
             onPressed: () => controller.show3DHeroCanvas.value = !controller.show3DHeroCanvas.value,
             icon: Icon(
@@ -751,13 +1096,13 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
             end: Alignment.bottomRight,
             colors: _isDark
                 ? [
-                    const Color(0xFF131926),
-                    const Color(0xFF1A2336),
-                  ]
+              const Color(0xFF131926),
+              const Color(0xFF1A2336),
+            ]
                 : [
-                    _primarySoft.withOpacity(0.06),
-                    const Color(0xFF10B981).withOpacity(0.04),
-                  ],
+              _primarySoft.withOpacity(0.06),
+              const Color(0xFF10B981).withOpacity(0.04),
+            ],
           ),
           border: Border.all(
             color: _primarySoft.withOpacity(_isDark ? 0.28 : 0.18),
@@ -803,7 +1148,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                       center: Text(
                         '${((overallProgress.isNaN ? 0 : overallProgress) * 100).toInt()}%',
                         style: TextStyle(
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           fontSize: 11.5,
                           color: _textMain,
                         ),
@@ -824,13 +1169,13 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                               isStudent
                                   ? AppHelper.translate('your_progress').toUpperCase()
                                   : AppHelper.translate(
-                                      'class_average_completion',
-                                    ).toUpperCase(),
+                                'class_average_completion',
+                              ).toUpperCase(),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 9,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                                 letterSpacing: 0.6,
                                 color: _primarySoft,
                               ),
@@ -842,7 +1187,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                                   : '${controller.finishedClassActivitiesCount} / ${controller.totalActivities} ${AppHelper.translate('class_finished')} • ${chapters.length} ${AppHelper.translate('chapters_bab')}',
                               style: TextStyle(
                                 fontSize: 13,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                                 color: _textMain,
                               ),
                               maxLines: 1,
@@ -878,6 +1223,11 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
     if (nextAct == null) return const SizedBox.shrink();
 
     final meta = _getActivityTypeConfig(nextAct.data.type);
+    final isMissing = _isActivityMissingForCurrentUser(nextAct);
+    final isDone = _isActivityCompletedForCurrentUser(nextAct);
+    final Color bannerColor = isMissing
+        ? _roseSoft
+        : (isDone ? _emeraldSoft : _primarySoft);
 
     return Padding(
       padding: const EdgeInsets.only(top: 10),
@@ -887,22 +1237,27 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           decoration: BoxDecoration(
-            color: _primarySoft.withOpacity(_isDark ? 0.12 : 0.06),
+            color: bannerColor.withOpacity(_isDark ? 0.14 : 0.07),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: _primarySoft.withOpacity(0.22)),
+            border: Border.all(color: bannerColor.withOpacity(0.32)),
           ),
           child: Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(7),
-                decoration: BoxDecoration(
-                  color: _primarySoft,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(
-                  Remix.play_fill,
-                  color: Colors.white,
-                  size: 13,
+              GestureDetector(
+                onTap: () => _showActivityStatusExplanationDialog(context, nextAct),
+                child: Container(
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    color: bannerColor,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(
+                    isMissing
+                        ? Remix.alarm_warning_fill
+                        : (isDone ? Remix.checkbox_circle_fill : Remix.play_fill),
+                    color: Colors.white,
+                    size: 13,
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
@@ -911,18 +1266,20 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${AppHelper.translate('up_next').toUpperCase()} • ${meta['label']}',
+                      isMissing
+                          ? '${AppHelper.translate("missing").toUpperCase()} • ${meta["label"]}'
+                          : '${AppHelper.translate("up_next").toUpperCase()} • ${meta["label"]}',
                       style: TextStyle(
                         fontSize: 9,
-                        fontWeight: FontWeight.w800,
-                        color: _primarySoft,
+                        fontWeight: FontWeight.w700,
+                        color: bannerColor,
                       ),
                     ),
                     Text(
                       nextAct.title,
                       style: TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: isDone ? FontWeight.w400 : FontWeight.w700,
                         color: _textMain,
                       ),
                       maxLines: 1,
@@ -935,14 +1292,17 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  color: _primarySoft,
+                  color: bannerColor,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Text(
-                  AppHelper.translate('start').toUpperCase(),
+                  (isMissing
+                      ? AppHelper.translate('open')
+                      : AppHelper.translate('start'))
+                      .toUpperCase(),
                   style: const TextStyle(
                     fontSize: 9.5,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: Colors.white,
                   ),
                 ),
@@ -1277,6 +1637,8 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildStudentMissingNotification(),
+            _buildCurriculumStatusFilterStrip(),
+            const SizedBox(height: 10),
 
             // Top Chapter Pills + View Switcher
             Row(
@@ -1292,8 +1654,11 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                         final idx = entry.key;
                         final chap = entry.value;
                         final isSelected = idx == activeIdx;
-                        final chapProg = controller.getChapterProgress(chap);
-                        final isDone = chapProg >= 1.0;
+                        final chapActs = controller.getActivitiesForNode(chap);
+                        final doneInChap = controller.getNodeCompletedCount(chap);
+                        final missingInChap = controller.getNodeMissingCount(chap);
+                        final isDone = chapActs.isNotEmpty && doneInChap >= chapActs.length;
+                        final hasMissing = missingInChap > 0;
 
                         return Padding(
                           key: GlobalObjectKey(
@@ -1313,29 +1678,77 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                                 vertical: 6,
                               ),
                               decoration: BoxDecoration(
-                                color: isSelected ? _primarySoft : _scaffoldBg.withOpacity(0.75),
+                                color: isSelected
+                                    ? (hasMissing ? _roseSoft : (isDone ? _emeraldSoft : _primarySoft))
+                                    : (hasMissing
+                                    ? _roseSoft.withOpacity(_isDark ? 0.14 : 0.08)
+                                    : (isDone
+                                    ? _emeraldSoft.withOpacity(_isDark ? 0.14 : 0.08)
+                                    : _scaffoldBg.withOpacity(0.75))),
                                 borderRadius: BorderRadius.circular(18),
                                 border: Border.all(
-                                  color: isSelected ? _primarySoft : (isDone ? _emeraldSoft.withOpacity(0.35) : _borderColor),
+                                  color: isSelected
+                                      ? (hasMissing ? _roseSoft : (isDone ? _emeraldSoft : _primarySoft))
+                                      : (hasMissing
+                                      ? _roseSoft.withOpacity(0.55)
+                                      : (isDone
+                                      ? _emeraldSoft.withOpacity(0.45)
+                                      : _borderColor)),
                                 ),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
-                                    isDone ? Remix.checkbox_circle_fill : Remix.stack_line,
+                                    hasMissing
+                                        ? Remix.error_warning_fill
+                                        : (isDone ? Remix.checkbox_circle_fill : Remix.stack_line),
                                     size: 12,
-                                    color: isSelected ? Colors.white : (isDone ? _emeraldSoft : _primarySoft),
+                                    color: isSelected
+                                        ? Colors.white
+                                        : (hasMissing
+                                        ? _roseSoft
+                                        : (isDone ? _emeraldSoft : _primarySoft)),
                                   ),
                                   const SizedBox(width: 5),
                                   Text(
                                     '${AppHelper.translate('chapter_bab')} ${idx + 1}',
                                     style: TextStyle(
                                       fontSize: 11,
-                                      fontWeight: FontWeight.w700,
+                                      fontWeight: isDone ? FontWeight.w400 : FontWeight.w700,
                                       color: isSelected ? Colors.white : _textMain,
                                     ),
                                   ),
+                                  if (chapActs.isNotEmpty) ...[
+                                    const SizedBox(width: 5),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                      decoration: BoxDecoration(
+                                        color: isSelected
+                                            ? Colors.white.withOpacity(0.22)
+                                            : (hasMissing
+                                            ? _roseSoft.withOpacity(0.16)
+                                            : (isDone
+                                            ? _emeraldSoft.withOpacity(0.16)
+                                            : _textSub.withOpacity(0.10))),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        hasMissing
+                                            ? '$missingInChap'
+                                            : '$doneInChap/${chapActs.length}',
+                                        style: TextStyle(
+                                          fontSize: 9,
+                                          fontWeight: isDone ? FontWeight.w500 : FontWeight.w700,
+                                          color: isSelected
+                                              ? Colors.white
+                                              : (hasMissing
+                                              ? _roseSoft
+                                              : (isDone ? _emeraldSoft : _textSub)),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),
@@ -1398,12 +1811,136 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                     statusVisualHelper: _getStatusVisuals,
                     onActivityTap: _launchActivity,
                     onStatusTap: (node) => _showAdminInsights(context, node),
+                    onStatusInfoTap: (node) => _showActivityStatusExplanationDialog(context, node),
                     ancestorIsLast: const [],
                     isLast: isLastRoot,
                   );
                 },
               ),
             const SizedBox(height: 40),
+          ],
+        ),
+      );
+    });
+  }
+
+  Widget _buildCurriculumStatusFilterStrip() {
+    return Obx(() {
+      final isStudent = controller.user.value?.role == 'student';
+      final activeFilter = controller.activityStatusFilter.value;
+      final total = controller.totalActivities;
+      final completed = controller.completedActivitiesCount;
+      final missing = controller.missingActivitiesCount;
+      final todo = controller.todoActivitiesCount;
+
+      if (total == 0) return const SizedBox.shrink();
+
+      Widget buildFilterChip({
+        required String keyId,
+        required String label,
+        required int count,
+        required IconData icon,
+        required Color color,
+      }) {
+        final bool isSelected = activeFilter == keyId;
+        return Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: InkWell(
+            onTap: () => controller.setActivityStatusFilter(
+              isSelected && keyId != 'all' ? 'all' : keyId,
+            ),
+            borderRadius: BorderRadius.circular(10),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5.5),
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? color.withOpacity(_isDark ? 0.22 : 0.12)
+                    : _scaffoldBg.withOpacity(0.65),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: isSelected ? color : _borderColor,
+                  width: isSelected ? 1.2 : 0.8,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    icon,
+                    size: 12,
+                    color: isSelected ? color : color.withOpacity(0.85),
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                      color: isSelected ? color : _textMain,
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? color.withOpacity(0.20)
+                          : color.withOpacity(0.10),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      '$count',
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                        color: color,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }
+
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        child: Row(
+          children: [
+            buildFilterChip(
+              keyId: 'all',
+              label: AppHelper.translate('status_all'),
+              count: total,
+              icon: Remix.apps_2_line,
+              color: _primarySoft,
+            ),
+            buildFilterChip(
+              keyId: 'completed',
+              label: isStudent
+                  ? AppHelper.translate('completed')
+                  : AppHelper.translate('class_finished'),
+              count: completed,
+              icon: Remix.checkbox_circle_fill,
+              color: _emeraldSoft,
+            ),
+            if (isStudent)
+              buildFilterChip(
+                keyId: 'missing',
+                label: AppHelper.translate('missing'),
+                count: missing,
+                icon: Remix.error_warning_fill,
+                color: _roseSoft,
+              ),
+            buildFilterChip(
+              keyId: 'todo',
+              label: AppHelper.translate('ready_to_learn'),
+              count: todo,
+              icon: Remix.play_circle_line,
+              color: const Color(0xFF0EA5E9),
+            ),
           ],
         ),
       );
@@ -1441,9 +1978,9 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
   // 3D TIERED & ROTATED CHAPTER CARD-STACK SWIPER (ZERO MOBILE OVERFLOW)
   // =====================================================================
   Widget _buildChapterCardStackSwiper(
-    List<CurriculumEntity> chapters,
-    int activeIdx,
-  ) {
+      List<CurriculumEntity> chapters,
+      int activeIdx,
+      ) {
     final bool isDesktop = ResponsiveBuilder.isDesktop(context);
     final total = chapters.length;
     final dragProgress = (_chapterDragOffset.abs() / 220.0).clamp(0.0, 1.0);
@@ -1470,9 +2007,9 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                     InkWell(
                       onTap: total > 1
                           ? () {
-                              setState(() => _extraBookPagePhase += 0.35);
-                              controller.prevChapter();
-                            }
+                        setState(() => _extraBookPagePhase += 0.35);
+                        controller.prevChapter();
+                      }
                           : null,
                       borderRadius: BorderRadius.circular(10),
                       child: Container(
@@ -1528,7 +2065,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                             '${activeIdx + 1}/$total',
                             style: TextStyle(
                               fontSize: 10,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: _primarySoft,
                             ),
                           ),
@@ -1539,9 +2076,9 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                     InkWell(
                       onTap: total > 1
                           ? () {
-                              setState(() => _extraBookPagePhase += 0.35);
-                              controller.nextChapter();
-                            }
+                        setState(() => _extraBookPagePhase += 0.35);
+                        controller.nextChapter();
+                      }
                           : null,
                       borderRadius: BorderRadius.circular(10),
                       child: Container(
@@ -1618,7 +2155,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                         isActCards ? AppHelper.translate('list_view') : AppHelper.translate('swipe_cards'),
                         style: TextStyle(
                           fontSize: 10,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           color: _primarySoft,
                         ),
                       ),
@@ -1724,9 +2261,9 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                 child: GestureDetector(
                   onTap: total > 1
                       ? () {
-                          setState(() => _extraBookPagePhase += 0.35);
-                          controller.nextChapter();
-                        }
+                    setState(() => _extraBookPagePhase += 0.35);
+                    controller.nextChapter();
+                  }
                       : null,
                   child: Transform.rotate(
                     angle: -0.024 * (1.0 - dragProgress),
@@ -1787,7 +2324,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                                     total > 1 ? '${AppHelper.translate("next_chapter").toUpperCase()} • ${nextChapIdx + 1}/$total' : '${AppHelper.translate("chapter_bab").toUpperCase()} 1/1',
                                     style: TextStyle(
                                       fontSize: 8.5,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w700,
                                       color: _primarySoft,
                                     ),
                                   ),
@@ -1882,27 +2419,38 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
   }
 
   Widget _buildChapterDeckCard(
-    CurriculumEntity chapter,
-    int chapterIdx,
-    bool isDesktop, {
-    required bool isFront,
-  }) {
+      CurriculumEntity chapter,
+      int chapterIdx,
+      bool isDesktop, {
+        required bool isFront,
+      }) {
     return Obx(() {
       final chapProg = controller.getChapterProgress(chapter);
+      final allChapActs = controller.getActivitiesForNode(chapter);
+      final doneInChap = controller.getNodeCompletedCount(chapter);
+      final missingInChap = controller.getNodeMissingCount(chapter);
+      final activeStatusFilter = controller.activityStatusFilter.value;
+
       final units = chapter.children.where((c) => c.type == CurriculumEntityType.learningUnit).toList();
       final directActs = chapter.children.where((c) => c.type == CurriculumEntityType.activity).toList();
 
       final selectedUnitTab = controller.getSelectedUnitIndex(chapter.id);
 
-      List<CurriculumEntity> displayedActivities = [];
+      List<CurriculumEntity> rawActivities = [];
       if (units.isEmpty) {
-        displayedActivities = directActs;
+        rawActivities = directActs;
       } else if (selectedUnitTab == 0 || selectedUnitTab > units.length) {
-        displayedActivities = controller.getActivitiesForNode(chapter);
+        rawActivities = allChapActs;
       } else {
         final chosenUnit = units[selectedUnitTab - 1];
-        displayedActivities = chosenUnit.children.where((c) => c.type == CurriculumEntityType.activity).toList();
+        rawActivities = chosenUnit.children.where((c) => c.type == CurriculumEntityType.activity).toList();
       }
+
+      final List<CurriculumEntity> displayedActivities = activeStatusFilter == 'all'
+          ? rawActivities
+          : rawActivities
+          .where((a) => controller.matchesStatusFilter(a, activeStatusFilter))
+          .toList();
 
       final isActivityCardStack = controller.activityDisplayMode.value == 'cards';
 
@@ -1981,7 +2529,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                         '${AppHelper.translate('chapter_bab').toUpperCase()} ${chapterIdx + 1}',
                         style: const TextStyle(
                           fontSize: 10,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           color: Colors.white,
                           letterSpacing: 0.4,
                         ),
@@ -1998,7 +2546,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                         chapter.title,
                         style: TextStyle(
                           fontSize: 14.5,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           color: _textMain,
                         ),
                         maxLines: 1,
@@ -2041,6 +2589,56 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                     ),
                   ),
                 ],
+                if (missingInChap > 0) ...[
+                  const SizedBox(width: 6),
+                  InkWell(
+                    onTap: () {
+                      final firstMissing = allChapActs.firstWhereOrNull(
+                            (a) => _isActivityMissingForCurrentUser(a),
+                      );
+                      if (firstMissing != null) {
+                        _showActivityStatusExplanationDialog(context, firstMissing);
+                      }
+                    },
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: isDesktop ? 7.5 : 6,
+                        vertical: isDesktop ? 4 : 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _roseSoft.withOpacity(0.14),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: _roseSoft.withOpacity(0.45)),
+                      ),
+                      child: isDesktop
+                          ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Remix.error_warning_fill,
+                            size: 11,
+                            color: _roseSoft,
+                          ),
+                          const SizedBox(width: 3.5),
+                          Text(
+                            '$missingInChap ${AppHelper.translate("missing")}',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: _roseSoft,
+                            ),
+                          ),
+                        ],
+                      )
+                          : Icon(
+                        Remix.error_warning_fill,
+                        size: 13,
+                        color: _roseSoft,
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(width: 6),
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -2048,19 +2646,32 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: (chapProg >= 1.0 ? _emeraldSoft : _primarySoft).withOpacity(0.14),
+                    color: (chapProg >= 1.0 && allChapActs.isNotEmpty ? _emeraldSoft : _primarySoft).withOpacity(0.14),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: (chapProg >= 1.0 ? _emeraldSoft : _primarySoft).withOpacity(0.3),
+                      color: (chapProg >= 1.0 && allChapActs.isNotEmpty ? _emeraldSoft : _primarySoft).withOpacity(0.3),
                     ),
                   ),
-                  child: Text(
-                    '${(chapProg * 100).toInt()}%',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: chapProg >= 1.0 ? _emeraldSoft : _primarySoft,
-                    ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (chapProg >= 1.0 && allChapActs.isNotEmpty) ...[
+                        Icon(
+                          Remix.checkbox_circle_fill,
+                          size: 11,
+                          color: _emeraldSoft,
+                        ),
+                        const SizedBox(width: 3.5),
+                      ],
+                      Text(
+                        '${(chapProg * 100).toInt()}%',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: chapProg >= 1.0 && allChapActs.isNotEmpty ? FontWeight.w500 : FontWeight.w700,
+                          color: chapProg >= 1.0 && allChapActs.isNotEmpty ? _emeraldSoft : _primarySoft,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -2074,7 +2685,9 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                 minHeight: 4.5,
                 backgroundColor: _borderColor,
                 valueColor: AlwaysStoppedAnimation<Color>(
-                  chapProg >= 1.0 ? _emeraldSoft : _primarySoft,
+                  missingInChap > 0
+                      ? _roseSoft
+                      : (chapProg >= 1.0 ? _emeraldSoft : _primarySoft),
                 ),
               ),
             ),
@@ -2090,16 +2703,25 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                     _buildUnitSwapChip(
                       label: AppHelper.translate('all_units'),
                       isSelected: selectedUnitTab == 0,
+                      doneCount: doneInChap,
+                      totalCount: allChapActs.length,
+                      missingCount: missingInChap,
                       onTap: () => controller.setSelectedUnitIndex(chapter.id, 0),
                     ),
                     ...units.asMap().entries.map((uEntry) {
                       final uIdx = uEntry.key + 1;
                       final uNode = uEntry.value;
+                      final uActs = controller.getActivitiesForNode(uNode);
+                      final uDone = controller.getNodeCompletedCount(uNode);
+                      final uMissing = controller.getNodeMissingCount(uNode);
                       return Padding(
                         padding: const EdgeInsets.only(left: 6),
                         child: _buildUnitSwapChip(
                           label: uNode.title,
                           isSelected: selectedUnitTab == uIdx,
+                          doneCount: uDone,
+                          totalCount: uActs.length,
+                          missingCount: uMissing,
                           onTap: () => controller.setSelectedUnitIndex(chapter.id, uIdx),
                           onEdit: controller.isOwner ? () => _openEditEntity(uNode) : null,
                         ),
@@ -2116,45 +2738,71 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
             Expanded(
               child: displayedActivities.isEmpty
                   ? Center(
-                      child: Text(
-                        AppHelper.translate('no_activities_available'),
-                        style: TextStyle(fontSize: 12, color: _textSub),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      activeStatusFilter == 'missing'
+                          ? Remix.checkbox_circle_line
+                          : Remix.file_list_3_line,
+                      size: 28,
+                      color: activeStatusFilter == 'missing'
+                          ? _emeraldSoft
+                          : _textSub.withOpacity(0.45),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      AppHelper.translate('no_activities_available'),
+                      style: TextStyle(fontSize: 12, color: _textSub),
+                    ),
+                    if (activeStatusFilter != 'all') ...[
+                      const SizedBox(height: 8),
+                      TextButton.icon(
+                        onPressed: () => controller.setActivityStatusFilter('all'),
+                        icon: const Icon(Remix.refresh_line, size: 13),
+                        label: Text(
+                          AppHelper.translate('status_all'),
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                        ),
                       ),
-                    )
+                    ],
+                  ],
+                ),
+              )
                   : isActivityCardStack
                   ? _buildInnerActivityCardStackSwiper(
-                      chapter.id,
-                      displayedActivities,
-                    )
+                chapter.id,
+                displayedActivities,
+              )
                   : ListView.separated(
-                      physics: const BouncingScrollPhysics(),
-                      itemCount: displayedActivities.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 8),
-                      itemBuilder: (context, actIdx) {
-                        final actNode = displayedActivities[actIdx];
-                        return TweenAnimationBuilder<double>(
-                          key: ValueKey('anim_row_${actNode.id}'),
-                          tween: Tween<double>(begin: 0.0, end: 1.0),
-                          duration: Duration(
-                            milliseconds: 240 + (math.min(actIdx, 6) * 55),
-                          ),
-                          curve: Curves.easeOutCubic,
-                          builder: (context, val, child) {
-                            return Opacity(
-                              opacity: val,
-                              child: Transform.translate(
-                                offset: Offset(18 * (1.0 - val), 0),
-                                child: child,
-                              ),
-                            );
-                          },
-                          child: _buildStudentFriendlyActivityRow(
-                            actNode,
-                            index: actIdx + 1,
-                          ),
-                        );
-                      },
+                physics: const BouncingScrollPhysics(),
+                itemCount: displayedActivities.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                itemBuilder: (context, actIdx) {
+                  final actNode = displayedActivities[actIdx];
+                  return TweenAnimationBuilder<double>(
+                    key: ValueKey('anim_row_${actNode.id}'),
+                    tween: Tween<double>(begin: 0.0, end: 1.0),
+                    duration: Duration(
+                      milliseconds: 240 + (math.min(actIdx, 6) * 55),
                     ),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, val, child) {
+                      return Opacity(
+                        opacity: val,
+                        child: Transform.translate(
+                          offset: Offset(18 * (1.0 - val), 0),
+                          child: child,
+                        ),
+                      );
+                    },
+                    child: _buildStudentFriendlyActivityRow(
+                      actNode,
+                      index: actIdx + 1,
+                    ),
+                  );
+                },
+              ),
             ),
           ],
         ),
@@ -2166,9 +2814,9 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
   // INNER 3D TIERED & ROTATED ACTIVITY CARD-STACK + AUTO-SCROLLING TAB STRIP
   // =====================================================================
   Widget _buildInnerActivityCardStackSwiper(
-    String chapterId,
-    List<CurriculumEntity> activities,
-  ) {
+      String chapterId,
+      List<CurriculumEntity> activities,
+      ) {
     final total = activities.length;
     final activeActIdx = controller.getActiveActivityIndex(chapterId, total);
     final actDragProgress = (_activityDragOffset.abs() / 180.0).clamp(0.0, 1.0);
@@ -2211,8 +2859,14 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                       final item = activities[idx];
                       final isCurrent = idx == activeActIdx;
                       final m = _getActivityTypeConfig(item.data.type);
-                      final Color c = m['color'] as Color;
                       final isDone = _isActivityCompletedForCurrentUser(item);
+                      final isMissing = _isActivityMissingForCurrentUser(item);
+                      final isLocked = controller.isActivityLocked(item) && controller.user.value?.role == 'student';
+                      final Color c = isDone
+                          ? _emeraldSoft
+                          : (isMissing
+                          ? _roseSoft
+                          : (isLocked ? Colors.grey : (m['color'] as Color)));
 
                       return Padding(
                         key: GlobalObjectKey(
@@ -2233,20 +2887,32 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                               vertical: 5,
                             ),
                             decoration: BoxDecoration(
-                              color: isCurrent ? c.withOpacity(_isDark ? 0.22 : 0.14) : _scaffoldBg,
+                              color: isCurrent
+                                  ? c.withOpacity(_isDark ? 0.24 : 0.15)
+                                  : (isMissing
+                                  ? _roseSoft.withOpacity(_isDark ? 0.14 : 0.08)
+                                  : (isDone
+                                  ? _emeraldSoft.withOpacity(_isDark ? 0.14 : 0.08)
+                                  : _scaffoldBg)),
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
-                                color: isCurrent ? c.withOpacity(0.65) : (isDone ? _emeraldSoft.withOpacity(0.4) : _borderColor),
-                                width: isCurrent ? 1.3 : 1.0,
+                                color: isCurrent
+                                    ? c.withOpacity(0.75)
+                                    : (isMissing
+                                    ? _roseSoft.withOpacity(0.55)
+                                    : (isDone
+                                    ? _emeraldSoft.withOpacity(0.45)
+                                    : _borderColor)),
+                                width: isCurrent || isMissing ? 1.3 : 1.0,
                               ),
                               boxShadow: isCurrent
                                   ? [
-                                      BoxShadow(
-                                        color: c.withOpacity(0.22),
-                                        blurRadius: 8,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ]
+                                BoxShadow(
+                                  color: c.withOpacity(0.22),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ]
                                   : [],
                             ),
                             child: Row(
@@ -2258,22 +2924,34 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                                     size: 12,
                                     color: _emeraldSoft,
                                   )
-                                else
-                                  Container(
-                                    width: 6,
-                                    height: 6,
-                                    decoration: BoxDecoration(
-                                      color: isCurrent ? c : _textSub.withOpacity(0.4),
-                                      shape: BoxShape.circle,
+                                else if (isMissing)
+                                  Icon(
+                                    Remix.error_warning_fill,
+                                    size: 12,
+                                    color: _roseSoft,
+                                  )
+                                else if (isLocked)
+                                    const Icon(
+                                      Remix.lock_2_fill,
+                                      size: 11,
+                                      color: Colors.grey,
+                                    )
+                                  else
+                                    Container(
+                                      width: 6,
+                                      height: 6,
+                                      decoration: BoxDecoration(
+                                        color: isCurrent ? c : _textSub.withOpacity(0.4),
+                                        shape: BoxShape.circle,
+                                      ),
                                     ),
-                                  ),
                                 const SizedBox(width: 5),
                                 Text(
                                   (idx + 1).toString().padLeft(2, '0'),
                                   style: TextStyle(
                                     fontSize: 10,
-                                    fontWeight: FontWeight.w800,
-                                    color: isCurrent ? c : _textSub,
+                                    fontWeight: isDone ? FontWeight.w400 : FontWeight.w700,
+                                    color: isCurrent || isDone || isMissing ? c : _textSub,
                                   ),
                                 ),
                                 if (isCurrent) ...[
@@ -2286,7 +2964,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
                                         fontSize: 10,
-                                        fontWeight: FontWeight.w700,
+                                        fontWeight: isDone ? FontWeight.w400 : FontWeight.w700,
                                         color: _textMain,
                                       ),
                                     ),
@@ -2416,10 +3094,10 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                 child: GestureDetector(
                   onTap: total > 1
                       ? () => controller.setActiveActivityIndex(
-                          chapterId,
-                          activeActIdx + 1,
-                          total,
-                        )
+                    chapterId,
+                    activeActIdx + 1,
+                    total,
+                  )
                       : null,
                   child: Transform.rotate(
                     angle: 0.026 * (1.0 - actDragProgress),
@@ -2457,10 +3135,10 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                               borderRadius: BorderRadius.circular(5),
                             ),
                             child: Text(
-                              total > 1 ? '${AppHelper.translate("up_next").toUpperCase()} #${nextActIdx + 1}' : 'DECK #1',
+                              total > 1 ? '${AppHelper.translate("up_next").toUpperCase()} #${nextActIdx + 1}' : '${AppHelper.translate("activity").toUpperCase()} #1',
                               style: TextStyle(
                                 fontSize: 8.5,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                                 color: nextColor,
                               ),
                             ),
@@ -2596,21 +3274,28 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
   }
 
   Widget _buildSwipeableActivityHeroCard(
-    CurriculumEntity actNode,
-    int itemNumber,
-    int totalCount, {
-    String? chapterId,
-  }) {
+      CurriculumEntity actNode,
+      int itemNumber,
+      int totalCount, {
+        String? chapterId,
+      }) {
+    final bool isDesktop = ResponsiveBuilder.isDesktop(context);
     final status = _getActivityStatus(actNode);
     final meta = _getActivityTypeConfig(actNode.data.type);
     final unitTitle = controller.getUnitTitleForActivity(actNode);
 
     final isStudent = controller.user.value?.role == 'student';
     final isLearned = _isActivityCompletedForCurrentUser(actNode);
-    final isMissing = (status == ActivityStatusUI.finished) && !isLearned && isStudent;
+    final isMissing = _isActivityMissingForCurrentUser(actNode);
     final isLockedForStudent = status == ActivityStatusUI.locked && isStudent;
 
     final Color accentColor = meta['color'] as Color;
+    final Color statusThemeColor = isLearned
+        ? _emeraldSoft
+        : (isMissing
+        ? _roseSoft
+        : (isLockedForStudent ? Colors.grey : accentColor));
+
     final Activity? rawAct = actNode.data is Activity ? actNode.data as Activity : null;
 
     final List<Map<String, dynamic>> telemetryChips = [];
@@ -2631,7 +3316,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
         if ((rawAct.quizPassingGrade ?? 0) > 0) {
           telemetryChips.add({
             'icon': Remix.award_line,
-            'text': 'KKM ${rawAct.quizPassingGrade}%',
+            'text': '${AppHelper.translate("passing_grade_short")} ${rawAct.quizPassingGrade}%',
           });
         }
       } else if (rawAct.type == ActivityType.slideDeck) {
@@ -2639,7 +3324,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
         if (slideCount > 0) {
           telemetryChips.add({
             'icon': Remix.slideshow_line,
-            'text': '$slideCount Slides',
+            'text': '$slideCount ${AppHelper.translate("slides")}',
           });
         }
       } else if (rawAct.type == ActivityType.lessonPlan) {
@@ -2666,28 +3351,28 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
           end: Alignment.bottomRight,
           colors: _isDark
               ? [
-                  const Color(0xFF1E2638),
-                  Color.alphaBlend(
-                    accentColor.withOpacity(0.10),
-                    const Color(0xFF151C2C),
-                  ),
-                ]
+            const Color(0xFF1E2638),
+            Color.alphaBlend(
+              statusThemeColor.withOpacity(0.12),
+              const Color(0xFF151C2C),
+            ),
+          ]
               : [
-                  Colors.white,
-                  Color.alphaBlend(
-                    accentColor.withOpacity(0.05),
-                    _scaffoldBg,
-                  ),
-                ],
+            Colors.white,
+            Color.alphaBlend(
+              statusThemeColor.withOpacity(0.06),
+              _scaffoldBg,
+            ),
+          ],
         ),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: isLearned ? _emeraldSoft.withOpacity(0.55) : accentColor.withOpacity(_isDark ? 0.48 : 0.35),
+          color: statusThemeColor.withOpacity(_isDark ? 0.55 : 0.42),
           width: 1.4,
         ),
         boxShadow: [
           BoxShadow(
-            color: (isLearned ? _emeraldSoft : accentColor).withOpacity(_isDark ? 0.18 : 0.10),
+            color: statusThemeColor.withOpacity(_isDark ? 0.18 : 0.10),
             blurRadius: 20,
             offset: const Offset(0, 6),
           ),
@@ -2701,7 +3386,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
               child: IgnorePointer(
                 child: CustomPaint(
                   painter: _CyberDeckGridPainter(
-                    accentColor: accentColor,
+                    accentColor: statusThemeColor,
                     isDark: _isDark,
                   ),
                 ),
@@ -2723,7 +3408,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                             return CustomPaint(
                               painter: _FuturisticActivityRingPainter(
                                 progress: _orbitController.value,
-                                color: isLearned ? _emeraldSoft : accentColor,
+                                color: statusThemeColor,
                               ),
                               child: child,
                             );
@@ -2768,10 +3453,10 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                                     ),
                                   ),
                                   child: Text(
-                                    'ACT ${itemNumber.toString().padLeft(2, '0')} // ${totalCount.toString().padLeft(2, '0')}',
+                                    '${AppHelper.translate("act").toUpperCase()} ${itemNumber.toString().padLeft(2, "0")} // ${totalCount.toString().padLeft(2, "0")}',
                                     style: TextStyle(
                                       fontSize: 9,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: isLearned ? FontWeight.w500 : FontWeight.w700,
                                       letterSpacing: 0.7,
                                       color: accentColor,
                                     ),
@@ -2785,41 +3470,9 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       fontSize: 9.5,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: isLearned ? FontWeight.w500 : FontWeight.w700,
                                       letterSpacing: 0.5,
                                       color: _textSub,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 4),
-                            Row(
-                              children: [
-                                Container(
-                                  width: 6,
-                                  height: 6,
-                                  decoration: BoxDecoration(
-                                    color: isLearned ? _emeraldSoft : (isMissing ? _roseSoft : accentColor),
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                const SizedBox(width: 5),
-                                Flexible(
-                                  child: Text(
-                                    isLearned
-                                        ? AppHelper.translate('completed').toUpperCase()
-                                        : (isMissing
-                                              ? AppHelper.translate('missing').toUpperCase()
-                                              : AppHelper.translate(
-                                                  'ready_to_learn',
-                                                ).toUpperCase()),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 9.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: isLearned ? _emeraldSoft : (isMissing ? _roseSoft : _textSub),
                                     ),
                                   ),
                                 ),
@@ -2828,7 +3481,14 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                           ],
                         ),
                       ),
+                      // Clickable Status Icon (Icon-only on mobile, opens explanation dialog on tap!)
+                      _buildClickableStatusBadge(
+                        actNode,
+                        isDesktop: isDesktop,
+                        iconSize: 15,
+                      ),
                       if (controller.isOwner) ...[
+                        const SizedBox(width: 6),
                         Tooltip(
                           message: AppHelper.translate('edit'),
                           child: InkWell(
@@ -2849,9 +3509,9 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                             ),
                           ),
                         ),
-                        const SizedBox(width: 6),
                       ],
-                      if (!isStudent && !controller.isPreviewMode)
+                      if (!isStudent && !controller.isPreviewMode) ...[
+                        const SizedBox(width: 6),
                         InkWell(
                           onTap: () => _showAdminInsights(context, actNode),
                           borderRadius: BorderRadius.circular(10),
@@ -2869,15 +3529,17 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                             ),
                           ),
                         ),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 10),
+                  // Completed activities use regular weight (w400), uncompleted activities use bold (w700)
                   Text(
                     actNode.title,
                     style: TextStyle(
                       fontSize: 15.5,
-                      fontWeight: FontWeight.w800,
-                      color: _textMain,
+                      fontWeight: isLearned ? FontWeight.w400 : FontWeight.w700,
+                      color: isLearned ? _textMain.withOpacity(0.78) : _textMain,
                       height: 1.22,
                       letterSpacing: -0.2,
                     ),
@@ -2887,7 +3549,9 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                   const SizedBox(height: 5),
                   Expanded(
                     child: Text(
-                      (actNode.briefDescription ?? '').isNotEmpty ? actNode.briefDescription! : AppHelper.translate('no_description_provided'),
+                      (actNode.briefDescription ?? '').isNotEmpty
+                          ? actNode.briefDescription!
+                          : AppHelper.translate('no_description_provided'),
                       style: TextStyle(
                         fontSize: 11.5,
                         height: 1.4,
@@ -2932,7 +3596,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       fontSize: 10,
-                                      fontWeight: FontWeight.w700,
+                                      fontWeight: isLearned ? FontWeight.w400 : FontWeight.w600,
                                       color: _textMain,
                                     ),
                                   ),
@@ -2953,7 +3617,13 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                           child: ElevatedButton.icon(
                             onPressed: () => _launchActivity(actNode),
                             icon: Icon(
-                              isLockedForStudent ? Remix.lock_line : (isLearned ? Remix.eye_line : Remix.flashlight_fill),
+                              isLockedForStudent
+                                  ? Remix.lock_line
+                                  : (isLearned
+                                  ? Remix.eye_line
+                                  : (isMissing
+                                  ? Remix.alarm_warning_fill
+                                  : Remix.flashlight_fill)),
                               size: 15,
                               color: Colors.white,
                             ),
@@ -2961,19 +3631,17 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                               isLockedForStudent
                                   ? AppHelper.translate('locked').toUpperCase()
                                   : (isLearned
-                                        ? AppHelper.translate('review').toUpperCase()
-                                        : AppHelper.translate(
-                                            'open_full_activity',
-                                          ).toUpperCase()),
-                              style: const TextStyle(
+                                  ? AppHelper.translate('review').toUpperCase()
+                                  : AppHelper.translate('open_full_activity').toUpperCase()),
+                              style: TextStyle(
                                 fontSize: 11,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: isLearned ? FontWeight.w500 : FontWeight.w700,
                                 color: Colors.white,
                                 letterSpacing: 0.6,
                               ),
                             ),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: isLockedForStudent ? Colors.grey : (isLearned ? _emeraldSoft : accentColor),
+                              backgroundColor: statusThemeColor,
                               elevation: 0,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(11),
@@ -2995,10 +3663,10 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                             height: 38,
                             padding: const EdgeInsets.symmetric(horizontal: 11),
                             decoration: BoxDecoration(
-                              color: accentColor.withOpacity(0.12),
+                              color: statusThemeColor.withOpacity(0.12),
                               borderRadius: BorderRadius.circular(11),
                               border: Border.all(
-                                color: accentColor.withOpacity(0.35),
+                                color: statusThemeColor.withOpacity(0.35),
                               ),
                             ),
                             child: Row(
@@ -3007,13 +3675,13 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                                 Icon(
                                   Remix.stack_line,
                                   size: 13,
-                                  color: accentColor,
+                                  color: statusThemeColor,
                                 ),
                                 const SizedBox(width: 4),
                                 Icon(
                                   Remix.arrow_right_s_line,
                                   size: 15,
-                                  color: accentColor,
+                                  color: statusThemeColor,
                                 ),
                               ],
                             ),
@@ -3035,8 +3703,17 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
     required String label,
     required bool isSelected,
     required VoidCallback onTap,
+    int doneCount = 0,
+    int totalCount = 0,
+    int missingCount = 0,
     VoidCallback? onEdit,
   }) {
+    final bool isAllDone = totalCount > 0 && doneCount >= totalCount;
+    final bool hasMissing = missingCount > 0;
+    final Color chipColor = hasMissing
+        ? _roseSoft
+        : (isAllDone ? _emeraldSoft : _primarySoft);
+
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
@@ -3044,28 +3721,57 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
         duration: const Duration(milliseconds: 160),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF10B981) : _cardBg.withOpacity(0.85),
+          color: isSelected
+              ? chipColor
+              : (hasMissing
+              ? _roseSoft.withOpacity(_isDark ? 0.14 : 0.08)
+              : _cardBg.withOpacity(0.85)),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: isSelected ? const Color(0xFF10B981) : _borderColor,
+            color: isSelected
+                ? chipColor
+                : (hasMissing
+                ? _roseSoft.withOpacity(0.45)
+                : (isAllDone ? _emeraldSoft.withOpacity(0.4) : _borderColor)),
           ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (hasMissing || isAllDone) ...[
+              Icon(
+                hasMissing ? Remix.error_warning_fill : Remix.checkbox_circle_fill,
+                size: 11.5,
+                color: isSelected ? Colors.white : chipColor,
+              ),
+              const SizedBox(width: 4),
+            ],
             ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 145),
+              constraints: const BoxConstraints(maxWidth: 135),
               child: Text(
                 label,
                 style: TextStyle(
                   fontSize: 10.5,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                  fontWeight: isAllDone
+                      ? FontWeight.w400
+                      : (isSelected ? FontWeight.w700 : FontWeight.w600),
                   color: isSelected ? Colors.white : _textMain,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
+            if (totalCount > 0) ...[
+              const SizedBox(width: 5),
+              Text(
+                hasMissing ? '$missingCount' : '$doneCount/$totalCount',
+                style: TextStyle(
+                  fontSize: 9.5,
+                  fontWeight: isAllDone ? FontWeight.w400 : FontWeight.w700,
+                  color: isSelected ? Colors.white.withOpacity(0.92) : chipColor,
+                ),
+              ),
+            ],
             if (onEdit != null) ...[
               const SizedBox(width: 5),
               GestureDetector(
@@ -3084,18 +3790,24 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
   }
 
   Widget _buildStudentFriendlyActivityRow(
-    CurriculumEntity actNode, {
-    int? index,
-  }) {
+      CurriculumEntity actNode, {
+        int? index,
+      }) {
+    final bool isDesktop = ResponsiveBuilder.isDesktop(context);
     final status = _getActivityStatus(actNode);
     final meta = _getActivityTypeConfig(actNode.data.type);
 
     final isStudent = controller.user.value?.role == 'student';
     final isLearned = _isActivityCompletedForCurrentUser(actNode);
-    final isMissing = (status == ActivityStatusUI.finished) && !isLearned && isStudent;
+    final isMissing = _isActivityMissingForCurrentUser(actNode);
     final isLockedForStudent = status == ActivityStatusUI.locked && isStudent;
 
     final Color accentColor = meta['color'] as Color;
+    final Color statusColor = isLearned
+        ? _emeraldSoft
+        : (isMissing
+        ? _roseSoft
+        : (isLockedForStudent ? Colors.grey : accentColor));
 
     return InkWell(
       onTap: () => _launchActivity(actNode),
@@ -3103,10 +3815,18 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: isMissing ? (_isDark ? const Color(0xFF3B1E22) : const Color(0xFFFFF1F2)) : _cardBg,
+          color: isMissing
+              ? (_isDark ? const Color(0xFF3B1E22) : const Color(0xFFFFF1F2))
+              : (isLearned
+              ? (_isDark ? const Color(0xFF0F2922) : const Color(0xFFF0FDF4))
+              : _cardBg),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isLearned ? _emeraldSoft.withOpacity(0.35) : (isMissing ? _roseSoft.withOpacity(0.35) : accentColor.withOpacity(0.22)),
+            color: isLearned
+                ? _emeraldSoft.withOpacity(0.40)
+                : (isMissing
+                ? _roseSoft.withOpacity(0.48)
+                : accentColor.withOpacity(0.22)),
           ),
         ),
         child: Row(
@@ -3116,7 +3836,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
               height: 28,
               margin: const EdgeInsets.only(right: 10),
               decoration: BoxDecoration(
-                color: isLearned ? _emeraldSoft : accentColor,
+                color: statusColor,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -3145,8 +3865,8 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                           '#${index.toString().padLeft(2, '0')} ',
                           style: TextStyle(
                             fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            color: accentColor,
+                            fontWeight: isLearned ? FontWeight.w400 : FontWeight.w700,
+                            color: statusColor,
                           ),
                         ),
                       ],
@@ -3155,8 +3875,8 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                           actNode.title,
                           style: TextStyle(
                             fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: _textMain,
+                            fontWeight: isLearned ? FontWeight.w400 : FontWeight.w700,
+                            color: isLearned ? _textMain.withOpacity(0.75) : _textMain,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -3169,14 +3889,22 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                     '${meta['label']}',
                     style: TextStyle(
                       fontSize: 9.5,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: isLearned ? FontWeight.w400 : FontWeight.w600,
                       color: accentColor,
                     ),
                   ),
                 ],
               ),
             ),
-            if (controller.isOwner)
+            const SizedBox(width: 6),
+            // Clickable Status Icon (Icon-only on mobile, opens explanation dialog on tap!)
+            _buildClickableStatusBadge(
+              actNode,
+              isDesktop: isDesktop,
+              iconSize: 14,
+            ),
+            if (controller.isOwner) ...[
+              const SizedBox(width: 4),
               InkWell(
                 onTap: () => _openEditEntity(actNode),
                 borderRadius: BorderRadius.circular(8),
@@ -3189,7 +3917,9 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                   ),
                 ),
               ),
-            if (!isStudent && !controller.isPreviewMode)
+            ],
+            if (!isStudent && !controller.isPreviewMode) ...[
+              const SizedBox(width: 2),
               InkWell(
                 onTap: () => _showAdminInsights(context, actNode),
                 borderRadius: BorderRadius.circular(8),
@@ -3201,15 +3931,8 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                     color: _primarySoft,
                   ),
                 ),
-              )
-            else if (isLockedForStudent)
-              Icon(Remix.lock_line, size: 14, color: _textSub)
-            else
-              Icon(
-                EvaIcons.arrowIosForward,
-                size: 14,
-                color: isLearned ? _emeraldSoft : accentColor,
               ),
+            ],
           ],
         ),
       ),
@@ -3258,7 +3981,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
 
             if (status == ActivityStatusUI.locked) {
               lockedCount++;
-            } else if (status == ActivityStatusUI.finished && !isDone && isStudent) {
+            } else if (_isActivityMissingForCurrentUser(node)) {
               missingCount++;
             } else if (!isDone) {
               activeOrUpcomingCount++;
@@ -3286,16 +4009,16 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                   end: Alignment.bottomRight,
                   colors: _isDark
                       ? [
-                          const Color(0xFF182032),
-                          const Color(0xFF131926),
-                        ]
+                    const Color(0xFF182032),
+                    const Color(0xFF131926),
+                  ]
                       : [
-                          _cardBg,
-                          Color.alphaBlend(
-                            accentMain.withOpacity(0.04),
-                            _scaffoldBg,
-                          ),
-                        ],
+                    _cardBg,
+                    Color.alphaBlend(
+                      accentMain.withOpacity(0.04),
+                      _scaffoldBg,
+                    ),
+                  ],
                 ),
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(
@@ -3325,7 +4048,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                             Text(
                               '${(safeOverall * 100).toInt()}%',
                               style: TextStyle(
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                                 fontSize: 14,
                                 color: _textMain,
                               ),
@@ -3354,11 +4077,11 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                                 isStudent
                                     ? AppHelper.translate('your_progress').toUpperCase()
                                     : AppHelper.translate(
-                                        'class_average_completion',
-                                      ).toUpperCase(),
+                                  'class_average_completion',
+                                ).toUpperCase(),
                                 style: TextStyle(
                                   fontSize: 9.5,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w700,
                                   letterSpacing: 0.6,
                                   color: accentMain,
                                 ),
@@ -3369,7 +4092,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                               isStudent ? '$completedAct / $totalAct ${AppHelper.translate("activities")} ${AppHelper.translate("completed")}' : '$totalStudents ${AppHelper.translate("students")} • $totalAct ${AppHelper.translate("activities")}',
                               style: TextStyle(
                                 fontSize: 15,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                                 color: _textMain,
                               ),
                             ),
@@ -3451,7 +4174,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                             AppHelper.translate('activity_status_distribution'),
                             style: TextStyle(
                               fontSize: 13,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: _textMain,
                             ),
                           ),
@@ -3547,7 +4270,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                             AppHelper.translate('chapter_progress_breakdown'),
                             style: TextStyle(
                               fontSize: 13,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: _textMain,
                             ),
                           ),
@@ -3598,7 +4321,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                                         '${AppHelper.translate("chapter_bab").toUpperCase()} ${idx + 1}',
                                         style: TextStyle(
                                           fontSize: 9,
-                                          fontWeight: FontWeight.w800,
+                                          fontWeight: FontWeight.w700,
                                           color: isDone ? _emeraldSoft : _primarySoft,
                                         ),
                                       ),
@@ -3676,7 +4399,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                             AppHelper.translate('activity_type_breakdown'),
                             style: TextStyle(
                               fontSize: 13,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: _textMain,
                             ),
                           ),
@@ -3787,7 +4510,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 13.5,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: _textMain,
                 ),
               ),
@@ -3832,44 +4555,38 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
       return const SizedBox.shrink();
     }
 
-    int missingCount = 0;
-    void checkNodes(List<CurriculumEntity> nodes) {
-      for (var node in nodes) {
-        if (node.type == CurriculumEntityType.activity) {
-          final status = _getActivityStatus(node);
-          final isFinishedInClass = status == ActivityStatusUI.finished;
-          final isLearnedByStudent = controller.learnedActivityIds.contains(node.id);
-          if (isFinishedInClass && !isLearnedByStudent) {
-            missingCount++;
-          }
-        }
-        checkNodes(node.children);
-      }
-    }
-
-    checkNodes(controller.roots);
+    final missingNodes = controller.missingActivityNodes;
+    final missingCount = missingNodes.length;
     if (missingCount == 0) return const SizedBox.shrink();
 
+    final isFilteringMissing = controller.activityStatusFilter.value == 'missing';
+
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
+      margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: _isDark ? const Color(0xFF3B1E22) : const Color(0xFFFFF1F2),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _roseSoft.withOpacity(0.3)),
+        border: Border.all(color: _roseSoft.withOpacity(0.45), width: 1.1),
       ),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(7),
-            decoration: BoxDecoration(
-              color: _roseSoft.withOpacity(0.15),
-              shape: BoxShape.circle,
+          GestureDetector(
+            onTap: () => _showActivityStatusExplanationDialog(
+              context,
+              missingNodes.first,
             ),
-            child: const Icon(
-              Remix.alarm_warning_fill,
-              color: Color(0xFFE11D48),
-              size: 15,
+            child: Container(
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                color: _roseSoft.withOpacity(0.18),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Remix.alarm_warning_fill,
+                color: Color(0xFFE11D48),
+                size: 15,
+              ),
             ),
           ),
           const SizedBox(width: 10),
@@ -3881,10 +4598,11 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                   AppHelper.translate('missing_activities_title'),
                   style: const TextStyle(
                     fontSize: 11.5,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w700,
                     color: Color(0xFFE11D48),
                   ),
                 ),
+                const SizedBox(height: 1),
                 Text(
                   AppHelper.translate(
                     'missing_activities_desc',
@@ -3896,6 +4614,35 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                   ),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          InkWell(
+            onTap: () {
+              if (isFilteringMissing) {
+                controller.setActivityStatusFilter('all');
+              } else {
+                controller.setActivityStatusFilter('missing');
+                controller.jumpToFirstMissingActivity();
+              }
+            },
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE11D48),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                isFilteringMissing
+                    ? AppHelper.translate('status_all').toUpperCase()
+                    : AppHelper.translate('missing').toUpperCase(),
+                style: const TextStyle(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
             ),
           ),
         ],
@@ -3985,7 +4732,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                             Colors.grey,
                             AppHelper.translate('lock_activity').toTitleCase(),
                             AppHelper.translate('lock_activity_desc'),
-                            () {
+                                () {
                               Navigator.pop(ctx);
                               controller.updateActivitySettings(
                                 activityId: node.id,
@@ -3999,7 +4746,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                             Colors.blue,
                             AppHelper.translate('open_class').toTitleCase(),
                             AppHelper.translate('open_class_desc'),
-                            () {
+                                () {
                               Navigator.pop(ctx);
                               controller.updateActivitySettings(
                                 activityId: node.id,
@@ -4016,7 +4763,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                             _emeraldSoft,
                             AppHelper.translate('mark_finished').toTitleCase(),
                             AppHelper.translate('mark_finished_desc'),
-                            () {
+                                () {
                               Navigator.pop(ctx);
                               controller.updateActivitySettings(
                                 activityId: node.id,
@@ -4033,7 +4780,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                             Colors.orange,
                             AppHelper.translate('reset').toTitleCase(),
                             AppHelper.translate('reset_desc'),
-                            () {
+                                () {
                               Navigator.pop(ctx);
                               controller.updateActivitySettings(
                                 activityId: node.id,
@@ -4193,7 +4940,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                                                     style: TextStyle(
                                                       fontSize: 8,
                                                       color: _emeraldSoft,
-                                                      fontWeight: FontWeight.bold,
+                                                      fontWeight: FontWeight.w700,
                                                     ),
                                                   ),
                                                 ),
@@ -4219,8 +4966,8 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                                                     Text(
                                                       item.firstAccessedAt != null
                                                           ? dateFormat.format(
-                                                              item.firstAccessedAt!,
-                                                            )
+                                                        item.firstAccessedAt!,
+                                                      )
                                                           : '-',
                                                       style: TextStyle(
                                                         fontSize: 10,
@@ -4248,8 +4995,8 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                                                     Text(
                                                       item.lastAccessedAt != null
                                                           ? dateFormat.format(
-                                                              item.lastAccessedAt!,
-                                                            )
+                                                        item.lastAccessedAt!,
+                                                      )
                                                           : '-',
                                                       style: TextStyle(
                                                         fontSize: 10,
@@ -4311,13 +5058,13 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
   }
 
   Widget _buildStatusOption(
-    BuildContext ctx,
-    IconData icon,
-    Color color,
-    String title,
-    String subtitle,
-    VoidCallback onTap,
-  ) {
+      BuildContext ctx,
+      IconData icon,
+      Color color,
+      String title,
+      String subtitle,
+      VoidCallback onTap,
+      ) {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       child: ListTile(
@@ -4658,10 +5405,10 @@ class _SliverAppBarDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) {
+      BuildContext context,
+      double shrinkOffset,
+      bool overlapsContent,
+      ) {
     return Container(
       color: backgroundColor,
       child: _tabBar,
@@ -4683,6 +5430,7 @@ class _DetailCurriculumTreeItem extends StatefulWidget {
   final Map<String, dynamic> Function(ActivityStatusUI) statusVisualHelper;
   final Function(CurriculumEntity) onActivityTap;
   final Function(CurriculumEntity) onStatusTap;
+  final Function(CurriculumEntity)? onStatusInfoTap;
   final List<bool> ancestorIsLast;
   final bool isLast;
 
@@ -4698,6 +5446,7 @@ class _DetailCurriculumTreeItem extends StatefulWidget {
     required this.statusVisualHelper,
     required this.onActivityTap,
     required this.onStatusTap,
+    this.onStatusInfoTap,
     required this.ancestorIsLast,
     required this.isLast,
   });
@@ -4760,14 +5509,14 @@ class _DetailCurriculumTreeItemState extends State<_DetailCurriculumTreeItem> {
                   padding: EdgeInsets.only(bottom: isContainer ? 6.0 : 4.0),
                   child: isContainer
                       ? _buildContainerNode(
-                          isModule,
-                          isUnit,
-                          solidModuleBg,
-                          borderColor,
-                          textMain,
-                          textSub,
-                          primaryColor,
-                        )
+                    isModule,
+                    isUnit,
+                    solidModuleBg,
+                    borderColor,
+                    textMain,
+                    textSub,
+                    primaryColor,
+                  )
                       : _buildActivityNode(textMain, textSub, primaryColor),
                 ),
               ),
@@ -4792,6 +5541,7 @@ class _DetailCurriculumTreeItemState extends State<_DetailCurriculumTreeItem> {
               statusVisualHelper: widget.statusVisualHelper,
               onActivityTap: widget.onActivityTap,
               onStatusTap: widget.onStatusTap,
+              onStatusInfoTap: widget.onStatusInfoTap,
               ancestorIsLast: [...widget.ancestorIsLast, widget.isLast],
               isLast: childIsLast,
             );
@@ -4800,15 +5550,50 @@ class _DetailCurriculumTreeItemState extends State<_DetailCurriculumTreeItem> {
     );
   }
 
+  List<CurriculumEntity> _collectActivities(CurriculumEntity root) {
+    final list = <CurriculumEntity>[];
+    void walk(CurriculumEntity cur) {
+      if (cur.type == CurriculumEntityType.activity) {
+        list.add(cur);
+      }
+      for (final c in cur.children) {
+        walk(c);
+      }
+    }
+
+    walk(root);
+    return list;
+  }
+
   Widget _buildContainerNode(
-    bool isModule,
-    bool isUnit,
-    Color solidModuleBg,
-    Color borderColor,
-    Color textMain,
-    Color textSub,
-    Color primaryColor,
-  ) {
+      bool isModule,
+      bool isUnit,
+      Color solidModuleBg,
+      Color borderColor,
+      Color textMain,
+      Color textSub,
+      Color primaryColor,
+      ) {
+    final childActs = _collectActivities(widget.node);
+    final isStudent = widget.userRole == 'student';
+    int doneCount = 0;
+    CurriculumEntity? firstMissingNode;
+    int missingCount = 0;
+    for (final act in childActs) {
+      final st = widget.statusLogicHelper(act);
+      final done = isStudent
+          ? widget.learnedIds.contains(act.id)
+          : st == ActivityStatusUI.finished;
+      if (done) {
+        doneCount++;
+      } else if (st == ActivityStatusUI.missing ||
+          (isStudent && st == ActivityStatusUI.finished && !done)) {
+        missingCount++;
+        firstMissingNode ??= act;
+      }
+    }
+    final bool allDone = childActs.isNotEmpty && doneCount >= childActs.length;
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -4819,7 +5604,14 @@ class _DetailCurriculumTreeItemState extends State<_DetailCurriculumTreeItem> {
           decoration: BoxDecoration(
             color: isModule ? solidModuleBg : Theme.of(context).scaffoldBackgroundColor,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: borderColor, width: 0.5),
+            border: Border.all(
+              color: missingCount > 0
+                  ? const Color(0xFFFB7185).withOpacity(0.45)
+                  : (allDone
+                  ? const Color(0xFF10B981).withOpacity(0.40)
+                  : borderColor),
+              width: missingCount > 0 || allDone ? 1.0 : 0.5,
+            ),
           ),
           child: Row(
             children: [
@@ -4832,11 +5624,52 @@ class _DetailCurriculumTreeItemState extends State<_DetailCurriculumTreeItem> {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: isModule ? 12.5 : 11.5,
-                    fontWeight: isModule ? FontWeight.w600 : FontWeight.w500,
-                    color: textMain,
+                    fontWeight: allDone
+                        ? FontWeight.w400
+                        : FontWeight.w700,
+                    color: allDone ? textMain.withOpacity(0.78) : textMain,
                   ),
                 ),
               ),
+              if (missingCount > 0) ...[
+                InkWell(
+                  onTap: firstMissingNode != null && widget.onStatusInfoTap != null
+                      ? () => widget.onStatusInfoTap!(firstMissingNode!)
+                      : null,
+                  borderRadius: BorderRadius.circular(6),
+                  child: Container(
+                    padding: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFB7185).withOpacity(0.14),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: const Icon(
+                      Remix.error_warning_fill,
+                      size: 13,
+                      color: Color(0xFFE11D48),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
+              if (childActs.isNotEmpty) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: (allDone ? const Color(0xFF10B981) : primaryColor).withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    '$doneCount/${childActs.length}',
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: allDone ? FontWeight.w400 : FontWeight.w700,
+                      color: allDone ? const Color(0xFF10B981) : primaryColor,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
               if (widget.canEdit && widget.onEditTap != null && widget.node.id != '__general_chapter__') ...[
                 InkWell(
                   onTap: () => widget.onEditTap!(widget.node),
@@ -4869,13 +5702,49 @@ class _DetailCurriculumTreeItemState extends State<_DetailCurriculumTreeItem> {
   }
 
   Widget _buildActivityNode(
-    Color textMain,
-    Color textSub,
-    Color primaryColor,
-  ) {
+      Color textMain,
+      Color textSub,
+      Color primaryColor,
+      ) {
+    final bool isDesktop = ResponsiveBuilder.isDesktop(context);
     final status = widget.statusLogicHelper(widget.node);
     final meta = widget.activityConfigHelper(widget.node.data.type);
-    final bool isLearned = (status == ActivityStatusUI.finished) && widget.learnedIds.contains(widget.node.id);
+    final bool isStudent = widget.userRole == 'student';
+    final bool isLearned = isStudent
+        ? widget.learnedIds.contains(widget.node.id)
+        : status == ActivityStatusUI.finished;
+    final bool isMissing = status == ActivityStatusUI.missing ||
+        (isStudent && status == ActivityStatusUI.finished && !isLearned);
+    final bool isLocked = status == ActivityStatusUI.locked && isStudent;
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+
+    late final Color statusColor;
+    late final IconData statusIcon;
+    late final String statusText;
+
+    if (isLocked) {
+      statusColor = Colors.grey;
+      statusIcon = Remix.lock_2_fill;
+      statusText = AppHelper.translate('locked');
+    } else if (isLearned) {
+      statusColor = const Color(0xFF10B981);
+      statusIcon = Remix.checkbox_circle_fill;
+      statusText = isStudent
+          ? AppHelper.translate('completed')
+          : AppHelper.translate('class_finished');
+    } else if (isMissing) {
+      statusColor = const Color(0xFFE11D48);
+      statusIcon = Remix.error_warning_fill;
+      statusText = AppHelper.translate('missing');
+    } else if (status == ActivityStatusUI.classOpen) {
+      statusColor = primaryColor;
+      statusIcon = Remix.play_circle_fill;
+      statusText = AppHelper.translate('open');
+    } else {
+      statusColor = textSub;
+      statusIcon = Remix.time_line;
+      statusText = AppHelper.translate('ready_to_learn');
+    }
 
     return Material(
       color: Colors.transparent,
@@ -4885,8 +5754,19 @@ class _DetailCurriculumTreeItemState extends State<_DetailCurriculumTreeItem> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
-            color: Theme.of(context).scaffoldBackgroundColor,
+            color: isMissing
+                ? (isDark ? const Color(0xFF3B1E22) : const Color(0xFFFFF1F2))
+                : (isLearned
+                ? (isDark ? const Color(0xFF0F2922) : const Color(0xFFF0FDF4))
+                : Theme.of(context).scaffoldBackgroundColor),
             borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: isMissing
+                  ? const Color(0xFFFB7185).withOpacity(0.45)
+                  : (isLearned
+                  ? const Color(0xFF10B981).withOpacity(0.35)
+                  : Colors.transparent),
+            ),
           ),
           child: Row(
             children: [
@@ -4899,8 +5779,8 @@ class _DetailCurriculumTreeItemState extends State<_DetailCurriculumTreeItem> {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: textMain,
+                    fontWeight: isLearned ? FontWeight.w400 : FontWeight.w700,
+                    color: isLearned ? textMain.withOpacity(0.75) : textMain,
                   ),
                 ),
               ),
@@ -4914,9 +5794,44 @@ class _DetailCurriculumTreeItemState extends State<_DetailCurriculumTreeItem> {
                   '${meta['label']}',
                   style: TextStyle(
                     fontSize: 8.5,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: isLearned ? FontWeight.w400 : FontWeight.w700,
                     color: meta['color'],
                   ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              // Clickable status icon (icon-only on mobile, opens explanation dialog on tap!)
+              InkWell(
+                onTap: widget.onStatusInfoTap != null
+                    ? () => widget.onStatusInfoTap!(widget.node)
+                    : null,
+                borderRadius: BorderRadius.circular(7),
+                child: Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: isDesktop ? 7 : 5.5,
+                    vertical: isDesktop ? 3 : 5.5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: statusColor.withOpacity(0.14),
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: isDesktop
+                      ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(statusIcon, size: 12, color: statusColor),
+                      const SizedBox(width: 3.5),
+                      Text(
+                        statusText,
+                        style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w600,
+                          color: statusColor,
+                        ),
+                      ),
+                    ],
+                  )
+                      : Icon(statusIcon, size: 13.5, color: statusColor),
                 ),
               ),
               if (widget.canEdit && widget.onEditTap != null) ...[
@@ -4934,21 +5849,6 @@ class _DetailCurriculumTreeItemState extends State<_DetailCurriculumTreeItem> {
                   ),
                 ),
               ],
-              const SizedBox(width: 6),
-              if (status == ActivityStatusUI.locked && widget.userRole == 'student')
-                const Icon(
-                  Remix.lock_2_fill,
-                  size: 14,
-                  color: Color(0xFFF43F5E),
-                )
-              else if (isLearned)
-                const Icon(
-                  Remix.checkbox_circle_fill,
-                  size: 14,
-                  color: Color(0xFF10B981),
-                )
-              else
-                Icon(Remix.arrow_right_s_line, size: 14, color: textSub),
             ],
           ),
         ),

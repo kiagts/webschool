@@ -179,9 +179,27 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
 
   String get _effectiveClassId => _isPreviewMode && (studyProgram.value?.assignedClassIds ?? []).isNotEmpty ? studyProgram.value!.assignedClassIds.first : widget.classroomId;
 
+  /// Strictly checks that a Module, LearningUnit, or Activity has `assignedClassIds`
+  /// and is assigned to the target classroom (never shows unassigned items).
+  bool _isEntityAssignedToClass(List<String>? assignedClassIds) {
+    final cleaned = (assignedClassIds ?? const <String>[])
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty)
+        .toList();
+    if (cleaned.isEmpty) return false;
+    if (_isPreviewMode) {
+      final effId = _effectiveClassId;
+      if (effId.isNotEmpty && effId != 'preview') {
+        return cleaned.contains(effId);
+      }
+      return true;
+    }
+    return cleaned.contains(widget.classroomId);
+  }
+
   int get _totalUnitsInPlaylist => playlistChapters.fold<int>(
     0,
-    (sum, ch) => sum + ch.units.length,
+        (sum, ch) => sum + ch.units.length,
   );
 
   /// Differentiates Student progress (`learnedIds`) vs Teacher/Admin class progress (`settingsByClass[classId].status == 'finished'`).
@@ -194,11 +212,200 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
     if (effClassId.isNotEmpty && effClassId != 'preview') {
       final s = targetAct.settingsByClass[effClassId];
       if (s != null) return s.status == 'finished';
+      return false;
     }
     return targetAct.settingsByClass.values.any((s) => s.status == 'finished');
   }
 
+  /// Evaluates whether an activity is MISSING for a student (class session finished or past deadline, but not yet learned).
+  bool _isActivityMissingForStudent(Activity? targetAct) {
+    if (targetAct == null || !_isStudent) return false;
+    if (learnedIds.contains(targetAct.id)) return false;
+    if (_isActivityLockedForCurrentUser(targetAct)) return false;
+
+    final effClassId = _effectiveClassId;
+    final ClassActivitySettings? settings =
+    (effClassId.isNotEmpty && effClassId != 'preview')
+        ? targetAct.settingsByClass[effClassId]
+        : null;
+    final bool classFinished = settings != null
+        ? settings.status == 'finished'
+        : targetAct.settingsByClass.values.any((s) => s.status == 'finished');
+    final bool pastDeadline = settings?.endTime != null &&
+        settings!.endTime!.toDate().isBefore(DateTime.now());
+    return classFinished || pastDeadline;
+  }
+
   int get _completedActivitiesCount => playlist.where((item) => _isActivityCompleted(item.activity)).length;
+
+  void _showActivityStatusExplanationDialog(
+      BuildContext context,
+      Activity targetAct,
+      ) {
+    final isDone = _isActivityCompleted(targetAct);
+    final isMissing = _isActivityMissingForStudent(targetAct);
+    final isLocked = _isActivityLockedForCurrentUser(targetAct);
+    final effClassId = _effectiveClassId;
+    final ClassActivitySettings? settings =
+    (effClassId.isNotEmpty && effClassId != 'preview')
+        ? targetAct.settingsByClass[effClassId]
+        : null;
+    final isClassOpen = settings?.status == 'onProgress';
+
+    late final Color statusColor;
+    late final IconData statusIcon;
+    late final String statusBadgeText;
+    late final String dialogTitle;
+    late final String dialogDesc;
+
+    if (isLocked) {
+      statusColor = Colors.grey;
+      statusIcon = Remix.lock_2_fill;
+      statusBadgeText = AppHelper.translate('locked');
+      dialogTitle = AppHelper.translate('status_locked_title');
+      dialogDesc = AppHelper.translate('status_locked_desc');
+    } else if (isDone) {
+      statusColor = const Color(0xFF10B981);
+      statusIcon = Remix.checkbox_circle_fill;
+      statusBadgeText = _isStudent
+          ? AppHelper.translate('completed')
+          : AppHelper.translate('class_finished');
+      dialogTitle = _isStudent
+          ? AppHelper.translate('status_completed_title')
+          : AppHelper.translate('status_class_finished_title');
+      dialogDesc = _isStudent
+          ? AppHelper.translate('status_completed_desc')
+          : AppHelper.translate('status_class_finished_desc');
+    } else if (isMissing) {
+      statusColor = const Color(0xFFF43F5E);
+      statusIcon = Remix.error_warning_fill;
+      statusBadgeText = AppHelper.translate('missing');
+      dialogTitle = AppHelper.translate('status_missing_title');
+      dialogDesc = AppHelper.translate('status_missing_desc');
+    } else if (isClassOpen) {
+      statusColor = _primary;
+      statusIcon = Remix.play_circle_fill;
+      statusBadgeText = AppHelper.translate('open');
+      dialogTitle = AppHelper.translate('status_open_title');
+      dialogDesc = AppHelper.translate('status_open_desc');
+    } else {
+      statusColor = _primary;
+      statusIcon = Remix.time_line;
+      statusBadgeText = AppHelper.translate('ready_to_learn');
+      dialogTitle = AppHelper.translate('status_upcoming_title');
+      dialogDesc = AppHelper.translate('status_upcoming_desc');
+    }
+
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return Dialog(
+          backgroundColor: _cardBg,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: statusColor.withOpacity(0.35), width: 1.2),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 380),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: statusColor.withOpacity(0.14),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: statusColor.withOpacity(0.35),
+                          ),
+                        ),
+                        child: Icon(statusIcon, color: statusColor, size: 22),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: statusColor.withOpacity(0.14),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                statusBadgeText.toUpperCase(),
+                                style: TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w700,
+                                  color: statusColor,
+                                  letterSpacing: 0.4,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              dialogTitle,
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w700,
+                                color: _textMain,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    targetAct.title,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: isDone ? FontWeight.w400 : FontWeight.w700,
+                      color: _textMain,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    dialogDesc,
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.45,
+                      color: _textSub,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      child: Text(
+                        AppHelper.translate('got_it_close'),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: statusColor,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   @override
   void initState() {
@@ -393,7 +600,7 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
           id: currentActId,
           fromFirestore: (d) => Activity.fromFirebase(d),
         );
-        if (refreshed != null) {
+        if (refreshed != null && _isEntityAssignedToClass(refreshed.assignedClassIds)) {
           activity.value = refreshed;
         }
       }
@@ -443,29 +650,23 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
           activity.value = playlist[idx].activity;
           _ensureActiveChapterAndUnitExpanded(playlist[idx]);
         } else {
-          final fetched = await FirebaseService.getItemById<Activity>(
-            collectionRef: firestoreRefs.activityRef,
-            id: widget.activityId,
-            fromFirestore: (d) => Activity.fromFirebase(d),
+          final firstUnlockedIdx = playlist.indexWhere(
+                (item) => !_isActivityLockedForCurrentUser(item.activity),
           );
-          if (fetched != null) {
-            activity.value = fetched;
-          } else {
-            final firstUnlockedIdx = playlist.indexWhere(
-              (item) => !_isActivityLockedForCurrentUser(item.activity),
-            );
-            final chosenIdx = firstUnlockedIdx >= 0 ? firstUnlockedIdx : 0;
-            currentIndex.value = chosenIdx;
-            activity.value = playlist[chosenIdx].activity;
-            _ensureActiveChapterAndUnitExpanded(playlist[chosenIdx]);
-          }
+          final chosenIdx = firstUnlockedIdx >= 0 ? firstUnlockedIdx : 0;
+          currentIndex.value = chosenIdx;
+          activity.value = playlist[chosenIdx].activity;
+          _ensureActiveChapterAndUnitExpanded(playlist[chosenIdx]);
         }
       } else {
-        activity.value = await FirebaseService.getItemById<Activity>(
+        final fetched = await FirebaseService.getItemById<Activity>(
           collectionRef: firestoreRefs.activityRef,
           id: widget.activityId,
           fromFirestore: (d) => Activity.fromFirebase(d),
         );
+        if (fetched != null && _isEntityAssignedToClass(fetched.assignedClassIds)) {
+          activity.value = fetched;
+        }
       }
 
       if (!_isActivityLockedForCurrentUser(activity.value)) {
@@ -505,64 +706,98 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
 
   Future<void> _loadCurriculumPlaylist() async {
     try {
-      final allModSnap = await firestoreRefs.learningModuleRef.where('studyProgramId', isEqualTo: widget.studyProgramId).get();
-      final allUnitSnap = await firestoreRefs.learningUnitRef.where('studyProgramId', isEqualTo: widget.studyProgramId).get();
-
+      final targetClassId = _effectiveClassId;
+      QuerySnapshot allModSnap;
+      QuerySnapshot allUnitSnap;
       QuerySnapshot actSnap;
-      if (_isPreviewMode) {
-        actSnap = await firestoreRefs.activityRef.where('studyProgramId', isEqualTo: widget.studyProgramId).get();
-      } else {
-        actSnap = await firestoreRefs.activityRef.where('studyProgramId', isEqualTo: widget.studyProgramId).where('assignedClassIds', arrayContains: widget.classroomId).get();
 
-        if (actSnap.docs.isEmpty && !_isStudent) {
-          actSnap = await firestoreRefs.activityRef.where('studyProgramId', isEqualTo: widget.studyProgramId).get();
-        }
+      if (!_isPreviewMode && widget.classroomId.isNotEmpty) {
+        allModSnap = await firestoreRefs.learningModuleRef
+            .where('studyProgramId', isEqualTo: widget.studyProgramId)
+            .where('assignedClassIds', arrayContains: widget.classroomId)
+            .get();
+        allUnitSnap = await firestoreRefs.learningUnitRef
+            .where('studyProgramId', isEqualTo: widget.studyProgramId)
+            .where('assignedClassIds', arrayContains: widget.classroomId)
+            .get();
+        actSnap = await firestoreRefs.activityRef
+            .where('studyProgramId', isEqualTo: widget.studyProgramId)
+            .where('assignedClassIds', arrayContains: widget.classroomId)
+            .get();
+      } else if (targetClassId.isNotEmpty && targetClassId != 'preview') {
+        allModSnap = await firestoreRefs.learningModuleRef
+            .where('studyProgramId', isEqualTo: widget.studyProgramId)
+            .where('assignedClassIds', arrayContains: targetClassId)
+            .get();
+        allUnitSnap = await firestoreRefs.learningUnitRef
+            .where('studyProgramId', isEqualTo: widget.studyProgramId)
+            .where('assignedClassIds', arrayContains: targetClassId)
+            .get();
+        actSnap = await firestoreRefs.activityRef
+            .where('studyProgramId', isEqualTo: widget.studyProgramId)
+            .where('assignedClassIds', arrayContains: targetClassId)
+            .get();
+      } else {
+        allModSnap = await firestoreRefs.learningModuleRef
+            .where('studyProgramId', isEqualTo: widget.studyProgramId)
+            .get();
+        allUnitSnap = await firestoreRefs.learningUnitRef
+            .where('studyProgramId', isEqualTo: widget.studyProgramId)
+            .get();
+        actSnap = await firestoreRefs.activityRef
+            .where('studyProgramId', isEqualTo: widget.studyProgramId)
+            .get();
       }
 
-      final allModules = allModSnap.docs.map((d) {
+      // Strictly filter modules, units, and activities so unassigned items NEVER appear
+      final List<Module> modules = allModSnap.docs
+          .map((d) {
         final m = Module.fromFirestore(d);
         return m.id.isNotEmpty ? m : m.copyWith(id: d.id);
-      }).toList()..sort((a, b) => a.order.compareTo(b.order));
-
-      final allUnits = allUnitSnap.docs.map((d) {
-        final u = LearningUnit.fromFirestore(d);
-        return u.id.isNotEmpty ? u : u.copyWith(id: d.id);
-      }).toList()..sort((a, b) => a.order.compareTo(b.order));
-
-      final activities = actSnap.docs.map((d) {
-        final a = Activity.fromFirebase(d);
-        return a.id.isNotEmpty ? a : a.copyWith(id: d.id);
-      }).toList()..sort((a, b) => (a.order ?? 0).compareTo(b.order ?? 0));
+      })
+          .where((m) => _isEntityAssignedToClass(m.assignedClassIds))
+          .toList()
+        ..sort((a, b) => a.order.compareTo(b.order));
 
       final Map<String, Module> modMap = {
-        for (final m in allModules) m.id: m,
+        for (final m in modules) m.id: m,
       };
+
+      // Only keep assigned units whose parent module is ALSO assigned (or root-level units with no moduleId)
+      final List<LearningUnit> units = allUnitSnap.docs
+          .map((d) {
+        final u = LearningUnit.fromFirestore(d);
+        return u.id.isNotEmpty ? u : u.copyWith(id: d.id);
+      })
+          .where((u) {
+        if (!_isEntityAssignedToClass(u.assignedClassIds)) return false;
+        final mId = u.moduleId ?? '';
+        if (mId.isNotEmpty && !modMap.containsKey(mId)) return false;
+        return true;
+      })
+          .toList()
+        ..sort((a, b) => a.order.compareTo(b.order));
+
       final Map<String, LearningUnit> unitMap = {
-        for (final u in allUnits) u.id: u,
+        for (final u in units) u.id: u,
       };
 
-      final Set<String> referencedUnitIds = {
-        for (final a in activities)
-          if ((a.unitId ?? '').isNotEmpty) a.unitId!,
-      };
-      final Set<String> referencedModuleIds = {
-        for (final a in activities)
-          if ((a.moduleId ?? '').isNotEmpty) a.moduleId!,
-        for (final uId in referencedUnitIds)
-          if ((unitMap[uId]?.moduleId ?? '').isNotEmpty) unitMap[uId]!.moduleId!,
-      };
-
-      final List<Module> modules = allModules.where((m) {
-        if (_isPreviewMode || !_isStudent) return true;
-        final assigned = m.assignedClassIds ?? const <String>[];
-        return assigned.contains(widget.classroomId) || referencedModuleIds.contains(m.id) || assigned.isEmpty;
-      }).toList();
-
-      final List<LearningUnit> units = allUnits.where((u) {
-        if (_isPreviewMode || !_isStudent) return true;
-        final assigned = u.assignedClassIds ?? const <String>[];
-        return assigned.contains(widget.classroomId) || referencedUnitIds.contains(u.id) || assigned.isEmpty;
-      }).toList();
+      // Only keep assigned activities whose parent unit/module is ALSO assigned
+      final List<Activity> activities = actSnap.docs
+          .map((d) {
+        final a = Activity.fromFirebase(d);
+        return a.id.isNotEmpty ? a : a.copyWith(id: d.id);
+      })
+          .where((a) {
+        if (!_isEntityAssignedToClass(a.assignedClassIds)) return false;
+        final uId = a.unitId ?? '';
+        final mId = a.moduleId ?? '';
+        if (uId.isNotEmpty && !unitMap.containsKey(uId)) return false;
+        if (uId.isEmpty && mId.isNotEmpty && !modMap.containsKey(mId)) return false;
+        return true;
+      })
+          .toList()
+        ..sort((a, b) => (a.order).compareTo(b.order));
 
       final List<PlaylistActivityItem> ordered = [];
       final List<PlaylistChapterNode> chapters = [];
@@ -602,25 +837,23 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
             }
           }
 
-          if (unitActItems.isNotEmpty || !_isStudent || _isPreviewMode) {
-            unitNodes.add(
-              PlaylistUnitNode(
-                id: u.id,
-                title: uTitle,
-                briefDescription: u.briefDescription ?? '',
-                order: u.order,
-                unitNumberBadge: unitBadge,
-                activities: unitActItems,
-              ),
-            );
-          }
+          unitNodes.add(
+            PlaylistUnitNode(
+              id: u.id,
+              title: uTitle,
+              briefDescription: u.briefDescription ?? '',
+              order: u.order,
+              unitNumberBadge: unitBadge,
+              activities: unitActItems,
+            ),
+          );
         }
 
-        // Direct activities inside this module (not assigned to a valid unit)
+        // Direct activities inside this module (with no unitId)
         final directActs = activities
             .where(
-              (a) => !addedActIds.contains(a.id) && a.moduleId == m.id && ((a.unitId ?? '').isEmpty || !unitMap.containsKey(a.unitId)),
-            )
+              (a) => !addedActIds.contains(a.id) && a.moduleId == m.id && (a.unitId ?? '').isEmpty,
+        )
             .toList();
         final List<PlaylistActivityItem> directActItems = [];
 
@@ -642,32 +875,29 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
           }
         }
 
-        if (unitNodes.isNotEmpty || directActItems.isNotEmpty || !_isStudent || _isPreviewMode) {
-          chapters.add(
-            PlaylistChapterNode(
-              id: m.id,
-              title: mTitle,
-              briefDescription: m.briefDescription ?? '',
-              order: m.order,
-              units: unitNodes,
-              directActivities: directActItems,
-            ),
-          );
-        }
+        chapters.add(
+          PlaylistChapterNode(
+            id: m.id,
+            title: mTitle,
+            briefDescription: m.briefDescription ?? '',
+            order: m.order,
+            units: unitNodes,
+            directActivities: directActItems,
+          ),
+        );
       }
 
-      // 2. Collect Unassigned Units (units without a parent module)
+      // 2. Collect Root-Level Assigned Units (units without a parent moduleId)
       final int generalChapNum = chapters.length + 1;
       final List<PlaylistUnitNode> unassignedUnitNodes = [];
       int unassignedUnitIdx = 0;
       for (final u in units) {
-        if (addedUnitIds.add(u.id)) {
+        if ((u.moduleId ?? '').isEmpty && addedUnitIds.add(u.id)) {
           unassignedUnitIdx++;
           final unitBadge = '$generalChapNum.$unassignedUnitIdx';
           final uTitle = u.title.isNotEmpty ? u.title : AppHelper.translate('untitled');
-          final parentMod = modMap[u.moduleId];
-          final mId = parentMod?.id ?? '__general_chapter__';
-          final mTitle = parentMod?.title.isNotEmpty == true ? parentMod!.title : AppHelper.translate('general_materials_chapter');
+          const mId = '__general_chapter__';
+          final mTitle = AppHelper.translate('general_materials_chapter');
 
           final uActs = activities.where((a) => a.unitId == u.id).toList();
           final List<PlaylistActivityItem> unitActItems = [];
@@ -688,41 +918,33 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
             }
           }
 
-          if (unitActItems.isNotEmpty || !_isStudent || _isPreviewMode) {
-            unassignedUnitNodes.add(
-              PlaylistUnitNode(
-                id: u.id,
-                title: uTitle,
-                briefDescription: u.briefDescription ?? '',
-                order: u.order,
-                unitNumberBadge: unitBadge,
-                activities: unitActItems,
-              ),
-            );
-          }
+          unassignedUnitNodes.add(
+            PlaylistUnitNode(
+              id: u.id,
+              title: uTitle,
+              briefDescription: u.briefDescription ?? '',
+              order: u.order,
+              unitNumberBadge: unitBadge,
+              activities: unitActItems,
+            ),
+          );
         }
       }
 
-      // 3. Collect Unassigned Activities (neither in any module nor in any unit)
+      // 3. Collect Root-Level Assigned Activities (neither in any module nor in any unit)
       final List<PlaylistActivityItem> unassignedActItems = [];
-      int unassignedActIdx = 0;
       for (final a in activities) {
-        if (addedActIds.add(a.id)) {
-          unassignedActIdx++;
-          final resolvedUnit = unitMap[a.unitId];
-          final resolvedMod = modMap[a.moduleId] ?? modMap[resolvedUnit?.moduleId];
-          final mId = resolvedMod?.id ?? '__general_chapter__';
-          final mTitle = resolvedMod?.title.isNotEmpty == true ? resolvedMod!.title : AppHelper.translate('general_materials_chapter');
-          final uId = resolvedUnit?.id ?? '';
-          final uTitle = resolvedUnit?.title ?? '';
+        if ((a.moduleId ?? '').isEmpty && (a.unitId ?? '').isEmpty && addedActIds.add(a.id)) {
+          const mId = '__general_chapter__';
+          final mTitle = AppHelper.translate('general_materials_chapter');
 
           final actNumber = ordered.length + 1;
           final item = PlaylistActivityItem(
             activity: a,
             moduleId: mId,
             moduleTitle: mTitle,
-            unitId: uId,
-            unitTitle: uTitle,
+            unitId: '',
+            unitTitle: '',
             globalIndex: ordered.length,
             compactBadgeNumber: '$actNumber',
           );
@@ -925,7 +1147,7 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
   @override
   Widget build(BuildContext context) {
     return Obx(
-      () {
+          () {
         if (firstLoading.value) {
           return Scaffold(
             backgroundColor: _cardBg,
@@ -1099,17 +1321,18 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
     final Color accentColor = meta['color'] as Color;
     final String categoryLabel = meta['label'] as String;
     final isDone = _isActivityCompleted(currentAct);
+    final isMissing = _isActivityMissingForStudent(currentAct);
 
     return GestureDetector(
       onHorizontalDragEnd: playlist.length > 1
           ? (details) {
-              final vx = details.primaryVelocity ?? 0.0;
-              if (vx < -220) {
-                _goNextActivity();
-              } else if (vx > 220) {
-                _goPrevActivity();
-              }
-            }
+        final vx = details.primaryVelocity ?? 0.0;
+        if (vx < -220) {
+          _goNextActivity();
+        } else if (vx > 220) {
+          _goPrevActivity();
+        }
+      }
           : null,
       child: Container(
         decoration: BoxDecoration(
@@ -1190,7 +1413,7 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
                                 vertical: 1,
                               ),
                               decoration: BoxDecoration(
-                                color: accentColor,
+                                color: isDone ? const Color(0xFF10B981) : (isMissing ? const Color(0xFFF43F5E) : accentColor),
                                 borderRadius: BorderRadius.circular(5),
                                 border: Border.all(
                                   color: _cardBg,
@@ -1201,7 +1424,7 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
                                 currentItem.compactBadgeNumber,
                                 style: const TextStyle(
                                   fontSize: 7.5,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w700,
                                   color: Colors.white,
                                 ),
                               ),
@@ -1235,12 +1458,30 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
                                     categoryLabel.toUpperCase(),
                                     style: TextStyle(
                                       fontSize: 8.5,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w700,
                                       letterSpacing: 0.6,
                                       color: accentColor,
                                     ),
                                   ),
                                 ),
+                                if (isDone || isMissing) ...[
+                                  const SizedBox(width: 5),
+                                  GestureDetector(
+                                    onTap: () => _showActivityStatusExplanationDialog(
+                                      context,
+                                      currentAct,
+                                    ),
+                                    child: Icon(
+                                      isDone
+                                          ? Remix.checkbox_circle_fill
+                                          : Remix.error_warning_fill,
+                                      size: 13,
+                                      color: isDone
+                                          ? const Color(0xFF10B981)
+                                          : const Color(0xFFF43F5E),
+                                    ),
+                                  ),
+                                ],
                                 if (currentItem != null && currentItem.moduleTitle.isNotEmpty) ...[
                                   const SizedBox(width: 6),
                                   Icon(
@@ -1271,7 +1512,7 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 13,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: isDone ? FontWeight.w400 : FontWeight.w700,
                                 color: _textMain,
                                 letterSpacing: -0.2,
                               ),
@@ -1320,10 +1561,10 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
                             vertical: 6,
                           ),
                           decoration: BoxDecoration(
-                            color: (isDone ? const Color(0xFF10B981) : accentColor).withOpacity(0.12),
+                            color: (isDone ? const Color(0xFF10B981) : (isMissing ? const Color(0xFFF43F5E) : accentColor)).withOpacity(0.12),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: (isDone ? const Color(0xFF10B981) : accentColor).withOpacity(0.35),
+                              color: (isDone ? const Color(0xFF10B981) : (isMissing ? const Color(0xFFF43F5E) : accentColor)).withOpacity(0.35),
                             ),
                           ),
                           child: Row(
@@ -1336,13 +1577,20 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
                                   color: Color(0xFF10B981),
                                 ),
                                 const SizedBox(width: 4),
+                              ] else if (isMissing) ...[
+                                const Icon(
+                                  Remix.error_warning_fill,
+                                  size: 13,
+                                  color: Color(0xFFF43F5E),
+                                ),
+                                const SizedBox(width: 4),
                               ],
                               Text(
                                 total > 0 ? '${idx + 1}/$total' : '1/1',
                                 style: TextStyle(
                                   fontSize: 10.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: isDone ? const Color(0xFF10B981) : accentColor,
+                                  fontWeight: FontWeight.w700,
+                                  color: isDone ? const Color(0xFF10B981) : (isMissing ? const Color(0xFFF43F5E) : accentColor),
                                   fontFeatures: const [
                                     FontFeature.tabularFigures(),
                                   ],
@@ -1352,7 +1600,7 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
                               Icon(
                                 Remix.node_tree,
                                 size: 13,
-                                color: isDone ? const Color(0xFF10B981) : accentColor,
+                                color: isDone ? const Color(0xFF10B981) : (isMissing ? const Color(0xFFF43F5E) : accentColor),
                               ),
                             ],
                           ),
@@ -1368,7 +1616,7 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
                   minHeight: 2.5,
                   backgroundColor: Colors.transparent,
                   valueColor: AlwaysStoppedAnimation<Color>(
-                    accentColor.withOpacity(0.8),
+                    (isDone ? const Color(0xFF10B981) : (isMissing ? const Color(0xFFF43F5E) : accentColor)).withOpacity(0.85),
                   ),
                 ),
             ],
@@ -1383,7 +1631,7 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
   // =====================================================================
   Widget _buildLockedActivityGuardScreen(BuildContext context) {
     final nextUnlockedIdx = playlist.indexWhere(
-      (item) => !_isActivityLockedForCurrentUser(item.activity),
+          (item) => !_isActivityLockedForCurrentUser(item.activity),
     );
 
     return Scaffold(
@@ -1436,7 +1684,7 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 17,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: _textMain,
                       ),
                     ),
@@ -1568,7 +1816,7 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
                           !hasTarget ? AppHelper.translate('end_of_playlist').toUpperCase() : (isTargetLocked ? AppHelper.translate('locked').toUpperCase() : '${AppHelper.translate("page_label").toUpperCase()} ${targetIdx + 1} / ${playlist.length}'),
                           style: TextStyle(
                             fontSize: 9,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             letterSpacing: 0.7,
                             color: pillColor,
                           ),
@@ -1771,7 +2019,7 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
                   total > 0 ? '${idx + 1} / $total' : '1 / 1',
                   style: TextStyle(
                     fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: _textMain,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
@@ -1888,7 +2136,7 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
         return FractionallySizedBox(
           heightFactor: 0.80,
           child: Obx(
-            () {
+                () {
               final totalActs = playlist.length;
               final doneActs = _completedActivitiesCount;
               final overallProgress = totalActs > 0 ? (doneActs / totalActs).clamp(0.0, 1.0) : 0.0;
@@ -1945,7 +2193,7 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
                                 studyProgram.value?.name ?? AppHelper.translate('learning_playlist'),
                                 style: TextStyle(
                                   fontSize: 14.5,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w700,
                                   color: _textMain,
                                   letterSpacing: -0.2,
                                 ),
@@ -2045,7 +2293,7 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
                               );
                               expandedUnitIds.assignAll(
                                 playlistChapters.expand(
-                                  (c) => c.units.map((u) => u.id),
+                                      (c) => c.units.map((u) => u.id),
                                 ),
                               );
                             }
@@ -2102,16 +2350,16 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
                                     const SizedBox(width: 6),
                                     Text(
                                       (_isStudent
-                                              ? AppHelper.translate(
-                                                  'your_progress',
-                                                )
-                                              : AppHelper.translate(
-                                                  'class_average_completion',
-                                                ))
+                                          ? AppHelper.translate(
+                                        'your_progress',
+                                      )
+                                          : AppHelper.translate(
+                                        'class_average_completion',
+                                      ))
                                           .toUpperCase(),
                                       style: TextStyle(
                                         fontSize: 9.5,
-                                        fontWeight: FontWeight.w800,
+                                        fontWeight: FontWeight.w700,
                                         letterSpacing: 0.5,
                                         color: _isStudent ? _primary : const Color(0xFF10B981),
                                       ),
@@ -2122,7 +2370,7 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
                                   '$percentInt% • $doneActs/$totalActs ${_isStudent ? AppHelper.translate("completed") : AppHelper.translate("class_finished")}',
                                   style: TextStyle(
                                     fontSize: 10.5,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w700,
                                     color: _textMain,
                                     fontFeatures: const [
                                       FontFeature.tabularFigures(),
@@ -2156,29 +2404,29 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
                   Expanded(
                     child: playlistChapters.isEmpty
                         ? Center(
-                            child: Text(
-                              AppHelper.translate('no_curriculum_items'),
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: _textSub,
-                              ),
-                            ),
-                          )
+                      child: Text(
+                        AppHelper.translate('no_curriculum_items'),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: _textSub,
+                        ),
+                      ),
+                    )
                         : ListView.separated(
-                            padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-                            physics: const BouncingScrollPhysics(),
-                            itemCount: playlistChapters.length,
-                            separatorBuilder: (_, __) => const SizedBox(height: 12),
-                            itemBuilder: (context, chapterIdx) {
-                              final chapter = playlistChapters[chapterIdx];
-                              return _buildPlaylistChapterNodeCard(
-                                context: context,
-                                sheetContext: ctx,
-                                chapter: chapter,
-                                chapterIndex: chapterIdx,
-                              );
-                            },
-                          ),
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+                      physics: const BouncingScrollPhysics(),
+                      itemCount: playlistChapters.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 12),
+                      itemBuilder: (context, chapterIdx) {
+                        final chapter = playlistChapters[chapterIdx];
+                        return _buildPlaylistChapterNodeCard(
+                          context: context,
+                          sheetContext: ctx,
+                          chapter: chapter,
+                          chapterIndex: chapterIdx,
+                        );
+                      },
+                    ),
                   ),
                 ],
               );
@@ -2228,9 +2476,10 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
     final isExpanded = expandedChapterIds.contains(chapter.id);
     final chapterActs = chapter.allActivities;
     final doneCount = chapterActs.where((item) => _isActivityCompleted(item.activity)).length;
+    final missingCount = chapterActs.where((item) => _isActivityMissingForStudent(item.activity)).length;
     final chapPercent = chapterActs.isNotEmpty ? ((doneCount / chapterActs.length) * 100).toInt() : 0;
     final containsActive = chapterActs.any(
-      (item) => item.activity.id == activity.value?.id,
+          (item) => item.activity.id == activity.value?.id,
     );
     final chapterNum = (chapterIndex + 1).toString().padLeft(2, '0');
     final isEditableChapter = _canEditProgram && chapter.id != '__general_chapter__';
@@ -2241,7 +2490,7 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
         color: containsActive ? _primary.withOpacity(_isDark ? 0.08 : 0.04) : _scaffoldBg.withOpacity(_isDark ? 0.45 : 0.65),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: containsActive ? _primary.withOpacity(0.55) : _borderColor,
+          color: missingCount > 0 ? const Color(0xFFF43F5E).withOpacity(0.45) : (containsActive ? _primary.withOpacity(0.55) : _borderColor),
           width: containsActive ? 1.4 : 1.0,
         ),
       ),
@@ -2296,7 +2545,7 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
                             chapterNum,
                             style: const TextStyle(
                               fontSize: 8,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: Colors.white,
                             ),
                           ),
@@ -2317,7 +2566,7 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 13,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             color: _textMain,
                           ),
                         ),
@@ -2334,6 +2583,36 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
                     ),
                   ),
 
+                  if (missingCount > 0) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF43F5E).withOpacity(0.14),
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Remix.error_warning_fill,
+                            size: 11,
+                            color: Color(0xFFF43F5E),
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            '$missingCount',
+                            style: const TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFFF43F5E),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                  ],
+
                   // Chapter Progress Badge
                   if (chapterActs.isNotEmpty) ...[
                     Container(
@@ -2349,7 +2628,7 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
                         '$chapPercent% ($doneCount/${chapterActs.length})',
                         style: TextStyle(
                           fontSize: 9.5,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           color: doneCount == chapterActs.length ? const Color(0xFF10B981) : _primary,
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
@@ -2396,77 +2675,77 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
               child: (chapter.units.isEmpty && chapter.directActivities.isEmpty)
                   ? Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 8,
-                        horizontal: 6,
-                      ),
-                      child: Text(
-                        AppHelper.translate('no_activities_in_chapter'),
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontStyle: FontStyle.italic,
-                          color: _textSub,
+                padding: const EdgeInsets.symmetric(
+                  vertical: 8,
+                  horizontal: 6,
+                ),
+                child: Text(
+                  AppHelper.translate('no_activities_in_chapter'),
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontStyle: FontStyle.italic,
+                    color: _textSub,
+                  ),
+                ),
+              )
+                  : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // LEVEL 2: UNIT (LEARNING UNIT) NODES
+                  for (int uIdx = 0; uIdx < chapter.units.length; uIdx++) ...[
+                    if (uIdx > 0) const SizedBox(height: 10),
+                    _buildPlaylistUnitNodeSection(
+                      context: context,
+                      sheetContext: sheetContext,
+                      chapterIndex: chapterIndex,
+                      unit: chapter.units[uIdx],
+                      unitIndex: uIdx,
+                    ),
+                  ],
+
+                  // DIRECT CHAPTER ACTIVITIES
+                  if (chapter.directActivities.isNotEmpty) ...[
+                    if (chapter.units.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          left: 6,
+                          bottom: 6,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Remix.flashlight_line,
+                              size: 12,
+                              color: _textSub,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              AppHelper.translate(
+                                'direct_chapter_activities',
+                              ).toUpperCase(),
+                              style: TextStyle(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.5,
+                                color: _textSub,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // LEVEL 2: UNIT (LEARNING UNIT) NODES
-                        for (int uIdx = 0; uIdx < chapter.units.length; uIdx++) ...[
-                          if (uIdx > 0) const SizedBox(height: 10),
-                          _buildPlaylistUnitNodeSection(
-                            context: context,
-                            sheetContext: sheetContext,
-                            chapterIndex: chapterIndex,
-                            unit: chapter.units[uIdx],
-                            unitIndex: uIdx,
-                          ),
-                        ],
-
-                        // DIRECT CHAPTER ACTIVITIES
-                        if (chapter.directActivities.isNotEmpty) ...[
-                          if (chapter.units.isNotEmpty) ...[
-                            const SizedBox(height: 12),
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                left: 6,
-                                bottom: 6,
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Remix.flashlight_line,
-                                    size: 12,
-                                    color: _textSub,
-                                  ),
-                                  const SizedBox(width: 5),
-                                  Text(
-                                    AppHelper.translate(
-                                      'direct_chapter_activities',
-                                    ).toUpperCase(),
-                                    style: TextStyle(
-                                      fontSize: 9.5,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 0.5,
-                                      color: _textSub,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                          for (int aIdx = 0; aIdx < chapter.directActivities.length; aIdx++) ...[
-                            if (aIdx > 0) const SizedBox(height: 6),
-                            _buildPlaylistActivityTile(
-                              context: context,
-                              sheetContext: sheetContext,
-                              item: chapter.directActivities[aIdx],
-                            ),
-                          ],
-                        ],
-                      ],
-                    ),
+                    ],
+                    for (int aIdx = 0; aIdx < chapter.directActivities.length; aIdx++) ...[
+                      if (aIdx > 0) const SizedBox(height: 6),
+                      _buildPlaylistActivityTile(
+                        context: context,
+                        sheetContext: sheetContext,
+                        item: chapter.directActivities[aIdx],
+                      ),
+                    ],
+                  ],
+                ],
+              ),
             ),
           ],
         ],
@@ -2485,8 +2764,9 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
     final isUnitExpanded = expandedUnitIds.contains(unit.id);
     final unitActs = unit.activities;
     final doneInUnit = unitActs.where((item) => _isActivityCompleted(item.activity)).length;
+    final missingInUnit = unitActs.where((item) => _isActivityMissingForStudent(item.activity)).length;
     final containsActive = unitActs.any(
-      (item) => item.activity.id == activity.value?.id,
+          (item) => item.activity.id == activity.value?.id,
     );
     const Color unitAccent = Color(0xFF06B6D4);
 
@@ -2495,7 +2775,7 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
         color: _cardBg.withOpacity(_isDark ? 0.75 : 0.92),
         borderRadius: BorderRadius.circular(13),
         border: Border.all(
-          color: containsActive ? unitAccent.withOpacity(0.55) : _borderColor,
+          color: missingInUnit > 0 ? const Color(0xFFF43F5E).withOpacity(0.45) : (containsActive ? unitAccent.withOpacity(0.55) : _borderColor),
           width: containsActive ? 1.2 : 1.0,
         ),
       ),
@@ -2549,7 +2829,7 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
                             unit.unitNumberBadge,
                             style: const TextStyle(
                               fontSize: 7.5,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: Colors.white,
                             ),
                           ),
@@ -2570,7 +2850,35 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
                       ),
                     ),
                   ),
-                  const SizedBox(width: 6),
+                  if (missingInUnit > 0) ...[
+                    GestureDetector(
+                      onTap: () {
+                        final firstMissing = unitActs.firstWhereOrNull(
+                              (item) => _isActivityMissingForStudent(item.activity),
+                        );
+                        if (firstMissing != null) {
+                          _showActivityStatusExplanationDialog(
+                            context,
+                            firstMissing.activity,
+                          );
+                        }
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.all(4.5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF43F5E).withOpacity(0.14),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Icon(
+                          Remix.error_warning_fill,
+                          size: 12,
+                          color: Color(0xFFF43F5E),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  const SizedBox(width: 4),
                   Text(
                     '$doneInUnit/${unitActs.length}',
                     style: TextStyle(
@@ -2618,42 +2926,42 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
               padding: const EdgeInsets.fromLTRB(10, 2, 10, 10),
               child: unitActs.isEmpty
                   ? Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 4,
-                      ),
-                      child: Text(
-                        AppHelper.translate('no_activities_in_unit'),
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontStyle: FontStyle.italic,
-                          color: _textSub,
-                        ),
-                      ),
-                    )
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: 4,
+                ),
+                child: Text(
+                  AppHelper.translate('no_activities_in_unit'),
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontStyle: FontStyle.italic,
+                    color: _textSub,
+                  ),
+                ),
+              )
                   : Container(
-                      padding: const EdgeInsets.only(left: 10),
-                      decoration: BoxDecoration(
-                        border: Border(
-                          left: BorderSide(
-                            color: unitAccent.withOpacity(0.35),
-                            width: 1.5,
-                          ),
-                        ),
-                      ),
-                      child: Column(
-                        children: [
-                          for (int aIdx = 0; aIdx < unitActs.length; aIdx++) ...[
-                            if (aIdx > 0) const SizedBox(height: 6),
-                            _buildPlaylistActivityTile(
-                              context: context,
-                              sheetContext: sheetContext,
-                              item: unitActs[aIdx],
-                            ),
-                          ],
-                        ],
-                      ),
+                padding: const EdgeInsets.only(left: 10),
+                decoration: BoxDecoration(
+                  border: Border(
+                    left: BorderSide(
+                      color: unitAccent.withOpacity(0.35),
+                      width: 1.5,
                     ),
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    for (int aIdx = 0; aIdx < unitActs.length; aIdx++) ...[
+                      if (aIdx > 0) const SizedBox(height: 6),
+                      _buildPlaylistActivityTile(
+                        context: context,
+                        sheetContext: sheetContext,
+                        item: unitActs[aIdx],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
         ],
       ),
@@ -2669,6 +2977,7 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
     final index = item.globalIndex;
     final isCurrent = item.activity.id == activity.value?.id;
     final isDone = _isActivityCompleted(item.activity);
+    final isMissing = _isActivityMissingForStudent(item.activity);
     final isLocked = _isActivityLockedForCurrentUser(item.activity);
     final typeStr = Activity.activityTypeString(item.activity.type) ?? 'task';
     final meta = _getActivityVisuals(typeStr);
@@ -2693,11 +3002,23 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8.5),
           decoration: BoxDecoration(
-            color: isCurrent ? _primary.withOpacity(_isDark ? 0.16 : 0.1) : _scaffoldBg.withOpacity(_isDark ? 0.4 : 0.6),
+            color: isCurrent
+                ? _primary.withOpacity(_isDark ? 0.16 : 0.1)
+                : (isMissing
+                ? (_isDark ? const Color(0xFF3B1E22) : const Color(0xFFFFF1F2))
+                : (isDone
+                ? (_isDark ? const Color(0xFF0F2922) : const Color(0xFFF0FDF4))
+                : _scaffoldBg.withOpacity(_isDark ? 0.4 : 0.6))),
             borderRadius: BorderRadius.circular(11),
             border: Border.all(
-              color: isCurrent ? _primary : _borderColor,
-              width: isCurrent ? 1.3 : 1.0,
+              color: isCurrent
+                  ? _primary
+                  : (isMissing
+                  ? const Color(0xFFF43F5E).withOpacity(0.5)
+                  : (isDone
+                  ? const Color(0xFF10B981).withOpacity(0.45)
+                  : _borderColor)),
+              width: isCurrent || isMissing ? 1.3 : 1.0,
             ),
           ),
           child: Row(
@@ -2734,7 +3055,11 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
                         vertical: 1,
                       ),
                       decoration: BoxDecoration(
-                        color: isCurrent ? _primary : c,
+                        color: isDone
+                            ? const Color(0xFF10B981)
+                            : (isMissing
+                            ? const Color(0xFFF43F5E)
+                            : (isCurrent ? _primary : c)),
                         borderRadius: BorderRadius.circular(5),
                         border: Border.all(color: _cardBg, width: 1.2),
                       ),
@@ -2742,7 +3067,7 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
                         item.compactBadgeNumber,
                         style: const TextStyle(
                           fontSize: 7.5,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           color: Colors.white,
                           fontFeatures: [FontFeature.tabularFigures()],
                         ),
@@ -2753,7 +3078,7 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
               ),
               const SizedBox(width: 11),
 
-              // Activity Title & Category Label
+              // Activity Title & Category Label (Completed = regular w400, Uncompleted = bold w700)
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -2762,8 +3087,10 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
                       item.activity.title,
                       style: TextStyle(
                         fontSize: 12,
-                        fontWeight: isCurrent ? FontWeight.w800 : FontWeight.w600,
-                        color: isCurrent ? _primary : _textMain,
+                        fontWeight: isDone ? FontWeight.w400 : FontWeight.w700,
+                        color: isCurrent
+                            ? _primary
+                            : (isDone ? _textMain.withOpacity(0.75) : _textMain),
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -2773,7 +3100,7 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
                       catLabel,
                       style: TextStyle(
                         fontSize: 9.5,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: isDone ? FontWeight.w400 : FontWeight.w600,
                         color: c,
                       ),
                       maxLines: 1,
@@ -2807,73 +3134,47 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> with Tick
                 const SizedBox(width: 2),
               ],
 
-              // Right Status Indicator (Locked / Playing / Completed)
-              if (isLocked)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2.5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF43F5E).withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Remix.lock_2_fill,
-                        size: 10.5,
-                        color: Color(0xFFF43F5E),
-                      ),
-                      const SizedBox(width: 3),
-                      Text(
-                        AppHelper.translate('locked').toUpperCase(),
-                        style: const TextStyle(
-                          fontSize: 8,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFFF43F5E),
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              else if (isCurrent)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2.5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _primary.withOpacity(0.14),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Remix.play_circle_fill,
-                        size: 11,
-                        color: _primary,
-                      ),
-                      const SizedBox(width: 3),
-                      Text(
-                        AppHelper.translate('playing_now').toUpperCase(),
-                        style: TextStyle(
-                          fontSize: 8,
-                          fontWeight: FontWeight.w800,
-                          color: _primary,
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              else if (isDone)
-                const Icon(
-                  Remix.checkbox_circle_fill,
-                  size: 16,
-                  color: Color(0xFF10B981),
+              // Right Clickable Status Icon (Icon-only, opens explanation dialog on tap!)
+              InkWell(
+                onTap: () => _showActivityStatusExplanationDialog(
+                  context,
+                  item.activity,
                 ),
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: (isLocked
+                        ? Colors.grey
+                        : (isDone
+                        ? const Color(0xFF10B981)
+                        : (isMissing
+                        ? const Color(0xFFF43F5E)
+                        : _primary)))
+                        .withOpacity(0.14),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(
+                    isLocked
+                        ? Remix.lock_2_fill
+                        : (isDone
+                        ? Remix.checkbox_circle_fill
+                        : (isMissing
+                        ? Remix.error_warning_fill
+                        : (isCurrent
+                        ? Remix.play_circle_fill
+                        : Remix.time_line))),
+                    size: 14,
+                    color: isLocked
+                        ? Colors.grey
+                        : (isDone
+                        ? const Color(0xFF10B981)
+                        : (isMissing
+                        ? const Color(0xFFF43F5E)
+                        : _primary)),
+                  ),
+                ),
+              ),
             ],
           ),
         ),

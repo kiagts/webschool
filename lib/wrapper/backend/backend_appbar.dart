@@ -63,6 +63,7 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
     final userController = Get.find<UserController>();
     final notificationController = Get.find<NotificationController>();
     final institutionSetting = Get.find<InstitutionSettingController>();
+    final themeController = Get.find<ThemeController>();
     final primaryColor = theme.primaryColor;
     final borderColor = isDark ? Colors.white.withOpacity(0.06) : theme.dividerColor.withOpacity(0.07);
 
@@ -107,7 +108,6 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
       actions: [
         // 1. Minimal Theme Switcher
         Obx(() {
-          final themeController = Get.find<ThemeController>();
           final bool darkActive = themeController.isDark.value;
           return _buildMinimalIconButton(
             context,
@@ -398,7 +398,6 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   Widget _buildProfileMenu(BuildContext context, UserController uc) {
     final theme = Theme.of(context);
-    final user = uc.userData.value;
     final currentLang = Language.languageList().firstWhere(
       (element) => Locale(element.languageCode) == context.locale,
       orElse: () => Language.languageList().first,
@@ -406,80 +405,83 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
 
     return SizedBox(
       width: 224,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-            child: Row(
-              children: [
-                ImageWidget(
-                  width: 34,
-                  height: 34,
-                  borderRadius: 17,
-                  imageUrl: user?.image,
-                  initial: AppHelper.getInitials(user?.name),
-                  bgColor: AppHelper.getBgImageColor(user?.id),
-                  initialFontSize: 11,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        user?.name ?? "Guest",
-                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      Text(
-                        user?.email ?? "-",
-                        style: TextStyle(fontSize: 10.5, color: theme.hintColor),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
+      child: Obx(() {
+        final user = uc.userData.value;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+              child: Row(
+                children: [
+                  ImageWidget(
+                    width: 34,
+                    height: 34,
+                    borderRadius: 17,
+                    imageUrl: user?.image,
+                    initial: AppHelper.getInitials(user?.name),
+                    bgColor: AppHelper.getBgImageColor(user?.id),
+                    initialFontSize: 11,
                   ),
-                ),
-              ],
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          user?.name ?? "Guest",
+                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          user?.email ?? "-",
+                          style: TextStyle(fontSize: 10.5, color: theme.hintColor),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          Divider(height: 1, color: theme.dividerColor.withOpacity(0.08)),
-          const SizedBox(height: 4),
-          _buildHoverTile(
-            context,
-            icon: Remix.user_line,
-            title: AppHelper.translate("my_profile").toTitleCase(),
-            color: theme.colorScheme.onSurface,
-            onTap: () => AppRoutes.pushGlobalScreen(
-              child: UserProfileScreen(userId: user?.id ?? 'xxx'),
+            Divider(height: 1, color: theme.dividerColor.withOpacity(0.08)),
+            const SizedBox(height: 4),
+            _buildHoverTile(
+              context,
+              icon: Remix.user_line,
+              title: AppHelper.translate("my_profile").toTitleCase(),
+              color: theme.colorScheme.onSurface,
+              onTap: () => AppRoutes.pushGlobalScreen(
+                child: UserProfileScreen(userId: user?.id ?? 'xxx'),
+              ),
             ),
-          ),
-          _buildHoverTile(
-            context,
-            iconWidget: Text(
-              currentLang.flag,
-              style: const TextStyle(fontSize: 15),
+            _buildHoverTile(
+              context,
+              iconWidget: Text(
+                currentLang.flag,
+                style: const TextStyle(fontSize: 15),
+              ),
+              title: currentLang.name,
+              color: theme.colorScheme.onSurface,
+              onTap: () => showModalBottomSheet(
+                context: context,
+                useRootNavigator: true,
+                builder: (context) => const LanguageBottomSheet(),
+              ),
             ),
-            title: currentLang.name,
-            color: theme.colorScheme.onSurface,
-            onTap: () => showModalBottomSheet(
-              context: context,
-              useRootNavigator: true,
-              builder: (context) => const LanguageBottomSheet(),
+            _buildHoverTile(
+              context,
+              icon: Remix.logout_box_r_line,
+              title: AppHelper.translate("logout").toTitleCase(),
+              color: theme.colorScheme.error,
+              onTap: () => uc.logOut(),
             ),
-          ),
-          _buildHoverTile(
-            context,
-            icon: Remix.logout_box_r_line,
-            title: AppHelper.translate("logout").toTitleCase(),
-            color: theme.colorScheme.error,
-            onTap: () => uc.logOut(),
-          ),
-          const SizedBox(height: 6),
-        ],
-      ),
+            const SizedBox(height: 6),
+          ],
+        );
+      }),
     );
   }
 

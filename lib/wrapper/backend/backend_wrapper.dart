@@ -33,13 +33,16 @@ class BackendWrapper extends StatefulWidget {
   State<BackendWrapper> createState() => _BackendWrapperState();
 }
 
-class _BackendWrapperState extends State<BackendWrapper> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
-  final learningCenterController = Get.put<LearningCenterController>(LearningCenterController());
-  final NotificationController notificationController = Get.put(NotificationController());
+class _BackendWrapperState extends State<BackendWrapper>
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
+  final LearningCenterController learningCenterController =
+  Get.put<LearningCenterController>(LearningCenterController());
+  final NotificationController notificationController =
+  Get.put<NotificationController>(NotificationController());
   final FirestoreReferences firestoreRefs = Get.find<FirestoreReferences>();
 
   final GlobalController globalController = Get.find<GlobalController>();
-  final userController = Get.find<UserController>();
+  final UserController userController = Get.find<UserController>();
 
   bool isResume = true;
   bool isInactive = false;
@@ -47,22 +50,29 @@ class _BackendWrapperState extends State<BackendWrapper> with WidgetsBindingObse
 
   late final AnimationController _bottomNavAnimController;
   late final Animation<double> _bottomNavCurvedAnim;
+  late final Animation<Offset> _bottomNavSlideAnim;
 
   // Akumulator jarak scroll vertikal agar scroll horizontal / sentuhan miring
   // tidak pernah memicu hide/show secara tidak sengaja
   double _accumulatedVerticalDelta = 0.0;
 
+  // Ambang batas jarak scroll (hysteresis) untuk mencegah osilasi/kedipan
+  static const double _hideScrollThreshold = 24.0;
+  static const double _showScrollThreshold = -16.0;
+  static const double _topSnapThreshold = 10.0;
+  static const double _minScrollableExtent = 48.0;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    Get.lazyPut(() => ForumController());
-    Get.lazyPut(() => ClassroomController(context: context));
+    Get.lazyPut(() => ForumController(), fenix: true);
+    Get.lazyPut(() => ClassroomController(context: context), fenix: true);
 
     _bottomNavAnimController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 280),
-      reverseDuration: const Duration(milliseconds: 240),
+      duration: const Duration(milliseconds: 260),
+      reverseDuration: const Duration(milliseconds: 220),
       value: 1.0,
     );
 
@@ -71,6 +81,11 @@ class _BackendWrapperState extends State<BackendWrapper> with WidgetsBindingObse
       curve: Curves.easeOutCubic,
       reverseCurve: Curves.easeInCubic,
     );
+
+    _bottomNavSlideAnim = Tween<Offset>(
+      begin: const Offset(0.0, 1.0),
+      end: Offset.zero,
+    ).animate(_bottomNavCurvedAnim);
   }
 
   @override
@@ -79,9 +94,7 @@ class _BackendWrapperState extends State<BackendWrapper> with WidgetsBindingObse
     // Pastikan BottomNavigation otomatis tampil kembali saat berpindah rute halaman
     if (oldWidget.state.uri.toString() != widget.state.uri.toString()) {
       _accumulatedVerticalDelta = 0.0;
-      if (!_bottomNavAnimController.isCompleted) {
-        _bottomNavAnimController.forward();
-      }
+      _showBottomNav();
     }
   }
 
@@ -101,19 +114,24 @@ class _BackendWrapperState extends State<BackendWrapper> with WidgetsBindingObse
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
-    bool newResume = state == AppLifecycleState.resumed;
-    bool newInactive = state == AppLifecycleState.paused || state == AppLifecycleState.inactive || state == AppLifecycleState.hidden;
-    bool newDetached = state == AppLifecycleState.detached;
+    final bool newResume = state == AppLifecycleState.resumed;
+    final bool newInactive = state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden;
+    final bool newDetached = state == AppLifecycleState.detached;
+
+    final String userId = userController.userData.value?.id ?? fiEqualSafety;
 
     if (newResume) {
-      firestoreRefs.userRef.doc(userController.userData.value?.id ?? fiEqualSafety).set({
+      firestoreRefs.userRef.doc(userId).set({
         'online': true,
         'last_activity': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
     }
 
-    if ((newInactive && isInactive != newInactive) || (newDetached && isDetached != newDetached)) {
-      firestoreRefs.userRef.doc(userController.userData.value?.id ?? fiEqualSafety).set({
+    if ((newInactive && isInactive != newInactive) ||
+        (newDetached && isDetached != newDetached)) {
+      firestoreRefs.userRef.doc(userId).set({
         'online': false,
         'last_activity': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
@@ -123,48 +141,79 @@ class _BackendWrapperState extends State<BackendWrapper> with WidgetsBindingObse
     isDetached = newDetached;
   }
 
-  bool _handleScrollNotification(ScrollNotification notification, bool isMobile) {
+  void _showBottomNav() {
+    if (!_bottomNavAnimController.isCompleted &&
+        _bottomNavAnimController.status != AnimationStatus.forward) {
+      _bottomNavAnimController.forward();
+    }
+  }
+
+  void _hideBottomNav() {
+    if (_bottomNavAnimController.isCompleted ||
+        _bottomNavAnimController.status == AnimationStatus.forward) {
+      _bottomNavAnimController.reverse();
+    }
+  }
+
+  bool _handleScrollNotification(
+      ScrollNotification notification,
+      bool isMobile,
+      ) {
     if (!isMobile) return false;
 
-    // 1. Abaikan 100% semua scroll horizontal (tabel, filter chip, list kartu horizontal, dll.)
-    if (notification.metrics.axis != Axis.vertical) {
+    // 1. Hanya proses scroll dari scrollable utama (depth == 0) dan vertikal.
+    //    Ini mencegah nested ListView/SingleChildScrollView/tabel di dalam halaman
+    //    memicu buka-tutup BottomNavigation secara acak.
+    if (notification.depth != 0 || notification.metrics.axis != Axis.vertical) {
       return false;
     }
 
-    // 2. Jika posisi scroll berada di paling atas halaman, selalu tampilkan Bottom Navigation
-    if (notification.metrics.pixels <= 10.0) {
+    final ScrollMetrics metrics = notification.metrics;
+
+    // 2. Jika berada di paling atas halaman, selalu tampilkan BottomNavigation.
+    if (metrics.pixels <= _topSnapThreshold) {
       _accumulatedVerticalDelta = 0.0;
-      if (!_bottomNavAnimController.isCompleted && _bottomNavAnimController.status != AnimationStatus.forward) {
-        _bottomNavAnimController.forward();
-      }
+      _showBottomNav();
       return false;
     }
 
-    // 3. Hanya proses perubahan jarak vertikal nyata (ScrollUpdateNotification)
+    // 3. Jika konten halaman terlalu pendek untuk di-scroll secara bermakna,
+    //    jangan pernah sembunyikan BottomNavigation.
+    if (metrics.maxScrollExtent < _minScrollableExtent) {
+      _accumulatedVerticalDelta = 0.0;
+      _showBottomNav();
+      return false;
+    }
+
+    // 4. Abaikan efek pantulan (overscroll / BouncingScrollPhysics) di ujung atas/bawah
+    //    agar pantulan balik tidak terbaca sebagai scroll ke arah berlawanan.
+    if (metrics.outOfRange) {
+      _accumulatedVerticalDelta = 0.0;
+      return false;
+    }
+
+    // 5. Hanya proses perubahan jarak vertikal nyata (ScrollUpdateNotification)
     if (notification is ScrollUpdateNotification) {
       final double delta = notification.scrollDelta ?? 0.0;
       if (delta == 0.0) return false;
 
       // Reset akumulator jika arah scroll vertikal berbalik
-      if ((delta > 0 && _accumulatedVerticalDelta < 0) || (delta < 0 && _accumulatedVerticalDelta > 0)) {
+      if ((delta > 0 && _accumulatedVerticalDelta < 0) ||
+          (delta < 0 && _accumulatedVerticalDelta > 0)) {
         _accumulatedVerticalDelta = 0.0;
       }
 
       _accumulatedVerticalDelta += delta;
 
-      // Scroll ke bawah lebih dari 18px -> Sembunyikan BottomNavigation dengan mulus
-      if (_accumulatedVerticalDelta > 18.0) {
+      // Scroll ke bawah melewati batas -> Sembunyikan BottomNavigation
+      if (_accumulatedVerticalDelta > _hideScrollThreshold) {
         _accumulatedVerticalDelta = 0.0;
-        if (_bottomNavAnimController.isCompleted || _bottomNavAnimController.status == AnimationStatus.forward) {
-          _bottomNavAnimController.reverse();
-        }
+        _hideBottomNav();
       }
-      // Scroll ke atas lebih dari 12px -> Munculkan kembali BottomNavigation dengan mulus
-      else if (_accumulatedVerticalDelta < -12.0) {
+      // Scroll ke atas melewati batas -> Munculkan kembali BottomNavigation
+      else if (_accumulatedVerticalDelta < _showScrollThreshold) {
         _accumulatedVerticalDelta = 0.0;
-        if (_bottomNavAnimController.isDismissed || _bottomNavAnimController.status == AnimationStatus.reverse) {
-          _bottomNavAnimController.forward();
-        }
+        _showBottomNav();
       }
     }
 
@@ -174,12 +223,16 @@ class _BackendWrapperState extends State<BackendWrapper> with WidgetsBindingObse
   @override
   Widget build(BuildContext context) {
     if (userController.userData.value == null) {
-      Future.microtask(() => context.go(AppUrl.login));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          context.go(AppUrl.login);
+        }
+      });
       return const SizedBox.shrink();
     }
 
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final ThemeData theme = Theme.of(context);
+    final bool isDark = theme.brightness == Brightness.dark;
     final bool isDesktop = ResponsiveBuilder.isDesktop(context);
     final bool isMobile = ResponsiveBuilder.isMobile(context);
     final String currentPath = widget.state.uri.toString();
@@ -187,28 +240,35 @@ class _BackendWrapperState extends State<BackendWrapper> with WidgetsBindingObse
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         systemNavigationBarColor: isDark ? theme.cardColor : Colors.white,
-        systemNavigationBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+        systemNavigationBarIconBrightness:
+        isDark ? Brightness.light : Brightness.dark,
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
       ),
       child: Scaffold(
         key: globalController.scaffoldKey,
-        backgroundColor: isDesktop ? theme.scaffoldBackgroundColor : theme.cardColor,
+        // extendBody menjaga tinggi viewport body tetap konstan 100% saat
+        // BottomNavigation beranimasi, sehingga tidak ada relayout / kedipan.
+        extendBody: isMobile,
+        backgroundColor:
+        isDesktop ? theme.scaffoldBackgroundColor : theme.cardColor,
         drawer: isDesktop
             ? null
             : Drawer(
-                width: 276,
-                backgroundColor: theme.cardColor,
-                surfaceTintColor: Colors.transparent,
-                elevation: 0,
-                shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
-                child: SafeArea(
-                  child: Sidebar(
-                    currentLocation: currentPath,
-                    insideDrawer: true,
-                  ),
-                ),
-              ),
+          width: 276,
+          backgroundColor: theme.cardColor,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.zero,
+          ),
+          child: SafeArea(
+            child: Sidebar(
+              currentLocation: currentPath,
+              insideDrawer: true,
+            ),
+          ),
+        ),
         appBar: BackendAppBar(currentLocation: currentPath),
         body: Padding(
           padding: EdgeInsets.only(top: isDesktop ? 8 : 0),
@@ -220,7 +280,8 @@ class _BackendWrapperState extends State<BackendWrapper> with WidgetsBindingObse
                 child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: isDesktop ? 8 : 0),
                   child: NotificationListener<ScrollNotification>(
-                    onNotification: (notification) => _handleScrollNotification(notification, isMobile),
+                    onNotification: (notification) =>
+                        _handleScrollNotification(notification, isMobile),
                     child: widget.child,
                   ),
                 ),
@@ -229,14 +290,17 @@ class _BackendWrapperState extends State<BackendWrapper> with WidgetsBindingObse
           ),
         ),
         bottomNavigationBar: isMobile
-            ? SizeTransition(
-                sizeFactor: _bottomNavCurvedAnim,
-                axisAlignment: -1.0,
-                child: FadeTransition(
-                  opacity: _bottomNavCurvedAnim,
-                  child: BottomNavigation(currentLocation: currentPath),
-                ),
-              )
+            ? RepaintBoundary(
+          child: ClipRect(
+            child: SlideTransition(
+              position: _bottomNavSlideAnim,
+              child: FadeTransition(
+                opacity: _bottomNavCurvedAnim,
+                child: BottomNavigation(currentLocation: currentPath),
+              ),
+            ),
+          ),
+        )
             : const SizedBox.shrink(),
       ),
     );

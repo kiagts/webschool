@@ -70,7 +70,7 @@ class _SidebarState extends State<Sidebar> {
   @override
   void initState() {
     super.initState();
-    _syncWithRoute(widget.currentLocation);
+    _syncWithRoute(widget.currentLocation, notify: false);
     _fetchAppVersion();
   }
 
@@ -78,42 +78,73 @@ class _SidebarState extends State<Sidebar> {
   void didUpdateWidget(covariant Sidebar oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.currentLocation != widget.currentLocation) {
-      _syncWithRoute(widget.currentLocation);
+      _syncWithRoute(widget.currentLocation, notify: true);
     }
   }
 
-  void _syncWithRoute(String location) {
+  void _syncWithRoute(String location, {required bool notify}) {
+    bool nextReports = _isReportsExpanded;
+    bool nextAttendance = _isAttendanceExpanded;
+    bool nextManageLeave = _isManageLeaveExpanded;
+    bool nextStudentMarks = _isStudentMarksExpanded;
+    bool nextAdmin = _isAdminExpanded;
+
     if (location.startsWith(AppUrl.attendanceReport) || location.startsWith(AppUrl.learningActivityReport) || location.startsWith(AppUrl.studentMarksOverallReport) || location.startsWith(AppUrl.userSubscriptionReport)) {
-      setState(() => _isReportsExpanded = true);
+      nextReports = true;
     }
+
     if (location.startsWith(AppUrl.teacherAttendance) ||
         location.startsWith(AppUrl.subjectAttendanceTeacherReport) ||
         location.startsWith(AppUrl.subjectAttendanceStudentReport) ||
         location.startsWith(AppUrl.manageTeacherAttendance) ||
         location.startsWith(AppUrl.institutionAttendanceReport) ||
         location.startsWith(AppUrl.customAttendanceReport)) {
-      setState(() => _isAttendanceExpanded = true);
+      nextAttendance = true;
     }
+
     if (location.startsWith(AppUrl.studentPermission)) {
-      setState(() => _isManageLeaveExpanded = true);
+      nextManageLeave = true;
     }
+
     if (location.startsWith(AppUrl.studentMarksManagement)) {
-      setState(() => _isStudentMarksExpanded = true);
+      nextStudentMarks = true;
     }
+
     final adminRoutes = [AppUrl.masterManagement, AppUrl.setting];
     if (adminRoutes.any((r) => location.startsWith(r))) {
-      setState(() => _isAdminExpanded = true);
+      nextAdmin = true;
+    }
+
+    final bool hasChanged = nextReports != _isReportsExpanded || nextAttendance != _isAttendanceExpanded || nextManageLeave != _isManageLeaveExpanded || nextStudentMarks != _isStudentMarksExpanded || nextAdmin != _isAdminExpanded;
+
+    if (!hasChanged) return;
+
+    void applyChanges() {
+      _isReportsExpanded = nextReports;
+      _isAttendanceExpanded = nextAttendance;
+      _isManageLeaveExpanded = nextManageLeave;
+      _isStudentMarksExpanded = nextStudentMarks;
+      _isAdminExpanded = nextAdmin;
+    }
+
+    if (notify && mounted) {
+      setState(applyChanges);
+    } else {
+      applyChanges();
     }
   }
 
   Future<void> _fetchAppVersion() async {
     try {
-      PackageInfo packageInfo = await PackageInfo.fromPlatform();
-      if (mounted) {
-        setState(() => _appVersion = "${packageInfo.version} (${packageInfo.buildNumber})");
+      final PackageInfo packageInfo = await PackageInfo.fromPlatform();
+      final String formatted = "${packageInfo.version} (${packageInfo.buildNumber})";
+      if (mounted && _appVersion != formatted) {
+        setState(() => _appVersion = formatted);
       }
-    } catch (e) {
-      if (mounted) setState(() => _appVersion = "");
+    } catch (_) {
+      if (mounted && _appVersion.isNotEmpty) {
+        setState(() => _appVersion = "");
+      }
     }
   }
 
@@ -121,7 +152,9 @@ class _SidebarState extends State<Sidebar> {
     if (widget.insideDrawer) {
       Get.find<GlobalController>().toggleDrawer();
     }
-    context.go(route);
+    if (widget.currentLocation != route) {
+      context.go(route);
+    }
   }
 
   @override
@@ -133,362 +166,365 @@ class _SidebarState extends State<Sidebar> {
     final Color textInactive = isDark ? Colors.grey.shade400 : const Color(0xFF64748B);
     final Color borderColor = isDark ? Colors.white.withOpacity(0.06) : theme.dividerColor.withOpacity(0.07);
 
-    return Container(
-      width: 268,
-      decoration: BoxDecoration(
-        color: theme.cardColor,
-        border: widget.insideDrawer ? null : Border(right: BorderSide(color: borderColor, width: 1)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-              child: Obx(() {
-                final _ = user.value;
-                final isAdmin = userController.isAdmin;
-                final isPrincipal = userController.isPrincipal;
-                final isTeacher = userController.isTeacher;
-                final isStudent = userController.isStudent;
-                final isParent = userController.isParent;
-                final isStaff = userController.isStaff;
+    return RepaintBoundary(
+      child: Container(
+        width: 268,
+        decoration: BoxDecoration(
+          color: theme.cardColor,
+          border: widget.insideDrawer ? null : Border(right: BorderSide(color: borderColor, width: 1)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                child: Obx(() {
+                  final _ = user.value;
+                  final isAdmin = userController.isAdmin;
+                  final isPrincipal = userController.isPrincipal;
+                  final isTeacher = userController.isTeacher;
+                  final isStudent = userController.isStudent;
+                  final isParent = userController.isParent;
+                  final isStaff = userController.isStaff;
 
-                final bool canShowReportsGroup = userController.canAccessRoute(AppUrl.attendanceReport) || userController.canAccessRoute(AppUrl.learningActivityReport) || userController.canAccessRoute(AppUrl.studentMarksOverallReport) || userController.canAccessRoute(AppUrl.userSubscriptionReport);
+                  final bool canShowReportsGroup =
+                      userController.canAccessRoute(AppUrl.attendanceReport) || userController.canAccessRoute(AppUrl.learningActivityReport) || userController.canAccessRoute(AppUrl.studentMarksOverallReport) || userController.canAccessRoute(AppUrl.userSubscriptionReport);
 
-                final bool canShowAttendanceAdminDropdown =
-                    !isPrincipal &&
-                    !isStudent &&
-                    !isParent &&
-                    (userController.canAccessRoute(AppUrl.institutionAttendanceReport) ||
-                        userController.canAccessRoute(AppUrl.customAttendanceReport) ||
-                        userController.canAccessRoute(AppUrl.teacherAttendance) ||
-                        userController.canAccessRoute(AppUrl.manageTeacherAttendance) ||
-                        userController.canAccessRoute(AppUrl.subjectAttendanceTeacherReport) ||
-                        userController.canAccessRoute(AppUrl.subjectAttendanceStudentReport));
+                  final bool canShowAttendanceAdminDropdown =
+                      !isPrincipal &&
+                      !isStudent &&
+                      !isParent &&
+                      (userController.canAccessRoute(AppUrl.institutionAttendanceReport) ||
+                          userController.canAccessRoute(AppUrl.customAttendanceReport) ||
+                          userController.canAccessRoute(AppUrl.teacherAttendance) ||
+                          userController.canAccessRoute(AppUrl.manageTeacherAttendance) ||
+                          userController.canAccessRoute(AppUrl.subjectAttendanceTeacherReport) ||
+                          userController.canAccessRoute(AppUrl.subjectAttendanceStudentReport));
 
-                final bool canShowStudentMarksAdminDropdown = !isPrincipal && userController.canAccessRoute(AppUrl.studentMarksManagement);
+                  final bool canShowStudentMarksAdminDropdown = !isPrincipal && userController.canAccessRoute(AppUrl.studentMarksManagement);
 
-                int notifCount = 0;
-                if (Get.isRegistered<LearningCenterController>()) {
-                  notifCount = Get.find<LearningCenterController>().unreadMessages.values.fold(0, (sum, count) => sum + count);
-                }
+                  int notifCount = 0;
+                  if (Get.isRegistered<LearningCenterController>()) {
+                    notifCount = Get.find<LearningCenterController>().unreadMessages.values.fold(0, (sum, count) => sum + count);
+                  }
 
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SidebarHeader(insideDrawer: widget.insideDrawer),
-                    const SizedBox(height: 16),
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SidebarHeader(insideDrawer: widget.insideDrawer),
+                      const SizedBox(height: 16),
 
-                    // OVERVIEW
-                    _buildSectionLabel(AppHelper.translate("overview"), textInactive),
-                    _SidebarNavItem(
-                      data: const _NavItemData(
-                        icon: Remix.home_5_line,
-                        activeIcon: Remix.home_5_fill,
-                        label: "dashboard",
-                        route: AppUrl.dashboard,
-                      ),
-                      isSelected: widget.currentLocation.startsWith(AppUrl.dashboard),
-                      primaryColor: primaryColor,
-                      primarySoft: primarySoft,
-                      textInactive: textInactive,
-                      onTap: () => _navigate(context, AppUrl.dashboard),
-                    ),
-                    _SidebarNavItem(
-                      data: const _NavItemData(
-                        icon: Remix.global_line,
-                        activeIcon: Remix.global_fill,
-                        label: "explore",
-                        route: AppUrl.explore,
-                      ),
-                      isSelected: widget.currentLocation.startsWith(AppUrl.explore),
-                      primaryColor: primaryColor,
-                      primarySoft: primarySoft,
-                      textInactive: textInactive,
-                      onTap: () => _navigate(context, AppUrl.explore),
-                    ),
-
-                    // ACADEMICS & LEARNING
-                    if (!isParent && !isStaff) ...[
-                      const SizedBox(height: 12),
-                      _buildSectionLabel(
-                        AppHelper.translate("academics_and_learning"),
-                        textInactive,
-                      ),
-                    ],
-
-                    if (userController.canAccessRoute(AppUrl.classroom))
+                      // OVERVIEW
+                      _buildSectionLabel(AppHelper.translate("overview"), textInactive),
                       _SidebarNavItem(
                         data: const _NavItemData(
-                          icon: Remix.inbox_2_line,
-                          activeIcon: Remix.inbox_2_fill,
-                          label: "classroom",
-                          route: AppUrl.classroom,
+                          icon: Remix.home_5_line,
+                          activeIcon: Remix.home_5_fill,
+                          label: "dashboard",
+                          route: AppUrl.dashboard,
                         ),
-                        isSelected: widget.currentLocation.startsWith(AppUrl.classroom),
+                        isSelected: widget.currentLocation.startsWith(AppUrl.dashboard),
                         primaryColor: primaryColor,
                         primarySoft: primarySoft,
                         textInactive: textInactive,
-                        onTap: () => _navigate(context, AppUrl.classroom),
+                        onTap: () => _navigate(context, AppUrl.dashboard),
                       ),
-
-                    if (userController.canAccessRoute(AppUrl.coCurriculum))
                       _SidebarNavItem(
                         data: const _NavItemData(
-                          icon: Remix.medal_line,
-                          activeIcon: Remix.medal_fill,
-                          label: "co_curriculum",
-                          route: AppUrl.coCurriculum,
+                          icon: Remix.global_line,
+                          activeIcon: Remix.global_fill,
+                          label: "explore",
+                          route: AppUrl.explore,
                         ),
-                        isSelected: widget.currentLocation.startsWith(AppUrl.coCurriculum),
+                        isSelected: widget.currentLocation.startsWith(AppUrl.explore),
                         primaryColor: primaryColor,
                         primarySoft: primarySoft,
                         textInactive: textInactive,
-                        onTap: () => _navigate(context, AppUrl.coCurriculum),
+                        onTap: () => _navigate(context, AppUrl.explore),
                       ),
 
-                    if (userController.canAccessRoute(AppUrl.teacherSchedule))
-                      _SidebarNavItem(
-                        data: const _NavItemData(
-                          icon: Remix.calendar_event_line,
-                          activeIcon: Remix.calendar_event_fill,
-                          label: "my_schedule",
-                          route: AppUrl.teacherSchedule,
-                        ),
-                        isSelected: widget.currentLocation.startsWith(AppUrl.teacherSchedule),
-                        primaryColor: primaryColor,
-                        primarySoft: primarySoft,
-                        textInactive: textInactive,
-                        onTap: () => _navigate(context, AppUrl.teacherSchedule),
-                      ),
-
-                    if (userController.canAccessRoute(AppUrl.studyProgram))
-                      _SidebarNavItem(
-                        data: const _NavItemData(
-                          icon: Remix.file_text_line,
-                          activeIcon: Remix.file_text_fill,
-                          label: "study_program",
-                          route: AppUrl.studyProgram,
-                        ),
-                        isSelected: widget.currentLocation.startsWith(AppUrl.studyProgram),
-                        primaryColor: primaryColor,
-                        primarySoft: primarySoft,
-                        textInactive: textInactive,
-                        onTap: () => _navigate(context, AppUrl.studyProgram),
-                      ),
-
-                    if (userController.canAccessRoute(AppUrl.questionBank))
-                      _SidebarNavItem(
-                        data: const _NavItemData(
-                          icon: Remix.folder_line,
-                          activeIcon: Remix.folder_fill,
-                          label: "question_bank",
-                          route: AppUrl.questionBank,
-                        ),
-                        isSelected: widget.currentLocation.startsWith(AppUrl.questionBank),
-                        primaryColor: primaryColor,
-                        primarySoft: primarySoft,
-                        textInactive: textInactive,
-                        onTap: () => _navigate(context, AppUrl.questionBank),
-                      ),
-
-                    if (userController.canAccessRoute(AppUrl.onlineExamEvent))
-                      _SidebarNavItem(
-                        data: const _NavItemData(
-                          icon: Remix.edit_box_line,
-                          activeIcon: Remix.edit_box_fill,
-                          label: "online_exam",
-                          route: AppUrl.onlineExamEvent,
-                        ),
-                        isSelected: widget.currentLocation.startsWith(AppUrl.onlineExamEvent),
-                        primaryColor: primaryColor,
-                        primarySoft: primarySoft,
-                        textInactive: textInactive,
-                        onTap: () => _navigate(context, AppUrl.onlineExamEvent),
-                      ),
-
-                    // INTERACTIONS
-                    if (isAdmin || isPrincipal || isTeacher || isStudent || isParent) ...[
-                      const SizedBox(height: 12),
-                      _buildSectionLabel(AppHelper.translate("interactions"), textInactive),
-                    ],
-
-                    if (userController.canAccessRoute(AppUrl.community))
-                      _SidebarNavItem(
-                        data: _NavItemData(
-                          icon: Remix.bubble_chart_line,
-                          activeIcon: Remix.bubble_chart_fill,
-                          label: "community",
-                          route: AppUrl.community,
-                          totalNotif: notifCount > 0 ? notifCount : null,
-                        ),
-                        isSelected: widget.currentLocation.startsWith(AppUrl.community),
-                        primaryColor: primaryColor,
-                        primarySoft: primarySoft,
-                        textInactive: textInactive,
-                        onTap: () => _navigate(context, AppUrl.community),
-                      ),
-
-                    if (userController.canAccessRoute(AppUrl.forum))
-                      _SidebarNavItem(
-                        data: const _NavItemData(
-                          icon: Remix.stack_overflow_line,
-                          activeIcon: Remix.stack_overflow_fill,
-                          label: "forum",
-                          route: AppUrl.forum,
-                        ),
-                        isSelected: widget.currentLocation.startsWith(AppUrl.forum),
-                        primaryColor: primaryColor,
-                        primarySoft: primarySoft,
-                        textInactive: textInactive,
-                        onTap: () => _navigate(context, AppUrl.forum),
-                      ),
-
-                    // REPORTS & ANALYTICS
-                    if (canShowReportsGroup) ...[
-                      const SizedBox(height: 12),
-                      _buildSectionLabel(
-                        AppHelper.translate("reports_and_analytics"),
-                        textInactive,
-                      ),
-                      _buildReportsDropdown(context, primaryColor, primarySoft, textInactive),
-                    ],
-
-                    // ADMINISTRATION
-                    const SizedBox(height: 12),
-                    _buildSectionLabel(AppHelper.translate("administration"), textInactive),
-
-                    if (isParent && userController.canAccessRoute(AppUrl.institutionAttendanceReport))
-                      _SidebarNavItem(
-                        data: const _NavItemData(
-                          icon: Remix.pie_chart_line,
-                          activeIcon: Remix.pie_chart_fill,
-                          label: "daily_attendance_report",
-                          route: AppUrl.institutionAttendanceReport,
-                        ),
-                        isSelected: widget.currentLocation.startsWith(AppUrl.institutionAttendanceReport),
-                        primaryColor: primaryColor,
-                        primarySoft: primarySoft,
-                        textInactive: textInactive,
-                        onTap: () => _navigate(context, AppUrl.institutionAttendanceReport),
-                      ),
-
-                    if (isStudent && userController.canAccessRoute(AppUrl.institutionAttendanceReport))
-                      _SidebarNavItem(
-                        data: const _NavItemData(
-                          icon: Remix.pie_chart_line,
-                          activeIcon: Remix.pie_chart_fill,
-                          label: "institution_attendance",
-                          route: AppUrl.institutionAttendanceReport,
-                        ),
-                        isSelected: widget.currentLocation.startsWith(AppUrl.institutionAttendanceReport),
-                        primaryColor: primaryColor,
-                        primarySoft: primarySoft,
-                        textInactive: textInactive,
-                        onTap: () => _navigate(context, AppUrl.institutionAttendanceReport),
-                      ),
-
-                    if (isStudent && setting.value?.allowStudentViewMark == true && userController.canAccessRoute(AppUrl.studentMarksReport))
-                      _SidebarNavItem(
-                        data: const _NavItemData(
-                          icon: Remix.award_line,
-                          activeIcon: Remix.award_fill,
-                          label: "student_mark",
-                          route: AppUrl.studentMarksReport,
-                        ),
-                        isSelected: widget.currentLocation.startsWith(AppUrl.studentMarksReport),
-                        primaryColor: primaryColor,
-                        primarySoft: primarySoft,
-                        textInactive: textInactive,
-                        onTap: () => _navigate(context, AppUrl.studentMarksReport),
-                      ),
-
-                    if (isAdmin || isPrincipal || isTeacher || isStaff) ...[
-                      if (canShowAttendanceAdminDropdown) _buildAttendanceDropdown(context, primaryColor, primarySoft, textInactive),
-                      if (userController.canAccessRoute(AppUrl.studentPermission)) _buildManageLeaveDropdown(context, primaryColor, primarySoft, textInactive),
-                      if (canShowStudentMarksAdminDropdown)
-                        _buildStudentMarksDropdown(
-                          context,
-                          primaryColor,
-                          primarySoft,
+                      // ACADEMICS & LEARNING
+                      if (!isParent && !isStaff) ...[
+                        const SizedBox(height: 12),
+                        _buildSectionLabel(
+                          AppHelper.translate("academics_and_learning"),
                           textInactive,
                         ),
-                    ],
+                      ],
 
-                    if (userController.canAccessRoute(AppUrl.billing))
+                      if (userController.canAccessRoute(AppUrl.classroom))
+                        _SidebarNavItem(
+                          data: const _NavItemData(
+                            icon: Remix.inbox_2_line,
+                            activeIcon: Remix.inbox_2_fill,
+                            label: "classroom",
+                            route: AppUrl.classroom,
+                          ),
+                          isSelected: widget.currentLocation.startsWith(AppUrl.classroom),
+                          primaryColor: primaryColor,
+                          primarySoft: primarySoft,
+                          textInactive: textInactive,
+                          onTap: () => _navigate(context, AppUrl.classroom),
+                        ),
+
+                      if (userController.canAccessRoute(AppUrl.coCurriculum))
+                        _SidebarNavItem(
+                          data: const _NavItemData(
+                            icon: Remix.medal_line,
+                            activeIcon: Remix.medal_fill,
+                            label: "co_curriculum",
+                            route: AppUrl.coCurriculum,
+                          ),
+                          isSelected: widget.currentLocation.startsWith(AppUrl.coCurriculum),
+                          primaryColor: primaryColor,
+                          primarySoft: primarySoft,
+                          textInactive: textInactive,
+                          onTap: () => _navigate(context, AppUrl.coCurriculum),
+                        ),
+
+                      if (userController.canAccessRoute(AppUrl.teacherSchedule))
+                        _SidebarNavItem(
+                          data: const _NavItemData(
+                            icon: Remix.calendar_event_line,
+                            activeIcon: Remix.calendar_event_fill,
+                            label: "my_schedule",
+                            route: AppUrl.teacherSchedule,
+                          ),
+                          isSelected: widget.currentLocation.startsWith(AppUrl.teacherSchedule),
+                          primaryColor: primaryColor,
+                          primarySoft: primarySoft,
+                          textInactive: textInactive,
+                          onTap: () => _navigate(context, AppUrl.teacherSchedule),
+                        ),
+
+                      if (userController.canAccessRoute(AppUrl.studyProgram))
+                        _SidebarNavItem(
+                          data: const _NavItemData(
+                            icon: Remix.file_text_line,
+                            activeIcon: Remix.file_text_fill,
+                            label: "study_program",
+                            route: AppUrl.studyProgram,
+                          ),
+                          isSelected: widget.currentLocation.startsWith(AppUrl.studyProgram),
+                          primaryColor: primaryColor,
+                          primarySoft: primarySoft,
+                          textInactive: textInactive,
+                          onTap: () => _navigate(context, AppUrl.studyProgram),
+                        ),
+
+                      if (userController.canAccessRoute(AppUrl.questionBank))
+                        _SidebarNavItem(
+                          data: const _NavItemData(
+                            icon: Remix.folder_line,
+                            activeIcon: Remix.folder_fill,
+                            label: "question_bank",
+                            route: AppUrl.questionBank,
+                          ),
+                          isSelected: widget.currentLocation.startsWith(AppUrl.questionBank),
+                          primaryColor: primaryColor,
+                          primarySoft: primarySoft,
+                          textInactive: textInactive,
+                          onTap: () => _navigate(context, AppUrl.questionBank),
+                        ),
+
+                      if (userController.canAccessRoute(AppUrl.onlineExamEvent))
+                        _SidebarNavItem(
+                          data: const _NavItemData(
+                            icon: Remix.edit_box_line,
+                            activeIcon: Remix.edit_box_fill,
+                            label: "online_exam",
+                            route: AppUrl.onlineExamEvent,
+                          ),
+                          isSelected: widget.currentLocation.startsWith(AppUrl.onlineExamEvent),
+                          primaryColor: primaryColor,
+                          primarySoft: primarySoft,
+                          textInactive: textInactive,
+                          onTap: () => _navigate(context, AppUrl.onlineExamEvent),
+                        ),
+
+                      // INTERACTIONS
+                      if (isAdmin || isPrincipal || isTeacher || isStudent || isParent) ...[
+                        const SizedBox(height: 12),
+                        _buildSectionLabel(AppHelper.translate("interactions"), textInactive),
+                      ],
+
+                      if (userController.canAccessRoute(AppUrl.community))
+                        _SidebarNavItem(
+                          data: _NavItemData(
+                            icon: Remix.bubble_chart_line,
+                            activeIcon: Remix.bubble_chart_fill,
+                            label: "community",
+                            route: AppUrl.community,
+                            totalNotif: notifCount > 0 ? notifCount : null,
+                          ),
+                          isSelected: widget.currentLocation.startsWith(AppUrl.community),
+                          primaryColor: primaryColor,
+                          primarySoft: primarySoft,
+                          textInactive: textInactive,
+                          onTap: () => _navigate(context, AppUrl.community),
+                        ),
+
+                      if (userController.canAccessRoute(AppUrl.forum))
+                        _SidebarNavItem(
+                          data: const _NavItemData(
+                            icon: Remix.stack_overflow_line,
+                            activeIcon: Remix.stack_overflow_fill,
+                            label: "forum",
+                            route: AppUrl.forum,
+                          ),
+                          isSelected: widget.currentLocation.startsWith(AppUrl.forum),
+                          primaryColor: primaryColor,
+                          primarySoft: primarySoft,
+                          textInactive: textInactive,
+                          onTap: () => _navigate(context, AppUrl.forum),
+                        ),
+
+                      // REPORTS & ANALYTICS
+                      if (canShowReportsGroup) ...[
+                        const SizedBox(height: 12),
+                        _buildSectionLabel(
+                          AppHelper.translate("reports_and_analytics"),
+                          textInactive,
+                        ),
+                        _buildReportsDropdown(context, primaryColor, primarySoft, textInactive),
+                      ],
+
+                      // ADMINISTRATION
+                      const SizedBox(height: 12),
+                      _buildSectionLabel(AppHelper.translate("administration"), textInactive),
+
+                      if (isParent && userController.canAccessRoute(AppUrl.institutionAttendanceReport))
+                        _SidebarNavItem(
+                          data: const _NavItemData(
+                            icon: Remix.pie_chart_line,
+                            activeIcon: Remix.pie_chart_fill,
+                            label: "daily_attendance_report",
+                            route: AppUrl.institutionAttendanceReport,
+                          ),
+                          isSelected: widget.currentLocation.startsWith(AppUrl.institutionAttendanceReport),
+                          primaryColor: primaryColor,
+                          primarySoft: primarySoft,
+                          textInactive: textInactive,
+                          onTap: () => _navigate(context, AppUrl.institutionAttendanceReport),
+                        ),
+
+                      if (isStudent && userController.canAccessRoute(AppUrl.institutionAttendanceReport))
+                        _SidebarNavItem(
+                          data: const _NavItemData(
+                            icon: Remix.pie_chart_line,
+                            activeIcon: Remix.pie_chart_fill,
+                            label: "institution_attendance",
+                            route: AppUrl.institutionAttendanceReport,
+                          ),
+                          isSelected: widget.currentLocation.startsWith(AppUrl.institutionAttendanceReport),
+                          primaryColor: primaryColor,
+                          primarySoft: primarySoft,
+                          textInactive: textInactive,
+                          onTap: () => _navigate(context, AppUrl.institutionAttendanceReport),
+                        ),
+
+                      if (isStudent && setting.value?.allowStudentViewMark == true && userController.canAccessRoute(AppUrl.studentMarksReport))
+                        _SidebarNavItem(
+                          data: const _NavItemData(
+                            icon: Remix.award_line,
+                            activeIcon: Remix.award_fill,
+                            label: "student_mark",
+                            route: AppUrl.studentMarksReport,
+                          ),
+                          isSelected: widget.currentLocation.startsWith(AppUrl.studentMarksReport),
+                          primaryColor: primaryColor,
+                          primarySoft: primarySoft,
+                          textInactive: textInactive,
+                          onTap: () => _navigate(context, AppUrl.studentMarksReport),
+                        ),
+
+                      if (isAdmin || isPrincipal || isTeacher || isStaff) ...[
+                        if (canShowAttendanceAdminDropdown) _buildAttendanceDropdown(context, primaryColor, primarySoft, textInactive),
+                        if (userController.canAccessRoute(AppUrl.studentPermission)) _buildManageLeaveDropdown(context, primaryColor, primarySoft, textInactive),
+                        if (canShowStudentMarksAdminDropdown)
+                          _buildStudentMarksDropdown(
+                            context,
+                            primaryColor,
+                            primarySoft,
+                            textInactive,
+                          ),
+                      ],
+
+                      if (userController.canAccessRoute(AppUrl.billing))
+                        _SidebarNavItem(
+                          data: const _NavItemData(
+                            icon: Remix.bank_card_line,
+                            activeIcon: Remix.bank_card_fill,
+                            label: "billing_payment",
+                            route: AppUrl.billing,
+                          ),
+                          isSelected: widget.currentLocation.startsWith(AppUrl.billing),
+                          primaryColor: primaryColor,
+                          primarySoft: primarySoft,
+                          textInactive: textInactive,
+                          onTap: () => _navigate(context, AppUrl.billing),
+                        ),
+
+                      // SYSTEM
+                      const SizedBox(height: 12),
+                      _buildSectionLabel(AppHelper.translate("system"), textInactive),
+                      if (isAdmin) _buildAdminDropdown(context, primaryColor, primarySoft, textInactive),
                       _SidebarNavItem(
                         data: const _NavItemData(
-                          icon: Remix.bank_card_line,
-                          activeIcon: Remix.bank_card_fill,
-                          label: "billing_payment",
-                          route: AppUrl.billing,
+                          icon: Remix.question_line,
+                          activeIcon: Remix.question_fill,
+                          label: "support",
+                          route: AppUrl.support,
                         ),
-                        isSelected: widget.currentLocation.startsWith(AppUrl.billing),
+                        isSelected: widget.currentLocation.startsWith(AppUrl.support),
                         primaryColor: primaryColor,
                         primarySoft: primarySoft,
                         textInactive: textInactive,
-                        onTap: () => _navigate(context, AppUrl.billing),
+                        onTap: () => _navigate(context, AppUrl.support),
                       ),
 
-                    // SYSTEM
-                    const SizedBox(height: 12),
-                    _buildSectionLabel(AppHelper.translate("system"), textInactive),
-                    if (isAdmin) _buildAdminDropdown(context, primaryColor, primarySoft, textInactive),
-                    _SidebarNavItem(
-                      data: const _NavItemData(
-                        icon: Remix.question_line,
-                        activeIcon: Remix.question_fill,
-                        label: "support",
-                        route: AppUrl.support,
+                      const SizedBox(height: 16),
+                    ],
+                  );
+                }),
+              ),
+            ),
+
+            // Sticky Footer (Subscription Badge + Version)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: borderColor, width: 1)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Obx(
+                    () => _buildSubscriptionBadge(
+                      context,
+                      primaryColor,
+                      textInactive,
+                      borderColor,
+                    ),
+                  ),
+                  if (_appVersion.isNotEmpty)
+                    Text(
+                      "${AppHelper.translate('app_version').toTitleCase()} $_appVersion",
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: textInactive.withOpacity(0.55),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w400,
                       ),
-                      isSelected: widget.currentLocation.startsWith(AppUrl.support),
-                      primaryColor: primaryColor,
-                      primarySoft: primarySoft,
-                      textInactive: textInactive,
-                      onTap: () => _navigate(context, AppUrl.support),
                     ),
-
-                    const SizedBox(height: 16),
-                  ],
-                );
-              }),
+                ],
+              ),
             ),
-          ),
-
-          // Sticky Footer (Subscription Badge + Version)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-            decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: borderColor, width: 1)),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Obx(
-                  () => _buildSubscriptionBadge(
-                    context,
-                    primaryColor,
-                    textInactive,
-                    borderColor,
-                  ),
-                ),
-                if (_appVersion.isNotEmpty)
-                  Text(
-                    "${AppHelper.translate('app_version').toTitleCase()} $_appVersion",
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: textInactive.withOpacity(0.55),
-                      fontSize: 10,
-                      fontWeight: FontWeight.w400,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -902,6 +938,12 @@ class _SidebarNavItem extends StatefulWidget {
 class _SidebarNavItemState extends State<_SidebarNavItem> {
   bool _isHovered = false;
 
+  void _setHovered(bool value) {
+    if (_isHovered != value && mounted) {
+      setState(() => _isHovered = value);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -911,8 +953,8 @@ class _SidebarNavItemState extends State<_SidebarNavItem> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
       child: MouseRegion(
-        onEnter: (_) => setState(() => _isHovered = true),
-        onExit: (_) => setState(() => _isHovered = false),
+        onEnter: (_) => _setHovered(true),
+        onExit: (_) => _setHovered(false),
         child: Material(
           color: Colors.transparent,
           child: InkWell(

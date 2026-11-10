@@ -4604,5 +4604,18 @@
   "no_active_school_permissions_on_date": "Tidak ada siswa yang memiliki izin sekolah sehari penuh atau izin jam pelajaran pada tanggal ini.",
   "select_student_label": "Pilih Siswa",
   "notes": "Catatan",
-  "student_permissions": "Izin Siswa"
+  "student_permissions": "Izin Siswa",
+  "status_completed_title": "Aktivitas Selesai",
+  "status_completed_desc": "Anda telah menyelesaikan aktivitas pembelajaran ini. Anda tetap dapat membukanya kapan saja untuk mempelajari kembali materi.",
+  "status_class_finished_title": "Sesi Kelas Berakhir",
+  "status_class_finished_desc": "Aktivitas ini telah ditandai selesai untuk sesi pembelajaran di kelas.",
+  "status_missing_title": "Aktivitas Belum Dikerjakan",
+  "status_missing_desc": "Sesi kelas atau batas waktu pengerjaan aktivitas ini telah berakhir, tetapi Anda belum menyelesaikannya. Silakan segera selesaikan aktivitas ini.",
+  "status_locked_title": "Aktivitas Terkunci",
+  "status_locked_desc": "Aktivitas ini sedang dikunci oleh pengajar. Silakan tunggu hingga akses dibuka untuk kelas Anda.",
+  "status_open_title": "Aktivitas Sedang Berlangsung",
+  "status_open_desc": "Aktivitas ini sedang dibuka dan dapat diakses oleh kelas Anda. Anda dapat mulai mengerjakannya sekarang.",
+  "status_upcoming_title": "Aktivitas Mendatang",
+  "status_upcoming_desc": "Aktivitas ini belum dikerjakan dan sudah siap untuk Anda pelajari.",
+  "tap_status_icon_for_info": "Ketuk ikon status untuk melihat detail"
 }
